@@ -1419,9 +1419,9 @@ def test_batch_resolver_freezes_removed_carrier_snapshot_across_next_pass(
         overhead_partials_Pa={'Fe': 1500.0, 'SiO': 0.0},
     )
 
-    # The retained peer needs one active-set dispatch after Fe leaves. Its
-    # mixed closure also requires R65's single coherent publication dispatch.
-    assert len(dispatch_calls) == 2
+    # Green's first pass consumes the already-resolved batch publication;
+    # only the retained peer needs a fresh dispatch after Fe leaves the set.
+    assert len(dispatch_calls) == 1
     assert closure_publications == [prices, {'SiO': prices['SiO']}]
     assert len(snapshots_by_pass) == 2
     assert snapshots_by_pass[0][1].channel_state == 'zero_by_physics'
@@ -1458,7 +1458,7 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
 
     def capture_dispatch(*args, **kwargs):
         result = original_dispatch(*args, **kwargs)
-        fresh_results.append((dict(kwargs), result[0], result[1]))
+        fresh_results.append((dict(kwargs), result[0]))
         return result
 
     def capture_provider_operand(intent, *args, **kwargs):
@@ -1500,13 +1500,13 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
     )
 
     assert len(fresh_results) == 1
-    fresh_kwargs, _fresh_result, consumed_pO2_bar = fresh_results[0]
+    fresh_kwargs, fresh_result = fresh_results[0]
     assert 'observation_pO2_bar' not in fresh_kwargs
     assert len(provider_operands) == 1
     assert provider_operands[0] == pytest.approx(expected_pO2_bar)
-    # Providers may omit diagnostic pO2_bar; d-401 stamps the consumed
-    # dispatch operand returned alongside the diagnostic.
-    assert consumed_pO2_bar == pytest.approx(expected_pO2_bar)
+    assert (fresh_result.diagnostic or {})['pO2_bar'] == pytest.approx(
+        expected_pO2_bar
+    )
     assert sim._evaluated_transport_pO2_recorded is True
     assert sim._evaluated_transport_pO2_bar == pytest.approx(
         expected_pO2_bar
@@ -1517,14 +1517,40 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
 
 
 @pytest.mark.parametrize(
+    ('closure_pressure_bar', 'expected_pressure_bar'),
+    [(0.025, 0.025), (None, None)],
+    ids=('closure-price', 'closure-recorded-absence'),
+)
+def test_interval_transport_uses_closure_operand_not_publication_stamp(
+    closure_pressure_bar, expected_pressure_bar
+):
+    from simulator.evaporation import attach_evaluated_transport_pO2
+
+    host = SimpleNamespace(
+        _evaluated_transport_pO2_bar=0.050,
+        _evaluated_transport_pO2_recorded=True,
+        _vapour_closure_transport_pO2_bar=closure_pressure_bar,
+        _vapour_closure_transport_pO2_recorded=True,
+    )
+    flux = SimpleNamespace()
+
+    attach_evaluated_transport_pO2(flux, host)
+
+    assert flux.evaluated_transport_pO2 == {
+        'pressure_bar': expected_pressure_bar,
+        'evidence': 'vapour_evaluation',
+    }
+
+
+@pytest.mark.parametrize(
     'publication_case',
     (
         'mixed-ok',
         'mixed-unavailable',
         'mixed-missing-map',
         'mixed-out-of-domain',
-        'single-evaluation',
         'mixed-cap-zero-proof',
+        'single-evaluation',
     ),
 )
 def test_batch_resolver_publishes_coherent_evaluation_for_closure(
@@ -1537,19 +1563,16 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
     equilibrium = copy.deepcopy(sim._get_equilibrium())
-    sim._last_vapor_pressure_diagnostic['pO2_bar'] = 0.010
+    sim._last_vapor_pressure_diagnostic['pO2_bar'] = 0.025
     sim._evaluated_transport_pO2_recorded = True
-    sim._evaluated_transport_pO2_bar = 0.010
+    sim._evaluated_transport_pO2_bar = 0.025
     initial_equilibrium_pressures = dict(equilibrium.vapor_pressures_Pa)
     initial_equilibrium_sources = dict(equilibrium.vapor_pressures_source)
     initial_equilibrium_diagnostic = dict(
         sim._last_vapor_pressure_diagnostic
     )
-    transport_owner = {'pO2_bar': 0.010}
     monkeypatch.setattr(
-        sim,
-        '_vapor_pressure_dispatch_pO2_bar',
-        lambda: transport_owner['pO2_bar'],
+        sim, '_vapor_pressure_dispatch_pO2_bar', lambda: 0.025
     )
 
     species = {'Fe', 'SiO', 'Na'}
@@ -1558,13 +1581,11 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         channels_by_species={},
     )
     initial_prices = {'Fe': 100.0, 'SiO': 200.0, 'Na': 300.0}
-    initial_states = {name: 'eligible' for name in species}
-    initial_forces = {}
     overlay = {
         'selected_runtime_pa_by_species': {},
-        'batch_channel_states': initial_states,
+        'batch_channel_states': {name: 'eligible' for name in species},
         'batch_channel_refusal_codes': {},
-        'net_driving_force_by_species': initial_forces,
+        'net_driving_force_by_species': {},
         'notices': [],
     }
     monkeypatch.setattr(
@@ -1594,44 +1615,23 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
     provider_results = []
     provider_calls = []
     provider_prices = (
+        {'Fe': 1200.0, 'SiO': 300.0, 'Na': 400.0},
         (
-            {'Fe': 1200.0, 'SiO': 300.0, 'Na': 400.0},
-            {'Na': 500.0},
-            {'Fe': 10.0, 'SiO': 20.0, 'Na': 30.0},
-        )
-        if publication_case == 'mixed-cap-zero-proof'
-        else (
-            {'Fe': 1200.0, 'SiO': 300.0, 'Na': 400.0},
-            {'SiO': 350.0},
-            {'Fe': 10.0, 'SiO': 20.0, 'Na': 30.0},
-        )
+            {'SiO': 350.0, 'Na': 450.0}
+            if publication_case == 'mixed-cap-zero-proof'
+            else {'SiO': 350.0}
+        ),
+        {'Fe': 10.0, 'SiO': 20.0, 'Na': 30.0},
     )
-    if publication_case == 'mixed-cap-zero-proof':
-        # 15 mbar * 100 Pa/mbar = 1500 Pa; 1000 Pa cap gives -500 Pa drive.
-        sim.setpoints.setdefault('chemistry_kernel', {})[
-            'evaporation_series_resistance'
-        ] = {'gas_resistance_enabled': True}
-        sim._melt_headspace_composition_mbar = {
-            'Fe': 15.0,
-            'SiO': 0.0,
-            'Na': 0.0,
-        }
 
     def fresh_provider(**kwargs):
         response_index = len(provider_calls)
         provider_calls.append(dict(kwargs))
-        final_response_index = 2
-        if (
-            response_index == final_response_index
-            and publication_case == 'mixed-unavailable'
-        ):
+        if response_index == 2 and publication_case == 'mixed-unavailable':
             raise evaporation.ProviderUnavailableError(
                 'final publication provider unavailable'
             )
-        if (
-            response_index == final_response_index
-            and publication_case == 'mixed-missing-map'
-        ):
+        if response_index == 2 and publication_case == 'mixed-missing-map':
             result = SimpleNamespace(
                 status='ok',
                 diagnostic={
@@ -1644,14 +1644,13 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             provider_results.append(result)
             return result, 0.050
         prices = provider_prices[len(provider_results)]
-        source = f'provider-{response_index}'
-        consumed_pO2 = (
-            0.050 if response_index == final_response_index else 0.025
+        source = (
+            'final-provider' if response_index == 2 else 'fresh-provider'
         )
         diagnostic = {
             'status': (
                 'out_of_domain'
-                if response_index == final_response_index
+                if response_index == 2
                 and publication_case == 'mixed-out-of-domain'
                 else 'ok'
             ),
@@ -1659,28 +1658,9 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             'vapor_pressures_source': {
                 name: source for name in prices
             },
-            'vapor_pressure_numerator_provenance': {
-                name: (
-                    {
-                        'evaluation_source': source,
-                        'pressure_rail': 'condensed_raoult_psat',
-                        'P_reference_Antoine_Pa': 1000.0,
-                        'activity_factor': 1.0,
-                        'raw_metal_activity_root': 1.0,
-                    }
-                    if publication_case == 'mixed-cap-zero-proof'
-                    and name == 'Fe'
-                    else {
-                        'evaluation_source': source,
-                        'pressure_rail': 'transport_headspace',
-                    }
-                    if publication_case == 'mixed-cap-zero-proof'
-                    else {'evaluation_source': source}
-                )
-                for name in prices
-            },
+            'vapor_pressure_numerator_provenance': {},
             'source_reaction_fO2_bar': 0.001,
-            'pO2_bar': consumed_pO2,
+            'pO2_bar': 0.025,
         }
         if diagnostic['status'] == 'out_of_domain':
             diagnostic['flags'] = {'calibration': 'extrapolated'}
@@ -1688,38 +1668,20 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             status=diagnostic['status'], diagnostic=diagnostic
         )
         provider_results.append(result)
-        return result, consumed_pO2
+        return result, 0.025
 
     monkeypatch.setattr(
         sim, '_dispatch_vapor_pressure_kernel_at_current_state', fresh_provider
     )
 
     def close_surface(_sim, publication, **_kwargs):
-        if publication_case == 'mixed-cap-zero-proof':
-            assert 'SiO' in publication
-        refused_species = (
-            {'SiO': 'retain Fe proof and close Na'}
-            if publication_case == 'mixed-cap-zero-proof'
-            and 'SiO' in publication
-            else {}
-        )
-        pressures = {
-            species: pressure
-            for species, pressure in publication.items()
-            if not (
-                publication_case == 'mixed-cap-zero-proof'
-                and species == 'SiO'
-            )
-        }
-        if refused_species:
-            assert 'SiO' not in pressures
         return LangmuirSurfaceOxygen(
-            pressures_Pa=pressures,
+            pressures_Pa=dict(publication),
             applied=False,
             surface_pO2_bar=None,
             relative_residual=None,
             warning=None,
-            refused_species=refused_species,
+            refused_species={},
             persisted_pO2_bar_by_species={},
             refusal_codes_by_species={},
         )
@@ -1732,39 +1694,36 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
     def classify_channels(_sim, flux_overlay, _surface, *, final_pressures, **_kwargs):
         nonlocal classify_calls
         classify_calls += 1
-        if classify_calls == 1:
-            if publication_case != 'single-evaluation':
+        if classify_calls == 1 and publication_case != 'single-evaluation':
+            if publication_case == 'mixed-cap-zero-proof':
+                flux_overlay['batch_channel_states']['Fe'] = 'zero_by_physics'
+                flux_overlay['net_driving_force_by_species']['Fe'] = {
+                    'capped_equilibrium_pressure_Pa': 100.0,
+                    'headspace_partial_pressure_Pa': 200.0,
+                    'bulk_backpressure_Pa': 200.0,
+                    'driving_force_Pa': -100.0,
+                    'driving_force_sign': 'non_positive',
+                }
+            else:
                 flux_overlay['batch_channel_states']['Fe'] = 'refusal'
                 flux_overlay['batch_channel_refusal_codes']['Fe'] = (
                     'first_pass_removed_for_test'
                 )
-                flux_overlay['batch_channel_states']['Na'] = 'refusal'
-                flux_overlay['batch_channel_refusal_codes']['Na'] = (
-                    'retain_only_SiO_for_second_closure_pass'
-                )
         return dict(final_pressures), {}, None, None
 
-    if publication_case != 'mixed-cap-zero-proof':
-        monkeypatch.setattr(
-            EvaporationMixin,
-            '_classify_langmuir_trial_channels',
-            classify_channels,
-        )
-    resolution_kwargs = (
-        {'cap_proven_zero_proofs': {'Na': {'proof': 'reopen'}}}
-        if publication_case == 'mixed-cap-zero-proof'
-        else (
-            {}
-            if publication_case == 'single-evaluation'
-            else {'cap_proven_zero_proofs': {'Fe': {'proof': 'reopen'}}}
-        )
+    monkeypatch.setattr(
+        EvaporationMixin, '_classify_langmuir_trial_channels', classify_channels
     )
-    resolved = sim._resolve_evaporation_batch_flux_state(
+    resolution_kwargs = (
+        {}
+        if publication_case == 'single-evaluation'
+        else {'cap_proven_zero_proofs': {'Fe': {'proof': 'reopen'}}}
+    )
+    sim._resolve_evaporation_batch_flux_state(
         equilibrium,
         temperature_K=1873.15,
         **resolution_kwargs,
     )
-    closure_diagnostic = resolved[4]
 
     if publication_case == 'single-evaluation':
         # The initial batch is the single closure evaluation: zero fresh
@@ -1776,80 +1735,26 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             sim._last_vapor_pressure_diagnostic
             == initial_equilibrium_diagnostic
         )
-        assert closure_diagnostic['pO2_bar'] == pytest.approx(0.010)
         return
 
-    if publication_case == 'mixed-cap-zero-proof':
-        # Fe's cap-zero proof comes from closure evaluation 1 and remains in
-        # the mixed closure record when the next pass reprices Na in evaluation
-        # 2; the coherent publication is one final call.
-        assert len(provider_calls) == 3
-        assert provider_calls[2]['observation_pO2_bar'] == pytest.approx(
-            0.025
-        )
-        assert closure_diagnostic['closure_record_by_species']['Fe'][
-            'channel_state'
-        ] == 'zero_by_physics'
-        fe_proof = closure_diagnostic['closure_record_by_species']['Fe'][
-            'cap_proof'
-        ]
-        assert fe_proof['driving_force_sign'] == 'non_positive'
-        assert fe_proof['driving_force_Pa'] == pytest.approx(-500.0)
-        assert fe_proof['capped_equilibrium_pressure_Pa'] == pytest.approx(
-            1000.0
-        )
-        assert fe_proof['headspace_partial_pressure_Pa'] == pytest.approx(
-            1500.0
-        )
-        assert closure_diagnostic['closure_record_by_species']['Na'][
-            'evaluation_id'
-        ] == 2
-        assert {
-            closure_diagnostic['closure_record_by_species'][name][
-                'evaluation_id'
-            ]
-            for name in ('Fe', 'Na')
-        } == {1, 2}
-        assert closure_diagnostic['closure_record_by_species']['Na'][
-            'provider_pressure_Pa'
-        ] == pytest.approx(500.0)
-        assert closure_diagnostic['closure_record_by_species']['Na'][
-            'provider_status'
-        ] == 'ok'
-        assert closure_diagnostic['closure_record_by_species']['Na'][
-            'consumed_transport_pO2_bar'
-        ] == pytest.approx(0.025)
-        assert len(provider_results) == 3
-        assert equilibrium.vapor_pressures_Pa == {
-            'Fe': 10.0, 'SiO': 20.0, 'Na': 30.0
-        }
-        assert equilibrium.vapor_pressures_source == {
-            'Fe': 'provider-2',
-            'SiO': 'provider-2',
-            'Na': 'provider-2',
-        }
-        assert provider_results[2].diagnostic['vapor_pressures_Pa'] == {
-            'Fe': 10.0, 'SiO': 20.0, 'Na': 30.0
-        }
-        assert sim._evaluated_transport_pO2_bar == pytest.approx(0.050)
-        assert closure_diagnostic['pO2_bar'] == pytest.approx(0.025)
-        interval_flux = SimpleNamespace()
-        evaporation.attach_evaluated_transport_pO2(interval_flux, sim)
-        assert interval_flux.evaluated_transport_pO2['pressure_bar'] == pytest.approx(
-            0.025
-        )
-        return
-
-    # Closure mixes the second evaluation's SiO with Na retained from the
-    # first. It therefore asks for one coherent final publication after the
-    # two closure evaluations have completed.
+    # Closure uses both evaluations, so it asks for one coherent final
+    # publication after the two closure evaluations have completed. In the
+    # cap-zero case, both active peers use evaluation 2 while Fe's accepted
+    # zero proof still depends on evaluation 1.
     assert len(provider_calls) == 3
     assert provider_calls[2]['observation_pO2_bar'] == pytest.approx(0.025)
-    assert provider_results[1].diagnostic['vapor_pressures_Pa'] == {
-        'SiO': 350.0
-    }
-    if publication_case == 'mixed-unavailable':
-        assert len(provider_results) == 2
+    expected_second_pressures = (
+        {'SiO': 350.0, 'Na': 450.0}
+        if publication_case == 'mixed-cap-zero-proof'
+        else {'SiO': 350.0}
+    )
+    assert provider_results[1].diagnostic['vapor_pressures_Pa'] == (
+        expected_second_pressures
+    )
+    if publication_case in {'mixed-unavailable', 'mixed-missing-map'}:
+        assert len(provider_results) == (
+            2 if publication_case == 'mixed-unavailable' else 3
+        )
         assert equilibrium.vapor_pressures_Pa == initial_equilibrium_pressures
         assert equilibrium.vapor_pressures_source == initial_equilibrium_sources
         assert (
@@ -1858,43 +1763,18 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         )
         assert sim._evaluated_transport_pO2_recorded is True
         assert sim._evaluated_transport_pO2_bar is None
-        assert closure_diagnostic['pO2_bar'] == pytest.approx(0.025)
-        interval_flux = SimpleNamespace()
-        evaporation.attach_evaluated_transport_pO2(interval_flux, sim)
-        assert interval_flux.evaluated_transport_pO2['pressure_bar'] == pytest.approx(
-            0.025
-        )
-        return
-    if publication_case == 'mixed-missing-map':
-        assert len(provider_results) == 3
-        assert equilibrium.vapor_pressures_Pa == initial_equilibrium_pressures
-        assert equilibrium.vapor_pressures_source == initial_equilibrium_sources
-        assert (
-            sim._last_vapor_pressure_diagnostic
-            == initial_equilibrium_diagnostic
-        )
-        assert sim._evaluated_transport_pO2_recorded is True
-        assert sim._evaluated_transport_pO2_bar is None
-        # A missing map is refusal evidence, not an explicit proven zero.
-        assert any(
-            note['zero_because'] == 'refused_upstream'
-            and note['doctrine_category'] == 1
-            and note['field'] == 'vapor_pressures_Pa'
-            for note in sim._silent_zero_notes
-        )
-        assert closure_diagnostic['pO2_bar'] == pytest.approx(0.025)
         return
 
     expected_final_pressures = {'Fe': 10.0, 'SiO': 20.0, 'Na': 30.0}
     expected_final_sources = {
-        'Fe': 'provider-2',
-        'SiO': 'provider-2',
-        'Na': 'provider-2',
+        'Fe': 'final-provider',
+        'SiO': 'final-provider',
+        'Na': 'final-provider',
     }
     assert len(provider_results) == 3
-    assert provider_results[1].diagnostic['vapor_pressures_Pa'] == {
-        'SiO': 350.0
-    }
+    assert provider_results[1].diagnostic['vapor_pressures_Pa'] == (
+        expected_second_pressures
+    )
     assert provider_results[2].diagnostic['vapor_pressures_Pa'] == (
         expected_final_pressures
     )
@@ -1914,28 +1794,7 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             'calibration': 'extrapolated'
         }
     assert sim._evaluated_transport_pO2_recorded is True
-    assert sim._evaluated_transport_pO2_bar == pytest.approx(0.050)
-    assert closure_diagnostic['pO2_bar'] == pytest.approx(0.025)
-    assert closure_diagnostic['closure_record_by_species']['Na'][
-        'provider_pressure_Pa'
-    ] == pytest.approx(400.0)
-    assert closure_diagnostic['closure_record_by_species']['Na'][
-        'pressure_source'
-    ] == 'provider-0'
-    assert closure_diagnostic['closure_record_by_species']['Na'][
-        'provider_status'
-    ] == 'ok'
-    assert closure_diagnostic['closure_record_by_species']['Na'][
-        'provenance'
-    ] == {'evaluation_source': 'provider-0'}
-    assert closure_diagnostic['closure_record_by_species']['Na'][
-        'consumed_transport_pO2_bar'
-    ] == pytest.approx(0.025)
-    interval_flux = SimpleNamespace()
-    evaporation.attach_evaluated_transport_pO2(interval_flux, sim)
-    assert interval_flux.evaluated_transport_pO2['pressure_bar'] == pytest.approx(
-        0.025
-    )
+    assert sim._evaluated_transport_pO2_bar == pytest.approx(0.025)
 
 
 # Independently expected pass-0 dispatch counts are 0/0/1/1 for the four

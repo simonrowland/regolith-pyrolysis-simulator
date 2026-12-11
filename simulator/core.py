@@ -736,7 +736,6 @@ from simulator.evaporation import (
     EvaporationMixin,
     _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
     _VAPOUR_BATCH_NO_DEBITING_PRESSURE_OUTCOME,
-    _VapourResponseOutcome,
     attach_evaluated_transport_pO2,
     attach_pre_evaporation_melt_oxide_kg,
     attach_wall_supply_interval_physical_zero,
@@ -745,7 +744,6 @@ from simulator.evaporation import (
     pressure_vapour_evaluation_consumed,
     publish_wall_supply_on_flux,
     remember_evaluated_transport_pO2,
-    usable_vapour_response,
 )
 from simulator.extraction import ExtractionMixin
 from simulator.melt_backend.base import (
@@ -1371,81 +1369,6 @@ def read_high_t_melt_activity_fallback_notice(
     return dict(notice)
 
 
-def _record_kernel_ok_empty(
-    host: Any,
-    diagnostic: dict[str, Any],
-    *,
-    site: str,
-) -> None:
-    from simulator.silent_zero import (
-        CATEGORY_PROVEN_ZERO,
-        ZeroBecause,
-        merge_notes_into_mapping,
-        note_dict,
-        record_on_host,
-    )
-
-    diagnostic['vapor_pressure_zero_reason'] = 'kernel_ok_empty'
-    detail = (
-        'kernel_status=ok yielded no carrier pressure; the outcome is '
-        'recorded as kernel_ok_empty'
-    )
-    note = note_dict(
-        ZeroBecause.KERNEL_OK_EMPTY,
-        site=site,
-        field='vapor_pressures_Pa',
-        detail=detail,
-        doctrine_category=CATEGORY_PROVEN_ZERO,
-    )
-    merge_notes_into_mapping(diagnostic, [note])
-    record_on_host(
-        host,
-        ZeroBecause.KERNEL_OK_EMPTY,
-        site=site,
-        field='vapor_pressures_Pa',
-        detail=detail,
-        doctrine_category=CATEGORY_PROVEN_ZERO,
-    )
-
-
-def _record_kernel_pressure_map_missing(
-    host: Any,
-    diagnostic: dict[str, Any],
-    *,
-    site: str,
-) -> None:
-    from simulator.silent_zero import (
-        CATEGORY_REFUSE,
-        ZeroBecause,
-        merge_notes_into_mapping,
-        note_dict,
-        record_on_host,
-    )
-
-    # KERNEL_OK_EMPTY is a proven zero only for an explicit empty map. A
-    # missing map is missing provider evidence and remains a typed refusal.
-    detail = (
-        f"kernel_status={diagnostic.get('status', 'unknown')} omitted "
-        'vapor_pressures_Pa; no pressure was evaluated'
-    )
-    note = note_dict(
-        ZeroBecause.REFUSED_UPSTREAM,
-        site=site,
-        field='vapor_pressures_Pa',
-        detail=detail,
-        doctrine_category=CATEGORY_REFUSE,
-    )
-    merge_notes_into_mapping(diagnostic, [note])
-    record_on_host(
-        host,
-        ZeroBecause.REFUSED_UPSTREAM,
-        site=site,
-        field='vapor_pressures_Pa',
-        detail=detail,
-        doctrine_category=CATEGORY_REFUSE,
-    )
-
-
 def _publish_vapor_pressure_kernel_result(
     host: Any,
     result: Any,
@@ -1791,8 +1714,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # this value (d-401).
         self._evaluated_transport_pO2_bar: float | None = None
         self._evaluated_transport_pO2_recorded: bool = False
-        self._vapour_closure_transport_pO2_bar: float | None = None
-        self._vapour_closure_transport_pO2_recorded: bool = False
         self._last_evaporation_flux_diagnostic: Dict[str, Any] = {}
         self._last_partial_melt_offgassing_diagnostic: Dict[str, Any] = {}
         # b-149 silent-zero class: typed zero_because notes (diagnostic only).
@@ -12855,27 +12776,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     **dispatch_kwargs,
                 )
             )
+        diagnostic = dict(kernel_result.diagnostic or {})
         kernel_warnings = getattr(kernel_result, 'warnings', ()) or ()
 
-        request_catalog = getattr(self, 'vapour_rail_catalog', None)
-        request_builder = getattr(request_catalog, 'build_request', None)
-        ledger_reader = getattr(
-            getattr(self, 'atom_ledger', None), 'mol_by_account', None
-        )
-        expected_species = ()
-        if callable(request_builder) and callable(ledger_reader):
-            expected_species = request_builder(ledger_reader())
-        decision = usable_vapour_response(
-            kernel_result,
-            expected_species=expected_species,
-        )
-        diagnostic = dict(decision.diagnostic)
         diagnostic.update(regime_diagnostic)
-        if not isinstance(decision, _VapourResponseOutcome):
-            if not decision.pressures and decision.status == 'ok':
-                _record_kernel_ok_empty(
-                    self, diagnostic, site='core.kernel_ok_empty'
-                )
+        kernel_vp = diagnostic.get('vapor_pressures_Pa') or {}
+        if kernel_vp:
             _publish_vapor_pressure_kernel_result(
                 self,
                 result,
@@ -12886,58 +12792,133 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 backend_sources=backend_sources,
             )
             return
+        else:
+            # Autoreview r8 P1 (2026-05-27, post-0.5.0): the prior code
+            # silently kept the pre-kernel backend vapor-pressure
+            # surface whenever the kernel returned no pressures --
+            # treating ``status='unavailable'`` (the authoritative
+            # VapoRock import succeeded but the adapter call yielded no
+            # result) identically to ``status='ok'`` with no
+            # evaporation expected. Under ``allow_fallback_vapor=False``
+            # that is a silent downgrade: the run continues on
+            # internal-analytical/AlphaMELTS pressures with no operator-visible
+            # signal. Now we distinguish:
+            #
+            #   - status='ok' / empty kernel_vp: legit (e.g. melt
+            #     below evaporation threshold or oxide-only system);
+            #     kernel-computed zero is authoritative.
+            #   - status='unavailable' / 'failed' AND
+            #     allow_fallback_vapor=False: raise loud so the
+            #     operator sees the missing authoritative dispatch
+            #     instead of inheriting silently.
+            #   - status='unavailable' AND allow_fallback_vapor=True:
+            #     keep backend with an explicit warning entry on the
+            #     diagnostic (this is the documented fallback path).
+            # Codex challenge pre-0.5.1 P1 (2026-05-27): malformed
+            # status (None / "") must not authorise backend fallback.
+            # The prior ``getattr(..., 'status', 'ok') or 'ok'`` form
+            # treated missing OR empty status as success -- so any
+            # provider that returned ``status=None`` (broken adapter)
+            # or ``status=""`` (uninitialised) would silently appear
+            # ``ok`` to the gate. Materialise the raw status first so
+            # we can distinguish "missing/empty" from "ok".
+            raw_status = getattr(kernel_result, 'status', None)
+            if raw_status is None or str(raw_status).strip() == '':
+                kernel_status = 'unknown'
+            else:
+                kernel_status = str(raw_status).strip().lower()
+            # Autoreview pre-0.5.1 P1 (2026-05-27): the prior version only
+            # caught {'unavailable', 'failed'}, but the VapoRock provider
+            # also emits 'not_converged' and 'out_of_domain' (per
+            # engines/vaporock/provider.py:211 the canonical kernel
+            # status vocabulary is ``ok | not_converged | out_of_domain
+            # | unavailable``). When kernel_vp is empty AND status is
+            # ANY non-'ok' value, the run is silently downgrading to the
+            # backend surface -- exactly what the r8 fix was meant to
+            # prevent. Invert the check: anything non-'ok' (including
+            # the new 'unknown' bucket for malformed status) with no
+            # kernel pressures is a failure mode under
+            # allow_fallback_vapor=False.
+            if kernel_status == 'ok':
+                result.vapor_pressures_Pa = {}
+                result.vapor_pressures_source = {}
+                diagnostic['vapor_pressures_Pa'] = {}
+                diagnostic['vapor_pressures_source'] = {}
+                diagnostic[
+                    'vapor_pressure_zero_reason'
+                ] = 'kernel_ok_empty'
+                # b-149 instance 2: kernel status=ok with empty pressures is
+                # accepted as an authoritative zero. Instrument (do not refuse)
+                # so the silent-zero class is visible on the diagnostic surface.
+                from simulator.silent_zero import (
+                    CATEGORY_PROVEN_ZERO,
+                    ZeroBecause,
+                    merge_notes_into_mapping,
+                    note_dict,
+                    record_on_host,
+                )
 
-        if decision.reason == 'missing_pressure_map':
-            _record_kernel_pressure_map_missing(
-                self, diagnostic, site='core.kernel_pressure_map_missing'
-            )
-            # A missing map is not an evaluated zero and cannot replace the
-            # previous equilibrium map or consume the dispatch operand.
-            self._last_vapor_pressures_source = dict(
-                getattr(result, 'vapor_pressures_source', {}) or {}
-            )
-            self._last_vapor_pressure_diagnostic = diagnostic
-            return
-
-        kernel_status = decision.status or decision.reason
-        if not self._allow_fallback_vapor:
-            diagnostic_keys = sorted(diagnostic.keys())
-            raise RuntimeError(
-                f"Authoritative VAPOR_PRESSURE dispatch returned "
-                f"status={kernel_status!r} without a usable pressure map; "
-                f"allow_fallback_vapor=False. Diagnostic keys: "
-                f"{diagnostic_keys!r}"
-            )
-        fallback_warning = (
-            f"VAPOR_PRESSURE returned status={kernel_status!r}; "
-            f"falling back to backend vapor pressures under "
-            f"allow_fallback_vapor=True."
+                _sz_note = note_dict(
+                    ZeroBecause.KERNEL_OK_EMPTY,
+                    site='core.kernel_ok_empty',
+                    field='vapor_pressures_Pa',
+                    detail=(
+                        'kernel_status=ok with empty pressures accepted as '
+                        'authoritative zero (kernel_ok_empty); indistinguishable '
+                        'from a computed empty without this typed note'
+                    ),
+                    doctrine_category=CATEGORY_PROVEN_ZERO,
+                )
+                merge_notes_into_mapping(diagnostic, [_sz_note])
+                record_on_host(
+                    self,
+                    ZeroBecause.KERNEL_OK_EMPTY,
+                    site='core.kernel_ok_empty',
+                    field='vapor_pressures_Pa',
+                    detail=_sz_note['detail'],
+                    doctrine_category=CATEGORY_PROVEN_ZERO,
+                )
+            else:
+                if not self._allow_fallback_vapor:
+                    # Codex challenge pre-0.5.1 P2 (2026-05-27): keep the
+                    # exception message bounded so operator logs stay
+                    # readable. Surface the status + the diagnostic keys
+                    # only; full diagnostic dict is on
+                    # ``self._last_vapor_pressure_diagnostic`` for the
+                    # caller that wants the full dump.
+                    diagnostic_keys = sorted(diagnostic.keys())
+                    raise RuntimeError(
+                        f"Authoritative VAPOR_PRESSURE dispatch returned "
+                        f"status={kernel_status!r} with no pressures and "
+                        f"allow_fallback_vapor=False; refusing to silently "
+                        f"continue on backend vapor pressures. Diagnostic "
+                        f"keys: {diagnostic_keys!r}"
+                    )
+                fallback_warning = (
+                    f"VAPOR_PRESSURE returned status={kernel_status!r}; "
+                    f"falling back to backend vapor pressures under "
+                    f"allow_fallback_vapor=True."
+                )
+                kernel_warnings = (
+                    (*kernel_warnings, fallback_warning)
+                    if not isinstance(kernel_warnings, str)
+                    else (kernel_warnings, fallback_warning)
+                )
+                if backend_sources:
+                    result.vapor_pressures_source = dict(backend_sources)
+                diagnostic['vapor_pressures_source'] = dict(
+                    getattr(result, 'vapor_pressures_source', {}) or {}
+                )
+                restore_retained_backend_activity_sources()
+        _publish_vapor_pressure_kernel_result(
+            self,
+            result,
+            diagnostic,
+            consumed_transport_pO2_bar=consumed_transport_pO2_bar,
+            kernel_warnings=kernel_warnings,
+            backend_vp=backend_vp,
+            backend_sources=backend_sources,
         )
-        warnings = diagnostic.get('kernel_vapor_pressure_warnings')
-        if not isinstance(warnings, list):
-            warnings = [warnings] if warnings is not None else []
-        additions = (
-            [kernel_warnings]
-            if isinstance(kernel_warnings, str)
-            else list(kernel_warnings)
-        )
-        diagnostic['kernel_vapor_pressure_warnings'] = [
-            *warnings,
-            *additions,
-            fallback_warning,
-        ]
-        if backend_sources:
-            result.vapor_pressures_source = dict(backend_sources)
-        diagnostic['vapor_pressures_source'] = dict(
-            getattr(result, 'vapor_pressures_source', {}) or {}
-        )
-        restore_retained_backend_activity_sources()
-        if co2_diagnostic:
-            diagnostic['co2_dissociation'] = dict(co2_diagnostic)
-        self._last_vapor_pressures_source = dict(
-            getattr(result, 'vapor_pressures_source', {}) or {}
-        )
-        self._last_vapor_pressure_diagnostic = diagnostic
 
     @staticmethod
     def _kernel_vapor_pressure_source(diagnostic: Mapping[str, Any]) -> str:
