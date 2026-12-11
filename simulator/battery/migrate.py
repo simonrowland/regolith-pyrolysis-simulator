@@ -31272,6 +31272,24 @@ class Migrator:
                             destination="kems-038-matchett-2006",
                         ),
                     )
+                point_uncertainty = uncertainty_for(obs.get("uncertainty"))
+                if yield_key == "series":
+                    # A figure-read loss is still a quantity. The half-width
+                    # is mass percent; the loss child stores the fraction
+                    # (percent / 100). Residue wt% cells keep the parent
+                    # uncertainty and do not inherit this band.
+                    half_amount = _as_dec_or_none(
+                        values.get("mass_loss_read_half_width_pct")
+                    )
+                    if half_amount is not None and half_amount > 0:
+                        point_uncertainty = Uncertainty(
+                            kind=UncertaintyKind.PRINTED,
+                            verbatim=(
+                                f"±{values.get('mass_loss_read_half_width_pct')} M%"
+                            ),
+                            value=half_amount / Decimal(100),
+                            basis="mass_loss_fraction",
+                        )
                 self._emit_exploded_point(
                     parent_id=(
                         f"{obs_id}::mass_loss_fraction"
@@ -31288,7 +31306,7 @@ class Migrator:
                     identity_base=(yield_quantity, species, ident_kwargs),
                     evidence=evidence,
                     admission=point_admission,
-                    uncertainty=uncertainty_for(obs.get("uncertainty")),
+                    uncertainty=point_uncertainty,
                     units=str(obs.get("units") or ""),
                     read_from=read_from,
                     derived_from=derived_from,
@@ -33806,6 +33824,27 @@ class Migrator:
                         **(point_conditions or {}),
                         condition_key: Located(State.of(amount), locator=point_locator),
                     }
+            # Po_Torr is the printed total at the row, not a saturation
+            # pressure. 1 atm = 101325 Pa = 760 Torr, so
+            # Pa = Torr * PA_PER_TORR. _convert_printed_amount owns that
+            # factor. A vapour-pressure quantity keeps Po_Torr as p_sat.
+            # A printed point overwrites an experiment-level default.
+            if q_token_point not in {
+                Quantity.P_SAT,
+                Quantity.P_PARTIAL,
+                Quantity.P_REFERENCE,
+            }:
+                po_torr = _as_dec_or_none(raw_item.get("Po_Torr"))
+                if po_torr is not None:
+                    converted = _convert_printed_amount(po_torr, "Torr")
+                    if converted is not None:
+                        pascal, _trail = converted
+                        point_conditions = {
+                            **(point_conditions or {}),
+                            "total_pressure_Pa": Located(
+                                State.of(pascal), locator=point_locator
+                            ),
+                        }
             parent_pressure = (
                 parent_values.get("pressure_on_throw_Torr")
                 if isinstance(parent_values, Mapping)

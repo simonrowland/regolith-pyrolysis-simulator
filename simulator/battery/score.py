@@ -20247,6 +20247,7 @@ def _knudsen_residue_prediction(
         _duration_seconds_with_source,
         _printed_fm_definition,
         _projected_element_retention_ratio,
+        loss_indexed_cache_token,
         predict_knudsen_residue_composition,
     )
 
@@ -20254,9 +20255,14 @@ def _knudsen_residue_prediction(
     duration_s = None
     duration_source = None
     try:
+        source_document = None
+        source_id = getattr(reference, "source_id", None)
+        if source_id:
+            source_document = _literature_extract(str(source_id))
         cache_source_id = (
             f"knudsen:{reference.experiment_id}:{reference.identity.temperature_K}:"
-            f"{printed_source_pressure(reference)}"
+            f"{printed_source_pressure(reference)}:"
+            f"{loss_indexed_cache_token(reference, context.observations.values())}"
         )
         cached_result = (
             None
@@ -20269,6 +20275,7 @@ def _knudsen_residue_prediction(
             result = predict_knudsen_residue_composition(
                 engine.value, reference, experiment, context.observations.values(),
                 _bench_for_score(experiment, context.benches) if experiment is not None else None,
+                source_document=source_document,
             )
             if cache is not None:
                 _residue_prediction_cache_entry(
@@ -20336,6 +20343,10 @@ def _knudsen_residue_prediction(
             provenance["fm_definition"] = dict(definition_record)
             provenance["predicted_element_retention_ratio"] = value
         else:
+            # Printed loss is the clock. Charge mass and duration cancel, so
+            # the composition branch does not call _resolved_mass_kg or the
+            # duration reader. Retention still reads the printed duration
+            # because that quantity is not a mass-loss fraction.
             value = result["composition_wt_pct"].get(
                 reference.identity.species.formula
             )
@@ -24318,12 +24329,18 @@ def _compile_residual_with_lineage(
             Quantity.RESIDUE_COMPONENT_COMPOSITION,
             Quantity.ELEMENT_RETENTION_RATIO,
         }
-        and experiment is not None and experiment.method.is_value
-        and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+        and experiment is not None
     ):
-        prediction = _knudsen_residue_prediction(
-            context, reference, engine
-        )
+        from simulator.battery.residue import loss_indexed_residue_decision
+
+        if loss_indexed_residue_decision(
+            experiment,
+            reference,
+            context.observations.values(),
+        ).route != "not_loss_indexed":
+            prediction = _knudsen_residue_prediction(
+                context, reference, engine
+            )
     if prediction is None:
         builtin_predictor = (
             predict is _BUILTIN_SCORE_PREDICTOR
@@ -24742,10 +24759,17 @@ def _compile_residual_with_lineage(
     candidate = candidate_observation(reference, prediction)
     knudsen_extent = (
         quantity is Quantity.RESIDUE_COMPONENT_COMPOSITION
-        and experiment is not None and experiment.method.is_value
-        and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+        and experiment is not None
         and prediction.execution.call_evidence == f"{engine.value}:knudsen_residue_extent"
     )
+    if knudsen_extent:
+        from simulator.battery.residue import loss_indexed_residue_decision
+
+        knudsen_extent = loss_indexed_residue_decision(
+            experiment,
+            reference,
+            context.observations.values(),
+        ).route in {"knudsen", "vacuum_free_evaporation"}
     compared_reference = reference.identity
     compared_candidate = candidate.identity
     source_identity = source_reference.identity

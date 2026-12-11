@@ -370,6 +370,8 @@ def _score_store_with_decisions(
         is_sf04_workbook,
         quantity_token,
     )
+    from simulator.battery.residue import loss_indexed_residue_decision
+
     prepared = _prepared or _prepare_score_run(
         context,
         engines=engines,
@@ -626,14 +628,19 @@ def _score_store_with_decisions(
                         if (
                             _shard_failure_reason is None
                             and duplicate_detail is None
+                            and prediction is None
                             and predict is None
                             and isinstance(point.identity, Identity)
                             and quantity in {
                                 Quantity.RESIDUE_COMPONENT_COMPOSITION,
                                 Quantity.ELEMENT_RETENTION_RATIO,
                             }
-                            and experiment is not None and experiment.method.is_value
-                            and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+                            and experiment is not None
+                            and loss_indexed_residue_decision(
+                                experiment,
+                                point,
+                                context.observations.values(),
+                            ).route != "not_loss_indexed"
                         ):
                             prediction = _knudsen_residue_prediction(
                                 context, point, engine, residue_prediction_cache,

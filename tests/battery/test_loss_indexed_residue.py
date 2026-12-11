@@ -1,0 +1,777 @@
+"""Loss-indexed residue: vacuum free evaporation, isothermal anchors, Po_Torr.
+
+The Knudsen multi-temperature path stays the temperature-keyed owner.
+A single temperature uses each row's own sibling loss. Mutations patch
+the production function and must fail that contract.
+"""
+
+from __future__ import annotations
+
+import math
+import sys
+from collections import Counter
+from dataclasses import replace
+from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from simulator.battery.enums import (
+    AdmissionStatus,
+    AmountBasis,
+    Engine,
+    EvidenceClass,
+    ExperimentKind,
+    MethodToken,
+    Phase,
+    Quantity,
+    Rail,
+    UncertaintyKind,
+)
+from simulator.battery.identity import Identity
+from simulator.battery.migrate import (
+    Migrator,
+    PA_PER_TORR,
+    _convert_printed_amount,
+)
+from simulator.battery.records import (
+    Admission,
+    Composition,
+    Evidence,
+    Experiment,
+    FlowRegime,
+    Located,
+    Locator,
+    Observation,
+    PressureEnvironment,
+    Sample,
+    Species,
+    State,
+    Uncertainty,
+    Value,
+    nominal_pressure_pa,
+)
+from simulator.battery.residue import (
+    ResidueChannel,
+    ResidueInventoryRefusal,
+    _anchor_candidates,
+    _extent_from_temperature_map,
+    _isothermal_loss_extent,
+    _select_loss_indexed_extent,
+    integrate_knudsen_residue_inventory,
+    loss_indexed_residue_decision,
+    predict_knudsen_residue_composition,
+)
+from simulator.battery.score import ScoreContext, score_store
+from tests.battery.test_residue_series_plumbing import _migrate_document
+
+ROOT = Path(__file__).resolve().parents[2]
+_LOCATOR = {"page": 3, "published_page": 1108, "table": "1", "figure": "1"}
+
+
+def _locator() -> Locator:
+    return Locator(table="1", published_page=1108, figure="1")
+
+
+def _composition() -> Composition:
+    return Composition(
+        "synthetic",
+        (("FeO", Decimal("0.5")), ("MgO", Decimal("0.5"))),
+        AmountBasis.MOLE_FRACTION,
+    )
+
+
+def _observation(
+    observation_id: str,
+    quantity: Quantity,
+    temperature: str,
+    amount: str,
+    *,
+    evidence: EvidenceClass = EvidenceClass.MEASURED_DIRECT,
+    uncertainty: Uncertainty | None = None,
+    point_conditions: dict | None = None,
+) -> Observation:
+    locator = _locator()
+    return Observation(
+        observation_id,
+        "experiment",
+        Identity(
+            quantity,
+            Species("FeO", Phase.L),
+            subtype=State.of("oxide_wt_percent"),
+            temperature_K=State.of(Decimal(temperature)),
+            composition=State.of(_composition()),
+        ),
+        Value.point_of(amount),
+        uncertainty or Uncertainty(UncertaintyKind.NONE),
+        Evidence(State.of(evidence)),
+        Admission(AdmissionStatus.ADMITTED, "synthetic anchor"),
+        (),
+        source_id="synthetic",
+        locator=locator,
+        point_conditions=point_conditions,
+    )
+
+
+def _experiment(method, *, regime: str | None = None):
+    locator = _locator()
+    return Experiment(
+        "experiment",
+        ExperimentKind.LITERATURE,
+        method,
+        Sample(initial_composition=Located(State.of(_composition()), locator)),
+        {
+            "temperature_K": Located(
+                State.unknown("point temperatures are printed per row"), locator
+            )
+        },
+        PressureEnvironment(
+            Located(State.unknown("not published"), locator),
+            Located(State.unknown("no sweep"), locator),
+            FlowRegime(State.unknown("not published")),
+        ),
+        regime=regime,
+    )
+
+
+def _pressure(pascals: str) -> dict:
+    return {
+        "total_pressure_Pa": Located(
+            State.of(Value.point_of(Decimal(pascals))),
+            _locator(),
+        )
+    }
+
+
+def _isothermal_rows():
+    low = _observation("row-low", Quantity.RESIDUE_COMPONENT_COMPOSITION, "2000", "40")
+    high = _observation("row-high", Quantity.RESIDUE_COMPONENT_COMPOSITION, "2000", "20")
+    loss_low = _observation(
+        "row-low::mass_loss_fraction",
+        Quantity.MASS_LOSS_FRACTION,
+        "2000",
+        "0.05",
+    )
+    loss_high = _observation(
+        "row-high::mass_loss_fraction",
+        Quantity.MASS_LOSS_FRACTION,
+        "2000",
+        "0.20",
+    )
+    return low, high, (low, high, loss_low, loss_high)
+
+
+def _multi_temperature_rows():
+    hot = _observation("hot", Quantity.RESIDUE_COMPONENT_COMPOSITION, "2100", "20")
+    cold_loss = _observation(
+        "cold-loss", Quantity.MASS_LOSS_FRACTION, "2000", "0.1"
+    )
+    hot_loss = _observation(
+        "hot-loss", Quantity.MASS_LOSS_FRACTION, "2100", "0.2"
+    )
+    return hot, (hot, cold_loss, hot_loss)
+
+
+def test_knudsen_method_stays_on_the_orifice_route():
+    reference, rows = _multi_temperature_rows()
+    experiment = _experiment(State.of(MethodToken.KNUDSEN_EFFUSION))
+    decision = loss_indexed_residue_decision(experiment, reference, rows)
+    assert decision.route == "knudsen"
+
+
+def test_vacuum_campaign_uses_its_own_sibling_loss():
+    low, high, rows = _isothermal_rows()
+    experiment = _experiment(
+        State.unknown("method unprinted"),
+        regime="vacuum_chamber_pyrolysis",
+    )
+    assert loss_indexed_residue_decision(experiment, low, rows).route == (
+        "vacuum_free_evaporation"
+    )
+    low_extent = _select_loss_indexed_extent(low, rows)
+    high_extent = _select_loss_indexed_extent(high, rows)
+    assert low_extent.path == [(0.05, 2000.0)]
+    assert high_extent.path == [(0.20, 2000.0)]
+    assert low_extent.figure_read is False
+
+
+def test_vacuum_without_a_printed_loss_stays_on_the_time_clock():
+    """Nagahara 1996 has residue versus time and no mass-loss sibling."""
+
+    reference = _observation(
+        "bead", Quantity.RESIDUE_COMPONENT_COMPOSITION, "2000", "50"
+    )
+    experiment = _experiment(
+        State.unknown("method unprinted"),
+        regime="vacuum_chamber_pyrolysis",
+    )
+    decision = loss_indexed_residue_decision(experiment, reference, (reference,))
+    assert decision.route == "not_loss_indexed"
+
+
+def test_quench_regime_is_not_a_vacuum_campaign():
+    low, _high, rows = _isothermal_rows()
+    experiment = _experiment(
+        State.unknown("method unprinted"),
+        regime="quench_equilibration",
+    )
+    assert loss_indexed_residue_decision(experiment, low, rows).route == (
+        "not_loss_indexed"
+    )
+
+
+def test_tga_stays_off_the_loss_indexed_route():
+    low, _high, rows = _isothermal_rows()
+    experiment = _experiment(State.of(MethodToken.TGA), regime="vacuum_chamber_pyrolysis")
+    assert loss_indexed_residue_decision(experiment, low, rows).route == (
+        "not_loss_indexed"
+    )
+
+
+def test_non_vacuum_printed_total_refuses_gas_film():
+    low, _high, rows = _isothermal_rows()
+    # 760 torr = 101325 Pa, above the 1 Pa vacuum ceiling.
+    pressured = replace(low, point_conditions=_pressure("101325"))
+    experiment = _experiment(
+        State.unknown("method unprinted"),
+        regime="vacuum_chamber_pyrolysis",
+    )
+    decision = loss_indexed_residue_decision(experiment, pressured, rows)
+    assert decision.route == "refuse"
+    assert decision.reason == "loss_indexed_non_vacuum_gas_film"
+    with pytest.raises(ResidueInventoryRefusal) as exc:
+        predict_knudsen_residue_composition(
+            "internal-analytical", pressured, experiment, rows
+        )
+    assert exc.value.reason == "loss_indexed_non_vacuum_gas_film"
+
+
+def test_printed_vacuum_point_is_not_a_gas_film():
+    low, _high, rows = _isothermal_rows()
+    # 1e-5 torr converted by the production Torr owner is below 1 Pa.
+    vacuum_pa, trail = _convert_printed_amount(Decimal("1e-5"), "Torr")
+    assert trail == "Torr_to_Pa"
+    assert vacuum_pa == Decimal("1e-5") * PA_PER_TORR
+    assert vacuum_pa <= 1
+    pressured = replace(low, point_conditions=_pressure(str(vacuum_pa)))
+    experiment = _experiment(
+        State.unknown("method unprinted"),
+        regime="vacuum_chamber_pyrolysis",
+    )
+    assert loss_indexed_residue_decision(experiment, pressured, rows).route == (
+        "vacuum_free_evaporation"
+    )
+
+
+def test_figure_read_anchor_keeps_its_read_band():
+    residue = _observation(
+        "fig",
+        Quantity.RESIDUE_COMPONENT_COMPOSITION,
+        "2000",
+        "51.2",
+        evidence=EvidenceClass.FIGURE_ONLY,
+    )
+    loss = _observation(
+        "fig::mass_loss_fraction",
+        Quantity.MASS_LOSS_FRACTION,
+        "2000",
+        "0.05",
+        evidence=EvidenceClass.FIGURE_ONLY,
+        uncertainty=Uncertainty(
+            UncertaintyKind.PRINTED,
+            verbatim="±1.5 M%",
+            value=Decimal("0.015"),
+            basis="mass_loss_fraction",
+        ),
+    )
+    extent = _select_loss_indexed_extent(residue, (residue, loss))
+    assert extent.figure_read is True
+    assert extent.target == pytest.approx(0.05)
+    assert extent.anchor_uncertainty["value"] == "0.015"
+    assert extent.anchor_uncertainty["basis"] == "mass_loss_fraction"
+    assert extent.anchor_uncertainty["verbatim"] == "±1.5 M%"
+
+
+def test_temperature_keyed_anchor_fails_the_isothermal_series(monkeypatch):
+    import simulator.battery.residue as residue
+
+    low, high, rows = _isothermal_rows()
+    assert _select_loss_indexed_extent(low, rows).target == pytest.approx(0.05)
+    assert _select_loss_indexed_extent(high, rows).target == pytest.approx(0.20)
+
+    def temperature_keyed(reference, pool):
+        from simulator.battery.enums import MEASURED_EVIDENCE
+
+        candidates = _anchor_candidates(reference, pool, MEASURED_EVIDENCE)
+        return _extent_from_temperature_map(
+            reference, pool, candidates, figure_read=False
+        )
+
+    monkeypatch.setattr(residue, "_select_loss_indexed_extent", temperature_keyed)
+    with pytest.raises(ResidueInventoryRefusal) as exc:
+        residue._select_loss_indexed_extent(low, rows)
+    assert exc.value.reason == "measured_mass_loss_fraction_ambiguous"
+    experiment = _experiment(
+        State.unknown("method unprinted"),
+        regime="vacuum_chamber_pyrolysis",
+    )
+    with pytest.raises(ResidueInventoryRefusal) as consumer:
+        predict_knudsen_residue_composition(
+            "internal-analytical", low, experiment, rows
+        )
+    assert consumer.value.reason == "measured_mass_loss_fraction_ambiguous"
+
+
+def test_multi_temperature_path_stays_temperature_keyed(monkeypatch):
+    import simulator.battery.residue as residue
+
+    hot, rows = _multi_temperature_rows()
+    extent = _select_loss_indexed_extent(hot, rows)
+    assert extent.path == [(0.1, 2000.0), (0.2, 2100.0)]
+    assert extent.figure_read is False
+
+    def isothermal_only(reference, pool):
+        from simulator.battery.enums import MEASURED_EVIDENCE
+
+        candidates = _anchor_candidates(reference, pool, MEASURED_EVIDENCE)
+        return _isothermal_loss_extent(reference, pool, candidates)
+
+    monkeypatch.setattr(residue, "_select_loss_indexed_extent", isothermal_only)
+    mutated = residue._select_loss_indexed_extent(hot, rows)
+    assert mutated.path == [(0.2, 2100.0)]
+    assert mutated.path != extent.path
+
+
+def _two_volatile_integrate():
+    channels = (
+        ResidueChannel("Fe", "Fe", "FeO", 1.0, "alpha"),
+        ResidueChannel("Mg", "Mg", "MgO", 0.2, "alpha"),
+        ResidueChannel("O2", "O2", None, 1.0, "oxygen"),
+    )
+    return integrate_knudsen_residue_inventory(
+        {"FeO": 1.0, "MgO": 1.0},
+        channels,
+        lambda _inventory, _logp, _temperature: {
+            "Fe": 1.0, "Mg": 1.0, "O2": 1.0,
+        },
+        temperature_path=((0.4, 2000.0),),
+        measured_mass_loss_fraction=0.4,
+        near_saturated=True,
+        source_fO2_log_by_interval=(-10.0,),
+    )
+
+
+def test_removing_alpha_weighting_changes_the_composition(monkeypatch):
+    weighted = _two_volatile_integrate()
+    import simulator.chemistry.langmuir_knudsen as law
+
+    original = law.knudsen_effusion_relative_weight
+
+    def drop_alpha(pressure, molar_mass, coefficient=1.0):
+        return original(pressure, molar_mass, 1.0)
+
+    monkeypatch.setattr(law, "knudsen_effusion_relative_weight", drop_alpha)
+    unweighted = _two_volatile_integrate()
+    assert weighted.residue_mol["FeO"] != pytest.approx(unweighted.residue_mol["FeO"])
+    assert weighted.residue_mol["MgO"] != pytest.approx(unweighted.residue_mol["MgO"])
+
+
+def test_unity_alpha_matches_the_unweighted_rate(monkeypatch):
+    channels = (
+        ResidueChannel("Fe", "Fe", "FeO", 1.0, "unity"),
+        ResidueChannel("Mg", "Mg", "MgO", 1.0, "unity"),
+        ResidueChannel("O2", "O2", None, 1.0, "oxygen"),
+    )
+
+    def integrate():
+        return integrate_knudsen_residue_inventory(
+            {"FeO": 1.0, "MgO": 1.0},
+            channels,
+            lambda _inventory, _logp, _temperature: {
+                "Fe": 1.0, "Mg": 1.0, "O2": 1.0,
+            },
+            temperature_path=((0.25, 2000.0),),
+            measured_mass_loss_fraction=0.25,
+            near_saturated=True,
+            source_fO2_log_by_interval=(-10.0,),
+        )
+
+    produced = integrate()
+    import simulator.chemistry.langmuir_knudsen as law
+
+    original = law.knudsen_effusion_relative_weight
+    monkeypatch.setattr(
+        law,
+        "knudsen_effusion_relative_weight",
+        lambda pressure, molar_mass, coefficient=1.0: original(
+            pressure, molar_mass, 1.0
+        ),
+    )
+    assert integrate().residue_mol == produced.residue_mol
+
+
+# engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
+@pytest.mark.engine_cache_off
+def test_vacuum_free_evaporation_flags_the_stated_defaults(monkeypatch):
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    reference = _observation(
+        "row-low", Quantity.RESIDUE_COMPONENT_COMPOSITION, "2000", "40"
+    )
+    loss = _observation(
+        "row-low::mass_loss_fraction", Quantity.MASS_LOSS_FRACTION, "2000", "0.2"
+    )
+    experiment = _experiment(
+        State.unknown("method unprinted"),
+        regime="vacuum_chamber_pyrolysis",
+    )
+    monkeypatch.setitem(
+        sys.modules, "openimcc", SimpleNamespace(load_gas_datapack=lambda: object())
+    )
+    monkeypatch.setattr(
+        battery,
+        "_openimcc_gas_channels_and_omission_notices",
+        lambda *args: ([("Fe", ("FeO", 1, 0.5)), ("O2", (None, 1, -1))], ()),
+    )
+    monkeypatch.setattr(
+        residue,
+        "_make_residue_pressure_model",
+        lambda *args, **kwargs: (
+            lambda _inventory, _logp: {"Fe": 1e-8 * 10 ** (-_logp / 2), "O2": 1e5 * 10**_logp}
+        ),
+    )
+    result = predict_knudsen_residue_composition(
+        "internal-analytical", reference, experiment, (reference, loss)
+    )
+    reasons = [notice.reason for notice in result["notices"]]
+    assert any(reason.startswith("melt_well_mixed_assumed") for reason in reasons)
+    assert "evaporation_coefficient_default_applied" in reasons
+    assert any("thermal_schedule.method absent" in reason for reason in reasons)
+    assert not any("near-saturation and molecular effusion" in reason for reason in reasons)
+    assert result["escaped_mass_fraction"] == pytest.approx(0.2)
+    assert math.isfinite(result["escaped_mass_fraction"])
+
+
+def _mass_kg(experiment, kilograms: str):
+    return replace(
+        experiment,
+        sample=replace(
+            experiment.sample,
+            mass_kg=Located(
+                State.of(Value.point_of(Decimal(kilograms))),
+                _locator(),
+            ),
+        ),
+    )
+
+
+def _stub_fe_o2_engine(monkeypatch, *, refuse_nao: bool = False):
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    monkeypatch.setitem(
+        sys.modules, "openimcc", SimpleNamespace(load_gas_datapack=lambda: object())
+    )
+    channels = [("Fe", ("FeO", 1, 0.5)), ("O2", (None, 1, -1))]
+    if refuse_nao:
+        channels.insert(1, ("NaO", ("Na2O", 2, -0.5)))
+    monkeypatch.setattr(
+        battery,
+        "_openimcc_gas_channels_and_omission_notices",
+        lambda *args, channels=channels: (list(channels), ()),
+    )
+
+    def factory(_engine, gas_channels, _gas_pack, **_kwargs):
+        names = {str(channel[0]) for channel in gas_channels}
+
+        def pressures(_inventory, logp):
+            if refuse_nao and "NaO" in names:
+                raise ResidueInventoryRefusal(
+                    "residue_pressure_channels_missing", "NaO"
+                )
+            return {
+                "Fe": 1e-8 * 10 ** (-logp / 2),
+                "O2": 1e5 * 10 ** logp,
+            }
+
+        return pressures
+
+    monkeypatch.setattr(residue, "_make_residue_pressure_model", factory)
+
+
+# engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
+@pytest.mark.engine_cache_off
+def test_reference_mass_cancels_on_the_loss_indexed_route(monkeypatch):
+    """1 mg and 1 g are the same residue. A mass-scaled inventory is not."""
+
+    import simulator.battery.residue as residue
+
+    reference = _observation(
+        "row-low", Quantity.RESIDUE_COMPONENT_COMPOSITION, "2000", "40"
+    )
+    loss = _observation(
+        "row-low::mass_loss_fraction", Quantity.MASS_LOSS_FRACTION, "2000", "0.2"
+    )
+    experiment = _experiment(
+        State.unknown("method unprinted"),
+        regime="vacuum_chamber_pyrolysis",
+    )
+    _stub_fe_o2_engine(monkeypatch)
+
+    def boom(*_args, **_kwargs):
+        raise AssertionError("loss-indexed route called a mass or duration reader")
+
+    monkeypatch.setattr("simulator.battery.score._resolved_mass_kg", boom)
+    monkeypatch.setattr(residue, "_duration_seconds_with_source", boom)
+
+    def predict(kilograms: str):
+        return predict_knudsen_residue_composition(
+            "internal-analytical",
+            reference,
+            _mass_kg(experiment, kilograms),
+            (reference, loss),
+        )
+
+    light = predict("1e-6")
+    heavy = predict("1e-3")
+    assert light["composition_wt_pct"] == pytest.approx(
+        heavy["composition_wt_pct"], rel=1e-12
+    )
+    assert light["escaped_mass_fraction"] == pytest.approx(
+        heavy["escaped_mass_fraction"], rel=1e-12
+    )
+
+    real = residue.integrate_knudsen_residue_inventory
+    scale = {"kg": 1e-6}
+
+    def mass_matters(initial, channels, pressure_model, **kwargs):
+        mutated = dict(initial)
+        mutated["FeO"] = float(mutated["FeO"]) * (scale["kg"] / 1e-6)
+        return real(mutated, channels, pressure_model, **kwargs)
+
+    monkeypatch.setattr(residue, "integrate_knudsen_residue_inventory", mass_matters)
+    scale["kg"] = 1e-6
+    unchanged = predict("1e-6")["composition_wt_pct"]
+    scale["kg"] = 1e-3
+    changed = predict("1e-3")["composition_wt_pct"]
+    assert changed != pytest.approx(unchanged, rel=1e-12)
+
+
+# engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
+@pytest.mark.engine_cache_off
+def test_unpriced_channel_is_omitted_not_stored_as_zero(monkeypatch):
+    import simulator.battery.residue as residue
+
+    reference = _observation(
+        "row-low", Quantity.RESIDUE_COMPONENT_COMPOSITION, "2000", "40"
+    )
+    loss = _observation(
+        "row-low::mass_loss_fraction", Quantity.MASS_LOSS_FRACTION, "2000", "0.2"
+    )
+    experiment = _experiment(
+        State.unknown("method unprinted"),
+        regime="vacuum_chamber_pyrolysis",
+    )
+    _stub_fe_o2_engine(monkeypatch, refuse_nao=True)
+    result = predict_knudsen_residue_composition(
+        "internal-analytical", reference, experiment, (reference, loss)
+    )
+    reasons = [notice.reason for notice in result["notices"]]
+    assert any(
+        reason.startswith("analytical_catalog_channel_omitted: NaO;")
+        and "not entered as zero pressure" in reason
+        for reason in reasons
+    )
+    assert result["escaped_mass_fraction"] == pytest.approx(0.2)
+
+    monkeypatch.setattr(
+        residue,
+        "_without_unpriced_analytical_channels",
+        lambda _engine, gas_channels, *_args, **_kwargs: (tuple(gas_channels), ()),
+    )
+    with pytest.raises(ResidueInventoryRefusal) as refused:
+        predict_knudsen_residue_composition(
+            "internal-analytical", reference, experiment, (reference, loss)
+        )
+    assert refused.value.reason == "residue_pressure_channels_missing"
+
+
+def _series_document(*, po_torr: str | None, half_width: bool, p_sat: bool) -> dict:
+    point = {
+        "T_C": 2000,
+        "mass_loss_pct": 5,
+        "SiO2_wt_pct": "51.2",
+        "locator": _LOCATOR,
+    }
+    if po_torr is not None:
+        point["Po_Torr"] = po_torr
+    values = {
+        "quantity": "residue_composition_vs_time",
+        "method_class": "figure_only" if half_width else "measured_direct",
+        "series": [point],
+    }
+    if half_width:
+        values["admission_status"] = "figure_only"
+        values["mass_loss_read_half_width_pct"] = 1.5
+    observations = [
+        {
+            "observation_id": "residue_series",
+            "type": "composition_series",
+            "locator": _LOCATOR,
+            "phase": "l",
+            "units": "wt%",
+            "values": values,
+        }
+    ]
+    if p_sat:
+        observations.append(
+            {
+                "observation_id": "saturation",
+                "type": "psat_series",
+                "locator": _LOCATOR,
+                "phase": "g",
+                "units": "Torr",
+                "values": {
+                    "quantity": "p_sat",
+                    "method_class": "measured_direct",
+                    "series": [
+                        {"T_C": 2000, "Po_Torr": "1.0", "locator": _LOCATOR}
+                    ],
+                },
+            }
+        )
+    return {
+        "source_id": "loss-indexed-row-promotion",
+        "source": {
+            "citation": "synthetic row promotion",
+            "doi": "10.0000/loss-indexed-row-promotion",
+        },
+        "species": {"SiO2": {"observations": observations}},
+    }
+
+
+def test_po_torr_promotes_to_total_pressure_pa(tmp_path):
+    result = _migrate_document(
+        tmp_path, _series_document(po_torr="1.0e-05", half_width=False, p_sat=True)
+    )
+    expected, trail = _convert_printed_amount(Decimal("1e-5"), "Torr")
+    assert trail == "Torr_to_Pa"
+    residue_rows = [
+        row
+        for row in result.observations.values()
+        if row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    ]
+    assert residue_rows
+    for row in residue_rows:
+        assert nominal_pressure_pa(row.point_conditions["total_pressure_Pa"]) == expected
+    saturation_rows = [
+        row
+        for row in result.observations.values()
+        if row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.P_SAT
+    ]
+    assert saturation_rows
+    for row in saturation_rows:
+        located = (row.point_conditions or {}).get("total_pressure_Pa")
+        assert located is None or nominal_pressure_pa(located) != expected
+
+
+def test_figure_read_half_width_lands_on_the_loss_child_only(tmp_path):
+    result = _migrate_document(
+        tmp_path, _series_document(po_torr=None, half_width=True, p_sat=False)
+    )
+    losses = [
+        row
+        for row in result.observations.values()
+        if row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.MASS_LOSS_FRACTION
+    ]
+    residues = [
+        row
+        for row in result.observations.values()
+        if row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    ]
+    assert losses and residues
+    for row in losses:
+        assert row.uncertainty.kind is UncertaintyKind.PRINTED
+        assert row.uncertainty.verbatim == "±1.5 M%"
+        assert row.uncertainty.value == Decimal("0.015")
+        assert row.uncertainty.basis == "mass_loss_fraction"
+    for row in residues:
+        assert row.uncertainty.basis != "mass_loss_fraction"
+
+
+def score_residue_tally(extract_name: str, *, monkeypatch=None, force_clock: bool = False) -> str:
+    """Score one extract's residue rows and return a printable tally."""
+
+    from simulator.battery.residue import (
+        LossIndexedResidueDecision,
+        loss_indexed_residue_decision,
+    )
+
+    path = ROOT / "data" / "literature" / "extracts" / extract_name
+    migrator = Migrator(ROOT)
+    migrator._migrate_extract(path)
+    migrator.finalize()
+    result = migrator.result
+    route_counts: Counter[str] = Counter()
+    for row in result.observations.values():
+        if not row.identity.quantity.is_value:
+            continue
+        if row.identity.quantity.value is not Quantity.RESIDUE_COMPONENT_COMPOSITION:
+            continue
+        experiment = result.experiments.get(row.experiment_id)
+        decision = loss_indexed_residue_decision(
+            experiment, row, result.observations.values()
+        )
+        route_counts[f"route:{decision.route}"] += 1
+        if decision.reason:
+            route_counts[f"reason:{decision.reason}"] += 1
+    if force_clock:
+        monkeypatch.setattr(
+            "simulator.battery.residue.loss_indexed_residue_decision",
+            lambda *args, **kwargs: LossIndexedResidueDecision("not_loss_indexed"),
+        )
+    context = ScoreContext(
+        works=result.works,
+        experiments=result.experiments,
+        observations=dict(result.observations),
+        root=ROOT,
+    )
+    residuals, _candidates = score_store(
+        context,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        rail=Rail.RESIDUE_COMPOSITION,
+    )
+    counts: Counter[str] = Counter()
+    first_detail = ""
+    for residual in residuals:
+        reference = result.observations.get(residual.reference)
+        if reference is None or not reference.identity.quantity.is_value:
+            continue
+        if reference.identity.quantity.value is not Quantity.RESIDUE_COMPONENT_COMPOSITION:
+            continue
+        counts["rows"] += 1
+        counts[f"status:{residual.status.value}"] += 1
+        if residual.numeric is not None:
+            counts["numeric"] += 1
+            if residual.status.value in {"match", "mismatch", "no_band"}:
+                counts[residual.status.value] += 1
+        else:
+            detail = {} if residual.refusal is None else (residual.refusal.detail or {})
+            counts[f"refused:{detail.get('reason') or 'unspecified'}"] += 1
+            if not first_detail and detail.get("detail"):
+                first_detail = str(detail.get("detail"))[:160]
+    label = "before" if force_clock else "after"
+    parts = [f"{extract_name} {label}"]
+    for key in sorted(route_counts):
+        parts.append(f"{key}={route_counts[key]}")
+    for key in sorted(counts):
+        parts.append(f"{key}={counts[key]}")
+    if first_detail:
+        parts.append(f"detail:{first_detail}")
+    return "\t".join(parts)
