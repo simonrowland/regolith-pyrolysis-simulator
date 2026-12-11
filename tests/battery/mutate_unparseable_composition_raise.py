@@ -10,6 +10,7 @@ test still passed, or it failed for another reason.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -75,7 +76,7 @@ def main() -> int:
                 "score_store_refuses_one_unparseable_name",
             ],
             cwd=ROOT,
-            env=pytest_child_environment(),
+            env=pytest_child_environment(os.environ),
             capture_output=True,
             text=True,
         )

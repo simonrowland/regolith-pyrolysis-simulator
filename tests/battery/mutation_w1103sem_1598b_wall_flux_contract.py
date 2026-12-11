@@ -40,7 +40,7 @@ def main() -> None:
         "_wall_areal_rate_from_existing_flux"
     ]
     try:
-        with patch.dict(os.environ, pytest_child_environment(), clear=True):
+        with patch.dict(os.environ, pytest_child_environment(os.environ), clear=True):
             result = pytest.main(
                 [
                     "-q",

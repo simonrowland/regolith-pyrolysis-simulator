@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import json
 import math
+import os
 import statistics
 import subprocess
 import sys
@@ -374,7 +375,7 @@ def _run_pytest_child(test_path: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-n0", str(test_path)],
         cwd=bench.REPO_ROOT,
-        env=pytest_child_environment(),
+        env=pytest_child_environment(os.environ),
         capture_output=True,
         check=False,
         text=True,
@@ -429,7 +430,7 @@ def test_pytest_child_environment_drops_parent_report_options(
     )
     monkeypatch.setenv("PYTEST_PLUGINS", "tests._plugins.parent_only")
 
-    environment = pytest_child_environment()
+    environment = pytest_child_environment(os.environ)
 
     assert "PYTEST_ADDOPTS" not in environment
     assert "PYTEST_PLUGINS" not in environment

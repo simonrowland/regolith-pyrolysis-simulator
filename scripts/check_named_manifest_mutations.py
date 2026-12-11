@@ -131,7 +131,7 @@ def _run_test(
     *,
     env: dict[str, str] | None = None,
 ) -> bool:
-    test_env = None if env is None else {**os.environ, **env}
+    test_env = {**os.environ, **(env if env is not None else {})}
     try:
         result = subprocess.run(
             [sys.executable, "-m", "pytest", "-q", case.test_nodeid],
