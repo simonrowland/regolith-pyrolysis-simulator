@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
+import simulator.battery.identity as identity_module
 import simulator.battery.migrate as migrate_module
 import simulator.battery.score as score_module
 from simulator.battery.enums import AmountBasis, Engine, Quantity, ValueKind
@@ -25,7 +26,13 @@ from simulator.battery.migrate import (
     migrate,
     wt_pct_to_mole_fraction,
 )
-from simulator.battery.records import Composition, Located, Locator, Value
+from simulator.battery.records import (
+    INITIAL_CHARGE_ONLY_PROXY_FLAG,
+    Composition,
+    Located,
+    Locator,
+    Value,
+)
 from simulator.battery.residue import (
     IsolatedOpenImccWorkerError,
     ResidueInventoryRefusal,
@@ -87,11 +94,12 @@ def _bare_observation(**identity_fields: object) -> SimpleNamespace:
     )
 
 
-def _mole_composition() -> Composition:
+def _mole_composition(*, proxy_flag: str | None = None) -> Composition:
     return Composition(
         basis="oxide",
         components=(("SiO2", Decimal("0.5")), ("MgO", Decimal("0.5"))),
         amount_basis=AmountBasis.MOLE_FRACTION,
+        proxy_flag=proxy_flag,
     )
 
 
@@ -361,9 +369,11 @@ def test_removing_the_named_lookup_leaves_the_prose_start_unknown(
     assert _start_map(rows[0]) is None
 
 
-def test_identity_mole_composition_is_the_residue_start() -> None:
+def test_initial_charge_identity_proxy_is_the_residue_start() -> None:
     observation = _bare_observation(
-        composition=State.of(_mole_composition()),
+        composition=State.of(
+            _mole_composition(proxy_flag=INITIAL_CHARGE_ONLY_PROXY_FLAG)
+        ),
     )
     weights, _locator, field = _starting_oxide_weights(observation)
     assert field == "identity.composition"
@@ -373,19 +383,31 @@ def test_identity_mole_composition_is_the_residue_start() -> None:
     assert fractions["MgO"] == pytest.approx(Decimal("0.5"))
 
 
-def test_without_the_identity_composition_read_the_start_is_unstated(
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(
-        "simulator.battery.score._identity_oxide_weights",
-        lambda *_args, **_kwargs: None,
-    )
+def test_untyped_identity_composition_is_not_the_residue_start() -> None:
     observation = _bare_observation(
         composition=State.of(_mole_composition()),
     )
     with pytest.raises(ResidueInventoryRefusal) as exc:
         _starting_oxide_weights(observation)
     assert exc.value.reason == "initial_composition_not_stated"
+
+
+def test_located_point_start_precedes_identity_charge_proxy() -> None:
+    observation = _bare_observation(
+        composition=State.of(
+            _mole_composition(proxy_flag=INITIAL_CHARGE_ONLY_PROXY_FLAG)
+        ),
+    )
+    observation.point_conditions = {
+        "starting_composition": Located(
+            State.of({name: Decimal(value) for name, value in _OXIDES.items()}),
+            _locator(),
+        )
+    }
+    weights, locator, field = _starting_oxide_weights(observation)
+    assert field == "point_conditions.starting_composition"
+    assert locator == _locator()
+    assert weights["FeO"] == Decimal("36.7")
 
 
 def test_a_prose_starting_composition_is_not_parsed() -> None:
@@ -423,9 +445,9 @@ def test_identity_sample_mass_unblocks_the_residue_mass_gate() -> None:
     observation = _bare_observation(
         sample_mass_kg=State.of(Decimal("0.001")),
     )
-    amount, _locator, field = _resolved_mass_kg(observation, "SC12")
-    assert amount == Decimal("0.001")
-    assert field == "identity.sample_mass_kg"
+    resolved = _resolved_mass_kg(observation, "SC12")
+    assert resolved.amount == Decimal("0.001")
+    assert resolved.field == "identity.sample_mass_kg"
 
 
 def test_without_the_identity_mass_read_the_residue_mass_is_unstated(
@@ -468,9 +490,9 @@ def test_initial_mass_mg_is_indexed_as_kilograms(monkeypatch) -> None:
     assert found is not None
     assert found[0] == Decimal("182.7") * Decimal("1e-6")
     assert found[2] == "initial_mass_mg_as_printed"
-    amount, _locator, field = _resolved_mass_kg(_bare_observation(), "SC12")
-    assert amount == found[0]
-    assert field == "initial_mass_mg_as_printed"
+    resolved = _resolved_mass_kg(_bare_observation(), "SC12")
+    assert resolved.amount == found[0]
+    assert resolved.field == "initial_mass_mg_as_printed"
 
 
 def test_removing_the_milligram_field_refuses_the_mass(monkeypatch) -> None:
@@ -940,14 +962,14 @@ def test_sample_id_with_a_space_becomes_the_residue_row_token(tmp_path: Path) ->
     assert tokens.count(None) == 1
 
 
-def test_score_sample_tokens_use_the_migration_owner(monkeypatch) -> None:
+def test_score_sample_tokens_use_the_identity_owner(monkeypatch) -> None:
     calls: list[object] = []
 
     def owner(value: object) -> str:
         calls.append(value)
         return "owner-token"
 
-    monkeypatch.setattr(migrate_module, "_sample_start_token", owner)
+    monkeypatch.setattr(identity_module, "_normalize_sample_token", owner)
     observation = SimpleNamespace(
         locator=Locator(page=1, note="row=HCHPM 1-1")
     )
@@ -984,6 +1006,78 @@ def test_score_sample_tokens_use_the_migration_owner(monkeypatch) -> None:
     assert calls == ["HCHPM 1-1", "HCHPM−1−1"]
 
 
+def test_sample_token_normalization_behavior_is_pinned() -> None:
+    printed = " HCHPM−1—1 "
+    expected = "HCHPM-1-1"
+
+    assert identity_module._normalize_sample_token(printed) == expected
+    observation = SimpleNamespace(
+        locator=Locator(page=1, note=f"row={printed}")
+    )
+    assert score_module._residue_sample_token(observation) == expected
+    assert identity_module._normalize_sample_token("") is None
+    assert identity_module._normalize_sample_token(None) is None
+
+
+def test_sample_token_consumer_copy_mutations_are_killed(
+    monkeypatch, tmp_path: Path
+) -> None:
+    original = identity_module._normalize_sample_token
+    calls: list[object] = []
+
+    def owner(value: object) -> str | None:
+        calls.append(value)
+        return original(value)
+
+    def legacy_copy(value: object) -> str | None:
+        if not isinstance(value, str):
+            return None
+        token = (
+            value.replace("\u2013", "-")
+            .replace("\u2014", "-")
+            .replace("\u2212", "-")
+            .strip()
+        )
+        return token or None
+
+    monkeypatch.setattr(identity_module, "_normalize_sample_token", owner)
+    printed = "HCHPM−1−1"
+    observation = SimpleNamespace(
+        locator=Locator(page=1, note=f"row={printed}")
+    )
+
+    def assert_score_uses_owner() -> None:
+        calls.clear()
+        assert score_module._residue_sample_token(observation) == "HCHPM-1-1"
+        assert calls == [printed]
+
+    assert_score_uses_owner()
+    monkeypatch.setattr(
+        score_module,
+        "_identity",
+        SimpleNamespace(_normalize_sample_token=legacy_copy),
+    )
+    with pytest.raises(AssertionError):
+        assert_score_uses_owner()
+
+    monkeypatch.setattr(score_module, "_identity", identity_module)
+
+    def assert_migration_uses_owner(root_dir: Path) -> None:
+        calls.clear()
+        result = _migrate_document(root_dir, _spaced_run_document())
+        assert calls
+        assert "HCHPM 1-1" in _residue_tokens(result)
+
+    assert_migration_uses_owner(tmp_path / "owner")
+    monkeypatch.setattr(
+        migrate_module,
+        "_identity",
+        SimpleNamespace(_normalize_sample_token=legacy_copy),
+    )
+    with pytest.raises(AssertionError):
+        assert_migration_uses_owner(tmp_path / "mutated")
+
+
 def test_without_the_sample_row_stamp_the_spaced_run_has_no_token(
     monkeypatch, tmp_path: Path
 ) -> None:
@@ -996,6 +1090,49 @@ def test_without_the_sample_row_stamp_the_spaced_run_has_no_token(
     assert "HCHPM 1-1" not in tokens
     assert tokens.count("SC12") == 1
     assert tokens.count(None) == 2
+
+
+def test_residue_sample_token_uses_the_only_experiment_sample(monkeypatch) -> None:
+    _install_extract(
+        monkeypatch,
+        {
+            "experiments": [
+                {
+                    "experiment_id": "single-run",
+                    "sample": {"material_as_published": "basalt"},
+                }
+            ],
+            "species": {},
+        },
+    )
+    observation = _bare_observation()
+    observation.experiment_id = "plumbing-fixture::single-run"
+    observation.locator = Locator(page=1, note="Table 1")
+    assert _residue_sample_token(observation) == "plumbing-fixture::single-run"
+
+
+def test_residue_sample_token_keeps_multiple_experiment_samples_ambiguous(
+    monkeypatch,
+) -> None:
+    _install_extract(
+        monkeypatch,
+        {
+            "experiments": [
+                {
+                    "experiment_id": "multiple-runs",
+                    "samples": [
+                        {"sample_id": "run-a"},
+                        {"sample_id": "run-b"},
+                    ],
+                }
+            ],
+            "species": {},
+        },
+    )
+    observation = _bare_observation()
+    observation.experiment_id = "plumbing-fixture::multiple-runs"
+    observation.locator = Locator(page=1, note="Table 1")
+    assert _residue_sample_token(observation) is None
 
 
 def test_without_composition_id_the_run_token_does_not_join(
@@ -1133,9 +1270,9 @@ def test_without_context_rows_the_initial_charge_does_not_join(
     assert all(_start_map(row) is None for row in rows)
 
 
-def _lu_context() -> ScoreContext:
+def _lu_context(extract_path: Path = LU_EXTRACT) -> ScoreContext:
     migrator = Migrator(ROOT)
-    migrator._migrate_extract(LU_EXTRACT)
+    migrator._migrate_extract(extract_path)
     migrator.finalize()
     result = migrator.result
     return ScoreContext(
@@ -1144,6 +1281,17 @@ def _lu_context() -> ScoreContext:
         observations=result.observations,
         root=ROOT,
     )
+
+
+def _lu_context_with_trace_ppm_in_start(tmp_path: Path) -> ScoreContext:
+    document = yaml.safe_load(LU_EXTRACT.read_text(encoding="utf-8"))
+    sample = document["experiments"][0]["sample"]
+    start_map = sample["printed_composition"]["state"]["value"]
+    trace_ppm = sample["initial_elemental_composition_ppm"]["state"]["value"]
+    start_map.update({f"{element}_ppm": amount for element, amount in trace_ppm.items()})
+    extract_path = tmp_path / LU_EXTRACT.name
+    extract_path.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+    return _lu_context(extract_path)
 
 
 def _lu_silica(context: ScoreContext):
@@ -1157,30 +1305,39 @@ def _lu_silica(context: ScoreContext):
     )
 
 
-def test_printed_ppm_keys_stay_out_of_the_oxide_charge() -> None:
+def test_lu_trace_ppm_stays_separate_from_the_oxide_charge() -> None:
     context = _lu_context()
     row = _lu_silica(context)
     weights, _locator, _field = _starting_oxide_weights(
         row, context.experiments.get(row.experiment_id)
     )
-    assert "Nb_ppm" in weights
-    assert weights["Nb_ppm"] == Decimal("84")
+    assert "Nb" not in weights
+    assert "Ta" not in weights
     oxides, omitted = _oxide_charge_omitting_printed_ppm(weights)
-    assert "Nb_ppm" not in oxides and "Ta_ppm" not in oxides
     assert oxides["SiO2"] == Decimal("63.26")
-    assert omitted == ("Nb", "Ta")
+    assert omitted == ()
     assert Decimal("84") not in oxides.values()
 
 
-def test_lu_ppm_keys_refuse_on_mass_and_name_the_omission(monkeypatch) -> None:
+def test_lu_trace_ppm_keys_are_omitted_from_the_oxide_charge(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(
         "simulator.battery.residue.predict_mass_loss_fraction",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(
             AssertionError("ppm keys reached the integrator")
         ),
     )
-    context = _lu_context()
+    context = _lu_context_with_trace_ppm_in_start(tmp_path)
     row = _lu_silica(context)
+    weights, _locator, _field = _starting_oxide_weights(
+        row, context.experiments.get(row.experiment_id)
+    )
+    assert weights["Nb_ppm"] == Decimal("84")
+    assert weights["Ta_ppm"] == Decimal("204")
+    oxides, omitted = _oxide_charge_omitting_printed_ppm(weights)
+    assert "Nb_ppm" not in oxides and "Ta_ppm" not in oxides
+    assert oxides["SiO2"] == Decimal("63.26")
+    assert omitted == ("Nb", "Ta")
+
     narrowed = ScoreContext(
         works=context.works,
         experiments=context.experiments,
@@ -1197,17 +1354,14 @@ def test_lu_ppm_keys_refuse_on_mass_and_name_the_omission(monkeypatch) -> None:
         and item.refusal.detail["reason"] == "sample_mass_not_stated"
         for item in scored
     )
-    reasons = [
-        notice.reason
+    assert any(
+        notice.reason == "printed_ppm_omitted_from_oxide_charge:Nb,Ta"
         for item in scored
         for notice in item.notices
-    ]
-    assert any(
-        reason == "printed_ppm_omitted_from_oxide_charge:Nb,Ta" for reason in reasons
     )
 
 
-def test_without_the_ppm_predicate_lu_refuses_the_formula(monkeypatch) -> None:
+def test_without_the_ppm_predicate_lu_refuses_the_formula(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(
         "simulator.battery.migrate._is_printed_ppm_amount_key",
         lambda _name: False,
@@ -1218,7 +1372,7 @@ def test_without_the_ppm_predicate_lu_refuses_the_formula(monkeypatch) -> None:
             AssertionError("an unparsed ppm key reached the integrator")
         ),
     )
-    context = _lu_context()
+    context = _lu_context_with_trace_ppm_in_start(tmp_path)
     row = _lu_silica(context)
     narrowed = ScoreContext(
         works=context.works,

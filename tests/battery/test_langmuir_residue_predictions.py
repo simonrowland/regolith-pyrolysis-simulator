@@ -44,7 +44,7 @@ NEUMAN_CAO = (
 ZHANG_SIO2 = (
     "zhang-2021-acsesc-si::"
     "zhang_2021_table1_bas1400c15m_residue_composition::"
-    "T=1673.15:row=bas1400c15m:h=5f66783a4627"
+    "T=1673.15:row=bas1400c15m:h=cff0462663ba"
 )
 
 
@@ -920,9 +920,7 @@ def test_retention_mapping_uses_printed_basis_and_mutation_kills_flip(
     weights, _locator, _field = score_module._starting_oxide_weights(reference)
     sample_token = score_module._residue_sample_token(reference)
     assert sample_token is not None
-    mass_kg, _mass_locator, _mass_field = score_module._resolved_mass_kg(
-        reference, sample_token
-    )
+    mass_kg = score_module._resolved_mass_kg(reference, sample_token).amount
     initial = residue._mass_loss_initial_inventory_mol(
         {str(name): float(amount) for name, amount in weights.items()},
         float(mass_kg),
@@ -1171,26 +1169,37 @@ def test_fcmas_charge_is_not_partitioned() -> None:
         "MgO": 1.0,
         "CaO": 1.0,
     }
-    engine, spectators = _partition_openimcc_residue_composition(composition)
+    engine, spectators, omitted = _partition_openimcc_residue_composition(composition)
     assert spectators == {}
+    assert omitted == {}
     assert engine is composition
     ferric = {"SiO2": 1.0, "Fe2O3": 0.2}
-    ferric_engine, ferric_spectators = _partition_openimcc_residue_composition(ferric)
+    ferric_engine, ferric_spectators, ferric_omitted = (
+        _partition_openimcc_residue_composition(ferric)
+    )
     assert ferric_spectators == {}
+    assert ferric_omitted == {}
     assert ferric_engine is ferric
     alkalis = {"SiO2": 1.0, "Na2O": 0.2, "K2O": 0.1}
-    alkali_engine, alkali_spectators = _partition_openimcc_residue_composition(alkalis)
+    alkali_engine, alkali_spectators, alkali_omitted = (
+        _partition_openimcc_residue_composition(alkalis)
+    )
     assert alkali_spectators == {}
+    assert alkali_omitted == {}
     assert alkali_engine is alkalis
     rubidium = {"SiO2": 1.0, "Rb2O": 0.05}
-    rubidium_engine, rubidium_spectators = _partition_openimcc_residue_composition(
-        rubidium
+    rubidium_engine, rubidium_spectators, rubidium_omitted = (
+        _partition_openimcc_residue_composition(rubidium)
     )
     assert rubidium_spectators == {}
+    assert rubidium_omitted == {}
     assert rubidium_engine is rubidium
     both = {"SiO2": 1.0, "Cr2O3": 0.01, "Rb2O": 0.05}
-    both_engine, both_spectators = _partition_openimcc_residue_composition(both)
+    both_engine, both_spectators, both_omitted = (
+        _partition_openimcc_residue_composition(both)
+    )
     assert both_spectators == {}
+    assert both_omitted == {}
     assert both_engine is both
 
 
@@ -1241,10 +1250,11 @@ def test_zero_spectator_matches_the_in_domain_engine_call(
     )
     domain = {"SiO2": 1.0, "MgO": 0.4}
     with_zero = {"SiO2": 1.0, "MgO": 0.4, "Cr2O3": 0.0}
-    zero_engine, zero_spectators = residue._partition_openimcc_residue_composition(
-        with_zero
+    zero_engine, zero_spectators, zero_omitted = (
+        residue._partition_openimcc_residue_composition(with_zero)
     )
     assert zero_spectators == {}
+    assert zero_omitted == {}
     assert zero_engine == domain
     assert model(domain, -5.0) == model(with_zero, -5.0)
     assert seen[0] == seen[1] == {"SiO2": 1.0, "MgO": 0.4}

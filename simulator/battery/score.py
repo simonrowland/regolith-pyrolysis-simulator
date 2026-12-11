@@ -27,6 +27,7 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation, ROUND_FLOOR, localcontext
 from fractions import Fraction
 from functools import cached_property, lru_cache, partial
+from itertools import product
 from pathlib import Path
 from types import MappingProxyType
 from typing import (
@@ -37,6 +38,7 @@ from typing import (
     Iterator,
     Literal,
     Mapping,
+    NamedTuple,
     Protocol,
     Sequence,
     TextIO,
@@ -47,7 +49,7 @@ import yaml
 from simulator.chemistry.formula_text import fold_subscript_digits
 from simulator.battery.decimal_tokens import decimal_token as _dec_token
 from simulator.battery.oxygen_identity import log10_fo2_to_pa
-import simulator.battery.migrate as _migrate
+import simulator.battery.identity as _identity
 from simulator.supervised_process_pool import (
     supervised_process_map,
 )
@@ -238,11 +240,13 @@ from simulator.battery.records import (
     Locator,
     Notice,
     Observation,
+    StatedDefault,
     Residual,
     ResidualExclusion,
     ResidualNumeric,
     ResidualRefusal,
     State,
+    ThermalSchedule,
     Uncertainty,
     Value,
     Work,
@@ -673,6 +677,10 @@ FLAGGED_STRATUM_STATED_DEFAULT_FO2 = "stated-default-fo2"
 FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE = "stated-default-total-pressure"
 FLAGGED_STRATUM_STATED_DEFAULT_ACTIVITY_MODEL = "stated-default-activity-model"
 FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION = "near_reference_transition"
+# d-460. The residue omission and the ferric-release sentence leave the
+# clean tier. d-492: the kind stays the kind; the reason token is the stratum.
+FLAGGED_STRATUM_INPUT_OMITTED = "input-omitted"
+FLAGGED_STRATUM_ENGINE_MODEL_CAVEAT = "engine-model-caveat"
 
 
 @dataclass(frozen=True)
@@ -3025,6 +3033,18 @@ def _classify_flagged_notice_facts(
         for _kind, reason, _band in notices
     ):
         strata.append(FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION)
+    if any(
+        isinstance(reason, str)
+        and reason.startswith("unsupported_component_omitted")
+        for _kind, reason, _band in notices
+    ):
+        strata.append(FLAGGED_STRATUM_INPUT_OMITTED)
+    if any(
+        isinstance(reason, str)
+        and reason.startswith("ferric oxygen release")
+        for _kind, reason, _band in notices
+    ):
+        strata.append(FLAGGED_STRATUM_ENGINE_MODEL_CAVEAT)
     return tuple(strata)
 
 
@@ -10738,6 +10758,26 @@ def _langmuir_evaluated_pressure_pa(
     return Decimal(str(_DEFAULT_PRESSURE_BAR)) * PA_PER_BAR_DEC
 
 
+def _decision_records_owner_pressure(decision: object) -> bool:
+    """True when the method owner reduced a range or applied a printed regime.
+
+    The congruent vacuum preset otherwise records its own 1e-6 bar backstop.
+    That backstop must not replace a geometric-mean interval or a regime
+    default the owner already chose.
+    """
+
+    texts = [str(getattr(decision, "pressure_assumption", "") or "")]
+    flags = getattr(decision, "flags", ()) or ()
+    if isinstance(flags, tuple):
+        texts.extend(str(flag) for flag in flags)
+    blob = "\n".join(texts)
+    return (
+        "pressure_default_from_printed_range:" in blob
+        or "pressure_regime_unmapped:" in blob
+        or "experiment_regime=" in blob
+    )
+
+
 def _langmuir_route_pressure_pa(
     experiment: Experiment,
     observation: Observation,
@@ -10750,10 +10790,11 @@ def _langmuir_route_pressure_pa(
     Premise: an unprinted total pressure is not a vacuum. The far-field
     species pressure is not this total; the method owner keeps that at
     0 Pa unless the row is a vacuum congruent preset.
-    Relation: a printed point or upper bound wins. The congruent vacuum
-    preset otherwise uses the existing 1e-6 bar scorer default. Every
-    other unprinted pressure uses the method owner's flagged 101325 Pa
-    and does not call total_pressure_bar_for_score.
+    Relation: a printed point or upper bound wins. The method owner fills
+    every other unstated total (flagged 0.1 Pa when the apparatus is
+    vacuum, flagged 101325 Pa otherwise) onto the decision. The congruent
+    vacuum preset, if that decision is still unset, uses the existing
+    1e-6 bar scorer default and does not call a second regime choice.
     Units: both owners return Pa. 101325 Pa = 1.01325 bar. 1e-6 bar = 0.1 Pa.
     Limit: a vacuum Langmuir source with a printed ceiling, such as
     Zhang at 0.0001 Pa, still returns that ceiling.
@@ -10762,6 +10803,29 @@ def _langmuir_route_pressure_pa(
     from simulator.battery.residue import ResidueInventoryRefusal
 
     if congruent_vacuum_preset:
+        printed_point = _printed_total_pressure_pa(
+            experiment.pressure_environment.total_pressure_Pa
+        )
+        if printed_point is not None:
+            return printed_point
+        # The preset's 1e-6 bar backstop stays when the decision did not
+        # reduce a printed interval or apply a printed experiment regime.
+        # Those two are the method owner's number. The invalid-identity
+        # refusal still runs before that number is recorded.
+        if _decision_records_owner_pressure(decision):
+            total = getattr(decision, "total_pressure_Pa", None)
+            if (
+                isinstance(total, (int, float))
+                and not isinstance(total, bool)
+                and math.isfinite(float(total))
+                and float(total) >= 0.0
+            ):
+                _bar, _notice, invalid = total_pressure_bar_for_score(
+                    observation.identity, Quantity.MASS_LOSS_FRACTION
+                )
+                if invalid is not None:
+                    raise ResidueInventoryRefusal(invalid)
+                return Decimal(str(total))
         return _langmuir_evaluated_pressure_pa(experiment, observation)
     printed = _printed_total_pressure_pa(
         experiment.pressure_environment.total_pressure_Pa
@@ -15042,6 +15106,7 @@ def _predict_mass_loss_with_residue(
         IsolatedOpenImccWorkerError,
         ResidueEngineNonconvergence,
         ResidueInventoryRefusal,
+        _duration_seconds_with_source,
         _mass_loss_schedule_preset,
         predict_mass_loss_fraction,
     )
@@ -15089,6 +15154,7 @@ def _predict_mass_loss_with_residue(
         None if temperature is None else float(temperature),
     )
     try:
+        duration_resolution = _duration_seconds_with_source(experiment, observation)
         result = predict_mass_loss_fraction(
             engine.value,
             experiment,
@@ -15204,7 +15270,17 @@ def _predict_mass_loss_with_residue(
         Notice(
             kind=(
                 NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
-                if flag.startswith("mass_loss_total_pressure_assumption:")
+                if flag.startswith((
+                    "mass_loss_total_pressure_assumption:",
+                    "pressure_default_applied:",
+                    "pressure_default_from_printed_range:",
+                    "pressure_regime_unmapped:",
+                ))
+                else NoticeKind.STATED_DEFAULT
+                if flag.startswith((
+                    "sample_mass_default_",
+                    "duration_default_from_printed_range:",
+                ))
                 else NoticeKind.ENGINE_MODEL_CAVEAT
                 if flag.startswith("input_field:")
                 else NoticeKind.UNVERIFIED_APPARATUS
@@ -15230,13 +15306,35 @@ def _predict_mass_loss_with_residue(
             ),
             origin=(
                 "score:predict_with_engine"
-                if flag.startswith("mass_loss_total_pressure_assumption:")
+                if flag.startswith((
+                    "mass_loss_total_pressure_assumption:",
+                    "pressure_default_applied:",
+                    "pressure_default_from_printed_range:",
+                    "pressure_regime_unmapped:",
+                    "duration_default_from_printed_range:",
+                ))
                 else f"engine:{engine.value}"
+            ),
+            stated_default=(
+                duration_resolution.stated_default
+                if flag == duration_resolution.flag
+                else _sample_mass_stated_default(flag)
+                if flag.startswith("sample_mass_default_")
+                else None
             ),
         )
         for flag in result.engine_flags
         if "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
-        or flag.startswith(("alpha_extrapolated:", "mass_loss_", "input_field:"))
+        or flag.startswith((
+            "alpha_extrapolated:",
+            "mass_loss_",
+            "input_field:",
+            "pressure_default_applied:",
+            "pressure_default_from_printed_range:",
+            "pressure_regime_unmapped:",
+            "sample_mass_default_",
+            "duration_default_from_printed_range:",
+        ))
     ) + omission_notices(result.engine_metadata.get("below_threshold_omissions"))
     domain_notices = tuple(n for n in notices if n.kind is NoticeKind.OUT_OF_CERTIFIED_BAND)
     diagnostics = {
@@ -20178,6 +20276,7 @@ def _knudsen_residue_prediction(
         _duration_seconds_with_source,
         _printed_fm_definition,
         _projected_element_retention_ratio,
+        loss_indexed_cache_token,
         predict_knudsen_residue_composition,
     )
 
@@ -20185,9 +20284,14 @@ def _knudsen_residue_prediction(
     duration_s = None
     duration_source = None
     try:
+        source_document = None
+        source_id = getattr(reference, "source_id", None)
+        if source_id:
+            source_document = _literature_extract(str(source_id))
         cache_source_id = (
             f"knudsen:{reference.experiment_id}:{reference.identity.temperature_K}:"
-            f"{printed_source_pressure(reference)}"
+            f"{printed_source_pressure(reference)}:"
+            f"{loss_indexed_cache_token(reference, context.observations.values())}"
         )
         cached_result = (
             None
@@ -20200,6 +20304,7 @@ def _knudsen_residue_prediction(
             result = predict_knudsen_residue_composition(
                 engine.value, reference, experiment, context.observations.values(),
                 _bench_for_score(experiment, context.benches) if experiment is not None else None,
+                source_document=source_document,
             )
             if cache is not None:
                 _residue_prediction_cache_entry(
@@ -20207,9 +20312,17 @@ def _knudsen_residue_prediction(
                 )
         provenance = {k: v for k, v in result.items() if k != "notices"}
         if is_retention:
-            duration_s, duration_source = _duration_seconds_with_source(
+            duration_resolution = _duration_seconds_with_source(
                 experiment, reference
             )
+            duration_s = duration_resolution.seconds
+            duration_source = duration_resolution.source
+            if duration_resolution.flag is not None:
+                provenance["duration_flag"] = duration_resolution.flag
+                provenance["duration_endpoints_s"] = [
+                    duration_resolution.endpoint_low_s,
+                    duration_resolution.endpoint_high_s,
+                ]
             definition, definition_record = _printed_fm_definition(
                 (reference.point_conditions or {}).get("fm_definition")
             )
@@ -20267,6 +20380,10 @@ def _knudsen_residue_prediction(
             provenance["fm_definition"] = dict(definition_record)
             provenance["predicted_element_retention_ratio"] = value
         else:
+            # Printed loss is the clock. Charge mass and duration cancel, so
+            # the composition branch does not call _resolved_mass_kg or the
+            # duration reader. Retention still reads the printed duration
+            # because that quantity is not a mass-loss fraction.
             value = result["composition_wt_pct"].get(
                 reference.identity.species.formula
             )
@@ -20275,12 +20392,25 @@ def _knudsen_residue_prediction(
                 "element_unavailable" if is_retention else "channel_missing",
                 reference.identity.species.formula,
             )
+        duration_notices = (
+            (
+                Notice(
+                    kind=NoticeKind.STATED_DEFAULT,
+                    affected_quantities=(reported_quantity,),
+                    reason=duration_resolution.flag,
+                    origin="simulator.battery.residue._duration_seconds_with_source",
+                    stated_default=duration_resolution.stated_default,
+                ),
+            )
+            if is_retention and duration_resolution.flag is not None
+            else ()
+        )
         return EnginePrediction(
             engine=engine, channel=ENGINE_CHANNELS[engine],
             execution=Execution(state=ExecutionState.PRODUCED, call_evidence=f"{engine.value}:knudsen_residue_extent"),
             value=Decimal(str(value)), unit=QUANTITY_UNITS[reported_quantity],
             coefficient_sources=ENGINE_COEFFICIENT_SOURCES[engine], lineage_complete=False,
-            notices=result["notices"], identity=reference.identity,
+            notices=(*result["notices"], *duration_notices), identity=reference.identity,
             refusal_detail=provenance,
         )
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
@@ -20736,16 +20866,107 @@ _LANGMUIR_PRESET_ORIGIN = "langmuir-residue-preset"
 
 
 def _residue_sample_token(observation: Observation) -> str | None:
-    note = None if observation.locator is None else observation.locator.note
-    if not isinstance(note, str):
-        return None
-    # The run token may contain spaces (Zhang thesis "HCHPM 1-1"). The note
-    # segment ends at the next ';', which is how locator extras are joined.
-    match = re.search(r"row=([^;]+)", note)
-    if match is None:
-        return None
-    return _migrate._sample_start_token(match.group(1))
+    def sample_token(raw: object) -> str | None:
+        if not isinstance(raw, (str, int, float)) or isinstance(raw, bool):
+            return None
+        return _identity._normalize_sample_token(str(raw))
 
+    def locator_sample_token(locator: object) -> str | None:
+        note = (
+            locator.get("note")
+            if isinstance(locator, Mapping)
+            else getattr(locator, "note", None)
+        )
+        if not isinstance(note, str):
+            return None
+        # The run token may contain spaces (Zhang thesis "HCHPM 1-1"). The note
+        # segment ends at the next ';', which is how locator extras are joined.
+        match = re.search(r"row=([^;]+)", note)
+        return None if match is None else sample_token(match.group(1).strip())
+
+    located_token = locator_sample_token(observation.locator)
+    if located_token is not None:
+        return located_token
+
+    source_id = getattr(observation, "source_id", None)
+    experiment_id = getattr(observation, "experiment_id", None)
+    if not isinstance(source_id, str) or not source_id or not isinstance(
+        experiment_id, str
+    ) or not experiment_id:
+        return None
+    extract = _literature_extract(source_id)
+    experiments = extract.get("experiments")
+    if not isinstance(experiments, (list, tuple)):
+        return None
+    matching_experiments = [
+        row
+        for row in experiments
+        if isinstance(row, Mapping)
+        and isinstance(row.get("experiment_id"), str)
+        and (
+            experiment_id == row["experiment_id"]
+            or experiment_id.endswith(f"::{row['experiment_id']}")
+        )
+    ]
+    if len(matching_experiments) != 1:
+        return None
+    experiment = matching_experiments[0]
+    raw_experiment_id = experiment["experiment_id"]
+    raw_samples = experiment.get("samples")
+    if raw_samples is not None:
+        if not isinstance(raw_samples, (list, tuple)) or len(raw_samples) != 1:
+            return None
+        sample = raw_samples[0]
+    else:
+        sample = experiment.get("sample")
+
+    sample_tokens: set[str] = set()
+    species = extract.get("species")
+    if isinstance(species, Mapping):
+        for block in species.values():
+            if not isinstance(block, Mapping):
+                continue
+            for row in block.get("observations") or ():
+                if not isinstance(row, Mapping):
+                    continue
+                row_experiment_id = row.get("experiment", row.get("experiment_id"))
+                if not isinstance(row_experiment_id, str) or not (
+                    row_experiment_id == raw_experiment_id
+                    or experiment_id.endswith(f"::{row_experiment_id}")
+                ):
+                    continue
+                row_token = locator_sample_token(row.get("locator"))
+                if row_token is not None:
+                    sample_tokens.add(row_token)
+                values = row.get("values")
+                if not isinstance(values, Mapping):
+                    continue
+                for field_name in ("sample", "sample_id"):
+                    token = sample_token(values.get(field_name))
+                    if token is not None:
+                        sample_tokens.add(token)
+                for field_name in ("series", "rows", "runs"):
+                    for point in values.get(field_name) or ():
+                        if not isinstance(point, Mapping):
+                            continue
+                        token = locator_sample_token(point.get("locator"))
+                        if token is not None:
+                            sample_tokens.add(token)
+                        for sample_field_name in ("sample", "sample_id"):
+                            token = sample_token(point.get(sample_field_name))
+                            if token is not None:
+                                sample_tokens.add(token)
+    if len(sample_tokens) > 1:
+        return None
+    if sample_tokens:
+        return next(iter(sample_tokens))
+    if not isinstance(sample, Mapping):
+        return None
+    for field_name in ("sample_id", "sample_name", "id"):
+        token = sample_token(sample.get(field_name))
+        if token is not None:
+            return token
+    return _identity._normalize_sample_token(experiment_id)
 
 def _condition_point_token(observation: Observation, field: str) -> str:
     located = (observation.point_conditions or {}).get(field)
@@ -20892,7 +21113,7 @@ def _printed_run_inputs(
     ) -> None:
         if sample is None or raw is None:
             return
-        token = _migrate._sample_start_token(str(sample))
+        token = _identity._normalize_sample_token(str(sample))
         amount = _si_amount_text(str(raw), scale)
         if not token or amount is None:
             return
@@ -21111,6 +21332,7 @@ def _langmuir_cell_prediction(
     notices: tuple[Notice, ...] = (),
     value: Decimal | None = None,
     identity: Identity | None = None,
+    extra_detail: Mapping[str, object] | None = None,
 ) -> EnginePrediction:
     payload: dict[str, object] = {
         "reason": reason,
@@ -21123,6 +21345,9 @@ def _langmuir_cell_prediction(
     if element is not None:
         payload["element"] = element
     produced = value is not None and execution is ExecutionState.PRODUCED
+    detail_out: Mapping[str, object] = {} if produced else payload
+    if produced and extra_detail:
+        detail_out = dict(extra_detail)
     return EnginePrediction(
         engine=engine,
         channel=channel,
@@ -21142,7 +21367,7 @@ def _langmuir_cell_prediction(
         lineage_complete=False,
         notices=notices,
         refusal_reason=None if produced else refusal,
-        refusal_detail={} if produced else payload,
+        refusal_detail=detail_out,
         identity=(
             identity
             if identity is not None
@@ -21302,14 +21527,17 @@ def _weights_from_engine_composition(
 def _identity_oxide_weights(
     observation: Observation,
 ) -> tuple[dict[str, Decimal], Locator | None] | None:
-    """identity.composition when it is a typed composition. None if absent."""
+    """An identity composition explicitly marked as an initial-charge proxy."""
 
     identity = getattr(observation, "identity", None)
     state = getattr(identity, "composition", None)
     if state is None or not getattr(state, "is_value", False):
         return None
     composition = getattr(state, "value", None)
-    if not isinstance(composition, Composition):
+    if (
+        not isinstance(composition, Composition)
+        or composition.proxy_flag != INITIAL_CHARGE_ONLY_PROXY_FLAG
+    ):
         return None
     return _weights_from_engine_composition(composition), None
 
@@ -21333,9 +21561,10 @@ def _starting_oxide_weights(
 ) -> tuple[dict[str, Decimal], Locator | None, str]:
     """Starting oxide wt% and the field that supplied the map.
 
-    The point's starting_composition wins, including the map the migrator
-    copied from a named printed field. A prose or unknown starting state
-    is not a number, so the typed identity or sample composition is next.
+    A located point start wins, including the map the migrator copied from a
+    named printed field. The typed sample initial is next. An identity
+    composition is admitted only when its explicit initial_charge_only proxy
+    says it is a charge; an untagged identity may be the measured residue.
     point_conditions.printed_composition is not a start: on a residue series
     that field is the measured assay cell (ThO2_wt_pct and the same shape
     for an allowlisted oxide). Reading it would score the residue as the charge.
@@ -21359,14 +21588,14 @@ def _starting_oxide_weights(
                 getattr(located, "locator", None),
                 "point_conditions.starting_composition",
             )
-    identity_weights = _identity_oxide_weights(observation)
-    if identity_weights is not None:
-        weights, locator = identity_weights
-        return weights, locator, "identity.composition"
     sample_weights = _sample_initial_oxide_weights(experiment)
     if sample_weights is not None:
         weights, locator = sample_weights
         return weights, locator, "experiment.sample.initial_composition"
+    identity_weights = _identity_oxide_weights(observation)
+    if identity_weights is not None:
+        weights, locator = identity_weights
+        return weights, locator, "identity.composition"
     raise ResidueInventoryRefusal(
         "initial_composition_not_stated",
         "point_conditions.starting_composition",
@@ -21393,6 +21622,8 @@ def _langmuir_scoring_experiment(
     area_m2: Decimal,
     area_locator: Locator | None,
     pressure: Located[Any] | None,
+    duration_s: Decimal | None = None,
+    duration_range_endpoint: bool = False,
     congruent_vacuum_preset: bool = False,
 ) -> tuple[Experiment, str]:
     """Copy the run onto the integrator's sample and apparatus fields.
@@ -21428,6 +21659,32 @@ def _langmuir_scoring_experiment(
         else replace(experiment.apparatus, geometry=geometry)
     )
     scoring = replace(experiment, sample=sample, apparatus=apparatus)
+    if duration_s is not None:
+        schedule = scoring.thermal_schedule or ThermalSchedule()
+        old_duration = schedule.total_duration_s
+        # A selected range endpoint remains an interval scenario (a degenerate
+        # interval). This keeps the integrator on the independent isothermal
+        # branch used for the original series-wide range, without inventing a
+        # ramp/preheat schedule that the source did not print.
+        duration_value = (
+            Value(
+                ValueKind.INTERVAL,
+                interval_low=duration_s,
+                interval_high=duration_s,
+            )
+            if duration_range_endpoint
+            else Value(ValueKind.POINT, point=duration_s)
+        )
+        scoring = replace(
+            scoring,
+            thermal_schedule=replace(
+                schedule,
+                total_duration_s=Located(
+                    State.of(duration_value),
+                    None if old_duration is None else old_duration.locator,
+                ),
+            ),
+        )
     if congruent_vacuum_preset:
         scoring = replace(
             scoring,
@@ -21468,16 +21725,374 @@ def _observation_condition_amount(
     return number * scale, located.locator
 
 
+class _ResolvedMassKg(NamedTuple):
+    """Owner decision for the residue starting mass.
+
+    ``field`` stays None for a historical point so those notices do not
+    move. A printed range sets ``endpoint_low_kg`` and ``endpoint_high_kg``
+    so the caller can price both ends. A point leaves them unset.
+    """
+
+    amount: Decimal
+    locator: Locator | None
+    field: str | None
+    flag: str | None = None
+    endpoint_low_kg: Decimal | None = None
+    endpoint_high_kg: Decimal | None = None
+
+
+# "~15 mg", "approximately 15 mg", "about 20 mg". A bare range such as
+# "5-70 mg" is an interval Value, not this text. Units: mg = 1e-6 kg,
+# g = 1e-3 kg, kg = 1 kg.
+_PRINTED_TYPICAL_MASS = re.compile(
+    r"(?:~|≈|\bapproximately\b|\bapprox\.?\b|\babout\b)\s*"
+    r"(\d+(?:\.\d+)?)\s*(mg|g|kg)\b",
+    re.IGNORECASE,
+)
+_PRINTED_BEAD_DIAMETER = re.compile(
+    r"(?:~|≈|\bapproximately\b|\bapprox\.?\b|\babout\b)?\s*"
+    r"(\d+(?:\.\d+)?)\s*(mm|cm)\b[^.]{0,48}\b(?:bead|sphere|diameter|dia\.)",
+    re.IGNORECASE,
+)
+_MASS_TEXT_TO_KG = {
+    "mg": Decimal("1e-6"),
+    "g": Decimal("0.001"),
+    "kg": Decimal(1),
+}
+_DIAMETER_TO_M = {"mm": Decimal("0.001"), "cm": Decimal("0.01")}
+
+
+def _geometric_mean_mass_kg(low_kg: Decimal, high_kg: Decimal) -> Decimal:
+    """Midpoint of log mass, which is the midpoint of the log evaporation rate.
+
+    Premise: a spherical bead has V = m / rho and r = (3V / (4*pi))**(1/3),
+    so A = 4*pi*r**2 = (36*pi)**(1/3) * (m/rho)**(2/3). Hertz-Knudsen flux
+    J does not depend on mass. dm/dt = -J*A is proportional to -m**(2/3),
+    and surface/volume is proportional to m**(-1/3). The time to lose a
+    given fraction therefore scales as m**(1/3). The midpoint of log(rate)
+    is the midpoint of log(mass), not the arithmetic midpoint.
+    Algebra: m_geo = sqrt(m_low * m_high).
+    Units: kg in, kg out. 1 mg = 1e-6 kg.
+    Sanity: Richter 2002 prints 5 mg to 70 mg, which is 5e-6 kg to 7e-5 kg.
+    sqrt(5e-6 * 7e-5) = sqrt(3.5e-10) kg = sqrt(350) mg. Doubling a printed
+    point mass multiplies the sphere area by 2**(2/3), the check already
+    stated on ``_mass_loss_equivalent_sphere_area_m2``.
+    """
+
+    if low_kg <= 0 or high_kg <= 0 or not low_kg.is_finite() or not high_kg.is_finite():
+        raise ValueError("geometric mean requires two positive finite masses")
+    return (low_kg * high_kg).sqrt()
+
+
+def _mass_interval_kg(
+    located: object, scale: Decimal
+) -> tuple[Decimal, Decimal] | None:
+    state = getattr(located, "state", None)
+    if state is None or not getattr(state, "is_value", False):
+        return None
+    value = getattr(state, "value", None)
+    if not isinstance(value, Value) or value.kind is not ValueKind.INTERVAL:
+        return None
+    if value.interval_low is None or value.interval_high is None:
+        return None
+    low = Decimal(value.interval_low) * scale
+    high = Decimal(value.interval_high) * scale
+    if not low.is_finite() or not high.is_finite() or low <= 0 or high <= 0:
+        return None
+    if high < low:
+        low, high = high, low
+    return low, high
+
+
+def _approximate_point_mass_kg(
+    located: object, scale: Decimal
+) -> tuple[Decimal, Locator | None] | None:
+    state = getattr(located, "state", None)
+    if state is None or not getattr(state, "is_value", False):
+        return None
+    value = getattr(state, "value", None)
+    if (
+        not isinstance(value, Value)
+        or value.kind is not ValueKind.POINT
+        or value.point is None
+        or not value.approximate
+    ):
+        return None
+    amount = value.point * scale
+    if not amount.is_finite() or amount <= 0:
+        return None
+    return amount, getattr(located, "locator", None)
+
+
+def _locator_pin(locator: object) -> str:
+    note = getattr(locator, "note", None)
+    page = getattr(locator, "page", None)
+    parts = []
+    if page is not None:
+        parts.append(f"page={page}")
+    if isinstance(note, str) and note.strip():
+        text = note.strip()
+        if len(text) > 160:
+            text = text[:157] + "..."
+        parts.append(f"note={text}")
+    return ", ".join(parts) if parts else "locator-absent"
+
+
+def _approximate_mass_point_flag(amount: Decimal, locator: object) -> str:
+    return (
+        "sample_mass_default_from_approximate_printed_point: "
+        f"mass_kg={amount}; basis=approximate printed point; "
+        f"pin={_locator_pin(locator)}"
+    )
+
+
+def _typical_mass_from_texts(
+    texts: tuple[str, ...],
+) -> tuple[Decimal, str] | None:
+    for text in texts:
+        match = _PRINTED_TYPICAL_MASS.search(text)
+        if match is None:
+            continue
+        amount = Decimal(match.group(1)) * _MASS_TEXT_TO_KG[match.group(2).casefold()]
+        if amount > 0 and amount.is_finite():
+            return amount, match.group(0)
+    return None
+
+
+def _geometry_mass_kg(sample: object) -> _ResolvedMassKg | None:
+    """Mass from a printed volume, or from a bead diameter in the sample form.
+
+    Premise: the printed body is the sample, not the crucible. Volume is
+    already m^3. A diameter in the form text is the sphere diameter.
+    Algebra: m = rho * V. For a diameter, V = pi * d**3 / 6, then the same
+    product. rho is the existing 2700 kg/m^3 sphere density.
+    Units: m^3 * kg/m^3 = kg. mm = 1e-3 m, cm = 1e-2 m.
+    Sanity: 1 cm^3 at 2700 kg/m^3 is 0.0027 kg. A 2 mm bead has
+    V = pi*(0.002)**3/6 m^3 and m = rho*V, about 1.1e-5 kg.
+    """
+
+    from simulator.battery.residue import (
+        _HASHIMOTO_DENSITY_KG_M3,
+        _located_point,
+    )
+
+    volume_located = getattr(sample, "volume_m3", None)
+    volume = _located_point(volume_located)
+    if volume is not None and volume > 0.0:
+        mass = Decimal(str(volume)) * Decimal(str(_HASHIMOTO_DENSITY_KG_M3))
+        flag = (
+            "sample_mass_default_from_printed_geometry: "
+            f"volume_m3={volume:.17g}; "
+            f"density_kg_m3={_HASHIMOTO_DENSITY_KG_M3:g}; "
+            f"mass_kg={mass}; basis=m=rho*V; "
+            f"pin={_locator_pin(getattr(volume_located, 'locator', None))}"
+        )
+        return _ResolvedMassKg(
+            mass,
+            getattr(volume_located, "locator", None),
+            None,
+            flag,
+        )
+    form = getattr(sample, "form", None)
+    form_state = getattr(form, "state", None)
+    form_text = (
+        form_state.value
+        if getattr(form_state, "is_value", False)
+        and isinstance(getattr(form_state, "value", None), str)
+        else ""
+    )
+    match = _PRINTED_BEAD_DIAMETER.search(form_text)
+    if match is None:
+        return None
+    diameter_m = (
+        Decimal(match.group(1)) * _DIAMETER_TO_M[match.group(2).casefold()]
+    )
+    if diameter_m <= 0 or not diameter_m.is_finite():
+        return None
+    volume_m3 = Decimal(str(math.pi)) * diameter_m**3 / Decimal(6)
+    mass = volume_m3 * Decimal(str(_HASHIMOTO_DENSITY_KG_M3))
+    flag = (
+        "sample_mass_default_from_printed_geometry: "
+        f"diameter_m={diameter_m}; quote={match.group(0)}; "
+        f"density_kg_m3={_HASHIMOTO_DENSITY_KG_M3:g}; "
+        f"mass_kg={mass}; basis=sphere V=pi*d^3/6, m=rho*V; "
+        f"pin={_locator_pin(getattr(form, 'locator', None))}"
+    )
+    return _ResolvedMassKg(mass, getattr(form, "locator", None), None, flag)
+
+
+def _mass_endpoint_prediction_band(
+    point: float,
+    low: float,
+    high: float,
+    *,
+    unit: str,
+    basis: str = "sample_mass_default_from_printed_range_endpoints",
+) -> dict[str, object]:
+    """Carry endpoint values without treating a normalized corner hull as a band.
+
+    Oxide wt% and element ppm divide a species inventory by the remaining
+    bulk mass. Both can change with elapsed time or another ranged input, so
+    endpoint monotonicity of the inventory does not prove monotonicity of the
+    normalized value. A corner hull can miss an interior extremum; keep it for
+    diagnostics and mark those normalized values incomparable so they cannot
+    cause a false mismatch. The unnormalized retention-ratio path keeps its
+    existing comparability decision.
+    """
+
+    values = (float(point), float(low), float(high))
+    if any(not math.isfinite(value) for value in values):
+        return {}
+    lower = min(values)
+    upper = max(values)
+    return {
+        "point": float(point),
+        "lower": lower,
+        "upper": upper,
+        "comparable": unit not in {"oxide_wt_percent", "element_ppm"},
+        "unit": unit,
+        "basis": basis,
+    }
+
+
+def _finite_mapping_number(raw: object) -> float | None:
+    if isinstance(raw, bool) or not isinstance(raw, (int, float, Decimal)):
+        return None
+    number = float(raw)
+    if not math.isfinite(number):
+        return None
+    return number
+
+
+def _inventory_element_ppm(inventory: object, formula: str) -> float | None:
+    if not isinstance(inventory, Mapping):
+        return None
+    from simulator.battery.residue import (
+        ResidueInventoryRefusal,
+        _inventory_bulk_and_element_masses_kg,
+    )
+
+    try:
+        total_kg, masses = _inventory_bulk_and_element_masses_kg(
+            inventory, 0.0, (formula,)
+        )
+    except ResidueInventoryRefusal:
+        return None
+    ppm = masses[formula] / total_kg * 1.0e6
+    if not math.isfinite(ppm) or ppm <= 0.0:
+        return None
+    return float(ppm)
+
+
+def _langmuir_range_band_basis(axes: tuple[object, ...]) -> str:
+    """Name the range axes behind a Langmuir endpoint band."""
+
+    axis_labels = {
+        "mass": ("sample_mass", "sample_mass_default_from_printed_range_endpoints"),
+        "pressure": ("pressure", "pressure_default_from_printed_range_endpoints"),
+        "duration": ("duration", "duration_default_from_printed_range_endpoints"),
+    }
+    if len(axes) == 1:
+        axis = str(axes[0])
+        return axis_labels.get(axis, (axis, "printed_range_endpoints"))[1]
+    if axes == ("mass", "pressure"):
+        return "sample_mass_and_pressure_printed_range_corners"
+    return (
+        "_and_".join(axis_labels.get(str(axis), (str(axis), ""))[0] for axis in axes)
+        + "_printed_range_corner_hull"
+    )
+
+
+def _langmuir_model_oxide_for_identity(
+    formula: str, composition_wt_pct: Mapping[str, object]
+) -> tuple[str, float]:
+    """Return the model oxide and scale for the row's printed iron basis."""
+
+    if (
+        formula == "Fe2O3"
+        and "Fe2O3" not in composition_wt_pct
+        and "FeO" in composition_wt_pct
+    ):
+        from simulator.melt_backend.openimcc_bridge import (
+            FE2O3_TO_FEO_TOTAL_WT_FACTOR,
+        )
+
+        return "FeO", 1.0 / float(FE2O3_TO_FEO_TOTAL_WT_FACTOR)
+    return formula, 1.0
+
+
+def _langmuir_mass_range_band(
+    cached: Mapping[str, object],
+    *,
+    point: Decimal,
+    formula: str,
+    kind: str,
+) -> dict[str, object] | None:
+    """Hull the integrator's corners for each printed residue input range."""
+
+    raw_endpoints = cached.get("range_endpoints")
+    if not isinstance(raw_endpoints, (tuple, list)):
+        return None
+    endpoint_values: list[float] = []
+    for endpoint in raw_endpoints:
+        if not isinstance(endpoint, Mapping):
+            continue
+        if kind == "oxide_wt_percent":
+            composition = endpoint.get("composition_wt_pct")
+            if isinstance(composition, Mapping):
+                model_formula, basis_scale = (
+                    _langmuir_model_oxide_for_identity(formula, composition)
+                )
+                amount = _finite_mapping_number(composition.get(model_formula))
+                if amount is not None:
+                    amount *= basis_scale
+            else:
+                amount = None
+        elif kind == "element_ppm":
+            amount = _inventory_element_ppm(
+                endpoint.get("final_inventory_mol"), formula
+            )
+        else:
+            return None
+        if amount is not None:
+            endpoint_values.append(amount)
+    if not endpoint_values or len(endpoint_values) != len(raw_endpoints):
+        return None
+    axes = tuple(cached.get("range_axes") or ())
+    basis = _langmuir_range_band_basis(axes)
+    unit = "oxide_wt_percent" if kind == "oxide_wt_percent" else "element_ppm"
+    band = _mass_endpoint_prediction_band(
+        float(point),
+        min([float(point), *endpoint_values]),
+        max([float(point), *endpoint_values]),
+        unit=unit,
+        basis=basis,
+    )
+    return band or None
+
+
 def _resolved_mass_kg(
     observation: Observation,
     sample_token: str,
     experiment: Experiment | None = None,
-) -> tuple[Decimal, Locator | None, str | None]:
+) -> _ResolvedMassKg:
     """Starting mass in kg, its locator, and the field when that field is new.
 
-    Historical point and v1 masses return a null field so their notices
-    stay unchanged. identity.sample_mass_kg and experiment.sample.mass_kg
-    are already kilograms. initial_mass_mg_as_printed is indexed as kg.
+    (a) A printed point is that point, with no flag. Historical point and
+    v1 masses return a null field so their notices stay unchanged.
+    identity.sample_mass_kg and experiment.sample.mass_kg are already
+    kilograms. initial_mass_mg_as_printed is indexed as kg.
+    (b) A printed interval is the geometric mean. Both endpoints are
+    returned so the caller can price them. Flag
+    ``sample_mass_default_from_printed_range``.
+    (c) A methods-text typical mass ("~15 mg") or a printed volume / bead
+    diameter is derived and flagged. The printed quote stays on the flag.
+    (d) Nothing printed raises ``sample_mass_not_stated``. This function
+    does not invent a number for that case.
+
+    How mass enters the Langmuir residue: radius from mass and density,
+    area from that radius, flux independent of mass, loss rate proportional
+    to area. See ``_geometric_mean_mass_kg``.
     """
 
     from simulator.battery.residue import (
@@ -21486,32 +22101,114 @@ def _resolved_mass_kg(
         _located_point,
     )
 
+    approximate_condition_mass = None
+    conditions = observation.point_conditions or {}
     for condition_name, scale in _PRINTED_MASS_FIELD_SCALES:
+        candidate = conditions.get(condition_name)
+        approximate = _approximate_point_mass_kg(candidate, scale)
+        if approximate is not None:
+            if approximate_condition_mass is None:
+                approximate_condition_mass = approximate
+            continue
         found = _observation_condition_amount(observation, condition_name, scale)
         if found is not None and found[0] > 0:
-            return found[0], found[1], None
-    identity_mass = _identity_sample_mass_kg(observation)
-    if identity_mass is not None:
-        return Decimal(str(identity_mass)), None, "identity.sample_mass_kg"
-    sample = None if experiment is None else experiment.sample
-    located_mass = None if sample is None else sample.mass_kg
-    sample_mass = _located_point(located_mass)
+            return _ResolvedMassKg(found[0], found[1], None)
+    if approximate_condition_mass is not None:
+        amount, locator = approximate_condition_mass
+        return _ResolvedMassKg(
+            amount, locator, None, _approximate_mass_point_flag(amount, locator)
+        )
+    sample = None if experiment is None else getattr(experiment, "sample", None)
+    located_mass = None if sample is None else getattr(sample, "mass_kg", None)
+    sample_approximate_mass = _approximate_point_mass_kg(
+        located_mass, Decimal(1)
+    )
+    sample_mass = (
+        None
+        if sample_approximate_mass is not None
+        else _located_point(located_mass)
+    )
     if sample_mass is not None and sample_mass > 0.0:
-        return (
+        return _ResolvedMassKg(
             Decimal(str(sample_mass)),
             getattr(located_mass, "locator", None),
             "experiment.sample.mass_kg",
         )
     found = _extract_run_amount(observation.source_id or "", sample_token, "mass_kg")
-    if found is None or found[0] <= 0:
-        raise ResidueInventoryRefusal(
-            "sample_mass_not_stated",
-            f"no printed starting mass for sample {sample_token}",
+    if found is not None and found[0] > 0:
+        amount, locator, input_field = found
+        if input_field not in _RESIDUE_FLAGGED_INPUT_FIELDS:
+            input_field = None
+        return _ResolvedMassKg(amount, locator, input_field)
+
+    interval = _mass_interval_kg(located_mass, Decimal(1))
+    interval_field = "experiment.sample.mass_kg"
+    interval_locator = getattr(located_mass, "locator", None)
+    if interval is None:
+        conditions = observation.point_conditions or {}
+        if isinstance(conditions, Mapping):
+            for condition_name, scale in _PRINTED_MASS_FIELD_SCALES:
+                candidate = conditions.get(condition_name)
+                interval = _mass_interval_kg(candidate, scale)
+                if interval is not None:
+                    interval_field = None
+                    interval_locator = getattr(candidate, "locator", None)
+                    break
+    if interval is not None:
+        low, high = interval
+        mean = _geometric_mean_mass_kg(low, high)
+        flag = (
+            "sample_mass_default_from_printed_range: "
+            f"low_kg={low}; high_kg={high}; geometric_mean_kg={mean}; "
+            "basis=Langmuir timescale proportional to m^(1/3); "
+            "midpoint of log mass; "
+            f"pin={_locator_pin(interval_locator)}"
         )
-    amount, locator, input_field = found
-    if input_field not in _RESIDUE_FLAGGED_INPUT_FIELDS:
-        input_field = None
-    return amount, locator, input_field
+        return _ResolvedMassKg(
+            mean, interval_locator, interval_field, flag, low, high
+        )
+
+    texts: list[str] = []
+    mass_state = getattr(located_mass, "state", None)
+    if getattr(mass_state, "is_unknown", False):
+        reason = getattr(mass_state, "reason", None)
+        if isinstance(reason, str):
+            texts.append(reason)
+    mass_note = getattr(getattr(located_mass, "locator", None), "note", None)
+    if isinstance(mass_note, str):
+        texts.append(mass_note)
+    typical = _typical_mass_from_texts(tuple(texts))
+    if typical is not None:
+        amount, quote = typical
+        flag = (
+            "sample_mass_default_from_printed_typical: "
+            f"mass_kg={amount}; quote={quote}; "
+            f"pin={_locator_pin(getattr(located_mass, 'locator', None))}"
+        )
+        return _ResolvedMassKg(
+            amount,
+            getattr(located_mass, "locator", None),
+            None,
+            flag,
+        )
+    if sample_approximate_mass is not None:
+        amount, locator = sample_approximate_mass
+        return _ResolvedMassKg(
+            amount, locator, None, _approximate_mass_point_flag(amount, locator)
+        )
+    if sample is not None:
+        derived = _geometry_mass_kg(sample)
+        if derived is not None:
+            return derived
+    identity_mass = _identity_sample_mass_kg(observation)
+    if identity_mass is not None:
+        return _ResolvedMassKg(
+            Decimal(str(identity_mass)), None, "identity.sample_mass_kg"
+        )
+    raise ResidueInventoryRefusal(
+        "sample_mass_not_stated",
+        f"no printed starting mass for sample {sample_token}",
+    )
 
 
 def _resolved_printed_area_m2(
@@ -21576,6 +22273,47 @@ def _located_run_pressure(observation: Observation) -> Located[Any] | None:
     return None
 
 
+def _sample_mass_stated_default(flag: str) -> StatedDefault:
+    """Typed payload for a printed-mass default flag.
+
+    The notice reason stays the whole flag. The payload is the axis the
+    gate requires: the mass that was used, why the printed point was
+    absent, and the basis already written on the flag.
+    """
+
+    _head, _sep, body = flag.partition(": ")
+    assumed = ""
+    basis = ""
+    for part in body.split(";"):
+        piece = part.strip()
+        if piece.startswith("geometric_mean_kg="):
+            assumed = piece.split("=", 1)[1].strip()
+        elif piece.startswith("mass_kg=") and not assumed:
+            assumed = piece.split("=", 1)[1].strip()
+        elif piece.startswith("basis="):
+            basis = piece.split("=", 1)[1].strip()
+    if not assumed:
+        assumed = body.strip() or _head
+    if not basis:
+        basis = _head
+    # A printed mass range was stated. sample_mass_not_stated is only the
+    # reason when no mass information was printed.
+    if flag.startswith("sample_mass_default_from_printed_range:"):
+        original_reason = "sample_mass_default_from_printed_range"
+    elif flag.startswith(
+        "sample_mass_default_from_approximate_printed_point:"
+    ):
+        original_reason = "sample_mass_approximate_printed_point"
+    else:
+        original_reason = "sample_mass_not_stated"
+    return StatedDefault(
+        axis="sample_mass_kg",
+        assumed_value=assumed,
+        original_reason=original_reason,
+        basis=basis,
+    )
+
+
 def _langmuir_preset_notices(
     quantity: Quantity,
     flags: tuple[str, ...],
@@ -21583,6 +22321,7 @@ def _langmuir_preset_notices(
     *,
     geometry_default: bool,
     congruent_vacuum_preset: bool = False,
+    duration_default: StatedDefault | None = None,
 ) -> tuple[Notice, ...]:
     from simulator.battery.residue import (
         _HASHIMOTO_DENSITY_KG_M3,
@@ -21644,7 +22383,27 @@ def _langmuir_preset_notices(
             "mass_loss_area_self_similarity:"
         ):
             continue
-        if flag.startswith("mass_loss_total_pressure_assumption:"):
+        stated_default = None
+        if flag.startswith((
+            "pressure_default_applied:",
+            "pressure_default_from_printed_range:",
+            "pressure_regime_unmapped:",
+        )):
+            # Keep the whole flag. It carries the value, the basis quote,
+            # and stated_default_total_pressure for the flagged stratum.
+            # A printed range and an unmapped regime are the same notice
+            # kind as the unstated default, with their own flag prefix.
+            kind = NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+            reason = flag
+        elif flag.startswith("sample_mass_default_"):
+            kind = NoticeKind.STATED_DEFAULT
+            reason = flag
+            stated_default = _sample_mass_stated_default(flag)
+        elif flag.startswith("duration_default_from_printed_range:"):
+            kind = NoticeKind.STATED_DEFAULT
+            reason = flag
+            stated_default = duration_default
+        elif flag.startswith("mass_loss_total_pressure_assumption:"):
             kind = NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
             body = flag.split(": ", 1)[1]
             # The vacuum preset's 1e-6 bar default is not 1 atm. The ambient
@@ -21686,6 +22445,7 @@ def _langmuir_preset_notices(
                 affected_quantities=(quantity,),
                 reason=reason,
                 origin=_LANGMUIR_PRESET_ORIGIN,
+                stated_default=stated_default,
             )
         )
     return tuple(notices)
@@ -21779,6 +22539,7 @@ def _langmuir_residue_prediction(
     from simulator.battery.residue import (
         ResidueEngineNonconvergence,
         ResidueInventoryRefusal,
+        _duration_seconds_with_source,
         _mass_loss_initial_inventory_mol,
     )
 
@@ -21868,6 +22629,10 @@ def _langmuir_residue_prediction(
             raise ResidueInventoryRefusal(
                 "sample_row_not_stated", "locator.note row="
             )
+        scoring_row = _scoring_observation(reference, sample_token)
+        duration_resolution = _duration_seconds_with_source(
+            experiment, scoring_row
+        )
         temperature = temperature_of(reference.identity)
         selection = frozenset(
             {
@@ -21880,6 +22645,13 @@ def _langmuir_residue_prediction(
                         _condition_point_token(reference, "duration_h"),
                         _condition_point_token(reference, "time_min"),
                         _condition_point_token(reference, "duration_min"),
+                        str(
+                            getattr(
+                                getattr(experiment, "thermal_schedule", None),
+                                "total_duration_s",
+                                None,
+                            )
+                        ),
                         "congruent" if congruent_vacuum_preset else "printed-method",
                         _condition_point_token(reference, "fO2_log"),
                         _condition_point_token(reference, "fO2_Pa"),
@@ -21897,9 +22669,12 @@ def _langmuir_residue_prediction(
                 raise ResidueInventoryRefusal(
                     "experiment_not_stated", reference.experiment_id
                 )
-            mass_kg, mass_locator, mass_field = _resolved_mass_kg(
+            resolved_mass = _resolved_mass_kg(
                 reference, sample_token, experiment
             )
+            mass_kg = resolved_mass.amount
+            mass_locator = resolved_mass.locator
+            mass_field = resolved_mass.field
             input_notices = _residue_input_field_notices(
                 quantity, composition_field, mass_field
             )
@@ -21929,7 +22704,6 @@ def _langmuir_residue_prediction(
                 experiment.pressure_environment.total_pressure_Pa
             ):
                 pressure = _located_run_pressure(reference)
-            scoring_row = _scoring_observation(reference, sample_token)
             scoring, printed_method = _langmuir_scoring_experiment(
                 experiment,
                 composition=composition,
@@ -21943,7 +22717,6 @@ def _langmuir_residue_prediction(
             )
             from simulator.battery.residue import (
                 IsolatedOpenImccWorkerError,
-                _duration_seconds_with_source,
                 _mass_loss_method_for_prediction,
                 predict_mass_loss_fraction,
             )
@@ -21977,9 +22750,9 @@ def _langmuir_residue_prediction(
                 # raises duration_missing after a schedule-only integral.
                 # Limit: a row with neither clock stores None, and the gate
                 # refuses, as the integrator does before a composition exists.
-                integrated_duration_s, integrated_duration_source = (
-                    _duration_seconds_with_source(scoring, scoring_row)
-                )
+                integrated_duration = duration_resolution
+                integrated_duration_s = integrated_duration.seconds
+                integrated_duration_source = integrated_duration.source
                 result = predict_mass_loss_fraction(
                     engine.value,
                     scoring,
@@ -21988,6 +22761,163 @@ def _langmuir_residue_prediction(
                     observation=scoring_row,
                     project_composition=True,
                 )
+                range_dimensions: list[tuple[str, tuple[object, object]]] = []
+                pressure_low = getattr(decision, "pressure_endpoint_low_Pa", None)
+                pressure_high = getattr(decision, "pressure_endpoint_high_Pa", None)
+                if (
+                    isinstance(pressure_low, (int, float))
+                    and not isinstance(pressure_low, bool)
+                    and isinstance(pressure_high, (int, float))
+                    and not isinstance(pressure_high, bool)
+                ):
+                    range_dimensions.append(
+                        ("pressure", (pressure_low, pressure_high))
+                    )
+                if (
+                    integrated_duration.endpoint_low_s is not None
+                    and integrated_duration.endpoint_high_s is not None
+                ):
+                    range_dimensions.append(
+                        (
+                            "duration",
+                            (
+                                integrated_duration.endpoint_low_s,
+                                integrated_duration.endpoint_high_s,
+                            ),
+                        )
+                    )
+                if (
+                    resolved_mass.endpoint_low_kg is not None
+                    and resolved_mass.endpoint_high_kg is not None
+                ):
+                    range_dimensions.insert(
+                        0,
+                        (
+                            "mass",
+                            (
+                                resolved_mass.endpoint_low_kg,
+                                resolved_mass.endpoint_high_kg,
+                            ),
+                        ),
+                    )
+                range_axes = tuple(name for name, _endpoints in range_dimensions)
+                endpoint_results: list[dict[str, object]] = []
+                if range_dimensions:
+                    from simulator.battery.residue import _sossi_geometry_areas
+
+                    for corner in product(
+                        *(endpoints for _name, endpoints in range_dimensions)
+                    ):
+                        selected = dict(zip(range_axes, corner))
+                        endpoint_mass = selected.get("mass", mass_kg)
+                        endpoint_pressure = pressure
+                        if "pressure" in selected:
+                            endpoint_pressure = Located(
+                                State.of(
+                                    Value(
+                                        ValueKind.POINT,
+                                        point=Decimal(str(selected["pressure"])),
+                                    )
+                                ),
+                                None,
+                            )
+                        endpoint_duration = (
+                            None
+                            if "duration" not in selected
+                            else Decimal(str(selected["duration"]))
+                        )
+                        endpoint_area = area_m2
+                        endpoint_area_locator = area_locator
+                        if geometry_default and "mass" in selected:
+                            endpoint_area = Decimal(
+                                str(
+                                    _sossi_geometry_areas(float(endpoint_mass))[
+                                        "pt_loop_bead_sphere_shrinking"
+                                    ]
+                                )
+                            )
+                            endpoint_area_locator = None
+                        endpoint_scoring, _endpoint_method = (
+                            _langmuir_scoring_experiment(
+                                experiment,
+                                composition=composition,
+                                composition_locator=composition_locator,
+                                mass_kg=endpoint_mass,
+                                mass_locator=mass_locator,
+                                area_m2=endpoint_area,
+                                area_locator=endpoint_area_locator,
+                                pressure=endpoint_pressure,
+                                duration_s=endpoint_duration,
+                                duration_range_endpoint=(
+                                    integrated_duration.endpoint_low_s is not None
+                                    and integrated_duration.endpoint_high_s is not None
+                                ),
+                                congruent_vacuum_preset=congruent_vacuum_preset,
+                            )
+                        )
+                        endpoint_decision = _mass_loss_method_for_prediction(
+                            endpoint_scoring,
+                            observation=scoring_row,
+                            temperature_K=(
+                                None if temperature is None else float(temperature)
+                            ),
+                        )
+                        if endpoint_decision is None:
+                            raise ResidueInventoryRefusal(
+                                "residue_method_unsupported",
+                                "mass-loss method owner returned no corner decision",
+                            )
+                        endpoint_result = predict_mass_loss_fraction(
+                            engine.value,
+                            endpoint_scoring,
+                            temperature_K=(
+                                None if temperature is None else float(temperature)
+                            ),
+                            source_document=_literature_extract(
+                                reference.source_id or ""
+                            ),
+                            observation=scoring_row,
+                            project_composition=True,
+                        )
+                        endpoint_pressure_pa = _langmuir_route_pressure_pa(
+                            endpoint_scoring,
+                            scoring_row,
+                            endpoint_decision,
+                            congruent_vacuum_preset=congruent_vacuum_preset,
+                        )
+                        endpoint_results.append(
+                            {
+                                "composition_wt_pct": dict(
+                                    endpoint_result.composition_wt_pct or {}
+                                ),
+                                "final_inventory_mol": dict(
+                                    endpoint_result.final_inventory_mol or {}
+                                ),
+                                "initial_inventory_mol": (
+                                    _mass_loss_initial_inventory_mol(
+                                        {
+                                            str(name): float(amount)
+                                            for name, amount in weights.items()
+                                        },
+                                        float(endpoint_mass),
+                                    )
+                                ),
+                                "mass_kg": float(endpoint_mass),
+                                "area_m2": float(endpoint_area),
+                                "duration_s": (
+                                    integrated_duration_s
+                                    if endpoint_duration is None
+                                    else float(endpoint_duration)
+                                ),
+                                "pressure_Pa": float(endpoint_pressure_pa),
+                                "species_backpressure_Pa": getattr(
+                                    endpoint_decision,
+                                    "species_backpressure_Pa",
+                                    None,
+                                ),
+                            }
+                        )
+
             except ResidueInventoryRefusal as exc:
                 cached = {"error": exc.reason, "detail": str(exc.detail or "")}
             except ResidueEngineNonconvergence as exc:
@@ -22045,6 +22975,7 @@ def _langmuir_residue_prediction(
                     getattr(decision, "assumption", None),
                     getattr(decision, "pressure_assumption", None),
                     *tuple(getattr(decision, "flags", ()) or ()),
+                    integrated_duration.flag,
                 ):
                     if isinstance(extra, str) and extra and extra not in flag_list:
                         flag_list.append(extra)
@@ -22064,9 +22995,14 @@ def _langmuir_residue_prediction(
                     )
                     if ppm_token not in flag_list:
                         flag_list.append(ppm_token)
+                if resolved_mass.flag and resolved_mass.flag not in flag_list:
+                    flag_list.append(resolved_mass.flag)
+
                 cached = {
                     "composition_wt_pct": dict(result.composition_wt_pct or {}),
                     "final_inventory_mol": dict(result.final_inventory_mol or {}),
+                    "range_endpoints": tuple(endpoint_results),
+                    "range_axes": range_axes,
                     "initial_inventory_mol": _mass_loss_initial_inventory_mol(
                         {str(name): float(amount) for name, amount in weights.items()},
                         float(mass_kg),
@@ -22129,6 +23065,8 @@ def _langmuir_residue_prediction(
             raise ResidueInventoryRefusal("residue_metric_domain", formula)
         not_modelled = frozenset(cached.get("not_modelled_oxides") or ())
         initial_inventory = cached.get("initial_inventory_mol")
+        endpoint_numbers: tuple[float, float] | None = None
+        endpoint_basis = "sample_mass_default_from_printed_range_endpoints"
         if is_retention:
             from simulator.battery.residue import (
                 _printed_fm_definition,
@@ -22192,13 +23130,75 @@ def _langmuir_residue_prediction(
                 nonpositive_detail=f"no positive {formula} retention",
             )
             value = Decimal(str(retention))
+            endpoint_retentions: list[float] = []
+            for endpoint in cached.get("range_endpoints", ()):
+                if not isinstance(endpoint, Mapping):
+                    continue
+                endpoint_final = endpoint.get("final_inventory_mol")
+                endpoint_initial = endpoint.get("initial_inventory_mol")
+                if not isinstance(endpoint_initial, Mapping) or not isinstance(
+                    endpoint_final, Mapping
+                ):
+                    continue
+                endpoint_gas_conditions = dict(gas_conditions)
+                if endpoint.get("pressure_Pa") is not None:
+                    endpoint_gas_conditions["total_pressure_Pa"] = float(
+                        endpoint["pressure_Pa"]
+                    )
+                if endpoint.get("species_backpressure_Pa") is not None:
+                    endpoint_gas_conditions["species_backpressure_Pa"] = float(
+                        endpoint["species_backpressure_Pa"]
+                    )
+                projection = {
+                    "duration": endpoint.get("duration_s"),
+                    "temperature": (
+                        None
+                        if cached.get("temperature_K") is None
+                        else float(cached["temperature_K"])
+                    ),
+                    "fO2": cached.get("fo2_transport"),
+                    "starting_composition": endpoint_initial,
+                    "sample_area_or_geometry": (
+                        None
+                        if endpoint.get("area_m2") is None
+                        else float(endpoint["area_m2"])
+                    ),
+                    "gas_conditions": endpoint_gas_conditions,
+                }
+                endpoint_retentions.append(
+                    float(
+                        _projected_element_retention_ratio(
+                            projection,
+                            endpoint_initial,
+                            endpoint_final,
+                            formula,
+                            definition,
+                            concentration_basis=definition_record.get(
+                                "concentration_basis"
+                            ),
+                            nonpositive_detail=f"no positive {formula} retention",
+                        )
+                    )
+                )
+            raw_endpoints = cached.get("range_endpoints", ())
+            if endpoint_retentions and len(endpoint_retentions) == len(raw_endpoints):
+                endpoint_numbers = (
+                    min([float(value), *endpoint_retentions]),
+                    max([float(value), *endpoint_retentions]),
+                )
+                endpoint_basis = _langmuir_range_band_basis(
+                    tuple(cached.get("range_axes") or ())
+                )
         elif subtype == "oxide_wt_percent":
-            if formula in not_modelled:
+            model_formula, basis_scale = _langmuir_model_oxide_for_identity(
+                formula, composition_wt
+            )
+            if model_formula in not_modelled:
                 raise ResidueInventoryRefusal(
                     "channel_missing",
                     f"no evaporation channel for {formula}",
                 )
-            predicted = composition_wt.get(formula)
+            predicted = composition_wt.get(model_formula)
             if (
                 not isinstance(predicted, (int, float))
                 or isinstance(predicted, bool)
@@ -22212,7 +23212,7 @@ def _langmuir_residue_prediction(
                     "residue_metric_domain",
                     f"no positive {formula} residue",
                 )
-            value = Decimal(str(predicted))
+            value = Decimal(str(float(predicted) * basis_scale))
         else:
             from simulator.battery.residue import (
                 _inventory_bulk_and_element_masses_kg,
@@ -22257,6 +23257,25 @@ def _langmuir_residue_prediction(
                 fo2_pa=None if stored_fo2 is None else Decimal(str(stored_fo2)),
                 congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
             )
+        if endpoint_numbers is not None:
+            endpoint_band = _mass_endpoint_prediction_band(
+                float(value),
+                endpoint_numbers[0],
+                endpoint_numbers[1],
+                unit="retention_ratio",
+                basis=endpoint_basis,
+            ) or None
+        else:
+            endpoint_band = _langmuir_mass_range_band(
+                cached,
+                point=value,
+                formula=formula,
+                kind=(
+                    "oxide_wt_percent"
+                    if subtype == "oxide_wt_percent"
+                    else "element_ppm"
+                ),
+            )
         return _langmuir_cell_prediction(
             engine,
             channel,
@@ -22273,6 +23292,12 @@ def _langmuir_residue_prediction(
                 printed_method,
                 geometry_default=bool(cached.get("geometry_default")),
                 congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
+                duration_default=duration_resolution.stated_default,
+            ),
+            extra_detail=(
+                None
+                if not endpoint_band
+                else {"reason": "predicted", "residue_interval": endpoint_band}
             ),
         )
     except ResidueInventoryRefusal as exc:
@@ -23445,12 +24470,18 @@ def _compile_residual_with_lineage(
             Quantity.RESIDUE_COMPONENT_COMPOSITION,
             Quantity.ELEMENT_RETENTION_RATIO,
         }
-        and experiment is not None and experiment.method.is_value
-        and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+        and experiment is not None
     ):
-        prediction = _knudsen_residue_prediction(
-            context, reference, engine
-        )
+        from simulator.battery.residue import loss_indexed_residue_decision
+
+        if loss_indexed_residue_decision(
+            experiment,
+            reference,
+            context.observations.values(),
+        ).route != "not_loss_indexed":
+            prediction = _knudsen_residue_prediction(
+                context, reference, engine
+            )
     if prediction is None:
         builtin_predictor = (
             predict is _BUILTIN_SCORE_PREDICTOR
@@ -23869,10 +24900,17 @@ def _compile_residual_with_lineage(
     candidate = candidate_observation(reference, prediction)
     knudsen_extent = (
         quantity is Quantity.RESIDUE_COMPONENT_COMPOSITION
-        and experiment is not None and experiment.method.is_value
-        and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+        and experiment is not None
         and prediction.execution.call_evidence == f"{engine.value}:knudsen_residue_extent"
     )
+    if knudsen_extent:
+        from simulator.battery.residue import loss_indexed_residue_decision
+
+        knudsen_extent = loss_indexed_residue_decision(
+            experiment,
+            reference,
+            context.observations.values(),
+        ).route in {"knudsen", "vacuum_free_evaporation"}
     compared_reference = reference.identity
     compared_candidate = candidate.identity
     source_identity = source_reference.identity

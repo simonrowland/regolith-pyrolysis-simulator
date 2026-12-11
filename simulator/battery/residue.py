@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from multiprocessing.util import Finalize
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from engines.builtin.evaporation_flux import BuiltinEvaporationFluxProvider
 from simulator.accounting.formulas import parse_formula
@@ -25,7 +25,7 @@ from simulator.battery.oxygen_balance import (
 )
 from simulator.battery.records import (
     Experiment, Located, Locator, Observation, State, ThermalSchedule, ThermalSetpoint,
-    Value, nominal_pressure_pa,
+    StatedDefault, Value, nominal_pressure_pa,
 )
 from simulator.battery.enums import ValueKind
 from simulator.source_ids import (
@@ -35,10 +35,10 @@ from simulator.source_ids import (
 )
 from simulator.chemistry.kernel.capabilities import ChemistryIntent
 from simulator.physical_constants import (
-    ATM_PA_DECIMAL,
     CELSIUS_TO_KELVIN_OFFSET,
     GAS_CONSTANT,
     PA_PER_BAR,
+    STANDARD_ATMOSPHERE_PA,
     _SECONDS_PER_MINUTE,
 )
 from simulator.chemistry.kernel.dto import IntentRequest, ProviderAccountView
@@ -537,6 +537,22 @@ class ResidueMassLossPrediction:
 
 
 @dataclass(frozen=True)
+class _DurationResolution:
+    seconds: float | None
+    source: str
+    endpoint_low_s: float | None = None
+    endpoint_high_s: float | None = None
+    flag: str | None = None
+    locator: object | None = None
+    stated_default: StatedDefault | None = None
+
+    def __iter__(self):
+        # Keep the helper's established ``seconds, source`` unpacking contract.
+        yield self.seconds
+        yield self.source
+
+
+@dataclass(frozen=True)
 class _MassLossMethodDecision:
     method: str
     regime: str
@@ -549,6 +565,10 @@ class _MassLossMethodDecision:
     buffered_fO2_log: float | None = None
     pressure_assumption: str | None = None
     flags: tuple[str, ...] = ()
+    # Printed total-pressure interval. The point above is the geometric
+    # mean. Both endpoints stay so the caller can price the band.
+    pressure_endpoint_low_Pa: float | None = None
+    pressure_endpoint_high_Pa: float | None = None
 
 
 @dataclass(frozen=True)
@@ -1324,6 +1344,12 @@ def integrate_knudsen_residue_inventory(
     not match the oxygen in those oxide equivalents. No external oxygen
     supply or stoichiometric replacement of the effusing O flux is assumed.
     """
+    # Hertz-Knudsen-Langmuir flux is J_i = alpha_i * P_i,eq / sqrt(2*pi*M_i*R*T).
+    # Orifice effusion has the same P_i/sqrt(M_i) weighting: the shared
+    # sqrt(2*pi*R*T), Clausing factor and orifice area cancel once the
+    # integral is taken in cumulative mass-loss fraction. Only the relative
+    # alpha_i, P_i and M_i set the composition path. alpha=1 leaves the
+    # pressure bits unchanged (1.0 * x == x for finite x).
     if not near_saturated:
         raise ResidueInventoryRefusal("knudsen_near_saturation_invalid")
     try:
@@ -1352,7 +1378,11 @@ def integrate_knudsen_residue_inventory(
     ):
         raise ResidueInventoryRefusal("printed_temperature_path_missing_or_invalid")
     terms = _channel_terms(channels)
-    if any(term.source.alpha != 1.0 for term in terms):
+    if any(
+        not math.isfinite(float(term.source.alpha))
+        or not 0.0 < float(term.source.alpha) <= 1.0
+        for term in terms
+    ):
         raise ResidueInventoryRefusal("knudsen_equilibrium_channels_required")
     from scipy.integrate import solve_ivp
     from simulator.chemistry.langmuir_knudsen import (
@@ -1410,7 +1440,7 @@ def integrate_knudsen_residue_inventory(
                 if not math.isfinite(pressure) or pressure < 0.0:
                     raise ResidueInventoryRefusal("residue_pressure_invalid", species)
                 rates[species] = knudsen_effusion_relative_weight(
-                    pressure, term.molar_mass_kg_mol
+                    pressure, term.molar_mass_kg_mol, term.source.alpha,
                 )
             denominator = math.fsum(term.molar_mass_kg_mol * rates[term.source.species] for term in terms)
             if not math.isfinite(denominator) or denominator <= 0.0:
@@ -1602,6 +1632,7 @@ def _make_residue_pressure_model(
     missing_channels_reason: str,
     caller: str,
     floor_inversion_diagnostics: dict[str, dict[str, object]] | None = None,
+    refused_components: frozenset[str] | None = None,
 ) -> Callable[[Mapping[str, float], float], Mapping[str, float]]:
     """Build the engine pressure closure shared by the residue cohorts."""
     pressure_exponents = {
@@ -1617,8 +1648,12 @@ def _make_residue_pressure_model(
 
         from simulator.diagnostic_helpers.binary_pot_battery import (
             _ENGINE_OUTER_TIMEOUT_S,
+            _carried_ferric_fold_notice,
         )
         from simulator.melt_backend import openimcc_bridge
+        from simulator.melt_backend.openimcc_bridge import (
+            ISOLATED_OPENIMCC_CACHEABLE_ERRORS,
+        )
 
         pressure_state_cache: dict[
             tuple[tuple[str, float], ...], Mapping[str, float]
@@ -1626,6 +1661,11 @@ def _make_residue_pressure_model(
         # Frozen on the first out-of-domain inventory so later steps, whose
         # in-domain moles have moved, do not mint a second wt% flag.
         frozen_spectator_flag: list[str] = []
+        frozen_omission_flag: list[str] = []
+        frozen_ferric_fold_notices: list[dict[str, object]] = []
+        # None means this closure has not asked the pinned engine yet.
+        # A frozenset, including an empty one, is that engine's answer.
+        known_refusal: list[frozenset[str] | None] = [refused_components]
 
         def pressure_model(
             inventory: Mapping[str, float], log10_pO2_bar: float
@@ -1638,12 +1678,70 @@ def _make_residue_pressure_model(
                 current_composition = {
                     oxide: amount for oxide, amount in key if amount > 0.0
                 }
+                # Vacuum free evaporation, 2000 °C, total P ~1e-3 Pa.
+                # Holzheid IW (feo_iw_log10_fO2_bar) at 2273.15 K is
+                # -5.989 log10(fO2/bar). pO2 cannot exceed the total, so
+                # log10(fO2/bar) <= -8, which is IW-2.01. Kress91
+                # (kress91_fe3_over_sigma_fe, Ulyanov charge, that T and
+                # 1e-8 bar) gives Fe3+/ΣFe = 1.50e-2 at the ceiling and
+                # 2.50e-3 at 1e-4 of the total. 2000 °C is the REF-053
+                # confirmed extrapolation band, not the 1200–1630 °C
+                # calibration band. Equilibrium ferric iron is negligible
+                # next to the printed Fe3+/ΣFe of the charge, so the melt
+                # is ferrous at t=0+. fold_ferric_to_feot owns the mole
+                # fold. Do not retype it.
+                #
+                # predict_knudsen_residue_composition folds the OpenIMCC
+                # inventory with this same owner before integration. This
+                # call stays so a bypass of that inventory fold still
+                # refuses raw Fe2O3. Fe2O3 -> 2 FeO + 1/2 O2 releases
+                # M(O)/M(Fe2O3) = 15.999/159.687 = 0.10019 of the Fe2O3
+                # mass. That released mass is the inventory difference.
+                # It is counted inside the printed loss: the integrator
+                # sees xi = (x - o) / (1 - o), and the returned anchor
+                # stays the printed loss. Scored FeO is FeOt, total iron
+                # as FeO, which is how Ulyanov prints residue iron.
+                # Yakovlev prints residue iron as Fe2O3 only, total Fe as
+                # Fe2O3. Compare that paper on its own basis by dividing
+                # FeOt by the fold owner's weight factor. Its series-wide
+                # duration is a range; the duration owner supplies the
+                # geometric-mean point and endpoint band without assigning
+                # a duration to either temperature row.
+                # Its 15.35 wt% Fe2O3 would release 1.538 wt% oxygen, and
+                # there is no anchor to credit.
+                folded_composition, fold_notices = (
+                    openimcc_bridge.fold_ferric_to_feot(current_composition)
+                )
+                if fold_notices and not frozen_ferric_fold_notices:
+                    frozen_ferric_fold_notices.extend(
+                        _carried_ferric_fold_notice(row) for row in fold_notices
+                    )
                 # Same object when every positive oxide is in the parent basis,
                 # so an in-domain charge keeps today's cache key and floats.
-                engine_composition, spectators = (
-                    _partition_openimcc_residue_composition(current_composition)
+                # The fold runs first. A ferrous charge is still that object.
+                # A raw Fe2O3 left by a bypass of the fold is still the blocker.
+                if known_refusal[0] is None:
+                    known_refusal[0] = _pinned_openimcc_refused_components(
+                        folded_composition, temperature_K=temperature_K
+                    )
+                engine_composition, spectators, omitted = (
+                    _partition_openimcc_residue_composition(
+                        folded_composition, refused=known_refusal[0]
+                    )
                 )
-                if spectators and not engine_composition:
+                if omitted:
+                    # The starting omitted wt% is the disclosed fraction.
+                    # Freeze it before the call so a later ferric refusal
+                    # still carries it. Do not mint a second flag after
+                    # the supported moles have moved.
+                    if not frozen_omission_flag:
+                        frozen_omission_flag.append(
+                            _unsupported_component_omitted_flag(
+                                current_composition, omitted
+                            )
+                        )
+                    engine_flags.add(frozen_omission_flag[0])
+                if not engine_composition and (spectators or omitted):
                     raise ResidueInventoryRefusal(
                         "initial_composition_invalid",
                         "no oxide inside the IMCC-SF04 parent basis",
@@ -1667,6 +1765,18 @@ def _make_residue_pressure_model(
                     )
                 except ImccNonconvergenceError as exc:
                     raise ResidueEngineNonconvergence("openimcc", str(exc)) from exc
+                except IsolatedOpenImccWorkerError as exc:
+                    # Names the pinned engine refused are already out of
+                    # this call. Ferric iron is folded onto FeOt before the
+                    # partition. A bypass of that fold, an unknown component,
+                    # or a refusal that names nothing in this composition
+                    # is outside the call. The bridge already names that
+                    # refusal. Leaving the worker error uncaught aborts the
+                    # whole score instead of the row.
+                    code = ISOLATED_OPENIMCC_CACHEABLE_ERRORS.get(exc.error_name)
+                    if code is None:
+                        raise
+                    raise ResidueInventoryRefusal(code, exc.detail) from exc
                 except TimeoutError as exc:
                     raise ResidueEngineNonconvergence(
                         "openimcc",
@@ -1706,6 +1816,7 @@ def _make_residue_pressure_model(
                 for species, _reaction in gas_channels
             }
 
+        pressure_model.ferric_fold_notices = frozen_ferric_fold_notices
         return pressure_model
 
     if engine == "internal-analytical":
@@ -2202,10 +2313,65 @@ _FLAGGED_DURATION_FIELDS = frozenset({
 })
 
 
+def _geometric_mean_duration_s(low_s: Decimal, high_s: Decimal) -> Decimal:
+    """Choose the midpoint on a multiplicative (log-time) range.
+
+    A geometric midpoint gives equal multiplicative distance to both ends of
+    a scale-spanning printed duration range. With other inputs fixed, Langmuir
+    integration advances each species inventory monotonically downward with
+    elapsed time and total mass loss monotonically upward, so duration endpoint
+    bands are exact for those quantities. A normalized oxide wt% can be
+    nonmonotone as species evaporate at different rates, so its two-endpoint
+    band is not guaranteed to bound an interior extremum.
+    """
+
+    if (
+        low_s <= 0
+        or high_s <= 0
+        or not low_s.is_finite()
+        or not high_s.is_finite()
+    ):
+        raise ValueError("geometric mean requires two positive finite durations")
+    return (low_s * high_s).sqrt()
+
+
+def _duration_interval_seconds(
+    located: object | None,
+    *,
+    scale_to_seconds: Decimal = Decimal(1),
+) -> tuple[Decimal, Decimal] | None:
+    state = getattr(located, "state", None)
+    if state is None or not getattr(state, "is_value", False):
+        return None
+    value = getattr(state, "value", None)
+    if not isinstance(value, Value) or value.kind is not ValueKind.INTERVAL:
+        return None
+    low = value.interval_low
+    high = value.interval_high
+    if low is None or high is None:
+        raise ResidueInventoryRefusal(
+            "duration_not_stated", "printed duration interval lacks endpoints"
+        )
+    low_s = low * scale_to_seconds
+    high_s = high * scale_to_seconds
+    if (
+        not low_s.is_finite()
+        or not high_s.is_finite()
+        or low_s <= 0
+        or high_s <= 0
+        or high_s < low_s
+    ):
+        raise ResidueInventoryRefusal(
+            "duration_not_stated",
+            "printed duration interval must be positive and ordered",
+        )
+    return low_s, high_s
+
+
 def _duration_seconds_with_source(
     experiment: object | None, observation: object | None
-) -> tuple[float | None, str]:
-    """Use the experiment duration, or a located printed row duration if absent."""
+) -> _DurationResolution:
+    """Resolve a located duration point or the midpoint and endpoints of a range."""
 
     def source_label(field: str, located: object | None) -> str:
         locator = getattr(located, "locator", None)
@@ -2221,6 +2387,37 @@ def _duration_seconds_with_source(
             parts.append(str(note))
         return f"{field} ({', '.join(parts)})" if parts else field
 
+    def resolve_interval(
+        field: str,
+        located: object,
+        interval: tuple[Decimal, Decimal],
+    ) -> _DurationResolution:
+        low_s, high_s = interval
+        mean_s = _geometric_mean_duration_s(low_s, high_s)
+        source = source_label(field, located)
+        locator = getattr(located, "locator", None)
+        locator_span = ", ".join(
+            f"{name}={value}"
+            for name in ("source_path", "page", "published_page", "line_range")
+            if (value := getattr(locator, name, None)) is not None
+        )
+        flag = (
+            "duration_default_from_printed_range: "
+            f"low_s={low_s}; high_s={high_s}; geometric_mean_s={mean_s}; "
+            "basis=midpoint of log duration; "
+            f"pin={source}; locator={locator_span or 'unlocated'}"
+        )
+        return _DurationResolution(
+            float(mean_s), source, float(low_s), float(high_s), flag,
+            locator,
+            StatedDefault(
+                axis="duration_s",
+                assumed_value=str(mean_s),
+                original_reason="duration_not_stated",
+                basis="midpoint of log duration",
+            ),
+        )
+
     schedule = getattr(experiment, "thermal_schedule", None)
     experiment_duration = (
         None if schedule is None else getattr(schedule, "total_duration_s", None)
@@ -2229,22 +2426,31 @@ def _duration_seconds_with_source(
     if experiment_duration_s is not None:
         markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
         if markova_schedule is not None:
-            return (
+            return _DurationResolution(
                 experiment_duration_s,
                 source_label(
                     "scoring_preset.markova_1984_step_schedule",
                     getattr(markova_schedule[0], "method", None),
                 ),
+                locator=getattr(experiment_duration, "locator", None),
             )
-        return (
+        return _DurationResolution(
             experiment_duration_s,
             source_label("experiment.thermal_schedule.total_duration_s", experiment_duration),
+            locator=getattr(experiment_duration, "locator", None),
         )
+    interval_candidates: list[tuple[str, object, Decimal]] = []
+    if experiment_duration is not None:
+        interval_candidates.append((
+            "experiment.thermal_schedule.total_duration_s",
+            experiment_duration,
+            Decimal(1),
+        ))
 
     # An unknown located duration_s/duration_h keeps its label when no
     # later clock is a positive number. A later printed zero is the same
     # absence and must not rename the Zhang zero-duration pin.
-    fallback: tuple[float | None, str] | None = None
+    fallback: _DurationResolution | None = None
     point_conditions = getattr(observation, "point_conditions", None)
     if isinstance(point_conditions, Mapping):
         # Zhang's printed Time min. is stored as seconds in the extract:
@@ -2254,22 +2460,46 @@ def _duration_seconds_with_source(
             if located is None or getattr(located, "locator", None) is None:
                 continue
             duration = _printed_finite_number(located)
+            scale_to_seconds = (
+                Decimal(str(_SECONDS_PER_HOUR))
+                if field == "duration_h"
+                else Decimal(1)
+            )
+            interval_candidates.append((
+                f"point_conditions.{field}", located, scale_to_seconds
+            ))
             note = getattr(getattr(located, "locator", None), "note", None)
+            label = source_label(f"point_conditions.{field}", located)
             if field == "duration_h" and isinstance(note, str) and (
                 "each printed temperature step" in note
             ):
                 # Markova's 15 min is one step in a cumulative series, not a
                 # whole-run hold; the paper does not print the step count/total.
-                return None, source_label(f"point_conditions.{field}", located)
+                if fallback is None:
+                    fallback = _DurationResolution(
+                        None, label, locator=getattr(located, "locator", None)
+                    )
+                continue
             if field == "duration_h" and duration is not None:
                 # 1 h × 3600 s/h = 3600 s; reuse the battery's seconds-per-hour constant.
                 duration *= _SECONDS_PER_HOUR
-            label = source_label(f"point_conditions.{field}", located)
             if duration is None:
                 if fallback is None:
-                    fallback = (None, label)
+                    fallback = _DurationResolution(
+                        None, label, locator=getattr(located, "locator", None)
+                    )
                 continue
-            return duration, label
+            return _DurationResolution(
+                duration, label, locator=getattr(located, "locator", None)
+            )
+
+        for field in ("time_min", "duration_min"):
+            located = point_conditions.get(field)
+            if located is None or getattr(located, "locator", None) is None:
+                continue
+            interval_candidates.append((
+                f"point_conditions.{field}", located, Decimal(60)
+            ))
 
     def admit_later(found: tuple[float, str] | None) -> tuple[float, str] | None:
         if found is None:
@@ -2284,13 +2514,19 @@ def _duration_seconds_with_source(
     later = admit_later(_identity_exposure_duration_s(observation))
     if later is None:
         later = admit_later(_point_minute_duration(observation))
-    if later is None:
+    if later is None and observation is not None:
         later = admit_later(_v1_minute_duration(observation))
     if later is not None:
-        return later
+        return _DurationResolution(later[0], later[1])
+    for field, located, scale_to_seconds in interval_candidates:
+        interval = _duration_interval_seconds(
+            located, scale_to_seconds=scale_to_seconds
+        )
+        if interval is not None:
+            return resolve_interval(field, located, interval)
     if fallback is not None:
         return fallback
-    return None, "no located experiment or row duration"
+    return _DurationResolution(None, "no located experiment or row duration")
 
 
 class _FieldedOxideWeights(dict):
@@ -3101,63 +3337,127 @@ def _mass_loss_corner_bounds(
     return bounds, {"pO2_low_bar": low, "pO2_high_bar": high,
                     "inventory_capped_channels": sorted(inventory_caps)}
 
-def predict_knudsen_residue_composition(
-    engine: str, reference, experiment, observations, bench=None,
-) -> dict[str, object]:
-    """Predict a residue at its own printed loss, never at its measured composition."""
-    from dataclasses import replace
+_LOSS_INDEXED_ROUTES = (
+    "knudsen",
+    "vacuum_free_evaporation",
+    "refuse",
+    "not_loss_indexed",
+)
+_MASS_LOSS_ID_TOKEN = "::mass_loss_fraction"
+_NON_VACUUM_GAS_FILM = "loss_indexed_non_vacuum_gas_film"
 
-    from simulator.battery.enums import AdmissionStatus, MEASURED_EVIDENCE, MethodToken, NoticeKind, Quantity, RegimeClass, ValueKind
+
+@dataclass(frozen=True)
+class LossIndexedResidueDecision:
+    """One loss-indexed route. Callers switch on ``route`` and do not re-decide."""
+
+    route: str
+    reason: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.route not in _LOSS_INDEXED_ROUTES:
+            raise ValueError(f"unknown loss-indexed route {self.route!r}")
+
+
+@dataclass(frozen=True)
+class _LossIndexedExtent:
+    path: list[tuple[float, float]]
+    target: float
+    anchors: dict[float, tuple[float, object]]
+    figure_read: bool
+    anchor_uncertainty: dict[str, object] | None
+
+
+def _loss_sibling_key(observation_id: str) -> str:
+    """Drop the migrator's mass-loss token so a single-oxide child matches.
+
+    The residue id is ``{series}::T=…:h=…``. The sibling loss id inserts
+    ``::mass_loss_fraction`` before that suffix. Stripping the token once
+    recovers the residue id when the row hash is the same. Multi-oxide
+    hashes differ; those series stay on the temperature path.
+    """
+
+    if _MASS_LOSS_ID_TOKEN in observation_id:
+        return observation_id.replace(_MASS_LOSS_ID_TOKEN, "", 1)
+    return observation_id
+
+
+def _row_is_figure_read(row: object) -> bool:
+    from simulator.battery.enums import EvidenceClass
+
+    evidence = getattr(getattr(row, "evidence", None), "class_", None)
+    if evidence is None or not getattr(evidence, "is_value", False):
+        return False
+    return evidence.value in {
+        EvidenceClass.FIGURE_ONLY,
+        EvidenceClass.AUTHOR_ESTIMATE,
+    }
+
+
+def _anchor_uncertainty_record(row: object) -> dict[str, object] | None:
+    uncertainty = getattr(row, "uncertainty", None)
+    kind = getattr(uncertainty, "kind", None)
+    if kind is None or getattr(kind, "value", kind) == "none":
+        return None
+    value = getattr(uncertainty, "value", None)
+    return {
+        "kind": getattr(kind, "value", str(kind)),
+        "verbatim": getattr(uncertainty, "verbatim", None),
+        "value": None if value is None else str(value),
+        "basis": getattr(uncertainty, "basis", None),
+    }
+
+
+def _anchor_candidates(reference, rows, evidence_values: frozenset) -> list[tuple[float, float, object]]:
+    """Admitted loss points for one evidence set. A bad number is a typed refusal."""
+
+    from simulator.battery.enums import AdmissionStatus, Quantity, ValueKind
     from simulator.battery.identity import quantity_token
-    from simulator.battery.records import Notice
-    from simulator.battery.source_oxygen import (
-        SourceOxygenCondition, SourceOxygenFallback, _printed_source_oxygen_at_point, resolve_source_oxygen,
-        source_oxygen_closure_notice,
-    )
-    from simulator.battery.validity import effusion_regime_unverified
 
-    if engine not in {"openimcc", "internal-analytical"}:
-        raise ResidueInventoryRefusal("engine_capability_unsupported", engine)
-    if experiment is None or not experiment.method.is_value or experiment.method.value is not MethodToken.KNUDSEN_EFFUSION:
-        raise ResidueInventoryRefusal("knudsen_near_saturation_invalid")
-    environment = experiment.pressure_environment
-    regime = environment.regime
-    rows = tuple(observations)
-    # Reuse the gas-pressure regime owner's printed Kn and p/d routes.
-    # Absence remains the labelled Knudsen-method assumption; contradictory
-    # numeric evidence is a refusal, not a reason to assume saturation.
-    gas_regime = effusion_regime_unverified(
-        experiment, Quantity.P_PARTIAL, observation=reference,
-        point_observations=rows,
-    )
-    contradicted = any(
-        not check.passed and (
-            check.name == "orifice_pressure_to_diameter"
-            or "knudsen_number_orifice" in check.detail
-            or "printed_partial_pressure_sum_Pa" in check.detail
-        ) for check in gas_regime.checks
-    )
-    if (regime.regime_class.is_value and regime.regime_class.value is not RegimeClass.MOLECULAR) or contradicted:
-        raise ResidueInventoryRefusal("knudsen_near_saturation_invalid", "non-molecular orifice regime")
-    wt_pct = _initial_oxide_wt_percent(experiment.sample, reference)
-    # A unit reference mass fixes only the mol normalization; no sample mass
-    # or apparatus scale is inferred from it. xi is invariant to this scale.
-    initial = {oxide: weight / 100.0 / _formula_terms(oxide)[1] for oxide, weight in wt_pct.items()}
-    anchors = {}
+    found: list[tuple[float, float, object]] = []
     for row in rows:
-        if (row.experiment_id != reference.experiment_id or row.source_id != reference.source_id
+        if (
+            row.experiment_id != reference.experiment_id
+            or row.source_id != reference.source_id
             or quantity_token(row.identity) is not Quantity.MASS_LOSS_FRACTION
-            or row.engine is not None or row.admission.status is not AdmissionStatus.ADMITTED
+            or row.engine is not None
+            or row.admission.status is not AdmissionStatus.ADMITTED
             or row.locator is None
-            or not row.evidence.class_.is_value or row.evidence.class_.value not in MEASURED_EVIDENCE
-            or row.value.kind is not ValueKind.POINT or row.value.point is None):
+            or not row.evidence.class_.is_value
+            or row.evidence.class_.value not in evidence_values
+            or row.value.kind is not ValueKind.POINT
+            or row.value.point is None
+        ):
             continue
         temperature = row.identity.temperature_K
         if temperature is None or not temperature.is_value:
-            continue  # T=0 initial-charge row is not a run temperature.
+            continue
         t, x = float(temperature.value), float(row.value.point)
-        if not math.isfinite(x) or not math.isfinite(t) or not 0.0 < x < 1.0 or t <= 0.0:
+        # A printed zero is the start. x < 0 and x >= 1 stay invalid.
+        # The integrator path still requires 0 < x < 1.
+        if (
+            not math.isfinite(x)
+            or not math.isfinite(t)
+            or x < 0.0
+            or x >= 1.0
+            or t <= 0.0
+        ):
             raise ResidueInventoryRefusal("printed_temperature_path_missing_or_invalid")
+        found.append((t, x, row))
+    return found
+
+
+def _extent_from_temperature_map(reference, rows, candidates, *, figure_read: bool) -> _LossIndexedExtent:
+    """Temperature-keyed path. Two losses at one T stay ambiguous.
+
+    This is the Markova path. A single-temperature series does not use it.
+    """
+
+    from simulator.battery.enums import AdmissionStatus, Quantity
+    from simulator.battery.identity import quantity_token
+
+    anchors: dict[float, tuple[float, object]] = {}
+    for t, x, row in candidates:
         if t in anchors and anchors[t][0] != x:
             raise ResidueInventoryRefusal("measured_mass_loss_fraction_ambiguous")
         anchors[t] = (x, row)
@@ -3171,32 +3471,518 @@ def predict_knudsen_residue_composition(
         row.experiment_id == reference.experiment_id
         and row.source_id == reference.source_id
         and quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
-        and row.engine is None and row.admission.status is AdmissionStatus.ADMITTED
-        and row.identity.temperature_K is not None and row.identity.temperature_K.is_value
+        and row.engine is None
+        and row.admission.status is AdmissionStatus.ADMITTED
+        and row.identity.temperature_K is not None
+        and row.identity.temperature_K.is_value
         and 0.0 < float(row.identity.temperature_K.value) <= target_temperature
         and float(row.identity.temperature_K.value) not in anchors
         for row in rows
     ):
-        raise ResidueInventoryRefusal("printed_temperature_path_missing_or_invalid", "a printed temperature has no measured mass-loss coordinate")
+        raise ResidueInventoryRefusal(
+            "printed_temperature_path_missing_or_invalid",
+            "a printed temperature has no measured mass-loss coordinate",
+        )
     path = [(x, t) for t, (x, row) in sorted(anchors.items()) if t <= target_temperature]
     target = anchors[target_temperature][0]
     if not path or any(b[0] <= a[0] for a, b in zip(path, path[1:])):
         raise ResidueInventoryRefusal("printed_temperature_path_missing_or_invalid")
-    schedule = experiment.thermal_schedule
-    if schedule is None or schedule.method is None or not schedule.method.state.is_value:
-        raise ResidueInventoryRefusal("printed_temperature_path_missing_or_invalid", "thermal_schedule.method")
+    target_row = anchors[target_temperature][1]
+    is_figure = figure_read or _row_is_figure_read(target_row)
+    return _LossIndexedExtent(
+        path,
+        target,
+        anchors,
+        is_figure,
+        _anchor_uncertainty_record(target_row) if is_figure else None,
+    )
 
-    notices = [Notice(
-        kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
-        affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
-        reason="T path is the printed step temperatures held over each mass-loss interval; ramp time between steps not modelled",
-        origin="Knudsen residue extent",
-    ), Notice(
-        kind=NoticeKind.UNVERIFIED_APPARATUS,
-        affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
-        reason="near-saturation and molecular effusion assumed from the printed Knudsen method; unprinted geometry cannot verify cell saturation",
-        origin="Knudsen residue extent",
-    )]
+
+def _isothermal_loss_extent(reference, rows, pool: list[tuple[float, float, object]]) -> _LossIndexedExtent:
+    """One step from zero to this row's own sibling loss.
+
+    A series at one temperature cannot key the loss by temperature: every
+    row would share the first loss, or two losses would be called ambiguous.
+    """
+
+    from simulator.battery.enums import AdmissionStatus, Quantity
+    from simulator.battery.identity import quantity_token
+
+    temperature = reference.identity.temperature_K
+    if temperature is None or not temperature.is_value:
+        raise ResidueInventoryRefusal("printed_temperature_path_missing_or_invalid")
+    target_temperature = float(temperature.value)
+    if not math.isfinite(target_temperature) or target_temperature <= 0.0:
+        raise ResidueInventoryRefusal("printed_temperature_path_missing_or_invalid")
+    at_temperature = [item for item in pool if item[0] == target_temperature]
+    if not at_temperature:
+        raise ResidueInventoryRefusal("measured_mass_loss_fraction_missing_or_invalid")
+    if any(
+        row.experiment_id == reference.experiment_id
+        and row.source_id == reference.source_id
+        and quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and row.engine is None
+        and row.admission.status is AdmissionStatus.ADMITTED
+        and row.identity.temperature_K is not None
+        and row.identity.temperature_K.is_value
+        and 0.0 < float(row.identity.temperature_K.value) <= target_temperature
+        and float(row.identity.temperature_K.value) != target_temperature
+        for row in rows
+    ):
+        raise ResidueInventoryRefusal(
+            "printed_temperature_path_missing_or_invalid",
+            "a printed temperature has no measured mass-loss coordinate",
+        )
+    key = _loss_sibling_key(str(reference.observation_id))
+    matched = [
+        item for item in at_temperature
+        if _loss_sibling_key(str(item[2].observation_id)) == key
+    ]
+    if len(matched) > 1:
+        if len({item[1] for item in matched}) != 1:
+            raise ResidueInventoryRefusal("measured_mass_loss_fraction_ambiguous")
+        chosen = matched[0]
+    elif len(matched) == 1:
+        chosen = matched[0]
+    elif len(at_temperature) == 1:
+        chosen = at_temperature[0]
+    else:
+        raise ResidueInventoryRefusal("measured_mass_loss_fraction_ambiguous")
+    t, x, row = chosen
+    is_figure = _row_is_figure_read(row)
+    return _LossIndexedExtent(
+        [(x, t)],
+        x,
+        {t: (x, row)},
+        is_figure,
+        _anchor_uncertainty_record(row) if is_figure else None,
+    )
+
+
+def _select_loss_indexed_extent(reference, rows) -> _LossIndexedExtent:
+    """Measured multi-T stays temperature-keyed. One T uses the row's own loss."""
+
+    from simulator.battery.enums import MEASURED_EVIDENCE, EvidenceClass
+
+    rows = tuple(rows)
+    measured = _anchor_candidates(reference, rows, MEASURED_EVIDENCE)
+    measured_temperatures = {t for t, _x, _row in measured}
+    if len(measured_temperatures) > 1:
+        return _extent_from_temperature_map(
+            reference, rows, measured, figure_read=False,
+        )
+    figure_evidence = frozenset({
+        EvidenceClass.FIGURE_ONLY,
+        EvidenceClass.AUTHOR_ESTIMATE,
+    })
+    figure = _anchor_candidates(reference, rows, figure_evidence)
+    pool = [*measured, *figure]
+    temperatures = {t for t, _x, _row in pool}
+    if len(temperatures) > 1 and measured_temperatures:
+        return _extent_from_temperature_map(
+            reference, rows, measured, figure_read=False,
+        )
+    if len(temperatures) > 1:
+        return _extent_from_temperature_map(
+            reference, rows, pool, figure_read=True,
+        )
+    if len(temperatures) == 1:
+        return _isothermal_loss_extent(reference, rows, pool)
+    raise ResidueInventoryRefusal("measured_mass_loss_fraction_missing_or_invalid")
+
+
+def loss_indexed_cache_token(reference, observations) -> str:
+    """Separate isothermal rows that share a temperature. A refusal is not a loss."""
+
+    try:
+        extent = _select_loss_indexed_extent(reference, observations)
+    except ResidueInventoryRefusal:
+        return "unanchored"
+    return format(extent.target, ".17g")
+
+
+def _loss_indexed_pressure_class(experiment, observation) -> str:
+    """``vacuum``, ``non_vacuum``, or ``unstated`` from the first printed total.
+
+    The ceiling is the existing 1 Pa vacuum threshold. A point or an upper
+    bound at or below that ceiling is vacuum. Anything that can sit above
+    it is a gas film. An unstated total is not a printed high pressure.
+    """
+
+    from simulator.battery.waypoints import (
+        _VACUUM_PRESSURE_THRESHOLD_PA,
+        _positive_range,
+        _printed_total_pressure_evidence_pa,
+    )
+
+    evidence = _printed_total_pressure_evidence_pa(
+        getattr(observation, "identity", None),
+        experiment,
+        observation,
+    )
+    if not evidence:
+        return "unstated"
+    low, high = _positive_range(evidence[0][2])
+    threshold = _VACUUM_PRESSURE_THRESHOLD_PA
+    if high is not None and high <= threshold and (low is None or low >= 0):
+        return "vacuum"
+    return "non_vacuum"
+
+
+def _vacuum_campaign(experiment, observation) -> bool:
+    """Free evaporation whose printed context is a vacuum campaign.
+
+    The vacuum test is ``_experiment_regime_path``: vacuum_chamber_pyrolysis
+    is vacuum and quench_equilibration is ambient. TGA and solar-furnace
+    rows stay on their gas-film clock. With no printed regime, a vacuum
+    method or a printed vacuum mass-loss study still qualifies.
+    """
+
+    from simulator.battery.enums import MethodToken
+
+    method_state = getattr(experiment, "method", None)
+    method = (
+        method_state.value
+        if method_state is not None and getattr(method_state, "is_value", False)
+        else None
+    )
+    if method in {
+        MethodToken.TGA,
+        MethodToken.SOLAR_FURNACE_PYROLYSIS,
+        MethodToken.KNUDSEN_EFFUSION,
+    }:
+        return False
+    klass, _row = _experiment_regime_path(experiment)
+    if klass == "vacuum":
+        return True
+    if klass is not None:
+        return False
+    if method is MethodToken.VACUUM_CHAMBER_PYROLYSIS:
+        return True
+    if method is MethodToken.LANGMUIR_FREE_EVAPORATION or method is None:
+        return _mass_loss_vacuum_printed(experiment, observation)
+    return False
+
+
+def loss_indexed_residue_decision(
+    experiment,
+    observation,
+    observations,
+) -> LossIndexedResidueDecision:
+    """Choose the loss-indexed route. Callers do not re-test the method.
+
+    Knudsen effusion keeps its orifice path. A vacuum campaign with a
+    printed loss uses the same integrator: the absolute rate cancels.
+    A vacuum campaign with no printed loss stays on the time-indexed
+    clock, including when the printed total can sit above 1 Pa: there
+    is no anchor to refuse. An anchored campaign whose printed total
+    can exceed that ceiling is refused, because gas-film diffusion
+    changes the relative rates. Nagahara 1996 prints residue versus
+    time and no mass loss, so it has no anchor and stays on that clock.
+    """
+
+    from simulator.battery.enums import MEASURED_EVIDENCE, EvidenceClass, MethodToken
+
+    method_state = getattr(experiment, "method", None) if experiment is not None else None
+    method = (
+        method_state.value
+        if method_state is not None and getattr(method_state, "is_value", False)
+        else None
+    )
+    if method is MethodToken.KNUDSEN_EFFUSION:
+        return LossIndexedResidueDecision("knudsen")
+    if experiment is None or observation is None:
+        return LossIndexedResidueDecision("not_loss_indexed")
+    if not _vacuum_campaign(experiment, observation):
+        return LossIndexedResidueDecision("not_loss_indexed")
+    figure_evidence = frozenset({
+        EvidenceClass.FIGURE_ONLY,
+        EvidenceClass.AUTHOR_ESTIMATE,
+    })
+    try:
+        has_anchor = bool(
+            _anchor_candidates(observation, observations, MEASURED_EVIDENCE)
+            or _anchor_candidates(observation, observations, figure_evidence)
+        )
+    except ResidueInventoryRefusal:
+        has_anchor = True
+    if not has_anchor:
+        return LossIndexedResidueDecision("not_loss_indexed")
+    if _loss_indexed_pressure_class(experiment, observation) == "non_vacuum":
+        return LossIndexedResidueDecision("refuse", _NON_VACUUM_GAS_FILM)
+    return LossIndexedResidueDecision("vacuum_free_evaporation")
+
+
+def _vacuum_evaporation_channels(
+    gas_channels,
+    experiment,
+    source_document,
+    temperature_K: float,
+) -> tuple[tuple[ResidueChannel, ...], bool]:
+    """Same alpha owner as the Langmuir route. Unsourced species stay at 1."""
+
+    sourced: Mapping[str, Mapping[str, Any]] = {}
+    if isinstance(source_document, Mapping) and source_document:
+        sourced = _mass_loss_sourced_alphas(
+            experiment, source_document, float(temperature_K),
+        )
+    channels: list[ResidueChannel] = []
+    defaulted = False
+    for species, (parent, _stoich, _charge) in gas_channels:
+        fit = sourced.get(str(species))
+        if fit is not None:
+            channels.append(ResidueChannel(
+                str(species),
+                str(species),
+                parent,
+                float(fit["alpha"]),
+                f"sourced evaporation coefficient {fit['source_observation_id']}",
+            ))
+            continue
+        channel, _record = _assumed_unity_alpha_channel(
+            str(species),
+            parent,
+            "evaporation_coefficient_default_applied",
+        )
+        channels.append(channel)
+        defaulted = True
+    return tuple(channels), defaulted
+
+
+def _vacuum_loss_indexed_total_pressure(experiment, observation) -> tuple[float, str | None]:
+    """Printed point or upper bound, else the existing unstated vacuum default."""
+
+    from simulator.battery.waypoints import (
+        _printed_total_pressure_evidence_pa,
+        _printed_total_pressure_upper_bound_pa,
+    )
+
+    evidence = _printed_total_pressure_evidence_pa(
+        getattr(observation, "identity", None),
+        experiment,
+        observation,
+    )
+    if evidence:
+        ceiling = _printed_total_pressure_upper_bound_pa(evidence[0][2])
+        if ceiling is not None:
+            return float(ceiling), None
+    pressure, flag = _unstated_residue_pressure(
+        regime="free_molecular",
+        assumption=None,
+        experiment=experiment,
+        observation=observation,
+    )
+    return pressure, flag
+
+
+def _without_unpriced_analytical_channels(
+    engine: str,
+    gas_channels: Sequence[tuple[Any, ...]],
+    gas_pack: object,
+    inventory: Mapping[str, float],
+    log10_pO2: float | None,
+    temperature_K: float,
+    total_pressure_Pa: float,
+    caller: str,
+    omission_flags: set[str] | None = None,
+) -> tuple[tuple[Any, ...], tuple[str, ...]]:
+    """Drop channels the shared pressure owner cannot price.
+
+    `_make_residue_pressure_model` refuses a missing channel. It does not
+    treat that absence as zero flux. NaO, KO and the phosphorus gases are
+    in the OpenIMCC list and absent from the analytical catalog, and one
+    of them would otherwise refuse the whole residue. Those names leave
+    the relative-rate sum. The parent oxide is drawn only by channels the
+    engine priced.
+
+    This is not the S/P2O5 component omission. That owner removes those
+    names from the activity call. This one keeps the parent and drops
+    unpriced gas names. There is no shared rule to unify.
+    """
+
+    channels = tuple(gas_channels)
+    if not channels:
+        return channels, ()
+    # Private set: this probe must not publish the engine's other flags.
+    # An unsupported-component flag is the exception. The pressure model
+    # records it before a ferric refusal, and that refusal used to drop
+    # the flag with this set.
+    probe_flags: set[str] = set()
+    model = _make_residue_pressure_model(
+        engine,
+        channels,
+        gas_pack,
+        temperature_K=temperature_K,
+        total_pressure_Pa=total_pressure_Pa,
+        engine_metadata={},
+        engine_flags=probe_flags,
+        missing_channels_reason="residue_pressure_channels_missing",
+        caller=caller,
+    )
+    outcome = (channels, ())
+    try:
+        model(inventory, -10.0 if log10_pO2 is None else float(log10_pO2))
+    except ResidueInventoryRefusal as exc:
+        if exc.reason != "residue_pressure_channels_missing":
+            raise
+        missing = tuple(
+            part.strip() for part in str(exc.detail or "").split(",") if part.strip()
+        )
+        missing_set = set(missing)
+        kept = tuple(
+            channel for channel in channels if str(channel[0]) not in missing_set
+        )
+        if not missing or not kept or len(kept) == len(channels):
+            raise
+        outcome = (kept, missing)
+    finally:
+        if omission_flags is not None:
+            for flag in probe_flags:
+                if str(flag).startswith("unsupported_component_omitted"):
+                    omission_flags.add(flag)
+    return outcome
+
+
+def predict_knudsen_residue_composition(
+    engine: str, reference, experiment, observations, bench=None,
+    *,
+    source_document: Mapping[str, Any] | None = None,
+) -> dict[str, object]:
+    """Predict a residue at its own printed loss, never at its measured composition."""
+    from dataclasses import replace
+
+    from simulator.battery.enums import NoticeKind, Quantity, RegimeClass
+    from simulator.battery.records import Notice, StatedDefault
+    from simulator.battery.source_oxygen import (
+        SourceOxygenCondition, SourceOxygenFallback, _printed_source_oxygen_at_point, resolve_source_oxygen,
+        source_oxygen_closure_notice,
+    )
+    from simulator.battery.validity import effusion_regime_unverified
+
+    if engine not in {"openimcc", "internal-analytical"}:
+        raise ResidueInventoryRefusal("engine_capability_unsupported", engine)
+    rows = tuple(observations)
+    if source_document is None and getattr(reference, "source_id", None):
+        from simulator.battery.score import _literature_extract
+
+        source_document = _literature_extract(str(reference.source_id))
+    decision = loss_indexed_residue_decision(experiment, reference, rows)
+    if decision.route == "not_loss_indexed":
+        raise ResidueInventoryRefusal("knudsen_near_saturation_invalid")
+    if decision.route == "refuse":
+        raise ResidueInventoryRefusal(decision.reason or _NON_VACUUM_GAS_FILM)
+    environment = experiment.pressure_environment
+    regime = environment.regime
+    if decision.route == "knudsen":
+        # Reuse the gas-pressure regime owner's printed Kn and p/d routes.
+        # Absence remains the labelled Knudsen-method assumption; contradictory
+        # numeric evidence is a refusal, not a reason to assume saturation.
+        # Vacuum free evaporation does not run the orifice saturation check.
+        gas_regime = effusion_regime_unverified(
+            experiment, Quantity.P_PARTIAL, observation=reference,
+            point_observations=rows,
+        )
+        contradicted = any(
+            not check.passed and (
+                check.name == "orifice_pressure_to_diameter"
+                or "knudsen_number_orifice" in check.detail
+                or "printed_partial_pressure_sum_Pa" in check.detail
+            ) for check in gas_regime.checks
+        )
+        if (regime.regime_class.is_value and regime.regime_class.value is not RegimeClass.MOLECULAR) or contradicted:
+            raise ResidueInventoryRefusal("knudsen_near_saturation_invalid", "non-molecular orifice regime")
+    wt_pct = _initial_oxide_wt_percent(experiment.sample, reference)
+    # Loss-indexed: J_i scales with area and with 1/sqrt(M), and dn_i = m0*q_i/D*dxi,
+    # so the absolute rate, the charge mass and the duration cancel. xi is the
+    # printed loss. This route does not call _resolved_mass_kg or the duration
+    # reader. The moles below are a unit charge (weight percent over molar mass);
+    # a 1 mg charge and a 1 g charge give the same composition.
+    initial = {oxide: weight / 100.0 / _formula_terms(oxide)[1] for oxide, weight in wt_pct.items()}
+    extent = _select_loss_indexed_extent(reference, rows)
+    path = extent.path
+    target = extent.target
+    if target == 0.0:
+        # No evaporation has been printed. The residue is the start, and
+        # the integrator is not called: its path domain stays 0 < x < 1.
+        return {
+            "composition_wt_pct": {
+                str(oxide): float(weight) for oxide, weight in wt_pct.items()
+            },
+            "measured_mass_loss_fraction": target,
+            "temperature_path": path,
+            "notices": (),
+        }
+    anchors = extent.anchors
+    target_temperature = path[-1][1]
+    if decision.route == "knudsen":
+        schedule = experiment.thermal_schedule
+        if schedule is None or schedule.method is None or not schedule.method.state.is_value:
+            raise ResidueInventoryRefusal("printed_temperature_path_missing_or_invalid", "thermal_schedule.method")
+
+    if decision.route == "knudsen":
+        notices = [Notice(
+            kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+            affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+            reason="T path is the printed step temperatures held over each mass-loss interval; ramp time between steps not modelled",
+            origin="Knudsen residue extent",
+        ), Notice(
+            kind=NoticeKind.UNVERIFIED_APPARATUS,
+            affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+            reason="near-saturation and molecular effusion assumed from the printed Knudsen method; unprinted geometry cannot verify cell saturation",
+            origin="Knudsen residue extent",
+        )]
+    else:
+        # The melt is taken as homogeneous. A millimetre-scale droplet can
+        # be diffusion-limited at the surface. That gradient is not modelled.
+        notices = [Notice(
+            kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+            affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+            reason=(
+                "melt_well_mixed_assumed: the integrator treats the melt as "
+                "homogeneous; a mm-scale droplet can be diffusion-limited at "
+                "the surface; that gradient is not modelled"
+            ),
+            origin="loss-indexed free evaporation",
+        )]
+        schedule = getattr(experiment, "thermal_schedule", None)
+        schedule_method = getattr(schedule, "method", None)
+        if (
+            schedule is None
+            or schedule_method is None
+            or not getattr(getattr(schedule_method, "state", None), "is_value", False)
+        ):
+            notices.append(Notice(
+                kind=NoticeKind.STATED_DEFAULT,
+                affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                reason=(
+                    "thermal_schedule.method absent; the printed row temperature "
+                    "is the loss-indexed hold"
+                ),
+                origin="loss-indexed free evaporation",
+                stated_default=StatedDefault(
+                    axis="thermal_schedule.method",
+                    assumed_value="printed row temperature is the loss-indexed hold",
+                    original_reason="thermal_schedule.method absent",
+                    basis=(
+                        "loss-indexed integration uses the printed row "
+                        "temperature, not a ramp"
+                    ),
+                ),
+            ))
+    if extent.figure_read:
+        uncertainty = extent.anchor_uncertainty or {}
+        detail = "anchor_from_figure_read"
+        if uncertainty.get("value") is not None:
+            detail += (
+                f"; read_uncertainty={uncertainty.get('verbatim')}; "
+                f"value={uncertainty.get('value')}; basis={uncertainty.get('basis')}"
+            )
+        notices.append(Notice(
+            kind=NoticeKind.FIGURE_ONLY,
+            affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+            reason=detail,
+            origin="loss-indexed free evaporation",
+        ))
     oxygen_sources, source_logs = [], []
     for x, t in path:
         anchor = anchors[t][1]
@@ -3228,8 +4014,100 @@ def predict_knudsen_residue_composition(
         "measured_mass_loss_fraction": target, "temperature_path": path,
         "oxygen_sources": oxygen_sources,
     }
+    if extent.figure_read:
+        provenance["anchor_from_figure_read"] = True
+        if extent.anchor_uncertainty is not None:
+            provenance["anchor_uncertainty"] = dict(extent.anchor_uncertainty)
     pressure_callbacks: dict[float, Callable[..., Mapping[str, float]]] = {}
+    flags: set[str] = set()
+    metadata: dict[str, str] = {}
+    # Printed path and target stay on the returned row. OpenIMCC may pass
+    # a credited copy to the integrator after the ferric oxygen release.
+    integrator_path: Sequence[tuple[float, float]] = path
+    integrator_target = target
     try:
+        if engine == "openimcc":
+            # The analytical omission is a different rule. Do not fold it.
+            # Equilibrium ferric iron at the run pO2 is a few percent of
+            # total Fe, against 0.56 in the Ulyanov charge, so the weighed
+            # Fe2O3 is ferrous at t=0+. fold_ferric_to_feot owns the mole
+            # fold. The released oxygen is the mass this fold removes.
+            # Scored FeO is FeOt: total iron as FeO.
+            from types import SimpleNamespace
+
+            from simulator.diagnostic_helpers.binary_pot_battery import (
+                _carried_ferric_fold_notice,
+            )
+            from simulator.melt_backend import openimcc_bridge
+
+            folded, fold_rows = openimcc_bridge.fold_ferric_to_feot(initial)
+            if fold_rows:
+                weighed = math.fsum(
+                    float(amount) * _formula_terms(str(oxide))[1]
+                    for oxide, amount in initial.items()
+                )
+                folded_mass = math.fsum(
+                    float(amount) * _formula_terms(str(oxide))[1]
+                    for oxide, amount in folded.items()
+                )
+                released = weighed - folded_mass
+                initial = folded
+                _attach_ferric_fold_notices(
+                    notices,
+                    {
+                        0.0: SimpleNamespace(
+                            ferric_fold_notices=[
+                                _carried_ferric_fold_notice(row)
+                                for row in fold_rows
+                            ]
+                        )
+                    },
+                )
+                if weighed > 0.0 and released > 0.0:
+                    oxygen_fraction = released / weighed
+
+                    def credit(printed_loss: float) -> float:
+                        return (printed_loss - oxygen_fraction) / (
+                            1.0 - oxygen_fraction
+                        )
+
+                    credited_target = credit(float(target))
+                    credited_path = tuple(
+                        (credit(float(loss)), temperature)
+                        for loss, temperature in path
+                    )
+                    if (
+                        not math.isfinite(oxygen_fraction)
+                        or oxygen_fraction >= 1.0
+                        or not math.isfinite(credited_target)
+                        or not 0.0 < credited_target < 1.0
+                        or any(
+                            not math.isfinite(loss) or not 0.0 < loss < 1.0
+                            for loss, _temperature in credited_path
+                        )
+                    ):
+                        raise ResidueInventoryRefusal(
+                            "measured_mass_loss_fraction_missing_or_invalid",
+                            "ferric oxygen release meets or exceeds the printed loss",
+                        )
+                    integrator_path = credited_path
+                    integrator_target = credited_target
+                    oxygen_wt_pct = oxygen_fraction * 100.0
+                    reason = (
+                        f"ferric oxygen release {oxygen_wt_pct:.4g} wt% "
+                        "counted inside the printed loss; scored FeO is FeOt "
+                        "(total iron as FeO)"
+                    )
+                    notices.append(
+                        Notice(
+                            kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                            affected_quantities=(
+                                Quantity.RESIDUE_COMPONENT_COMPOSITION,
+                            ),
+                            reason=reason,
+                            origin="openimcc residue composition",
+                        )
+                    )
         try:
             from openimcc import load_gas_datapack
         except ImportError as exc:
@@ -3237,38 +4115,110 @@ def predict_knudsen_residue_composition(
         from simulator.diagnostic_helpers.binary_pot_battery import _openimcc_gas_channels_and_omission_notices
 
         gas_pack = load_gas_datapack()
-        gas_channels, omissions = _openimcc_gas_channels_and_omission_notices(tuple(initial), gas_pack)
+        # A parent the pinned engine refuses is not an activity. Leaving
+        # it in selects its gases, and a missing activity is then a zero
+        # pressure. The moles stay in `initial`. The analytical engine is
+        # not filtered: its unpriced-channel drop is a different rule.
+        refused_components = (
+            _pinned_openimcc_refused_components(
+                initial, temperature_K=target_temperature
+            )
+            if engine == "openimcc"
+            else None
+        )
+        gas_channels, omissions = _openimcc_gas_channels_and_omission_notices(
+            _openimcc_channel_parents(engine, initial, refused_components),
+            gas_pack,
+        )
         if omissions:
             raise ResidueInventoryRefusal("residue_gas_channel_missing", str(omissions))
-        channels = tuple(ResidueChannel(str(s), str(s), parent, 1.0,
-                        "near-saturated molecular effusion; common orifice factor cancels")
-                         for s, (parent, _, _) in gas_channels)
-        flags, metadata = set(), {}
+        if decision.route == "vacuum_free_evaporation":
+            total_pressure_Pa, pressure_flag = _vacuum_loss_indexed_total_pressure(
+                experiment, reference,
+            )
+            if pressure_flag:
+                flags.add(pressure_flag)
+            pressure_caller = "loss-indexed free evaporation"
+            probe_log = next((value for value in source_logs if value is not None), None)
+            gas_channels, omitted_channels = _without_unpriced_analytical_channels(
+                engine,
+                gas_channels,
+                gas_pack,
+                initial,
+                probe_log,
+                target_temperature,
+                total_pressure_Pa,
+                pressure_caller,
+                omission_flags=flags,
+            )
+            if omitted_channels:
+                notices.append(Notice(
+                    kind=NoticeKind.INPUT_OMITTED,
+                    affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                    reason=(
+                        "analytical_catalog_channel_omitted: "
+                        + ", ".join(omitted_channels)
+                        + "; not entered as zero pressure; the parent oxide is "
+                        "drawn only by channels the engine priced"
+                    ),
+                    origin="loss-indexed free evaporation",
+                ))
+            channels, alpha_defaulted = _vacuum_evaporation_channels(
+                gas_channels, experiment, source_document, target_temperature,
+            )
+            if alpha_defaulted:
+                notices.append(Notice(
+                    kind=NoticeKind.STATED_DEFAULT,
+                    affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                    reason="evaporation_coefficient_default_applied",
+                    origin="loss-indexed free evaporation",
+                    stated_default=StatedDefault(
+                        axis="evaporation_coefficient",
+                        assumed_value="1",
+                        original_reason=(
+                            "evaporation coefficient not printed for every gas species"
+                        ),
+                        basis="unity alpha from the Langmuir coefficient owner",
+                    ),
+                ))
+        else:
+            channels = tuple(ResidueChannel(str(s), str(s), parent, 1.0,
+                            "near-saturated molecular effusion; common orifice factor cancels")
+                             for s, (parent, _, _) in gas_channels)
+            total_pressure_Pa = _located_point(environment.total_pressure_Pa) or 0.0
+            pressure_caller = "Knudsen residue prediction"
 
         def pressure_model(inventory, logp, temperature_K):
             if temperature_K not in pressure_callbacks:
                 pressure_callbacks[temperature_K] = _make_residue_pressure_model(
                     engine, gas_channels, gas_pack, temperature_K=temperature_K,
-                    total_pressure_Pa=_located_point(environment.total_pressure_Pa) or 0.0,
+                    total_pressure_Pa=total_pressure_Pa,
                     engine_metadata=metadata, engine_flags=flags,
                     missing_channels_reason="residue_pressure_channels_missing",
-                    caller="Knudsen residue prediction",
+                    caller=pressure_caller,
+                    refused_components=refused_components,
                 )
             return pressure_callbacks[temperature_K](inventory, logp)
 
-        kwargs = dict(temperature_path=path, measured_mass_loss_fraction=target,
-                      near_saturated=True, source_fO2_log_by_interval=source_logs)
+        kwargs = dict(
+            temperature_path=integrator_path,
+            measured_mass_loss_fraction=integrator_target,
+            near_saturated=True,
+            source_fO2_log_by_interval=source_logs,
+        )
         primary = integrate_knudsen_residue_inventory(initial, channels, pressure_model, **kwargs)
-        composition = _hashimoto_project_oxide_wt_pct(primary.residue_mol)
+        composition = _compared_residue_wt_pct(primary.residue_mol)
         diagnostic = {}
         try:
             linear = integrate_knudsen_residue_inventory(initial, channels, pressure_model, **kwargs, linear_temperature=True)
-            linear_composition = _hashimoto_project_oxide_wt_pct(linear.residue_mol)
+            linear_composition = _compared_residue_wt_pct(linear.residue_mol)
             diagnostic = {"composition_wt_pct": linear_composition,
                           "difference_from_step_hold_wt_pct": {k: linear_composition[k] - v for k, v in composition.items()}}
         except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
             diagnostic = {"refusal": getattr(exc, "reason", str(exc))}
         _append_omission_notices(notices, pressure_callbacks)
+        _attach_unsupported_component_notices(notices, flags)
+        _attach_ferric_fold_notices(notices, pressure_callbacks)
         formula_oxygen_atoms_mol = math.fsum(
             amount * _formula_terms(oxide)[0].get("O", 0.0)
             for oxide, amount in primary.residue_mol.items()
@@ -3286,9 +4236,23 @@ def predict_knudsen_residue_composition(
             "atom_closure_mol": dict(primary.atom_closure_mol),
             "escaped_mass_fraction": math.fsum(n * _formula_terms(s)[1] for s, n in primary.evaporated_mol.items()) / math.fsum(n * _formula_terms(s)[1] for s, n in initial.items()),
             "engine_flags": tuple(sorted(flags)), "engine_metadata": metadata,
+            **(
+                {
+                    "anchor_from_figure_read": True,
+                    **(
+                        {"anchor_uncertainty": dict(extent.anchor_uncertainty)}
+                        if extent.anchor_uncertainty is not None
+                        else {}
+                    ),
+                }
+                if extent.figure_read
+                else {}
+            ),
         }
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
         _append_omission_notices(notices, pressure_callbacks)
+        _attach_unsupported_component_notices(notices, flags)
+        _attach_ferric_fold_notices(notices, pressure_callbacks)
         exc.provenance = provenance
         exc.notices = tuple(notices)
         raise
@@ -3377,6 +4341,272 @@ def _species_far_field_background_Pa(
     return 0.0
 
 
+def _pressure_default_basis(experiment: object, observation: object | None) -> str:
+    """Quote the printed pressure note the default is standing in for."""
+
+    located = getattr(
+        getattr(experiment, "pressure_environment", None),
+        "total_pressure_Pa",
+        None,
+    )
+    parts: list[str] = []
+    reason = getattr(getattr(located, "state", None), "reason", None)
+    note = getattr(getattr(located, "locator", None), "note", None)
+    if isinstance(reason, str) and reason.strip():
+        parts.append(f"state.reason={reason.strip()}")
+    if isinstance(note, str) and note.strip():
+        parts.append(f"locator.note={note.strip()}")
+    if observation is not None:
+        point = getattr(observation, "point_conditions", None)
+        row = point.get("total_pressure_Pa") if isinstance(point, Mapping) else None
+        row_note = getattr(getattr(row, "locator", None), "note", None)
+        if isinstance(row_note, str) and row_note.strip():
+            parts.append(f"row.locator.note={row_note.strip()}")
+    text = "; ".join(parts) if parts else "no printed total-pressure point or bound"
+    if len(text) > 240:
+        text = text[:237] + "..."
+    return text
+
+
+class _ExperimentRegimePressure(NamedTuple):
+    """Pressure class for one printed experiment regime.
+
+    ``klass`` is ``vacuum``, ``ambient-atmosphere``, or ``flowing-gas``.
+    ``gas`` is set only for flowing-gas. A flowing gas with no stated
+    pressure is ~1 atm of that gas, not a vacuum and not a silent air fill.
+    """
+
+    klass: str
+    gas: str | None = None
+
+
+# Census of experiment-level ``regime:`` (the key beside ``method`` on an
+# ``experiments[]`` item, not pressure_environment.regime and not a table
+# or metadata regime). Procedural count of data/literature/extracts/,
+# 1094 yaml files, 4333 experiments, 114 with a string regime:
+#   vacuum_chamber_pyrolysis   14
+#   quench_equilibration      100
+# No current experiment regime is a flowing gas. The class is still a row
+# kind so a later flowing-gas regime states its gas instead of falling
+# through to ambient without a name.
+_EXPERIMENT_REGIME_PRESSURE: dict[str, _ExperimentRegimePressure] = {
+    # The token is the vacuum-chamber method. Unstated total pressure uses
+    # the free-molecular default already used for that method, 1e-6 bar.
+    # Nagahara 1996 prints this regime and no pressure; 0.1 Pa, not 101325 Pa.
+    "vacuum_chamber_pyrolysis": _ExperimentRegimePressure("vacuum"),
+    # A quench equilibration is not a vacuum chamber and names no carrier.
+    # Rows that also print a pressure point keep that point. An unstated
+    # total is 1 atm, which is already what this method token does, because
+    # it is not a vacuum method.
+    "quench_equilibration": _ExperimentRegimePressure("ambient-atmosphere"),
+}
+
+
+def _experiment_regime_path(
+    experiment: object,
+) -> tuple[str | None, _ExperimentRegimePressure | None]:
+    """Pressure class of the printed experiment regime.
+
+    None means the extract did not declare a regime, so the method regime
+    still chooses. ``unmapped`` is a declared string with no table row.
+    """
+
+    printed = _printed_experiment_regime(experiment)
+    if printed is None:
+        return None, None
+    row = _EXPERIMENT_REGIME_PRESSURE.get(printed)
+    if row is None:
+        return "unmapped", None
+    return row.klass, row
+
+
+def _printed_experiment_regime(experiment: object) -> str | None:
+    """Experiment-level regime string, or None when the extract omitted it."""
+
+    raw = getattr(experiment, "regime", None)
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    return None
+
+
+def _geometric_mean_pressure_pa(low_pa: Decimal, high_pa: Decimal) -> Decimal:
+    """Midpoint of log total pressure.
+
+    Premise: a printed pressure interval that spans orders of magnitude is
+    a range on log P, not a uniform draw on P. Hertz-Knudsen flux is linear
+    in the partial-pressure difference, and continuum diffusivity goes as
+    1/P, so log D = const - log P. The midpoint of the log rate is the
+    midpoint of log P.
+    Algebra: P_geo = sqrt(P_low * P_high). The arithmetic mean sits on the
+    high end of a log-spanning range and is not that midpoint.
+    Units: Pa in, Pa out.
+    Sanity: 2e-5 Torr to 8e-5 Torr has geometric mean 4e-5 Torr.
+    0.001 Pa to 0.01 Pa is sqrt(1e-5) Pa.
+    """
+
+    if (
+        low_pa <= 0
+        or high_pa <= 0
+        or not low_pa.is_finite()
+        or not high_pa.is_finite()
+    ):
+        raise ValueError("geometric mean requires two positive finite pressures")
+    return (low_pa * high_pa).sqrt()
+
+
+def _pressure_interval_pa(pressure_value: object) -> tuple[Decimal, Decimal] | None:
+    """Positive printed total-pressure interval, low then high, in Pa.
+
+    A value that is not an interval returns None, and the regime default
+    may then fill an unstated total. An interval that is missing an end,
+    not two finite pressures, non-positive, or inverted (high < low) is
+    invalid input. It raises ``pressure_interval_invalid``. The ends are
+    not reordered, and this is not ``total_pressure_not_stated``.
+    """
+
+    if getattr(getattr(pressure_value, "kind", None), "value", None) != "interval":
+        return None
+    low = getattr(pressure_value, "interval_low", None)
+    high = getattr(pressure_value, "interval_high", None)
+    try:
+        low_pa = None if low is None else Decimal(low)
+        high_pa = None if high is None else Decimal(high)
+    except (ArithmeticError, TypeError, ValueError):
+        low_pa = None
+        high_pa = None
+    if (
+        low_pa is None
+        or high_pa is None
+        or not low_pa.is_finite()
+        or not high_pa.is_finite()
+        or low_pa <= 0
+        or high_pa <= 0
+        or high_pa < low_pa
+    ):
+        raise ResidueInventoryRefusal(
+            "pressure_interval_invalid",
+            "printed total-pressure interval is non-positive, inverted, "
+            "or not two pressures",
+        )
+    return low_pa, high_pa
+
+
+def _vacuum_pressure_default_pa() -> float:
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        _DEFAULT_PRESSURE_BAR,
+    )
+
+    # 1e-6 bar * PA_PER_BAR (1e5 Pa/bar) = 0.1 Pa. Same constant the
+    # congruent scorer already uses. Not a new vacuum literal.
+    return float(_DEFAULT_PRESSURE_BAR) * PA_PER_BAR
+
+
+def _unstated_residue_pressure(
+    *,
+    regime: str,
+    assumption: str | None,
+    experiment: object,
+    observation: object | None,
+) -> tuple[float, str]:
+    """Stated total pressure when the source printed neither a point nor a bound.
+
+    Premise: d-460. An unstated total pressure is not a missing engine input.
+    The printed experiment regime chooses the default. The table is
+    ``_EXPERIMENT_REGIME_PRESSURE``: vacuum is the existing 1e-6 bar
+    free-molecular default, ambient-atmosphere is 101325 Pa, and a
+    flowing gas with no stated pressure is ~1 atm of that gas. With no
+    printed regime, explicit Langmuir, a vacuum-chamber method, or printed
+    vacuum / pump / Knudsen / in-vacuo text still uses 1e-6 bar, and every
+    other unstated total uses 101325 Pa. A regime string that is not in
+    the table is predicted at 101325 Pa with ``pressure_regime_unmapped``,
+    not with the silent ambient flag.
+    Relation: this number is P_total for the integrator. The species
+    far-field owner is not this function and is not set to P_total.
+    Units: 1e-6 bar * 1e5 Pa/bar = 0.1 Pa. 1 atm = 101325 Pa.
+    Limit: a printed point or upper bound is not passed here. A printed
+    interval is the geometric mean, owned by the caller, not by this fill.
+    Sanity: Nagahara prints ``vacuum_chamber_pyrolysis`` and no pressure,
+    so this returns 0.1 Pa, not 101325 Pa.
+    """
+
+    printed = _printed_experiment_regime(experiment)
+    row = (
+        _EXPERIMENT_REGIME_PRESSURE.get(printed)
+        if printed is not None
+        else None
+    )
+    basis = _pressure_default_basis(experiment, observation)
+    if printed is not None and row is None:
+        pressure = float(STANDARD_ATMOSPHERE_PA)
+        flag = (
+            "pressure_regime_unmapped: "
+            f"regime={printed}; predicted={pressure:.0f} Pa; "
+            "reason=experiment regime has no pressure-class row; "
+            f"quote={basis}; "
+            "stated_default_total_pressure: default=101325 Pa"
+        )
+        return pressure, flag
+    if row is not None and row.klass == "vacuum":
+        pressure = _vacuum_pressure_default_pa()
+        flag = (
+            "pressure_default_applied: reason=total_pressure_not_stated; "
+            f"default={pressure:.17g} Pa; "
+            f"experiment_regime={printed}; basis={basis}; "
+            "stated_default_total_pressure: default=1e-6 bar"
+        )
+        return pressure, flag
+    if row is not None and row.klass == "flowing-gas":
+        pressure = float(STANDARD_ATMOSPHERE_PA)
+        gas = row.gas or "unspecified"
+        flag = (
+            "pressure_default_applied: reason=total_pressure_not_stated; "
+            f"default={pressure:.0f} Pa (1 atm of {gas}); "
+            f"experiment_regime={printed}; "
+            "basis=printed flowing gas with no stated pressure is ~1 atm "
+            f"of {gas}; quote={basis}; "
+            "stated_default_total_pressure: default=101325 Pa"
+        )
+        return pressure, flag
+    if row is not None and row.klass == "ambient-atmosphere":
+        pressure = float(STANDARD_ATMOSPHERE_PA)
+        flag = (
+            "pressure_default_applied: mass_loss_total_pressure_assumption: "
+            "source total pressure is unstated; "
+            f"default={pressure:.0f} Pa (1 atm); "
+            f"experiment_regime={printed}; "
+            "basis=printed ambient-atmosphere regime; "
+            f"quote={basis}; "
+            "stated_default_total_pressure: default=101325 Pa"
+        )
+        return pressure, flag
+
+    vacuum = regime == "free_molecular" or (
+        regime == "legacy_free_molecular"
+        and (
+            assumption is None
+            or _mass_loss_vacuum_printed(experiment, observation)
+        )
+    )
+    if vacuum:
+        pressure = _vacuum_pressure_default_pa()
+        flag = (
+            "pressure_default_applied: reason=total_pressure_not_stated; "
+            f"default={pressure:.17g} Pa; basis={basis}; "
+            "stated_default_total_pressure: default=1e-6 bar"
+        )
+        return pressure, flag
+    pressure = float(STANDARD_ATMOSPHERE_PA)
+    flag = (
+        "pressure_default_applied: mass_loss_total_pressure_assumption: "
+        "source total pressure is unstated; "
+        f"default={pressure:.0f} Pa (1 atm); "
+        "basis=printed purge gas or DP-010 ambient-air condition; "
+        f"quote={basis}; "
+        "stated_default_total_pressure: default=101325 Pa"
+    )
+    return pressure, flag
+
+
 def _mass_loss_method_for_prediction(
     experiment: object,
     *,
@@ -3417,6 +4647,15 @@ def _mass_loss_method_for_prediction(
     row_gas_used = gas_text is None and row_gas is not None
     if row_gas_used:
         gas_text = row_gas
+    regime_path, regime_row = _experiment_regime_path(experiment)
+    if (
+        regime_path == "flowing-gas"
+        and gas_text is None
+        and regime_row is not None
+        and regime_row.gas
+    ):
+        # No stated pressure on a named flowing gas is ~1 atm of that gas.
+        gas_text = regime_row.gas
     assumption = None
     hydrogen_ambient = False
     if method is None:
@@ -3481,7 +4720,90 @@ def _mass_loss_method_for_prediction(
     )
     if pressure_is_bound:
         total_pressure_Pa = float(pressure_value.bound_value)
+    # A printed interval is a log-spanning range. The point is the geometric
+    # mean; both endpoints stay on the decision for the prediction band.
+    # That mean wins over the regime default, including 0.1 Pa for
+    # vacuum_chamber_pyrolysis. A non-positive or inverted interval is
+    # invalid input (pressure_interval_invalid), not an unstated total.
+    pressure_low: float | None = None
+    pressure_high: float | None = None
+    range_flag: str | None = None
+    interval = _pressure_interval_pa(pressure_value)
+    if interval is not None:
+        low_pa, high_pa = interval
+        mean_pa = _geometric_mean_pressure_pa(low_pa, high_pa)
+        total_pressure_Pa = float(mean_pa)
+        pressure_low = float(low_pa)
+        pressure_high = float(high_pa)
+        range_flag = (
+            "pressure_default_from_printed_range: "
+            f"low_Pa={low_pa}; high_Pa={high_pa}; "
+            f"geometric_mean_Pa={mean_pa}; "
+            "basis=midpoint of log pressure; "
+            "stated_default_total_pressure: geometric_mean of the printed interval"
+        )
 
+    def stated_pressure(
+        flags: tuple[str, ...],
+    ) -> tuple[float | None, str | None, tuple[str, ...]]:
+        # A located interval already stored the geometric mean. Do not
+        # replace it with the regime default (0.1 Pa on vacuum).
+        if total_pressure_Pa is not None:
+            return total_pressure_Pa, None, flags
+        pressure, flag = _unstated_residue_pressure(
+            regime=regime,
+            assumption=assumption,
+            experiment=experiment,
+            observation=observation,
+        )
+        return pressure, flag, (*flags, flag)
+
+    def finish(**kwargs: object) -> _MassLossMethodDecision:
+        flags = tuple(kwargs.pop("flags", ()) or ())
+        if range_flag is not None and range_flag not in flags:
+            flags = (*flags, range_flag)
+        return _MassLossMethodDecision(
+            pressure_endpoint_low_Pa=pressure_low,
+            pressure_endpoint_high_Pa=pressure_high,
+            flags=flags,
+            **kwargs,
+        )
+
+    # A printed vacuum regime uses the vacuum-chamber return even when the
+    # method token is unknown. A printed ambient, flowing-gas, or unmapped
+    # regime does not take the method's vacuum return. With no printed
+    # regime, the method regime decides, as before.
+    printed_vacuum = regime_path == "vacuum"
+    printed_blocks_vacuum = regime_path in {
+        "ambient-atmosphere",
+        "flowing-gas",
+        "unmapped",
+    }
+    if printed_vacuum or (
+        not printed_blocks_vacuum and regime == "free_molecular"
+    ):
+        filled_pressure, pressure_assumption, vacuum_flags = stated_pressure((
+            "mass_loss_far_field_species_backpressure_zero_open_purge: "
+            "default=0 Pa; basis=open vacuum sink",
+        ))
+        basis_regime = (
+            _printed_experiment_regime(experiment) or "vacuum_chamber_pyrolysis"
+        )
+        return finish(
+            method=method_value,
+            regime="free_molecular",
+            assumption=(
+                "mass_loss_method_assumption: "
+                "method_bridge_vacuum_chamber_as_langmuir; "
+                f"basis={basis_regime}; free-molecular limit"
+            ),
+            total_pressure_Pa=filled_pressure,
+            pressure_is_bound=pressure_is_bound,
+            species_backpressure_Pa=0.0,
+            carrier_pressure_Pa=0.0,
+            pressure_assumption=pressure_assumption,
+            flags=vacuum_flags,
+        )
     # Premise: a defaulted Langmuir method is not a printed vacuum. Oxygen
     # potential is the printed fO2, or DP-010 ambient air
     # (pO2 = 0.21 * P_total) when fO2 is absent and vacuum is not printed.
@@ -3489,49 +4811,51 @@ def _mass_loss_method_for_prediction(
     # P_total. Units: 0.21 * 101325 Pa = 21278.25 Pa = 0.2127825 bar,
     # log10(pO2/bar) = log10(0.2127825). Limit: an explicit Langmuir method,
     # or any row whose printed record is vacuum, returns here and keeps the
-    # congruent preset.
-    if regime == "legacy_free_molecular" and (
-        assumption is None or _mass_loss_vacuum_printed(experiment, observation)
+    # congruent oxygen preset. An unstated total on that return is the
+    # flagged 1e-6 bar default, not an unset pressure.
+    if (
+        not printed_blocks_vacuum
+        and regime == "legacy_free_molecular"
+        and (
+            assumption is None
+            or _mass_loss_vacuum_printed(experiment, observation)
+        )
     ):
-        return _MassLossMethodDecision(
+        vacuum_flags = (
+            (
+                "mass_loss_far_field_species_backpressure_zero_open_sweep: "
+                "ambient=H2; default=0 Pa; basis=unreacted carrier-gas sink",
+            )
+            if hydrogen_ambient
+            else ()
+        )
+        filled_pressure, pressure_assumption, vacuum_flags = stated_pressure(
+            vacuum_flags
+        )
+        return finish(
             method=method_value,
             regime=regime,
             assumption=assumption,
-            total_pressure_Pa=total_pressure_Pa,
+            total_pressure_Pa=filled_pressure,
             pressure_is_bound=pressure_is_bound,
             species_backpressure_Pa=0.0 if hydrogen_ambient else None,
-            flags=(
-                "mass_loss_far_field_species_backpressure_zero_open_sweep: "
-                "ambient=H2; default=0 Pa; basis=unreacted carrier-gas sink",
-            ) if hydrogen_ambient else (),
-        )
-    if regime == "free_molecular":
-        return _MassLossMethodDecision(
-            method=method_value,
-            regime=regime,
-            assumption=(
-                "mass_loss_method_assumption: "
-                "method_bridge_vacuum_chamber_as_langmuir; "
-                "basis=vacuum_chamber_pyrolysis; free-molecular limit"
-            ),
-            total_pressure_Pa=total_pressure_Pa,
-            pressure_is_bound=pressure_is_bound,
-            species_backpressure_Pa=0.0,
-            carrier_pressure_Pa=0.0,
-            flags=(
-                "mass_loss_far_field_species_backpressure_zero_open_purge: "
-                "default=0 Pa; basis=open vacuum sink",
-            ),
+            pressure_assumption=pressure_assumption,
+            flags=vacuum_flags,
         )
 
     source_pressure = total_pressure_Pa
     pressure_assumption = None
+    # A named flowing gas is a gas film at ~1 atm of that gas. Leaving the
+    # method's legacy Langmuir return here would keep an air redox default
+    # and drop the carrier.
+    if regime_path == "flowing-gas":
+        regime = "gas_film"
     if source_pressure is None:
-        source_pressure = float(ATM_PA_DECIMAL)
-        pressure_assumption = (
-            "mass_loss_total_pressure_assumption: source total pressure is "
-            f"unstated; default={ATM_PA_DECIMAL} Pa (1 atm); basis=printed purge gas "
-            "or DP-010 ambient-air condition"
+        source_pressure, pressure_assumption = _unstated_residue_pressure(
+            regime=regime,
+            assumption=assumption,
+            experiment=experiment,
+            observation=observation,
         )
 
     air_transport = (
@@ -3560,6 +4884,8 @@ def _mass_loss_method_for_prediction(
         "mass_loss_far_field_species_backpressure_zero_open_purge: "
         "default=0 Pa; basis=flowing open-carrier sink",
     ]
+    if pressure_assumption is not None:
+        flags.append(pressure_assumption)
     if unsupported_carrier_flag is not None:
         flags.append(unsupported_carrier_flag)
     if row_gas_used:
@@ -3694,7 +5020,7 @@ def _mass_loss_method_for_prediction(
             "mass_loss_carrier_unprinted_default_air:",
             "mass_loss_carrier_air_as_n2_transport:",
         )
-        return _MassLossMethodDecision(
+        return finish(
             method=method_value,
             regime="legacy_free_molecular",
             assumption=assumption,
@@ -3709,17 +5035,30 @@ def _mass_loss_method_for_prediction(
             ),
         )
 
-    bridge_flag = (
-        "method_bridge_tga_gas_film"
-        if method_value == MethodToken.TGA.value
-        else "method_bridge_solar_furnace"
-    )
-    assumption = (
-        "mass_loss_method_assumption: "
-        f"{bridge_flag}; source_method={method_value}; "
-        "open-surface gas-film bridge through the existing Langmuir integrator"
-    )
-    return _MassLossMethodDecision(
+    if regime_path == "flowing-gas":
+        gas_name = (
+            regime_row.gas
+            if regime_row is not None and regime_row.gas
+            else carrier_gas
+        )
+        assumption = (
+            "mass_loss_method_assumption: "
+            f"printed_flowing_gas={gas_name}; "
+            "no stated pressure means ~1 atm of that gas; "
+            "open-surface gas-film bridge through the existing Langmuir integrator"
+        )
+    else:
+        bridge_flag = (
+            "method_bridge_tga_gas_film"
+            if method_value == MethodToken.TGA.value
+            else "method_bridge_solar_furnace"
+        )
+        assumption = (
+            "mass_loss_method_assumption: "
+            f"{bridge_flag}; source_method={method_value}; "
+            "open-surface gas-film bridge through the existing Langmuir integrator"
+        )
+    return finish(
         method=method_value,
         regime="gas_film",
         assumption=assumption,
@@ -3759,29 +5098,10 @@ def _mass_loss_total_pressure_from_score(observation: object | None):
 def _mass_loss_duration_provenance(
     experiment: object, observation: object | None,
 ) -> tuple[float | None, str, dict[str, Any]]:
-    duration_s, duration_source = _duration_seconds_with_source(
-        experiment, observation
-    )
-    if duration_source.startswith("experiment."):
-        schedule = getattr(experiment, "thermal_schedule", None)
-        located_duration = (
-            None if schedule is None else getattr(schedule, "total_duration_s", None)
-        )
-    else:
-        point_conditions = getattr(observation, "point_conditions", None)
-        duration_field = next(
-            (
-                field for field in ("duration_s", "duration_h")
-                if duration_source.startswith(f"point_conditions.{field}")
-            ),
-            None,
-        )
-        located_duration = (
-            point_conditions.get(duration_field)
-            if isinstance(point_conditions, Mapping) and duration_field is not None
-            else None
-        )
-    locator = getattr(located_duration, "locator", None)
+    duration = _duration_seconds_with_source(experiment, observation)
+    duration_s = duration.seconds
+    duration_source = duration.source
+    locator = duration.locator
     duration_locator = None
     if locator is not None:
         duration_locator = {
@@ -3794,6 +5114,12 @@ def _mass_loss_duration_provenance(
         "duration_source": duration_source,
         "duration_locator": duration_locator,
     }
+    if duration.flag is not None:
+        provenance["duration_flag"] = duration.flag
+        provenance["duration_endpoints_s"] = [
+            duration.endpoint_low_s,
+            duration.endpoint_high_s,
+        ]
     duration_field = duration_source.split(" (", 1)[0]
     if duration_field in _FLAGGED_DURATION_FIELDS:
         provenance["input_field"] = duration_field
@@ -3882,7 +5208,9 @@ def _predict_ozawa_forsterite(
     """Use the solid forsterite pressure law for the independent Ozawa runs."""
     if temperature_K is None or not math.isfinite(temperature_K) or temperature_K <= 0:
         raise ResidueInventoryRefusal("temperature_not_stated", "identity.temperature_K")
-    duration, duration_source, _ = _mass_loss_duration_provenance(experiment, observation)
+    duration, duration_source, duration_provenance = (
+        _mass_loss_duration_provenance(experiment, observation)
+    )
     if duration is None or duration <= 0:
         raise ResidueInventoryRefusal("duration_not_stated")
     geometry = getattr(getattr(experiment, "apparatus", None), "geometry", None)
@@ -3908,6 +5236,9 @@ def _predict_ozawa_forsterite(
         "mass_loss_orientation_not_modelled: no crystallographic alpha or surface-melt correction",
         "mass_loss_oxygen_escape_assumption: O2 coproduct with unity escape coefficient",
     }
+    duration_flag = duration_provenance.get("duration_flag")
+    if isinstance(duration_flag, str) and duration_flag:
+        flags.add(duration_flag)
     if mass is None or mass <= 0.0:
         mass = 0.056e-3
         flags.add("mass_loss_mass_assumption: Table 1 charge missing; 828A proxy 56 mg")
@@ -4090,6 +5421,9 @@ def _predict_mass_loss_fraction_after_duration(
     """Run the mass-loss path after the duration owner has admitted its clock."""
     use_bounds = getattr(observation, "source_id", None) == RICHTER_CAI_SOURCE_ID
     flags: set[str] = set()
+    duration_flag = provenance.get("duration_flag")
+    if isinstance(duration_flag, str) and duration_flag:
+        flags.add(duration_flag)
     sample_mass_kg = _located_point(getattr(sample, "mass_kg", None))
 
     if sample_mass_kg is None or sample_mass_kg <= 0.0:
@@ -4183,10 +5517,10 @@ def _predict_mass_loss_fraction_after_duration(
     if pressure_assumption_flag is not None:
         provenance["pressure_assumption"] = pressure_assumption_flag
     if total_pressure_Pa is None:
-        # Only the vacuum congruent preset leaves pressure unset. Its scorer
-        # default is 1e-6 bar, and the notice names that default. A non-vacuum
-        # decision sets 101325 Pa in the method owner and must not take this
-        # vacuum default.
+        # The method owner fills an unstated total (0.1 Pa vacuum, 101325 Pa
+        # ambient) before this point. This remains the backstop for a decision
+        # that still arrived unset: only the vacuum regimes may take the
+        # scorer's 1e-6 bar default. A non-vacuum decision must not.
         if method_decision.regime not in {"legacy_free_molecular", "free_molecular"}:
             raise ResidueInventoryRefusal(
                 "total_pressure_not_stated",
@@ -4223,6 +5557,27 @@ def _predict_mass_loss_fraction_after_duration(
     initial_inventory_mol = _mass_loss_initial_inventory_mol(
         wt_pct, sample_mass_kg
     )
+    ferric_fold_mass_loss_kg = 0.0
+    if engine == "openimcc":
+        from simulator.melt_backend import openimcc_bridge
+
+        initial_mass_kg = math.fsum(
+            amount * _formula_terms(oxide)[1]
+            for oxide, amount in initial_inventory_mol.items()
+        )
+        initial_inventory_mol, ferric_fold_notices = (
+            openimcc_bridge.fold_ferric_to_feot(initial_inventory_mol)
+        )
+        if ferric_fold_notices:
+            folded_mass_kg = math.fsum(
+                amount * _formula_terms(oxide)[1]
+                for oxide, amount in initial_inventory_mol.items()
+            )
+            ferric_fold_mass_loss_kg = initial_mass_kg - folded_mass_kg
+            flags.update(
+                "openimcc_ferric_fold:" + json.dumps(notice, sort_keys=True)
+                for notice in ferric_fold_notices
+            )
     try:
         from openimcc import load_gas_datapack
     except ImportError as exc:
@@ -4232,8 +5587,18 @@ def _predict_mass_loss_fraction_after_duration(
     )
 
     gas_pack = load_gas_datapack()
+    refused_components = (
+        _pinned_openimcc_refused_components(
+            initial_inventory_mol, temperature_K=float(temperature_K)
+        )
+        if engine == "openimcc"
+        else None
+    )
     gas_channels, omissions = _openimcc_gas_channels_and_omission_notices(
-        tuple(initial_inventory_mol), gas_pack
+        _openimcc_channel_parents(
+            engine, initial_inventory_mol, refused_components
+        ),
+        gas_pack,
     )
     if omissions and not use_bounds:
         raise ResidueInventoryRefusal("residue_gas_channel_missing", str(omissions))
@@ -4249,10 +5614,18 @@ def _predict_mass_loss_fraction_after_duration(
     )
     metadata: dict[str, str] = {}
     modelled_parents = {parent for _species, (parent, *_rest) in gas_channels}
+    # Parents the pinned engine refused are omitted from the activity
+    # call. They are not a missing-channel uncertainty retained inside
+    # that call. An empty answer withholds nothing.
+    withheld = refused_components if engine == "openimcc" else frozenset()
     not_modelled = {
         oxide: amount * _formula_terms(oxide)[1]
         for oxide, amount in initial_inventory_mol.items()
-        if amount > 0.0 and oxide not in modelled_parents
+        if (
+            amount > 0.0
+            and oxide not in modelled_parents
+            and str(oxide) not in withheld
+        )
     }
     unsupported_mass = math.fsum(not_modelled.values())
     if not_modelled:
@@ -4421,6 +5794,7 @@ def _predict_mass_loss_fraction_after_duration(
             total_pressure_Pa=total_pressure_Pa, engine_metadata=metadata,
             engine_flags=flags, missing_channels_reason="residue_pressure_channels_missing",
             caller="Mass-loss residue prediction",
+            refused_components=refused_components,
         )
         def measure(incoming, active_channels, area, duration):
             segment_unsourced = tuple(
@@ -4505,8 +5879,8 @@ def _predict_mass_loss_fraction_after_duration(
                 flags.add(f"mass_loss_preheat_bound_unavailable:{exc.reason}; retention envelope spans the full remaining mass")
         inventory = initial_inventory_mol
         joint_inventory = initial_inventory_mol
-        documented_loss_kg = 0.0
-        joint_loss_kg = 0.0
+        documented_loss_kg = ferric_fold_mass_loss_kg
+        joint_loss_kg = ferric_fold_mass_loss_kg
         joint_refusal = None
         trajectory = []
         elapsed = 0.0
@@ -4864,6 +6238,26 @@ def _hashimoto_project_oxide_wt_pct(inventory_mol: Mapping[str, float]) -> dict[
     }
 
 
+def _compared_residue_wt_pct(
+    inventory_mol: Mapping[str, float],
+) -> dict[str, float]:
+    """Residue wt% on the analysed total, omitted mass included.
+
+    The OpenIMCC call drops the components the pinned engine refused,
+    and the pack normalises the remaining moles, so that call is the
+    supported subset. Observed wt%
+    are not renormalised onto that subset. A printed residue row is one
+    oxide over the analysed residue. The omitted mass stays in this
+    inventory with no vapor channel, so the denominator is that same
+    analysed total. Dividing by only the supported mass would raise every
+    supported oxide by 1/(1 - w_omitted) and would not match the printed
+    row. A single-oxide row does not carry the siblings a re-closure
+    would need.
+    """
+
+    return _hashimoto_project_oxide_wt_pct(inventory_mol)
+
+
 def _self_similar_area_m2(
     initial_area_m2: float, remaining_mass_kg: float, initial_mass_kg: float
 ) -> float:
@@ -5148,8 +6542,18 @@ def _hashimoto_run_setup(
         / _formula_terms(str(oxide))[1]
         for oxide, wt_pct in run_wt_pct.items()
     }
+    refused_components = (
+        _pinned_openimcc_refused_components(
+            initial_inventory_mol, temperature_K=temperature_K
+        )
+        if engine == "openimcc"
+        else None
+    )
     gas_channels, channel_omissions = _openimcc_gas_channels_and_omission_notices(
-        tuple(initial_inventory_mol), gas_pack
+        _openimcc_channel_parents(
+            engine, initial_inventory_mol, refused_components
+        ),
+        gas_pack,
     )
     if channel_omissions:
         raise ResidueInventoryRefusal(
@@ -5240,6 +6644,7 @@ def _hashimoto_run_setup(
         engine_flags=set(),
         missing_channels_reason="hashimoto_internal_analytical_channels_missing",
         caller="Hashimoto residue cohort",
+        refused_components=refused_components,
         floor_inversion_diagnostics=(
             engine_floor_inversion_diagnostics
             if engine == "internal-analytical"
@@ -6779,9 +8184,12 @@ def _predict_sossi_residue_cohort(
 
 
 # OpenIMCC can be called on a charge that also carries Cr2O3 and MnO.
-# Those two are the only oxides held out of the activity call. Na2O, K2O,
-# Rb2O and Fe2O3 are not held: alkalis are the evaporating species, and
-# positive Fe2O3 is the kernel's ferric refusal. Do not fold Fe2O3 onto FeO.
+# Those two are the only oxides held out of the activity call. Na2O, K2O
+# and Rb2O are not held: alkalis are the evaporating species, and Rb2O
+# has no activity. The pressure model folds positive Fe2O3 onto FeOt
+# through fold_ferric_to_feot before this partition. A bypass of that
+# fold leaves Fe2O3 here, and the original mapping is returned so the
+# kernel's ferric refusal still fires.
 #
 # Derivation, Neuman fused-bead cation fractions at 2073.15 K and IW-1,
 # catalog liquid-oxide Antoine, Raoultian activity:
@@ -6800,6 +8208,104 @@ def _predict_sossi_residue_cohort(
 #   the mass and does not call that projection.
 _NEGLIGIBLE_OPENIMCC_SPECTATORS = frozenset({"Cr2O3", "MnO"})
 RESIDUE_SPECTATOR_FLAG_PREFIX = "residue_spectator:"
+# The pinned engine's S/P refusal sentence. The names are the text
+# before this mark. This is not a species list.
+_PINNED_OPENIMCC_SP_REFUSAL = "ImccSPComponentRequiresExtensionError"
+_PINNED_OPENIMCC_SP_REFUSAL_MARK = " belong to the S/P EXT component class"
+
+
+def _components_named_by_pinned_engine_refusal(
+    exc: BaseException,
+) -> frozenset[str] | None:
+    """Names listed by the pinned engine's S/P refusal, or None.
+
+    None means this is a different error. An empty set means the
+    refusal named nothing we can omit.
+    """
+
+    if not isinstance(exc, IsolatedOpenImccWorkerError):
+        return None
+    if exc.error_name != _PINNED_OPENIMCC_SP_REFUSAL:
+        return None
+    detail = exc.detail
+    if _PINNED_OPENIMCC_SP_REFUSAL_MARK not in detail:
+        return frozenset()
+    head = detail.split(_PINNED_OPENIMCC_SP_REFUSAL_MARK, 1)[0].strip()
+    if not head or head == "S/P EXT component(s)":
+        return frozenset()
+    return frozenset(part.strip() for part in head.split(",") if part.strip())
+
+
+def _pinned_openimcc_refused_components(
+    composition: Mapping[str, float],
+    *,
+    temperature_K: float,
+) -> frozenset[str]:
+    """Components this OpenIMCC pin refuses, and no others.
+
+    OpenIMCC computes every species and carries the uncertainty. It
+    does not omit (t-2108). Upstream a45e772f returns P2O5 and S. Pin
+    66ec4a3d8fd4c0741ca2fdf9cf0569d4daec7d84 does not: evaluate raises
+    ImccSPComponentRequiresExtensionError. This catch is the pin-bound
+    workaround. The omitted names are the ones that refusal names.
+    There is no species list here. The unsupported_component_omitted
+    flag still reports their share of the analysed total.
+
+    A different worker error is not an omission. Timeout, transport, and
+    nonconvergence are left for the pressure-model call, which still
+    raises them. The caller still sends that composition.
+    """
+
+    positive = {
+        str(name): float(amount)
+        for name, amount in composition.items()
+        if float(amount) != 0.0
+    }
+    if not positive:
+        return frozenset()
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        _ENGINE_OUTER_TIMEOUT_S,
+    )
+
+    try:
+        _cached_isolated_openimcc_state(
+            positive,
+            float(temperature_K),
+            timeout_s=_ENGINE_OUTER_TIMEOUT_S["openimcc"],
+            allow_extrapolation=True,
+            allow_out_of_envelope=True,
+        )
+    except IsolatedOpenImccWorkerError as exc:
+        named = _components_named_by_pinned_engine_refusal(exc)
+        if named is None:
+            return frozenset()
+        return frozenset(name for name in named if name in positive)
+    except (TimeoutError, ResidueEngineNonconvergence):
+        return frozenset()
+    return frozenset()
+
+
+def _openimcc_channel_parents(
+    engine: str,
+    composition: Mapping[str, float],
+    refused: frozenset[str] | None = None,
+) -> tuple[str, ...]:
+    """Parents offered to the gas-channel selector.
+
+    A channel is included only when its parent is in this list. A parent
+    the pinned engine refused has no activity, so the missing activity
+    would be stored as zero pressure. Drop those names. The moles stay
+    in the inventory. Any other engine, including the analytical catalog,
+    keeps the full list. `refused` is the engine's answer, not a species
+    list. An empty answer drops nothing.
+    """
+
+    names = tuple(str(name) for name in composition)
+    if engine != "openimcc" or not refused:
+        return names
+    if not any(name in refused for name in names):
+        return names
+    return tuple(name for name in names if name not in refused)
 
 
 def _certified_openimcc_parent_oxides() -> frozenset[str]:
@@ -6814,48 +8320,162 @@ def _certified_openimcc_parent_band() -> str:
 
 def _partition_openimcc_residue_composition(
     composition: Mapping[str, float],
-) -> tuple[Mapping[str, float], dict[str, float]]:
-    """Hold Cr2O3 and MnO when they are the only oxides outside the basis.
+    *,
+    refused: frozenset[str] | None = None,
+) -> tuple[Mapping[str, float], dict[str, float], dict[str, float]]:
+    """Split a charge into the engine call, spectators, and omitted names.
 
     Premise: the IMCC-SF04 parent basis is the certified composition domain.
     The kernel raises on any other component, and the activity basis must
     match the parent-mole sum, so a held oxide cannot be diluted inside the
     call. Cr2O3 and MnO at the printed Neuman weights have catalog partial
     pressures orders of magnitude below Na, K and Fe, so holding them does
-    not invent a zero for a major flux. Any other positive oxide outside
-    the basis, including Rb2O and Fe2O3, is returned on the original mapping
-    so the engine's own refusal still fires.
+    not invent a zero for a major flux. Nonzero names in `refused` leave
+    the engine input. Those names are the ones the pinned engine just
+    refused. This function does not keep a species list. Their moles are
+    not rescaled onto the supported oxides: the pack normalises the
+    remaining moles itself. The caller inventory is not modified.
+
+    Any other positive oxide outside the basis, including Rb2O and Fe2O3,
+    is a blocker. With no omitted name, the original mapping is returned
+    so the engine's own refusal still fires. With an omitted name as well,
+    only the refused names are removed, and spectators are not held: the
+    blocker path does not pretend the extra oxide was partitioned.
 
     Effect on the other components: the activity call sees
-    x_i = n_i / sum(n_domain), larger than the true melt fraction by
-    1 / (1 - x_spectator). Reported residue wt% still divides by the total
-    mass, so the held mass is kept and not renormalised away.
+    x_i = n_i / sum(n_domain). Reported residue wt% still divides by the
+    total mass, including spectators and omitted mass, so that mass is
+    kept and not renormalised away.
 
     Limiting case: no non-parent key returns the same composition object.
-    A non-positive extra key is omitted and the engine composition equals
-    the in-domain charge, with no flag. x_spectator -> 0 recovers that call.
+    A non-positive extra key is dropped from the engine composition and
+    is not a flag. x_spectator -> 0 recovers the in-domain call.
     """
 
     certified = _certified_openimcc_parent_oxides()
+    # Empty omits nothing, so the engine's own refusal still fires.
+    unrepresentable = frozenset() if refused is None else refused
     has_extra = False
+    blockers = False
     spectators: dict[str, float] = {}
+    omitted: dict[str, float] = {}
     for oxide, amount in composition.items():
         name = str(oxide)
         if name in certified:
             continue
         has_extra = True
-        if float(amount) > 0.0:
-            if name not in _NEGLIGIBLE_OPENIMCC_SPECTATORS:
-                return composition, {}
-            spectators[name] = float(amount)
+        amount_f = float(amount)
+        if amount_f == 0.0:
+            continue
+        if name in unrepresentable:
+            omitted[name] = amount_f
+            continue
+        if amount_f > 0.0 and name in _NEGLIGIBLE_OPENIMCC_SPECTATORS:
+            spectators[name] = amount_f
+            continue
+        if amount_f > 0.0:
+            blockers = True
     if not has_extra:
-        return composition, {}
+        return composition, {}, {}
+    if blockers and not omitted:
+        return composition, {}, {}
+    if blockers:
+        engine = {
+            str(oxide): amount
+            for oxide, amount in composition.items()
+            if str(oxide) not in unrepresentable and float(amount) != 0.0
+        }
+        return engine, {}, omitted
     domain = {
         str(oxide): amount
         for oxide, amount in composition.items()
         if str(oxide) in certified and float(amount) > 0.0
     }
-    return domain, spectators
+    return domain, spectators, omitted
+
+
+def _unsupported_component_omitted_flag(
+    composition: Mapping[str, float],
+    omitted: Mapping[str, float],
+) -> str:
+    """Name the omitted species and their share of the analysed total.
+
+    No cutoff. A trace and a large fraction use the same flag; the total
+    wt% is the visibility. The weight percent is the full-inventory
+    projection, not the supported-subset renormalisation.
+    """
+
+    projected = _hashimoto_project_oxide_wt_pct(
+        {
+            str(oxide): float(amount)
+            for oxide, amount in composition.items()
+            if float(amount) > 0.0
+        }
+    )
+    named = [
+        f"{oxide}={projected[oxide]:.6g} wt%"
+        for oxide in sorted(omitted)
+        if oxide in projected
+    ]
+    total = math.fsum(projected[oxide] for oxide in sorted(omitted) if oxide in projected)
+    return (
+        "unsupported_component_omitted: "
+        + ", ".join(named)
+        + f"; total={total:.6g} wt%"
+    )
+
+
+def _attach_unsupported_component_notices(
+    notices: list[Any], flags: set[str]
+) -> None:
+    """Copy the omission flag onto the score notices once.
+
+    The knudsen prediction publishes `notices`, not `engine_flags`.
+    The mass-loss scorer already translates engine flags itself, so
+    this copy is only the knudsen/loss-indexed notice list.
+    """
+
+    from simulator.battery.enums import NoticeKind, Quantity
+    from simulator.battery.records import Notice
+
+    for flag in sorted(flags):
+        if not str(flag).startswith("unsupported_component_omitted"):
+            continue
+        notice = Notice(
+            kind=NoticeKind.INPUT_OMITTED,
+            affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+            reason=str(flag),
+            origin="openimcc residue composition",
+        )
+        if notice not in notices:
+            notices.append(notice)
+
+
+def _attach_ferric_fold_notices(
+    notices: list[Any], callbacks: Mapping[Any, Any]
+) -> None:
+    """Copy the fold owner's carried notices onto the score row.
+
+    ``_carried_ferric_fold_notice`` already set kind and reason. The
+    knudsen row publishes ``notices``. kind ``openimcc_notice`` is the
+    same ENGINE_MODEL_CAVEAT ``cell_notices`` uses for that kind.
+    """
+
+    from simulator.battery.enums import NoticeKind, Quantity
+    from simulator.battery.records import Notice
+
+    for callback in callbacks.values():
+        for row in getattr(callback, "ferric_fold_notices", ()) or ():
+            if not isinstance(row, Mapping):
+                continue
+            notice = Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                reason=str(row.get("reason") or row.get("code") or "openimcc_notice"),
+                origin="openimcc residue composition",
+            )
+            if notice not in notices:
+                notices.append(notice)
 
 
 def _format_residue_spectator_flag(

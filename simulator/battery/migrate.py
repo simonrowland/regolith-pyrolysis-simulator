@@ -199,6 +199,7 @@ from simulator.battery.enums import (
     ValenceValueForm,
 )
 from simulator.yaml_cache import YAML12SafeLoader, load_cached_safe_yaml
+import simulator.battery.identity as _identity
 from simulator.battery.identity import (
     Exposure,
     Identity,
@@ -4375,6 +4376,11 @@ def _experiment_from_plain(
         else _located_from_plain(
             payload["fe_metal_saturated"], _boolean_from_plain
         ),
+        regime=(
+            payload["regime"].strip()
+            if isinstance(payload.get("regime"), str) and payload["regime"].strip()
+            else None
+        ),
     )
 
 
@@ -5701,20 +5707,6 @@ def _is_printed_ppm_amount_key(name: object) -> bool:
 _SAMPLE_START_LOOKUP_KEYS = ("sample", "sample_id", "run_id", "composition_id")
 
 
-def _sample_start_token(value: object) -> str | None:
-    """Normalize a printed sample token shared by extraction and scoring."""
-
-    if not isinstance(value, str):
-        return None
-    token = (
-        value.replace("\u2013", "-")
-        .replace("\u2014", "-")
-        .replace("\u2212", "-")
-        .strip()
-    )
-    return token or None
-
-
 def _locator_carrying_sample_row(locator: Locator | None, item: object) -> Locator | None:
     """Record the printed run token where the residue scorer already reads it.
 
@@ -5733,7 +5725,7 @@ def _locator_carrying_sample_row(locator: Locator | None, item: object) -> Locat
         return locator
     token = None
     for key in ("sample", "sample_id", "run_id"):
-        token = _sample_start_token(item.get(key))
+        token = _identity._normalize_sample_token(item.get(key))
         if token:
             break
     if token is None:
@@ -5807,7 +5799,7 @@ def _index_named_sample_starts(
         named = _named_printed_composition_field(values)
         if named is not None:
             add(
-                _sample_start_token(
+                _identity._normalize_sample_token(
                     values.get("sample_id")
                     or values.get("sample")
                     or values.get("run_id")
@@ -5827,7 +5819,7 @@ def _index_named_sample_starts(
                 if named is None:
                     continue
                 add(
-                    _sample_start_token(
+                    _identity._normalize_sample_token(
                         item.get("sample")
                         or item.get("sample_id")
                         or item.get("run_id")
@@ -5877,13 +5869,13 @@ def _lookup_named_sample_start(
 
     tokens: list[str] = []
     for key in _SAMPLE_START_LOOKUP_KEYS:
-        token = _sample_start_token(item.get(key))
+        token = _identity._normalize_sample_token(item.get(key))
         if token and token not in tokens:
             tokens.append(token)
     if not tokens:
         locator = item.get("locator")
         if isinstance(locator, Mapping):
-            token = _sample_start_token(locator.get("row"))
+            token = _identity._normalize_sample_token(locator.get("row"))
             if token:
                 tokens.append(token)
     for token in tokens:
@@ -24322,6 +24314,25 @@ def _walk_printed_oxygen(
         name = str(key)
         if skip_tables and name in _OXYGEN_TABLE_KEYS:
             continue
+        if name == "fO2_control" and isinstance(value, Mapping):
+            raw_pressure = value.get("oxygen_partial_pressure_Pa")
+            if isinstance(raw_pressure, Mapping):
+                try:
+                    located_pressure = _located_from_plain(
+                        raw_pressure, _value_or_point_from_plain
+                    )
+                except (ArithmeticError, TypeError, ValueError):
+                    located_pressure = None
+                if located_pressure is not None and located_pressure.state.is_value:
+                    pressure = located_pressure.state.value
+                    if (
+                        isinstance(pressure, Value)
+                        and pressure.kind is ValueKind.POINT
+                        and pressure.point is not None
+                    ):
+                        pressures.append(
+                            (pressure.point, located_pressure, "Pa")
+                        )
         if name == "point_conditions" and isinstance(value, Mapping):
             condition = value.get("fO2_log")
             if condition is not None:
@@ -28570,11 +28581,20 @@ class Migrator:
             if isinstance(experiment_conditions, Mapping)
             else None
         )
-        experiment_oxygen_fallback = (
-            {"point_conditions": {"fO2_log": experiment_log_f_o2}}
-            if experiment_log_f_o2 is not None
+        experiment_fO2_control = (
+            experiment_source_row.get("fO2_control")
+            if isinstance(experiment_source_row, Mapping)
             else None
         )
+        experiment_oxygen_fallback: dict[str, object] | None = {}
+        if experiment_log_f_o2 is not None:
+            experiment_oxygen_fallback["point_conditions"] = {
+                "fO2_log": experiment_log_f_o2
+            }
+        if isinstance(experiment_fO2_control, Mapping):
+            experiment_oxygen_fallback["fO2_control"] = experiment_fO2_control
+        if not experiment_oxygen_fallback:
+            experiment_oxygen_fallback = None
         obs_type = obs.get("type") if isinstance(obs.get("type"), str) else None
         quantity, q_reason, declared_schema_gap = sg.map_quantity(map_quantity, source_id, raw_obs_id, values, context, obs)
         q_token = quantity.value if quantity.is_value else None
@@ -30029,6 +30049,34 @@ class Migrator:
                 )
                 for key, value in raw_point_conditions.items()
             }
+        named_start_notice = None
+        if (
+            q_token is Quantity.RESIDUE_COMPONENT_COMPOSITION
+            and isinstance(values, Mapping)
+            and not (
+                isinstance(values.get("series"), list) and values["series"]
+            )
+            and "starting_composition" not in (point_conditions or {})
+        ):
+            indexed_start = _lookup_named_sample_start(
+                values,
+                getattr(self, "_named_sample_start_maps", {}),
+                getattr(self, "_ambiguous_sample_start_tokens", set()),
+            )
+            if indexed_start is not None:
+                start_map, start_locator, start_field = indexed_start
+                point_conditions = {
+                    **(point_conditions or {}),
+                    "starting_composition": _located_printed_component_map(
+                        start_map, start_locator
+                    ),
+                }
+                named_start_notice = Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                    reason=f"starting_composition supplied by {start_field}",
+                    origin=obs_id,
+                )
         if t_known is not None:
             point_conditions = {
                 **(point_conditions or {}),
@@ -31272,6 +31320,7 @@ class Migrator:
                             destination="kems-038-matchett-2006",
                         ),
                     )
+                point_uncertainty = uncertainty_for(obs.get("uncertainty"))
                 self._emit_exploded_point(
                     parent_id=(
                         f"{obs_id}::mass_loss_fraction"
@@ -31288,7 +31337,7 @@ class Migrator:
                     identity_base=(yield_quantity, species, ident_kwargs),
                     evidence=evidence,
                     admission=point_admission,
-                    uncertainty=uncertainty_for(obs.get("uncertainty")),
+                    uncertainty=point_uncertainty,
                     units=str(obs.get("units") or ""),
                     read_from=read_from,
                     derived_from=derived_from,
@@ -31303,6 +31352,7 @@ class Migrator:
                     equipment=obs.get("equipment"),
                     parent_reason=hold_reason,
                     parent_values=values,
+                    field_classes=obs.get("field_classes"),
                     composition_datum_declared=declares_composition_datum,
                     provenance=observation_provenance,
                     parent_point_conditions=point_conditions,
@@ -31438,6 +31488,7 @@ class Migrator:
                         equipment=obs.get("equipment"),
                         parent_reason=hold_reason,
                         parent_values=values,
+                        field_classes=obs.get("field_classes"),
                         composition_datum_declared=declares_composition_datum,
                         provenance=observation_provenance,
                         parent_point_conditions=point_conditions,
@@ -31578,6 +31629,7 @@ class Migrator:
                     equipment=obs.get("equipment"),
                     parent_reason=hold_reason,
                     parent_values=sg.point_context(values, declared_schema_gap),
+                    field_classes=obs.get("field_classes"),
                     composition_datum_declared=declares_composition_datum,
                     provenance=observation_provenance,
                     parent_point_conditions=point_conditions,
@@ -31778,6 +31830,7 @@ class Migrator:
                         equipment=obs.get("equipment"),
                         parent_reason=hold_reason,
                         parent_values=sg.point_context(values, declared_schema_gap, _values_without_row_lists if non_yield_points else None),
+                        field_classes=obs.get("field_classes"),
                         composition_datum_declared=declares_composition_datum,
                         provenance=observation_provenance,
                         parent_point_conditions=(
@@ -31825,6 +31878,8 @@ class Migrator:
                 verbatim["source_uncertainty"] = obs.get("uncertainty")
             uncertainty = Uncertainty(kind=UncertaintyKind.PRINTED, verbatim=verbatim)
         observation_notices: list[Notice] = list(source_notices)
+        if named_start_notice is not None:
+            observation_notices.append(named_start_notice)
         observation_notices.extend(
             _source_value_flag_notices(values, quantity=q_token, origin=obs_id)
         )
@@ -32394,6 +32449,7 @@ class Migrator:
         equipment: object = None,
         parent_reason: str | None = None,
         parent_values: object = None,
+        field_classes: object = None,
         composition_datum_declared: bool = False,
         provenance: Mapping[str, Any] | None = None,
         parent_point_conditions: Mapping[str, Located[Any]] | None = None,
@@ -33841,6 +33897,25 @@ class Migrator:
                             State.of(pressure_value), locator=pressure_locator
                         ),
                     }
+        # Po_Torr is the printed total only when this extract does not
+        # class that column as model. 1 atm = 101325 Pa = 760 Torr.
+        # _convert_printed_amount owns Pa = Torr * PA_PER_TORR. A
+        # vapour-pressure quantity keeps Po_Torr as p_sat. A printed
+        # point overwrites an experiment-level default. This is every
+        # exploded point, not only a residue-composition row.
+        if isinstance(raw_item, Mapping) and q_token_point not in {
+            Quantity.P_SAT,
+            Quantity.P_PARTIAL,
+            Quantity.P_REFERENCE,
+        }:
+            pascal = _po_torr_printed_total_pa(raw_item, field_classes)
+            if pascal is not None:
+                point_conditions = {
+                    **(point_conditions or {}),
+                    "total_pressure_Pa": Located(
+                        State.of(pascal), locator=point_locator
+                    ),
+                }
         if isinstance(raw_item, Mapping):
             raw_point_conditions = raw_item.get("point_conditions")
             if isinstance(raw_point_conditions, Mapping):
@@ -37723,6 +37798,31 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print("OK: regenerated derived store is byte-identical")
     return 0
+
+
+def _po_torr_printed_total_pa(raw_item: Mapping[str, Any], field_classes: object):
+    """Pa for a printed total stored as Po_Torr, or None.
+
+    The column is the printed chamber total when the extract does not
+    class it as model. Yakovlev–Parfenova and Gibson–Hubbard leave
+    Po_Torr unclassified and use it as that total. Hashimoto Table 5
+    classes it model: the oxygen partial pressure in Pbar = (Pb+Po)/2.
+    """
+
+    if isinstance(field_classes, Mapping):
+        klass = field_classes.get("Po_Torr")
+        if isinstance(klass, str) and klass.strip().casefold() == "model":
+            return None
+    if not isinstance(raw_item, Mapping):
+        return None
+    po_torr = _as_dec_or_none(raw_item.get("Po_Torr"))
+    if po_torr is None:
+        return None
+    converted = _convert_printed_amount(po_torr, "Torr")
+    if converted is None:
+        return None
+    pascal, _trail = converted
+    return pascal
 
 
 if __name__ == "__main__":

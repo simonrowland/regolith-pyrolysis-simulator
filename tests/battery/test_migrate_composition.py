@@ -9727,6 +9727,11 @@ def test_lu_starting_trace_ppm_values_do_not_count_as_mass_percent_components() 
     ]
 
     assert rows
+    assert rows[0].point_conditions["starting_composition"].state.value == {
+        "SiO2": "63.26",
+        "MgO": "35.19",
+        "CaO": "1.27",
+    }
     expected = wt_pct_to_mole_fraction(
         {
             "SiO2": Decimal("63.26"),
@@ -9736,8 +9741,8 @@ def test_lu_starting_trace_ppm_values_do_not_count_as_mass_percent_components() 
     )
     for observation in rows:
         starting = observation.point_conditions["starting_composition"]
-        assert starting.state.value["Nb_ppm"] == "84"
-        assert starting.state.value["Ta_ppm"] == "204"
+        assert "Nb" not in starting.state.value
+        assert "Ta" not in starting.state.value
         assert observation.identity.composition is not None
         assert observation.identity.composition.is_value
         assert observation.identity.composition.value == expected

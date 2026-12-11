@@ -175,13 +175,15 @@ Fail-loud rules (non-exhaustive; see data/literature/extracts/SCHEMA.md):
   numeric condition the temperature payload copies beside it
   (``T_range_K``, ``T_K``, ``T_C``, ``temperature_C``, ``temp_C``,
   ``point_conditions``). A locator inside a condition is provenance, not
-  a leaf. A coverable measured leaf is a finite int or float (not a
+  a leaf. Locator coordinates nested in ``values`` are provenance too;
+  only their ``note`` remains evidence. A coverable measured leaf is a finite int or float (not a
   boolean), or a string that contains any digit [0-9] unless that string
   is an admitted annotation: a direct child of ``values`` other than
   ``reason``, or a ``reason`` whose parent condition state has a non-value
   ``StateTag``, at any depth. A ``reason`` beside ``tag: value``, or in a
   mapping with no state tag, stays a leaf at the observation root and
-  nested under ``values``. A nested ``locator.note`` stays a leaf. A non-finite float
+  nested under ``values``. Locator coordinates nested in ``values`` are
+  provenance; ``locator.note`` stays a leaf. A non-finite float
   is not coverable and is not dropped: it is ``non_finite_evidence``.
   A quantity name, a unit on its
   own, or another label with no digit is not a leaf and may be attested
@@ -216,7 +218,7 @@ import argparse
 import csv
 import hashlib
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field as dataclass_field
 from decimal import (
     Decimal,
     DecimalException,
@@ -645,7 +647,13 @@ def _extends_printed_value(text: str, index: int, nxt: str, *, sign_attaches: bo
     return False
 
 
-def _span_is_complete_printed_value(text: str, start: int, end: int) -> bool:
+def _span_is_complete_printed_value(
+    text: str,
+    start: int,
+    end: int,
+    *,
+    allow_literal_superscript: bool = False,
+) -> bool:
     """The only boundary predicate. Every matcher accepts a span through it.
 
     Invariant: a digit-bearing value matches source text only as a complete
@@ -663,7 +671,7 @@ def _span_is_complete_printed_value(text: str, start: int, end: int) -> bool:
     """
     if not (0 <= start < end <= len(text)):
         return False
-    if _token_holds_superscript(text, start, end):
+    if _token_holds_superscript(text, start, end) and not allow_literal_superscript:
         return False
     if _span_is_formula_subscript(text, start):
         return False
@@ -2084,21 +2092,33 @@ def _path_is_observation_evidence(path: str) -> bool:
 
 
 def _path_is_initial_composition_evidence(path: str) -> bool:
-    """True for an exact amount leaf in a sample's starting oxide composition."""
+    """True for an exact amount leaf in a sample's starting composition."""
     if not path or not isinstance(path, str):
         return False
     parts = path.split(".")
     if len(parts) != 6:
         return False
     experiment_seg = _parse_path_segment(parts[0])
-    return bool(
+    if not (
         experiment_seg
         and experiment_seg[0] == "experiments"
         and len(experiment_seg[1]) == 1
         and re.fullmatch(r"\d+", experiment_seg[1][0])
-        and parts[1:5]
-        == ["sample", "initial_composition", "state", "value"]
-        and _COMPONENT_AMOUNT_PATH_SEGMENT_RE.fullmatch(parts[5])
+    ):
+        return False
+    if parts[1:5] == ["sample", "initial_composition", "state", "value"]:
+        return _COMPONENT_AMOUNT_PATH_SEGMENT_RE.fullmatch(parts[5]) is not None
+    if parts[1:5] == ["sample", "printed_trace_composition_ppm", "state", "value"]:
+        return re.fullmatch(r"[A-Z][a-z]?", parts[5]) is not None
+    return bool(
+        parts[1:5]
+        == [
+            "sample",
+            "printed_trace_oxide_composition_ug_per_g",
+            "state",
+            "value",
+        ]
+        and re.fullmatch(r"(?:[A-Z][a-z]?\d*)+O\d*", parts[5])
     )
 
 
@@ -2696,7 +2716,7 @@ class CorpusMountTally:
 
     verified_opens: int = 0
     unverified_pins: int = 0
-    unverified_by_prefix: dict[str, int] = field(default_factory=dict)
+    unverified_by_prefix: dict[str, int] = dataclass_field(default_factory=dict)
 
 
 def _note_reason(reasons: list[str], extra: list[int], text: str) -> None:
@@ -2837,9 +2857,11 @@ def _scored_evidence_leaves(
     """Coverable leaves and non-finite leaves of one scored observation.
 
     One walk. ``values`` and each scored numeric condition are the evidence.
-    A ``locator`` inside a condition is provenance. The first list is what
-    a pin can cover. The second list is NaN and ±Inf. Those addresses are
-    never omitted and are never coverable.
+    ``field_locators`` and locator address members inside ``values`` are
+    provenance. A locator's ``note`` remains evidence. A ``locator`` inside a
+    condition is provenance. The first list is what a pin can cover. The
+    second list is NaN and ±Inf. Those addresses are never omitted and are
+    never coverable.
     """
     coverable: list[tuple[Any, ...]] = []
     non_finite: list[tuple[Any, ...]] = []
@@ -2852,7 +2874,11 @@ def _scored_evidence_leaves(
         non_finite.extend(child_non_finite)
 
     if "values" in observation:
-        take(observation.get("values"), ("values",), frozenset())
+        take(
+            observation.get("values"),
+            ("values",),
+            frozenset(),
+        )
     for key in _SCORED_NUMERIC_CONDITIONS:
         if key not in observation or observation.get(key) is None:
             continue
@@ -2869,13 +2895,16 @@ def _scored_measured_leaves(observation: Mapping[str, Any]) -> list[tuple[Any, .
 
     Addresses sit in one evidence tree. ``("values", "alpha")`` and
     ``("T_range_K", 0)`` are different leaves even when the numbers are
-    equal. A ``locator`` inside a condition is provenance and is not a
-    leaf. An annotation string other than ``reason`` is skipped only as a
+    equal. ``field_locators`` and locator address fields inside ``values``,
+    plus a ``locator`` inside a condition, are provenance, not leaves. A
+    annotation string other than
+    ``reason`` is skipped only as a
     direct child of ``values``. A ``reason`` is skipped only when its
     parent condition state has a non-value ``StateTag``, at any depth.
     ``tag: value`` and a mapping with no state tag stay leaves, at the
-    observation root and nested under ``values``. A nested ``locator.note``
-    stays a leaf, as does a number under an annotation key. Non-finite
+    observation root and nested under ``values``. Locator coordinates nested
+    in ``values`` are provenance; ``locator.note`` stays a leaf, as does a
+    number under an annotation key. Non-finite
     floats are not in this list;
     ``_scored_evidence_leaves`` records them.
     """
@@ -2906,8 +2935,9 @@ def _observation_has_digit_bearing_string(observation: Mapping[str, Any]) -> boo
     The walk is the same evidence the measured-leaf walker uses. A locator
     inside a condition is provenance. This is the backstop for a recognizer
     that returns no leaves: the coverage decision refuses that block. A
-    ``reason`` in a non-value condition state is not evidence. A nested
-    ``locator.note``, a ``tag: value`` reason, and a reason in a mapping
+    ``reason`` in a non-value condition state is not evidence. Locator
+    coordinates inside ``values`` are not evidence; a nested ``locator.note``,
+    a ``tag: value`` reason, and a reason in a mapping
     with no state tag are evidence.
     """
 
@@ -2919,7 +2949,7 @@ def _observation_has_digit_bearing_string(observation: Mapping[str, Any]) -> boo
         if isinstance(value, Mapping):
             return any(
                 contains(child, prefix + (key,), skip_keys)
-                for key, child in value.items()
+                for key, child in _value_evidence_children(value, prefix)
                 if key not in skip_keys
                 and not _is_annotation_string(prefix, key, child, value)
             )
@@ -3029,6 +3059,28 @@ def _sample_addresses_scored_evidence(sample: Mapping[str, Any]) -> bool:
     return bool(structured_keys)
 
 
+def _value_evidence_children(
+    value: Mapping[str, Any], prefix: tuple[Any, ...]
+) -> Iterable[tuple[Any, Any]]:
+    """Exclude value locator metadata from evidence, retaining locator notes.
+
+    ``field_locators`` and address fields in ``locator`` mappings are
+    provenance. A digit-bearing locator note keeps the established evidence
+    behavior.
+    """
+    if prefix and prefix[0] == "values":
+        if prefix[-1] == "field_locators":
+            return ()
+        if prefix[-1] == "locator":
+            return ((key, child) for key, child in value.items() if key == "note")
+        return (
+            (key, child)
+            for key, child in value.items()
+            if key != "field_locators"
+        )
+    return value.items()
+
+
 # Sentinel: a bracket that does not resolve. A resolved node may itself be None.
 _ADDRESS_MISS = object()
 
@@ -3047,16 +3099,18 @@ def _classify_measured_leaves(
     other than ``reason``, or a ``reason`` whose parent condition state
     has a non-value ``StateTag``, at any depth. ``tag: value`` and a
     mapping with no state tag stay leaves, at the observation root and
-    nested under ``values``. A nested ``locator.note`` stays a leaf.
+    nested under ``values``. Locator metadata nested in ``values`` is
+    provenance; ``locator.note`` stays a leaf.
     Numbers under annotation keys remain leaves. A
     non-finite float (NaN, +Inf, -Inf) is the second list. It is never
     omitted and never coverable. A label with no digit is neither. The
     address is the path of mapping keys and list indexes from ``value``.
     A container is not a leaf. ``()`` is a measured scalar payload.
     Membership of a string does not consult the numeric grammar:
-    ``0.91Pa`` is coverable because it contains digits. ``skip_keys``
-    drops a provenance mapping (a condition ``locator``) and does not
-    apply when walking ``values``.
+    ``0.91Pa`` is coverable because it contains digits. Under ``values``,
+    ``field_locators`` and locator address fields are provenance while a
+    nested locator ``note`` stays a measured leaf. Caller-provided
+    ``skip_keys`` drops condition-level locator mappings.
     """
     if isinstance(value, bool):
         return [], []
@@ -3073,7 +3127,7 @@ def _classify_measured_leaves(
     if isinstance(value, Mapping):
         coverable: list[tuple[Any, ...]] = []
         non_finite: list[tuple[Any, ...]] = []
-        for key, child in value.items():
+        for key, child in _value_evidence_children(value, prefix):
             if key in skip_keys or _is_annotation_string(
                 prefix, key, child, value
             ):
@@ -3468,6 +3522,7 @@ class _PinnedLeaf:
     role: str = "value"
     unit: str | None = None
     as_printed: bool = False
+    field_path: tuple[str, ...] = ()
 
 
 def _string_is_plain_number(text: str) -> bool:
@@ -3637,6 +3692,7 @@ def _pinned_leaves(
                 _composite_role(field_path),
                 _stored_unit_for_path(field_path, stored_units),
                 any(field_name.endswith("_as_printed") for field_name in field_path),
+                field_path,
             )
         ]
     if isinstance(value, bool) or isinstance(value, (int, float)):
@@ -3647,6 +3703,7 @@ def _pinned_leaves(
                 _composite_role(field_path),
                 _stored_unit_for_path(field_path, stored_units),
                 any(field_name.endswith("_as_printed") for field_name in field_path),
+                field_path,
             )
         ]
     if isinstance(value, Mapping):
@@ -3729,6 +3786,246 @@ def _numeric_spellings(leaf: int | float) -> set[str]:
     return exact
 
 
+def _decimal_spelling_leaf_in_text(
+    leaf: Any,
+    text: str,
+    *,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
+    """Match one complete decimal spelling to its canonical number."""
+    if isinstance(leaf, bool) or not isinstance(leaf, float):
+        return False
+    try:
+        stored = Decimal(str(leaf))
+    except DecimalException:
+        return False
+    if not stored.is_finite():
+        return False
+    source = (
+        citation_index.original_text
+        if _citation_index_contains_text(citation_index, text)
+        else text
+    )
+    pattern = re.compile(
+        r"(?<![A-Za-z0-9_.])"
+        r"(?P<value>[+-]?(?:[0-9]+[,.][0-9]+|[,.][0-9]+))"
+        r"(?![A-Za-z0-9_.])"
+    )
+    for match in pattern.finditer(source):
+        printed = match.group("value")
+        if printed.startswith(("+", "-")):
+            continue
+        prefix = source[: match.start()]
+        if _fold_numeric_signs(prefix).rstrip().endswith(("+", "-")):
+            continue
+        separator = "," if "," in printed else "."
+        whole, fraction = printed.lstrip("+-").split(separator, 1)
+        if separator == "," and len(fraction) == 3 and int(whole or "0") != 0:
+            continue
+        if separator == "." and not fraction.endswith("0"):
+            continue
+        if _span_is_complete_printed_value(
+            source, match.start(), match.end()
+        ):
+            parsed = _finite_decimal(printed.replace(",", "."))
+            if parsed is not None and _same_signed_decimal(parsed, stored):
+                return True
+    return False
+
+
+def _power_leaf_in_text(
+    leaf: Any,
+    text: str,
+    *,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
+    """Match a canonical number to a complete printed ``10^n`` expression."""
+    if isinstance(leaf, bool) or not isinstance(leaf, float):
+        return False
+    try:
+        stored = Decimal(str(leaf))
+    except DecimalException:
+        return False
+    if not stored.is_finite():
+        return False
+    source = (
+        citation_index.original_text
+        if _citation_index_contains_text(citation_index, text)
+        else text
+    )
+    pattern = re.compile(
+        r"(?<![A-Za-z0-9_.])"
+        r"(?P<sign>[+-]?)"
+        r"(?:(?P<mantissa>[0-9]+(?:[.,][0-9]+)?)\s*[·×]\s*)?"
+        r"10\s*\^\s*(?P<exponent>[+-]?[0-9]+)"
+        r"(?![A-Za-z0-9_.])"
+    )
+    for match in pattern.finditer(source):
+        prefix = source[: match.start()]
+        if match.group("sign") == "+":
+            continue
+        if _fold_numeric_signs(prefix).rstrip().endswith(("+", "-")):
+            continue
+        mantissa_text = (match.group("mantissa") or "1").replace(",", ".")
+        try:
+            printed = Decimal(mantissa_text) * (
+                Decimal(10) ** int(match.group("exponent"))
+            )
+        except (DecimalException, ValueError, OverflowError):
+            continue
+        if match.group("sign") == "-":
+            printed = -printed
+        if _same_signed_decimal(printed, stored):
+            return True
+    return False
+
+
+def _degree_marked_temperature_leaf_in_text(
+    leaf: Any,
+    text: str,
+    *,
+    unit: str | None,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
+    """Match a canonical Celsius field to its printed degree-marked number.
+
+    The general token rule rejects ``1`` inside ``1°``. A temperature
+    field with a known Celsius unit can certify the same number from
+    ``1400°`` or ``1400°C`` without weakening that rule for other fields.
+    """
+    if unit != "celsius":
+        return False
+    stored = _stored_number_decimal(leaf) if isinstance(leaf, (int, float)) else None
+    if stored is None:
+        return False
+    source = (
+        citation_index.original_text
+        if _citation_index_contains_text(citation_index, text)
+        else text
+    )
+    pattern = re.compile(
+        r"(?<![A-Za-z0-9_.])"
+        r"(?P<value>[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+))"
+        r"\s*°(?:\s*C)?"
+        r"(?![A-Za-z0-9_])"
+    )
+    for match in pattern.finditer(source):
+        printed = _finite_decimal(match.group("value").replace(",", "."))
+        if printed is not None and _same_signed_decimal(printed, stored):
+            return True
+    return False
+
+
+def _assigned_duration_leaf_in_text(
+    leaf: Any,
+    text: str,
+    *,
+    field_path: tuple[str, ...],
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
+    """Match a time leaf assigned by the source's em-dash duration notation.
+
+    Yakovlev–Parfenova Table 3 prints ``a and b—10 min`` and
+    ``for c and d—5 min``. The em dash is punctuation there, while the
+    shared number scanner correctly preserves it as a possible minus sign.
+    Only time fields and those complete assignment forms use this reading.
+    """
+    if not any(name in {"t_min", "time_min"} for name in field_path):
+        return False
+    stored = _stored_number_decimal(leaf) if isinstance(leaf, (int, float)) else None
+    if stored is None:
+        return False
+    source = (
+        citation_index.original_text
+        if _citation_index_contains_text(citation_index, text)
+        else text
+    )
+    pattern = re.compile(
+        r"(?:\ba and b|\bfor c and d)\u2014"
+        r"(?P<value>\d+(?:[.,]\d+)?)\s+min\b",
+        re.IGNORECASE,
+    )
+    for match in pattern.finditer(source):
+        printed = _finite_decimal(match.group("value").replace(",", "."))
+        if printed is not None and _same_signed_decimal(printed, stored):
+            return True
+    return False
+
+
+def _assigned_mass_loss_leaf_in_text(
+    leaf: Any,
+    text: str,
+    *,
+    field_path: tuple[str, ...],
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
+    """Match a mass-loss percentage assigned with an em dash in the source."""
+    if not field_path or field_path[-1] != "mass_loss_pct":
+        return False
+    stored = _stored_number_decimal(leaf) if isinstance(leaf, (int, float)) else None
+    if stored is None:
+        return False
+    source = (
+        citation_index.original_text
+        if _citation_index_contains_text(citation_index, text)
+        else text
+    )
+    pattern = re.compile(
+        r"(?<![A-Za-z0-9_])(?:[a-d])\s*[—–]\s*"
+        r"(?P<value>\d+(?:[.,]\d+)?)\s*%",
+        re.IGNORECASE,
+    )
+    for match in pattern.finditer(source):
+        printed = _finite_decimal(match.group("value").replace(",", "."))
+        if printed is not None and _same_signed_decimal(printed, stored):
+            return True
+    return False
+
+
+def _coordinate_pair_leaf_in_text(
+    leaf: Any,
+    text: str,
+    *,
+    field_path: tuple[str, ...],
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
+    """Match Ulyanov–Yakovlev digitized leaves to their printed coordinate slot.
+
+    Its corpus transcription records figure points as ``(mass loss,
+    residue wt%)``. Comma-delimited pair members are not standalone numeric
+    tokens under the general rule, so only the field-matched member of a
+    complete pair can certify them.
+    """
+    if not field_path:
+        return False
+    field = field_path[-1]
+    if field == "mass_loss_pct":
+        slot = 0
+    elif field.endswith("_wt_pct"):
+        slot = 1
+    else:
+        return False
+    stored = _stored_number_decimal(leaf) if isinstance(leaf, (int, float)) else None
+    if stored is None:
+        return False
+    source = (
+        citation_index.original_text
+        if _citation_index_contains_text(citation_index, text)
+        else text
+    )
+    number = r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)"
+    pattern = re.compile(
+        rf"(?<![A-Za-z0-9_])\(\s*(?P<x>{number})\s*,\s*"
+        rf"(?P<y>{number})\s*\)(?![A-Za-z0-9_])"
+    )
+    key = "x" if slot == 0 else "y"
+    for match in pattern.finditer(source):
+        printed = _finite_decimal(match.group(key))
+        if printed is not None and _same_signed_decimal(printed, stored):
+            return True
+    return False
+
+
 def _spelling_is_complete_token(
     spelling: str,
     text: str,
@@ -3779,6 +4076,20 @@ def _string_leaf_in_text(
         text = _fold_numeric_signs(text)
     if not _string_has_ascii_digit(leaf):
         return leaf in text
+    if "^" in leaf:
+        start = 0
+        while True:
+            index = text.find(leaf, start)
+            if index < 0:
+                return False
+            if _span_is_complete_printed_value(
+                text,
+                index,
+                index + len(leaf),
+                allow_literal_superscript=True,
+            ):
+                return True
+            start = index + 1
     leaf = _fold_digit_groups(leaf)
     if indexed_text:
         text = citation_index.digit_group_folded_text
@@ -4239,7 +4550,43 @@ def _pinned_leaf_certifies(
             return _formula_label_in_text(leaf.value, text)
         return any(_formula_cell_matches(leaf.value, cell) for cell in cells)
     if cells is None:
-        return _leaf_in_text(leaf.value, text, citation_index)
+        return _leaf_in_text(leaf.value, text, citation_index) or (
+            _decimal_spelling_leaf_in_text(
+                leaf.value, text, citation_index=citation_index
+            )
+        ) or (
+            _power_leaf_in_text(
+                leaf.value, text, citation_index=citation_index
+            )
+        ) or (
+            _degree_marked_temperature_leaf_in_text(
+                leaf.value,
+                text,
+                unit=leaf.unit,
+                citation_index=citation_index,
+            )
+        ) or (
+            _assigned_duration_leaf_in_text(
+                leaf.value,
+                text,
+                field_path=leaf.field_path,
+                citation_index=citation_index,
+            )
+        ) or (
+            _assigned_mass_loss_leaf_in_text(
+                leaf.value,
+                text,
+                field_path=leaf.field_path,
+                citation_index=citation_index,
+            )
+        ) or (
+            _coordinate_pair_leaf_in_text(
+                leaf.value,
+                text,
+                field_path=leaf.field_path,
+                citation_index=citation_index,
+            )
+        )
     if allow_composite and leaf.as_printed and isinstance(leaf.value, str):
         return any(cell.strip() == leaf.value for cell in cells)
     return any(
@@ -4814,8 +5161,9 @@ def fidelity_source_warnings(
     whose parent condition state has a non-value ``StateTag``, at any
     depth. A ``reason`` beside ``tag: value``, or in a mapping with no
     state tag, stays evidence at the observation root and nested under
-    ``values``. A nested ``locator.note`` stays evidence. Numbers under
-    annotation keys remain leaves. Repeating a pin
+    ``values``. Locator coordinates nested in ``values`` are provenance;
+    ``locator.note`` stays evidence. Numbers under annotation keys remain
+    leaves. Repeating a pin
     of one address does not cover a sibling, even when the numbers are
     equal, and a ``values`` pin does not cover a sibling condition. A
     measured leaf is a finite int or float (not a boolean), or a string
@@ -5584,9 +5932,12 @@ def _check_fidelity_sample_shape(
         ):
             errors.append(
                 f"{sp}: path-based fidelity sample on new extracts must pin "
-                f"observation or sample initial-composition evidence "
-                f"(species.*.(observations|context)[id].(values|equipment|<condition>)... "
-                f"or experiments[index].sample.initial_composition.state.value.components[index][1]); "
+                f"observation or sample starting-composition evidence "
+                f"(species.*.(observations|context)[id].(values|equipment|<condition>)..., "
+                f"experiments[index].sample.initial_composition.state.value.components[index][1], "
+                f"experiments[index].sample.printed_trace_composition_ppm.state.value.<element>, "
+                f"or experiments[index].sample.printed_trace_oxide_"
+                f"composition_ug_per_g.state.value.<oxide>); "
                 f"got path={path!r} (metadata-only paths refused)"
             )
     if "value" not in sample and "draft_value" not in sample:

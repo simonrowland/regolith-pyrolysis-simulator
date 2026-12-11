@@ -59,6 +59,7 @@ fidelity_samples:
   value: '5.77'
   locator:
     source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
     page: 209
     pdf_page_index: 208
     published_page: 193
@@ -68,6 +69,7 @@ fidelity_samples:
   value: '11.60'
   locator:
     source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
     page: 209
     pdf_page_index: 208
     published_page: 193
@@ -77,6 +79,7 @@ fidelity_samples:
   value: '36.24'
   locator:
     source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
     page: 209
     pdf_page_index: 208
     published_page: 193
@@ -86,6 +89,7 @@ fidelity_samples:
   value: '0.49'
   locator:
     source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
     page: 209
     pdf_page_index: 208
     published_page: 193
@@ -95,6 +99,7 @@ fidelity_samples:
   value: '45.11'
   locator:
     source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
     page: 209
     pdf_page_index: 208
     published_page: 193
@@ -152,6 +157,39 @@ species:
             table: III.3
             note: Table III.3, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: &georges_cmas1_start_composition
+              state:
+                tag: value
+                value:
+                  MgO: '11.23'
+                  Al2O3: '14.53'
+                  SiO2: '57.76'
+                  CaO: '14.48'
+              locator:
+                source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+                source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+                page: 76
+                pdf_page_index: 75
+                published_page: 60
+                table: 'III.1'
+                row: CMAS1
+                column: oxide columns
+                note: "Table III.1 initial CMAS1 oxide analysis in wt%; its K2O cell is blank and NBO/T 0.63 is retained separately."
+            sample_mass_kg: &georges_approximately_20mg_sample_mass
+              state:
+                tag: value
+                value:
+                  kind: point
+                  point: '0.000020'
+                  approximate: true
+              locator:
+                source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+                source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+                page: 65
+                pdf_page_index: 64
+                published_page: 49
+                section: II.5.3
+                note: "The method section states that the glass samples have a mass of about 20 mg; converted to kg with the approximate qualifier retained."
             temperature_C:
               state:
                 tag: value
@@ -190,6 +228,8 @@ species:
             table: III.3
             note: Table III.3, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -228,6 +268,8 @@ species:
             table: III.3
             note: Table III.3, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -266,6 +308,8 @@ species:
             table: III.3
             note: Table III.3, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -304,6 +348,8 @@ species:
             table: III.3
             note: Table III.3, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -342,6 +388,8 @@ species:
             table: III.3
             note: Table III.3, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -380,6 +428,8 @@ species:
             table: III.3
             note: Table III.3, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -418,6 +468,8 @@ species:
             table: III.3
             note: Table III.3, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -456,6 +508,8 @@ species:
             table: III.3
             note: Table III.3, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -494,6 +548,8 @@ species:
             table: III.3
             note: Table III.3, row 11; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -532,6 +588,8 @@ species:
             table: III.3
             note: Table III.3, row 12; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -570,6 +628,8 @@ species:
             table: III.3
             note: Table III.3, row 13; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -608,6 +668,8 @@ species:
             table: III.3
             note: Table III.3, row 14; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -646,6 +708,8 @@ species:
             table: III.3
             note: Table III.3, row 15; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -686,6 +750,8 @@ species:
             table: III.3
             note: Table III.3, row 16; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -726,6 +792,8 @@ species:
             table: III.3
             note: Table III.3, row 17; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -766,6 +834,8 @@ species:
             table: III.3
             note: Table III.3, row 18; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -828,6 +898,8 @@ species:
             table: III.4
             note: Table III.4, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -866,6 +938,8 @@ species:
             table: III.4
             note: Table III.4, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -904,6 +978,8 @@ species:
             table: III.4
             note: Table III.4, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -942,6 +1018,8 @@ species:
             table: III.4
             note: Table III.4, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -982,6 +1060,8 @@ species:
             table: III.4
             note: Table III.4, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1022,6 +1102,8 @@ species:
             table: III.4
             note: Table III.4, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1062,6 +1144,8 @@ species:
             table: III.4
             note: Table III.4, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1102,6 +1186,8 @@ species:
             table: III.4
             note: Table III.4, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1142,6 +1228,8 @@ species:
             table: III.4
             note: Table III.4, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1182,6 +1270,8 @@ species:
             table: III.4
             note: Table III.4, row 11; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1222,6 +1312,8 @@ species:
             table: III.4
             note: Table III.4, row 12; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1262,6 +1354,8 @@ species:
             table: III.4
             note: Table III.4, row 13; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1302,6 +1396,8 @@ species:
             table: III.4
             note: Table III.4, row 14; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1364,6 +1460,26 @@ species:
             table: III.6
             note: Table III.6, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: &georges_cmask1_start_composition
+              state:
+                tag: value
+                value:
+                  MgO: '10.08'
+                  Al2O3: '14.67'
+                  SiO2: '43.59'
+                  K2O: '17.81'
+                  CaO: '12.58'
+              locator:
+                source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+                source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+                page: 76
+                pdf_page_index: 75
+                published_page: 60
+                table: 'III.1'
+                row: CMASK1
+                column: oxide columns
+                note: "Table III.1 initial CMASK1 oxide analysis in wt%; NBO/T 0.84 is retained separately."
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1401,6 +1517,8 @@ species:
             table: III.6
             note: Table III.6, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1439,6 +1557,8 @@ species:
             table: III.6
             note: Table III.6, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1477,6 +1597,8 @@ species:
             table: III.6
             note: Table III.6, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1515,6 +1637,8 @@ species:
             table: III.6
             note: Table III.6, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1553,6 +1677,8 @@ species:
             table: III.6
             note: Table III.6, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1591,6 +1717,8 @@ species:
             table: III.6
             note: Table III.6, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1629,6 +1757,8 @@ species:
             table: III.6
             note: Table III.6, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1667,6 +1797,8 @@ species:
             table: III.6
             note: Table III.6, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1727,6 +1859,8 @@ species:
             table: III.7
             note: Table III.7, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1765,6 +1899,8 @@ species:
             table: III.7
             note: Table III.7, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1803,6 +1939,8 @@ species:
             table: III.7
             note: Table III.7, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1841,6 +1979,8 @@ species:
             table: III.7
             note: Table III.7, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1881,6 +2021,8 @@ species:
             table: III.7
             note: Table III.7, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1921,6 +2063,8 @@ species:
             table: III.7
             note: Table III.7, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -1961,6 +2105,8 @@ species:
             table: III.7
             note: Table III.7, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2001,6 +2147,8 @@ species:
             table: III.7
             note: Table III.7, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2041,6 +2189,8 @@ species:
             table: III.7
             note: Table III.7, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2081,6 +2231,8 @@ species:
             table: III.7
             note: Table III.7, row 11; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2121,6 +2273,8 @@ species:
             table: III.7
             note: Table III.7, row 12; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2161,6 +2315,8 @@ species:
             table: III.7
             note: Table III.7, row 13; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2201,6 +2357,8 @@ species:
             table: III.7
             note: Table III.7, row 14; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2241,6 +2399,8 @@ species:
             table: III.7
             note: Table III.7, row 15; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2281,6 +2441,8 @@ species:
             table: III.7
             note: Table III.7, row 16; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2321,6 +2483,8 @@ species:
             table: III.7
             note: Table III.7, row 17; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2361,6 +2525,8 @@ species:
             table: III.7
             note: Table III.7, row 18; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2401,6 +2567,8 @@ species:
             table: III.7
             note: Table III.7, row 19; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2441,6 +2609,8 @@ species:
             table: III.7
             note: Table III.7, row 20; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2481,6 +2651,8 @@ species:
             table: III.7
             note: Table III.7, row 21; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2521,6 +2693,8 @@ species:
             table: III.7
             note: Table III.7, row 22; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2579,6 +2753,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 9; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2623,6 +2799,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 11; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2661,6 +2839,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 13; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2699,6 +2879,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 15; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2737,6 +2919,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 17; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2775,6 +2959,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 19; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2813,6 +2999,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 29; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2851,6 +3039,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 31; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2889,6 +3079,25 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 33; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: &georges_cs_start_composition
+              state:
+                tag: value
+                value:
+                  SiO2: '36.30'
+                  Al2O3: '11.80'
+                  MgO: '5.90'
+                  CaO: '46.00'
+              locator:
+                source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+                source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+                page: 65
+                pdf_page_index: 64
+                published_page: 49
+                table: 'II.6'
+                row: "SiO2, Al2O3, MgO, CaO"
+                column: "synthétique"
+                note: "Table II.6 measured synthetic-glass oxide values in wt%; the theoretical recipe is retained separately as context."
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2927,6 +3136,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 41; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -2965,6 +3176,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 43; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3003,6 +3216,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 45; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3041,6 +3256,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 47; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3079,6 +3296,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 49; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3117,6 +3336,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 51; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3155,6 +3376,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 53; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3193,6 +3416,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 61; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3231,6 +3456,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 65; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3269,6 +3496,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 67; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3307,6 +3536,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 69; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3345,6 +3576,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 71; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3383,6 +3616,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 73; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3421,6 +3656,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 75; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3459,6 +3696,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 77; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3497,6 +3736,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 79; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3535,6 +3776,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 87; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3573,6 +3816,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 89; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3611,6 +3856,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 97; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3649,6 +3896,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 125; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3687,6 +3936,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 127; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3725,6 +3976,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 129; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3763,6 +4016,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 131; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3801,6 +4056,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 149; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3839,6 +4096,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 189; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3877,6 +4136,8 @@ species:
             table: Annexe II
             note: MinerU table p203-t48 row 191; mean and following SD row visually checked on 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3937,6 +4198,8 @@ species:
             table: III.3
             note: Table III.3, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -3975,6 +4238,8 @@ species:
             table: III.3
             note: Table III.3, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4013,6 +4278,8 @@ species:
             table: III.3
             note: Table III.3, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4051,6 +4318,8 @@ species:
             table: III.3
             note: Table III.3, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4089,6 +4358,8 @@ species:
             table: III.3
             note: Table III.3, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4127,6 +4398,8 @@ species:
             table: III.3
             note: Table III.3, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4165,6 +4438,8 @@ species:
             table: III.3
             note: Table III.3, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4203,6 +4478,8 @@ species:
             table: III.3
             note: Table III.3, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4241,6 +4518,8 @@ species:
             table: III.3
             note: Table III.3, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4279,6 +4558,8 @@ species:
             table: III.3
             note: Table III.3, row 11; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4317,6 +4598,8 @@ species:
             table: III.3
             note: Table III.3, row 12; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4355,6 +4638,8 @@ species:
             table: III.3
             note: Table III.3, row 13; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4393,6 +4678,8 @@ species:
             table: III.3
             note: Table III.3, row 14; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4431,6 +4718,8 @@ species:
             table: III.3
             note: Table III.3, row 15; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4471,6 +4760,8 @@ species:
             table: III.3
             note: Table III.3, row 16; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4511,6 +4802,8 @@ species:
             table: III.3
             note: Table III.3, row 17; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4551,6 +4844,8 @@ species:
             table: III.3
             note: Table III.3, row 18; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4607,6 +4902,8 @@ species:
             table: III.4
             note: Table III.4, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4645,6 +4942,8 @@ species:
             table: III.4
             note: Table III.4, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4683,6 +4982,8 @@ species:
             table: III.4
             note: Table III.4, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4721,6 +5022,8 @@ species:
             table: III.4
             note: Table III.4, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4761,6 +5064,8 @@ species:
             table: III.4
             note: Table III.4, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4801,6 +5106,8 @@ species:
             table: III.4
             note: Table III.4, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4841,6 +5148,8 @@ species:
             table: III.4
             note: Table III.4, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4881,6 +5190,8 @@ species:
             table: III.4
             note: Table III.4, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4921,6 +5232,8 @@ species:
             table: III.4
             note: Table III.4, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -4961,6 +5274,8 @@ species:
             table: III.4
             note: Table III.4, row 11; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5001,6 +5316,8 @@ species:
             table: III.4
             note: Table III.4, row 12; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5041,6 +5358,8 @@ species:
             table: III.4
             note: Table III.4, row 13; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5081,6 +5400,8 @@ species:
             table: III.4
             note: Table III.4, row 14; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5137,6 +5458,8 @@ species:
             table: III.6
             note: Table III.6, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5175,6 +5498,8 @@ species:
             table: III.6
             note: Table III.6, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5213,6 +5538,8 @@ species:
             table: III.6
             note: Table III.6, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5251,6 +5578,8 @@ species:
             table: III.6
             note: Table III.6, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5289,6 +5618,8 @@ species:
             table: III.6
             note: Table III.6, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5327,6 +5658,8 @@ species:
             table: III.6
             note: Table III.6, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5365,6 +5698,8 @@ species:
             table: III.6
             note: Table III.6, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5403,6 +5738,8 @@ species:
             table: III.6
             note: Table III.6, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5441,6 +5778,8 @@ species:
             table: III.6
             note: Table III.6, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5495,6 +5834,8 @@ species:
             table: III.7
             note: Table III.7, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5533,6 +5874,8 @@ species:
             table: III.7
             note: Table III.7, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5571,6 +5914,8 @@ species:
             table: III.7
             note: Table III.7, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5609,6 +5954,8 @@ species:
             table: III.7
             note: Table III.7, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5649,6 +5996,8 @@ species:
             table: III.7
             note: Table III.7, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5689,6 +6038,8 @@ species:
             table: III.7
             note: Table III.7, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5729,6 +6080,8 @@ species:
             table: III.7
             note: Table III.7, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5769,6 +6122,8 @@ species:
             table: III.7
             note: Table III.7, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5809,6 +6164,8 @@ species:
             table: III.7
             note: Table III.7, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5849,6 +6206,8 @@ species:
             table: III.7
             note: Table III.7, row 11; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5889,6 +6248,8 @@ species:
             table: III.7
             note: Table III.7, row 12; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5929,6 +6290,8 @@ species:
             table: III.7
             note: Table III.7, row 13; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -5969,6 +6332,8 @@ species:
             table: III.7
             note: Table III.7, row 14; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6009,6 +6374,8 @@ species:
             table: III.7
             note: Table III.7, row 15; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6049,6 +6416,8 @@ species:
             table: III.7
             note: Table III.7, row 16; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6089,6 +6458,8 @@ species:
             table: III.7
             note: Table III.7, row 17; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6129,6 +6500,8 @@ species:
             table: III.7
             note: Table III.7, row 18; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6169,6 +6542,8 @@ species:
             table: III.7
             note: Table III.7, row 19; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6209,6 +6584,8 @@ species:
             table: III.7
             note: Table III.7, row 20; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6249,6 +6626,8 @@ species:
             table: III.7
             note: Table III.7, row 21; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6289,6 +6668,8 @@ species:
             table: III.7
             note: Table III.7, row 22; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6341,6 +6722,8 @@ species:
           duration_min: '86.72'
           locator: *id065
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6373,6 +6756,8 @@ species:
           duration_min: '2.78'
           locator: *id066
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6405,6 +6790,8 @@ species:
           duration_min: '29.83'
           locator: *id067
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6437,6 +6824,8 @@ species:
           duration_min: '56.87'
           locator: *id068
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6469,6 +6858,8 @@ species:
           duration_min: '84.92'
           locator: *id069
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6501,6 +6892,8 @@ species:
           duration_min: '151.00'
           locator: *id070
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6533,6 +6926,8 @@ species:
           duration_min: '122.2'
           locator: *id075
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6565,6 +6960,8 @@ species:
           duration_min: '162.25'
           locator: *id076
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6597,6 +6994,8 @@ species:
           duration_min: '162.25'
           locator: *id077
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6629,6 +7028,8 @@ species:
           duration_min: '109.63'
           locator: *id081
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6661,6 +7062,8 @@ species:
           duration_min: '139.67'
           locator: *id082
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6693,6 +7096,8 @@ species:
           duration_min: '80.48'
           locator: *id083
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6725,6 +7130,8 @@ species:
           duration_min: '104.51'
           locator: *id084
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6757,6 +7164,8 @@ species:
           duration_min: '150.58'
           locator: *id085
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6789,6 +7198,8 @@ species:
           duration_min: '104.51'
           locator: *id086
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6821,6 +7232,8 @@ species:
           duration_min: '150.58'
           locator: *id087
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6853,6 +7266,8 @@ species:
           duration_min: '177.65'
           locator: *id091
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6885,6 +7300,8 @@ species:
           duration_min: '59.183'
           locator: *id092
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6917,6 +7334,8 @@ species:
           duration_min: '93.233'
           locator: *id093
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6949,6 +7368,8 @@ species:
           duration_min: '132.3'
           locator: *id094
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -6981,6 +7402,8 @@ species:
           duration_min: '93.233'
           locator: *id095
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7013,6 +7436,8 @@ species:
           duration_min: '132.3'
           locator: *id096
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7045,6 +7470,8 @@ species:
           duration_min: '241.56'
           locator: *id097
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7077,6 +7504,8 @@ species:
           duration_min: '241.56'
           locator: *id098
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7109,6 +7538,8 @@ species:
           duration_min: '241.56'
           locator: *id099
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7141,6 +7572,8 @@ species:
           duration_min: '26.08'
           locator: *id103
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7173,6 +7606,8 @@ species:
           duration_min: '226.38'
           locator: *id104
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7205,6 +7640,8 @@ species:
           duration_min: '210.46'
           locator: *id108
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7237,6 +7674,8 @@ species:
           duration_min: '116.88'
           locator: *id122
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7269,6 +7708,8 @@ species:
           duration_min: '177.95'
           locator: *id123
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7301,6 +7742,8 @@ species:
           duration_min: '116.88'
           locator: *id124
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7333,6 +7776,8 @@ species:
           duration_min: '177.95'
           locator: *id125
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7365,6 +7810,8 @@ species:
           duration_min: '105.00'
           locator: *id134
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7397,6 +7844,8 @@ species:
           duration_min: '127.7'
           locator: *id154
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7429,6 +7878,8 @@ species:
           duration_min: '150.73'
           locator: *id155
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7489,6 +7940,8 @@ species:
             table: III.3
             note: Table III.3, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7527,6 +7980,8 @@ species:
             table: III.3
             note: Table III.3, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7565,6 +8020,8 @@ species:
             table: III.3
             note: Table III.3, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7603,6 +8060,8 @@ species:
             table: III.3
             note: Table III.3, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7641,6 +8100,8 @@ species:
             table: III.3
             note: Table III.3, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7679,6 +8140,8 @@ species:
             table: III.3
             note: Table III.3, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7717,6 +8180,8 @@ species:
             table: III.3
             note: Table III.3, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7755,6 +8220,8 @@ species:
             table: III.3
             note: Table III.3, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7793,6 +8260,8 @@ species:
             table: III.3
             note: Table III.3, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7831,6 +8300,8 @@ species:
             table: III.3
             note: Table III.3, row 11; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7869,6 +8340,8 @@ species:
             table: III.3
             note: Table III.3, row 12; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7907,6 +8380,8 @@ species:
             table: III.3
             note: Table III.3, row 13; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7945,6 +8420,8 @@ species:
             table: III.3
             note: Table III.3, row 14; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -7983,6 +8460,8 @@ species:
             table: III.3
             note: Table III.3, row 15; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8023,6 +8502,8 @@ species:
             table: III.3
             note: Table III.3, row 16; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8063,6 +8544,8 @@ species:
             table: III.3
             note: Table III.3, row 17; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8103,6 +8586,8 @@ species:
             table: III.3
             note: Table III.3, row 18; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8159,6 +8644,8 @@ species:
             table: III.4
             note: Table III.4, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8197,6 +8684,8 @@ species:
             table: III.4
             note: Table III.4, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8235,6 +8724,8 @@ species:
             table: III.4
             note: Table III.4, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8273,6 +8764,8 @@ species:
             table: III.4
             note: Table III.4, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8313,6 +8806,8 @@ species:
             table: III.4
             note: Table III.4, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8353,6 +8848,8 @@ species:
             table: III.4
             note: Table III.4, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8393,6 +8890,8 @@ species:
             table: III.4
             note: Table III.4, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8433,6 +8932,8 @@ species:
             table: III.4
             note: Table III.4, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8473,6 +8974,8 @@ species:
             table: III.4
             note: Table III.4, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8513,6 +9016,8 @@ species:
             table: III.4
             note: Table III.4, row 11; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8553,6 +9058,8 @@ species:
             table: III.4
             note: Table III.4, row 12; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8593,6 +9100,8 @@ species:
             table: III.4
             note: Table III.4, row 13; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8633,6 +9142,8 @@ species:
             table: III.4
             note: Table III.4, row 14; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8689,6 +9200,8 @@ species:
             table: III.6
             note: Table III.6, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8727,6 +9240,8 @@ species:
             table: III.6
             note: Table III.6, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8765,6 +9280,8 @@ species:
             table: III.6
             note: Table III.6, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8803,6 +9320,8 @@ species:
             table: III.6
             note: Table III.6, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8841,6 +9360,8 @@ species:
             table: III.6
             note: Table III.6, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8879,6 +9400,8 @@ species:
             table: III.6
             note: Table III.6, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8917,6 +9440,8 @@ species:
             table: III.6
             note: Table III.6, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8955,6 +9480,8 @@ species:
             table: III.6
             note: Table III.6, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -8993,6 +9520,8 @@ species:
             table: III.6
             note: Table III.6, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9047,6 +9576,8 @@ species:
             table: III.7
             note: Table III.7, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9085,6 +9616,8 @@ species:
             table: III.7
             note: Table III.7, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9123,6 +9656,8 @@ species:
             table: III.7
             note: Table III.7, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9161,6 +9696,8 @@ species:
             table: III.7
             note: Table III.7, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9201,6 +9738,8 @@ species:
             table: III.7
             note: Table III.7, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9241,6 +9780,8 @@ species:
             table: III.7
             note: Table III.7, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9281,6 +9822,8 @@ species:
             table: III.7
             note: Table III.7, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9321,6 +9864,8 @@ species:
             table: III.7
             note: Table III.7, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9361,6 +9906,8 @@ species:
             table: III.7
             note: Table III.7, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9401,6 +9948,8 @@ species:
             table: III.7
             note: Table III.7, row 11; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9441,6 +9990,8 @@ species:
             table: III.7
             note: Table III.7, row 12; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9481,6 +10032,8 @@ species:
             table: III.7
             note: Table III.7, row 13; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9521,6 +10074,8 @@ species:
             table: III.7
             note: Table III.7, row 14; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9561,6 +10116,8 @@ species:
             table: III.7
             note: Table III.7, row 15; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9601,6 +10158,8 @@ species:
             table: III.7
             note: Table III.7, row 16; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9641,6 +10200,8 @@ species:
             table: III.7
             note: Table III.7, row 17; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9681,6 +10242,8 @@ species:
             table: III.7
             note: Table III.7, row 18; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9721,6 +10284,8 @@ species:
             table: III.7
             note: Table III.7, row 19; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9761,6 +10326,8 @@ species:
             table: III.7
             note: Table III.7, row 20; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9801,6 +10368,8 @@ species:
             table: III.7
             note: Table III.7, row 21; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9841,6 +10410,8 @@ species:
             table: III.7
             note: Table III.7, row 22; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9893,6 +10464,8 @@ species:
           duration_min: '86.72'
           locator: *id065
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9925,6 +10498,8 @@ species:
           duration_min: '2.78'
           locator: *id066
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9957,6 +10532,8 @@ species:
           duration_min: '29.83'
           locator: *id067
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -9989,6 +10566,8 @@ species:
           duration_min: '56.87'
           locator: *id068
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10021,6 +10600,8 @@ species:
           duration_min: '84.92'
           locator: *id069
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10053,6 +10634,8 @@ species:
           duration_min: '151.00'
           locator: *id070
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10085,6 +10668,8 @@ species:
           duration_min: '122.2'
           locator: *id075
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10117,6 +10702,8 @@ species:
           duration_min: '162.25'
           locator: *id076
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10149,6 +10736,8 @@ species:
           duration_min: '162.25'
           locator: *id077
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10181,6 +10770,8 @@ species:
           duration_min: '109.63'
           locator: *id081
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10213,6 +10804,8 @@ species:
           duration_min: '139.67'
           locator: *id082
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10245,6 +10838,8 @@ species:
           duration_min: '80.48'
           locator: *id083
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10277,6 +10872,8 @@ species:
           duration_min: '104.51'
           locator: *id084
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10309,6 +10906,8 @@ species:
           duration_min: '150.58'
           locator: *id085
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10341,6 +10940,8 @@ species:
           duration_min: '104.51'
           locator: *id086
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10373,6 +10974,8 @@ species:
           duration_min: '150.58'
           locator: *id087
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10405,6 +11008,8 @@ species:
           duration_min: '177.65'
           locator: *id091
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10437,6 +11042,8 @@ species:
           duration_min: '59.183'
           locator: *id092
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10469,6 +11076,8 @@ species:
           duration_min: '93.233'
           locator: *id093
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10501,6 +11110,8 @@ species:
           duration_min: '132.3'
           locator: *id094
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10533,6 +11144,8 @@ species:
           duration_min: '93.233'
           locator: *id095
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10565,6 +11178,8 @@ species:
           duration_min: '132.3'
           locator: *id096
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10597,6 +11212,8 @@ species:
           duration_min: '241.56'
           locator: *id097
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10629,6 +11246,8 @@ species:
           duration_min: '241.56'
           locator: *id098
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10661,6 +11280,8 @@ species:
           duration_min: '241.56'
           locator: *id099
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10693,6 +11314,8 @@ species:
           duration_min: '26.08'
           locator: *id103
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10725,6 +11348,8 @@ species:
           duration_min: '226.38'
           locator: *id104
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10757,6 +11382,8 @@ species:
           duration_min: '210.46'
           locator: *id108
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10789,6 +11416,8 @@ species:
           duration_min: '116.88'
           locator: *id122
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10821,6 +11450,8 @@ species:
           duration_min: '177.95'
           locator: *id123
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10853,6 +11484,8 @@ species:
           duration_min: '116.88'
           locator: *id124
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10885,6 +11518,8 @@ species:
           duration_min: '177.95'
           locator: *id125
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10917,6 +11552,8 @@ species:
           duration_min: '105.00'
           locator: *id134
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10949,6 +11586,8 @@ species:
           duration_min: '127.7'
           locator: *id154
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -10981,6 +11620,8 @@ species:
           duration_min: '150.73'
           locator: *id155
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47040,6 +47681,388 @@ species:
           - name: PO2=10^-16.2 atm; triangles
             marker_count: 5
         numeric_points: []
+    - observation_id: georges_2000_table_iii_1_cmas1_mgo
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 76
+        pdf_page_index: 75
+        published_page: 60
+        table: 'III.1'
+        row: CMAS1
+        column: MgO
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CMAS1
+        component_as_printed: MgO
+        value_as_printed: '11.23'
+        basis_as_printed: wt%
+        standard_deviation_as_printed: '0.11'
+    - observation_id: georges_2000_table_iii_1_cmas1_al2o3
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 76
+        pdf_page_index: 75
+        published_page: 60
+        table: 'III.1'
+        row: CMAS1
+        column: Al2O3
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CMAS1
+        component_as_printed: Al2O3
+        value_as_printed: '14.53'
+        basis_as_printed: wt%
+        standard_deviation_as_printed: '0.34'
+    - observation_id: georges_2000_table_iii_1_cmas1_sio2
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 76
+        pdf_page_index: 75
+        published_page: 60
+        table: 'III.1'
+        row: CMAS1
+        column: SiO2
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CMAS1
+        component_as_printed: SiO2
+        value_as_printed: '57.76'
+        basis_as_printed: wt%
+        standard_deviation_as_printed: '0.65'
+    - observation_id: georges_2000_table_iii_1_cmas1_cao
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 76
+        pdf_page_index: 75
+        published_page: 60
+        table: 'III.1'
+        row: CMAS1
+        column: CaO
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CMAS1
+        component_as_printed: CaO
+        value_as_printed: '14.48'
+        basis_as_printed: wt%
+        standard_deviation_as_printed: '0.2'
+    - observation_id: georges_2000_table_iii_1_cmask1_mgo
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 76
+        pdf_page_index: 75
+        published_page: 60
+        table: 'III.1'
+        row: CMASK1
+        column: MgO
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CMASK1
+        component_as_printed: MgO
+        value_as_printed: '10.08'
+        basis_as_printed: wt%
+        standard_deviation_as_printed: '0.19'
+    - observation_id: georges_2000_table_iii_1_cmask1_al2o3
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 76
+        pdf_page_index: 75
+        published_page: 60
+        table: 'III.1'
+        row: CMASK1
+        column: Al2O3
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CMASK1
+        component_as_printed: Al2O3
+        value_as_printed: '14.67'
+        basis_as_printed: wt%
+        standard_deviation_as_printed: '0.38'
+    - observation_id: georges_2000_table_iii_1_cmask1_sio2
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 76
+        pdf_page_index: 75
+        published_page: 60
+        table: 'III.1'
+        row: CMASK1
+        column: SiO2
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CMASK1
+        component_as_printed: SiO2
+        value_as_printed: '43.59'
+        basis_as_printed: wt%
+        standard_deviation_as_printed: '0.58'
+    - observation_id: georges_2000_table_iii_1_cmask1_k2o
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 76
+        pdf_page_index: 75
+        published_page: 60
+        table: 'III.1'
+        row: CMASK1
+        column: K2O
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CMASK1
+        component_as_printed: K2O
+        value_as_printed: '17.81'
+        basis_as_printed: wt%
+        standard_deviation_as_printed: '0.16'
+    - observation_id: georges_2000_table_iii_1_cmask1_cao
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 76
+        pdf_page_index: 75
+        published_page: 60
+        table: 'III.1'
+        row: CMASK1
+        column: CaO
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CMASK1
+        component_as_printed: CaO
+        value_as_printed: '12.58'
+        basis_as_printed: wt%
+        standard_deviation_as_printed: '0.26'
+    - observation_id: georges_2000_table_iii_1_cmas1_nbot
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 76
+        pdf_page_index: 75
+        published_page: 60
+        table: 'III.1'
+        row: CMAS1
+        column: NBO/T
+        note: "Printed non-oxide ratio retained as context; not a component of the starting oxide map."
+      units: ratio
+      values:
+        quantity_as_printed: initial non-bridging oxygen to tetrahedral ratio
+        composition_id_as_printed: CMAS1
+        component_as_printed: NBO/T
+        value_as_printed: '0.63'
+        basis_as_printed: ratio
+    - observation_id: georges_2000_table_iii_1_cmask1_nbot
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 76
+        pdf_page_index: 75
+        published_page: 60
+        table: 'III.1'
+        row: CMASK1
+        column: NBO/T
+        note: "Printed non-oxide ratio retained as context; not a component of the starting oxide map."
+      units: ratio
+      values:
+        quantity_as_printed: initial non-bridging oxygen to tetrahedral ratio
+        composition_id_as_printed: CMASK1
+        component_as_printed: NBO/T
+        value_as_printed: '0.84'
+        basis_as_printed: ratio
+    - observation_id: georges_2000_table_ii_6_cs_theoretical_sio2
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 65
+        pdf_page_index: 64
+        published_page: 49
+        table: 'II.6'
+        row: SiO2
+        column: théorique
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CS
+        analysis_as_printed: théorique
+        component_as_printed: SiO2
+        value_as_printed: '36.53'
+        basis_as_printed: wt%
+    - observation_id: georges_2000_table_ii_6_cs_synthetic_sio2
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 65
+        pdf_page_index: 64
+        published_page: 49
+        table: 'II.6'
+        row: SiO2
+        column: synthétique
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CS
+        analysis_as_printed: synthétique
+        component_as_printed: SiO2
+        value_as_printed: '36.30'
+        basis_as_printed: wt%
+        standard_deviation_as_printed: '0.35'
+    - observation_id: georges_2000_table_ii_6_cs_theoretical_al2o3
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 65
+        pdf_page_index: 64
+        published_page: 49
+        table: 'II.6'
+        row: Al2O3
+        column: théorique
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CS
+        analysis_as_printed: théorique
+        component_as_printed: Al2O3
+        value_as_printed: '12.00'
+        basis_as_printed: wt%
+    - observation_id: georges_2000_table_ii_6_cs_synthetic_al2o3
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 65
+        pdf_page_index: 64
+        published_page: 49
+        table: 'II.6'
+        row: Al2O3
+        column: synthétique
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CS
+        analysis_as_printed: synthétique
+        component_as_printed: Al2O3
+        value_as_printed: '11.80'
+        basis_as_printed: wt%
+        standard_deviation_as_printed: '0.18'
+    - observation_id: georges_2000_table_ii_6_cs_theoretical_mgo
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 65
+        pdf_page_index: 64
+        published_page: 49
+        table: 'II.6'
+        row: MgO
+        column: théorique
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CS
+        analysis_as_printed: théorique
+        component_as_printed: MgO
+        value_as_printed: '5.97'
+        basis_as_printed: wt%
+    - observation_id: georges_2000_table_ii_6_cs_synthetic_mgo
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 65
+        pdf_page_index: 64
+        published_page: 49
+        table: 'II.6'
+        row: MgO
+        column: synthétique
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CS
+        analysis_as_printed: synthétique
+        component_as_printed: MgO
+        value_as_printed: '5.90'
+        basis_as_printed: wt%
+        standard_deviation_as_printed: '0.13'
+    - observation_id: georges_2000_table_ii_6_cs_theoretical_cao
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 65
+        pdf_page_index: 64
+        published_page: 49
+        table: 'II.6'
+        row: CaO
+        column: théorique
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CS
+        analysis_as_printed: théorique
+        component_as_printed: CaO
+        value_as_printed: '45.50'
+        basis_as_printed: wt%
+    - observation_id: georges_2000_table_ii_6_cs_synthetic_cao
+      type: starting_composition_analysis
+      locator:
+        source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+        source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+        page: 65
+        pdf_page_index: 64
+        published_page: 49
+        table: 'II.6'
+        row: CaO
+        column: synthétique
+        note: "Printed source cell; decimal comma normalized to period in the numeric field."
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        composition_id_as_printed: CS
+        analysis_as_printed: synthétique
+        component_as_printed: CaO
+        value_as_printed: '46.00'
+        basis_as_printed: wt%
+        standard_deviation_as_printed: '0.37'
   CaO:
     observations:
     - observation_id: georges_2000_table_iii_3_cao_residue_composition
@@ -47075,6 +48098,8 @@ species:
             table: III.3
             note: Table III.3, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47113,6 +48138,8 @@ species:
             table: III.3
             note: Table III.3, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47151,6 +48178,8 @@ species:
             table: III.3
             note: Table III.3, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47189,6 +48218,8 @@ species:
             table: III.3
             note: Table III.3, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47227,6 +48258,8 @@ species:
             table: III.3
             note: Table III.3, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47265,6 +48298,8 @@ species:
             table: III.3
             note: Table III.3, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47303,6 +48338,8 @@ species:
             table: III.3
             note: Table III.3, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47341,6 +48378,8 @@ species:
             table: III.3
             note: Table III.3, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47379,6 +48418,8 @@ species:
             table: III.3
             note: Table III.3, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47417,6 +48458,8 @@ species:
             table: III.3
             note: Table III.3, row 11; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47455,6 +48498,8 @@ species:
             table: III.3
             note: Table III.3, row 12; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47493,6 +48538,8 @@ species:
             table: III.3
             note: Table III.3, row 13; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47531,6 +48578,8 @@ species:
             table: III.3
             note: Table III.3, row 14; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47569,6 +48618,8 @@ species:
             table: III.3
             note: Table III.3, row 15; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47609,6 +48660,8 @@ species:
             table: III.3
             note: Table III.3, row 16; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47649,6 +48702,8 @@ species:
             table: III.3
             note: Table III.3, row 17; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47689,6 +48744,8 @@ species:
             table: III.3
             note: Table III.3, row 18; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47745,6 +48802,8 @@ species:
             table: III.4
             note: Table III.4, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47783,6 +48842,8 @@ species:
             table: III.4
             note: Table III.4, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47821,6 +48882,8 @@ species:
             table: III.4
             note: Table III.4, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47859,6 +48922,8 @@ species:
             table: III.4
             note: Table III.4, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47899,6 +48964,8 @@ species:
             table: III.4
             note: Table III.4, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47939,6 +49006,8 @@ species:
             table: III.4
             note: Table III.4, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -47979,6 +49048,8 @@ species:
             table: III.4
             note: Table III.4, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48019,6 +49090,8 @@ species:
             table: III.4
             note: Table III.4, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48059,6 +49132,8 @@ species:
             table: III.4
             note: Table III.4, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48099,6 +49174,8 @@ species:
             table: III.4
             note: Table III.4, row 11; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48139,6 +49216,8 @@ species:
             table: III.4
             note: Table III.4, row 12; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48179,6 +49258,8 @@ species:
             table: III.4
             note: Table III.4, row 13; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48219,6 +49300,8 @@ species:
             table: III.4
             note: Table III.4, row 14; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48275,6 +49358,8 @@ species:
             table: III.6
             note: Table III.6, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48313,6 +49398,8 @@ species:
             table: III.6
             note: Table III.6, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48351,6 +49438,8 @@ species:
             table: III.6
             note: Table III.6, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48389,6 +49478,8 @@ species:
             table: III.6
             note: Table III.6, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48427,6 +49518,8 @@ species:
             table: III.6
             note: Table III.6, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48465,6 +49558,8 @@ species:
             table: III.6
             note: Table III.6, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48503,6 +49598,8 @@ species:
             table: III.6
             note: Table III.6, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48541,6 +49638,8 @@ species:
             table: III.6
             note: Table III.6, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48579,6 +49678,8 @@ species:
             table: III.6
             note: Table III.6, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48633,6 +49734,8 @@ species:
             table: III.7
             note: Table III.7, row 2; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48671,6 +49774,8 @@ species:
             table: III.7
             note: Table III.7, row 3; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48709,6 +49814,8 @@ species:
             table: III.7
             note: Table III.7, row 4; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48747,6 +49854,8 @@ species:
             table: III.7
             note: Table III.7, row 5; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48787,6 +49896,8 @@ species:
             table: III.7
             note: Table III.7, row 6; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48827,6 +49938,8 @@ species:
             table: III.7
             note: Table III.7, row 7; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48867,6 +49980,8 @@ species:
             table: III.7
             note: Table III.7, row 8; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48907,6 +50022,8 @@ species:
             table: III.7
             note: Table III.7, row 9; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48947,6 +50064,8 @@ species:
             table: III.7
             note: Table III.7, row 10; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -48987,6 +50106,8 @@ species:
             table: III.7
             note: Table III.7, row 11; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49027,6 +50148,8 @@ species:
             table: III.7
             note: Table III.7, row 12; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49067,6 +50190,8 @@ species:
             table: III.7
             note: Table III.7, row 13; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49107,6 +50232,8 @@ species:
             table: III.7
             note: Table III.7, row 14; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49147,6 +50274,8 @@ species:
             table: III.7
             note: Table III.7, row 15; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49187,6 +50316,8 @@ species:
             table: III.7
             note: Table III.7, row 16; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49227,6 +50358,8 @@ species:
             table: III.7
             note: Table III.7, row 17; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49267,6 +50400,8 @@ species:
             table: III.7
             note: Table III.7, row 18; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49307,6 +50442,8 @@ species:
             table: III.7
             note: Table III.7, row 19; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49347,6 +50484,8 @@ species:
             table: III.7
             note: Table III.7, row 20; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49387,6 +50526,8 @@ species:
             table: III.7
             note: Table III.7, row 21; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49427,6 +50568,8 @@ species:
             table: III.7
             note: Table III.7, row 22; cell transcribed from the 600 dpi page render.
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49479,6 +50622,8 @@ species:
           duration_min: '86.72'
           locator: *id065
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49511,6 +50656,8 @@ species:
           duration_min: '2.78'
           locator: *id066
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49543,6 +50690,8 @@ species:
           duration_min: '29.83'
           locator: *id067
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49575,6 +50724,8 @@ species:
           duration_min: '56.87'
           locator: *id068
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49607,6 +50758,8 @@ species:
           duration_min: '84.92'
           locator: *id069
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49639,6 +50792,8 @@ species:
           duration_min: '151.00'
           locator: *id070
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49671,6 +50826,8 @@ species:
           duration_min: '122.2'
           locator: *id075
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49703,6 +50860,8 @@ species:
           duration_min: '162.25'
           locator: *id076
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49735,6 +50894,8 @@ species:
           duration_min: '162.25'
           locator: *id077
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49767,6 +50928,8 @@ species:
           duration_min: '109.63'
           locator: *id081
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49799,6 +50962,8 @@ species:
           duration_min: '139.67'
           locator: *id082
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49831,6 +50996,8 @@ species:
           duration_min: '80.48'
           locator: *id083
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49863,6 +51030,8 @@ species:
           duration_min: '104.51'
           locator: *id084
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49895,6 +51064,8 @@ species:
           duration_min: '150.58'
           locator: *id085
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49927,6 +51098,8 @@ species:
           duration_min: '104.51'
           locator: *id086
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49959,6 +51132,8 @@ species:
           duration_min: '150.58'
           locator: *id087
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -49991,6 +51166,8 @@ species:
           duration_min: '177.65'
           locator: *id091
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50023,6 +51200,8 @@ species:
           duration_min: '59.183'
           locator: *id092
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50055,6 +51234,8 @@ species:
           duration_min: '93.233'
           locator: *id093
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50087,6 +51268,8 @@ species:
           duration_min: '132.3'
           locator: *id094
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50119,6 +51302,8 @@ species:
           duration_min: '93.233'
           locator: *id095
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50151,6 +51336,8 @@ species:
           duration_min: '132.3'
           locator: *id096
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50183,6 +51370,8 @@ species:
           duration_min: '241.56'
           locator: *id097
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50215,6 +51404,8 @@ species:
           duration_min: '241.56'
           locator: *id098
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50247,6 +51438,8 @@ species:
           duration_min: '241.56'
           locator: *id099
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50279,6 +51472,8 @@ species:
           duration_min: '26.08'
           locator: *id103
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50311,6 +51506,8 @@ species:
           duration_min: '226.38'
           locator: *id104
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50343,6 +51540,8 @@ species:
           duration_min: '210.46'
           locator: *id108
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50375,6 +51574,8 @@ species:
           duration_min: '116.88'
           locator: *id122
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50407,6 +51608,8 @@ species:
           duration_min: '177.95'
           locator: *id123
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50439,6 +51642,8 @@ species:
           duration_min: '116.88'
           locator: *id124
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50471,6 +51676,8 @@ species:
           duration_min: '177.95'
           locator: *id125
           point_conditions:
+            starting_composition: *georges_cmask1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50503,6 +51710,8 @@ species:
           duration_min: '105.00'
           locator: *id134
           point_conditions:
+            starting_composition: *georges_cmas1_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50535,6 +51744,8 @@ species:
           duration_min: '127.7'
           locator: *id154
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value
@@ -50567,6 +51778,8 @@ species:
           duration_min: '150.73'
           locator: *id155
           point_conditions:
+            starting_composition: *georges_cs_start_composition
+            sample_mass_kg: *georges_approximately_20mg_sample_mass
             temperature_C:
               state:
                 tag: value

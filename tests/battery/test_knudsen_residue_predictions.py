@@ -319,8 +319,9 @@ def test_printed_row_duration_fallback_is_mutation_sensitive(extent_point, monke
     def experiment_only_duration(source_experiment, _observation):
         schedule = source_experiment.thermal_schedule
         located = None if schedule is None else schedule.total_duration_s
-        return residue._located_point(located), (
-            "experiment.thermal_schedule.total_duration_s"
+        return residue._DurationResolution(
+            residue._located_point(located),
+            "experiment.thermal_schedule.total_duration_s",
         )
 
     # Mutation 1: restore experiment-only lookup. The row-only fixture refuses,
@@ -344,9 +345,8 @@ def test_printed_row_duration_fallback_is_mutation_sensitive(extent_point, monke
         mutation.setattr(
             residue,
             "_duration_seconds_with_source",
-            lambda _experiment, _observation: (
-                None,
-                "experiment.thermal_schedule.total_duration_s",
+            lambda _experiment, _observation: residue._DurationResolution(
+                None, "experiment.thermal_schedule.total_duration_s"
             ),
         )
         with pytest.raises(ResidueInventoryRefusal) as forced_none:
@@ -410,9 +410,8 @@ def test_knudsen_score_gate_uses_row_duration_fallback(extent_point, monkeypatch
     monkeypatch.setattr(
         residue,
         "_duration_seconds_with_source",
-        lambda _experiment, _observation: (
-            None,
-            "experiment.thermal_schedule.total_duration_s",
+        lambda _experiment, _observation: residue._DurationResolution(
+            None, "experiment.thermal_schedule.total_duration_s"
         ),
     )
     mutated = _knudsen_residue_prediction(

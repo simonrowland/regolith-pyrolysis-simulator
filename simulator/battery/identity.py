@@ -135,6 +135,21 @@ from simulator.physical_constants import (
 )
 from simulator.reference_data.janaf import formula_composition
 
+
+def _normalize_sample_token(value: object) -> str | None:
+    """Normalize a printed sample token used to associate residue rows."""
+
+    if not isinstance(value, str):
+        return None
+    token = (
+        value.replace("\u2013", "-")
+        .replace("\u2014", "-")
+        .replace("\u2212", "-")
+        .strip()
+    )
+    return token or None
+
+
 # ---------------------------------------------------------------------------
 # Unit / standard-state conversion helpers
 # Each helper states premise → algebra → unit check → sanity.

@@ -700,6 +700,21 @@ species:
           T_C: 1050
           hold_time_as_printed: instantaneous
           residue_ppm: "4220"
+          point_conditions:
+            starting_component_ppm: &gibson_k_starting_ppm
+              state:
+                tag: value
+                value: '4840'
+              locator:
+                source_path: *scan
+                page: 3
+                published_page: 2005
+                pdf_page_index: 2
+                table: '2'
+                row: '14163 Soil, K'
+                column: 'Initial†'
+                source_sha256: 4b63f804aee31466aefdbfc02dbadd136adb4c94db5bb2026bc75a0872974102
+                note: Table 2 reports the separate initial-aliquot K value as 4,840 ppm.
           locator: {source_path: *scan, published_page: 2005, table: '2', paragraph: "K row; 14163 1050°C instantaneous column"}
         - run_id: 14163-1050c-1hr
           condition_as_printed: "1050°C 1 hr"
@@ -707,6 +722,8 @@ species:
           hold_time_hr_as_printed: 1
           t_min: 60
           residue_ppm: "3027"
+          point_conditions:
+            starting_component_ppm: *gibson_k_starting_ppm
           locator: {source_path: *scan, published_page: 2005, table: '2', paragraph: "K row; 14163 1050°C 1 hr column"}
         - run_id: 14163-1050c-6hr
           condition_as_printed: "1050°C 6 hr"
@@ -714,6 +731,8 @@ species:
           hold_time_hr_as_printed: 6
           t_min: 360
           residue_ppm: "1437"
+          point_conditions:
+            starting_component_ppm: *gibson_k_starting_ppm
           locator: {source_path: *scan, published_page: 2005, table: '2', paragraph: "K row; 14163 1050°C 6 hr column"}
         - run_id: 14163-1050c-72hr
           condition_as_printed: "1050°C 72 hr"
@@ -721,6 +740,8 @@ species:
           hold_time_hr_as_printed: 72
           t_min: 4320
           residue_ppm: "88"
+          point_conditions:
+            starting_component_ppm: *gibson_k_starting_ppm
           locator: {source_path: *scan, published_page: 2005, table: '2', paragraph: "K row; 14163 1050°C 72 hr column"}
     - observation_id: gibson_hubbard_1972_k_rb_10017_0
       type: rate_series
@@ -1744,6 +1765,21 @@ species:
           T_C: 1050
           hold_time_as_printed: instantaneous
           residue_ppm: "4660"
+          point_conditions:
+            starting_component_ppm: &gibson_na_starting_ppm
+              state:
+                tag: value
+                value: '5100'
+              locator:
+                source_path: *scan
+                page: 3
+                published_page: 2005
+                pdf_page_index: 2
+                table: '2'
+                row: '14163 Soil, Na'
+                column: 'Initial†'
+                source_sha256: 4b63f804aee31466aefdbfc02dbadd136adb4c94db5bb2026bc75a0872974102
+                note: Table 2 reports the separate initial-aliquot Na value as 5,100 ppm.
           locator: {source_path: *scan, published_page: 2005, table: '2', paragraph: "Na row; 14163 1050°C instantaneous column"}
         - run_id: 14163-1050c-1hr
           condition_as_printed: "1050°C 1 hr"
@@ -1751,6 +1787,8 @@ species:
           hold_time_hr_as_printed: 1
           t_min: 60
           residue_ppm: "4110"
+          point_conditions:
+            starting_component_ppm: *gibson_na_starting_ppm
           locator: {source_path: *scan, published_page: 2005, table: '2', paragraph: "Na row; 14163 1050°C 1 hr column"}
         - run_id: 14163-1050c-6hr
           condition_as_printed: "1050°C 6 hr"
@@ -1758,6 +1796,8 @@ species:
           hold_time_hr_as_printed: 6
           t_min: 360
           residue_ppm: "3140"
+          point_conditions:
+            starting_component_ppm: *gibson_na_starting_ppm
           locator: {source_path: *scan, published_page: 2005, table: '2', paragraph: "Na row; 14163 1050°C 6 hr column"}
         - run_id: 14163-1050c-72hr
           condition_as_printed: "1050°C 72 hr"
@@ -1765,6 +1805,8 @@ species:
           hold_time_hr_as_printed: 72
           t_min: 4320
           residue_ppm: "1730"
+          point_conditions:
+            starting_component_ppm: *gibson_na_starting_ppm
           locator: {source_path: *scan, published_page: 2005, table: '2', paragraph: "Na row; 14163 1050°C 72 hr column"}
     - observation_id: gibson_hubbard_1972_na_volatilization_statement
       experiment: lunar-volatilization-series
