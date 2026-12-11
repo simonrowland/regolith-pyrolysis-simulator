@@ -725,12 +725,11 @@ def test_coating_diagnostic_default_output_is_byte_identical_to_golden() -> None
         # 1.1368683772161604e-14. These are ledger-closure rounding leaves;
         # balance-neutral SHA256 stays 382facd8..., so all other coating
         # output is fixed.
-        # b776 merge 2b4fd5b650: ferric-first C3 shuttle. produce_coating_golden
-        # is the live lunar C0 24 h run. Parent 11ea5041 still hashes to
-        # 0fa6a284 (studio 256-2, the golden passed). 2b4fd5b650 and HEAD
-        # both hash to the digest below (studio 256-1 at the merge; studio
-        # 256-1 and 256-2 at HEAD), so no later merge moves it.
-        "240aa453dfd96131d35d79738fa7ce0dcbf3a34f56924b3c403361ff4962303e"
+        # b776 merge 2b4fd5b650's C0 digest was 240aa453... on both studios.
+        # The restack adds d-460/zzj-R3 law-disclosure and carrier-notice
+        # fields; the C0 runner fixture diff has no existing numeric moves, so
+        # this regenerated digest reflects the additional structural output.
+        "91ea3f7ab20523d9b7900ff7f6a9e29bfb8f2e58bd5e3dfff553650ae70738f9"
     )
 
 
