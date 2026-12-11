@@ -3047,6 +3047,13 @@ def build_per_hour_summary(
         **_mre_ellingham_ladder_diagnostic_observables(snapshot),
         **fe_redox_split_observables,
     }
+    condensation_withheld = dict(
+        getattr(snapshot, "condensation_withheld", {}) or {}
+    )
+    if condensation_withheld:
+        summary["condensation_withheld"] = _json_safe(
+            condensation_withheld
+        )
     # Beside surface_backpressure_flags. Absent when that flag is absent,
     # so a missing O2 key does not grow a reason object.
     unpriced_stock = getattr(snapshot, "wall_pO2_stock_unpriced", None)

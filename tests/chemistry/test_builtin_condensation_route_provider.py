@@ -336,6 +336,48 @@ def test_provider_declares_only_condensation_route_intent():
             assert not profile.is_authoritative(intent)
 
 
+def test_provider_resolves_gas_alias_from_declared_catalog_formula():
+    species = "Na2O_gas"
+    product = "Na2O"
+    species_molar_mass = resolve_species_formula(
+        product, {}
+    ).molar_mass_kg_per_mol()
+    request = IntentRequest(
+        intent=ChemistryIntent.CONDENSATION_ROUTE,
+        account_view=ProviderAccountView(
+            accounts={
+                "process.overhead_gas": {species: 1.0},
+                "process.condensation_train": {},
+                "process.wall_deposit": {},
+                "terminal.chromium_condensed_oxide_stored": {},
+            },
+            species_formula_registry={},
+        ),
+        temperature_C=1100.0,
+        pressure_bar=1.0e-6,
+        control_inputs={
+            "species": species,
+            "condensed_kg": 0.5 * species_molar_mass,
+            "sp_data": {
+                "formula": product,
+                "condensation_products_mol_per_mol_vapor": {product: 1.0},
+            },
+            "wall_deposit_fraction": 0.0,
+        },
+    )
+
+    result = BuiltinCondensationRouteProvider().dispatch(request)
+
+    assert result.status == "ok"
+    assert result.transition is not None
+    assert result.transition.debits["process.overhead_gas"][species] == pytest.approx(
+        0.5, rel=1.0e-14, abs=0.0
+    )
+    assert result.transition.credits["process.condensation_train"][product] == pytest.approx(
+        0.5, rel=1.0e-14, abs=0.0
+    )
+
+
 def test_provider_declares_condensation_accounts():
     """The deposition leg is overhead_gas -> condensation_train/product bins.
 
@@ -2888,6 +2930,8 @@ def test_booked_condensation_extent_caps_to_stock_and_matches_products(
 def test_multi_leg_booked_condensation_cap_closes_largest_leg_to_live_stock(
     vapor_pressure_data, feedstocks_data, setpoints_data
 ):
+    from simulator.runner import build_per_hour_summary
+
     sim = _build_sim(
         "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data,
     )
@@ -2896,39 +2940,38 @@ def test_multi_leg_booked_condensation_cap_closes_largest_leg_to_live_stock(
     molar_mass = resolve_species_formula(
         species, sim.species_formula_registry
     ).molar_mass_kg_per_mol()
-    wall_mol = 1.0 / 17.0
-    baffle_mol = 18.0 / 19.0
+    booked_legs_mol = (
+        0.15819131251807816,
+        0.1383441785587763,
+        0.2813613680764508,
+        0.6620947693400236,
+    )
+    reaction_legs = [
+        {
+            "surface": "baffle",
+            "stage_key": f"stage-{index}",
+            "reaction_id": "congruent",
+            "vapour_mol": extent,
+            "products_mol": {product: extent},
+            "oxygen_debit_mol": 0.0,
+            "oxygen_credit_mol": 0.0,
+        }
+        for index, extent in enumerate(booked_legs_mol)
+    ]
     booking = {
-        "baffle_products_mol": {product: baffle_mol},
-        "baffle_products_mol_by_stage": {"stage-1": {product: baffle_mol}},
+        "baffle_products_mol": {
+            product: math.fsum(booked_legs_mol),
+        },
+        "baffle_products_mol_by_stage": {
+            f"stage-{index}": {product: extent}
+            for index, extent in enumerate(booked_legs_mol)
+        },
         "baffle_oxygen_debit_mol": 0.0,
         "baffle_oxygen_credit_mol": 0.0,
-        "wall_products_mol_by_account": {
-            "process.wall_deposit": {product: wall_mol},
-        },
+        "wall_products_mol_by_account": {},
         "wall_oxygen_debit_mol": 0.0,
         "wall_oxygen_credit_mol": 0.0,
-        "reaction_legs": [
-            {
-                "surface": "wall",
-                "account": "process.wall_deposit",
-                "stage_key": "wall-1",
-                "reaction_id": "wall",
-                "vapour_mol": wall_mol,
-                "products_mol": {product: wall_mol},
-                "oxygen_debit_mol": 0.0,
-                "oxygen_credit_mol": 0.0,
-            },
-            {
-                "surface": "baffle",
-                "stage_key": "stage-1",
-                "reaction_id": "baffle",
-                "vapour_mol": baffle_mol,
-                "products_mol": {product: baffle_mol},
-                "oxygen_debit_mol": 0.0,
-                "oxygen_credit_mol": 0.0,
-            },
-        ],
+        "reaction_legs": reaction_legs,
     }
     result = BuiltinCondensationRouteProvider().dispatch(IntentRequest(
         intent=ChemistryIntent.CONDENSATION_ROUTE,
@@ -2947,14 +2990,8 @@ def test_multi_leg_booked_condensation_cap_closes_largest_leg_to_live_stock(
             "species": species,
             "condensed_kg": 1.1 * molar_mass,
             "sp_data": {},
-            "wall_deposit_fraction": wall_mol,
-            "wall_deposit_account_fractions": {
-                "process.wall_deposit": 1.0,
-            },
-            "wall_temperature_K": 1100.0,
-            "wall_deposit_account_temperatures_K": {
-                "process.wall_deposit": 1100.0,
-            },
+            "wall_deposit_fraction": 0.0,
+            "wall_deposit_account_fractions": {},
             "wall_reaction_booking": booking,
         },
     ))
@@ -2962,19 +2999,18 @@ def test_multi_leg_booked_condensation_cap_closes_largest_leg_to_live_stock(
     assert result.status == "ok"
     proposal = result.transition
     assert proposal is not None
-    # INPUTS: wall 1/17 + baffle 18/19 mol exceed the 1 mol live stock.
-    # The largest baffle extent is adjusted to 1 - 1/17; its product follows
-    # the same factor, so both the debit and sum of product credits are exactly
-    # the available mol. Units are mol Na2O_gas / Na2O; no kg residual is added.
+    # INPUTS: four congruent extents sum above the 1 mol live stock. The largest
+    # leg is closed after capping, and its product uses the adjusted extent.
+    # Units are mol Na2O_gas / Na2O; no kg residual is added.
     assert proposal.debits["process.overhead_gas"][species] == 1.0
-    assert math.fsum((
-        proposal.credits["process.wall_deposit"][product],
-        proposal.credits["process.condensation_train"][product],
-    )) == pytest.approx(1.0, rel=0.0, abs=2.0e-16)
+    assert proposal.credits["process.condensation_train"][product] == 1.0
     notice = result.diagnostic["condensation_withheld"]
     assert notice["kind"] == "booked_condensation_capped_to_live_stock"
     assert notice["withheld_mol"] == pytest.approx(
-        wall_mol + baffle_mol - 1.0, rel=0.0, abs=2.0e-16
+        math.fsum(booked_legs_mol) - 1.0, rel=0.0, abs=2.0e-16
+    )
+    assert notice["withheld_kg"] == pytest.approx(
+        notice["withheld_mol"] * molar_mass, rel=0.0, abs=1.0e-16
     )
 
     sim._last_evaporation_flux_diagnostic = {}
@@ -2986,13 +3022,14 @@ def test_multi_leg_booked_condensation_cap_closes_largest_leg_to_live_stock(
     sim._dispatch_condensation_route(
         species, 1.1 * molar_mass, {}, CondensationRouteResult()
     )
-    # Premise: the kernel's d-460 notice is the condensation caller's hour
-    # diagnostic. Copying it under the species preserves its withheld mol/kg;
-    # units are mol and kg vapor. Limit: this checks diagnostic forwarding,
-    # while the production proposal and atom balance are checked below.
-    assert sim._last_evaporation_flux_diagnostic["condensation_withheld"][
-        species
-    ] == notice
+    snapshot = sim._make_snapshot()
+    summary = build_per_hour_summary(
+        sim, snapshot, include_fe_redox_split=False
+    )
+    # Premise: the hour snapshot copies the route's typed d-460 notice and the
+    # runner emits only populated notices. Units are mol and kg Na2O_gas;
+    # empty hours omit the optional key and preserve existing row shape.
+    assert summary["condensation_withheld"][species] == notice
 
     ledger = AtomLedger(registry=sim.species_formula_registry)
     ledger.load_external_mol(

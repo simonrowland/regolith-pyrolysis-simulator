@@ -63,7 +63,6 @@ from simulator.coating_lifespan import (
 )
 from simulator.coating_rate import continuous_wall_deposition_flux
 from simulator.cost_ledger import CostLot, CostVector
-from simulator.accounting.lots import PoolWithdrawalError, allocate_pool_withdrawal
 from simulator.condensation import (
     CondensationModel,
     _coerce_alpha_s,
@@ -949,11 +948,6 @@ HARD_CASES = (
         ),
         RunnerError,
         (0, 0.5),
-    ),
-    HardCase(
-        "account_pool_withdrawal",
-        lambda v: allocate_pool_withdrawal({"feed": 2.0}, v),
-        PoolWithdrawalError,
     ),
     HardCase(
         "cost_vector",

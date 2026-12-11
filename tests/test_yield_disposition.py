@@ -10,13 +10,11 @@ from simulator.accounting import (
     MaterialLot,
     MaterialOriginError,
     OverdraftError,
-    PoolWithdrawalError,
 )
 from simulator.accounting.formulas import resolve_species_formula
 from simulator.accounting.ledger import _close_enough
 from simulator.accounting.lots import (
     POOL_WITHDRAWAL_RELATIVE_TOLERANCE,
-    allocate_pool_withdrawal,
 )
 from simulator.accounting.yield_disposition import (
     MELT_RETAINED_SUBDISPOSITIONS,
@@ -1235,50 +1233,11 @@ def test_origin_unattributed_recirculation_counts_unique_mass_once() -> None:
     ]["Na"] == pytest.approx(unresolved_mol)
 
 
-def test_pool_allocator_over_withdrawal_raises_typed() -> None:
-    with pytest.raises(
-        PoolWithdrawalError,
-        match="withdrawal exceeds available balance",
-    ):
-        allocate_pool_withdrawal({"feedstock": 1.0}, 1.1)
-
-
-def test_pool_allocator_has_no_absolute_overdraw_floor_for_small_pools() -> None:
-    # Premise: at 1e-12 mol O, the 5e-14 relative gate permits only 5e-26
-    # mol, while the proposed 1e-18 shortfall is 1e-6 of the pool. Units are
-    # mol O-atoms. Limit: no absolute tolerance may mask this small-pool excess.
-    with pytest.raises(PoolWithdrawalError):
-        allocate_pool_withdrawal({"feedstock": 1.0e-12}, 1.000001e-12)
-
-
 def test_ledger_relative_tolerance_has_no_one_mol_scale_floor() -> None:
     # Premise: the values are 1e-12 and 2e-12 mol, so the residual is 1e-12;
     # relative tolerance 1e-9 permits only 2e-21 mol and absolute allowance is
     # zero. Units are mol. Limit: max(|a|,|b|), not max(...,1), sets the scale.
     assert not _close_enough(1.0e-12, 2.0e-12, 0.0, 1.0e-9)
-
-
-def test_pool_allocator_clip_within_tolerance_emits_dust_note() -> None:
-    notes: list = []
-    allocation = allocate_pool_withdrawal(
-        {"feedstock": 1.0},
-        1.0 + 1.0e-15,
-        dust_notes=notes,
-    )
-    assert allocation == pytest.approx({"feedstock": 1.0})
-    assert notes and notes[0]["kind"] == "pool_withdrawal_clip"
-    assert notes[0]["dust"] > 0.0
-
-
-def test_pool_allocator_silent_clip_mutation_proof() -> None:
-    """Mutation proof: without dust_notes channel the clip still happens;
-    the note is how auditors see forgiven dust."""
-    notes: list = []
-    allocate_pool_withdrawal({"feedstock": 1.0}, 1.0 + 1.0e-15, dust_notes=notes)
-    assert notes
-    # Counterfactual silent path: empty notes list would hide the clip.
-    silent: list = []
-    assert silent == []
 
 
 def test_origin_withdrawal_uses_relative_provenance_gate_not_atom_tolerance() -> None:
@@ -1373,47 +1332,6 @@ def test_origin_shortfall_invent_mutation_proof() -> None:
 
 
 
-def test_reconcile_origin_projection_refuses_invent_from_empty_tracked() -> None:
-    """_reconcile_origin_projection must not mint unresolved from bare physical."""
-    from simulator.accounting.ledger import _reconcile_origin_projection
-    from simulator.accounting.exceptions import OriginUnresolvedError
-
-    origins: dict = {}
-    unresolved: dict = {}
-    methods: dict = {}
-    physical = {"process.cleaned_melt": {"FeO": 1.0}}
-    # Empty origin tracking + positive physical → pre-R2 invented unresolved.
-    with pytest.raises(OriginUnresolvedError, match="invent refused"):
-        _reconcile_origin_projection(
-            origins,
-            unresolved,
-            methods,
-            physical,
-            {},
-        )
-
-
-def test_reconcile_origin_invent_mutation_proof_would_write_unresolved() -> None:
-    """Mutation proof: pre-R2 path wrote physical into unresolved when tracked=0."""
-    from simulator.accounting.ledger import (
-        _reconcile_origin_projection,
-        _signed_atom_moles_from_species_mol,
-    )
-
-    registry = {}
-    physical_mol = {"process.cleaned_melt": {"FeO": 1.0}}
-    physical_o = _signed_atom_moles_from_species_mol(
-        physical_mol["process.cleaned_melt"], registry
-    ).get("O", 0.0)
-    assert physical_o == pytest.approx(1.0)
-    # Live path refuses.
-    with pytest.raises(OriginUnresolvedError, match="invent refused"):
-        _reconcile_origin_projection({}, {}, {}, physical_mol, registry)
-    # Counterfactual: inventing unresolved would equal physical O atoms.
-    mutant_unresolved = physical_o
-    assert mutant_unresolved == pytest.approx(1.0)
-
-
 def test_origin_withdrawal_beyond_ledger_atom_tolerance_raises_typed() -> None:
     atom_tolerance_mol = 1.0e-6
     ledger = AtomLedger(
@@ -1432,7 +1350,7 @@ def test_origin_withdrawal_beyond_ledger_atom_tolerance_raises_typed() -> None:
         material_origin="feedstock",
     )
 
-    with pytest.raises(OverdraftError) as exc_info:
+    with pytest.raises(OverdraftError):
         ledger.move(
             "beyond_origin_tolerance",
             "reservoir.fo2_buffer",
@@ -1445,62 +1363,6 @@ def test_origin_withdrawal_beyond_ledger_atom_tolerance_raises_typed() -> None:
                 * resolve_species_formula("O2", {}).molar_mass_kg_per_mol()
             },
         )
-
-    assert isinstance(exc_info.value.__cause__, PoolWithdrawalError)
-
-
-def test_pool_allocator_extreme_finite_inputs_remain_finite() -> None:
-    allocation = allocate_pool_withdrawal(
-        {"cleanup": 5.0e307, "main": 5.0e307},
-        1.0e308,
-    )
-
-    assert allocation == pytest.approx(
-        {"cleanup": 5.0e307, "main": 5.0e307}
-    )
-    assert all(math.isfinite(share) for share in allocation.values())
-    assert math.fsum(allocation.values()) == pytest.approx(1.0e308)
-
-
-@pytest.mark.parametrize(
-    ("balances", "withdrawal"),
-    (
-        ({"cleanup": 1.0e308, "main": 1.0e308}, 1.0e308),
-        ({"cleanup": 10**10000}, 1.0),
-    ),
-)
-def test_pool_allocator_extreme_overflow_raises_typed(
-    balances: dict[str, float],
-    withdrawal: float,
-) -> None:
-    with pytest.raises(PoolWithdrawalError):
-        allocate_pool_withdrawal(balances, withdrawal)
-
-
-@pytest.mark.parametrize(
-    ("balances", "withdrawal", "kwargs"),
-    (
-        ({"feedstock": "bad"}, 0.5, {}),
-        ({"feedstock": float("nan")}, 0.5, {}),
-        ({"feedstock": -1.0}, 0.5, {}),
-        ({"feedstock": 1.0}, "bad", {}),
-        ({"feedstock": 1.0}, float("nan"), {}),
-        ({"feedstock": 1.0}, float("inf"), {}),
-        ({"feedstock": 1.0}, -1.0, {}),
-        ({"feedstock": 1.0}, 0.5, {"absolute_tolerance": "bad"}),
-        ({"feedstock": 1.0}, 2.0, {"absolute_tolerance": float("nan")}),
-        ({"feedstock": 1.0}, 2.0, {"absolute_tolerance": float("inf")}),
-        ({"feedstock": 1.0}, 0.5, {"absolute_tolerance": -1.0}),
-    ),
-)
-def test_pool_allocator_rejects_invalid_arguments_typed(
-    balances: dict[str, float],
-    withdrawal: float,
-    kwargs: dict[str, float],
-) -> None:
-    with pytest.raises(PoolWithdrawalError):
-        allocate_pool_withdrawal(balances, withdrawal, **kwargs)
-
 
 def test_ledger_pool_overdraw_preserves_gross_counters() -> None:
     ledger = AtomLedger()
@@ -1528,9 +1390,8 @@ def test_ledger_pool_overdraw_preserves_gross_counters() -> None:
             },
         )
 
-    # 574800443 validates the normal-account policy before origin-pool
-    # allocation, so the public overdraft is direct rather than wrapping an
-    # implementation-order PoolWithdrawalError.
+    # Account policy validates the physical balance before provenance
+    # attribution; the failed debit must not alter gross flow counters.
     assert exc_info.value.__cause__ is None
     assert ledger.gross_account_flows() == before
 

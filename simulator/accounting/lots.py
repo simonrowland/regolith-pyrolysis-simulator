@@ -10,9 +10,8 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
-from simulator.accounting.exceptions import AccountingError, PoolWithdrawalError
+from simulator.accounting.exceptions import AccountingError
 from simulator.accounting.formulas import resolve_species_formula
-from simulator.scalar_boundary import is_declared_real_scalar
 
 EMPTY_KG_TOLERANCE = 1e-12
 MATERIAL_ORIGINS = frozenset({"feedstock", "reagent"})
@@ -20,7 +19,6 @@ ATTRIBUTION_METHODS = frozenset({"tracked", "pool_ratio"})
 # Origin-pool allocation has no absolute tolerance: for available pool A
 # [mol-atoms], the only permitted overdraw is 5e-14*A, i.e. 5e-12 percent.
 # A fixed 1e-18 mol-atoms would exceed that gate for sufficiently small pools.
-POOL_WITHDRAWAL_ABSOLUTE_TOLERANCE = 0.0
 POOL_WITHDRAWAL_RELATIVE_TOLERANCE = 5.0e-14
 
 
@@ -40,131 +38,6 @@ def _is_full_stock_kg_request(requested_kg: float, stored_kg: float) -> bool:
         and abs(requested - stored)
         <= 4.0 * max(math.ulp(requested), math.ulp(stored))
     )
-
-
-def _close_largest_bucket_residue(
-    shares: Mapping[str, float],
-    total: float,
-    *,
-    upper_bounds: Mapping[str, float] | None = None,
-    reference_total: float | None = None,
-) -> dict[str, float]:
-    """Put bounded floating-point closure on available bucket stock.
-
-    Premise: arithmetic shares should sum to the requested mol-atom total.
-    Algebra: residue = total - fsum(shares), and the largest bucket absorbs
-    it if its own stock bound admits the adjustment; the gate is
-    ``5e-14*max(abs(total), abs(reference_total))``. If no bucket can absorb
-    the whole residue, split it pro-rata over bucket headroom. Units remain
-    mol-atoms; the relative bound is 5e-12 percent with no absolute floor.
-    Limits: an empty pool, larger residue, or insufficient total headroom
-    refuses, so closure cannot mint atoms.
-    """
-    target = _pool_number(total, "bucket total")
-    if target < 0.0:
-        raise PoolWithdrawalError("bucket total must be non-negative")
-    reference = abs(target)
-    if reference_total is not None:
-        reference = max(
-            reference,
-            abs(_pool_number(reference_total, "bucket reference total")),
-        )
-    result: dict[str, float] = {}
-    for key, raw_amount in shares.items():
-        amount = _pool_number(raw_amount, f"bucket share {key}")
-        if amount < 0.0:
-            raise PoolWithdrawalError(f"negative bucket share {key}")
-        if amount > 0.0:
-            result[str(key)] = amount
-    try:
-        residue = target - math.fsum(result.values())
-    except OverflowError as exc:
-        raise PoolWithdrawalError("bucket total is non-finite") from exc
-    if not math.isfinite(residue):
-        raise PoolWithdrawalError("bucket residue is non-finite")
-    if residue == 0.0:
-        return result
-    if residue > 0.0 and upper_bounds is not None:
-        # A positive share can underflow to zero while its source still has
-        # stock; include that stock as headroom for the bounded correction.
-        for key, raw_cap in upper_bounds.items():
-            name = str(key)
-            if name in result:
-                continue
-            cap = _pool_number(raw_cap, f"bucket upper bound {name}")
-            if cap < 0.0:
-                raise PoolWithdrawalError("bucket upper bound must be non-negative")
-            if cap > 0.0:
-                result[name] = 0.0
-    tolerance = reference * POOL_WITHDRAWAL_RELATIVE_TOLERANCE
-    if not result or abs(residue) > tolerance:
-        raise PoolWithdrawalError(
-            f"bucket residue {residue:.12g} exceeds relative closure gate"
-        )
-
-    capacities: dict[str, float] = {}
-    upper: dict[str, float] = {}
-    for key, amount in result.items():
-        if upper_bounds is None:
-            cap = math.inf
-        else:
-            cap = _pool_number(
-                upper_bounds.get(key, 0.0), f"bucket upper bound {key}"
-            )
-            if cap < 0.0:
-                raise PoolWithdrawalError("bucket upper bound must be non-negative")
-        upper[key] = cap
-        capacities[key] = (
-            max(0.0, cap - amount)
-            if residue > 0.0
-            else amount
-        )
-
-    def _can_absorb(key: str, amount: float) -> bool:
-        adjusted = result[key] + amount
-        return (
-            adjusted >= 0.0
-            and (upper_bounds is None or adjusted <= upper[key])
-        )
-
-    candidates = [
-        key
-        for key in result
-        if capacities[key] >= abs(residue) and _can_absorb(key, residue)
-    ]
-    if candidates:
-        largest = max(candidates, key=lambda key: (result[key], key))
-        result[largest] += residue
-        return {key: value for key, value in result.items() if value > 0.0}
-
-    total_headroom = math.fsum(capacities.values())
-    if total_headroom < abs(residue):
-        raise PoolWithdrawalError(
-            "bucket residue exceeds total available headroom"
-        )
-    # No single bounded bucket can absorb the residue. Divide it by each
-    # bucket's remaining capacity, putting the final floating residue on the
-    # largest-capacity bucket so no share exceeds its source stock.
-    last = max(capacities, key=lambda key: (capacities[key], key))
-    applied_parts: list[float] = []
-    for key in sorted(capacities):
-        if key == last or capacities[key] <= 0.0:
-            continue
-        # Divide first: at subnormal pool scales, ``residue * capacity`` can
-        # underflow even though the dimensionless headroom fraction and the
-        # final correction are both representable.
-        adjustment = residue * (capacities[key] / total_headroom)
-        if adjustment == 0.0:
-            continue
-        if not _can_absorb(key, adjustment):
-            raise PoolWithdrawalError("bucket residue exceeded split headroom")
-        result[key] += adjustment
-        applied_parts.append(adjustment)
-    final_adjustment = residue - math.fsum(applied_parts)
-    if not _can_absorb(last, final_adjustment):
-        raise PoolWithdrawalError("bucket residue exceeded split headroom")
-    result[last] += final_adjustment
-    return {key: value for key, value in result.items() if value > 0.0}
 
 
 def _species_moles_from_kg(
@@ -189,96 +62,6 @@ def _species_moles_from_kg(
             )
         return amount
     return kg / formula.molar_mass_kg_per_mol()
-
-
-def allocate_pool_withdrawal(
-    balances: Mapping[str, float],
-    withdrawal: float,
-    *,
-    absolute_tolerance: float = POOL_WITHDRAWAL_ABSOLUTE_TOLERANCE,
-    dust_notes: list | None = None,
-) -> dict[str, float]:
-    """Allocate one withdrawal over a declared well-mixed pool.
-
-    Withdrawals above available by more than the effective tolerance refuse.
-    Within that band the request is clipped to available and, when
-    ``dust_notes`` is provided, a typed ``pool_withdrawal_clip`` note is
-    appended (Ferry V / V1-S13 — no silent clip without a dust note channel).
-    """
-
-    available_by_origin: dict[str, float] = {}
-    for origin, raw_amount in balances.items():
-        amount = _pool_number(raw_amount, f"pool balance {origin}")
-        if amount < 0.0:
-            raise PoolWithdrawalError(
-                f"invalid pool balance {origin}={raw_amount!r}"
-            )
-        if amount > 0.0:
-            available_by_origin[str(origin)] = amount
-    try:
-        available = math.fsum(available_by_origin.values())
-    except OverflowError as exc:
-        raise PoolWithdrawalError("pool available balance is non-finite") from exc
-    if not math.isfinite(available):
-        raise PoolWithdrawalError("pool available balance is non-finite")
-    amount = _pool_number(withdrawal, "pool withdrawal")
-    reference_total = max(abs(amount), abs(available))
-    absolute = _pool_number(absolute_tolerance, "pool absolute tolerance")
-    if absolute < 0.0:
-        raise PoolWithdrawalError(
-            f"pool absolute tolerance must be non-negative, got {absolute:.12g}"
-        )
-    tolerance = max(
-        absolute,
-        available * POOL_WITHDRAWAL_RELATIVE_TOLERANCE,
-    )
-    if amount < -tolerance:
-        raise PoolWithdrawalError(
-            f"pool withdrawal must be non-negative, got {amount:.12g}"
-        )
-    if amount > available and amount - available > tolerance:
-        raise PoolWithdrawalError(
-            f"pool withdrawal exceeds available balance: "
-            f"withdrawal={amount:.12g}, available={available:.12g}"
-        )
-    clipped_dust = max(0.0, amount - available) if amount > available else 0.0
-    amount = min(max(0.0, amount), available)
-    if clipped_dust > 0.0 and dust_notes is not None:
-        dust_notes.append(
-            {
-                "kind": "pool_withdrawal_clip",
-                "dust": clipped_dust,
-                "available": available,
-                "tolerance": tolerance,
-            }
-        )
-    if amount <= 0.0 or available <= 0.0:
-        return {}
-    shares = {
-        origin: min(
-            available_by_origin[origin],
-            max(0.0, amount * (available_by_origin[origin] / available)),
-        )
-        for origin in sorted(available_by_origin)
-    }
-    return _close_largest_bucket_residue(
-        shares,
-        amount,
-        upper_bounds=available_by_origin,
-        reference_total=reference_total,
-    )
-
-
-def _pool_number(value: Any, label: str) -> float:
-    try:
-        if not is_declared_real_scalar(value, allow_numeric_str=True):
-            raise TypeError
-        amount = float(value)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise PoolWithdrawalError(f"invalid {label}") from exc
-    if not math.isfinite(amount):
-        raise PoolWithdrawalError(f"invalid {label}")
-    return amount
 
 
 class _FrozenMapping(Mapping[Any, Any]):

@@ -13,7 +13,6 @@ from simulator.accounting.ledger import (
     AtomLedger,
     KNOWN_LEDGER_ACCOUNTS,
     LedgerTransition,
-    _transition_gross_species_atom_moles,
     _apply_lot,
 )
 from simulator.accounting.ledger_api import LEDGER_SCHEMA_VERSION, LedgerAPI
@@ -555,6 +554,65 @@ def test_unresolved_cro3_drain_does_not_recover_cr_from_reagent_cro():
     }
 
 
+def test_credit_merge_uses_surviving_species_stock_after_sibling_drain():
+    ledger = AtomLedger()
+    account = "process.overhead_gas"
+    cro3_mass = resolve_species_formula(
+        "CrO3", ledger.registry
+    ).molar_mass_kg_per_mol()
+    ledger.load_external_mol(
+        account, {"CrO3": 1.0e6}, source="feedstock CrO3",
+        material_origin="feedstock",
+    )
+    ledger.load_external_mol(
+        account, {"CrO": 5.0e-11}, source="feedstock CrO",
+        material_origin="feedstock",
+    )
+    ledger.move(
+        "drain_sibling_cro3", account, "terminal.offgas",
+        {"CrO3": 1.0e6 * cro3_mass},
+    )
+    ledger.load_external_mol(
+        account, {"CrO": 1.0e-11}, source="reagent CrO",
+        material_origin="reagent",
+    )
+
+    # Premise: the CrO species physically holds 5e-11 mol feedstock Cr before
+    # the 1e-11 mol reagent credit; the 1e6 mol CrO3 sibling is already gone.
+    # Algebra weights shares by that pre-credit species stock, so origins are
+    # 5e-11 and 1e-11 mol Cr (and O). Units are mol atoms. Limit: the gas
+    # species are separate pools; no account-wide sibling recovery is used.
+    origins = ledger.origin_atom_moles_by_account()[account]
+    for element in ("Cr", "O"):
+        assert origins[element]["feedstock"] == pytest.approx(
+            5.0e-11, rel=1.0e-14, abs=0.0
+        )
+        assert origins[element]["reagent"] == pytest.approx(
+            1.0e-11, rel=1.0e-14, abs=0.0
+        )
+
+
+def test_large_credit_preserves_small_existing_origin_share():
+    ledger = AtomLedger()
+    account = "process.overhead_gas"
+    ledger.load_external_mol(
+        account, {"Na": 1.0}, source="feedstock Na",
+        material_origin="feedstock",
+    )
+    ledger.load_external_mol(
+        account, {"Na": 1.0e16}, source="reagent Na",
+        material_origin="reagent",
+    )
+
+    # Premise: the first 1 mol remains the species' stock immediately before
+    # a 1e16 mol reagent credit. Algebra gives feedstock share
+    # 1/(1 + 1e16), rounded to 1e-16. Units are a dimensionless share; limit:
+    # the readout's atom amount is necessarily rounded at the 1e16 mol scale.
+    assert ledger._species_origin_shares[account]["Na"]["Na"][
+        "feedstock"
+    ] == pytest.approx(1.0e-16, rel=1.0e-15, abs=0.0)
+
+
 def test_cr_o3_and_cro_species_keep_independent_origin_books():
     ledger = AtomLedger()
     account = "process.overhead_gas"
@@ -850,7 +908,7 @@ def test_retained_holdup_debit_uses_species_origins_not_account_mix():
     assert public_o["reagent"] == pytest.approx(3.0, rel=0.0, abs=1e-15)
 
 
-def test_species_book_gross_uses_only_the_debit_from_that_species():
+def test_species_book_flow_uses_only_the_debit_from_that_species():
     ledger = AtomLedger()
     account = "process.overhead_gas"
     species = "CrO3"
@@ -864,15 +922,44 @@ def test_species_book_gross_uses_only_the_debit_from_that_species():
         }),),
     )
 
-    gross = _transition_gross_species_atom_moles(transition, ledger.registry)
     # Premise: only the debit touches the overhead species book; the O-bearing
-    # product credit is terminal.offgas. Algebra: 0.5 mol CrO3 × 3 O atoms per
-    # molecule = 1.5 mol O-atoms; the 1e6 mol sibling O2 has a distinct species
-    # key. Units are mol O-atoms. Limit: this is the species-book reference
-    # scale, not total transition oxygen across accounts.
-    assert gross[(account, species, "O")] == pytest.approx(
+    # product credit is terminal.offgas. Algebra: the debit lot itself is
+    # 0.5 mol CrO3 × 3 O atoms per molecule = 1.5 mol O-atoms; the 1e6 mol
+    # sibling O2 has a different species key. Units are mol O-atoms. Limit:
+    # this reads the debit, not a broader account-level gross-flow scale.
+    assert transition.debits[0].atom_moles_for(ledger.registry)["O"] == pytest.approx(
         1.5, rel=0.0, abs=0.0
     )
+
+
+@pytest.mark.parametrize(
+    "account", ["process.overhead_gas", "process.cleaned_melt"]
+)
+def test_tiny_identity_transfer_preserves_both_origin_shares(account):
+    ledger = AtomLedger()
+    for origin in ("feedstock", "reagent"):
+        ledger.load_external_mol(
+            account, {"Na": 1.0e-180}, source=f"tiny {origin} Na",
+            material_origin=origin,
+        )
+
+    transition = ledger.transfer(
+        "tiny_mixed_na_transfer",
+        (ledger.debit_mol(account, {"Na": 1.0e-180}),),
+        (ledger.credit_mol("terminal.offgas", {"Na": 1.0e-180}),),
+    )
+
+    # Premise: each origin supplies half of a 2e-180 mol Na pool. Algebra is
+    # debit × share = 1e-180 × 0.5 = 5e-181 mol-atoms for both debit and
+    # credit. Units are mol Na-atoms. Limit: the transfer is representable as
+    # a normal float; no absolute floor or amount-times-amount division enters.
+    for lot in (transition.debits[0], transition.credits[0]):
+        assert lot.origin_atom_moles["feedstock"]["Na"] == pytest.approx(
+            5.0e-181, rel=1.0e-15, abs=0.0
+        )
+        assert lot.origin_atom_moles["reagent"]["Na"] == pytest.approx(
+            5.0e-181, rel=1.0e-15, abs=0.0
+        )
 
 
 def test_opt_in_origin_invariant_names_transition_account_element_and_sums(

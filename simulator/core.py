@@ -16467,6 +16467,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         if self.paused_for_decision:
             return self._make_snapshot()
         self._last_imcc_activity_shadow = {}
+        # Per-hour flux notices must not leak into an hour with no new flux.
+        self._last_evaporation_flux_diagnostic = {}
         o2_bubbler_refusal = self._o2_bubbler_control_refusal()
         if o2_bubbler_refusal is not None:
             self._last_o2_bubbler_diagnostic = o2_bubbler_refusal
@@ -17736,6 +17738,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             ),
             overhead=copy.deepcopy(self.overhead),
             condensation_totals=condensation_totals,
+            condensation_withheld=copy.deepcopy(
+                dict(
+                    getattr(
+                        self,
+                        '_last_evaporation_flux_diagnostic',
+                        {},
+                    ) or {}
+                ).get('condensation_withheld', {}) or {}
+            ),
             condensed_by_stage_species_delta=dict(
                 self._last_condensed_by_stage_species_delta),
             wall_deposit_by_segment_species_delta=dict(

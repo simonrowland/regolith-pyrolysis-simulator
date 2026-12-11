@@ -8114,44 +8114,6 @@ class EvaporationMixin:
         available_parent_mol = float(available_kg) / (
             parent_molar_mass_kg_per_mol
         )
-        origin_atoms_by_element = (
-            self.atom_ledger.origin_atom_moles_by_account().get(
-                'process.cleaned_melt', {}
-            )
-        )
-        unresolved_by_element = (
-            self.atom_ledger.unresolved_origin_atom_moles_by_account().get(
-                'process.cleaned_melt', {}
-            )
-        )
-        origin_parent_limits = []
-        for element, atoms_per_parent in parent_formula.elements.items():
-            tracked_atoms = math.fsum((
-                *(
-                    float(amount)
-                    for amount in origin_atoms_by_element.get(element, {}).values()
-                ),
-                float(unresolved_by_element.get(element, 0.0)),
-            ))
-            if tracked_atoms > 0.0:
-                origin_parent_limits.append(
-                    tracked_atoms / float(atoms_per_parent)
-                )
-        if origin_parent_limits:
-            # Premise: the live stock can be smaller in provenance than in
-            # the canonical species balance after earlier same-hour debits.
-            # Algebra: each parent formula needs its declared atom count, so
-            # min_e(origin_atoms[e]/atoms_per_parent[e]) is the molecule
-            # limit. Units are mol-atoms divided by atoms/mol parent. Limit:
-            # use this tighter limit only when origin atoms are tracked;
-            # unresolved stock is included and otherwise the physical species
-            # balance remains authoritative.
-            available_parent_mol = min(
-                available_parent_mol, min(origin_parent_limits)
-            )
-            available_kg = available_parent_mol * (
-                parent_molar_mass_kg_per_mol
-            )
         if available_kg <= 1e-12:
             # Premise: the router has a positive predicted vapor rate but the
             # parent is at or below the transition's 1e-12 kg debit floor.

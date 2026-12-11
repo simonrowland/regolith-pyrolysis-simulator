@@ -2910,8 +2910,7 @@ class ExtractionMixin:
             },
         )
         # The stirred melt makes feedstock and reagent K one well-mixed pool.
-        # Partial withdrawals attribute K to its live origins pro rata.
-        self.atom_ledger.mark_amalgamated_pool('process.cleaned_melt', ('K',))
+        # Its element share vector supplies partial-withdrawal attribution.
         self._record_stage_routed_metal_credits('C3', transition)
         self._apply_transition_redox_source_terms(
             transition,
@@ -3032,8 +3031,7 @@ class ExtractionMixin:
             },
         )
         # As for K and Mg, dissolved feedstock/reagent Na is well mixed;
-        # partial bakeout withdrawals retain their live origin proportions.
-        self.atom_ledger.mark_amalgamated_pool('process.cleaned_melt', ('Na',))
+        # partial bakeout withdrawals use the live element share vector.
         self._record_stage_routed_metal_credits('C3', transition)
         self._apply_transition_redox_source_terms(
             transition,
@@ -3290,8 +3288,7 @@ class ExtractionMixin:
             },
         )
         # The stirred melt makes feedstock and reagent Mg one well-mixed pool.
-        # Partial withdrawals attribute Mg to its live origins pro rata.
-        self.atom_ledger.mark_amalgamated_pool('process.cleaned_melt', ('Mg',))
+        # Its element share vector supplies partial-withdrawal attribution.
         self._apply_transition_redox_source_terms(
             primary_transition,
             label='redox_source:c6_mg_thermite_primary',

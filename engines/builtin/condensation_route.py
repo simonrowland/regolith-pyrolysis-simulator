@@ -146,7 +146,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         # simulator/__init__ which re-enters this module during package
         # init -- see engines/builtin/__init__.py for the cycle
         # description.
-        from simulator.accounting.formulas import resolve_species_formula
+        from simulator.accounting.formulas import resolve_catalog_species_formula
         from simulator.accounting.lots import (
             EMPTY_KG_TOLERANCE,
             _is_full_stock_kg_request,
@@ -178,6 +178,18 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         sp_data = dict(controls.get("sp_data") or {})
         dt_hr = float(controls.get("dt_hr", 1.0))  # noqa: F841 -- kept for unit symmetry
         registry = request.account_view.species_formula_registry
+        formula_catalog = {"oxide_vapors": {species: sp_data}}
+
+        def resolve_species_formula(
+            species_id: str,
+            formula_registry: Mapping[str, Any] | None = None,
+        ):
+            return resolve_catalog_species_formula(
+                species_id,
+                formula_catalog,
+                registry if formula_registry is None else formula_registry,
+            )
+
         vapor_formula = resolve_species_formula(species, registry)
         vapor_molar_mass = vapor_formula.molar_mass_kg_per_mol()
         overhead_species_mol = float(
@@ -342,34 +354,24 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                     float(closure_leg.get("vapour_mol") or 0.0)
                     if closure_leg is not None else 0.0
                 )
-                for field in (
-                    "baffle_products_mol",
-                    "baffle_products_mol_by_stage",
-                    "wall_products_mol_by_account",
-                ):
-                    raw = booking.get(field)
-                    if isinstance(raw, Mapping):
-                        if field == "baffle_products_mol":
-                            booking[field] = {
-                                str(product): float(amount) * factor
-                                for product, amount in raw.items()
-                            }
-                        else:
-                            booking[field] = {
-                                str(key): {
-                                    str(product): float(amount) * factor
-                                    for product, amount in dict(products).items()
-                                }
-                                for key, products in raw.items()
-                            }
-                for field in (
-                    "baffle_oxygen_debit_mol",
-                    "baffle_oxygen_credit_mol",
-                    "wall_oxygen_debit_mol",
-                    "wall_oxygen_credit_mol",
-                ):
-                    if field in booking:
-                        booking[field] = float(booking[field] or 0.0) * factor
+                original_leg_stoichiometry = [
+                    (
+                        leg,
+                        float(leg.get("vapour_mol") or 0.0),
+                        dict(leg.get("products_mol") or {}),
+                    )
+                    for leg in booking.get("reaction_legs") or ()
+                    if isinstance(leg, dict)
+                    and float(leg.get("vapour_mol") or 0.0) > 0.0
+                ]
+                closure_leg_products_original = (
+                    dict(closure_leg.get("products_mol") or {})
+                    if closure_leg is not None else {}
+                )
+                closure_leg_oxygen_original = {
+                    field: float(closure_leg.get(field) or 0.0)
+                    for field in ("oxygen_debit_mol", "oxygen_credit_mol")
+                } if closure_leg is not None else {}
                 for leg in booking.get("reaction_legs") or ():
                     if not isinstance(leg, dict):
                         continue
@@ -424,45 +426,101 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                             f"largest_scaled={old_extent!r}, "
                             f"largest_booked={closure_leg_original_extent!r}"
                         )
-                    leg_factor = target_extent / old_extent
                     largest_leg["vapour_mol"] = target_extent
                     for field in ("oxygen_debit_mol", "oxygen_credit_mol"):
-                        old_amount = float(largest_leg.get(field) or 0.0)
-                        delta = old_amount * leg_factor - old_amount
-                        largest_leg[field] = old_amount + delta
-                        aggregate = (
-                            "wall_" if str(largest_leg.get("surface") or "") == "wall"
-                            else "baffle_"
-                        ) + field
-                        booking[aggregate] = float(booking.get(aggregate) or 0.0) + delta
-                    products = dict(largest_leg.get("products_mol") or {})
-                    scaled_products = {
-                        str(product): float(amount) * leg_factor
-                        for product, amount in products.items()
-                    }
-                    account = str(largest_leg.get("account") or "")
-                    if str(largest_leg.get("surface") or "") == "wall":
-                        aggregate_products = booking.setdefault(
-                            "wall_products_mol_by_account", {}
-                        ).setdefault(account, {})
-                    else:
-                        aggregate_products = booking.setdefault(
-                            "baffle_products_mol", {}
+                        coefficient = (
+                            closure_leg_oxygen_original[field]
+                            / closure_leg_original_extent
                         )
-                        stage_products = booking.setdefault(
-                            "baffle_products_mol_by_stage", {}
-                        ).setdefault(str(largest_leg.get("stage_key") or ""), {})
-                    for product, old_amount in products.items():
-                        new_amount = scaled_products[str(product)]
-                        delta = new_amount - float(old_amount)
-                        aggregate_products[str(product)] = (
-                            float(aggregate_products.get(str(product), 0.0)) + delta
+                        largest_leg[field] = coefficient * target_extent
+                if closure_leg_products_original:
+                    closure_products: dict[str, float] = {}
+                    for raw_product in closure_leg_products_original:
+                        product = str(raw_product)
+                        expected_total = math.fsum(
+                            (
+                                float(products.get(raw_product, 0.0)) / original_extent
+                            ) * float(leg.get("vapour_mol") or 0.0)
+                            for leg, original_extent, products
+                            in original_leg_stoichiometry
                         )
-                        if str(largest_leg.get("surface") or "") != "wall":
-                            stage_products[str(product)] = (
-                                float(stage_products.get(str(product), 0.0)) + delta
+                        other_products = math.fsum(
+                            float(
+                                dict(leg.get("products_mol") or {}).get(
+                                    product, 0.0
+                                )
                             )
-                    largest_leg["products_mol"] = scaled_products
+                            for leg, _, _ in original_leg_stoichiometry
+                            if leg is not closure_leg
+                        )
+                        closed_product = expected_total - other_products
+                        if closed_product < 0.0:
+                            raise OriginUnresolvedError(
+                                "booked condensation product closure is negative: "
+                                f"product={product!r}, total={expected_total!r}, "
+                                f"other={other_products!r}"
+                            )
+                        closure_products[product] = closed_product
+                    largest_leg["products_mol"] = closure_products
+                # The reaction legs are the booked molecule source of truth.
+                # Rebuild aggregate products and O2 terms from those adjusted
+                # extents so the closure leg's products use the same exact
+                # stoichiometric extent as the debit; delta-patching an old
+                # aggregate can leave a one-ULP mismatch.
+                baffle_product_terms: dict[str, list[float]] = {}
+                baffle_stage_terms: dict[str, dict[str, list[float]]] = {}
+                wall_product_terms: dict[str, dict[str, list[float]]] = {}
+                oxygen_terms: dict[str, list[float]] = {
+                    "baffle_oxygen_debit_mol": [],
+                    "baffle_oxygen_credit_mol": [],
+                    "wall_oxygen_debit_mol": [],
+                    "wall_oxygen_credit_mol": [],
+                }
+                for leg in booking.get("reaction_legs") or ():
+                    if not isinstance(leg, Mapping):
+                        continue
+                    is_wall = str(leg.get("surface") or "") == "wall"
+                    surface_prefix = "wall_" if is_wall else "baffle_"
+                    for field in ("oxygen_debit_mol", "oxygen_credit_mol"):
+                        oxygen_terms[surface_prefix + field].append(
+                            float(leg.get(field) or 0.0)
+                        )
+                    for product, amount in dict(
+                        leg.get("products_mol") or {}
+                    ).items():
+                        product = str(product)
+                        amount = float(amount)
+                        if is_wall:
+                            account = str(leg.get("account") or "")
+                            wall_product_terms.setdefault(account, {}).setdefault(
+                                product, []
+                            ).append(amount)
+                        else:
+                            baffle_product_terms.setdefault(product, []).append(amount)
+                            stage = str(leg.get("stage_key") or "")
+                            baffle_stage_terms.setdefault(stage, {}).setdefault(
+                                product, []
+                            ).append(amount)
+                booking["baffle_products_mol"] = {
+                    product: math.fsum(amounts)
+                    for product, amounts in baffle_product_terms.items()
+                }
+                booking["baffle_products_mol_by_stage"] = {
+                    stage: {
+                        product: math.fsum(amounts)
+                        for product, amounts in products.items()
+                    }
+                    for stage, products in baffle_stage_terms.items()
+                }
+                booking["wall_products_mol_by_account"] = {
+                    account: {
+                        product: math.fsum(amounts)
+                        for product, amounts in products.items()
+                    }
+                    for account, products in wall_product_terms.items()
+                }
+                for field, amounts in oxygen_terms.items():
+                    booking[field] = math.fsum(amounts)
                 booked_withheld = {
                     "kind": "booked_condensation_capped_to_live_stock",
                     "species": species,

@@ -11,7 +11,7 @@ from typing import Any, Callable, NamedTuple
 
 from simulator.accounting.exceptions import OriginUnresolvedError
 from simulator.accounting.formulas import resolve_species_formula
-from simulator.accounting.lots import allocate_pool_withdrawal
+from simulator.accounting.lots import POOL_WITHDRAWAL_RELATIVE_TOLERANCE
 from simulator.account_ids import (
     ALKALI_CARTRIDGE_ACCOUNT,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT,
@@ -1236,6 +1236,19 @@ def _campaign_retained_pool(
                 if withdrawal > available and withdrawal <= total_available:
                     allocation_balances = balances
                     available = total_available
+                if (
+                    withdrawal > available
+                    and not allow_origin_unattributed_withdrawal
+                    and withdrawal - available
+                    > max(
+                        tolerance,
+                        available * POOL_WITHDRAWAL_RELATIVE_TOLERANCE,
+                    )
+                ):
+                    raise OriginUnresolvedError(
+                        f"{refusal_prefix} {key}: "
+                        f"withdrawal={withdrawal!r}, available={available!r}"
+                    )
                 if withdrawal > available and (
                     allow_origin_unattributed_withdrawal
                     or withdrawal - available <= tolerance
@@ -1243,11 +1256,23 @@ def _campaign_retained_pool(
                     newly_unattributed = withdrawal - available
                     cumulative_inputs[input_class][key] += newly_unattributed
                     allocation_balances[input_class] += newly_unattributed
-                allocation = allocate_pool_withdrawal(
-                    allocation_balances,
-                    withdrawal,
-                    absolute_tolerance=tolerance,
-                )
+                    available = math.fsum(allocation_balances.values())
+                if available <= 0.0:
+                    allocation = {}
+                else:
+                    # These are already-normalized origin shares over the
+                    # admitted cleanup pool. Algebra allocates withdrawal_i =
+                    # withdrawal * (balance_i / available), a dimensionless
+                    # share times mol-atoms; unlike subtracting a remainder,
+                    # this preserves very small origin transfers. Limit: the
+                    # earlier availability check handles permitted dust only.
+                    amount = max(0.0, min(float(withdrawal), available))
+                    fraction = amount / available
+                    allocation = {
+                        name: float(amount) * fraction
+                        for name, amount in allocation_balances.items()
+                        if amount > 0.0
+                    }
                 if sum(amount > 0.0 for amount in allocation.values()) > 1:
                     pooled_keys.add(key)
                 for name, amount in allocation.items():

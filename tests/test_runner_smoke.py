@@ -1049,6 +1049,7 @@ def test_per_hour_summary_sanitizes_nonfinite_numeric_telemetry():
     assert summary["pO2_bar"] is None
     assert summary["mass_balance_pct"] is None
     assert summary["O2_yield_kg_cumulative"] is None
+    assert "condensation_withheld" not in summary
     json.dumps(summary, allow_nan=False)
 
 
@@ -1379,6 +1380,7 @@ PER_HOUR_OPTIONAL_KEYS = frozenset({
     "reduced_real_cache_state",
     "c2a_staged_gas",
     "metal_phase_stratification",
+    "condensation_withheld",
     "condensation_refusals_by_species",
     "high_t_melt_activity",
     "wall_pO2_stock_unpriced",

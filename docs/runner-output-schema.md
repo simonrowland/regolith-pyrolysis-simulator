@@ -838,6 +838,14 @@ mole, energy, pressure, or partition arithmetic.
     "condensation_train_kg_cumulative": {    // gross stage-condensation kg
       "H2O": 0.3
     },
+    "condensation_withheld": {               // optional typed d-460 cap notice
+      "Na2O_gas": {
+        "kind": "booked_condensation_capped_to_live_stock",
+        "species": "Na2O_gas",
+        "withheld_mol": 0.01,
+        "withheld_kg": 0.00062
+      }
+    },
     "recycled_to_reagent_kg_cumulative": {}, // gross condensate moved to reagent inventory by C3/C6 recovery
     "vapor_species_kg_hr": {"SiO": 0.01},    // vapor flux by species (kg/hr)
     "wall_deposit_delta_kg": {               // this hour's wall deposit kg
@@ -983,6 +991,10 @@ incident, stuck, re-evaporated, and net continuous flux and has
   * `condensation_refusals_by_species` -- the per-hour projection of the
     same typed terminal refusal view carried at top level. Present on plain
     `internal-analytical` runs.
+  * `condensation_withheld` -- present only when a booked condensation extent
+    was capped to live vapor stock. Keys are vapor species; each value carries
+    the d-460 notice kind and the withheld amount in mol and kg. Empty hours
+    omit the key.
   * `wall_pO2_stock_unpriced` -- emitted beside `surface_backpressure_flags`
     only when the hour stored the control floor because the committed O2
     stock had no usable volume. The value is

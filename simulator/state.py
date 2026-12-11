@@ -1148,6 +1148,7 @@ class HourSnapshot:
 
     # Condensation (cumulative totals at this hour)
     condensation_totals: Dict[str, float] = field(default_factory=dict)
+    condensation_withheld: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     condensed_by_stage_species_delta: Dict[Tuple[int, str], float] = field(
         default_factory=dict)
     wall_deposit_by_segment_species_delta: Dict[Tuple[str, str], float] = field(
