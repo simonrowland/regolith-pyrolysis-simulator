@@ -205,6 +205,40 @@ def test_duration_geometric_mean_is_mutation_killed(monkeypatch) -> None:
         assert_geometric()
 
 
+def test_printed_row_clock_precedes_experiment_range_and_is_mutation_killed(
+    monkeypatch,
+) -> None:
+    import simulator.battery.residue as residue
+
+    experiment = _duration_range_experiment(Decimal(180), Decimal(6000))
+    observation = SimpleNamespace(
+        point_conditions={
+            "time_min": Located(
+                State.of(Value(ValueKind.POINT, point=Decimal(7))),
+                _locator("printed row clock 7 min"),
+            )
+        }
+    )
+
+    def assert_row_clock_wins() -> None:
+        resolved = residue._duration_seconds_with_source(experiment, observation)
+        assert resolved.seconds == 420.0
+        assert resolved.source.startswith("point_conditions.time_min")
+        assert resolved.endpoint_low_s is None
+        assert resolved.flag is None
+
+    assert_row_clock_wins()
+
+    owner = residue._duration_seconds_with_source
+    monkeypatch.setattr(
+        residue,
+        "_duration_seconds_with_source",
+        lambda source_experiment, _observation: owner(source_experiment, None),
+    )
+    with pytest.raises(AssertionError):
+        assert_row_clock_wins()
+
+
 @pytest.mark.parametrize(
     ("low", "high"), [(Decimal(0), Decimal(60)), (Decimal(600), Decimal(60))]
 )
@@ -261,21 +295,21 @@ def test_nothing_printed_stays_sample_mass_not_stated() -> None:
     assert raised.value.reason == "sample_mass_not_stated"
 
 
-def test_wide_endpoint_band_stays_comparable(monkeypatch) -> None:
-    def assert_wide() -> None:
+def test_normalized_endpoint_hull_is_not_comparable(monkeypatch) -> None:
+    def assert_not_comparable() -> None:
         import simulator.battery.score as score
 
         band = score._mass_endpoint_prediction_band(
             10.0, 1.0, 50.0, unit="oxide_wt_percent"
         )
-        assert band["comparable"] is True
+        assert band["comparable"] is False
         assert band["lower"] == 1.0
         assert band["upper"] == 50.0
         assert band["point"] == 10.0
 
-    assert_wide()
+    assert_not_comparable()
 
-    def old_relative_width_gate(
+    def incorrectly_comparable_hull(
         point,
         low,
         high,
@@ -284,14 +318,14 @@ def test_wide_endpoint_band_stays_comparable(monkeypatch) -> None:
         basis="sample_mass_default_from_printed_range_endpoints",
     ):
         del point, low, high, unit, basis
-        return {"comparable": False, "lower": 1.0, "upper": 50.0, "point": 10.0}
+        return {"comparable": True, "lower": 1.0, "upper": 50.0, "point": 10.0}
 
     monkeypatch.setattr(
         "simulator.battery.score._mass_endpoint_prediction_band",
-        old_relative_width_gate,
+        incorrectly_comparable_hull,
     )
     with pytest.raises(AssertionError):
-        assert_wide()
+        assert_not_comparable()
 
 
 def test_explicit_vacuum_pressure_default_is_flagged() -> None:
@@ -577,7 +611,7 @@ def test_printed_range_prices_both_endpoints_on_the_prediction(monkeypatch) -> N
     assert seen == [(low * high).sqrt(), low, high]
     assert prediction.value == Decimal("40.0")
     band = prediction.refusal_detail["residue_interval"]
-    assert band["comparable"] is True
+    assert band["comparable"] is False
     assert band["point"] == 40.0
     assert band["lower"] == 30.0
     assert band["upper"] == 55.0
@@ -610,7 +644,7 @@ def test_endpoint_band_is_stored_on_the_produced_prediction() -> None:
         extra_detail={"reason": "predicted", "residue_interval": band},
     )
 
-    assert produced.refusal_detail["residue_interval"]["comparable"] is True
+    assert produced.refusal_detail["residue_interval"]["comparable"] is False
     assert produced.refusal_detail["residue_interval"]["lower"] == 30.0
     assert produced.refusal_detail["residue_interval"]["upper"] == 55.0
     point = _langmuir_cell_prediction(
@@ -855,7 +889,7 @@ def test_printed_pressure_range_prices_both_endpoints(monkeypatch) -> None:
     assert float(seen[2]) == pytest.approx(float(high))
     assert len(seen) == 3
     band = prediction.refusal_detail["residue_interval"]
-    assert band["comparable"] is True
+    assert band["comparable"] is False
     assert band["point"] == 40.0
     assert band["lower"] == 30.0
     assert band["upper"] == 55.0
@@ -1127,6 +1161,16 @@ def test_langmuir_joint_range_band_prices_all_mass_pressure_duration_corners(
         and item.identity.subtype.is_value
         and item.identity.subtype.value == "oxide_wt_percent"
     )
+    # This test exercises the series duration range. Remove row and identity
+    # clocks so point-over-range precedence does not make it unreachable.
+    row_conditions = dict(row.point_conditions or {})
+    for field in ("duration_s", "duration_h", "time_min", "duration_min"):
+        row_conditions.pop(field, None)
+    row = replace(
+        row,
+        identity=replace(row.identity, exposure=None),
+        point_conditions=row_conditions,
+    )
     formula = row.identity.species.formula
     experiment = context.experiments[row.experiment_id]
     mass_low, mass_high = Decimal("0.000005"), Decimal("0.000070")
@@ -1226,6 +1270,10 @@ def test_langmuir_joint_range_band_prices_all_mass_pressure_duration_corners(
     assert band["basis"] == (
         "sample_mass_and_pressure_and_duration_printed_range_corner_hull"
     )
+    assert band["comparable"] is False
+    assert score._mass_endpoint_prediction_band(
+        1.0, 0.5, 2.0, unit="element_ppm"
+    )["comparable"] is False
     assert any(
         notice.reason.startswith("duration_default_from_printed_range:")
         for notice in prediction.notices
@@ -1327,6 +1375,7 @@ def test_yakovlev_1972_scored_openimcc_duration_range_receipt() -> None:
     residuals = [row for row in residuals if row.reference in target_ids]
     statuses: Counter[str] = Counter()
     refusals: Counter[str] = Counter()
+    identity_unknown_fields: list[tuple[str, object]] = []
     numeric = 0
     ferric_rows = 0
     for residual in residuals:
@@ -1338,6 +1387,10 @@ def test_yakovlev_1972_scored_openimcc_duration_range_receipt() -> None:
                 or ("" if refusal is None else refusal.reason.value)
             )
             refusals[reason] += 1
+            if reason == "identity_unknown":
+                identity_unknown_fields.append(
+                    (residual.reference, detail.get("fields"))
+                )
             continue
         numeric += 1
         statuses[residual.status.value] += 1
@@ -1352,6 +1405,13 @@ def test_yakovlev_1972_scored_openimcc_duration_range_receipt() -> None:
             )
     assert numeric + sum(refusals.values()) == len(rows)
     assert refusals["duration_not_stated"] == 0
+    assert refusals == Counter({
+        "identity_unknown": 14,
+        "channel_missing": 2,
+        "residue_metric_domain": 1,
+    })
+    assert len(identity_unknown_fields) == 14
+    assert all(fields == ["fO2_Pa"] for _, fields in identity_unknown_fields)
     assert sum(
         row.identity.species.formula == "Fe2O3" for row in rows
     ) == 2
@@ -1364,6 +1424,7 @@ def test_yakovlev_1972_scored_openimcc_duration_range_receipt() -> None:
         f"mismatch={statuses['mismatch']} no_band={statuses['no_band']} "
         f"next_refusal={dict(refusals)} Fe2O3_fold_factor="
         f"{float(FE2O3_TO_FEO_TOTAL_WT_FACTOR):.5f} "
+        f"identity_unknown_fields={identity_unknown_fields} "
         f"openimcc_file={openimcc.__file__} openimcc_hash={package_hash}",
         stacklevel=1,
     )

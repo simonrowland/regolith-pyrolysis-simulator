@@ -21908,14 +21908,15 @@ def _mass_endpoint_prediction_band(
     unit: str,
     basis: str = "sample_mass_default_from_printed_range_endpoints",
 ) -> dict[str, object]:
-    """Widened residue band from the two printed-mass endpoints.
+    """Carry endpoint values without treating a normalized corner hull as a band.
 
-    The 10% relative-width gate in ``_residue_interval_record`` is the
-    geometry-uncertainty gate. A printed mass range is the band d-460 says
-    to carry, so ``comparable`` stays True even when the spread is wider
-    than that gate. The reported point is the geometric-mean prediction.
-    The band includes that point, so a measured value inside either
-    endpoint compares at zero distance.
+    Oxide wt% and element ppm divide a species inventory by the remaining
+    bulk mass. Both can change with elapsed time or another ranged input, so
+    endpoint monotonicity of the inventory does not prove monotonicity of the
+    normalized value. A corner hull can miss an interior extremum; keep it for
+    diagnostics and mark those normalized values incomparable so they cannot
+    cause a false mismatch. The unnormalized retention-ratio path keeps its
+    existing comparability decision.
     """
 
     values = (float(point), float(low), float(high))
@@ -21927,7 +21928,7 @@ def _mass_endpoint_prediction_band(
         "point": float(point),
         "lower": lower,
         "upper": upper,
-        "comparable": True,
+        "comparable": unit not in {"oxide_wt_percent", "element_ppm"},
         "unit": unit,
         "basis": basis,
     }

@@ -2316,12 +2316,12 @@ def _geometric_mean_duration_s(low_s: Decimal, high_s: Decimal) -> Decimal:
     """Choose the midpoint on a multiplicative (log-time) range.
 
     A geometric midpoint gives equal multiplicative distance to both ends of
-    a scale-spanning printed duration range. Langmuir integration advances
-    each species inventory monotonically downward with elapsed time and total
-    mass loss monotonically upward, so endpoint bands are exact for those
-    quantities. A normalized oxide wt% can be nonmonotone as species evaporate
-    at different rates, so its two-endpoint band is not guaranteed to bound an
-    interior extremum.
+    a scale-spanning printed duration range. With other inputs fixed, Langmuir
+    integration advances each species inventory monotonically downward with
+    elapsed time and total mass loss monotonically upward, so duration endpoint
+    bands are exact for those quantities. A normalized oxide wt% can be
+    nonmonotone as species evaporate at different rates, so its two-endpoint
+    band is not guaranteed to bound an interior extremum.
     """
 
     if (
@@ -2438,13 +2438,13 @@ def _duration_seconds_with_source(
             source_label("experiment.thermal_schedule.total_duration_s", experiment_duration),
             locator=getattr(experiment_duration, "locator", None),
         )
-    duration_interval = _duration_interval_seconds(experiment_duration)
-    if duration_interval is not None:
-        return resolve_interval(
+    interval_candidates: list[tuple[str, object, Decimal]] = []
+    if experiment_duration is not None:
+        interval_candidates.append((
             "experiment.thermal_schedule.total_duration_s",
             experiment_duration,
-            duration_interval,
-        )
+            Decimal(1),
+        ))
 
     # An unknown located duration_s/duration_h keeps its label when no
     # later clock is a positive number. A later printed zero is the same
@@ -2464,28 +2464,24 @@ def _duration_seconds_with_source(
                 if field == "duration_h"
                 else Decimal(1)
             )
-            interval = _duration_interval_seconds(
-                located, scale_to_seconds=scale_to_seconds
-            )
-            if interval is not None:
-                return resolve_interval(
-                    f"point_conditions.{field}", located, interval
-                )
+            interval_candidates.append((
+                f"point_conditions.{field}", located, scale_to_seconds
+            ))
             note = getattr(getattr(located, "locator", None), "note", None)
+            label = source_label(f"point_conditions.{field}", located)
             if field == "duration_h" and isinstance(note, str) and (
                 "each printed temperature step" in note
             ):
                 # Markova's 15 min is one step in a cumulative series, not a
                 # whole-run hold; the paper does not print the step count/total.
-                return _DurationResolution(
-                    None,
-                    source_label(f"point_conditions.{field}", located),
-                    locator=getattr(located, "locator", None),
-                )
+                if fallback is None:
+                    fallback = _DurationResolution(
+                        None, label, locator=getattr(located, "locator", None)
+                    )
+                continue
             if field == "duration_h" and duration is not None:
                 # 1 h × 3600 s/h = 3600 s; reuse the battery's seconds-per-hour constant.
                 duration *= _SECONDS_PER_HOUR
-            label = source_label(f"point_conditions.{field}", located)
             if duration is None:
                 if fallback is None:
                     fallback = _DurationResolution(
@@ -2500,14 +2496,9 @@ def _duration_seconds_with_source(
             located = point_conditions.get(field)
             if located is None or getattr(located, "locator", None) is None:
                 continue
-            interval = _duration_interval_seconds(
-                located, scale_to_seconds=Decimal(60)
-            )
-            if interval is None:
-                continue
-            return resolve_interval(
-                f"point_conditions.{field}", located, interval
-            )
+            interval_candidates.append((
+                f"point_conditions.{field}", located, Decimal(60)
+            ))
 
     def admit_later(found: tuple[float, str] | None) -> tuple[float, str] | None:
         if found is None:
@@ -2522,10 +2513,16 @@ def _duration_seconds_with_source(
     later = admit_later(_identity_exposure_duration_s(observation))
     if later is None:
         later = admit_later(_point_minute_duration(observation))
-    if later is None:
+    if later is None and observation is not None:
         later = admit_later(_v1_minute_duration(observation))
     if later is not None:
         return _DurationResolution(later[0], later[1])
+    for field, located, scale_to_seconds in interval_candidates:
+        interval = _duration_interval_seconds(
+            located, scale_to_seconds=scale_to_seconds
+        )
+        if interval is not None:
+            return resolve_interval(field, located, interval)
     if fallback is not None:
         return fallback
     return _DurationResolution(None, "no located experiment or row duration")
