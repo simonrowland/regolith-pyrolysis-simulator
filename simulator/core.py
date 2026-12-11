@@ -1376,8 +1376,8 @@ def _publish_vapor_pressure_kernel_result(
     *,
     consumed_transport_pO2_bar: float | None,
     kernel_warnings: tuple[str, ...] | str = (),
-    backend_vp: Mapping[str, Any] | None = None,
-    backend_sources: Mapping[str, Any] | None = None,
+    backend_vp: Mapping[str, Any],
+    backend_sources: Mapping[str, Any],
 ) -> dict[str, Any]:
     """Publish one accepted VAPOR_PRESSURE result to equilibrium state."""
     diagnostic = dict(diagnostic)
@@ -1392,21 +1392,16 @@ def _publish_vapor_pressure_kernel_result(
             existing = [existing] if existing is not None else []
         existing.extend(additions)
         diagnostic['kernel_vapor_pressure_warnings'] = existing
-    backend_vp = dict(
-        backend_vp
-        if backend_vp is not None
-        else getattr(result, 'vapor_pressures_Pa', {}) or {}
-    )
-    backend_sources = dict(
-        backend_sources
-        if backend_sources is not None
-        else getattr(result, 'vapor_pressures_source', {}) or {}
-    )
+    backend_vp = dict(backend_vp)
+    backend_sources = dict(backend_sources)
     diagnostic['backend_vapor_pressures_source'] = dict(backend_sources)
     diagnostic['backend_vapor_pressures_Pa'] = dict(backend_vp)
 
     kernel_vp = diagnostic.get('vapor_pressures_Pa') or {}
-    if kernel_vp:
+    if kernel_vp or (
+        diagnostic.get('status') == 'ok'
+        and 'vapor_pressures_Pa' in diagnostic
+    ):
         kernel_source = PyrolysisSimulator._kernel_vapor_pressure_source(
             diagnostic
         )

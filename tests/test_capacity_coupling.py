@@ -1516,7 +1516,13 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
     )
 
 
-def test_batch_resolver_publishes_fresh_price_with_retained_peer(monkeypatch):
+@pytest.mark.parametrize(
+    'publication_case',
+    ('mixed-ok', 'mixed-unavailable', 'single-evaluation'),
+)
+def test_batch_resolver_publishes_coherent_evaluation_for_closure(
+    monkeypatch, publication_case
+):
     from simulator.langmuir_surface_oxygen import LangmuirSurfaceOxygen
     import simulator.evaporation as evaporation
 
@@ -1527,6 +1533,11 @@ def test_batch_resolver_publishes_fresh_price_with_retained_peer(monkeypatch):
     sim._last_vapor_pressure_diagnostic['pO2_bar'] = 0.025
     sim._evaluated_transport_pO2_recorded = True
     sim._evaluated_transport_pO2_bar = 0.025
+    initial_equilibrium_pressures = dict(equilibrium.vapor_pressures_Pa)
+    initial_equilibrium_sources = dict(equilibrium.vapor_pressures_source)
+    initial_equilibrium_diagnostic = dict(
+        sim._last_vapor_pressure_diagnostic
+    )
     monkeypatch.setattr(
         sim, '_vapor_pressure_dispatch_pO2_bar', lambda: 0.025
     )
@@ -1569,18 +1580,29 @@ def test_batch_resolver_publishes_fresh_price_with_retained_peer(monkeypatch):
         lambda **_kwargs: None,
     )
     provider_results = []
+    provider_calls = []
     provider_prices = (
         {'Fe': 1200.0, 'SiO': 300.0, 'Na': 400.0},
         {'SiO': 350.0},
+        {'Fe': 10.0, 'SiO': 20.0, 'Na': 30.0},
     )
 
-    def fresh_provider(**_kwargs):
+    def fresh_provider(**kwargs):
+        response_index = len(provider_calls)
+        provider_calls.append(dict(kwargs))
+        if response_index == 2 and publication_case == 'mixed-unavailable':
+            raise evaporation.ProviderUnavailableError(
+                'final publication provider unavailable'
+            )
         prices = provider_prices[len(provider_results)]
+        source = (
+            'final-provider' if response_index == 2 else 'fresh-provider'
+        )
         diagnostic = {
             'status': 'ok',
             'vapor_pressures_Pa': dict(prices),
             'vapor_pressures_source': {
-                name: 'fresh-provider' for name in prices
+                name: source for name in prices
             },
             'vapor_pressure_numerator_provenance': {},
             'source_reaction_fO2_bar': 0.001,
@@ -1614,7 +1636,7 @@ def test_batch_resolver_publishes_fresh_price_with_retained_peer(monkeypatch):
     def classify_channels(_sim, flux_overlay, _surface, *, final_pressures, **_kwargs):
         nonlocal classify_calls
         classify_calls += 1
-        if classify_calls == 1:
+        if classify_calls == 1 and publication_case != 'single-evaluation':
             flux_overlay['batch_channel_states']['Fe'] = 'refusal'
             flux_overlay['batch_channel_refusal_codes']['Fe'] = (
                 'first_pass_removed_for_test'
@@ -1624,23 +1646,74 @@ def test_batch_resolver_publishes_fresh_price_with_retained_peer(monkeypatch):
     monkeypatch.setattr(
         EvaporationMixin, '_classify_langmuir_trial_channels', classify_channels
     )
+    resolution_kwargs = (
+        {}
+        if publication_case == 'single-evaluation'
+        else {'cap_proven_zero_proofs': {'Fe': {'proof': 'reopen'}}}
+    )
     sim._resolve_evaporation_batch_flux_state(
         equilibrium,
         temperature_K=1873.15,
-        cap_proven_zero_proofs={'Fe': {'proof': 'reopen'}},
+        **resolution_kwargs,
     )
 
-    # The second OK response contains only SiO. Na's independently known
-    # 400 Pa snapshot from the first evaluation remains in the closure map.
-    assert len(provider_results) == 2
+    if publication_case == 'single-evaluation':
+        # The initial batch is the single closure evaluation: zero fresh
+        # dispatches are independently expected, including no final publish.
+        assert len(provider_calls) == 0
+        assert equilibrium.vapor_pressures_Pa == initial_equilibrium_pressures
+        assert equilibrium.vapor_pressures_source == initial_equilibrium_sources
+        assert (
+            sim._last_vapor_pressure_diagnostic
+            == initial_equilibrium_diagnostic
+        )
+        return
+
+    # Closure mixes the second evaluation's SiO with Na retained from the
+    # first. It therefore asks for one coherent final publication after the
+    # two closure evaluations have completed.
+    assert len(provider_calls) == 3
+    assert provider_calls[2]['observation_pO2_bar'] == pytest.approx(0.025)
     assert provider_results[1].diagnostic['vapor_pressures_Pa'] == {
         'SiO': 350.0
     }
-    assert equilibrium.vapor_pressures_Pa == {'SiO': 350.0, 'Na': 400.0}
-    assert sim._last_vapor_pressure_diagnostic['vapor_pressures_Pa'] == {
-        'SiO': 350.0,
-        'Na': 400.0,
+    if publication_case == 'mixed-unavailable':
+        assert len(provider_results) == 2
+        assert equilibrium.vapor_pressures_Pa == initial_equilibrium_pressures
+        assert equilibrium.vapor_pressures_source == initial_equilibrium_sources
+        assert (
+            sim._last_vapor_pressure_diagnostic
+            == initial_equilibrium_diagnostic
+        )
+        assert sim._evaluated_transport_pO2_recorded is True
+        assert sim._evaluated_transport_pO2_bar is None
+        return
+
+    expected_final_pressures = {'Fe': 10.0, 'SiO': 20.0, 'Na': 30.0}
+    expected_final_sources = {
+        'Fe': 'final-provider',
+        'SiO': 'final-provider',
+        'Na': 'final-provider',
     }
+    assert len(provider_results) == 3
+    assert provider_results[1].diagnostic['vapor_pressures_Pa'] == {
+        'SiO': 350.0
+    }
+    assert provider_results[2].diagnostic['vapor_pressures_Pa'] == (
+        expected_final_pressures
+    )
+    assert equilibrium.vapor_pressures_Pa == expected_final_pressures
+    assert equilibrium.vapor_pressures_source == expected_final_sources
+    assert sim._last_vapor_pressure_diagnostic['vapor_pressures_Pa'] == {
+        'Fe': 10.0,
+        'SiO': 20.0,
+        'Na': 30.0,
+    }
+    assert sim._last_vapor_pressure_diagnostic['vapor_pressures_source'] == (
+        expected_final_sources
+    )
+    assert sim._evaluated_transport_pO2_recorded is True
+    assert sim._evaluated_transport_pO2_bar == pytest.approx(0.025)
 
 
 # Independently expected pass-0 dispatch counts are 0/0/1/1 for the four

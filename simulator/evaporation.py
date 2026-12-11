@@ -210,6 +210,19 @@ def _has_evaporation_parent_oxide(sp_data: Mapping[str, Any] | None) -> bool:
     return isinstance(sp_data, Mapping) and bool(sp_data.get('parent_oxide'))
 
 
+def _build_evaporation_aux_maps_for_host(
+    host: Any,
+    vapor_pressures: dict,
+) -> _EvaporationAuxMaps:
+    """Build flux auxiliary maps for simulator and namespace hosts."""
+    builder = getattr(host, '_build_evaporation_aux_maps', None)
+    if callable(builder):
+        return builder(vapor_pressures)
+    return EvaporationMixin._build_evaporation_aux_maps(
+        host, vapor_pressures
+    )
+
+
 class _InvalidEvaporationStoichiometry(AccountingError):
     """A carrier's declared stoichiometry is malformed or unbalanced."""
 
@@ -3427,7 +3440,11 @@ class EvaporationMixin:
             and not error
             and (
                 provider_status_name == 'ok'
-                or (provider_status_name == '' and unavailable_species)
+                or (
+                    provider_was_called
+                    and provider_status_name == ''
+                    and unavailable_species
+                )
                 or _transport_only_unavailable_result(
                     provider_status_name,
                     provider_diagnostic or {},
@@ -4400,8 +4417,20 @@ class EvaporationMixin:
         max_closure_passes = max(1, len(requested_candidates) + 1)
 
         converged = False
-        redispatched_publication = None
-        redispatched_publication_candidate = None
+        # Track which single provider evaluation supplied each pressure used
+        # by closure. If a stable root mixes evaluations, publish a final full
+        # evaluation instead of combining their maps and provenance.
+        evaluation_id_by_species = {
+            species: 0
+            for species, snapshot in snapshots.items()
+            if isinstance(snapshot, _VapourCarrierSnapshot)
+            and snapshot.pressure_Pa is not None
+        }
+        provider_evaluations: dict[int, tuple[Any, ...]] = {}
+        next_evaluation_id = 1
+        closure_evaluation_ids: set[int] = set()
+        closure_transport_pO2_bar = None
+        closure_succeeded = False
         for _pass in range(max_closure_passes):
             if not active_species:
                 converged = True
@@ -4475,6 +4504,7 @@ class EvaporationMixin:
                 )
 
             provider_result = None
+            fresh_evaluation_id = None
             fresh_diagnostic: Mapping[str, Any] = {}
             fresh_pressures: Mapping[str, Any] = {}
             iteration_transport_pO2 = initial_transport_pO2_bar
@@ -4666,7 +4696,7 @@ class EvaporationMixin:
                     and snapshots[species].pressure_Pa is not None
                     and not snapshots[species].fresh_required
                     and snapshots[species].transport_pO2_bar
-                    == trial_consumed_transport_pO2
+                    == initial_transport_pO2_bar
                     for species in active_species
                 )
             ):
@@ -4717,19 +4747,33 @@ class EvaporationMixin:
                     iteration_transport_pO2 = _positive_transport_pO2_bar(
                         consumed_transport_pO2
                     )
-                    publication_status = (
-                        getattr(provider_result, 'status', None)
-                        or fresh_diagnostic.get('status')
+                    fresh_evaluation_id = next_evaluation_id
+                    next_evaluation_id += 1
+                    evaluation_diagnostic = dict(fresh_diagnostic)
+                    evaluation_diagnostic['vapor_pressures_Pa'] = dict(
+                        fresh_pressures
                     )
-                    if (
-                        not capacity_solve
-                        and str(publication_status or '').lower() == 'ok'
-                    ):
-                        redispatched_publication_candidate = (
-                            consumed_transport_pO2,
-                            getattr(provider_result, 'warnings', ()) or (),
-                            dict(fresh_diagnostic),
+                    response_sources = evaluation_diagnostic.get(
+                        'vapor_pressures_source'
+                    )
+                    if not isinstance(response_sources, Mapping):
+                        response_sources = getattr(
+                            provider_result, 'vapor_pressures_source', {}
                         )
+                    if isinstance(response_sources, Mapping):
+                        evaluation_diagnostic['vapor_pressures_source'] = dict(
+                            response_sources
+                        )
+                    provider_evaluations[fresh_evaluation_id] = (
+                        evaluation_diagnostic,
+                        getattr(provider_result, 'warnings', ()) or (),
+                        consumed_transport_pO2,
+                        str(
+                            getattr(provider_result, 'status', None)
+                            or evaluation_diagnostic.get('status')
+                            or ''
+                        ).lower(),
+                    )
             if zero_trial_o2_observation:
                 # A zero observation is not sent to the provider. Re-evaluate
                 # peers without that unsupported operand, and let the current
@@ -4804,6 +4848,10 @@ class EvaporationMixin:
                         source_reaction_fO2_bar=fresh_source_fO2,
                         transport_pO2_bar=iteration_transport_pO2,
                     )
+                    if fresh_evaluation_id is not None:
+                        evaluation_id_by_species[species] = (
+                            fresh_evaluation_id
+                        )
                     unknown_absence_snapshot_species.discard(species)
                     continue
                 if (
@@ -4875,6 +4923,7 @@ class EvaporationMixin:
                     ),
                     fresh_required=True,
                 )
+                evaluation_id_by_species.pop(species, None)
             if provider_result is None and iteration_snapshots:
                 # Green closes a retained batch publication with the source
                 # fO2 that accompanied that same evaluation. When no provider
@@ -5153,19 +5202,13 @@ class EvaporationMixin:
                 and species not in closure_failures
             }
             if active_after_proof == active_species:
-                if redispatched_publication_candidate is not None:
-                    candidate_pO2, candidate_warnings, candidate_diagnostic = (
-                        redispatched_publication_candidate
-                    )
-                    publication_diagnostic = dict(candidate_diagnostic)
-                    publication_diagnostic.update(iteration_diagnostic)
-                    publication_diagnostic['pO2_bar'] = candidate_pO2
-                    redispatched_publication = (
-                        candidate_pO2,
-                        candidate_warnings,
-                        publication_diagnostic,
-                        dict(iteration_publication),
-                    )
+                closure_evaluation_ids = {
+                    evaluation_id_by_species[species]
+                    for species in current_publication
+                    if species in evaluation_id_by_species
+                }
+                closure_transport_pO2_bar = iteration_transport_pO2
+                closure_succeeded = True
                 initial_closure_outcome = (
                     EvaporationMixin._vapour_batch_resolution_outcome(
                         self,
@@ -5196,6 +5239,27 @@ class EvaporationMixin:
                 )
                 converged = True
                 break
+            if (
+                not active_after_proof
+                and active_species
+                and all(
+                    isinstance(channel_states, Mapping)
+                    and channel_states.get(species) == 'zero_by_physics'
+                    for species in active_species
+                )
+            ):
+                # An empty active set reached by cap-zero proofs is a closed
+                # result, just like an unchanged active set.
+                closure_evaluation_ids = {
+                    evaluation_id_by_species[species]
+                    for species in current_publication
+                    if species in evaluation_id_by_species
+                }
+                closure_transport_pO2_bar = iteration_transport_pO2
+                closure_succeeded = True
+                active_species = active_after_proof
+                converged = True
+                break
             active_species = active_after_proof
         if not converged:
             diagnostic = {
@@ -5207,31 +5271,137 @@ class EvaporationMixin:
             raise EvaporationFluxRefusal(
                 'vapour_batch_active_set_did_not_converge', diagnostic
             )
-        if redispatched_publication is not None:
-            (
-                redispatched_pO2_bar,
-                redispatched_warnings,
-                redispatched_diagnostic,
-                closure_pressures,
-            ) = (
-                redispatched_publication
-            )
-            redispatched_diagnostic['vapor_pressures_Pa'] = dict(
-                closure_pressures
-            )
+        if not capacity_solve and closure_succeeded:
             from simulator.core import _publish_vapor_pressure_kernel_result
 
-            vapor_pressure_diagnostic = (
-                _publish_vapor_pressure_kernel_result(
-                    self,
-                    equilibrium,
-                    redispatched_diagnostic,
-                    consumed_transport_pO2_bar=redispatched_pO2_bar,
-                    kernel_warnings=redispatched_warnings,
-                    backend_vp=initial_backend_vp,
-                    backend_sources=initial_backend_sources,
-                )
-            )
+            if len(closure_evaluation_ids) == 1:
+                evaluation_id = next(iter(closure_evaluation_ids))
+                if evaluation_id != 0:
+                    (
+                        evaluation_diagnostic,
+                        evaluation_warnings,
+                        evaluation_consumed_pO2_bar,
+                        evaluation_status,
+                    ) = provider_evaluations[evaluation_id]
+                    if evaluation_status == 'ok':
+                        evaluation_diagnostic = dict(evaluation_diagnostic)
+                        evaluation_diagnostic['status'] = evaluation_status
+                        vapor_pressure_diagnostic = (
+                            _publish_vapor_pressure_kernel_result(
+                                self,
+                                equilibrium,
+                                evaluation_diagnostic,
+                                consumed_transport_pO2_bar=(
+                                    evaluation_consumed_pO2_bar
+                                ),
+                                kernel_warnings=evaluation_warnings,
+                                backend_vp=initial_backend_vp,
+                                backend_sources=initial_backend_sources,
+                            )
+                        )
+            elif len(closure_evaluation_ids) > 1:
+                final_dispatch_kwargs = dict(dispatch_kwargs)
+                if closure_transport_pO2_bar is not None:
+                    final_dispatch_kwargs['observation_pO2_bar'] = (
+                        closure_transport_pO2_bar
+                    )
+                else:
+                    final_dispatch_kwargs.pop('observation_pO2_bar', None)
+                try:
+                    final_result, final_dispatch_pO2_bar = dispatch_current(
+                        **final_dispatch_kwargs
+                    )
+                except ProviderUnavailableError:
+                    final_result = None
+                    final_dispatch_pO2_bar = None
+
+                final_published = False
+                if final_result is not None:
+                    final_raw_diagnostic = getattr(
+                        final_result, 'diagnostic', {}
+                    )
+                    final_diagnostic = (
+                        dict(final_raw_diagnostic)
+                        if isinstance(final_raw_diagnostic, Mapping)
+                        else {}
+                    )
+                    final_pressures = final_diagnostic.get(
+                        'vapor_pressures_Pa'
+                    )
+                    if not isinstance(final_pressures, Mapping):
+                        final_pressures = getattr(
+                            final_result, 'vapor_pressures_Pa', {}
+                        )
+                    if isinstance(final_pressures, Mapping):
+                        final_diagnostic['vapor_pressures_Pa'] = dict(
+                            final_pressures
+                        )
+                    final_sources = final_diagnostic.get(
+                        'vapor_pressures_source'
+                    )
+                    if not isinstance(final_sources, Mapping):
+                        final_sources = getattr(
+                            final_result, 'vapor_pressures_source', {}
+                        )
+                    if isinstance(final_sources, Mapping):
+                        final_diagnostic['vapor_pressures_source'] = dict(
+                            final_sources
+                        )
+                    final_status = str(
+                        getattr(final_result, 'status', None)
+                        or final_diagnostic.get('status')
+                        or ''
+                    ).lower()
+                    full_final_map = (
+                        isinstance(final_pressures, Mapping)
+                        and all(
+                            isinstance(
+                                final_pressures.get(species), Real
+                            )
+                            and not isinstance(
+                                final_pressures.get(species), bool
+                            )
+                            and math.isfinite(
+                                float(final_pressures[species])
+                            )
+                            and float(final_pressures[species]) >= 0.0
+                            for species in requested_candidates
+                        )
+                    )
+                    if isinstance(final_pressures, Mapping) and (
+                        final_status == 'ok'
+                        or (
+                            final_status == 'out_of_domain'
+                            and full_final_map
+                        )
+                    ):
+                        final_diagnostic['status'] = final_status
+                        final_consumed_pO2_bar = (
+                            pressure_vapour_evaluation_consumed(
+                                final_diagnostic,
+                                dispatch_pO2_bar=final_dispatch_pO2_bar,
+                            )
+                        )
+                        vapor_pressure_diagnostic = (
+                            _publish_vapor_pressure_kernel_result(
+                                self,
+                                equilibrium,
+                                final_diagnostic,
+                                consumed_transport_pO2_bar=(
+                                    final_consumed_pO2_bar
+                                ),
+                                kernel_warnings=(
+                                    getattr(final_result, 'warnings', ()) or ()
+                                ),
+                                backend_vp=initial_backend_vp,
+                                backend_sources=initial_backend_sources,
+                            )
+                        )
+                        final_published = True
+                if not final_published:
+                    # The previously published map remains intact, but its
+                    # operand can no longer certify it after mixed closure.
+                    remember_evaluated_transport_pO2(self, None)
         published_pressures = dict(
             closed_pressures if langmuir_surface is not None else {}
         )
@@ -9936,7 +10106,8 @@ class EvaporationMixin:
             for species, state in overlay_states.items():
                 if state == 'zero_by_physics':
                     auxiliary_species_pressures.setdefault(str(species), 0.0)
-        aux_maps = self._build_evaporation_aux_maps(
+        aux_maps = _build_evaporation_aux_maps_for_host(
+            self,
             auxiliary_species_pressures
         )
         auxiliary_unavailable = dict(
