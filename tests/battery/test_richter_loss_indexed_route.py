@@ -26,7 +26,6 @@ from simulator.battery.migrate import Migrator
 from simulator.battery.records import Execution
 from simulator.battery.residue import (
     LossIndexedResidueDecision,
-    ResidueInventoryRefusal,
     _select_loss_indexed_extent,
     loss_indexed_residue_decision,
     predict_knudsen_residue_composition,
@@ -95,7 +94,9 @@ def _row(result, key: str, formula: str):
     )
 
 
-def _sentinel(reference, engine, evidence: str) -> EnginePrediction:
+def _sentinel(
+    reference, engine, evidence: str, refusal_detail=None
+) -> EnginePrediction:
     return EnginePrediction(
         engine=engine,
         channel=ENGINE_CHANNELS[engine],
@@ -108,6 +109,7 @@ def _sentinel(reference, engine, evidence: str) -> EnginePrediction:
         authority=Authority.BRIDGE,
         coefficient_sources=ENGINE_COEFFICIENT_SOURCES[engine],
         identity=reference.identity,
+        refusal_detail=refusal_detail if refusal_detail is not None else {},
     )
 
 
@@ -126,6 +128,12 @@ def _stub_predictors(called: list[tuple[str, str]]):
             reference,
             engine,
             f"{engine.value}:richter-residue:{reference.experiment_id}",
+            refusal_detail={
+                "residue_identity_conditions": {
+                    "total_pressure_Pa": "0.1",
+                    "fO2_consumed": False,
+                },
+            },
         )
 
     return knudsen, clock
@@ -190,10 +198,14 @@ def test_printed_loss_uses_the_loss_indexed_owner_and_the_clock_is_the_decline(
             assert residual.numeric is not None
             assert residual.numeric.value == Decimal("0")
         else:
-            # r-13 has no printed loss, so the clock is selected. Its
-            # comparison stays refused; this test does not invent a number.
+            # r-13 has no printed loss, so the clock is selected. With the
+            # clock's residue identity conditions, fO2 is not the refusal:
+            # the row has no located sample mass.
             assert ":richter-residue:" in evidence
-            assert residual.status.value == "refused"
+            assert residual.numeric is None
+            assert residual.refusal is not None
+            assert residual.refusal.reason.value == "identity_unknown"
+            assert residual.refusal.detail["fields"] == ["sample_mass_kg"]
     positive_ids = {
         obs_id
         for obs_id, row in result.observations.items()
@@ -240,8 +252,10 @@ def test_mutating_the_owner_to_decline_restores_the_richter_clock(
         assert ":richter-residue:" in (residual.execution.call_evidence or "")
 
 
-def test_zero_printed_loss_stays_outside_the_integrator_domain(richter):
-    """R3-2 prints 0% loss. The path domain is 0 < x < 1. Do not special-case it."""
+def test_zero_printed_loss_predicts_the_start_composition(monkeypatch, richter):
+    """A printed loss of 0 is the start. The integrator path stays 0 < x < 1."""
+
+    import simulator.battery.residue as residue
 
     result = richter
     row = _row(result, ZERO_LOSS, "SiO2")
@@ -249,14 +263,52 @@ def test_zero_printed_loss_stays_outside_the_integrator_domain(richter):
     pool = result.observations.values()
     decision = loss_indexed_residue_decision(experiment, row, pool)
     assert decision.route == "vacuum_free_evaporation"
-    with pytest.raises(ResidueInventoryRefusal) as exc:
-        _select_loss_indexed_extent(row, pool)
-    assert exc.value.reason == "printed_temperature_path_missing_or_invalid"
-    with pytest.raises(ResidueInventoryRefusal) as predicted:
-        predict_knudsen_residue_composition(
-            "openimcc", row, experiment, pool
+    extent = _select_loss_indexed_extent(row, pool)
+    assert extent.target == 0.0
+
+    def integrator_must_not_run(initial, channels, pressure_model, **kwargs):
+        raise AssertionError("zero printed loss must not call the integrator")
+
+    monkeypatch.setattr(
+        residue,
+        "integrate_knudsen_residue_inventory",
+        integrator_must_not_run,
+    )
+    predicted = predict_knudsen_residue_composition(
+        "openimcc", row, experiment, pool
+    )
+    start = residue._initial_oxide_wt_percent(experiment.sample, row)
+    assert predicted["notices"] == ()
+    assert predicted["composition_wt_pct"] == {
+        oxide: float(weight) for oxide, weight in start.items()
+    }
+    context, keep = _context_for(result, {ZERO_LOSS})
+    residuals, _candidates = score_store(
+        context,
+        engines=(Engine.OPENIMCC,),
+        rail=Rail.RESIDUE_COMPOSITION,
+    )
+    matched = [
+        residual for residual in residuals if residual.reference in keep
+    ]
+    assert len(matched) == 4
+    for residual in matched:
+        reference = result.observations[residual.reference]
+        formula = reference.identity.species.formula
+        evidence = residual.execution.call_evidence or ""
+        assert evidence == "openimcc:knudsen_residue_extent"
+        assert residual.numeric is not None
+        assert residual.refusal is None
+        printed = point_magnitude(reference.value)
+        # Residual is the owner's start minus the printed oxide. R3-2's
+        # printed oxides are this charge's t=0 analysis; the start is the
+        # shared sample.initial_composition, so the difference is not zero.
+        assert residual.numeric.value == Decimal(str(start[formula])) - printed
+        assert not any(
+            "melt_well_mixed_assumed" in notice.reason
+            or "thermal_schedule.method" in notice.reason
+            for notice in residual.notices
         )
-    assert predicted.value.reason == "printed_temperature_path_missing_or_invalid"
 
 
 def test_openimcc_r3_10_is_scored_at_the_printed_loss(monkeypatch, richter):
@@ -297,8 +349,21 @@ def test_openimcc_r3_10_is_scored_at_the_printed_loss(monkeypatch, richter):
     assert len(matched) == 4
     assert recorded
     assert all(item == pytest.approx(target) for item in recorded)
+    # OpenIMCC wt% at the printed 32% loss. Model minus the printed oxide.
+    predicted_wt_pct = {
+        "MgO": 6.71502527,
+        "Al2O3": 28.51096173,
+        "SiO2": 30.81376147,
+        "CaO": 33.96025153,
+    }
     for residual in matched:
+        reference = result.observations[residual.reference]
+        formula = reference.identity.species.formula
         evidence = residual.execution.call_evidence or ""
         assert evidence == "openimcc:knudsen_residue_extent"
         assert residual.numeric is not None
         assert residual.status.value == "no_band"
+        printed = float(point_magnitude(reference.value))
+        assert float(residual.numeric.value) == pytest.approx(
+            predicted_wt_pct[formula] - printed, rel=1e-6
+        )
