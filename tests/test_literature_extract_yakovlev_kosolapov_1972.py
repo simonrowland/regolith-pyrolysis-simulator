@@ -46,7 +46,7 @@ def _assert_yk_pressure_conversion(experiment: dict) -> None:
     assert Decimal(oxygen_value["point"]) == battery_migrate.torr_to_pa(
         Decimal("1e-7")
     )
-    assert oxygen_value["approximate"] is True
+    assert oxygen_value["approximate"] is False
     assert "pO2 10^-7 torr" in oxygen["locator"]["note"]
 
     for locator in (pressure["locator"], oxygen["locator"]):
@@ -119,7 +119,7 @@ def test_yk_builtin_probe_clears_pressure_refusal() -> None:
     oxygen = experiment.fO2_control.oxygen_partial_pressure_Pa
     assert oxygen is not None and oxygen.state.is_value
     assert oxygen.state.value.kind is ValueKind.POINT
-    assert oxygen.state.value.approximate is True
+    assert oxygen.state.value.approximate is False
 
     observations = list(result.observations.values())
     assert len(observations) == 17
