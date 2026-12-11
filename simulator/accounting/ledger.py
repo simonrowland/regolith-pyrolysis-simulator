@@ -1497,10 +1497,10 @@ class AtomLedger:
             # balance in full; both amounts are mol element-atoms and differ by at most the
             # 5e-14 relative gate. Zero demand never enters; partial debits
             # retain the well-mixed ratio below.
-            # The tolerance reference is this species' same-commit flow. The
-            # pre-existing stock is not arithmetic performed by this
-            # transition and cannot widen the gate for a small withdrawal;
-            # both values are mol element-atoms.
+            # The gross operand is this species' same-commit flow; the shared
+            # comparison also includes physical and tracked stock magnitudes.
+            # Sibling species and prior commits stay outside the reference;
+            # all values are mol element-atoms.
             gross_scale = max(abs(demand), gross_scale)
             full_withdrawal = _is_full_origin_withdrawal(
                 demand,
@@ -2212,11 +2212,11 @@ class AtomLedger:
                             # Premise: a full species debit converted kg->mol
                             # can differ by a few ulps from its origin sum.
                             # Algebra accepts only an overdraw bounded by
-                            # 5e-14 times this account-element's same-commit
-                            # gross flow; units are mol-atoms. This avoids a
-                            # minted residue across accounts without scaling
-                            # by old stock. Limit: partial draws use the
-                            # pro-rata allocator, and larger overdraws refuse.
+                            # 5e-14*max(debit, available, same-commit gross
+                            # account-element flow); units are mol-atoms. This
+                            # keeps the book-scoped gate without an absolute
+                            # floor. Limit: partial draws use the pro-rata
+                            # allocator, and larger overdraws refuse.
                             pool_withdrawal = {
                                 origin: float(account_origins.get(origin, 0.0))
                                 for origin in MATERIAL_ORIGINS
@@ -2311,9 +2311,10 @@ class AtomLedger:
                     ):
                         # Premise: a full-origin debit can exceed its source
                         # by representational residue after kg/mole roundtrip.
-                        # Algebra clamps W to I when 0 < W-I <= 5e-14*max(W,I);
-                        # both are mol-atoms. The bounded residue is dropped
-                        # from the debit attribution, never minted as origin.
+                        # Algebra clamps W to I when the excess is within
+                        # 5e-14*max(W, I, same-commit account-element gross);
+                        # all are mol-atoms. The bounded residue is dropped
+                        # from debit attribution, never minted as origin.
                         debited = available_origin
                         origin_allocation[origin][element] = debited
                     elif deficit > 0.0:
@@ -2866,8 +2867,8 @@ class AtomLedger:
                 ):
                     raise OriginUnresolvedError(
                         "origin credit does not close: "
-                        f"{account}.{element}: origin={allocated:.12g}, "
-                        f"physical={float(amount):.12g} mol-atoms"
+                        f"{account}.{element}: origin={allocated!r}, "
+                        f"physical={float(amount)!r} mol-atoms"
                     )
                 if unresolved_allocation.get(element, 0.0) <= _origin_atom_tolerance(
                     float(amount)
@@ -4038,23 +4039,34 @@ def _reconcile_origin_projection(
                 continue
             # Numerical reconciliation scales typed buckets together; it never
             # invents one origin as the complement of another. Invent-from-
-            # empty is refused above; scale here only redistributes already
-            # tracked origin mass onto the physical species total.
+            # empty is refused above; scale redistributes already-tracked mass
+            # onto the physical total. Independent bucket multiplications can
+            # leave one floating-point residue, so close it on the largest
+            # existing bucket. Units are mol-atoms; the shared closer refuses
+            # residue larger than 5e-14 of this total.
             scale = physical / tracked_total
+            scaled_buckets = {
+                str(origin): max(0.0, float(amount) * scale)
+                for origin, amount in origin_amounts.items()
+            }
+            scaled_buckets["unresolved"] = unknown * scale
+            scaled_buckets = _close_largest_bucket_residue(
+                scaled_buckets, physical
+            )
             for origin in tuple(origin_amounts):
                 _set_origin_balance(
                     origins,
                     account,
                     element,
                     origin,
-                    max(0.0, float(origin_amounts[origin]) * scale),
+                    float(scaled_buckets.get(origin, 0.0)),
                     0.0,
                 )
             _set_element_balance(
                 unresolved,
                 account,
                 element,
-                unknown * scale,
+                float(scaled_buckets.get("unresolved", 0.0)),
                 0.0,
             )
             _clean_origin_method_if_empty(
@@ -4352,17 +4364,21 @@ def _origin_close_enough(
     *,
     gross_scale: float = 0.0,
 ) -> bool:
-    # Premise: rounding error is bounded by the magnitudes of terms that
-    # produced the book in this commit. Algebra uses 5e-14 * G, where G is the
-    # caller's gross flow for this book (account+element for an aggregate
-    # pool, account+species+element for a species book). Units are mol-atoms.
-    # Limit: prior stock, sibling species, and an absolute floor cannot widen
-    # the gate; if this commit has no flow, the comparison must be exact.
+    # Premise: a book mismatch can be bounded by either the represented stock
+    # or arithmetic performed in this commit. Algebra uses 5e-14 times
+    # max(|physical|, |tracked|, G), where G is the caller's book-scoped gross
+    # flow (account+element for a pool, account+species+element for a species
+    # book). Units are mol-atoms. Limit: prior transitions, sibling species,
+    # and an absolute floor do not widen the gate.
     # Receipt sanity: condense_AlO debited 2.5908587621974084e-8 kg AlO,
     # which is 6.02798115755904e-7 mol Al; the 4.49415309969838e-12 mol
     # residue therefore has a >=1.34e5:1 gross/residual ratio. Its 1.25e-24 mol
     # origin gap is below the minimum 3.01e-20 mol bound from this unchanged gate.
-    scale = abs(float(gross_scale))
+    scale = max(
+        abs(float(left)),
+        abs(float(right)),
+        abs(float(gross_scale)),
+    )
     return abs(float(left) - float(right)) <= (
         scale * POOL_WITHDRAWAL_RELATIVE_TOLERANCE
     )
@@ -4378,7 +4394,8 @@ def _is_full_origin_withdrawal(
     # Premise: a small underdraw leaves real canonical inventory. Algebra:
     # request < available therefore uses the pro-rata allocator even when
     # |available-request| is small; request >= available may absorb only an
-    # overdraw within 5e-14 of this commit's gross flow. Units are mol-atoms.
+    # overdraw within 5e-14*max(request, available, gross). Units are
+    # mol-atoms, and gross remains scoped to this book and commit.
     # Limit: overdraws
     # beyond the existing relative gate still refuse, and positive remainders
     # retain every pre-debit origin share.

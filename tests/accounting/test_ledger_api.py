@@ -386,6 +386,55 @@ def test_small_cleaned_melt_debit_maps_shuttle_origins_without_cancellation():
             ), species
 
 
+def test_cleaned_melt_pool_closes_one_ulp_before_small_debit():
+    ledger = AtomLedger()
+    account = "process.cleaned_melt"
+    species = "MgO"
+    tracked_before = math.fsum((8_000.0, 2_000.0, 1.0 / 3.0))
+    physical_before = math.nextafter(tracked_before, math.inf)
+    ledger.load_external_mol(
+        account,
+        {species: physical_before},
+        source="one-ulp mixed-origin cleaned melt fixture",
+        material_origin="feedstock",
+    )
+    ledger._origin_atom_moles[account]["O"] = {
+        "feedstock": 8_000.0,
+        "reagent": 2_000.0,
+    }
+    ledger._unresolved_origin_atom_moles.setdefault(account, {})[
+        "O"
+    ] = 1.0 / 3.0
+
+    # Premise: a cleaned-melt element pool can be one ULP high after scaling
+    # the existing 8000 feedstock + 2000 reagent + 1/3 unresolved mol onto its
+    # physical stock. Algebra uses tolerance 5e-14*max(|physical|,|tracked|,
+    # small gross); at ~10000 mol, one ULP is below that bound. The post-debit
+    # reconciliation closes the rounding residue on the largest bucket. Units
+    # are mol O-atoms. Limit: this applies only to same-commit rounding and
+    # keeps the account's species-book gross scope for sibling species.
+    assert physical_before == math.nextafter(tracked_before, math.inf)
+    assert physical_before - tracked_before == math.ulp(tracked_before)
+    ledger.move(
+        "small_debit_after_cleaned_melt_scale",
+        account,
+        "terminal.offgas",
+        {species: 1.0e-3 * resolve_species_formula(
+            species, ledger.registry
+        ).molar_mass_kg_per_mol()},
+    )
+
+    physical_after = ledger.mol_by_account(account)[species]
+    tracked_after = math.fsum((
+        *ledger._origin_atom_moles[account]["O"].values(),
+        ledger._unresolved_origin_atom_moles[account]["O"],
+    ))
+    assert tracked_after == physical_after
+    assert ledger._origin_atom_moles[account]["O"]["feedstock"] > 0.0
+    assert ledger._origin_atom_moles[account]["O"]["reagent"] > 0.0
+    assert ledger._unresolved_origin_atom_moles[account]["O"] > 0.0
+
+
 def test_near_full_mixed_overhead_na2_debit_keeps_origin_shares_in_species_book():
     ledger = AtomLedger()
     account = "process.overhead_gas"

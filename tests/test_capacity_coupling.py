@@ -1090,14 +1090,17 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     from tests.studio_pin_support import capacity_pin_values
 
     pins = capacity_pin_values(snapshot)
-    raw_tio_kg_hr = float(
-        sim._last_evaporation_flux_diagnostic["evaporation_flux_kg_hr"]["TiO"]
-    )
-    # Premise: the ledger commits only parent-bearing rates above the 1e-12
-    # kg/h floor. Algebra compares this step's pre-inventory raw TiO rate
-    # directly with that floor. Units are kg/h. Limit: this proves only the
-    # first C0 step and does not claim a positive committed TiO transition.
+    flux_diagnostic = sim._last_evaporation_flux_diagnostic
+    below_threshold_rates = flux_diagnostic[
+        "below_threshold_evaporation_flux"
+    ]["fluxes_kg_hr"]
+    raw_tio_kg_hr = float(below_threshold_rates["TiO"])
+    # Premise: the publisher includes rates strictly above zero and at or
+    # below 1e-12 kg/h in the typed below-threshold bucket, never the committed
+    # map. Algebra checks that routing contract directly. Units are kg/h.
+    # Limit: this is the first C0 step and does not claim a committed TiO leg.
     assert 0.0 < raw_tio_kg_hr <= 1.0e-12
+    assert "TiO" not in flux_diagnostic["evaporation_flux_kg_hr"]
     # Premise: 2dd36665f9 routes evaporation coproduct O2 into the same-hour
     # gas, changing surface pO2 and each oxide's P_eq. Algebra: the published
     # carrier law solves q=K(P_eq-p)=C(p-p_sink), hence
@@ -1697,21 +1700,23 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
         assert offgas.get(species, 0.0) > 0.0, species
     # Premise: every Al2O product molecule draws only from its Al2O3 parent,
     # whose first-order inventory limiter applies over this one-hour step.
-    # Algebra uses k = (requested parent kg / interval h) / available parent kg
-    # [h^-1], then committed/raw = (1-exp(-k*dt))/(k*dt), evaluated with
-    # expm1 for the small-k limit. Units cancel in the ratio, leaving kg/h on
-    # both rates. Limit: other parent-oxide groups have their own k and are not
-    # folded into this Al2O3 rate.
-    parent_limit = sim._last_evaporation_flux_diagnostic[
-        "parent_oxide_limited_vapor"
-    ]["Al2O"]
-    assert parent_limit["parent_oxide"] == "Al2O3"
-    interval_hr = float(parent_limit["interval_hr"])
-    available_parent_kg = float(parent_limit["available_parent_kg"])
-    requested_parent_kg = float(parent_limit["requested_parent_kg"])
+    # Algebra uses the production group k = total_parent_draw_kg_hr /
+    # available_parent_kg [h^-1], then committed/raw = -expm1(-k*dt)/(k*dt).
+    # Units cancel in the ratio, leaving kg/h on both rates. Limit: other
+    # parent-oxide groups have their own k and are not folded into this rate.
+    parent_depletion = flux_diagnostic["parent_oxide_depletion"]["Al2O"]
+    assert parent_depletion["parent_oxide"] == "Al2O3"
+    interval_hr = float(parent_depletion["interval_hr"])
+    available_parent_kg = float(parent_depletion["available_parent_kg"])
+    total_parent_draw_kg_hr = float(
+        parent_depletion["total_parent_draw_kg_hr"]
+    )
     assert interval_hr == pytest.approx(1.0, rel=0.0, abs=0.0)
-    assert available_parent_kg > 0.0 and requested_parent_kg > 0.0
-    k_per_hr = requested_parent_kg / interval_hr / available_parent_kg
+    assert available_parent_kg > 0.0 and total_parent_draw_kg_hr > 0.0
+    k_per_hr = total_parent_draw_kg_hr / available_parent_kg
+    assert float(parent_depletion["k_hr"]) == pytest.approx(
+        k_per_hr, rel=1.0e-15, abs=0.0
+    )
     depletion_exponent = k_per_hr * interval_hr
     expected_committed_rate_kg_hr = raw_al2o * (
         -math.expm1(-depletion_exponent) / depletion_exponent

@@ -7338,7 +7338,7 @@ class EvaporationMixin:
         supply_out: dict[str, float] | None = None,
         inventory_notices_out: list[dict[str, Any]] | None = None,
     ) -> dict[str, float]:
-        """Pure frozen-inventory transform from raw HK rates to actual rates.
+        """Apply the frozen-inventory transform from raw HK rates to actual rates.
 
         Premise: one parent oxide is one well-mixed inventory, and every
         product that clears the debit floor draws it in proportion to its
@@ -7474,6 +7474,28 @@ class EvaporationMixin:
                 and total_parent_draw_kg_hr > 1e-12
             )
             k_hr = total_parent_draw_kg_hr / available_parent_kg
+            flux_diagnostic = getattr(
+                self, '_last_evaporation_flux_diagnostic', None
+            )
+            if not isinstance(flux_diagnostic, dict):
+                flux_diagnostic = {}
+                self._last_evaporation_flux_diagnostic = flux_diagnostic
+            parent_depletion = flux_diagnostic.setdefault(
+                'parent_oxide_depletion', {}
+            )
+            if not isinstance(parent_depletion, dict):
+                parent_depletion = {}
+                flux_diagnostic['parent_oxide_depletion'] = parent_depletion
+            for entry in entries:
+                parent_depletion[str(entry['species'])] = {
+                    'parent_oxide': str(parent_oxide),
+                    'available_parent_kg': float(available_parent_kg),
+                    'total_parent_draw_kg_hr': float(
+                        total_parent_draw_kg_hr
+                    ),
+                    'k_hr': float(k_hr),
+                    'interval_hr': float(dt_hr),
+                }
             depletion_fraction = -math.expm1(-k_hr * dt_hr)
             depletion_fraction = max(
                 0.0, min(max_fraction, depletion_fraction))
