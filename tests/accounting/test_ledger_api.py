@@ -526,6 +526,74 @@ def test_near_full_mixed_overhead_atomic_na_debit_keeps_origin_shares():
     assert ledger._overhead_species_na_unresolved_moles.get(species, 0.0) == 0.0
 
 
+def test_near_full_mixed_overhead_na_debit_closes_sub_gate_remainder():
+    ledger = AtomLedger()
+    account = "process.overhead_gas"
+    species = "Na"
+    available_mol = 0.5845726099995358
+    debit_mol = 0.5845726089734927
+    stock_by_origin = {
+        "feedstock": 0.75 * available_mol,
+        "reagent": available_mol - 0.75 * available_mol,
+    }
+    assert math.fsum(stock_by_origin.values()) == available_mol
+    for origin, amount in stock_by_origin.items():
+        ledger.load_external_mol(
+            account,
+            {species: amount},
+            source=f"near-full Na {origin}",
+            material_origin=origin,
+        )
+
+    transition_name = "near_full_mixed_overhead_na_debit"
+    credit = ledger.credit_mol(
+        "terminal.offgas",
+        {species: debit_mol},
+        meta={
+            "origin_credit_sources": {
+                "terminal.offgas": {
+                    species: {
+                        "Na": [{
+                            "account": account,
+                            "species": species,
+                            "mol_atoms": debit_mol,
+                        }]
+                    }
+                }
+            }
+        },
+    )
+    applied = ledger.apply(LedgerTransition(
+        name=transition_name,
+        debits=(ledger.debit_mol(account, {species: debit_mol}),),
+        credits=(credit,),
+    ))
+
+    remaining_mol = ledger.mol_by_account(account)[species]
+    origin_book = ledger._overhead_species_na_origin_moles[species]
+    expected_remaining_mol = available_mol - debit_mol
+    # Premise: the remaining 1.026e-9 mol is the physical stock minus the
+    # named 0.5845726089734927 mol debit. Algebra closes the total and each
+    # loaded origin share at 5e-14*max(debit, available) ≈ 2.92e-14 mol; the
+    # original ~1e-17 mol rounding residue is inside that gate. Units are mol
+    # Na atoms. Limit: each remainder share is bounded by its loaded stock, so
+    # closure cannot authorize an overdraw beyond the pool.
+    assert applied.name == transition_name
+    assert remaining_mol == pytest.approx(
+        expected_remaining_mol, rel=0.0, abs=math.ulp(available_mol)
+    )
+    assert math.fsum(origin_book.values()) == pytest.approx(
+        remaining_mol, rel=0.0, abs=math.ulp(available_mol)
+    )
+    for origin, stock_mol in stock_by_origin.items():
+        # The well-mixed remainder retains the loaded 75:25 origin ratio;
+        # differences are bounded by one ULP at the ~0.58 mol source scale.
+        expected_origin_mol = remaining_mol * stock_mol / available_mol
+        assert origin_book[origin] == pytest.approx(
+            expected_origin_mol, rel=0.0, abs=math.ulp(available_mol)
+        )
+
+
 def test_retained_holdup_debit_uses_species_origins_not_account_mix():
     ledger = AtomLedger()
     account = CONDENSATION_RETAINED_HOLDUP_ACCOUNT

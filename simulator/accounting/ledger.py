@@ -1379,6 +1379,7 @@ class AtomLedger:
         prior_debit_species_atoms: Mapping[
             tuple[str, str], Mapping[str, float]
         ],
+        transition_name: str,
     ) -> tuple[
         dict[str, float],
         float,
@@ -1452,7 +1453,8 @@ class AtomLedger:
                 ):
                     raise OriginUnresolvedError(
                         "species origin book is out of sync before "
-                        f"debit: transition={lot.source!r}, species={species!r}, "
+                        f"debit: transition={transition_name!r}, "
+                        f"lot_source={lot.source!r}, species={species!r}, "
                         f"element={element!r}, physical={current_species_element!r}, "
                         f"tracked={available!r}, "
                         f"gross_species_element_atoms={gross_scale!r}"
@@ -1556,8 +1558,14 @@ class AtomLedger:
                         )
                         for bucket, amount in pool.items()
                     }
+                    # The remainder can be ~1e-9 mol after subtracting
+                    # ~0.58 mol terms. Bound its closure at the debit/pool
+                    # scale and cap every correction by the source bucket.
                     remaining = _close_largest_bucket_residue(
-                        remaining, remaining_total
+                        remaining,
+                        remaining_total,
+                        upper_bounds=pool,
+                        reference_total=max(abs(demand), abs(available)),
                     )
                 else:
                     allocated = allocate_pool_withdrawal(
@@ -1575,7 +1583,8 @@ class AtomLedger:
             except PoolWithdrawalError as exc:
                 raise OriginUnresolvedError(
                     "species element provenance cannot fund debit: "
-                    f"transition={lot.source!r}, account={lot.account!r}, "
+                    f"transition={transition_name!r}, "
+                    f"lot_source={lot.source!r}, account={lot.account!r}, "
                     f"species={species!r}, element={element!r}, "
                     f"debit={demand!r}, available={available!r} mol-atoms"
                 ) from exc
@@ -1593,7 +1602,10 @@ class AtomLedger:
                 }
                 if remaining_total > 0.0:
                     remaining = _close_largest_bucket_residue(
-                        remaining, remaining_total
+                        remaining,
+                        remaining_total,
+                        upper_bounds=pool,
+                        reference_total=max(abs(demand), abs(available)),
                     )
             # Premise: physical species stocks and their provenance stocks are
             # both updated by this debit. Algebra stores the pro-rata remainder
@@ -1972,6 +1984,7 @@ class AtomLedger:
                         gross_atom_moles_by_account_species_element
                     ),
                     prior_debit_species_atoms=debit_species_physical_atoms,
+                    transition_name=transition.name,
                 )
                 origin_allocation["feedstock"][element] = by_origin.get(
                     "feedstock", 0.0
