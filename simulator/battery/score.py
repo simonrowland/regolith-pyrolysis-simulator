@@ -20736,16 +20736,107 @@ _LANGMUIR_PRESET_ORIGIN = "langmuir-residue-preset"
 
 
 def _residue_sample_token(observation: Observation) -> str | None:
-    note = None if observation.locator is None else observation.locator.note
-    if not isinstance(note, str):
-        return None
-    # The run token may contain spaces (Zhang thesis "HCHPM 1-1"). The note
-    # segment ends at the next ';', which is how locator extras are joined.
-    match = re.search(r"row=([^;]+)", note)
-    if match is None:
-        return None
-    return _migrate._sample_start_token(match.group(1))
+    def sample_token(raw: object) -> str | None:
+        if not isinstance(raw, (str, int, float)) or isinstance(raw, bool):
+            return None
+        return _migrate._sample_start_token(str(raw))
 
+    def locator_sample_token(locator: object) -> str | None:
+        note = (
+            locator.get("note")
+            if isinstance(locator, Mapping)
+            else getattr(locator, "note", None)
+        )
+        if not isinstance(note, str):
+            return None
+        # The run token may contain spaces (Zhang thesis "HCHPM 1-1"). The note
+        # segment ends at the next ';', which is how locator extras are joined.
+        match = re.search(r"row=([^;]+)", note)
+        return None if match is None else sample_token(match.group(1).strip())
+
+    located_token = locator_sample_token(observation.locator)
+    if located_token is not None:
+        return located_token
+
+    source_id = getattr(observation, "source_id", None)
+    experiment_id = getattr(observation, "experiment_id", None)
+    if not isinstance(source_id, str) or not source_id or not isinstance(
+        experiment_id, str
+    ) or not experiment_id:
+        return None
+    extract = _literature_extract(source_id)
+    experiments = extract.get("experiments")
+    if not isinstance(experiments, (list, tuple)):
+        return None
+    matching_experiments = [
+        row
+        for row in experiments
+        if isinstance(row, Mapping)
+        and isinstance(row.get("experiment_id"), str)
+        and (
+            experiment_id == row["experiment_id"]
+            or experiment_id.endswith(f"::{row['experiment_id']}")
+        )
+    ]
+    if len(matching_experiments) != 1:
+        return None
+    experiment = matching_experiments[0]
+    raw_experiment_id = experiment["experiment_id"]
+    raw_samples = experiment.get("samples")
+    if raw_samples is not None:
+        if not isinstance(raw_samples, (list, tuple)) or len(raw_samples) != 1:
+            return None
+        sample = raw_samples[0]
+    else:
+        sample = experiment.get("sample")
+
+    sample_tokens: set[str] = set()
+    species = extract.get("species")
+    if isinstance(species, Mapping):
+        for block in species.values():
+            if not isinstance(block, Mapping):
+                continue
+            for row in block.get("observations") or ():
+                if not isinstance(row, Mapping):
+                    continue
+                row_experiment_id = row.get("experiment", row.get("experiment_id"))
+                if not isinstance(row_experiment_id, str) or not (
+                    row_experiment_id == raw_experiment_id
+                    or experiment_id.endswith(f"::{row_experiment_id}")
+                ):
+                    continue
+                row_token = locator_sample_token(row.get("locator"))
+                if row_token is not None:
+                    sample_tokens.add(row_token)
+                values = row.get("values")
+                if not isinstance(values, Mapping):
+                    continue
+                for field in ("sample", "sample_id"):
+                    token = sample_token(values.get(field))
+                    if token is not None:
+                        sample_tokens.add(token)
+                for field in ("series", "rows", "runs"):
+                    for point in values.get(field) or ():
+                        if not isinstance(point, Mapping):
+                            continue
+                        token = locator_sample_token(point.get("locator"))
+                        if token is not None:
+                            sample_tokens.add(token)
+                        for sample_field in ("sample", "sample_id"):
+                            token = sample_token(point.get(sample_field))
+                            if token is not None:
+                                sample_tokens.add(token)
+    if len(sample_tokens) > 1:
+        return None
+    if sample_tokens:
+        return next(iter(sample_tokens))
+    if not isinstance(sample, Mapping):
+        return None
+    for field in ("sample_id", "sample_name", "id"):
+        token = sample_token(sample.get(field))
+        if token is not None:
+            return token
+    return _migrate._sample_start_token(experiment_id)
 
 def _condition_point_token(observation: Observation, field: str) -> str:
     located = (observation.point_conditions or {}).get(field)

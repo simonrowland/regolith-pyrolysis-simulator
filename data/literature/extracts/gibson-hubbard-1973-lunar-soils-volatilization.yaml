@@ -1,0 +1,703 @@
+schema_version: literature_extract.v1
+source_id: gibson-hubbard-1973-lunar-soils-volatilization
+source:
+  citation: Gibson & Hubbard (1973), Lunar Science IV, Table 1 results as present in the supplied pages.
+  doi: null
+  year: 1973
+extraction:
+  method: Seven printed K/Rb and K/Ba ratio observations transcribed from the page-image-checked corpus
+    artifact. The paper-referenced Table 1 page is absent from the supplied PDF; no composition or residue
+    table was inferred.
+  date: '2026-12-10'
+  worker: w1210tsnew
+review_status: draft
+fidelity_samples:
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[0].T_C
+  value: 950
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[0].initial_ratio
+  value: 312
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[0].ratio_as_printed
+  value: 382
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[0].Po_Torr
+  value: 1.0e-06
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[0].point_conditions.duration_h.state.value
+  value: 24
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[1].T_C
+  value: 950
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[1].initial_ratio
+  value: 312
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[1].ratio_as_printed
+  value: 511
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[1].Po_Torr
+  value: 1.0e-06
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[1].point_conditions.duration_h.state.value
+  value: 72
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[2].T_C
+  value: 1050
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[2].initial_ratio
+  value: 312
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[2].ratio_as_printed
+  value: 2278
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[2].Po_Torr
+  value: 1.0e-06
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[2].point_conditions.duration_h.state.value
+  value: 24
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[3].T_C
+  value: 1050
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[3].initial_ratio
+  value: 312
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[3].ratio_as_printed
+  value: 880
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[3].Po_Torr
+  value: 1.0e-06
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[3].point_conditions.duration_h.state.value
+  value: 72
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-14
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[0].point_conditions.duration_h.state.value
+  value: 24
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: '11'
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[1].point_conditions.duration_h.state.value
+  value: 72
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: '12'
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[2].point_conditions.duration_h.state.value
+  value: 24
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: '13'
+- path: species.K.observations[gibson_hubbard_1973_K_Rb_ratio_series].values.series[3].point_conditions.duration_h.state.value
+  value: 72
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: '14'
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[0].T_C
+  value: 950
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[0].initial_ratio
+  value: 5.8
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[0].ratio_as_printed
+  value: 4.3
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[0].Po_Torr
+  value: 1.0e-06
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[0].point_conditions.duration_h.state.value
+  value: 24
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[1].T_C
+  value: 950
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[1].initial_ratio
+  value: 5.8
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[1].ratio_as_printed
+  value: 3.4
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[1].Po_Torr
+  value: 1.0e-06
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[1].point_conditions.duration_h.state.value
+  value: 72
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[2].T_C
+  value: 1050
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[2].initial_ratio
+  value: 5.8
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[2].ratio_as_printed
+  value: 0.1
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[2].Po_Torr
+  value: 1.0e-06
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[2].point_conditions.duration_h.state.value
+  value: 72
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: 7-17
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[0].point_conditions.duration_h.state.value
+  value: 24
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: '15'
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[1].point_conditions.duration_h.state.value
+  value: 72
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: '16'
+- path: species.K.observations[gibson_hubbard_1973_K_Ba_ratio_series].values.series[2].point_conditions.duration_h.state.value
+  value: 72
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    line_range: '17'
+benches:
+- id: gibson-hubbard-1973-lunar-soils-volatilization-bench
+  identity:
+    basis: described_in_this_work
+  apparatus_family:
+    state:
+      tag: unknown
+      reason: not_published
+experiments:
+- experiment_id: sample-14163-alkali-ratio-runs
+  bench_id: gibson-hubbard-1973-lunar-soils-volatilization-bench
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  regime: vacuum_chamber_pyrolysis
+  locator:
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    page: 1
+    pdf_page_index: 0
+    section: experimental conditions
+  sample:
+    material_as_published: lunar soil 14163
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value: {kind: point, point: '0.0001333223684210526315789473684', approximate: false}
+      locator:
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+        page: 1
+        pdf_page_index: 0
+        published_page: 286
+        section: experimental conditions
+        line_range: '7'
+        note: Printed total pressure 10^-6 Torr.
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+        page: 1
+        pdf_page_index: 0
+        section: experimental conditions
+        note: The source does not state a sweep gas.
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  # 1 Torr = 101325/760 Pa ≈ 133.322 Pa; the printed equality 10^-6 Torr converts to ≈1.33×10^-4 Pa.
+  pressure_as_published: total pressure 10^-6 Torr
+  oxygen_pressure_as_published: pO2 <10^-10 atm
+  maximum_duration_as_published: up to 72 h
+  sample_mass_as_published: not stated
+  method_as_published: isothermal volatilization runs
+species:
+  K:
+    observations:
+    - observation_id: gibson_hubbard_1973_K_Rb_ratio_series
+      experiment: sample-14163-alkali-ratio-runs
+      type: rate_series
+      locator: &id001
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+        page: 1
+        pdf_page_index: 0
+        section: results
+        sample: '14163'
+      units: dimensionless abundance ratio; temperature °C; time h
+      values:
+        quantity: elemental_abundance_ratio
+        method_class: measured_direct
+        component: K/Rb
+        series:
+        - T_C: 950
+          initial_ratio: 312
+          ratio_as_printed: 382
+          Po_Torr: 1.0e-06
+          point_conditions:
+            duration_h:
+              state:
+                tag: value
+                value: 24
+              locator:
+                source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+                source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+                page: 1
+                pdf_page_index: 0
+                section: results
+                sample: '14163'
+                line_range: 7-14
+            fO2_Pa:
+              state:
+                tag: unknown
+                reason: Only an upper bound on pO2 is reported, not a point oxygen pressure.
+              locator:
+                source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+                source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+                page: 1
+                pdf_page_index: 0
+                section: results
+                sample: '14163'
+                line_range: 7-14
+          locator:
+            source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+            source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+            page: 1
+            pdf_page_index: 0
+            section: results
+            sample: '14163'
+            line_range: 7-14
+        - T_C: 950
+          initial_ratio: 312
+          ratio_as_printed: 511
+          Po_Torr: 1.0e-06
+          point_conditions:
+            duration_h:
+              state:
+                tag: value
+                value: 72
+              locator:
+                source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+                source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+                page: 1
+                pdf_page_index: 0
+                section: results
+                sample: '14163'
+                line_range: 7-14
+            fO2_Pa:
+              state:
+                tag: unknown
+                reason: Only an upper bound on pO2 is reported, not a point oxygen pressure.
+              locator:
+                source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+                source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+                page: 1
+                pdf_page_index: 0
+                section: results
+                sample: '14163'
+                line_range: 7-14
+          locator:
+            source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+            source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+            page: 1
+            pdf_page_index: 0
+            section: results
+            sample: '14163'
+            line_range: 7-14
+        - T_C: 1050
+          initial_ratio: 312
+          ratio_as_printed: 2278
+          Po_Torr: 1.0e-06
+          point_conditions:
+            duration_h:
+              state:
+                tag: value
+                value: 24
+              locator:
+                source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+                source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+                page: 1
+                pdf_page_index: 0
+                section: results
+                sample: '14163'
+                line_range: 7-14
+            fO2_Pa:
+              state:
+                tag: unknown
+                reason: Only an upper bound on pO2 is reported, not a point oxygen pressure.
+              locator:
+                source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+                source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+                page: 1
+                pdf_page_index: 0
+                section: results
+                sample: '14163'
+                line_range: 7-14
+          locator:
+            source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+            source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+            page: 1
+            pdf_page_index: 0
+            section: results
+            sample: '14163'
+            line_range: 7-14
+        - T_C: 1050
+          initial_ratio: 312
+          ratio_as_printed: 880
+          Po_Torr: 1.0e-06
+          point_conditions:
+            duration_h:
+              state:
+                tag: value
+                value: 72
+              locator:
+                source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+                source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+                page: 1
+                pdf_page_index: 0
+                section: results
+                sample: '14163'
+                line_range: 7-14
+            fO2_Pa:
+              state:
+                tag: unknown
+                reason: Only an upper bound on pO2 is reported, not a point oxygen pressure.
+              locator:
+                source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+                source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+                page: 1
+                pdf_page_index: 0
+                section: results
+                sample: '14163'
+                line_range: 7-14
+          locator:
+            source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+            source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+            page: 1
+            pdf_page_index: 0
+            section: results
+            sample: '14163'
+            line_range: 7-14
+    - observation_id: gibson_hubbard_1973_K_Ba_ratio_series
+      experiment: sample-14163-alkali-ratio-runs
+      type: rate_series
+      locator: *id001
+      units: dimensionless abundance ratio; temperature °C; time h
+      values:
+        quantity: elemental_abundance_ratio
+        method_class: measured_direct
+        component: K/Ba
+        series:
+        - T_C: 950
+          initial_ratio: 5.8
+          ratio_as_printed: 4.3
+          Po_Torr: 1.0e-06
+          point_conditions:
+            duration_h:
+              state:
+                tag: value
+                value: 24
+              locator:
+                source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+                source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+                page: 1
+                pdf_page_index: 0
+                section: results
+                sample: '14163'
+                line_range: 7-17
+            fO2_Pa:
+              state:
+                tag: unknown
+                reason: Only an upper bound on pO2 is reported, not a point oxygen pressure.
+              locator:
+                source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+                source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+                page: 1
+                pdf_page_index: 0
+                section: results
+                sample: '14163'
+                line_range: 7-17
+          locator:
+            source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+            source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+            page: 1
+            pdf_page_index: 0
+            section: results
+            sample: '14163'
+            line_range: 7-17
+        - T_C: 950
+          initial_ratio: 5.8
+          ratio_as_printed: 3.4
+          Po_Torr: 1.0e-06
+          point_conditions:
+            duration_h:
+              state:
+                tag: value
+                value: 72
+              locator:
+                source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+                source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+                page: 1
+                pdf_page_index: 0
+                section: results
+                sample: '14163'
+                line_range: 7-17
+            fO2_Pa:
+              state:
+                tag: unknown
+                reason: Only an upper bound on pO2 is reported, not a point oxygen pressure.
+              locator:
+                source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+                source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+                page: 1
+                pdf_page_index: 0
+                section: results
+                sample: '14163'
+                line_range: 7-17
+          locator:
+            source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+            source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+            page: 1
+            pdf_page_index: 0
+            section: results
+            sample: '14163'
+            line_range: 7-17
+        - T_C: 1050
+          initial_ratio: 5.8
+          ratio_as_printed: 0.1
+          Po_Torr: 1.0e-06
+          point_conditions:
+            duration_h:
+              state:
+                tag: value
+                value: 72
+              locator:
+                source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+                source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+                page: 1
+                pdf_page_index: 0
+                section: results
+                sample: '14163'
+                line_range: 7-17
+            fO2_Pa:
+              state:
+                tag: unknown
+                reason: Only an upper bound on pO2 is reported, not a point oxygen pressure.
+              locator:
+                source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+                source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+                page: 1
+                pdf_page_index: 0
+                section: results
+                sample: '14163'
+                line_range: 7-17
+          locator:
+            source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+            source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+            page: 1
+            pdf_page_index: 0
+            section: results
+            sample: '14163'
+            line_range: 7-17
+source_caveats:
+- locator: *id001
+  note: The supplied pages state runs at 950, 1000, and 1050 °C, but no 1000 °C result is printed. Table
+    1 is referenced but absent; do not infer its cells.
+- locator: *id001
+  note: No bulk starting composition, residue oxide composition, or sample mass is printed in the supplied
+    pages. These ratio series do not supply a residue-engine starting inventory.

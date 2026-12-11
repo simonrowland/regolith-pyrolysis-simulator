@@ -1,0 +1,1127 @@
+schema_version: literature_extract.v1
+source_id: nagahara-1996-mgo-sio2-isothermal-evaporation
+source:
+  citation: Nagahara (1996), LPSC XXVII, abstract 1464, Figure 2.
+  doi: null
+  year: 1996
+extraction:
+  method: Figure 2 residue markers digitized from the page-image-checked 600 dpi crop. Four MgO–SiO2 starting
+    mixtures are kept separate; MgO is closure-derived from the printed SiO2 in a stated binary system.
+  date: '2026-12-10'
+  worker: w1210tsnew
+review_status: draft
+fidelity_samples:
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[0].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[0].t_min
+  value: 4
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[0].SiO2_wt_pct
+  value: 59.8
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[1].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[1].t_min
+  value: 20
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[1].SiO2_wt_pct
+  value: 59.0
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[2].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[2].t_min
+  value: 60
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[2].SiO2_wt_pct
+  value: 56.9
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[3].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[3].t_min
+  value: 250
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[3].SiO2_wt_pct
+  value: 51.1
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[4].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[4].t_min
+  value: 500
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_60_residue_series].values.series[4].SiO2_wt_pct
+  value: 49.4
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: experiments[0].sample.initial_composition.state.value.components[0][1]
+  value: 60
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: '13'
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_62_residue_series].values.series[0].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_62_residue_series].values.series[0].t_min
+  value: 4
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_62_residue_series].values.series[0].SiO2_wt_pct
+  value: 61.5
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_62_residue_series].values.series[1].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_62_residue_series].values.series[1].t_min
+  value: 20
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_62_residue_series].values.series[1].SiO2_wt_pct
+  value: 61.1
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_62_residue_series].values.series[2].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_62_residue_series].values.series[2].t_min
+  value: 60
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_62_residue_series].values.series[2].SiO2_wt_pct
+  value: 66.2
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_62_residue_series].values.series[3].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_62_residue_series].values.series[3].t_min
+  value: 500
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_62_residue_series].values.series[3].SiO2_wt_pct
+  value: 47.9
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_62_residue_series].values.series[2].assignment_as_published
+  value: assigned; conflicts with the prose statement that all four SiO2 series decrease
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: '23'
+- path: experiments[1].sample.initial_composition.state.value.components[0][1]
+  value: 62
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: '14'
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_64_residue_series].values.series[0].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_64_residue_series].values.series[0].t_min
+  value: 4
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_64_residue_series].values.series[0].SiO2_wt_pct
+  value: 58.2
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_64_residue_series].values.series[1].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_64_residue_series].values.series[1].t_min
+  value: 20
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_64_residue_series].values.series[1].SiO2_wt_pct
+  value: 64.5
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_64_residue_series].values.series[2].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_64_residue_series].values.series[2].t_min
+  value: 60
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_64_residue_series].values.series[2].SiO2_wt_pct
+  value: 63.2
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_64_residue_series].values.series[3].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_64_residue_series].values.series[3].t_min
+  value: 500
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_64_residue_series].values.series[3].SiO2_wt_pct
+  value: 48.5
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: experiments[2].sample.initial_composition.state.value.components[0][1]
+  value: 64
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: '15'
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[0].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[0].t_min
+  value: 4
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[0].SiO2_wt_pct
+  value: 67.2
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[1].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[1].t_min
+  value: 8
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[1].SiO2_wt_pct
+  value: 66.7
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[2].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[2].t_min
+  value: 20
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[2].SiO2_wt_pct
+  value: 66.7
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[3].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[3].t_min
+  value: 60
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[3].SiO2_wt_pct
+  value: 58.9
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[4].T_C
+  value: 1700
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[4].t_min
+  value: 500
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: species.SiO2.observations[nagahara_1996_fig2_start_sio2_68_residue_series].values.series[4].SiO2_wt_pct
+  value: 50.4
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: 5-30
+- path: experiments[3].sample.initial_composition.state.value.components[0][1]
+  value: 68
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    line_range: '16'
+benches:
+- id: nagahara-1996-mgo-sio2-isothermal-evaporation-bench
+  identity:
+    basis: described_in_this_work
+  apparatus_family:
+    state:
+      tag: unknown
+      reason: not_published
+experiments:
+- experiment_id: sio2-60-wt-pct-start
+  bench_id: nagahara-1996-mgo-sio2-isothermal-evaporation-bench
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  regime: vacuum_chamber_pyrolysis
+  locator: &id001
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    page: 1
+    pdf_page_index: 0
+    section: Methods
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - SiO2
+            - 60
+          - - MgO
+            - 40
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system
+          statement.
+    # 1 mg = 1e-6 kg, so the printed about 15 mg converts to about 1.5e-5 kg.
+    mass_kg:
+      state:
+        tag: value
+        value: {kind: point, point: '0.000015', approximate: true}
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 1
+        pdf_page_index: 0
+        published_page: 927
+        section: Methods
+        note: Printed about 15 mg per charge.
+    starting_composition_basis: MgO closure-derived as 100 minus printed SiO2 wt% for the stated binary
+      system; not printed as a measured component.
+    starting_composition_inference:
+      derived_component: MgO
+      relation: 'binary closure: 100 - starting SiO2 wt%'
+      locators:
+      - *id001
+      - source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Figure 2 starting SiO2 legend value
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Pressure is not stated in the supplied abstract pages.
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+        note: The source does not state a sweep gas.
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: isothermal evaporation at 1700 °C
+      locator: &id002
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+  sample_mass_as_published: about 15 mg
+- experiment_id: sio2-62-wt-pct-start
+  bench_id: nagahara-1996-mgo-sio2-isothermal-evaporation-bench
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  regime: vacuum_chamber_pyrolysis
+  locator: *id001
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - SiO2
+            - 62
+          - - MgO
+            - 38
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system
+          statement.
+    mass_kg:
+      state:
+        tag: value
+        value: {kind: point, point: '0.000015', approximate: true}
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 1
+        pdf_page_index: 0
+        published_page: 927
+        section: Methods
+        note: Printed about 15 mg per charge.
+    starting_composition_basis: MgO closure-derived as 100 minus printed SiO2 wt% for the stated binary
+      system; not printed as a measured component.
+    starting_composition_inference:
+      derived_component: MgO
+      relation: 'binary closure: 100 - starting SiO2 wt%'
+      locators:
+      - *id001
+      - source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Figure 2 starting SiO2 legend value
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Pressure is not stated in the supplied abstract pages.
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+        note: The source does not state a sweep gas.
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: isothermal evaporation at 1700 °C
+      locator: *id002
+  sample_mass_as_published: about 15 mg
+- experiment_id: sio2-64-wt-pct-start
+  bench_id: nagahara-1996-mgo-sio2-isothermal-evaporation-bench
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  regime: vacuum_chamber_pyrolysis
+  locator: *id001
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - SiO2
+            - 64
+          - - MgO
+            - 36
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system
+          statement.
+    mass_kg:
+      state:
+        tag: value
+        value: {kind: point, point: '0.000015', approximate: true}
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 1
+        pdf_page_index: 0
+        published_page: 927
+        section: Methods
+        note: Printed about 15 mg per charge.
+    starting_composition_basis: MgO closure-derived as 100 minus printed SiO2 wt% for the stated binary
+      system; not printed as a measured component.
+    starting_composition_inference:
+      derived_component: MgO
+      relation: 'binary closure: 100 - starting SiO2 wt%'
+      locators:
+      - *id001
+      - source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Figure 2 starting SiO2 legend value
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Pressure is not stated in the supplied abstract pages.
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+        note: The source does not state a sweep gas.
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: isothermal evaporation at 1700 °C
+      locator: *id002
+  sample_mass_as_published: about 15 mg
+- experiment_id: sio2-68-wt-pct-start
+  bench_id: nagahara-1996-mgo-sio2-isothermal-evaporation-bench
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  regime: vacuum_chamber_pyrolysis
+  locator: *id001
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - SiO2
+            - 68
+          - - MgO
+            - 32
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system
+          statement.
+    mass_kg:
+      state:
+        tag: value
+        value: {kind: point, point: '0.000015', approximate: true}
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 1
+        pdf_page_index: 0
+        published_page: 927
+        section: Methods
+        note: Printed about 15 mg per charge.
+    starting_composition_basis: MgO closure-derived as 100 minus printed SiO2 wt% for the stated binary
+      system; not printed as a measured component.
+    starting_composition_inference:
+      derived_component: MgO
+      relation: 'binary closure: 100 - starting SiO2 wt%'
+      locators:
+      - *id001
+      - source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Figure 2 starting SiO2 legend value
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Pressure is not stated in the supplied abstract pages.
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+        note: The source does not state a sweep gas.
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: isothermal evaporation at 1700 °C
+      locator: *id002
+  sample_mass_as_published: about 15 mg
+species:
+  SiO2:
+    observations:
+    - observation_id: nagahara_1996_fig2_start_sio2_60_residue_series
+      experiment: sio2-60-wt-pct-start
+      type: composition_series
+      locator: *id002
+      phase: l
+      units: estimated residue SiO2 wt%; time min; T °C
+      values:
+        quantity: residue_composition_vs_time
+        method_class: figure_only
+        admission_status: figure_only
+        estimated: true
+        closure_derived_component: MgO
+        series:
+        - T_C: 1700
+          t_min: 4
+          SiO2_wt_pct: 59.8
+          marker_as_published: open diamond
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+        - T_C: 1700
+          t_min: 20
+          SiO2_wt_pct: 59.0
+          marker_as_published: open diamond
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+        - T_C: 1700
+          t_min: 60
+          SiO2_wt_pct: 56.9
+          marker_as_published: open diamond
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+        - T_C: 1700
+          t_min: 250
+          SiO2_wt_pct: 51.1
+          marker_as_published: open diamond
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+        - T_C: 1700
+          t_min: 500
+          SiO2_wt_pct: 49.4
+          marker_as_published: open diamond
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+    - observation_id: nagahara_1996_fig2_start_sio2_62_residue_series
+      experiment: sio2-62-wt-pct-start
+      type: composition_series
+      locator: *id002
+      phase: l
+      units: estimated residue SiO2 wt%; time min; T °C
+      values:
+        quantity: residue_composition_vs_time
+        method_class: figure_only
+        admission_status: figure_only
+        estimated: true
+        closure_derived_component: MgO
+        series:
+        - T_C: 1700
+          t_min: 4
+          SiO2_wt_pct: 61.5
+          marker_as_published: filled circle
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+        - T_C: 1700
+          t_min: 20
+          SiO2_wt_pct: 61.1
+          marker_as_published: filled circle
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+        - T_C: 1700
+          t_min: 60
+          SiO2_wt_pct: 66.2
+          marker_as_published: filled circle
+          assignment_as_published: assigned; conflicts with the prose statement that all four SiO2 series
+            decrease
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+        - T_C: 1700
+          t_min: 500
+          SiO2_wt_pct: 47.9
+          marker_as_published: filled circle
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+    - observation_id: nagahara_1996_fig2_start_sio2_64_residue_series
+      experiment: sio2-64-wt-pct-start
+      type: composition_series
+      locator: *id002
+      phase: l
+      units: estimated residue SiO2 wt%; time min; T °C
+      values:
+        quantity: residue_composition_vs_time
+        method_class: figure_only
+        admission_status: figure_only
+        estimated: true
+        closure_derived_component: MgO
+        series:
+        - T_C: 1700
+          t_min: 4
+          SiO2_wt_pct: 58.2
+          marker_as_published: open square
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+        - T_C: 1700
+          t_min: 20
+          SiO2_wt_pct: 64.5
+          marker_as_published: open square
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+        - T_C: 1700
+          t_min: 60
+          SiO2_wt_pct: 63.2
+          marker_as_published: open square
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+        - T_C: 1700
+          t_min: 500
+          SiO2_wt_pct: 48.5
+          marker_as_published: open square
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+    - observation_id: nagahara_1996_fig2_start_sio2_68_residue_series
+      experiment: sio2-68-wt-pct-start
+      type: composition_series
+      locator: *id002
+      phase: l
+      units: estimated residue SiO2 wt%; time min; T °C
+      values:
+        quantity: residue_composition_vs_time
+        method_class: figure_only
+        admission_status: figure_only
+        estimated: true
+        closure_derived_component: MgO
+        series:
+        - T_C: 1700
+          t_min: 4
+          SiO2_wt_pct: 67.2
+          marker_as_published: x
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+        - T_C: 1700
+          t_min: 8
+          SiO2_wt_pct: 66.7
+          marker_as_published: x
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+        - T_C: 1700
+          t_min: 20
+          SiO2_wt_pct: 66.7
+          marker_as_published: x
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+        - T_C: 1700
+          t_min: 60
+          SiO2_wt_pct: 58.9
+          marker_as_published: x
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+        - T_C: 1700
+          t_min: 500
+          SiO2_wt_pct: 50.4
+          marker_as_published: x
+          assignment_as_published: assigned
+          locator:
+            source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+            source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+            page: 2
+            pdf_page_index: 1
+            figure: '2'
+            line_range: 5-30
+source_caveats:
+- locator:
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    page: 2
+    pdf_page_index: 1
+    figure: '2'
+    line_range: '31'
+  note: At 1000 min the four final markers overlap across the starting mixtures, with digitized SiO2 spanning
+    47.8–48.5; their starting-mixture assignments are ambiguous, so this cluster is excluded from scoring.
