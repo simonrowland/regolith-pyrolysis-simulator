@@ -1369,6 +1369,125 @@ def read_high_t_melt_activity_fallback_notice(
     return dict(notice)
 
 
+def _publish_vapor_pressure_kernel_result(
+    host: Any,
+    result: Any,
+    diagnostic: Mapping[str, Any],
+    *,
+    consumed_transport_pO2_bar: float | None,
+    kernel_warnings: tuple[str, ...] | str = (),
+    backend_vp: Mapping[str, Any] | None = None,
+    backend_sources: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Publish one accepted VAPOR_PRESSURE result to equilibrium state."""
+    diagnostic = dict(diagnostic)
+    if kernel_warnings:
+        additions = (
+            (kernel_warnings,)
+            if isinstance(kernel_warnings, str)
+            else tuple(kernel_warnings)
+        )
+        existing = diagnostic.get('kernel_vapor_pressure_warnings')
+        if not isinstance(existing, list):
+            existing = [existing] if existing is not None else []
+        existing.extend(additions)
+        diagnostic['kernel_vapor_pressure_warnings'] = existing
+    backend_vp = dict(
+        backend_vp
+        if backend_vp is not None
+        else getattr(result, 'vapor_pressures_Pa', {}) or {}
+    )
+    backend_sources = dict(
+        backend_sources
+        if backend_sources is not None
+        else getattr(result, 'vapor_pressures_source', {}) or {}
+    )
+    diagnostic['backend_vapor_pressures_source'] = dict(backend_sources)
+    diagnostic['backend_vapor_pressures_Pa'] = dict(backend_vp)
+
+    kernel_vp = diagnostic.get('vapor_pressures_Pa') or {}
+    if kernel_vp:
+        kernel_source = PyrolysisSimulator._kernel_vapor_pressure_source(
+            diagnostic
+        )
+        kernel_sources = diagnostic.get('vapor_pressures_source')
+        if not isinstance(kernel_sources, Mapping):
+            kernel_sources = {}
+        merged_vp = dict(kernel_vp)
+        merged_sources = {
+            str(species): str(
+                kernel_sources.get(species)
+                or kernel_sources.get(str(species))
+                or kernel_source
+            )
+            for species in merged_vp
+        }
+        thermoengine_confirmed = []
+        for species, kernel_value in kernel_vp.items():
+            if backend_sources.get(species) != 'thermoengine':
+                continue
+            if species not in backend_vp:
+                continue
+            if not PyrolysisSimulator._vapor_pressure_values_agree(
+                backend_vp[species], kernel_value
+            ):
+                continue
+            merged_sources[str(species)] = 'thermoengine'
+            thermoengine_confirmed.append(str(species))
+        result.vapor_pressures_Pa = merged_vp
+        result.vapor_pressures_source = merged_sources
+        diagnostic['vapor_pressures_source'] = dict(merged_sources)
+        diagnostic['thermoengine_vapor_pressures_confirmed'] = tuple(
+            sorted(thermoengine_confirmed)
+        )
+
+    high_t_activity = diagnostic.get('high_t_melt_activity') or {}
+    host._last_high_t_melt_activity = dict(high_t_activity)
+    parent_activities = high_t_activity.get('selected_parent_activities')
+    kernel_activities = parent_activities or diagnostic.get('activities') or {}
+    if kernel_activities:
+        result.activity_coefficients = dict(kernel_activities)
+        if parent_activities:
+            result.diagnostics = {
+                **(getattr(result, 'diagnostics', {}) or {}),
+                'activities_provider': high_t_activity[
+                    'selected_parent_activities_provider'
+                ],
+                'activity_provenance': high_t_activity[
+                    'selected_parent_activity_provenance'
+                ],
+                'activities_standard_state': high_t_activity[
+                    'selected_parent_activities_standard_state'
+                ],
+            }
+    host._last_vapor_pressures_source = dict(
+        getattr(result, 'vapor_pressures_source', {}) or {}
+    )
+    co2_diagnostic = getattr(
+        host, '_headspace_co2_dissociation_diagnostic', {}
+    )
+    if co2_diagnostic:
+        diagnostic['co2_dissociation'] = dict(co2_diagnostic)
+    # The d-401 stamp moves with this accepted publication.
+    remember_evaluated_transport_pO2(
+        host,
+        pressure_vapour_evaluation_consumed(
+            diagnostic,
+            dispatch_pO2_bar=consumed_transport_pO2_bar,
+        ),
+    )
+    host._last_vapor_pressure_diagnostic = diagnostic
+    note_high_t_fallback = getattr(
+        host, '_note_high_t_melt_activity_fallback', None
+    )
+    if callable(note_high_t_fallback):
+        note_high_t_fallback(
+            diagnostic.get('high_t_melt_activity'),
+            diagnostic.get('vapor_pressure_numerator_provenance'),
+        )
+    return diagnostic
+
+
 class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
     """
     Hour-by-hour simulator for the Oxygen Shuttle process.
@@ -12494,124 +12613,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             pO2_bar,
         )
 
-    def _publish_vapor_pressure_kernel_result(
-        self,
-        result,
-        diagnostic: Mapping[str, Any],
-        *,
-        consumed_transport_pO2_bar: float | None,
-        kernel_warnings: tuple[str, ...] | str = (),
-        backend_vp: Mapping[str, Any] | None = None,
-        backend_sources: Mapping[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        """Publish one accepted VAPOR_PRESSURE result to equilibrium state."""
-        diagnostic = dict(diagnostic)
-        if kernel_warnings:
-            additions = (
-                (kernel_warnings,)
-                if isinstance(kernel_warnings, str)
-                else tuple(kernel_warnings)
-            )
-            existing = diagnostic.get('kernel_vapor_pressure_warnings')
-            if not isinstance(existing, list):
-                existing = [existing] if existing is not None else []
-            existing.extend(additions)
-            diagnostic['kernel_vapor_pressure_warnings'] = existing
-        backend_vp = dict(
-            backend_vp
-            if backend_vp is not None
-            else getattr(result, 'vapor_pressures_Pa', {}) or {}
-        )
-        backend_sources = dict(
-            backend_sources
-            if backend_sources is not None
-            else getattr(result, 'vapor_pressures_source', {}) or {}
-        )
-        diagnostic['backend_vapor_pressures_source'] = dict(backend_sources)
-        diagnostic['backend_vapor_pressures_Pa'] = dict(backend_vp)
-
-        kernel_vp = diagnostic.get('vapor_pressures_Pa') or {}
-        if kernel_vp:
-            kernel_source = PyrolysisSimulator._kernel_vapor_pressure_source(
-                diagnostic
-            )
-            kernel_sources = diagnostic.get('vapor_pressures_source')
-            if not isinstance(kernel_sources, Mapping):
-                kernel_sources = {}
-            merged_vp = dict(kernel_vp)
-            merged_sources = {
-                str(species): str(
-                    kernel_sources.get(species)
-                    or kernel_sources.get(str(species))
-                    or kernel_source
-                )
-                for species in merged_vp
-            }
-            thermoengine_confirmed = []
-            for species, kernel_value in kernel_vp.items():
-                if backend_sources.get(species) != 'thermoengine':
-                    continue
-                if species not in backend_vp:
-                    continue
-                if not PyrolysisSimulator._vapor_pressure_values_agree(
-                    backend_vp[species], kernel_value
-                ):
-                    continue
-                merged_sources[str(species)] = 'thermoengine'
-                thermoengine_confirmed.append(str(species))
-            result.vapor_pressures_Pa = merged_vp
-            result.vapor_pressures_source = merged_sources
-            diagnostic['vapor_pressures_source'] = dict(merged_sources)
-            diagnostic['thermoengine_vapor_pressures_confirmed'] = tuple(
-                sorted(thermoengine_confirmed)
-            )
-
-        high_t_activity = diagnostic.get('high_t_melt_activity') or {}
-        self._last_high_t_melt_activity = dict(high_t_activity)
-        parent_activities = high_t_activity.get('selected_parent_activities')
-        kernel_activities = parent_activities or diagnostic.get('activities') or {}
-        if kernel_activities:
-            result.activity_coefficients = dict(kernel_activities)
-            if parent_activities:
-                result.diagnostics = {
-                    **(getattr(result, 'diagnostics', {}) or {}),
-                    'activities_provider': high_t_activity[
-                        'selected_parent_activities_provider'
-                    ],
-                    'activity_provenance': high_t_activity[
-                        'selected_parent_activity_provenance'
-                    ],
-                    'activities_standard_state': high_t_activity[
-                        'selected_parent_activities_standard_state'
-                    ],
-                }
-        self._last_vapor_pressures_source = dict(
-            getattr(result, 'vapor_pressures_source', {}) or {}
-        )
-        co2_diagnostic = getattr(
-            self, '_headspace_co2_dissociation_diagnostic', {}
-        )
-        if co2_diagnostic:
-            diagnostic['co2_dissociation'] = dict(co2_diagnostic)
-        # The d-401 stamp moves with this accepted publication.
-        remember_evaluated_transport_pO2(
-            self,
-            pressure_vapour_evaluation_consumed(
-                diagnostic,
-                dispatch_pO2_bar=consumed_transport_pO2_bar,
-            ),
-        )
-        self._last_vapor_pressure_diagnostic = diagnostic
-        note_high_t_fallback = getattr(
-            self, '_note_high_t_melt_activity_fallback', None
-        )
-        if callable(note_high_t_fallback):
-            note_high_t_fallback(
-                diagnostic.get('high_t_melt_activity'),
-                diagnostic.get('vapor_pressure_numerator_provenance'),
-            )
-        return diagnostic
-
     def _refresh_vapor_pressures_from_kernel(
         self,
         result,
@@ -12783,15 +12784,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         diagnostic = dict(kernel_result.diagnostic or {})
         kernel_warnings = getattr(kernel_result, 'warnings', ()) or ()
 
-        self._last_high_t_melt_activity = dict(
-            diagnostic.get("high_t_melt_activity") or {}
-        )
-        diagnostic['backend_vapor_pressures_source'] = dict(backend_sources)
-        diagnostic['backend_vapor_pressures_Pa'] = dict(backend_vp)
         diagnostic.update(regime_diagnostic)
         kernel_vp = diagnostic.get('vapor_pressures_Pa') or {}
         if kernel_vp:
-            self._publish_vapor_pressure_kernel_result(
+            _publish_vapor_pressure_kernel_result(
+                self,
                 result,
                 diagnostic,
                 consumed_transport_pO2_bar=consumed_transport_pO2_bar,
@@ -12918,7 +12915,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     getattr(result, 'vapor_pressures_source', {}) or {}
                 )
                 restore_retained_backend_activity_sources()
-        self._publish_vapor_pressure_kernel_result(
+        _publish_vapor_pressure_kernel_result(
+            self,
             result,
             diagnostic,
             consumed_transport_pO2_bar=consumed_transport_pO2_bar,

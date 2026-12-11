@@ -3814,6 +3814,14 @@ class EvaporationMixin:
         vapor_pressure_diagnostic = dict(
             getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
         )
+        # Preserve the backend observation from the initial refresh; later
+        # kernel publications must not become evidence for their own parity.
+        initial_backend_vp = dict(
+            vapor_pressure_diagnostic.get('backend_vapor_pressures_Pa') or {}
+        )
+        initial_backend_sources = dict(
+            vapor_pressure_diagnostic.get('backend_vapor_pressures_source') or {}
+        )
         # Keep the diagnostic operand when present, as green did; d-401's
         # stamp supplies it when a replayed diagnostic omits pO2. Pass-0
         # reuse separately checks whether d-401 recorded a known operand.
@@ -3926,6 +3934,9 @@ class EvaporationMixin:
         )
         live_transport_pO2_bar = (
             transport_reader() if callable(transport_reader) else None
+        )
+        live_consumed_transport_pO2_bar = pressure_vapour_evaluation_consumed(
+            {}, dispatch_pO2_bar=live_transport_pO2_bar
         )
         effective_pressure_source = _pre_rg_effective_pressure_source(
             self.vapor_pressures,
@@ -4390,11 +4401,11 @@ class EvaporationMixin:
 
         converged = False
         redispatched_publication = None
+        redispatched_publication_candidate = None
         for _pass in range(max_closure_passes):
             if not active_species:
                 converged = True
                 break
-            redispatched_publication_candidate = None
 
             states_now = flux_overlay_report.get('batch_channel_states', {})
             if not isinstance(states_now, dict):
@@ -4553,6 +4564,12 @@ class EvaporationMixin:
                 and not isinstance(trial_transport_pO2, bool)
                 and math.isfinite(float(trial_transport_pO2))
             )
+            # Before a provider diagnostic exists, d-401 resolves consumption
+            # to the operand the current dispatch would receive.
+            trial_consumed_transport_pO2 = pressure_vapour_evaluation_consumed(
+                {}, dispatch_pO2_bar=trial_transport_pO2
+            )
+            iteration_transport_pO2 = trial_consumed_transport_pO2
             explicit_positive_trial = (
                 caller_supplied_trial_partials
                 and 'observation_pO2_bar' in dispatch_kwargs
@@ -4578,18 +4595,21 @@ class EvaporationMixin:
                     (
                         initial_transport_pO2_recorded
                         and initial_transport_pO2_stamp is not None
-                        and isinstance(live_transport_pO2_bar, Real)
-                        and not isinstance(live_transport_pO2_bar, bool)
-                        and math.isfinite(float(live_transport_pO2_bar))
+                        and isinstance(live_consumed_transport_pO2_bar, Real)
+                        and not isinstance(live_consumed_transport_pO2_bar, bool)
+                        and math.isfinite(
+                            float(live_consumed_transport_pO2_bar)
+                        )
                         and initial_transport_pO2_stamp
-                        == live_transport_pO2_bar
+                        == live_consumed_transport_pO2_bar
                     )
                     or (
                         not initial_transport_pO2_recorded
                         and explicit_positive_trial
                         and transport_operand_is_finite
                         and initial_transport_pO2 is not None
-                        and initial_transport_pO2 == trial_transport_pO2
+                        and initial_transport_pO2
+                        == trial_consumed_transport_pO2
                     )
                 )
                 and all(
@@ -4600,7 +4620,7 @@ class EvaporationMixin:
                     and not snapshots[species].fresh_required
                     and snapshots[species].transport_pO2_bar is not None
                     and snapshots[species].transport_pO2_bar
-                    == trial_transport_pO2
+                    == trial_consumed_transport_pO2
                     for species in active_species
                 )
             )
@@ -4646,7 +4666,7 @@ class EvaporationMixin:
                     and snapshots[species].pressure_Pa is not None
                     and not snapshots[species].fresh_required
                     and snapshots[species].transport_pO2_bar
-                    == initial_transport_pO2_bar
+                    == trial_consumed_transport_pO2
                     for species in active_species
                 )
             ):
@@ -4708,6 +4728,7 @@ class EvaporationMixin:
                         redispatched_publication_candidate = (
                             consumed_transport_pO2,
                             getattr(provider_result, 'warnings', ()) or (),
+                            dict(fresh_diagnostic),
                         )
             if zero_trial_o2_observation:
                 # A zero observation is not sent to the provider. Re-evaluate
@@ -4722,6 +4743,15 @@ class EvaporationMixin:
                 fresh_diagnostic = diagnostic
                 if provider_result is None:
                     iteration_transport_pO2 = 0.0
+
+            # After a provider response, this is the d-401 consumed operand;
+            # when no response was available it remains the live dispatch
+            # operand established above.
+            transport_operand_is_finite = (
+                isinstance(iteration_transport_pO2, Real)
+                and not isinstance(iteration_transport_pO2, bool)
+                and math.isfinite(float(iteration_transport_pO2))
+            )
 
             iteration_snapshots: dict[str, _VapourCarrierSnapshot] = {}
             missing_provider_species: dict[str, str] = {}
@@ -4784,7 +4814,7 @@ class EvaporationMixin:
                     and not previous_snapshot.fresh_required
                     and transport_operand_is_finite
                     and previous_snapshot.transport_pO2_bar
-                    == trial_transport_pO2
+                    == iteration_transport_pO2
                     and isinstance(previous_snapshot.pressure_Pa, Real)
                     and previous_snapshot.pressure_Pa > 0.0
                 ):
@@ -4801,7 +4831,7 @@ class EvaporationMixin:
                     and not previous_snapshot.fresh_required
                     and transport_operand_is_finite
                     and previous_snapshot.transport_pO2_bar
-                    == trial_transport_pO2
+                    == iteration_transport_pO2
                     and isinstance(previous_snapshot.pressure_Pa, Real)
                     and not isinstance(previous_snapshot.pressure_Pa, bool)
                     and math.isfinite(float(previous_snapshot.pressure_Pa))
@@ -5123,16 +5153,19 @@ class EvaporationMixin:
                 and species not in closure_failures
             }
             if active_after_proof == active_species:
-                redispatched_publication = (
-                    (
-                        redispatched_publication_candidate[0],
-                        redispatched_publication_candidate[1],
-                        dict(iteration_diagnostic),
+                if redispatched_publication_candidate is not None:
+                    candidate_pO2, candidate_warnings, candidate_diagnostic = (
+                        redispatched_publication_candidate
+                    )
+                    publication_diagnostic = dict(candidate_diagnostic)
+                    publication_diagnostic.update(iteration_diagnostic)
+                    publication_diagnostic['pO2_bar'] = candidate_pO2
+                    redispatched_publication = (
+                        candidate_pO2,
+                        candidate_warnings,
+                        publication_diagnostic,
                         dict(iteration_publication),
                     )
-                    if redispatched_publication_candidate is not None
-                    else None
-                )
                 initial_closure_outcome = (
                     EvaporationMixin._vapour_batch_resolution_outcome(
                         self,
@@ -5186,15 +5219,17 @@ class EvaporationMixin:
             redispatched_diagnostic['vapor_pressures_Pa'] = dict(
                 closure_pressures
             )
-            from simulator.core import PyrolysisSimulator
+            from simulator.core import _publish_vapor_pressure_kernel_result
 
             vapor_pressure_diagnostic = (
-                PyrolysisSimulator._publish_vapor_pressure_kernel_result(
+                _publish_vapor_pressure_kernel_result(
                     self,
                     equilibrium,
                     redispatched_diagnostic,
                     consumed_transport_pO2_bar=redispatched_pO2_bar,
                     kernel_warnings=redispatched_warnings,
+                    backend_vp=initial_backend_vp,
+                    backend_sources=initial_backend_sources,
                 )
             )
         published_pressures = dict(
