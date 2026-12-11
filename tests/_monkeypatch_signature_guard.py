@@ -25,6 +25,10 @@ _PRODUCTION_TARGETS: dict[
 ] = {}
 _STRING_TARGET_CACHE: dict[str, tuple[object, str]] = {}
 _LIVE_ALLOWLISTED_VIOLATIONS: set[tuple[str, str]] = set()
+# Outcomes for the current execution of an allowlisted node/target pair.
+# The public live set is session-wide; it must not decide whether a later run
+# of the same node has actually installed an incompatible replacement.
+_ALLOWLISTED_PATCH_OUTCOMES: dict[tuple[str, str], set[str]] = {}
 _ORIGINAL_MONKEYPATCH_SETATTR: dict[type, Any] = {}
 _ORIGINAL_MONKEYPATCH_UNDO: dict[type, Any] = {}
 _CURRENT_NODEID: str | None = None
@@ -61,6 +65,25 @@ def _baseid_covers_node(baseid: str, nodeid: str) -> bool:
         or nodeid.startswith(baseid + "::")
         or nodeid.startswith(baseid + "/")
     )
+
+
+def _record_allowlisted_patch_outcome(
+    target: str,
+    nodeid: str | None,
+    outcome: str,
+) -> None:
+    if nodeid is None:
+        return
+    violation = (target, strip_loadgroup_suffix(nodeid))
+    if violation in _ALLOWLIST:
+        _ALLOWLISTED_PATCH_OUTCOMES.setdefault(violation, set()).add(outcome)
+
+
+def _forget_allowlisted_patch_outcomes(nodeid: str) -> None:
+    canonical = strip_loadgroup_suffix(nodeid)
+    for violation in tuple(_ALLOWLISTED_PATCH_OUTCOMES):
+        if violation[1] == canonical:
+            del _ALLOWLISTED_PATCH_OUTCOMES[violation]
 
 
 def _note_active_broader_cover(nodeid: str) -> None:
@@ -118,18 +141,31 @@ def assert_allowlist_rows_were_violated(nodeid: str) -> None:
     if os.environ.get(SIGNATURE_CENSUS_ENV):
         return
     canonical = strip_loadgroup_suffix(nodeid)
-    stale = {
+    expected = {
         (target, strip_loadgroup_suffix(test))
         for target, test in _ALLOWLIST
         if strip_loadgroup_suffix(test) == canonical
         and not _broader_patch_covers(target, canonical)
-    } - {
-        (target, strip_loadgroup_suffix(test))
-        for target, test in _LIVE_ALLOWLISTED_VIOLATIONS
     }
-    if stale:
-        rows = ", ".join(f"{target} in {test}" for target, test in sorted(stale))
-        raise AssertionError(f"stale monkeypatch signature allowlist rows: {rows}")
+    mismatched = {
+        row
+        for row in expected
+        if "mismatch" in _ALLOWLISTED_PATCH_OUTCOMES.get(row, set())
+    }
+    unverifiable = {
+        row
+        for row in expected
+        if _ALLOWLISTED_PATCH_OUTCOMES.get(row) == {"unverifiable"}
+    }
+    stale = expected - mismatched - unverifiable
+    try:
+        if stale:
+            rows = ", ".join(
+                f"{target} in {test}" for target, test in sorted(stale)
+            )
+            raise AssertionError(f"stale monkeypatch signature allowlist rows: {rows}")
+    finally:
+        _forget_allowlisted_patch_outcomes(canonical)
 
 
 def previous_allowlist() -> frozenset[tuple[str, str]]:
@@ -483,6 +519,13 @@ def _check_replacement(
                 mismatch_description=description,
             )
 
+    def record_unverifiable(target_name: str) -> None:
+        # A test can patch an allowlisted dynamic target before the app has
+        # registered its production handler. That is an observed setattr, not
+        # a missing patch; only a known conforming or mismatching callable can
+        # establish whether the allowlist row is stale.
+        _record_allowlisted_patch_outcome(target_name, nodeid, "unverifiable")
+
     if not callable(replacement) and not isinstance(
         replacement, (classmethod, staticmethod)
     ):
@@ -502,22 +545,27 @@ def _check_replacement(
     try:
         production_callable = getattr(target_object, attribute)
     except (AttributeError, TypeError):
+        record_unverifiable(target_path.partition(":instance:")[0])
         record_skipped("production callable could not be read; signature check skipped")
         return
     production_callable = _effective_callable(production_callable, target_object)
     if not callable(production_callable):
+        record_unverifiable(target_path.partition(":instance:")[0])
         record_skipped("target is not callable; signature check skipped")
         return
     target_name, production_signature, is_production = _cached_production_target(
         target_path, target_object, production_callable
     )
     if not is_production or target_name is None:
+        if target_name is not None:
+            record_unverifiable(target_name)
         record_skipped(
             "target is not a project production callable; signature check skipped"
         )
         return
     replacement_signature = _read_signature(replacement_callable)
     if production_signature is None or replacement_signature is None:
+        record_unverifiable(target_name)
         record_skipped("signature is unavailable; signature check skipped")
         return
     conforms = signature_conforms(production_signature, replacement_signature)
@@ -538,6 +586,7 @@ def _check_replacement(
             )
         return
     if conforms:
+        _record_allowlisted_patch_outcome(target_name, nodeid, "conforming")
         return
     if nodeid is None:
         # The production signature was cached from the attribute before this
@@ -545,6 +594,7 @@ def _check_replacement(
         return
     violation = (target_name, nodeid)
     if violation in _ALLOWLIST:
+        _record_allowlisted_patch_outcome(target_name, nodeid, "mismatch")
         _LIVE_ALLOWLISTED_VIOLATIONS.add(violation)
         _remember_broader_cover(target_name, monkeypatch_id)
         return
@@ -762,6 +812,7 @@ def pytest_runtest_setup(item: object) -> Iterator[object]:
 
     nodeid = getattr(item, "nodeid", None)
     if isinstance(nodeid, str):
+        _forget_allowlisted_patch_outcomes(nodeid)
         bind_signature_nodeid(nodeid)
         _note_active_broader_cover(nodeid)
     else:

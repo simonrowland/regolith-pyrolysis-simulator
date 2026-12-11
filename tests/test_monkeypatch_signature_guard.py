@@ -627,3 +627,33 @@ def test_disabling_early_nodeid_binding_makes_the_module_scope_row_stale(
         assert "stale monkeypatch signature" in _failure_text(result)
     finally:
         _restore_guard(guard, snap)
+
+
+@pytest.mark.skipif(_CENSUS_MODE, reason="census mode suppresses stale-row assertions")
+def test_dynamic_handler_patch_is_not_order_dependent_on_registration(
+    pytester,
+):
+    """Run the actual predecessor and allowlisted node before handler setup."""
+
+    repo_root = Path(__file__).resolve().parents[1]
+    result = run_pytester_subprocess(
+        pytester,
+        "-v",
+        "-p",
+        "no:cacheprovider",
+        "-o",
+        "addopts=",
+        "-n",
+        "0",
+        str(repo_root / "tests/test_run_command_plane.py"),
+        "-k",
+        "test_idempotency_entries_evict_oldest_at_fixed_bound or "
+        "test_active_idempotency_tokens_are_never_evicted",
+    )
+
+    output = _failure_text(result)
+    assert result.ret == 0, output
+    assert output.index("test_idempotency_entries_evict_oldest_at_fixed_bound") < (
+        output.index("test_active_idempotency_tokens_are_never_evicted")
+    )
+    assert "2 passed" in output
