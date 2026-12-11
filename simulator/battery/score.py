@@ -673,6 +673,10 @@ FLAGGED_STRATUM_STATED_DEFAULT_FO2 = "stated-default-fo2"
 FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE = "stated-default-total-pressure"
 FLAGGED_STRATUM_STATED_DEFAULT_ACTIVITY_MODEL = "stated-default-activity-model"
 FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION = "near_reference_transition"
+# d-460. The kind is the stratum. An omitted component or an engine-model
+# caveat stays visible, including when no reason token already names one.
+FLAGGED_STRATUM_INPUT_OMITTED = "input-omitted"
+FLAGGED_STRATUM_ENGINE_MODEL_CAVEAT = "engine-model-caveat"
 
 
 @dataclass(frozen=True)
@@ -3025,6 +3029,10 @@ def _classify_flagged_notice_facts(
         for _kind, reason, _band in notices
     ):
         strata.append(FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION)
+    if NoticeKind.INPUT_OMITTED.value in kinds:
+        strata.append(FLAGGED_STRATUM_INPUT_OMITTED)
+    if NoticeKind.ENGINE_MODEL_CAVEAT.value in kinds:
+        strata.append(FLAGGED_STRATUM_ENGINE_MODEL_CAVEAT)
     return tuple(strata)
 
 

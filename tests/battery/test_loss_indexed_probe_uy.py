@@ -30,3 +30,26 @@ def test_ulyanov_yakovlev_loss_indexed_census(monkeypatch) -> None:
     assert "refused:residue_pressure_law_exponent_mismatch=159" in after
     assert "status:refused=159" in after
     assert "numeric=" not in after
+
+
+def test_ulyanov_openimcc_subset_is_numeric() -> None:
+    """The full 159-row OpenIMCC census does not fit one gate.
+
+    That census was 159 numeric and 31 calls, including the rows that
+    used to refuse knudsen_inventory_negative. This pin scores one SiO2
+    cell at the lowest, middle, and highest printed loss.
+    """
+
+    from tests.battery.test_loss_indexed_residue import (
+        openimcc_subset_tally,
+        ulyanov_openimcc_subset_ids,
+    )
+
+    tally = openimcc_subset_tally(EXTRACT, ulyanov_openimcc_subset_ids)
+    sys.__stdout__.write(tally + "\n")
+    sys.__stdout__.flush()
+    warnings.warn(tally, UserWarning)
+    assert "rows=3" in tally
+    assert "numeric=3" in tally
+    assert "no_band=3" in tally
+    assert "refused:" not in tally

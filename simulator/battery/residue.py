@@ -1615,6 +1615,7 @@ def _make_residue_pressure_model(
     missing_channels_reason: str,
     caller: str,
     floor_inversion_diagnostics: dict[str, dict[str, object]] | None = None,
+    refused_components: frozenset[str] | None = None,
 ) -> Callable[[Mapping[str, float], float], Mapping[str, float]]:
     """Build the engine pressure closure shared by the residue cohorts."""
     pressure_exponents = {
@@ -1645,6 +1646,9 @@ def _make_residue_pressure_model(
         frozen_spectator_flag: list[str] = []
         frozen_omission_flag: list[str] = []
         frozen_ferric_fold_notices: list[dict[str, object]] = []
+        # None means this closure has not asked the pinned engine yet.
+        # A frozenset, including an empty one, is that engine's answer.
+        known_refusal: list[frozenset[str] | None] = [refused_components]
 
         def pressure_model(
             inventory: Mapping[str, float], log10_pO2_bar: float
@@ -1684,8 +1688,8 @@ def _make_residue_pressure_model(
                 # Fe2O3. Compare that paper on its own basis by dividing
                 # FeOt by the fold owner's weight factor. Yakovlev has no
                 # loss anchor; its time route stays duration_not_stated.
-                # Its 15.35 wt% Fe2O3 would release 1.538 wt% oxygen, over
-                # a 1.5 point half-width, and there is no anchor to credit.
+                # Its 15.35 wt% Fe2O3 would release 1.538 wt% oxygen, and
+                # there is no anchor to credit.
                 folded_composition, fold_notices = (
                     openimcc_bridge.fold_ferric_to_feot(current_composition)
                 )
@@ -1697,8 +1701,14 @@ def _make_residue_pressure_model(
                 # so an in-domain charge keeps today's cache key and floats.
                 # The fold runs first. A ferrous charge is still that object.
                 # A raw Fe2O3 left by a bypass of the fold is still the blocker.
+                if known_refusal[0] is None:
+                    known_refusal[0] = _pinned_openimcc_refused_components(
+                        folded_composition, temperature_K=temperature_K
+                    )
                 engine_composition, spectators, omitted = (
-                    _partition_openimcc_residue_composition(folded_composition)
+                    _partition_openimcc_residue_composition(
+                        folded_composition, refused=known_refusal[0]
+                    )
                 )
                 if omitted:
                     # The starting omitted wt% is the disclosed fraction.
@@ -1737,12 +1747,13 @@ def _make_residue_pressure_model(
                 except ImccNonconvergenceError as exc:
                     raise ResidueEngineNonconvergence("openimcc", str(exc)) from exc
                 except IsolatedOpenImccWorkerError as exc:
-                    # S and P2O5 are omitted before this call. Ferric iron
-                    # is folded onto FeOt before the partition. A bypass of
-                    # that fold, an unknown component, or a pack that still
-                    # names extension parents is outside the call. The
-                    # bridge already names that refusal. Leaving the worker
-                    # error uncaught aborts the whole score instead of the row.
+                    # Names the pinned engine refused are already out of
+                    # this call. Ferric iron is folded onto FeOt before the
+                    # partition. A bypass of that fold, an unknown component,
+                    # or a refusal that names nothing in this composition
+                    # is outside the call. The bridge already names that
+                    # refusal. Leaving the worker error uncaught aborts the
+                    # whole score instead of the row.
                     code = ISOLATED_OPENIMCC_CACHEABLE_ERRORS.get(exc.error_name)
                     if code is None:
                         raise
@@ -3539,11 +3550,12 @@ def loss_indexed_residue_decision(
 
     Knudsen effusion keeps its orifice path. A vacuum campaign with a
     printed loss uses the same integrator: the absolute rate cancels.
-    A vacuum campaign whose printed total can exceed the 1 Pa ceiling is
-    refused, because gas-film diffusion changes the relative rates. A
-    vacuum campaign with no printed loss stays on the time-indexed clock.
-    Nagahara 1996 prints residue versus time and no mass loss, so it has
-    no anchor and stays on that time-indexed clock.
+    A vacuum campaign with no printed loss stays on the time-indexed
+    clock, including when the printed total can sit above 1 Pa: there
+    is no anchor to refuse. An anchored campaign whose printed total
+    can exceed that ceiling is refused, because gas-film diffusion
+    changes the relative rates. Nagahara 1996 prints residue versus
+    time and no mass loss, so it has no anchor and stays on that clock.
     """
 
     from simulator.battery.enums import MEASURED_EVIDENCE, EvidenceClass, MethodToken
@@ -3560,8 +3572,6 @@ def loss_indexed_residue_decision(
         return LossIndexedResidueDecision("not_loss_indexed")
     if not _vacuum_campaign(experiment, observation):
         return LossIndexedResidueDecision("not_loss_indexed")
-    if _loss_indexed_pressure_class(experiment, observation) == "non_vacuum":
-        return LossIndexedResidueDecision("refuse", _NON_VACUUM_GAS_FILM)
     figure_evidence = frozenset({
         EvidenceClass.FIGURE_ONLY,
         EvidenceClass.AUTHOR_ESTIMATE,
@@ -3575,6 +3585,8 @@ def loss_indexed_residue_decision(
         has_anchor = True
     if not has_anchor:
         return LossIndexedResidueDecision("not_loss_indexed")
+    if _loss_indexed_pressure_class(experiment, observation) == "non_vacuum":
+        return LossIndexedResidueDecision("refuse", _NON_VACUUM_GAS_FILM)
     return LossIndexedResidueDecision("vacuum_free_evaporation")
 
 
@@ -3952,25 +3964,6 @@ def predict_knudsen_residue_composition(
                         "counted inside the printed loss; scored FeO is FeOt "
                         "(total iron as FeO)"
                     )
-                    uncertainty = extent.anchor_uncertainty or {}
-                    half = uncertainty.get("value")
-                    if (
-                        uncertainty.get("basis") == "mass_loss_fraction"
-                        and half is not None
-                    ):
-                        try:
-                            half_fraction = abs(float(half))
-                        except (TypeError, ValueError):
-                            half_fraction = None
-                        if (
-                            half_fraction is not None
-                            and math.isfinite(half_fraction)
-                            and oxygen_fraction <= half_fraction
-                        ):
-                            verbatim = uncertainty.get("verbatim")
-                            reason += "; inside the figure-read half-width"
-                            if verbatim:
-                                reason += f" ({verbatim})"
                     notices.append(
                         Notice(
                             kind=NoticeKind.ENGINE_MODEL_CAVEAT,
@@ -3988,12 +3981,20 @@ def predict_knudsen_residue_composition(
         from simulator.diagnostic_helpers.binary_pot_battery import _openimcc_gas_channels_and_omission_notices
 
         gas_pack = load_gas_datapack()
-        # OpenIMCC channel parents drop S and P2O5. Leaving them in selects
-        # phosphorus and sulfur gases, and a missing activity is then a zero
+        # A parent the pinned engine refuses is not an activity. Leaving
+        # it in selects its gases, and a missing activity is then a zero
         # pressure. The moles stay in `initial`. The analytical engine is
         # not filtered: its unpriced-channel drop is a different rule.
+        refused_components = (
+            _pinned_openimcc_refused_components(
+                initial, temperature_K=target_temperature
+            )
+            if engine == "openimcc"
+            else None
+        )
         gas_channels, omissions = _openimcc_gas_channels_and_omission_notices(
-            _openimcc_channel_parents(engine, initial), gas_pack
+            _openimcc_channel_parents(engine, initial, refused_components),
+            gas_pack,
         )
         if omissions:
             raise ResidueInventoryRefusal("residue_gas_channel_missing", str(omissions))
@@ -4061,6 +4062,7 @@ def predict_knudsen_residue_composition(
                     engine_metadata=metadata, engine_flags=flags,
                     missing_channels_reason="residue_pressure_channels_missing",
                     caller=pressure_caller,
+                    refused_components=refused_components,
                 )
             return pressure_callbacks[temperature_K](inventory, logp)
 
@@ -5422,8 +5424,18 @@ def _predict_mass_loss_fraction_after_duration(
     )
 
     gas_pack = load_gas_datapack()
+    refused_components = (
+        _pinned_openimcc_refused_components(
+            initial_inventory_mol, temperature_K=float(temperature_K)
+        )
+        if engine == "openimcc"
+        else None
+    )
     gas_channels, omissions = _openimcc_gas_channels_and_omission_notices(
-        _openimcc_channel_parents(engine, initial_inventory_mol), gas_pack
+        _openimcc_channel_parents(
+            engine, initial_inventory_mol, refused_components
+        ),
+        gas_pack,
     )
     if omissions and not use_bounds:
         raise ResidueInventoryRefusal("residue_gas_channel_missing", str(omissions))
@@ -5439,13 +5451,10 @@ def _predict_mass_loss_fraction_after_duration(
     )
     metadata: dict[str, str] = {}
     modelled_parents = {parent for _species, (parent, *_rest) in gas_channels}
-    # S and P2O5 are omitted from the activity call. They are not a
-    # missing-channel uncertainty retained inside that call.
-    withheld = (
-        _OPENIMCC_CORE_PACK_UNREPRESENTABLE
-        if engine == "openimcc"
-        else frozenset()
-    )
+    # Parents the pinned engine refused are omitted from the activity
+    # call. They are not a missing-channel uncertainty retained inside
+    # that call. An empty answer withholds nothing.
+    withheld = refused_components if engine == "openimcc" else frozenset()
     not_modelled = {
         oxide: amount * _formula_terms(oxide)[1]
         for oxide, amount in initial_inventory_mol.items()
@@ -5622,6 +5631,7 @@ def _predict_mass_loss_fraction_after_duration(
             total_pressure_Pa=total_pressure_Pa, engine_metadata=metadata,
             engine_flags=flags, missing_channels_reason="residue_pressure_channels_missing",
             caller="Mass-loss residue prediction",
+            refused_components=refused_components,
         )
         def measure(incoming, active_channels, area, duration):
             segment_unsourced = tuple(
@@ -6066,8 +6076,9 @@ def _compared_residue_wt_pct(
 ) -> dict[str, float]:
     """Residue wt% on the analysed total, omitted mass included.
 
-    The OpenIMCC call drops S and P2O5, and the pack normalises the
-    remaining moles, so that call is the supported subset. Observed wt%
+    The OpenIMCC call drops the components the pinned engine refused,
+    and the pack normalises the remaining moles, so that call is the
+    supported subset. Observed wt%
     are not renormalised onto that subset. A printed residue row is one
     oxide over the analysed residue. The omitted mass stays in this
     inventory with no vapor channel, so the denominator is that same
@@ -6364,8 +6375,18 @@ def _hashimoto_run_setup(
         / _formula_terms(str(oxide))[1]
         for oxide, wt_pct in run_wt_pct.items()
     }
+    refused_components = (
+        _pinned_openimcc_refused_components(
+            initial_inventory_mol, temperature_K=temperature_K
+        )
+        if engine == "openimcc"
+        else None
+    )
     gas_channels, channel_omissions = _openimcc_gas_channels_and_omission_notices(
-        _openimcc_channel_parents(engine, initial_inventory_mol), gas_pack
+        _openimcc_channel_parents(
+            engine, initial_inventory_mol, refused_components
+        ),
+        gas_pack,
     )
     if channel_omissions:
         raise ResidueInventoryRefusal(
@@ -6453,6 +6474,7 @@ def _hashimoto_run_setup(
         engine_flags=set(),
         missing_channels_reason="hashimoto_internal_analytical_channels_missing",
         caller="Hashimoto residue cohort",
+        refused_components=refused_components,
         floor_inversion_diagnostics=(
             engine_floor_inversion_diagnostics
             if engine == "internal-analytical"
@@ -8010,39 +8032,101 @@ def _predict_sossi_residue_cohort(
 #   the mass and does not call that projection.
 _NEGLIGIBLE_OPENIMCC_SPECTATORS = frozenset({"Cr2O3", "MnO"})
 RESIDUE_SPECTATOR_FLAG_PREFIX = "residue_spectator:"
-# openimcc.model._SP_EXTENSION_PARENTS for the core pack. evaluate()
-# raises ImccSPComponentRequiresExtensionError when either name is
-# nonzero and the pack has no extension parents. Fe2O3 is not here.
-# The pressure model folds it before this partition. This is not
-# `_without_unpriced_analytical_channels`: that helper drops unpriced
-# gas names and keeps the parent in the activity call.
-_OPENIMCC_CORE_PACK_UNREPRESENTABLE = frozenset({"S", "P2O5"})
+# The pinned engine's S/P refusal sentence. The names are the text
+# before this mark. This is not a species list.
+_PINNED_OPENIMCC_SP_REFUSAL = "ImccSPComponentRequiresExtensionError"
+_PINNED_OPENIMCC_SP_REFUSAL_MARK = " belong to the S/P EXT component class"
+
+
+def _components_named_by_pinned_engine_refusal(
+    exc: BaseException,
+) -> frozenset[str] | None:
+    """Names listed by the pinned engine's S/P refusal, or None.
+
+    None means this is a different error. An empty set means the
+    refusal named nothing we can omit.
+    """
+
+    if not isinstance(exc, IsolatedOpenImccWorkerError):
+        return None
+    if exc.error_name != _PINNED_OPENIMCC_SP_REFUSAL:
+        return None
+    detail = exc.detail
+    if _PINNED_OPENIMCC_SP_REFUSAL_MARK not in detail:
+        return frozenset()
+    head = detail.split(_PINNED_OPENIMCC_SP_REFUSAL_MARK, 1)[0].strip()
+    if not head or head == "S/P EXT component(s)":
+        return frozenset()
+    return frozenset(part.strip() for part in head.split(",") if part.strip())
+
+
+def _pinned_openimcc_refused_components(
+    composition: Mapping[str, float],
+    *,
+    temperature_K: float,
+) -> frozenset[str]:
+    """Components this OpenIMCC pin refuses, and no others.
+
+    OpenIMCC computes every species and carries the uncertainty. It
+    does not omit (t-2108). Upstream a45e772f returns P2O5 and S. Pin
+    66ec4a3d8fd4c0741ca2fdf9cf0569d4daec7d84 does not: evaluate raises
+    ImccSPComponentRequiresExtensionError. This catch is the pin-bound
+    workaround. The omitted names are the ones that refusal names.
+    There is no species list here. The unsupported_component_omitted
+    flag still reports their share of the analysed total.
+
+    A different worker error is not an omission. The caller still sends
+    that composition, and the pressure model keeps the engine's refusal.
+    """
+
+    positive = {
+        str(name): float(amount)
+        for name, amount in composition.items()
+        if float(amount) != 0.0
+    }
+    if not positive:
+        return frozenset()
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        _ENGINE_OUTER_TIMEOUT_S,
+    )
+
+    try:
+        _cached_isolated_openimcc_state(
+            positive,
+            float(temperature_K),
+            timeout_s=_ENGINE_OUTER_TIMEOUT_S["openimcc"],
+            allow_extrapolation=True,
+            allow_out_of_envelope=True,
+        )
+    except IsolatedOpenImccWorkerError as exc:
+        named = _components_named_by_pinned_engine_refusal(exc)
+        if named is None:
+            return frozenset()
+        return frozenset(name for name in named if name in positive)
+    return frozenset()
 
 
 def _openimcc_channel_parents(
-    engine: str, composition: Mapping[str, float]
+    engine: str,
+    composition: Mapping[str, float],
+    refused: frozenset[str] | None = None,
 ) -> tuple[str, ...]:
     """Parents offered to the gas-channel selector.
 
-    A channel is included only when its parent is in this list. S and
-    P2O5 on an OpenIMCC call would select phosphorus and sulfur gases.
-    The activity call does not carry those parents, so the missing
-    activity would be stored as zero pressure. Drop the names here.
-    The moles stay in the inventory. Any other engine, including the
-    analytical catalog, keeps the full list.
+    A channel is included only when its parent is in this list. A parent
+    the pinned engine refused has no activity, so the missing activity
+    would be stored as zero pressure. Drop those names. The moles stay
+    in the inventory. Any other engine, including the analytical catalog,
+    keeps the full list. `refused` is the engine's answer, not a species
+    list. An empty answer drops nothing.
     """
 
-    names = tuple(composition)
-    if engine != "openimcc":
+    names = tuple(str(name) for name in composition)
+    if engine != "openimcc" or not refused:
         return names
-    blocked = _OPENIMCC_CORE_PACK_UNREPRESENTABLE
-    # Drop the name even at zero moles. Channel selection is by name,
-    # and a present key would request phosphorus or sulfur gases the
-    # activity call does not supply. The kernel itself refuses only
-    # a nonzero amount; that is the omission flag's test.
-    if not any(str(name) in blocked for name in composition):
+    if not any(name in refused for name in names):
         return names
-    return tuple(str(name) for name in composition if str(name) not in blocked)
+    return tuple(name for name in names if name not in refused)
 
 
 def _certified_openimcc_parent_oxides() -> frozenset[str]:
@@ -8057,6 +8141,8 @@ def _certified_openimcc_parent_band() -> str:
 
 def _partition_openimcc_residue_composition(
     composition: Mapping[str, float],
+    *,
+    refused: frozenset[str] | None = None,
 ) -> tuple[Mapping[str, float], dict[str, float], dict[str, float]]:
     """Split a charge into the engine call, spectators, and omitted names.
 
@@ -8065,16 +8151,17 @@ def _partition_openimcc_residue_composition(
     match the parent-mole sum, so a held oxide cannot be diluted inside the
     call. Cr2O3 and MnO at the printed Neuman weights have catalog partial
     pressures orders of magnitude below Na, K and Fe, so holding them does
-    not invent a zero for a major flux. Nonzero S and P2O5 are the core
-    pack's S/P extension class. They leave the engine input. Their moles
-    are not rescaled onto the supported oxides: the pack normalises the
+    not invent a zero for a major flux. Nonzero names in `refused` leave
+    the engine input. Those names are the ones the pinned engine just
+    refused. This function does not keep a species list. Their moles are
+    not rescaled onto the supported oxides: the pack normalises the
     remaining moles itself. The caller inventory is not modified.
 
     Any other positive oxide outside the basis, including Rb2O and Fe2O3,
     is a blocker. With no omitted name, the original mapping is returned
     so the engine's own refusal still fires. With an omitted name as well,
-    only S and P2O5 are removed, and spectators are not held: the blocker
-    path does not pretend the extra oxide was partitioned.
+    only the refused names are removed, and spectators are not held: the
+    blocker path does not pretend the extra oxide was partitioned.
 
     Effect on the other components: the activity call sees
     x_i = n_i / sum(n_domain). Reported residue wt% still divides by the
@@ -8087,8 +8174,8 @@ def _partition_openimcc_residue_composition(
     """
 
     certified = _certified_openimcc_parent_oxides()
-    # Read at call time so a test can empty the set and recover the refusal.
-    unrepresentable = _OPENIMCC_CORE_PACK_UNREPRESENTABLE
+    # Empty omits nothing, so the engine's own refusal still fires.
+    unrepresentable = frozenset() if refused is None else refused
     has_extra = False
     blockers = False
     spectators: dict[str, float] = {}

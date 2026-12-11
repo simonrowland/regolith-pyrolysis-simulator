@@ -248,6 +248,22 @@ def test_non_vacuum_printed_total_refuses_gas_film():
     assert exc.value.reason == "loss_indexed_non_vacuum_gas_film"
 
 
+def test_anchor_free_non_vacuum_stays_on_the_time_clock():
+    """A high printed total with no loss sibling is not a gas-film refusal."""
+
+    reference = _observation(
+        "bead", Quantity.RESIDUE_COMPONENT_COMPOSITION, "2000", "50"
+    )
+    pressured = replace(reference, point_conditions=_pressure("101325"))
+    experiment = _experiment(
+        State.unknown("method unprinted"),
+        regime="vacuum_chamber_pyrolysis",
+    )
+    decision = loss_indexed_residue_decision(experiment, pressured, (pressured,))
+    assert decision.route == "not_loss_indexed"
+    assert decision.reason is None
+
+
 def test_printed_vacuum_point_is_not_a_gas_film():
     low, _high, rows = _isothermal_rows()
     # 1e-5 torr converted by the production Torr owner is below 1 Pa.
@@ -281,17 +297,17 @@ def test_figure_read_anchor_keeps_its_read_band():
         evidence=EvidenceClass.FIGURE_ONLY,
         uncertainty=Uncertainty(
             UncertaintyKind.PRINTED,
-            verbatim="±1.5 M%",
-            value=Decimal("0.015"),
+            verbatim="±0.4 M%",
+            value=Decimal("0.004"),
             basis="mass_loss_fraction",
         ),
     )
     extent = _select_loss_indexed_extent(residue, (residue, loss))
     assert extent.figure_read is True
     assert extent.target == pytest.approx(0.05)
-    assert extent.anchor_uncertainty["value"] == "0.015"
+    assert extent.anchor_uncertainty["value"] == "0.004"
     assert extent.anchor_uncertainty["basis"] == "mass_loss_fraction"
-    assert extent.anchor_uncertainty["verbatim"] == "±1.5 M%"
+    assert extent.anchor_uncertainty["verbatim"] == "±0.4 M%"
 
 
 def test_temperature_keyed_anchor_fails_the_isothermal_series(monkeypatch):
@@ -680,6 +696,132 @@ def test_po_torr_promotes_to_total_pressure_pa(tmp_path):
         assert located is None or nominal_pressure_pa(located) != expected
 
 
+def _residue_rows(result):
+    return [
+        row
+        for row in result.observations.values()
+        if row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    ]
+
+
+def test_model_classed_po_torr_is_not_a_printed_total(tmp_path):
+    """Field class decides the promotion. Reclassing the column restores it.
+
+    The document is not Hashimoto. A source-id special case would still
+    promote this row while it is classed model, or would still refuse it
+    after the class is measured.
+    """
+
+    blocked = _series_document(po_torr="7.5e-5", half_width=False, p_sat=False)
+    blocked["source_id"] = "printed-total-field-class"
+    blocked["species"]["SiO2"]["observations"][0]["field_classes"] = {
+        "Po_Torr": "model",
+    }
+    hidden = _migrate_document(tmp_path / "blocked", blocked)
+    assert _residue_rows(hidden)
+    for row in _residue_rows(hidden):
+        assert "total_pressure_Pa" not in (row.point_conditions or {})
+
+    released = _series_document(po_torr="7.5e-5", half_width=False, p_sat=False)
+    released["source_id"] = "printed-total-field-class"
+    released["species"]["SiO2"]["observations"][0]["field_classes"] = {
+        "Po_Torr": "measured",
+    }
+    shown = _migrate_document(tmp_path / "released", released)
+    expected, trail = _convert_printed_amount(Decimal("7.5e-5"), "Torr")
+    assert trail == "Torr_to_Pa"
+    assert _residue_rows(shown)
+    for row in _residue_rows(shown):
+        assert nominal_pressure_pa(row.point_conditions["total_pressure_Pa"]) == expected
+
+
+def _table5_rate_rows(result):
+    return [
+        row
+        for row in result.observations.values()
+        if "table5_initial_vaporization_rate_F" in row.observation_id
+        and "::T=" in row.observation_id
+    ]
+
+
+def _migrate_extract(path: Path):
+    migrator = Migrator(ROOT)
+    migrator._migrate_extract(path)
+    migrator.finalize()
+    return migrator.result
+
+
+def test_hashimoto_table5_model_po_is_not_the_row_total(tmp_path):
+    """Table 5 Po_Torr is a model partial pressure, not the printed total.
+
+    Reclassing that column to measured, and leaving the Hashimoto source
+    id in place, stores the converted Po. The owner reads the field class.
+    """
+
+    extract = ROOT / "data" / "literature" / "extracts" / "kems-015-hashimoto-1983.yaml"
+    original = _migrate_extract(extract)
+    rate_rows = _table5_rate_rows(original)
+    assert rate_rows
+    for row in rate_rows:
+        assert "total_pressure_Pa" not in (row.point_conditions or {}), row.observation_id
+
+    mutated = tmp_path / "kems-015-hashimoto-1983.yaml"
+    text = extract.read_text(encoding="utf-8")
+    assert "Po_Torr: model" in text
+    mutated.write_text(text.replace("Po_Torr: model", "Po_Torr: measured"), encoding="utf-8")
+    promoted = _migrate_extract(mutated)
+    promoted_rows = _table5_rate_rows(promoted)
+    assert len(promoted_rows) == len(rate_rows)
+    po_values = (
+        Decimal("7.5e-5"),
+        Decimal("3.0e-4"),
+        Decimal("8.6e-4"),
+        Decimal("1.9e-3"),
+        Decimal("0.0003"),
+        Decimal("0.00086"),
+        Decimal("0.0019"),
+    )
+    po_pascals = {
+        _convert_printed_amount(value, "Torr")[0] for value in po_values
+    }
+    assert po_pascals
+    for row in promoted_rows:
+        located = (row.point_conditions or {}).get("total_pressure_Pa")
+        assert located is not None, row.observation_id
+        assert nominal_pressure_pa(located) in po_pascals
+
+
+def test_omission_and_engine_caveat_leave_the_clean_tier():
+    from simulator.battery.enums import NoticeKind
+    from simulator.battery.records import Notice
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_ENGINE_MODEL_CAVEAT,
+        FLAGGED_STRATUM_INPUT_OMITTED,
+        flagged_strata,
+    )
+
+    omitted = Notice(
+        kind=NoticeKind.INPUT_OMITTED,
+        affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+        reason=(
+            "unsupported_component_omitted: P2O5=0.210505 wt%; total=0.210505 wt%"
+        ),
+        origin="openimcc residue composition",
+    )
+    ferric = Notice(
+        kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+        affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+        reason=(
+            "ferric oxygen release 0.558 wt% counted inside the printed loss; "
+            "scored FeO is FeOt (total iron as FeO)"
+        ),
+        origin="openimcc residue composition",
+    )
+    assert flagged_strata((omitted,)) == (FLAGGED_STRATUM_INPUT_OMITTED,)
+    assert flagged_strata((ferric,)) == (FLAGGED_STRATUM_ENGINE_MODEL_CAVEAT,)
+
+
 def test_openimcc_pack_refusal_stays_on_the_row(monkeypatch):
     """A core-pack input refusal is the row's typed reason, not a store crash."""
 
@@ -726,10 +868,16 @@ def _openimcc_pressure_model(monkeypatch, flags: set[str]):
     def fake_state(composition, _temperature_K, **_kwargs):
         copied = {str(name): float(amount) for name, amount in composition.items()}
         seen.append(copied)
-        if "P2O5" in copied or "S" in copied:
+        refused_names = sorted(
+            name
+            for name in ("P2O5", "S")
+            if name in copied and float(copied[name]) != 0.0
+        )
+        if refused_names:
             raise residue.IsolatedOpenImccWorkerError(
                 "ImccSPComponentRequiresExtensionError",
-                "P2O5 belong to the S/P EXT component class",
+                ", ".join(refused_names)
+                + " belong to the S/P EXT component class",
             )
         if float(copied.get("Fe2O3", 0.0) or 0.0) != 0.0:
             raise residue.IsolatedOpenImccWorkerError(
@@ -769,20 +917,58 @@ def _openimcc_pressure_model(monkeypatch, flags: set[str]):
     return seen, model
 
 
-def test_omitting_nothing_returns_the_sp_refusal(monkeypatch):
-    """Emptying the omission set sends P2O5 through and the refusal returns."""
+def test_an_accepted_component_is_not_omitted(monkeypatch):
+    """A component the pinned engine accepts stays in the call.
+
+    A species list would still drop P2O5. The owner omits only a name
+    the engine's refusal lists.
+    """
 
     import simulator.battery.residue as residue
 
-    seen, model = _openimcc_pressure_model(monkeypatch, set())
+    seen: list[dict[str, float]] = []
+
+    def accepting(composition, _temperature_K, **_kwargs):
+        copied = {str(name): float(amount) for name, amount in composition.items()}
+        seen.append(copied)
+        return SimpleNamespace(
+            flags=(),
+            extrapolated=False,
+            pack_model_id="m",
+            pack_version="v",
+            pack_digest="d",
+            openimcc_version="o",
+            parent_oxide_activities={str(name): 0.2 for name in composition},
+            parent_oxides=tuple(str(name) for name in composition),
+        )
+
+    from simulator.melt_backend import openimcc_bridge
+
+    monkeypatch.setattr(residue, "_cached_isolated_openimcc_state", accepting)
     monkeypatch.setattr(
-        residue, "_OPENIMCC_CORE_PACK_UNREPRESENTABLE", frozenset()
+        openimcc_bridge,
+        "evaluate_gas",
+        lambda activities, *_args, **_kwargs: {
+            str(name): 1e-6 for name in activities
+        },
     )
-    inventory = {"SiO2": 1.0, "P2O5": 0.01}
-    with pytest.raises(residue.ResidueInventoryRefusal) as caught:
-        model(dict(inventory), -10.0)
-    assert caught.value.reason == "imcc_sp_extension_required"
-    assert "P2O5" in seen[-1]
+    flags: set[str] = set()
+    model = residue._make_residue_pressure_model(
+        "openimcc",
+        (("Si", ("SiO2", 1.0, -0.5)), ("O2", (None, 0.0, 1.0))),
+        object(),
+        temperature_K=1800.0,
+        total_pressure_Pa=1e-4,
+        engine_metadata={},
+        engine_flags=flags,
+        missing_channels_reason="residue_pressure_channels_missing",
+        caller="omission owner",
+    )
+    model({"SiO2": 1.0, "P2O5": 0.01}, -10.0)
+    assert seen[-1]["P2O5"] == 0.01
+    assert not any(
+        item.startswith("unsupported_component_omitted") for item in flags
+    )
 
 
 def test_unsupported_component_stays_on_the_analysed_total(monkeypatch):
@@ -902,12 +1088,6 @@ def _mass_percent_experiment(components: tuple[tuple[str, str], ...], loss: str)
         "2000",
         loss,
         evidence=EvidenceClass.FIGURE_ONLY,
-        uncertainty=Uncertainty(
-            UncertaintyKind.PRINTED,
-            verbatim="±1.5 M%",
-            value=Decimal("0.015"),
-            basis="mass_loss_fraction",
-        ),
     )
     experiment = _experiment(
         State.unknown("method unprinted"),
@@ -1077,8 +1257,7 @@ def test_openimcc_inventory_folds_ferric_before_integration(monkeypatch):
     assert any(
         "counted inside the printed loss" in reason
         and "scored FeO is FeOt" in reason
-        and "inside the figure-read half-width" in reason
-        and "(±1.5 M%)" in reason
+        and "inside the figure-read half-width" not in reason
         for reason in reasons
     )
     assert residue._compared_residue_wt_pct(result["initial_inventory_mol"])["FeO"] > (
@@ -1221,30 +1400,100 @@ def test_phosphate_with_manganese_holds_the_spectator(monkeypatch):
 
 
 def test_analytical_channel_parents_keep_what_openimcc_drops():
-    """The analytical catalog omission is a different rule. Do not merge them."""
+    """The analytical catalog omission is a different rule. Do not merge them.
+
+    OpenIMCC drops a parent only when the pinned engine refused that
+    name. With no refusal it keeps S and P2O5. A refusal that names
+    only P2O5 leaves S.
+    """
 
     import simulator.battery.residue as residue
 
     charge = {"SiO2": 1.0, "P2O5": 0.01, "S": 0.02}
-    assert residue._openimcc_channel_parents("openimcc", charge) == ("SiO2",)
+    assert residue._openimcc_channel_parents("openimcc", charge) == (
+        "SiO2",
+        "P2O5",
+        "S",
+    )
+    assert residue._openimcc_channel_parents(
+        "openimcc", charge, frozenset({"P2O5"})
+    ) == ("SiO2", "S")
     assert residue._openimcc_channel_parents("internal-analytical", charge) == (
         "SiO2",
         "P2O5",
         "S",
     )
     assert residue._openimcc_channel_parents(
-        "openimcc", {"SiO2": 1.0}
-    ) == ("SiO2",)
+        "internal-analytical", charge, frozenset({"P2O5", "S"})
+    ) == ("SiO2", "P2O5", "S")
 
 
-def test_omitted_names_are_the_core_pack_sp_parents():
-    pytest.importorskip("openimcc")
-    from openimcc.model import _SP_EXTENSION_PARENTS
+def test_omission_names_only_what_the_engine_refusal_lists(monkeypatch):
+    """S stays when the refusal names only P2O5.
+
+    A species list of both parents would drop S. The docstring names
+    the pin and t-2108: this is the pin-bound workaround, not OpenIMCC's
+    own rule.
+    """
+
     import simulator.battery.residue as residue
 
-    assert residue._OPENIMCC_CORE_PACK_UNREPRESENTABLE == frozenset(
-        _SP_EXTENSION_PARENTS
+    owner = residue._pinned_openimcc_refused_components.__doc__ or ""
+    assert "66ec4a3d" in owner
+    assert "t-2108" in owner
+    assert "a45e772f" in owner
+
+    seen: list[dict[str, float]] = []
+
+    def name_only_p2o5(composition, _temperature_K, **_kwargs):
+        copied = {str(name): float(amount) for name, amount in composition.items()}
+        seen.append(copied)
+        if float(copied.get("P2O5", 0.0) or 0.0) != 0.0:
+            raise residue.IsolatedOpenImccWorkerError(
+                "ImccSPComponentRequiresExtensionError",
+                "P2O5 belong to the S/P EXT component class",
+            )
+        return SimpleNamespace(
+            flags=(),
+            extrapolated=False,
+            pack_model_id="m",
+            pack_version="v",
+            pack_digest="d",
+            openimcc_version="o",
+            parent_oxide_activities={str(name): 0.2 for name in composition},
+            parent_oxides=tuple(str(name) for name in composition),
+        )
+
+    from simulator.melt_backend import openimcc_bridge
+
+    monkeypatch.setattr(residue, "_cached_isolated_openimcc_state", name_only_p2o5)
+    monkeypatch.setattr(
+        openimcc_bridge,
+        "evaluate_gas",
+        lambda activities, *_args, **_kwargs: {
+            str(name): 1e-6 for name in activities
+        },
     )
+    flags: set[str] = set()
+    model = residue._make_residue_pressure_model(
+        "openimcc",
+        (("Si", ("SiO2", 1.0, -0.5)), ("O2", (None, 0.0, 1.0))),
+        object(),
+        temperature_K=1800.0,
+        total_pressure_Pa=1e-4,
+        engine_metadata={},
+        engine_flags=flags,
+        missing_channels_reason="residue_pressure_channels_missing",
+        caller="omission owner",
+    )
+    model({"SiO2": 1.0, "S": 0.02, "P2O5": 0.01}, -10.0)
+    assert "P2O5" not in seen[-1]
+    assert seen[-1]["S"] == 0.02
+    flag = next(
+        item for item in flags if item.startswith("unsupported_component_omitted")
+    )
+    assert "P2O5=" in flag
+    assert "S=" not in flag
 
 
 def test_predicted_residue_keeps_the_omitted_mass_in_the_total(monkeypatch):
@@ -1315,7 +1564,14 @@ def test_predicted_residue_keeps_the_omitted_mass_in_the_total(monkeypatch):
     )
 
 
-def test_figure_read_half_width_lands_on_the_loss_child_only(tmp_path):
+def test_digitizer_half_width_is_not_stored_as_printed(tmp_path):
+    """A digitizer half-width is not a printed band.
+
+    The field may still sit on a series. The migrator must not store it
+    as UncertaintyKind.PRINTED. Whether a figure-read is a band is a
+    separate decision.
+    """
+
     result = _migrate_document(
         tmp_path, _series_document(po_torr=None, half_width=True, p_sat=False)
     )
@@ -1325,20 +1581,11 @@ def test_figure_read_half_width_lands_on_the_loss_child_only(tmp_path):
         if row.identity.quantity.is_value
         and row.identity.quantity.value is Quantity.MASS_LOSS_FRACTION
     ]
-    residues = [
-        row
-        for row in result.observations.values()
-        if row.identity.quantity.is_value
-        and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
-    ]
-    assert losses and residues
+    assert losses
     for row in losses:
-        assert row.uncertainty.kind is UncertaintyKind.PRINTED
-        assert row.uncertainty.verbatim == "±1.5 M%"
-        assert row.uncertainty.value == Decimal("0.015")
-        assert row.uncertainty.basis == "mass_loss_fraction"
-    for row in residues:
+        assert row.uncertainty.kind is not UncertaintyKind.PRINTED
         assert row.uncertainty.basis != "mass_loss_fraction"
+        assert row.uncertainty.verbatim != "±1.5 M%"
 
 
 def score_residue_tally(extract_name: str, *, monkeypatch=None, force_clock: bool = False) -> str:
@@ -1410,4 +1657,120 @@ def score_residue_tally(extract_name: str, *, monkeypatch=None, force_clock: boo
         parts.append(f"{key}={counts[key]}")
     if first_detail:
         parts.append(f"detail:{first_detail}")
+    return "\t".join(parts)
+
+
+def _temperature_value(row):
+    state = row.identity.temperature_K
+    if getattr(state, "is_value", False):
+        return state.value
+    return None
+
+
+def _is_granite_row(row) -> bool:
+    experiment_id = row.experiment_id or ""
+    return "granite" in row.observation_id or "granite" in experiment_id
+
+
+def ulyanov_openimcc_subset_ids(result) -> set[str]:
+    """One SiO2 cell at the low, middle, and high printed loss."""
+
+    grouped: dict[float, str] = {}
+    for row in _residue_rows(result):
+        if row.identity.species.formula != "SiO2":
+            continue
+        try:
+            target = _select_loss_indexed_extent(
+                row, result.observations.values()
+            ).target
+        except ResidueInventoryRefusal:
+            continue
+        grouped.setdefault(round(float(target), 4), row.observation_id)
+    targets = sorted(grouped)
+    if len(targets) < 3:
+        raise AssertionError(f"expected at least 3 SiO2 losses, got {targets}")
+    picked = (targets[0], targets[len(targets) // 2], targets[-1])
+    return {grouped[target] for target in picked}
+
+
+def yakovlev_openimcc_subset_ids(result) -> set[str]:
+    """One vacuum granite condition.
+
+    High printed totals with no loss anchor stay on the time clock, so
+    they are not in this set. The granite MnO cell is the
+    channel_missing score hole. Its SiO2 sibling shares that
+    integration. The other numeric rows are not scored: 38 OpenIMCC
+    calls do not fit one gate.
+    """
+
+    granite_mno = []
+    for row in _residue_rows(result):
+        experiment = result.experiments.get(row.experiment_id)
+        decision = loss_indexed_residue_decision(
+            experiment, row, result.observations.values()
+        )
+        if decision.route != "vacuum_free_evaporation":
+            continue
+        if row.identity.species.formula == "MnO" and _is_granite_row(row):
+            granite_mno.append(row)
+    if len(granite_mno) != 1:
+        raise AssertionError(f"granite MnO vacuum rows={len(granite_mno)}")
+    anchor = granite_mno[0]
+    temperature = _temperature_value(anchor)
+    siblings = {
+        row.observation_id
+        for row in _residue_rows(result)
+        if row.identity.species.formula == "SiO2"
+        and row.experiment_id == anchor.experiment_id
+        and _temperature_value(row) == temperature
+    }
+    if len(siblings) != 1:
+        raise AssertionError(f"granite SiO2 siblings={len(siblings)}")
+    return siblings | {anchor.observation_id}
+
+
+def openimcc_subset_tally(extract_name: str, choose) -> str:
+    """Score the chosen residue rows with OpenIMCC. Other residue rows stay out."""
+
+    path = ROOT / "data" / "literature" / "extracts" / extract_name
+    result = _migrate_extract(path)
+    keep = set(choose(result))
+    observations = {
+        obs_id: row
+        for obs_id, row in result.observations.items()
+        if obs_id in keep
+        or not (
+            row.identity.quantity.is_value
+            and row.identity.quantity.value
+            is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        )
+    }
+    context = ScoreContext(
+        works=result.works,
+        experiments=result.experiments,
+        observations=observations,
+        root=ROOT,
+    )
+    residuals, _candidates = score_store(
+        context,
+        engines=(Engine.OPENIMCC,),
+        rail=Rail.RESIDUE_COMPOSITION,
+    )
+    counts: Counter[str] = Counter()
+    for residual in residuals:
+        reference = result.observations.get(residual.reference)
+        if reference is None or reference.observation_id not in keep:
+            continue
+        counts["rows"] += 1
+        counts[f"status:{residual.status.value}"] += 1
+        if residual.numeric is not None:
+            counts["numeric"] += 1
+            if residual.status.value in {"match", "mismatch", "no_band"}:
+                counts[residual.status.value] += 1
+        else:
+            detail = {} if residual.refusal is None else (residual.refusal.detail or {})
+            counts[f"refused:{detail.get('reason') or 'unspecified'}"] += 1
+    parts = [extract_name]
+    for key in sorted(counts):
+        parts.append(f"{key}={counts[key]}")
     return "\t".join(parts)
