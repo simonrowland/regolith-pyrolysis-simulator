@@ -112,10 +112,17 @@ def test_richter_table1_residues_link_to_the_printed_starts_and_conditions() -> 
             assert point["point_conditions"]["atmosphere"]["state"]["value"] == "H2"
             atmosphere_locator = point["point_conditions"]["atmosphere"]["locator"]
             assert atmosphere_locator["section"] == "5.3 Analytical Procedures"
-            assert atmosphere_locator["quotes_path"] == "tables/kems-037-richter-2002/conditions.md"
-            assert atmosphere_locator["source_sha256"] == "5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b"
+            assert atmosphere_locator["source_path"] == (
+                "text/kems-037-richter-2002/pdftotext-layout.txt"
+            )
+            assert atmosphere_locator["quotes_path"] == (
+                "text/kems-037-richter-2002/pdftotext-layout.txt"
+            )
+            assert atmosphere_locator["source_sha256"] == (
+                "41b45121fd7534aa72eaa3936ee8e5decf0d87d7de260eb4f12181eb44fbaaf7"
+            )
             assert atmosphere_locator["source_pdf_sha256"] == "c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae"
-            assert atmosphere_locator["line_range"] == "3"
+            assert atmosphere_locator["line_range"] == "434-435"
     assert sum(isinstance(point["Mg_loss_pct_as_published"], str) for point in all_points) == 15
     assert sum(
         isinstance(point["Mg_loss_pct_as_published"], dict)
