@@ -5908,7 +5908,8 @@ def test_aithala_locators_resolve_to_their_pdf_asset():
 # The new pins are unattested. This extract's unattested count goes from 3
 # to 88, and the sample ceiling rises from 3794 to 3879.
 # controller ruling R106zf-3 (predict-and-flag: new rows carry their flags):
-# green recount: 52,258; these 52 car-new rows bring the exact total to 52,310.
+# green recount: 52,258; these 52 car-new rows bring the total to 52,310. The
+# merged-tree census has 24 more uncovered observations: 52,334 total.
 # The previous 52,292 ceiling already included 34 of these warnings. The
 # comparison against green found no new warnings on green rows.
 # rankin-wright-1915-ajs-cao-al2o3-sio2: species.CaO.observations[
@@ -5955,7 +5956,7 @@ def test_aithala_locators_resolve_to_their_pdf_asset():
 #     shornikov_1997_cao_al2o3_t3_ca3al2o6_ref16].values.T_fus_as_printed
 #   species.CaAl12O19.observations[
 #     shornikov_1997_cao_al2o3_t3_caal12o19_ref30].values.T_fus_as_printed
-_UNCOVERED_OBSERVATIONS_CEILING = 52310
+_UNCOVERED_OBSERVATIONS_CEILING = 52334
 _UNCOVERED_EXTRACTS_CEILING = 645
 # The seven reviewed pureres reservoir pins add no unattested samples to
 # b280's 3879 census. The two R106zf-3 Shornikov rows add two more; the

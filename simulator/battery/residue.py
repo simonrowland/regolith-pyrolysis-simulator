@@ -6578,7 +6578,7 @@ def _predict_sossi_residue_cohort(
                 ) -> Mapping[str, float]:
                     response = internal_analytical_residue_vapor_pressure(
                         core=analytical_core,
-                        temperature_C=temperature_K - 273.15,
+                        temperature_C=temperature_K - CELSIUS_TO_KELVIN_OFFSET,
                         pressure_bar=total_pressure_Pa / PA_PER_BAR,
                         composition_kg=None,
                         composition_mol=composition,
