@@ -1,14 +1,21 @@
-"""d-460: unstated pressure and sample mass are predicted and flagged.
+"""d-460: unstated or ranged residue inputs are predicted and flagged.
 
 The owners are residue._unstated_residue_pressure (via the method
-decision) and score._resolved_mass_kg. The Nagahara test also scores
-the migrated extract so the receipt can report match / mismatch / no_band.
+decision), score._resolved_mass_kg, and residue._duration_seconds_with_source.
+The source probes report match / mismatch / no_band from the scoring path.
 """
 
 from __future__ import annotations
 
+import sys
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
+
+# The repository venv has a different OpenIMCC tree. Put the declared pin
+# first before importing score.py, which loads the optional bridge.
+_OPENIMCC_PIN_SOURCE = Path.home() / ".cache/regolith-engine/oimcc-66ec4a3/src"
+sys.path.insert(0, str(_OPENIMCC_PIN_SOURCE))
 
 import pytest
 
@@ -24,6 +31,7 @@ from simulator.battery.enums import (
 from simulator.battery.records import Located, Locator, State, Value
 from simulator.battery.residue import (
     ResidueInventoryRefusal,
+    _duration_seconds_with_source,
     _mass_loss_method_for_prediction,
     _unstated_residue_pressure,
 )
@@ -133,6 +141,80 @@ def test_geometric_mean_is_mutation_killed(monkeypatch) -> None:
     )
     with pytest.raises(AssertionError):
         assert_geometric()
+
+
+def _duration_range_experiment(low: Decimal, high: Decimal):
+    located = Located(
+        State.of(Value(ValueKind.INTERVAL, interval_low=low, interval_high=high)),
+        Locator(
+            source_path="raw/yakovlev-kosolapov-1972-basalt-fractional-vaporization.pdf",
+            page=1,
+            published_page=970,
+            pdf_page_index=0,
+            line_range="22-24",
+            note="3-100 min",
+        ),
+    )
+    return SimpleNamespace(
+        thermal_schedule=SimpleNamespace(total_duration_s=located)
+    )
+
+
+def test_printed_duration_range_uses_geometric_mean_and_endpoints() -> None:
+    low = Decimal(180)
+    high = Decimal(6000)
+
+    resolved = _duration_seconds_with_source(
+        _duration_range_experiment(low, high), None
+    )
+
+    assert resolved.seconds == float((low * high).sqrt())
+    assert resolved.endpoint_low_s == float(low)
+    assert resolved.endpoint_high_s == float(high)
+    assert resolved.source.startswith("experiment.thermal_schedule.total_duration_s")
+    assert resolved.flag is not None
+    assert resolved.flag.startswith("duration_default_from_printed_range:")
+    assert "low_s=180" in resolved.flag
+    assert "high_s=6000" in resolved.flag
+    assert "geometric_mean_s" in resolved.flag
+    assert "page=1" in resolved.flag
+    assert "line_range=22-24" in resolved.flag
+    assert resolved.stated_default is not None
+    assert resolved.stated_default.axis == "duration_s"
+    assert resolved.stated_default.assumed_value == str((low * high).sqrt())
+
+
+def test_duration_geometric_mean_is_mutation_killed(monkeypatch) -> None:
+    low = Decimal(180)
+    high = Decimal(6000)
+    experiment = _duration_range_experiment(low, high)
+
+    def assert_geometric() -> None:
+        resolved = _duration_seconds_with_source(experiment, None)
+        assert resolved.seconds == float((low * high).sqrt())
+
+    assert_geometric()
+
+    def arithmetic(low_s: Decimal, high_s: Decimal) -> Decimal:
+        return (low_s + high_s) / 2
+
+    monkeypatch.setattr(
+        "simulator.battery.residue._geometric_mean_duration_s", arithmetic
+    )
+    with pytest.raises(AssertionError):
+        assert_geometric()
+
+
+@pytest.mark.parametrize(
+    ("low", "high"), [(Decimal(0), Decimal(60)), (Decimal(600), Decimal(60))]
+)
+def test_invalid_printed_duration_range_is_a_typed_refusal(
+    low: Decimal, high: Decimal
+) -> None:
+    with pytest.raises(ResidueInventoryRefusal) as raised:
+        _duration_seconds_with_source(_duration_range_experiment(low, high), None)
+
+    assert raised.value.reason == "duration_not_stated"
 
 
 def test_printed_typical_mass_is_derived_and_flagged() -> None:
@@ -940,3 +1022,348 @@ def test_nagahara_prices_the_vacuum_default() -> None:
         stacklevel=1,
     )
     assert counts["match"] + counts["mismatch"] + counts["no_band"] == produced
+
+
+def _migrate_yakovlev(root):
+    from simulator.battery.migrate import Migrator
+
+    extract = (
+        root
+        / "data/literature/extracts/yakovlev-kosolapov-1972-basalt-fractional-vaporization.yaml"
+    )
+    migrator = Migrator(root)
+    migrator._migrate_extract(extract)
+    migrator.finalize()
+    return migrator.result
+
+
+def test_yakovlev_series_duration_range_survives_migration_without_row_assignment() -> None:
+    import yaml
+
+    root = Path(__file__).resolve().parents[2]
+    extract = (
+        root
+        / "data/literature/extracts/yakovlev-kosolapov-1972-basalt-fractional-vaporization.yaml"
+    )
+    document = yaml.safe_load(extract.read_text(encoding="utf-8"))
+    raw_duration = document["experiments"][0]["thermal_schedule"]["total_duration_s"]
+    assert raw_duration["state"]["value"] == {
+        "kind": "interval",
+        "interval_low": 180,
+        "interval_high": 6000,
+    }
+    assert raw_duration["locator"]["line_range"] == "22-24"
+    assert "3 × 60 = 180 s" in raw_duration["locator"]["note"]
+
+    result = _migrate_yakovlev(root)
+    experiment = next(
+        item
+        for item in result.experiments.values()
+        if str(item.experiment_id).endswith(
+            "::experiment::basalt-fractional-vaporization"
+        )
+    )
+    rows = [
+        row
+        for row in result.observations.values()
+        if row.experiment_id == experiment.experiment_id
+        and row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    ]
+    numeric_rows = [row for row in rows if row.value.kind is ValueKind.POINT]
+    assert len(numeric_rows) == 17
+    for row in rows:
+        assert row.identity.temperature_K.is_value
+        conditions = row.point_conditions or {}
+        row_temperature = conditions.get("temperature_K")
+        assert row_temperature is not None
+        assert row_temperature.state.is_value
+        assert row_temperature.state.value == row.identity.temperature_K.value
+        assert row_temperature.locator is not None
+        row_time = conditions.get("time_min")
+        assert row_time is not None and row_time.state.is_unknown
+        assert row_time.locator is not None
+        resolved = _duration_seconds_with_source(experiment, row)
+        assert resolved.seconds == float((Decimal(180) * Decimal(6000)).sqrt())
+        assert resolved.endpoint_low_s == 180.0
+        assert resolved.endpoint_high_s == 6000.0
+        assert resolved.flag is not None
+
+
+def test_langmuir_joint_range_band_prices_all_mass_pressure_duration_corners(
+    monkeypatch,
+) -> None:
+    from dataclasses import replace
+    from itertools import product as cartesian_product
+
+    import simulator.battery.residue as residue
+    import simulator.battery.score as score
+    from simulator.battery.migrate import Migrator
+    from simulator.battery.records import ThermalSchedule
+    from simulator.battery.score import ScoreContext
+
+    root = Path(__file__).resolve().parents[2]
+    extract = (
+        root
+        / "data/literature/extracts/nagahara-1996-mgo-sio2-isothermal-evaporation.yaml"
+    )
+    migrator = Migrator(root)
+    migrator._migrate_extract(extract)
+    migrator.finalize()
+    result = migrator.result
+    context = ScoreContext(
+        works=result.works,
+        experiments=result.experiments,
+        observations=result.observations,
+        root=root,
+    )
+    row = next(
+        item
+        for item in context.observations.values()
+        if item.identity.quantity.is_value
+        and item.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and item.identity.species is not None
+        and item.identity.subtype is not None
+        and item.identity.subtype.is_value
+        and item.identity.subtype.value == "oxide_wt_percent"
+    )
+    formula = row.identity.species.formula
+    experiment = context.experiments[row.experiment_id]
+    mass_low, mass_high = Decimal("0.000005"), Decimal("0.000070")
+    pressure_low, pressure_high = Decimal("0.001"), Decimal("0.01")
+    duration_low, duration_high = Decimal(180), Decimal(6000)
+    replaced = replace(
+        experiment,
+        sample=replace(
+            experiment.sample,
+            mass_kg=Located(
+                State.of(
+                    Value(
+                        ValueKind.INTERVAL,
+                        interval_low=mass_low,
+                        interval_high=mass_high,
+                    )
+                ),
+                _locator("5-70 mg"),
+            ),
+        ),
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(
+                State.of(
+                    Value(
+                        ValueKind.INTERVAL,
+                        interval_low=pressure_low,
+                        interval_high=pressure_high,
+                    )
+                ),
+                _locator("0.001-0.01 Pa"),
+            ),
+        ),
+        thermal_schedule=ThermalSchedule(
+            total_duration_s=Located(
+                State.of(
+                    Value(
+                        ValueKind.INTERVAL,
+                        interval_low=duration_low,
+                        interval_high=duration_high,
+                    )
+                ),
+                _locator("180-6000 seconds"),
+            )
+        ),
+    )
+    context = replace(
+        context,
+        experiments={**context.experiments, replaced.experiment_id: replaced},
+    )
+    seen: list[tuple[float, float, float]] = []
+
+    def predict(_engine, scoring, **_kwargs):
+        mass = scoring.sample.mass_kg.state.value
+        pressure = scoring.pressure_environment.total_pressure_Pa.state.value
+        duration = scoring.thermal_schedule.total_duration_s.state.value
+        if duration.kind is ValueKind.POINT:
+            duration_s = float(duration.point)
+        elif (
+            duration.kind is ValueKind.INTERVAL
+            and duration.interval_low == duration.interval_high
+        ):
+            duration_s = float(duration.interval_low)
+        else:
+            duration_s = None
+        if duration_s is not None:
+            seen.append(
+                (float(mass.point), float(pressure.point), duration_s)
+            )
+            amount = float(len(seen))
+        else:
+            amount = 4.5
+        return SimpleNamespace(
+            composition_wt_pct={formula: amount},
+            final_inventory_mol={formula: 1.0},
+            engine_flags=(),
+            engine_metadata=None,
+        )
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict)
+    cache = {}
+    prediction = score._langmuir_residue_prediction(
+        context, row, Engine.OPENIMCC, cache
+    )
+
+    expected = set(
+        cartesian_product(
+            (float(mass_low), float(mass_high)),
+            (float(pressure_low), float(pressure_high)),
+            (float(duration_low), float(duration_high)),
+        )
+    )
+    assert set(seen) == expected
+    band = prediction.refusal_detail["residue_interval"]
+    assert band["lower"] == 1.0
+    assert band["upper"] == 8.0
+    assert band["basis"] == (
+        "sample_mass_and_pressure_and_duration_printed_range_corner_hull"
+    )
+    assert any(
+        notice.reason.startswith("duration_default_from_printed_range:")
+        for notice in prediction.notices
+    )
+
+    # Duration changes the integrator output, so the existing prediction
+    # cache must distinguish a different printed interval for the same row.
+    longer_duration = Located(
+        State.of(
+            Value(
+                ValueKind.INTERVAL,
+                interval_low=duration_low,
+                interval_high=Decimal(7200),
+            )
+        ),
+        _locator("180-7200 seconds"),
+    )
+    longer_experiment = replace(
+        replaced,
+        thermal_schedule=ThermalSchedule(total_duration_s=longer_duration),
+    )
+    longer_context = replace(
+        context,
+        experiments={
+            **context.experiments,
+            longer_experiment.experiment_id: longer_experiment,
+        },
+    )
+    score._langmuir_residue_prediction(
+        longer_context, row, Engine.OPENIMCC, cache
+    )
+    expected_longer = set(
+        cartesian_product(
+            (float(mass_low), float(mass_high)),
+            (float(pressure_low), float(pressure_high)),
+            (float(duration_low), 7200.0),
+        )
+    )
+    assert set(seen) == expected | expected_longer
+    assert len(seen) == 16
+
+
+def test_yakovlev_1972_scored_openimcc_duration_range_receipt() -> None:
+    """Report all numeric statuses for the 17 Fe2O3-basis residue cells."""
+
+    import subprocess
+    import warnings
+    from collections import Counter
+
+    import openimcc
+
+    from simulator.battery.enums import Rail
+    from simulator.battery.score import ScoreContext, score_store
+    from simulator.melt_backend.openimcc_bridge import (
+        FE2O3_TO_FEO_TOTAL_WT_FACTOR,
+    )
+
+    root = Path(__file__).resolve().parents[2]
+    result = _migrate_yakovlev(root)
+    experiment = next(
+        item
+        for item in result.experiments.values()
+        if str(item.experiment_id).endswith(
+            "::experiment::basalt-fractional-vaporization"
+        )
+    )
+    rows = [
+        row
+        for row in result.observations.values()
+        if row.experiment_id == experiment.experiment_id
+        and row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and row.value.kind is ValueKind.POINT
+    ]
+    assert len(rows) == 17
+    rows_by_id = {row.observation_id: row for row in rows}
+    assert all(row.identity.species is not None for row in rows)
+    assert float(FE2O3_TO_FEO_TOTAL_WT_FACTOR) == pytest.approx(0.89981, abs=5e-6)
+    package_root = Path(openimcc.__file__).resolve().parent
+    package_hash = subprocess.check_output(
+        ["sh", "-c", "find . -name '*.py' | sort | xargs shasum | shasum"],
+        cwd=package_root,
+        text=True,
+    ).split()[0][:12]
+    assert package_hash == "308672269d6e"
+
+    context = ScoreContext(
+        works=result.works,
+        experiments=result.experiments,
+        observations=result.observations,
+        root=root,
+    )
+    residuals, _candidates = score_store(
+        context,
+        engines=(Engine.OPENIMCC,),
+        rail=Rail.RESIDUE_COMPOSITION,
+    )
+    target_ids = set(rows_by_id)
+    residuals = [row for row in residuals if row.reference in target_ids]
+    statuses: Counter[str] = Counter()
+    refusals: Counter[str] = Counter()
+    numeric = 0
+    ferric_rows = 0
+    for residual in residuals:
+        if residual.numeric is None:
+            refusal = residual.refusal
+            detail = {} if refusal is None else refusal.detail
+            reason = str(
+                detail.get("reason")
+                or ("" if refusal is None else refusal.reason.value)
+            )
+            refusals[reason] += 1
+            continue
+        numeric += 1
+        statuses[residual.status.value] += 1
+        reasons = " ".join(notice.reason for notice in residual.notices)
+        assert "duration_default_from_printed_range:" in reasons
+        if rows_by_id[residual.reference].identity.species.formula == "Fe2O3":
+            ferric_rows += 1
+            assert any(
+                notice.stated_default is not None
+                and notice.stated_default.axis == "duration_s"
+                for notice in residual.notices
+            )
+    assert numeric + sum(refusals.values()) == len(rows)
+    assert refusals["duration_not_stated"] == 0
+    assert sum(
+        row.identity.species.formula == "Fe2O3" for row in rows
+    ) == 2
+    if numeric:
+        assert ferric_rows == 2
+    assert statuses["match"] + statuses["mismatch"] + statuses["no_band"] == numeric
+    warnings.warn(
+        "D460-YAKOVLEV-1972 "
+        f"rows={len(rows)} numeric={numeric} match={statuses['match']} "
+        f"mismatch={statuses['mismatch']} no_band={statuses['no_band']} "
+        f"next_refusal={dict(refusals)} Fe2O3_fold_factor="
+        f"{float(FE2O3_TO_FEO_TOTAL_WT_FACTOR):.5f} "
+        f"openimcc_file={openimcc.__file__} openimcc_hash={package_hash}",
+        stacklevel=1,
+    )

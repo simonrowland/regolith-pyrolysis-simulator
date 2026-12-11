@@ -25,7 +25,7 @@ from simulator.battery.oxygen_balance import (
 )
 from simulator.battery.records import (
     Experiment, Located, Locator, Observation, State, ThermalSchedule, ThermalSetpoint,
-    Value, nominal_pressure_pa,
+    StatedDefault, Value, nominal_pressure_pa,
 )
 from simulator.battery.enums import ValueKind
 from simulator.source_ids import (
@@ -533,6 +533,22 @@ class ResidueMassLossPrediction:
     # callers leave both empty so their numeric result is unchanged.
     composition_wt_pct: Mapping[str, float] | None = None
     final_inventory_mol: Mapping[str, float] | None = None
+
+
+@dataclass(frozen=True)
+class _DurationResolution:
+    seconds: float | None
+    source: str
+    endpoint_low_s: float | None = None
+    endpoint_high_s: float | None = None
+    flag: str | None = None
+    locator: object | None = None
+    stated_default: StatedDefault | None = None
+
+    def __iter__(self):
+        # Keep the helper's established ``seconds, source`` unpacking contract.
+        yield self.seconds
+        yield self.source
 
 
 @dataclass(frozen=True)
@@ -1686,8 +1702,10 @@ def _make_residue_pressure_model(
                 # as FeO, which is how Ulyanov prints residue iron.
                 # Yakovlev prints residue iron as Fe2O3 only, total Fe as
                 # Fe2O3. Compare that paper on its own basis by dividing
-                # FeOt by the fold owner's weight factor. Yakovlev has no
-                # loss anchor; its time route stays duration_not_stated.
+                # FeOt by the fold owner's weight factor. Its series-wide
+                # duration is a range; the duration owner supplies the
+                # geometric-mean point and endpoint band without assigning
+                # a duration to either temperature row.
                 # Its 15.35 wt% Fe2O3 would release 1.538 wt% oxygen, and
                 # there is no anchor to credit.
                 folded_composition, fold_notices = (
@@ -2294,10 +2312,65 @@ _FLAGGED_DURATION_FIELDS = frozenset({
 })
 
 
+def _geometric_mean_duration_s(low_s: Decimal, high_s: Decimal) -> Decimal:
+    """Choose the midpoint on a multiplicative (log-time) range.
+
+    A geometric midpoint gives equal multiplicative distance to both ends of
+    a scale-spanning printed duration range. Langmuir integration advances
+    each species inventory monotonically downward with elapsed time and total
+    mass loss monotonically upward, so endpoint bands are exact for those
+    quantities. A normalized oxide wt% can be nonmonotone as species evaporate
+    at different rates, so its two-endpoint band is not guaranteed to bound an
+    interior extremum.
+    """
+
+    if (
+        low_s <= 0
+        or high_s <= 0
+        or not low_s.is_finite()
+        or not high_s.is_finite()
+    ):
+        raise ValueError("geometric mean requires two positive finite durations")
+    return (low_s * high_s).sqrt()
+
+
+def _duration_interval_seconds(
+    located: object | None,
+    *,
+    scale_to_seconds: Decimal = Decimal(1),
+) -> tuple[Decimal, Decimal] | None:
+    state = getattr(located, "state", None)
+    if state is None or not getattr(state, "is_value", False):
+        return None
+    value = getattr(state, "value", None)
+    if not isinstance(value, Value) or value.kind is not ValueKind.INTERVAL:
+        return None
+    low = value.interval_low
+    high = value.interval_high
+    if low is None or high is None:
+        raise ResidueInventoryRefusal(
+            "duration_not_stated", "printed duration interval lacks endpoints"
+        )
+    low_s = low * scale_to_seconds
+    high_s = high * scale_to_seconds
+    if (
+        not low_s.is_finite()
+        or not high_s.is_finite()
+        or low_s <= 0
+        or high_s <= 0
+        or high_s < low_s
+    ):
+        raise ResidueInventoryRefusal(
+            "duration_not_stated",
+            "printed duration interval must be positive and ordered",
+        )
+    return low_s, high_s
+
+
 def _duration_seconds_with_source(
     experiment: object | None, observation: object | None
-) -> tuple[float | None, str]:
-    """Use the experiment duration, or a located printed row duration if absent."""
+) -> _DurationResolution:
+    """Resolve a located duration point or the midpoint and endpoints of a range."""
 
     def source_label(field: str, located: object | None) -> str:
         locator = getattr(located, "locator", None)
@@ -2313,6 +2386,37 @@ def _duration_seconds_with_source(
             parts.append(str(note))
         return f"{field} ({', '.join(parts)})" if parts else field
 
+    def resolve_interval(
+        field: str,
+        located: object,
+        interval: tuple[Decimal, Decimal],
+    ) -> _DurationResolution:
+        low_s, high_s = interval
+        mean_s = _geometric_mean_duration_s(low_s, high_s)
+        source = source_label(field, located)
+        locator = getattr(located, "locator", None)
+        locator_span = ", ".join(
+            f"{name}={value}"
+            for name in ("source_path", "page", "published_page", "line_range")
+            if (value := getattr(locator, name, None)) is not None
+        )
+        flag = (
+            "duration_default_from_printed_range: "
+            f"low_s={low_s}; high_s={high_s}; geometric_mean_s={mean_s}; "
+            "basis=midpoint of log duration; "
+            f"pin={source}; locator={locator_span or 'unlocated'}"
+        )
+        return _DurationResolution(
+            float(mean_s), source, float(low_s), float(high_s), flag,
+            locator,
+            StatedDefault(
+                axis="duration_s",
+                assumed_value=str(mean_s),
+                original_reason="duration_not_stated",
+                basis="midpoint of log duration",
+            ),
+        )
+
     schedule = getattr(experiment, "thermal_schedule", None)
     experiment_duration = (
         None if schedule is None else getattr(schedule, "total_duration_s", None)
@@ -2321,22 +2425,31 @@ def _duration_seconds_with_source(
     if experiment_duration_s is not None:
         markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
         if markova_schedule is not None:
-            return (
+            return _DurationResolution(
                 experiment_duration_s,
                 source_label(
                     "scoring_preset.markova_1984_step_schedule",
                     getattr(markova_schedule[0], "method", None),
                 ),
+                locator=getattr(experiment_duration, "locator", None),
             )
-        return (
+        return _DurationResolution(
             experiment_duration_s,
             source_label("experiment.thermal_schedule.total_duration_s", experiment_duration),
+            locator=getattr(experiment_duration, "locator", None),
+        )
+    duration_interval = _duration_interval_seconds(experiment_duration)
+    if duration_interval is not None:
+        return resolve_interval(
+            "experiment.thermal_schedule.total_duration_s",
+            experiment_duration,
+            duration_interval,
         )
 
     # An unknown located duration_s/duration_h keeps its label when no
     # later clock is a positive number. A later printed zero is the same
     # absence and must not rename the Zhang zero-duration pin.
-    fallback: tuple[float | None, str] | None = None
+    fallback: _DurationResolution | None = None
     point_conditions = getattr(observation, "point_conditions", None)
     if isinstance(point_conditions, Mapping):
         # Zhang's printed Time min. is stored as seconds in the extract:
@@ -2346,22 +2459,55 @@ def _duration_seconds_with_source(
             if located is None or getattr(located, "locator", None) is None:
                 continue
             duration = _printed_finite_number(located)
+            scale_to_seconds = (
+                Decimal(str(_SECONDS_PER_HOUR))
+                if field == "duration_h"
+                else Decimal(1)
+            )
+            interval = _duration_interval_seconds(
+                located, scale_to_seconds=scale_to_seconds
+            )
+            if interval is not None:
+                return resolve_interval(
+                    f"point_conditions.{field}", located, interval
+                )
             note = getattr(getattr(located, "locator", None), "note", None)
             if field == "duration_h" and isinstance(note, str) and (
                 "each printed temperature step" in note
             ):
                 # Markova's 15 min is one step in a cumulative series, not a
                 # whole-run hold; the paper does not print the step count/total.
-                return None, source_label(f"point_conditions.{field}", located)
+                return _DurationResolution(
+                    None,
+                    source_label(f"point_conditions.{field}", located),
+                    locator=getattr(located, "locator", None),
+                )
             if field == "duration_h" and duration is not None:
                 # 1 h × 3600 s/h = 3600 s; reuse the battery's seconds-per-hour constant.
                 duration *= _SECONDS_PER_HOUR
             label = source_label(f"point_conditions.{field}", located)
             if duration is None:
                 if fallback is None:
-                    fallback = (None, label)
+                    fallback = _DurationResolution(
+                        None, label, locator=getattr(located, "locator", None)
+                    )
                 continue
-            return duration, label
+            return _DurationResolution(
+                duration, label, locator=getattr(located, "locator", None)
+            )
+
+        for field in ("time_min", "duration_min"):
+            located = point_conditions.get(field)
+            if located is None or getattr(located, "locator", None) is None:
+                continue
+            interval = _duration_interval_seconds(
+                located, scale_to_seconds=Decimal(60)
+            )
+            if interval is None:
+                continue
+            return resolve_interval(
+                f"point_conditions.{field}", located, interval
+            )
 
     def admit_later(found: tuple[float, str] | None) -> tuple[float, str] | None:
         if found is None:
@@ -2379,10 +2525,10 @@ def _duration_seconds_with_source(
     if later is None:
         later = admit_later(_v1_minute_duration(observation))
     if later is not None:
-        return later
+        return _DurationResolution(later[0], later[1])
     if fallback is not None:
         return fallback
-    return None, "no located experiment or row duration"
+    return _DurationResolution(None, "no located experiment or row duration")
 
 
 class _FieldedOxideWeights(dict):
@@ -4976,29 +5122,10 @@ def _mass_loss_total_pressure_from_score(observation: object | None):
 def _mass_loss_duration_provenance(
     experiment: object, observation: object | None,
 ) -> tuple[float | None, str, dict[str, Any]]:
-    duration_s, duration_source = _duration_seconds_with_source(
-        experiment, observation
-    )
-    if duration_source.startswith("experiment."):
-        schedule = getattr(experiment, "thermal_schedule", None)
-        located_duration = (
-            None if schedule is None else getattr(schedule, "total_duration_s", None)
-        )
-    else:
-        point_conditions = getattr(observation, "point_conditions", None)
-        duration_field = next(
-            (
-                field for field in ("duration_s", "duration_h")
-                if duration_source.startswith(f"point_conditions.{field}")
-            ),
-            None,
-        )
-        located_duration = (
-            point_conditions.get(duration_field)
-            if isinstance(point_conditions, Mapping) and duration_field is not None
-            else None
-        )
-    locator = getattr(located_duration, "locator", None)
+    duration = _duration_seconds_with_source(experiment, observation)
+    duration_s = duration.seconds
+    duration_source = duration.source
+    locator = duration.locator
     duration_locator = None
     if locator is not None:
         duration_locator = {
@@ -5011,6 +5138,12 @@ def _mass_loss_duration_provenance(
         "duration_source": duration_source,
         "duration_locator": duration_locator,
     }
+    if duration.flag is not None:
+        provenance["duration_flag"] = duration.flag
+        provenance["duration_endpoints_s"] = [
+            duration.endpoint_low_s,
+            duration.endpoint_high_s,
+        ]
     duration_field = duration_source.split(" (", 1)[0]
     if duration_field in _FLAGGED_DURATION_FIELDS:
         provenance["input_field"] = duration_field
@@ -5099,7 +5232,9 @@ def _predict_ozawa_forsterite(
     """Use the solid forsterite pressure law for the independent Ozawa runs."""
     if temperature_K is None or not math.isfinite(temperature_K) or temperature_K <= 0:
         raise ResidueInventoryRefusal("temperature_not_stated", "identity.temperature_K")
-    duration, duration_source, _ = _mass_loss_duration_provenance(experiment, observation)
+    duration, duration_source, duration_provenance = (
+        _mass_loss_duration_provenance(experiment, observation)
+    )
     if duration is None or duration <= 0:
         raise ResidueInventoryRefusal("duration_not_stated")
     geometry = getattr(getattr(experiment, "apparatus", None), "geometry", None)
@@ -5125,6 +5260,9 @@ def _predict_ozawa_forsterite(
         "mass_loss_orientation_not_modelled: no crystallographic alpha or surface-melt correction",
         "mass_loss_oxygen_escape_assumption: O2 coproduct with unity escape coefficient",
     }
+    duration_flag = duration_provenance.get("duration_flag")
+    if isinstance(duration_flag, str) and duration_flag:
+        flags.add(duration_flag)
     if mass is None or mass <= 0.0:
         mass = 0.056e-3
         flags.add("mass_loss_mass_assumption: Table 1 charge missing; 828A proxy 56 mg")
@@ -5301,6 +5439,9 @@ def _predict_mass_loss_fraction_after_duration(
     """Run the mass-loss path after the duration owner has admitted its clock."""
     use_bounds = getattr(observation, "source_id", None) == RICHTER_CAI_SOURCE_ID
     flags: set[str] = set()
+    duration_flag = provenance.get("duration_flag")
+    if isinstance(duration_flag, str) and duration_flag:
+        flags.add(duration_flag)
     sample_mass_kg = _located_point(getattr(sample, "mass_kg", None))
 
     if sample_mass_kg is None or sample_mass_kg <= 0.0:
