@@ -3076,7 +3076,7 @@ def _value_evidence_children(
         return (
             (key, child)
             for key, child in value.items()
-            if key not in {"field_locators", "locator"}
+            if key != "field_locators"
         )
     return value.items()
 
