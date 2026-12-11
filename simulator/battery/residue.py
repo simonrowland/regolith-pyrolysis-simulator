@@ -1666,20 +1666,26 @@ def _make_residue_pressure_model(
                 # 2.50e-3 at 1e-4 of the total. 2000 °C is the REF-053
                 # confirmed extrapolation band, not the 1200–1630 °C
                 # calibration band. Equilibrium ferric iron is negligible
-                # next to the printed Fe3+/ΣFe, so FeOt is the engine input.
-                # fold_ferric_to_feot owns the mole fold. Do not retype it.
+                # next to the printed Fe3+/ΣFe of the charge, so the melt
+                # is ferrous at t=0+. fold_ferric_to_feot owns the mole
+                # fold. Do not retype it.
                 #
-                # Fe2O3 -> 2 FeO + 1/2 O2 releases M(O)/M(Fe2O3) =
-                # 15.999/159.687 = 0.10019 of the Fe2O3 mass. That oxygen
-                # is part of the measured mass loss at t>0. It is not added
-                # to the integrator: the printed loss anchor is the clock.
-                # Ulyanov prints 5.59 wt% Fe2O3, so the release is 0.560 wt%
-                # of that printed number (0.558 wt% of the 100.32 oxide sum).
-                # That is under the figure-read half-width of 1.5 mass-loss
-                # points, so the anchor is not moved. Yakovlev prints 15.35
-                # wt% Fe2O3 and no FeO, so the release is 1.538 wt% (1.533
-                # wt% of the 100.34 oxide sum), over 1.5. That series prints
-                # no loss, and its time route has no anchor to move.
+                # predict_knudsen_residue_composition folds the OpenIMCC
+                # inventory with this same owner before integration. This
+                # call stays so a bypass of that inventory fold still
+                # refuses raw Fe2O3. Fe2O3 -> 2 FeO + 1/2 O2 releases
+                # M(O)/M(Fe2O3) = 15.999/159.687 = 0.10019 of the Fe2O3
+                # mass. That released mass is the inventory difference.
+                # It is counted inside the printed loss: the integrator
+                # sees xi = (x - o) / (1 - o), and the returned anchor
+                # stays the printed loss. Scored FeO is FeOt, total iron
+                # as FeO, which is how Ulyanov prints residue iron.
+                # Yakovlev prints residue iron as Fe2O3 only, total Fe as
+                # Fe2O3. Compare that paper on its own basis by dividing
+                # FeOt by the fold owner's weight factor. Yakovlev has no
+                # loss anchor; its time route stays duration_not_stated.
+                # Its 15.35 wt% Fe2O3 would release 1.538 wt% oxygen, over
+                # a 1.5 point half-width, and there is no anchor to credit.
                 folded_composition, fold_notices = (
                     openimcc_bridge.fold_ferric_to_feot(current_composition)
                 )
@@ -3870,7 +3876,112 @@ def predict_knudsen_residue_composition(
     pressure_callbacks: dict[float, Callable[..., Mapping[str, float]]] = {}
     flags: set[str] = set()
     metadata: dict[str, str] = {}
+    # Printed path and target stay on the returned row. OpenIMCC may pass
+    # a credited copy to the integrator after the ferric oxygen release.
+    integrator_path: Sequence[tuple[float, float]] = path
+    integrator_target = target
     try:
+        if engine == "openimcc":
+            # The analytical omission is a different rule. Do not fold it.
+            # Equilibrium ferric iron at the run pO2 is a few percent of
+            # total Fe, against 0.56 in the Ulyanov charge, so the weighed
+            # Fe2O3 is ferrous at t=0+. fold_ferric_to_feot owns the mole
+            # fold. The released oxygen is the mass this fold removes.
+            # Scored FeO is FeOt: total iron as FeO.
+            from types import SimpleNamespace
+
+            from simulator.diagnostic_helpers.binary_pot_battery import (
+                _carried_ferric_fold_notice,
+            )
+            from simulator.melt_backend import openimcc_bridge
+
+            folded, fold_rows = openimcc_bridge.fold_ferric_to_feot(initial)
+            if fold_rows:
+                weighed = math.fsum(
+                    float(amount) * _formula_terms(str(oxide))[1]
+                    for oxide, amount in initial.items()
+                )
+                folded_mass = math.fsum(
+                    float(amount) * _formula_terms(str(oxide))[1]
+                    for oxide, amount in folded.items()
+                )
+                released = weighed - folded_mass
+                initial = folded
+                _attach_ferric_fold_notices(
+                    notices,
+                    {
+                        0.0: SimpleNamespace(
+                            ferric_fold_notices=[
+                                _carried_ferric_fold_notice(row)
+                                for row in fold_rows
+                            ]
+                        )
+                    },
+                )
+                if weighed > 0.0 and released > 0.0:
+                    oxygen_fraction = released / weighed
+
+                    def credit(printed_loss: float) -> float:
+                        return (printed_loss - oxygen_fraction) / (
+                            1.0 - oxygen_fraction
+                        )
+
+                    credited_target = credit(float(target))
+                    credited_path = tuple(
+                        (credit(float(loss)), temperature)
+                        for loss, temperature in path
+                    )
+                    if (
+                        not math.isfinite(oxygen_fraction)
+                        or oxygen_fraction >= 1.0
+                        or not math.isfinite(credited_target)
+                        or not 0.0 < credited_target < 1.0
+                        or any(
+                            not math.isfinite(loss) or not 0.0 < loss < 1.0
+                            for loss, _temperature in credited_path
+                        )
+                    ):
+                        raise ResidueInventoryRefusal(
+                            "measured_mass_loss_fraction_missing_or_invalid",
+                            "ferric oxygen release meets or exceeds the printed loss",
+                        )
+                    integrator_path = credited_path
+                    integrator_target = credited_target
+                    oxygen_wt_pct = oxygen_fraction * 100.0
+                    reason = (
+                        f"ferric oxygen release {oxygen_wt_pct:.4g} wt% "
+                        "counted inside the printed loss; scored FeO is FeOt "
+                        "(total iron as FeO)"
+                    )
+                    uncertainty = extent.anchor_uncertainty or {}
+                    half = uncertainty.get("value")
+                    if (
+                        uncertainty.get("basis") == "mass_loss_fraction"
+                        and half is not None
+                    ):
+                        try:
+                            half_fraction = abs(float(half))
+                        except (TypeError, ValueError):
+                            half_fraction = None
+                        if (
+                            half_fraction is not None
+                            and math.isfinite(half_fraction)
+                            and oxygen_fraction <= half_fraction
+                        ):
+                            verbatim = uncertainty.get("verbatim")
+                            reason += "; inside the figure-read half-width"
+                            if verbatim:
+                                reason += f" ({verbatim})"
+                    notices.append(
+                        Notice(
+                            kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                            affected_quantities=(
+                                Quantity.RESIDUE_COMPONENT_COMPOSITION,
+                            ),
+                            reason=reason,
+                            origin="openimcc residue composition",
+                        )
+                    )
         try:
             from openimcc import load_gas_datapack
         except ImportError as exc:
@@ -3954,8 +4065,12 @@ def predict_knudsen_residue_composition(
                 )
             return pressure_callbacks[temperature_K](inventory, logp)
 
-        kwargs = dict(temperature_path=path, measured_mass_loss_fraction=target,
-                      near_saturated=True, source_fO2_log_by_interval=source_logs)
+        kwargs = dict(
+            temperature_path=integrator_path,
+            measured_mass_loss_fraction=integrator_target,
+            near_saturated=True,
+            source_fO2_log_by_interval=source_logs,
+        )
         primary = integrate_knudsen_residue_inventory(initial, channels, pressure_model, **kwargs)
         composition = _compared_residue_wt_pct(primary.residue_mol)
         diagnostic = {}

@@ -16,6 +16,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 from simulator.battery.enums import (
     AdmissionStatus,
@@ -891,6 +892,323 @@ def test_bypassing_the_ferric_fold_returns_the_refusal(monkeypatch):
         item.startswith("unsupported_component_omitted") for item in flags
     )
     assert tuple(getattr(model, "ferric_fold_notices", ())) == ()
+
+
+def _mass_percent_experiment(components: tuple[tuple[str, str], ...], loss: str):
+    reference = _observation(
+        "row-low", Quantity.RESIDUE_COMPONENT_COMPOSITION, "2000", "40"
+    )
+    loss_row = _observation(
+        "row-low::mass_loss_fraction",
+        Quantity.MASS_LOSS_FRACTION,
+        "2000",
+        loss,
+        evidence=EvidenceClass.FIGURE_ONLY,
+        uncertainty=Uncertainty(
+            UncertaintyKind.PRINTED,
+            verbatim="±1.5 M%",
+            value=Decimal("0.015"),
+            basis="mass_loss_fraction",
+        ),
+    )
+    experiment = _experiment(
+        State.unknown("method unprinted"),
+        regime="vacuum_chamber_pyrolysis",
+    )
+    composition = Composition(
+        "synthetic",
+        tuple((name, Decimal(amount)) for name, amount in components),
+        AmountBasis.MASS_PERCENT,
+    )
+    experiment = replace(
+        experiment,
+        sample=replace(
+            experiment.sample,
+            initial_composition=Located(State.of(composition), _locator()),
+        ),
+    )
+    return reference, experiment, (reference, loss_row)
+
+
+def _record_openimcc_integration(monkeypatch, *, refuse_raw_fe2o3: bool = False):
+    """Stub the gas law and record the inventory the integrator receives."""
+
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    seen: list[dict[str, float]] = []
+    accepted: list[dict[str, object]] = []
+    real = residue.integrate_knudsen_residue_inventory
+
+    def record(initial, channels, pressure_model, **kwargs):
+        seen.append({str(name): float(amount) for name, amount in initial.items()})
+        accepted.append(
+            {
+                "measured_mass_loss_fraction": float(
+                    kwargs["measured_mass_loss_fraction"]
+                ),
+                "temperature_path": tuple(
+                    (float(loss), float(temperature))
+                    for loss, temperature in kwargs["temperature_path"]
+                ),
+            }
+        )
+        return real(initial, channels, pressure_model, **kwargs)
+
+    monkeypatch.setattr(residue, "integrate_knudsen_residue_inventory", record)
+    monkeypatch.setitem(
+        sys.modules, "openimcc", SimpleNamespace(load_gas_datapack=lambda: object())
+    )
+
+    def channels(parent_oxides, datapack, gas_result=None):
+        # Si(g) exponent -1 and O2 exponent +1, with pressures that follow
+        # them. A Fe-only stub exhausts the small iron inventory and the
+        # extent then has no rate. Silica carries the mass loss.
+        return ([("Si", ("SiO2", 1.0, -1.0)), ("O2", (None, 0.0, 1.0))], ())
+
+    monkeypatch.setattr(
+        battery, "_openimcc_gas_channels_and_omission_notices", channels
+    )
+    if refuse_raw_fe2o3:
+        from simulator.melt_backend import openimcc_bridge
+
+        # The channel probe calls the pressure model before integration.
+        # Leave that probe out so the recorded inventory is the one the
+        # integrator receives, and the ferric refusal comes from that call.
+        monkeypatch.setattr(
+            residue,
+            "_without_unpriced_analytical_channels",
+            lambda _engine, gas_channels, *_args, **_kwargs: (tuple(gas_channels), ()),
+        )
+
+        def fake_state(composition, _temperature_K, **_kwargs):
+            copied = {str(name): float(amount) for name, amount in composition.items()}
+            if float(copied.get("Fe2O3", 0.0) or 0.0) != 0.0:
+                raise residue.IsolatedOpenImccWorkerError(
+                    "ImccFerricInputUnsupportedError",
+                    "Fe2O3 input is unsupported",
+                )
+            return SimpleNamespace(
+                flags=(),
+                extrapolated=False,
+                pack_model_id="m",
+                pack_version="v",
+                pack_digest="d",
+                openimcc_version="o",
+                parent_oxide_activities={str(name): 0.2 for name in composition},
+                parent_oxides=tuple(str(name) for name in composition),
+            )
+
+        monkeypatch.setattr(residue, "_cached_isolated_openimcc_state", fake_state)
+        monkeypatch.setattr(
+            openimcc_bridge,
+            "evaluate_gas",
+            lambda activities, *_args, **_kwargs: {
+                str(name): 1e-6 for name in activities
+            },
+        )
+    else:
+        monkeypatch.setattr(
+            residue,
+            "_make_residue_pressure_model",
+            lambda *_args, **_kwargs: (
+                lambda _inventory, logp: {
+                    "Si": 1.0e-4 * 10.0 ** (-float(logp)),
+                    "O2": 1.0e5 * 10.0 ** float(logp),
+                }
+            ),
+        )
+    return seen, accepted
+
+
+def _owner_folded_moles(components: tuple[tuple[str, str], ...]):
+    import simulator.battery.residue as residue
+    from simulator.melt_backend.openimcc_bridge import fold_ferric_to_feot
+
+    moles = {
+        name: float(amount) / 100.0 / residue._formula_terms(name)[1]
+        for name, amount in components
+    }
+    folded, notices = fold_ferric_to_feot(moles)
+    weighed = math.fsum(
+        amount * residue._formula_terms(name)[1] for name, amount in moles.items()
+    )
+    folded_mass = math.fsum(
+        float(amount) * residue._formula_terms(str(name))[1]
+        for name, amount in folded.items()
+    )
+    oxygen_fraction = (weighed - folded_mass) / weighed
+    return moles, folded, notices, oxygen_fraction
+
+
+def test_openimcc_inventory_folds_ferric_before_integration(monkeypatch):
+    """The integrator receives FeOt. Scored FeO is total iron as FeO.
+
+    Deleting the inventory fold leaves Fe2O3 in the recorded inventory
+    and this assertion fails. The engine-input fold does not rewrite it.
+    """
+
+    import simulator.battery.residue as residue
+
+    components = (
+        ("SiO2", "90.27"),
+        ("FeO", "3.93"),
+        ("Fe2O3", "5.59"),
+        ("P2O5", "0.21"),
+    )
+    moles, folded, _notices, oxygen_fraction = _owner_folded_moles(components)
+    reference, experiment, rows = _mass_percent_experiment(components, "0.2")
+    seen, accepted = _record_openimcc_integration(monkeypatch)
+    result = predict_knudsen_residue_composition(
+        "openimcc", reference, experiment, rows
+    )
+    assert "Fe2O3" not in seen[0]
+    assert seen[0]["FeO"] == pytest.approx(float(folded["FeO"]))
+    assert seen[0]["FeO"] != pytest.approx(moles["FeO"])
+    assert seen[0]["P2O5"] == pytest.approx(moles["P2O5"])
+    credited = (0.2 - oxygen_fraction) / (1.0 - oxygen_fraction)
+    assert credited < 0.2
+    assert accepted[0]["measured_mass_loss_fraction"] == pytest.approx(credited)
+    assert accepted[0]["temperature_path"][0][0] == pytest.approx(credited)
+    assert result["measured_mass_loss_fraction"] == pytest.approx(0.2)
+    assert result["temperature_path"][0][0] == pytest.approx(0.2)
+    assert "Fe2O3" not in result["initial_inventory_mol"]
+    reasons = [notice.reason for notice in result["notices"]]
+    assert "ferric folded to FeOt" in reasons
+    assert "ferric component collapsed until d-072" in reasons
+    assert any(
+        "counted inside the printed loss" in reason
+        and "scored FeO is FeOt" in reason
+        and "inside the figure-read half-width" in reason
+        and "(±1.5 M%)" in reason
+        for reason in reasons
+    )
+    assert residue._compared_residue_wt_pct(result["initial_inventory_mol"])["FeO"] > (
+        3.93
+    )
+
+
+def test_bypassing_the_inventory_fold_leaves_ferric_iron_stuck(monkeypatch):
+    """A passthrough of the owner leaves Fe2O3 in the integrated inventory.
+
+    The same bypass sends raw Fe2O3 to the engine, and the ferric refusal
+    returns. The production assertion is the inventory, not this refusal.
+    """
+
+    from simulator.melt_backend import openimcc_bridge
+
+    def passthrough(composition_mol):
+        return composition_mol, ()
+
+    monkeypatch.setattr(openimcc_bridge, "fold_ferric_to_feot", passthrough)
+    components = (
+        ("SiO2", "90.27"),
+        ("FeO", "3.93"),
+        ("Fe2O3", "5.59"),
+        ("P2O5", "0.21"),
+    )
+    moles, _folded, _notices, _oxygen = _owner_folded_moles(components)
+    reference, experiment, rows = _mass_percent_experiment(components, "0.2")
+    seen, _accepted = _record_openimcc_integration(monkeypatch, refuse_raw_fe2o3=True)
+    with pytest.raises(ResidueInventoryRefusal) as caught:
+        predict_knudsen_residue_composition(
+            "openimcc", reference, experiment, rows
+        )
+    assert caught.value.reason == "imcc_ferric_input_unsupported"
+    assert "Fe2O3" in seen[0]
+    assert seen[0]["Fe2O3"] == pytest.approx(moles["Fe2O3"])
+    assert seen[0]["FeO"] == pytest.approx(moles["FeO"])
+
+
+def test_ferric_oxygen_beyond_the_printed_loss_is_refused(monkeypatch):
+    components = (("SiO2", "50"), ("Fe2O3", "50"))
+    reference, experiment, rows = _mass_percent_experiment(components, "0.001")
+    seen, _accepted = _record_openimcc_integration(monkeypatch)
+    with pytest.raises(ResidueInventoryRefusal) as caught:
+        predict_knudsen_residue_composition(
+            "openimcc", reference, experiment, rows
+        )
+    assert caught.value.reason == "measured_mass_loss_fraction_missing_or_invalid"
+    assert caught.value.detail == (
+        "ferric oxygen release meets or exceeds the printed loss"
+    )
+    assert seen == []
+
+
+def test_analytical_inventory_keeps_ferric_iron(monkeypatch):
+    """The OpenIMCC inventory fold is not the analytical engine's rule."""
+
+    components = (("SiO2", "90"), ("FeO", "5"), ("Fe2O3", "5"))
+    moles, _folded, _notices, _oxygen = _owner_folded_moles(components)
+    reference, experiment, rows = _mass_percent_experiment(components, "0.2")
+    seen, accepted = _record_openimcc_integration(monkeypatch)
+    result = predict_knudsen_residue_composition(
+        "internal-analytical", reference, experiment, rows
+    )
+    assert seen[0]["Fe2O3"] == pytest.approx(moles["Fe2O3"])
+    assert seen[0]["FeO"] == pytest.approx(moles["FeO"])
+    assert accepted[0]["measured_mass_loss_fraction"] == pytest.approx(0.2)
+    assert result["measured_mass_loss_fraction"] == pytest.approx(0.2)
+    assert not any(
+        "counted inside the printed loss" in notice.reason
+        for notice in result["notices"]
+    )
+
+
+def test_markova_scored_charge_has_no_fe2o3_and_the_target_stays(monkeypatch):
+    """Table 1 prints Fe2O3. The scored V and VI charges are Table 2 FeO.
+
+    A ferrous inventory is not folded, and the integrator target stays
+    the printed loss. Markova's 110 rows are that charge.
+    """
+
+    from simulator.melt_backend.openimcc_bridge import fold_ferric_to_feot
+
+    document = yaml.safe_load(
+        (ROOT / "data/literature/extracts/kems-026-markova-1984.yaml").read_text()
+    )
+    experiments = {item["experiment_id"]: item for item in document["experiments"]}
+    table1 = next(
+        observation["values"]["samples"]
+        for species in document["species"].values()
+        for observation in species.get("observations") or ()
+        if observation.get("observation_id")
+        == "markova_1984_table1_initial_sample_compositions"
+    )
+    ferric_bulks = {
+        sample["sample_id"]
+        for sample in table1
+        if "Fe2O3" in sample["oxides_wt_pct"]
+    }
+    assert ferric_bulks == {"III", "V", "VI"}
+    for sample_id in ("V", "VI"):
+        printed = experiments[sample_id]["sample"]["printed_composition"]["state"][
+            "value"
+        ]
+        assert "Fe2O3" not in printed
+        assert printed["FeO"] > 0
+        moles = {
+            str(name): float(weight)
+            for name, weight in printed.items()
+        }
+        folded, notices = fold_ferric_to_feot(moles)
+        assert folded is moles
+        assert notices == ()
+    printed_v = experiments["V"]["sample"]["printed_composition"]["state"]["value"]
+    components = tuple(
+        (str(name), str(weight)) for name, weight in printed_v.items()
+    )
+    reference, experiment, rows = _mass_percent_experiment(components, "0.2")
+    _seen, accepted = _record_openimcc_integration(monkeypatch)
+    result = predict_knudsen_residue_composition(
+        "openimcc", reference, experiment, rows
+    )
+    assert accepted[0]["measured_mass_loss_fraction"] == pytest.approx(0.2)
+    assert result["measured_mass_loss_fraction"] == pytest.approx(0.2)
+    assert not any(
+        "counted inside the printed loss" in notice.reason
+        for notice in result["notices"]
+    )
 
 
 def test_phosphate_with_manganese_holds_the_spectator(monkeypatch):
