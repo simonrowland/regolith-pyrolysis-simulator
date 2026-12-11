@@ -11,6 +11,8 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts._pytest_env import pytest_child_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = ROOT / "simulator" / "battery" / "input_provenance.py"
@@ -40,7 +42,7 @@ def _run() -> int:
     current = env.get("PYTHONPATH", "")
     if root not in current.split(os.pathsep):
         env["PYTHONPATH"] = root if not current else root + os.pathsep + current
-    completed = subprocess.run(PYTEST, cwd=ROOT, env=env)
+    completed = subprocess.run(PYTEST, cwd=ROOT, env=pytest_child_environment(env))
     return completed.returncode
 
 

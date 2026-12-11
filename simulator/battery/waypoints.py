@@ -514,10 +514,15 @@ def _is_vacuum_study(
         route.route == "vacuum_total_pressure_upper_bound" for route in oxygen.routes
     ):
         return True
-    if experiment is not None and experiment.method.is_value:
+    # A missing method is not a printed vacuum token. Pressure and the
+    # notes below still decide. Richter's bound is <1e-6 Torr =
+    # 0.000133 Pa, which is under the 1 Pa vacuum ceiling, so that row
+    # stays a vacuum study when the method field itself is absent.
+    method = experiment.method if experiment is not None else None
+    if getattr(method, "is_value", False):
         if (
-            experiment.method.value in _OPEN_SYSTEM_METHOD_TOKENS
-            and experiment.method.value is not MethodToken.SOLAR_FURNACE_PYROLYSIS
+            method.value in _OPEN_SYSTEM_METHOD_TOKENS
+            and method.value is not MethodToken.SOLAR_FURNACE_PYROLYSIS
         ):
             return True
 
@@ -554,9 +559,10 @@ def _is_vacuum_study(
                 collect_text(value)
 
     if experiment is not None:
-        collect_text(experiment.method)
-        if experiment.method.is_unknown:
-            method_reason = experiment.method.reason or ""
+        if method is not None:
+            collect_text(method)
+        if getattr(method, "is_unknown", False):
+            method_reason = method.reason or ""
             marker = " is not a closed method token"
             if method_reason.startswith("regime ") and marker in method_reason:
                 encoded_regime = method_reason[
@@ -1847,7 +1853,7 @@ def relevant_volume(experiment: Experiment, bench: Bench) -> WaypointResult:
 
 
 def pressure_boundary(
-    experiment: Experiment, bench: Bench, observation: Observation | None = None
+    experiment: Experiment, bench: Bench | None, observation: Observation | None = None
 ) -> WaypointResult:
     routes: list[Waypoint] = []
     point = _point_condition(experiment, observation, "total_pressure_Pa", "pressure_boundary")
@@ -1859,8 +1865,15 @@ def pressure_boundary(
         routes.append(Waypoint("pressure_boundary", printed, "printed_run_pressure",
             WaypointAuthority.DERIVED if run_pressure.inference else WaypointAuthority.PRINTED,
             ("experiment.pressure_environment.total_pressure_Pa",)))
-    speed = _value(bench.pumping_speed_m3_s)
-    gas_load = next((fact for fact in bench.other_facts if fact.name == "gas_load_Pa_m3_s"), None)
+    speed = None if bench is None else _value(bench.pumping_speed_m3_s)
+    gas_load = (
+        None
+        if bench is None
+        else next(
+            (fact for fact in bench.other_facts if fact.name == "gas_load_Pa_m3_s"),
+            None,
+        )
+    )
     if speed is not None and gas_load is not None:
         load_value = _value(gas_load.value)
         if load_value is not None:
@@ -2029,7 +2042,7 @@ def effective_escape_area(experiment: Experiment, bench: Bench) -> WaypointResul
 
 
 def thermal_path(
-    experiment: Experiment, bench: Bench, observation: Observation | None = None
+    experiment: Experiment, bench: Bench | None, observation: Observation | None = None
 ) -> WaypointResult:
     del bench
     routes: list[Waypoint] = []
@@ -2223,7 +2236,7 @@ def thermal_path(
 
 
 def _c_co_pressure_Pa(
-    experiment: Experiment, bench: Bench, observation: Observation | None
+    experiment: Experiment, bench: Bench | None, observation: Observation | None
 ) -> tuple[Value, tuple[str, ...], bool] | None:
     """Printed P_CO in Pa, or total P when the paper states CO is the gas.
 
@@ -2268,7 +2281,7 @@ def _c_co_pressure_Pa(
 
 
 def oxygen_condition(
-    experiment: Experiment, bench: Bench, observation: Observation | None = None
+    experiment: Experiment, bench: Bench | None, observation: Observation | None = None
 ) -> WaypointResult:
     """log10(fO2), never an uncontrolled default. A landed printed log is
     kept as the author stated it, never converted between pressure frames:

@@ -38,6 +38,7 @@ def test_every_engine_smoke_rows_are_identical(tmp_path: Path, monkeypatch) -> N
         cache_smoke.load_score_context(subset, sources=cache_smoke.DEFAULT_WORKS),
         root=root,
     )
+    identity_inputs = cache_smoke._smoke_identity_inputs(context, root)
     cache = tmp_path / "engine-cache.sqlite"
     results = {}
     counters = {}
@@ -68,7 +69,7 @@ def test_every_engine_smoke_rows_are_identical(tmp_path: Path, monkeypatch) -> N
             rows, counts, wall, cpu = cache_smoke._run(
                 context, root, tmp_path / label,
                 slices=cache_smoke.DEFAULT_SLICES, limit=1, workers=workers,
-                cache_path=path,
+                cache_path=path, identity_inputs=identity_inputs,
             )
         assert rows, label
         report.append(f"run={label} wall_s={wall:.3f} process_cpu_s={cpu:.3f}")

@@ -18,6 +18,7 @@ from simulator.physical_constants import (
     GAS_CONSTANT,
     PA_PER_MBAR,
     STANDARD_ATMOSPHERE_PA,
+    _SECONDS_PER_MINUTE,
 )
 from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.transport_regime import (
@@ -148,7 +149,7 @@ def normal_litres_per_minute_to_mol_per_s(flow_nl_min: float) -> float:
     return (
         flow_nl_min
         * 1.0e-3
-        / 60.0
+        / float(_SECONDS_PER_MINUTE)
         * STANDARD_ATMOSPHERE_PA
         / (GAS_CONSTANT * NORMAL_LITRE_TEMPERATURE_K)
     )

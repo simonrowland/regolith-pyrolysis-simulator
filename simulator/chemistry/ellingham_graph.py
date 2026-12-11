@@ -306,6 +306,7 @@ def effective_equilibrium_pressure_Pa(
     vapor_pressure_data: Mapping[str, Any] | None = None,
     a_oxide: float = 1.0,
     vacuum_floor_bar: float = 1e-9,
+    continuation: list[tuple[bool, tuple[float, float]]] | None = None,
 ) -> float:
     """Effective equilibrium pressure on the phase-correct E-08 rail (Pa).
 
@@ -344,6 +345,13 @@ def effective_equilibrium_pressure_Pa(
         evaluation = reaction_evaluator.evaluate(
             T_K, source_activity=a_ox, pO2_bar=pO2,
         )
+        if continuation is not None:
+            # The float return used to drop this. Callers that flag
+            # catalog_temperature_extrapolated read the same evaluation.
+            low, high = reaction_evaluator.valid_temperature_K
+            continuation.append(
+                (bool(evaluation.out_of_range), (float(low), float(high)))
+            )
         if evaluation.out_of_range:
             from simulator.engine_local_config import warn_once_with_summary
 

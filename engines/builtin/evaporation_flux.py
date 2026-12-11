@@ -689,6 +689,7 @@ def _series_resistance_evaporation_flux_kg_m2_s(
     ),
     melt_surface_renewal_source: str = DEFAULT_MELT_SURFACE_RENEWAL_SOURCE,
     gas_resistance_enabled: bool = True,
+    gas_film_length_m: float | None = None,
     extrapolate_continuum: bool = False,
 ) -> SeriesEvaporationFlux:
     """Series-resistance evaporation source in kg/(m^2*s).
@@ -714,6 +715,18 @@ def _series_resistance_evaporation_flux_kg_m2_s(
     T_surface = _finite_float(T_surface_K, 0.0)
     M_kg_mol = _finite_float(molar_mass_kg_mol, 0.0)
     diameter_m = _finite_float(pipe_diameter_m, 0.12)
+    gas_length_m = diameter_m
+    if gas_film_length_m is not None:
+        try:
+            gas_length_m = float(gas_film_length_m)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise EvaporationFluxConfigurationError(
+                "gas_film_length_m must be finite and positive"
+            ) from exc
+        if not math.isfinite(gas_length_m) or gas_length_m <= 0.0:
+            raise EvaporationFluxConfigurationError(
+                "gas_film_length_m must be finite and positive"
+            )
     overhead_pa = _finite_float(overhead_pressure_pa, 0.0)
     effective_T_gas_K = _finite_float(T_gas_K, T_surface)
 
@@ -756,7 +769,7 @@ def _series_resistance_evaporation_flux_kg_m2_s(
                 melt_surface_renewal_base_kg_s_m2_pa
             ),
             melt_surface_renewal_source=melt_surface_renewal_source,
-            transport_length_m=max(0.0, diameter_m),
+            transport_length_m=max(0.0, gas_length_m),
         )
 
     delta_p_pa = max(0.0, P_eq - P_bulk)
@@ -782,7 +795,7 @@ def _series_resistance_evaporation_flux_kg_m2_s(
                 melt_surface_renewal_base_kg_s_m2_pa
             ),
             melt_surface_renewal_source=melt_surface_renewal_source,
-            transport_length_m=max(0.0, diameter_m),
+            transport_length_m=max(0.0, gas_length_m),
         )
 
     base_k_melt = _finite_float(melt_surface_renewal_base_kg_s_m2_pa, 0.0)
@@ -806,7 +819,7 @@ def _series_resistance_evaporation_flux_kg_m2_s(
         knudsen = _knudsen_number(
             overhead_pa,
             max(effective_T_gas_K, 1.0),
-            diameter_m,
+            gas_length_m,
             carrier_gas=str(carrier_gas or DEFAULT_CARRIER_GAS),
         )
     else:
@@ -840,9 +853,18 @@ def _series_resistance_evaporation_flux_kg_m2_s(
     k_mt_kg_s_m2_pa = 0.0
     d_ab_m2_s = 0.0
     if gas_weight > 0.0:
-        sherwood_eff = _stirring_enhanced_sherwood(
-            radial_stir_factor=radial_stir_applied
-        )
+        if gas_film_length_m is None:
+            sherwood_eff = _stirring_enhanced_sherwood(
+                radial_stir_factor=radial_stir_applied
+            )
+        else:
+            # For an explicitly supplied sample scale, use stagnant-sphere
+            # Sh=2: spherical Fick diffusion gives k*d/D=2, hence k=2D/d.
+            # D [m2/s] / d [m] is k [m/s]. A purge or jet can only increase
+            # Sh, so this is a lower bound on gas-film conductance and loss.
+            # As P_tot -> 0, D -> infinity and R_gas -> 0; the provider's
+            # free-molecular branch returns the unchanged HKL limit.
+            sherwood_eff = 2.0
         if overhead_pa <= 0.0:
             raise EvaporationFluxConfigurationError(
                 "gas resistance requires positive overhead_pressure_pa"
@@ -871,7 +893,7 @@ def _series_resistance_evaporation_flux_kg_m2_s(
         k_mt_mol_s_m2_pa = (
             sherwood_eff
             * d_ab_m2_s
-            / (diameter_m * GAS_CONSTANT_J_MOL_K * max(effective_T_gas_K, 1.0))
+            / (gas_length_m * GAS_CONSTANT_J_MOL_K * max(effective_T_gas_K, 1.0))
         )
         k_mt_kg_s_m2_pa = k_mt_mol_s_m2_pa * M_kg_mol
         if not math.isfinite(k_mt_kg_s_m2_pa) or k_mt_kg_s_m2_pa <= 0.0:
@@ -893,7 +915,7 @@ def _series_resistance_evaporation_flux_kg_m2_s(
                 ),
                 melt_surface_renewal_source=melt_surface_renewal_source,
                 d_ab_m2_s=d_ab_m2_s,
-                transport_length_m=diameter_m,
+                transport_length_m=gas_length_m,
             )
         r_gas = gas_weight / k_mt_kg_s_m2_pa
 
@@ -920,7 +942,7 @@ def _series_resistance_evaporation_flux_kg_m2_s(
             melt_surface_renewal_source=melt_surface_renewal_source,
             k_mt_kg_s_m2_pa=k_mt_kg_s_m2_pa,
             d_ab_m2_s=d_ab_m2_s,
-            transport_length_m=diameter_m,
+            transport_length_m=gas_length_m,
         )
 
     k_total_kg_s_m2_pa = 1.0 / denominator
@@ -1585,6 +1607,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
         if not isinstance(series_config, Mapping):
             series_config = {}
         pipe_diameter_m = _finite_float(controls.get("pipe_diameter_m"), 0.12)
+        gas_film_length_m = controls.get("gas_film_length_m")
         overhead_pressure_pa = _finite_float(
             controls.get("overhead_pressure_pa"),
             max(0.0, float(request.pressure_bar) * PA_PER_BAR),
@@ -1731,10 +1754,19 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
         domain_refusal = None
         continuum_extrapolation = None
         if gas_resistance_enabled and overhead_pressure_pa > 0.0:
+            # Premise: Kn = lambda/L at fixed gas, temperature and pressure;
+            # lambda is the mean free path. Use the supplied film length so
+            # the domain check evaluates the same geometry as the flux path.
+            # If omitted, retain the historical pipe diameter (or 0.12 m).
+            kn_length_m = (
+                float(gas_film_length_m)
+                if gas_film_length_m is not None
+                else max(pipe_diameter_m, 0.0) or 0.12
+            )
             kn_domain = _kn_eval(
                 overhead_pressure_pa,
                 max(gas_temperature_K, 1.0),
-                max(pipe_diameter_m, 0.0) or 0.12,
+                kn_length_m,
                 carrier_gas=carrier_gas,
             )
             domain_refusal = viscous_p_bulk_out_of_domain_diagnostic(
@@ -1930,6 +1962,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                     T_gas_K=gas_temperature_K,
                     melt_resistance_enabled=melt_resistance_enabled,
                     gas_resistance_enabled=uses_gas_resistance,
+                    gas_film_length_m=gas_film_length_m,
                     extrapolate_continuum=continuum_extrapolation is not None,
                     melt_surface_renewal_base_kg_s_m2_pa=melt_surface_renewal_base,
                     melt_surface_renewal_source=melt_surface_renewal_source,

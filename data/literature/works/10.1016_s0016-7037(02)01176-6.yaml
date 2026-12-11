@@ -9,7 +9,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
     files:
     - asset_id: pdf:yu-2003-k-na-evaporation-chondrule-melts
       role: pdf
@@ -23,6 +23,12 @@ work:
       sha256:
         tag: unknown
         reason: INDEX does not give text sha256
+    - asset_id: tables:yu-2003-k-na-evaporation-chondrule-melts
+      role: table_csv
+      path: tables/yu-2003-k-na-evaporation-chondrule-melts
+      sha256:
+        tag: unknown
+        reason: INDEX does not give table sha256
     - asset_id: unknown:yu-2003-k-na-evaporation-chondrule-melts
       role: pdftotext
       path: unknown

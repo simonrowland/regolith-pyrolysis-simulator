@@ -35,8 +35,10 @@ from simulator.battery.migrate import (  # noqa: E402
     iter_observation_store_paths,
 )
 from simulator.battery.compilation_tier import (  # noqa: E402
-    iter_compilation_comparisons_jsonl,
+    _load_compilation_comparison_rows,
+    _load_battery_compilation_comparisons,
     _write_compilation_comparisons_jsonl,
+    is_nasa9_fit_row,
 )
 from simulator.battery.pins import (  # noqa: E402
     load_pins,
@@ -46,9 +48,9 @@ from simulator.battery.pins import (  # noqa: E402
 )
 from simulator.battery.score import (  # noqa: E402
     SCORE_ENGINE_SET,
+    _render_score_report_from_public_payloads,
     _render_score_report_from_payloads_legacy,
     _ResidualJsonlRows,
-    _count_residuals_jsonl,
     derive_store_stamp,
     emit_store_stamp_mismatch_warning,
     engines_from_names,
@@ -57,14 +59,24 @@ from simulator.battery.score import (  # noqa: E402
     load_score_context,
     _matches_species_filter,
     normalize_species_filters,
-    render_score_report_from_payloads,
     _score_store_to_jsonl,
     SpeciesFilterError,
     status_diff_rows,
     update_decision_band_ratchet,
-    write_headline_summary_from_payloads_json,
     _write_headline_summary_from_accumulator_json,
+    _write_headline_summary_from_public_payloads_json,
     measured_engine_rail_records,
+)
+from simulator.battery.reality_panel import (  # noqa: E402
+    _build_reality_panel_identity_inputs,
+    _build_identity_resolver,
+    _nasa9_fit_aggregate_rows,
+    _write_reality_panel_report_for_ledger,
+    _reality_panel_sidecar_path,
+    decide_reality_panel,
+    partition_panel_rows,
+    public_observations,
+    reality_panel_markdown_lines,
 )
 from simulator.engine_cache import (  # noqa: E402
     _configured_engine_cache_path,
@@ -233,6 +245,7 @@ def _measured_report(payload: Mapping[str, object]) -> str:
     if failures:
         lines.extend(_score_shard_failure_report_lines(failures))
         lines.append("")
+    lines.extend(reality_panel_markdown_lines(payload.get("reality_panels")))
     return "\n".join(lines)
 
 
@@ -248,6 +261,23 @@ def _run_measured_headline(
     started_cpu = time.process_time()
     print("loading measured-tier score context", flush=True)
     context = context or load_score_context(root)
+    with tempfile.TemporaryDirectory(
+        prefix="battery-measured-comparisons-"
+    ) as directory:
+        comparison_path = Path(directory) / "compilation-comparisons.jsonl"
+        _write_compilation_comparisons_jsonl(
+            context,
+            comparison_path,
+            engines=engines,
+            invoke_pure_phase=True,
+        )
+        comparison_rows = _load_compilation_comparison_rows(comparison_path)
+        identity_inputs = _build_reality_panel_identity_inputs(
+            context.observations,
+            catalog=context.observations,
+            comparison_rows=comparison_rows,
+            identity_index=context._reality_panel_identity_index,
+        )
     battery = root / "data" / "battery"
     residuals_path = battery / "residuals.jsonl"
     residuals_partial = residuals_path.with_name(residuals_path.name + ".partial")
@@ -290,15 +320,40 @@ def _run_measured_headline(
             written, metadata = _score_store_to_jsonl(
                 context,
                 residuals_path,
+                catalog=context.observations,
                 engines=engines,
                 root=root,
                 include_diagnostics=False,
                 measured_only=True,
                 handles=score_handles,
                 workers=workers,
+                identity_inputs=identity_inputs,
             )
+        reality_panel = (
+            None
+            if metadata.aggregate is None
+            else getattr(metadata.aggregate, "reality_panel", None)
+        )
+        panel_path = _reality_panel_sidecar_path(battery)
+        staged_panel_path = panel_path.with_name(panel_path.name + ".next")
+        try:
+            if reality_panel is not None:
+                _write_reality_panel_report_for_ledger(
+                    staged_panel_path,
+                    reality_panel,
+                    ledger_path=residuals_partial,
+                )
+            panel_path.unlink(missing_ok=True)
+            os.replace(residuals_partial, residuals_path)
+            if reality_panel is not None:
+                os.replace(staged_panel_path, panel_path)
+        finally:
+            staged_panel_path.unlink(missing_ok=True)
+            staged_panel_path.with_name(
+                staged_panel_path.name + ".partial"
+            ).unlink(missing_ok=True)
         residuals = _ResidualJsonlRows(
-            residuals_partial,
+            residuals_path,
             metadata=metadata,
         )
         records = measured_engine_rail_records(
@@ -330,6 +385,8 @@ def _run_measured_headline(
                 local_runtime_identities=metadata.engine_cache_runtime_identities,
             ),
         }
+        if reality_panel is not None:
+            payload["reality_panels"] = reality_panel
         if metadata.shard_failures:
             payload["score_shard_failures"] = [
                 dict(failure) for failure in metadata.shard_failures
@@ -355,7 +412,6 @@ def _run_measured_headline(
                     f"numeric={row['numeric']} certified={row['certified_numeric']} "
                     f"flagged={row['flagged_numeric']} refused={row['refused']}"
                 )
-        os.replace(residuals_partial, residuals_path)
         return 0
     finally:
         if openimcc_handle is not None and close_engine_handle is not None:
@@ -716,8 +772,41 @@ def main(argv: list[str] | None = None) -> int:
         args.root / "data" / "battery" / "compilation-comparisons.jsonl"
     )
     if args.report_only:
-        payloads = _ResidualJsonlRows(residuals_path)
+        output_directory = args.root / "data" / "battery"
+        residuals_path = output_directory / "residuals.jsonl"
+        report_path = output_directory / "score-report.md"
+        payloads = tuple(_ResidualJsonlRows(residuals_path))
         context = load_score_context(args.root)
+        old_rows = tuple(load_legacy_score_rows(args.root))
+        comparison_rows = _load_battery_compilation_comparisons(output_directory)
+        resolver = _build_identity_resolver(
+            context.observations,
+            comparison_rows=comparison_rows,
+            identity_index=context._reality_panel_identity_index,
+        )
+        public_inputs, _held_out_inputs = partition_panel_rows(
+            (*payloads, *old_rows),
+            resolver=resolver,
+            catalog=context.observations,
+        )
+        public_ids = {id(row) for row in public_inputs}
+        public_payloads = tuple(row for row in payloads if id(row) in public_ids)
+        public_old_rows = tuple(row for row in old_rows if id(row) in public_ids)
+        report_observations = public_observations(
+            context.observations,
+            resolver=resolver,
+            catalog=context.observations,
+        )
+        panel_path = _reality_panel_sidecar_path(
+            output_directory
+        )
+        reality_panel = decide_reality_panel(
+            payloads,
+            resolver=resolver,
+            scope_rows=(*payloads, *old_rows),
+            catalog=context.observations,
+            sidecar_path=panel_path,
+        )
         recorded = load_residuals_stamp(residuals_path)
         live = derive_store_stamp(args.root)
         mismatch = emit_store_stamp_mismatch_warning(recorded, live)
@@ -729,23 +818,20 @@ def main(argv: list[str] | None = None) -> int:
         if pins_file.is_file():
             loaded = load_pins(pins_file)
             key_map = loaded["key_map"]
-            comparisons = (
-                iter_compilation_comparisons_jsonl(compilation_comparisons_path)
-                if compilation_comparisons_path.is_file()
-                else None
-            )
             failures = _pin_failures_from_payloads(
                 payloads,
                 loaded["pin_band_records"],
-                compilation_comparisons=comparisons,
+                compilation_comparisons=comparison_rows,
+                resolver=resolver,
+                catalog=context.observations,
             )
         diffs, unmapped = status_diff_rows(
-            old_rows=load_legacy_score_rows(args.root),
-            new_rows=payloads,
+            old_rows=public_old_rows,
+            new_rows=public_payloads,
             key_map=key_map,
         )
-        report = render_score_report_from_payloads(
-            payloads,
+        report = _render_score_report_from_public_payloads(
+            public_payloads,
             engines=engines,
             hostname=socket.gethostname(),
             pin_failures=failures,
@@ -753,32 +839,33 @@ def main(argv: list[str] | None = None) -> int:
             unmapped_legacy_keys=unmapped,
             store_stamp=recorded,
             mismatch_warning=mismatch,
-            observations=context.observations,
+            observations=report_observations,
             origins=context.origins,
+            reality_panel=reality_panel,
         )
+        safe_comparisons = _nasa9_fit_aggregate_rows(comparison_rows, resolver)
         report = format_nasa9_fit_comparison_stratum(
             report,
-            nasa9_fit_comparison_report_data(
-                iter_compilation_comparisons_jsonl(compilation_comparisons_path)
-            ),
+            nasa9_fit_comparison_report_data(safe_comparisons),
         )
-        summary_path = args.root / "data" / "battery" / "score-summary.json"
+        summary_path = output_directory / "score-summary.json"
         summary_partial_path = summary_path.with_name(summary_path.name + ".partial")
         report_partial_path = report_path.with_name(report_path.name + ".partial")
         report_partial_path.write_text(report, encoding="utf-8")
-        write_headline_summary_from_payloads_json(
-            payloads,
+        _write_headline_summary_from_public_payloads_json(
+            public_payloads,
             summary_partial_path,
             engines=engines,
-            observations=context.observations,
+            observations=report_observations,
             origins=context.origins,
             store_stamp=recorded,
+            reality_panel=reality_panel,
         )
         _attach_engine_cache_summary(summary_partial_path, engine_cache_path)
         os.replace(summary_partial_path, summary_path)
         os.replace(report_partial_path, report_path)
         print(
-            f"report-only residuals={_count_residuals_jsonl(residuals_path)} "
+            f"report-only residuals={len(public_payloads)} "
             f"pin_failures={len(failures)}"
         )
         return 0
@@ -857,51 +944,17 @@ def main(argv: list[str] | None = None) -> int:
         )
         engines = tuple(laptop)
 
-    with _engine_cache_path_scope(engine_cache_path):
-        written, metadata = _score_store_to_jsonl(
-            context,
-            residuals_path,
-            root=args.root,
-            engines=engines,
-            rail=rail,
-            species_formulas=species_formulas,
-            work_id=args.work,
-            limit=args.limit,
-            workers=args.workers,
-        )
-    partial_path = residuals_path.with_name(residuals_path.name + ".partial")
-    payloads = _ResidualJsonlRows(
-        partial_path,
-        metadata=metadata,
-    )
-    report_aggregate = metadata.aggregate
-    assert report_aggregate is not None
-    recorded = load_residuals_stamp(partial_path)
-    live = derive_store_stamp(args.root)
-    mismatch = emit_store_stamp_mismatch_warning(recorded, live)
-
-    summary_path = output_directory / "score-summary.json"
-    summary_partial_path = summary_path.with_name(summary_path.name + ".partial")
-    report_partial_path = report_path.with_name(report_path.name + ".partial")
-    compilation_comparisons_partial_path = compilation_comparisons_path.with_name(
-        compilation_comparisons_path.name + ".partial"
-    )
     compilation_filter = None
     if species_formulas:
         selected_species = set(species_formulas)
         compilation_filter = lambda observation: _matches_species_filter(
             observation, selected_species
         )
-    failures: list[dict] = []
-    unmapped: list[str] = []
-    diffs: list[dict] = []
-    pins_file = args.root / "data" / "battery" / "pins.yaml"
-    key_map: dict[str, str] = {}
-    scored = report_aggregate.scored_count
-    try:
+    with tempfile.TemporaryDirectory(prefix="battery-pin-evidence-") as evidence_dir:
+        full_comparisons_path = Path(evidence_dir) / "compilation-comparisons.jsonl"
         _write_compilation_comparisons_jsonl(
             context,
-            compilation_comparisons_partial_path,
+            full_comparisons_path,
             engines=engines,
             invoke_pure_phase=not studio_routed,
             work_id=args.work,
@@ -912,42 +965,108 @@ def main(argv: list[str] | None = None) -> int:
                 else {}
             ),
         )
+        full_comparison_rows = _load_compilation_comparison_rows(
+            full_comparisons_path
+        )
         if studio_comparisons_path is not None:
             try:
-                with compilation_comparisons_partial_path.open(
-                    "a", encoding="utf-8"
-                ) as stream:
-                    for row in iter_compilation_comparisons_jsonl(
-                        studio_comparisons_path
-                    ):
-                        channel = row.get("comparison_channel")
-                        if not isinstance(channel, str) or not channel.startswith(
-                            "nasa9_fit:"
-                        ):
-                            continue
-                        stream.write(
-                            json.dumps(
-                                row,
-                                sort_keys=True,
-                                ensure_ascii=False,
-                                separators=(",", ":"),
-                            )
-                            + "\n"
-                        )
+                full_comparison_rows += tuple(
+                    row
+                    for row in _load_compilation_comparison_rows(studio_comparisons_path)
+                    if is_nasa9_fit_row(row)
+                )
             finally:
                 studio_comparisons_path.unlink(missing_ok=True)
+
+    identity_inputs = _build_reality_panel_identity_inputs(
+        context.observations,
+        catalog=context.observations,
+        comparison_rows=full_comparison_rows,
+        identity_index=context._reality_panel_identity_index,
+    )
+
+    with _engine_cache_path_scope(engine_cache_path):
+        written, metadata = _score_store_to_jsonl(
+            context,
+            residuals_path,
+            root=args.root,
+            catalog=context.observations,
+            engines=engines,
+            rail=rail,
+            species_formulas=species_formulas,
+            work_id=args.work,
+            limit=args.limit,
+            workers=args.workers,
+            identity_inputs=identity_inputs,
+            _build_reality_panel=not studio_routed,
+        )
+    partial_path = residuals_path.with_name(residuals_path.name + ".partial")
+    report_aggregate = metadata.aggregate
+    assert report_aggregate is not None
+    panel_path = _reality_panel_sidecar_path(output_directory)
+    panel_stage_path = panel_path.with_name(panel_path.name + ".staged")
+    payloads = _ResidualJsonlRows(
+        partial_path,
+        metadata=metadata,
+    )
+    recorded = load_residuals_stamp(partial_path)
+    live = derive_store_stamp(args.root)
+    mismatch = emit_store_stamp_mismatch_warning(recorded, live)
+
+    summary_path = output_directory / "score-summary.json"
+    summary_partial_path = summary_path.with_name(summary_path.name + ".partial")
+    report_partial_path = report_path.with_name(report_path.name + ".partial")
+    compilation_comparisons_partial_path = compilation_comparisons_path.with_name(
+        compilation_comparisons_path.name + ".partial"
+    )
+    failures: list[dict] = []
+    unmapped: list[str] = []
+    diffs: list[dict] = []
+    pins_file = args.root / "data" / "battery" / "pins.yaml"
+    key_map: dict[str, str] = {}
+    scored = report_aggregate.scored_count
+    try:
+        _write_reality_panel_report_for_ledger(
+            panel_stage_path,
+            report_aggregate.reality_panel,
+            ledger_path=partial_path,
+        )
+        resolver = identity_inputs.resolver
+        full_residual_rows = (
+            *tuple(payloads),
+            *getattr(metadata, "held_out_panel_rows", ()),
+        )
         if pins_file.is_file():
             loaded = load_pins(pins_file)
             key_map = loaded["key_map"]
             failures = _pin_failures_from_payloads(
-                payloads,
+                full_residual_rows,
                 loaded["pin_band_records"],
-                compilation_comparisons=iter_compilation_comparisons_jsonl(
-                    compilation_comparisons_partial_path
-                ),
+                compilation_comparisons=full_comparison_rows,
+                resolver=resolver,
+                catalog=context.observations,
             )
+        safe_comparisons = _nasa9_fit_aggregate_rows(full_comparison_rows, resolver)
+        compilation_comparisons_partial_path.write_text(
+            "".join(
+                json.dumps(
+                    row,
+                    sort_keys=True,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+                + "\n"
+                for row in safe_comparisons
+            ),
+            encoding="utf-8",
+        )
+        old_rows, _held_out_legacy_rows = partition_panel_rows(
+            load_legacy_score_rows(args.root),
+            resolver=resolver,
+            catalog=context.observations,
+        )
         diffs, unmapped = status_diff_rows(
-            old_rows=load_legacy_score_rows(args.root),
+            old_rows=old_rows,
             new_rows=payloads,
             key_map=key_map,
         )
@@ -962,12 +1081,13 @@ def main(argv: list[str] | None = None) -> int:
             store_stamp=recorded,
             _aggregate=report_aggregate,
             shard_failures=metadata.shard_failures,
+            _rows_are_public=True,
+            resolver=resolver,
+            catalog=context.observations,
         )
         report = format_nasa9_fit_comparison_stratum(
             report,
-            nasa9_fit_comparison_report_data(
-                iter_compilation_comparisons_jsonl(compilation_comparisons_partial_path)
-            ),
+            nasa9_fit_comparison_report_data(safe_comparisons),
         )
         summary_options = (
             {
@@ -1000,10 +1120,21 @@ def main(argv: list[str] | None = None) -> int:
         report_partial_path.write_text(report, encoding="utf-8")
         os.replace(summary_partial_path, summary_path)
         os.replace(report_partial_path, report_path)
-        os.replace(partial_path, residuals_path)
         os.replace(compilation_comparisons_partial_path, compilation_comparisons_path)
+        panel_path.unlink(missing_ok=True)
+        os.replace(partial_path, residuals_path)
+        if panel_stage_path.is_file():
+            os.replace(panel_stage_path, panel_path)
     finally:
-        compilation_comparisons_partial_path.unlink(missing_ok=True)
+        for staged_path in (
+            compilation_comparisons_partial_path,
+            partial_path,
+            summary_partial_path,
+            report_partial_path,
+            panel_stage_path,
+            panel_stage_path.with_name(panel_stage_path.name + ".partial"),
+        ):
+            staged_path.unlink(missing_ok=True)
     if subset:
         print(
             f"residuals={written} scored={scored} "

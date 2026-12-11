@@ -1571,6 +1571,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             str, Dict[str, float]
         ] = {}
         self._redox_source_terms_this_hr: Dict[str, float] = {}
+        self._redox_source_notices_this_hr: list[Dict[str, Any]] = []
         self._redox_source_context_this_hr: Dict[str, Any] = {}
         self._redox_source_delta_ln_this_hr = 0.0
         self._pt0_determinism_store: Any | None = None
@@ -3196,6 +3197,16 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             account='process.cleaned_melt',
             species_filter=target_set,
         )
+        # kg / (kg/mol) gives native ledger mol, then half the oxygen atoms
+        # gives mol O2-equivalent. For 2 Na + Fe2O3 -> Na2O + 2 FeO,
+        # the Fe2O3 debit is 1.5 mol O2-equivalent and the FeO credit is
+        # 1.0, so one O atom leaves the iron-oxide inventory for Na2O and
+        # the source is -(1.5 - 1.0) = -0.5 mol O2 per mol Fe2O3.
+        # For full reduction, 6 Na + Fe2O3 -> 3 Na2O + 2 Fe, the FeO
+        # intermediate nets out and the Fe2O3 debit gives -1.5 mol O2.
+        # Na2O is deliberately outside this Fe-oxide inventory. With Fe2O3
+        # absent, the FeO-only calculation is exactly the prior -0.5 mol
+        # O2 per mol FeO result.
         o2_equiv_mol = -(debit_o2_equiv_mol - credit_o2_equiv_mol)
         if abs(o2_equiv_mol) <= OXYGEN_RESERVOIR_NOOP_MOL:
             return {}
@@ -7505,6 +7516,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
     def _reset_redox_source_diagnostics_for_hour(self) -> None:
         self._redox_source_terms_this_hr = {}
+        self._redox_source_notices_this_hr = []
         self._redox_source_applied_terms_this_hr = {}
         self._redox_source_skipped_terms_this_hr = {}
         self._redox_source_skip_reasons_this_hr = {}
@@ -7816,13 +7828,20 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             }
 
         terms = _filtered_terms('_redox_source_terms_this_hr')
+        notices = [
+            dict(notice)
+            for notice in (
+                getattr(self, '_redox_source_notices_this_hr', []) or []
+            )
+            if isinstance(notice, Mapping)
+        ]
         respeciation_attempts = [
             dict(attempt)
             for attempt in (
                 getattr(self, '_fe_redox_respeciation_diagnostics_this_hr', []) or []
             )
         ]
-        if not terms and not respeciation_attempts:
+        if not terms and not respeciation_attempts and not notices:
             return {}
         applied_terms = _filtered_terms('_redox_source_applied_terms_this_hr')
         skipped_terms = _filtered_terms('_redox_source_skipped_terms_this_hr')
@@ -7851,7 +7870,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         refusal_context = dict(
             getattr(self, '_redox_source_refusal_context_this_hr', {}) or {}
         )
-        return {
+        breakdown = {
             'terms_mol_o2_equiv_by_label': terms,
             'applied_terms_mol_o2_equiv_by_label': applied_terms,
             'skipped_terms_mol_o2_equiv_by_label': skipped_terms,
@@ -7872,6 +7891,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             'source_hour': int(source_context.get('hour', 0)),
             'source_campaign_hour': int(source_context.get('campaign_hour', 0)),
         }
+        if notices:
+            breakdown['notices'] = notices
+        return breakdown
 
     def _apply_oxygen_reservoir_exchange(
         self,
@@ -13172,6 +13194,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 or 0.0
             ),
         )
+        fe2o3_mol = max(
+            0.0,
+            float(
+                self.atom_ledger.mol_by_account('process.cleaned_melt').get(
+                    'Fe2O3', 0.0
+                )
+                or 0.0
+            ),
+        )
         diagnostic: Dict[str, Any] = {
             'status': 'ok',
             'temperature_C': T_C,
@@ -13190,7 +13221,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             diagnostic['reason'] = 'below_ellingham_crossover_T'
             self._last_char_feo_reduction_diagnostic = diagnostic
             return diagnostic
-        if char_mol <= 1e-12 or feo_mol <= 1e-12:
+        if char_mol <= 1e-12 or (feo_mol <= 1e-12 and fe2o3_mol <= 1e-12):
             diagnostic['status'] = 'skipped'
             diagnostic['reason'] = 'no_char_or_feo'
             self._last_char_feo_reduction_diagnostic = diagnostic
@@ -13208,13 +13239,23 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         diagnostic.update({
             'extent_mol': extent,
             'fe_product_mol': extent,
-            'co_product_mol': extent,
+            'co_product_mol': float(
+                diag.get('co_product_mol', extent) or 0.0
+            ),
             'char_c_mol_after': self._solid_char_carbon_mol(),
             'provider_status': result.status,
             'kinetics': diag.get('kinetics'),
             'kinetics_justification': diag.get('kinetics_justification'),
         })
-        if extent > 1e-12:
+        for key in (
+            'ferric_extent_mol',
+            'ferrous_oxide_released_mol',
+            'remaining_fe2o3_mol',
+            'notices',
+        ):
+            if key in diag:
+                diagnostic[key] = diag[key]
+        if result.transition is not None:
             self._project_cleaned_melt_from_atom_ledger()
         self._last_char_feo_reduction_diagnostic = diagnostic
         return diagnostic

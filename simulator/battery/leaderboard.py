@@ -13,9 +13,10 @@ import re
 import sys
 import tarfile
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, BinaryIO, Iterator
 
@@ -32,8 +33,109 @@ from simulator.battery.score import (
     _reference_from_metric,
     is_store_stamp_payload,
 )
+from simulator.battery.reality_panel import (
+    EXPOSURE_CLASS_ORDER,
+    _RealityPanelIdentityResolver,
+    _build_identity_resolver,
+    _observation_source_index,
+    _reality_panel_sidecar_path,
+    _reality_panel_identity_input_signature,
+    decide_reality_panel,
+    load_reality_panel_report_for_rows,
+    partition_panel_rows,
+    reality_panel_markdown_lines,
+)
 
 TEMPERATURE_MARGIN_K = 100.0
+
+
+def _default_panel_identity_resolver(
+    *,
+    catalog: Mapping[str, Any] | None = None,
+    comparison_rows: Iterable[Mapping[str, object]] | None = None,
+) -> _RealityPanelIdentityResolver:
+    if catalog is None and comparison_rows is None:
+        from simulator.battery import migrate, reality_panel
+
+        root_signature = _reality_panel_identity_input_signature(
+            ROOT,
+            comparison_path=(
+                ROOT / "data" / "battery" / "compilation-comparisons.jsonl"
+            ),
+        )
+        registry_signature = reality_panel._reality_panel_identity_input_signature(
+            migrate.REPO_ROOT
+        )
+        signatures = {
+            path: (path, size, mtime_ns)
+            for path, size, mtime_ns in (*root_signature, *registry_signature)
+        }
+        return _cached_default_panel_identity_resolver(
+            ROOT,
+            tuple(signatures.values()),
+        )
+    return _build_default_panel_identity_resolver(
+        root=ROOT,
+        catalog=catalog,
+        comparison_rows=comparison_rows,
+    )
+
+
+@lru_cache(maxsize=2)
+def _cached_default_panel_identity_resolver(
+    root: Path,
+    input_signature: tuple[tuple[str, int | None, int | None], ...],
+) -> _RealityPanelIdentityResolver:
+    return _build_default_panel_identity_resolver(root=root)
+
+
+def _build_default_panel_identity_resolver(
+    *,
+    root: Path,
+    catalog: Mapping[str, Any] | None = None,
+    comparison_rows: Iterable[Mapping[str, object]] | None = None,
+) -> _RealityPanelIdentityResolver:
+    from simulator.battery import compilation_tier, reality_panel
+
+    if catalog is None:
+        observations, identity_index = (
+            reality_panel._load_reality_panel_observation_index(root)
+        )
+    else:
+        observations = catalog
+        identity_index = _observation_source_index(catalog)
+    if comparison_rows is None:
+        comparison_rows = compilation_tier._load_battery_compilation_comparisons(
+            root / "data" / "battery"
+        )
+    return _build_identity_resolver(
+        observations,
+        comparison_rows=comparison_rows,
+        identity_index=identity_index,
+    )
+
+
+def _archive_comparison_rows(
+    path: Path,
+) -> tuple[tuple[dict[str, object], ...], bool] | None:
+    """Return archive links and member presence; plain ledgers return ``None``.
+
+    An empty row tuple with ``False`` means the archive lacks its comparison
+    member; an empty tuple with ``True`` means that member is present but empty.
+    """
+
+    from simulator.battery.compilation_tier import (
+        _iter_compilation_comparisons_jsonl,
+    )
+
+    if not path.name.endswith(".tgz"):
+        return None
+    with _open_battery_archive_member(
+        path, "data/battery/compilation-comparisons.jsonl"
+    ) as source:
+        if source is not None:
+            return tuple(_iter_compilation_comparisons_jsonl(source)), True
+    return (), False
 
 
 def _state_value(value: object) -> object | None:
@@ -45,28 +147,74 @@ def _state_value(value: object) -> object | None:
 
 
 @contextmanager
+def _open_battery_archive_member(
+    path: Path, member_name: str
+) -> Iterator[BinaryIO | None]:
+    """Open one named member in a battery archive, if it is present."""
+
+    with tarfile.open(path, "r:gz") as archive:
+        try:
+            member = archive.getmember(member_name)
+        except KeyError:
+            yield None
+            return
+        source = archive.extractfile(member)
+        if source is None:
+            raise ValueError(f"{path}: cannot read {member_name}")
+        try:
+            yield source
+        finally:
+            source.close()
+
+
+@contextmanager
 def _open_residual_jsonl(path: Path) -> Iterator[BinaryIO]:
     """Open residuals directly, or stream the residual member from a battery archive."""
 
     if path.name.endswith(".tgz"):
-        with tarfile.open(path, "r:gz") as archive:
-            try:
-                member = archive.getmember("data/battery/residuals.jsonl")
-            except KeyError as exc:
-                raise ValueError(f"{path}: missing data/battery/residuals.jsonl") from exc
-            source = archive.extractfile(member)
+        member_name = "data/battery/residuals.jsonl"
+        with _open_battery_archive_member(path, member_name) as source:
             if source is None:
-                raise ValueError(f"{path}: cannot read data/battery/residuals.jsonl")
-            try:
-                yield source
-            finally:
-                source.close()
+                raise ValueError(f"{path}: missing {member_name}")
+            yield source
     elif path.suffix == ".gz":
         with gzip.open(path, "rb") as source:
             yield source
     else:
         with path.open("rb") as source:
             yield source
+
+
+def _reality_panel_from_archive(
+    path: Path,
+    rows: Sequence[Mapping[str, Any]],
+    ledger_bytes: bytes,
+    *,
+    resolver: _RealityPanelIdentityResolver,
+    catalog: Mapping[str, Any] | None = None,
+) -> dict[str, object] | None:
+    sidecar_path: Path | None = None
+    sidecar_payload: object | None = None
+    if path.name.endswith(".tgz"):
+        member_name = "data/battery/reality-panels.json"
+        with _open_battery_archive_member(path, member_name) as source:
+            sidecar_payload = None if source is None else json.load(source)
+        if sidecar_payload is None:
+            sidecar_path = None
+    else:
+        sidecar_path = _reality_panel_sidecar_path(path.parent)
+        if sidecar_path.is_file():
+            sidecar_payload = json.loads(sidecar_path.read_text(encoding="utf-8"))
+        else:
+            sidecar_path = None
+    return decide_reality_panel(
+        rows,
+        resolver=resolver,
+        catalog=catalog,
+        sidecar_path=sidecar_path,
+        sidecar_payload=sidecar_payload,
+        ledger_bytes=ledger_bytes,
+    )
 
 
 def _row_identity(row: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -621,17 +769,68 @@ def _observation_id(row: Mapping[str, Any]) -> str:
     return str(request.get("observation_id") or request.get("experiment_id") or "")
 
 
-def _iter_archive_rows(archive: Path) -> Iterator[Mapping[str, Any]]:
-    with _open_residual_jsonl(archive) as source:
-        for line_number, line in enumerate(source, start=1):
-            if not line.strip():
-                continue
-            try:
-                payload = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"{archive}:{line_number}: invalid JSON") from exc
-            if isinstance(payload, Mapping) and not is_store_stamp_payload(payload):
-                yield payload
+def _scored_leaderboard_row(
+    row: Mapping[str, Any],
+    *,
+    source: str,
+    row_rail: str,
+    row_species: str,
+    row_engine: str,
+    operation: str,
+    unit_label: str,
+    temperature: Any,
+) -> dict[str, Any] | None:
+    if not row_rail or not row_species:
+        return None
+    numeric = _mapping(row.get("numeric"))
+    residual = _number(numeric.get("value"))
+    residual_decimal = _hero_decimal(numeric.get("value"))
+    if residual is None or residual_decimal is None:
+        return None
+
+    candidate = _mapping(row.get("candidate_observation"))
+    predicted_decimal = _decimal_point(candidate.get("value"))
+    try:
+        operation_enum = MetricOperation(operation)
+    except ValueError:
+        operation_enum = None
+    observed_decimal = (
+        _reference_from_metric(operation_enum, predicted_decimal, residual_decimal)
+        if operation_enum is not None and predicted_decimal is not None
+        else None
+    )
+    observation_id = _observation_id(row)
+    flags = _row_flags(
+        row, d139_uncalibrated_kems=_is_d139_uncalibrated_kems_row(row)
+    )
+    return {
+        "rail": row_rail,
+        "species": row_species,
+        "engine": row_engine,
+        "unit": unit_label,
+        "residual": residual,
+        "flagged": bool(flags),
+        "observation_id": observation_id,
+        "source": source,
+        "T_K": None if temperature is None else float(temperature),
+        "observed": None if observed_decimal is None else float(observed_decimal),
+        "predicted": None if predicted_decimal is None else float(predicted_decimal),
+        "flags": flags,
+    }
+
+
+def _iter_residual_jsonl_rows(
+    source: BinaryIO, source_path: Path
+) -> Iterator[Mapping[str, Any]]:
+    for line_number, line in enumerate(source, start=1):
+        if not line.strip():
+            continue
+        try:
+            payload = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{source_path}:{line_number}: invalid JSON") from exc
+        if isinstance(payload, Mapping) and not is_store_stamp_payload(payload):
+            yield payload
 
 
 def _feedstock_oxide_elements(feedstock: Mapping[str, Any]) -> tuple[set[str], set[str]]:
@@ -738,7 +937,97 @@ def _engine_filter_values(engine: str | Sequence[str] | None) -> set[str] | None
     return normalized
 
 
-def leaderboard(
+def _group_ranked_rows(
+    scored_rows: Sequence[Mapping[str, Any]],
+    *,
+    envelope: Mapping[str, Any] | None,
+    order: str,
+) -> list[dict[str, Any]]:
+    groups: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    for row in scored_rows:
+        key = (row["rail"], row["species"], row["engine"], row["unit"])
+        group = groups.setdefault(
+            key,
+            {
+                "rail": row["rail"],
+                "species": row["species"],
+                "engine": row["engine"],
+                "unit": row["unit"],
+                "values": [],
+                "unflagged_values": [],
+                "worst": [],
+                "flagged_n": 0,
+            },
+        )
+        group["values"].append(row["residual"])
+        if row["flagged"]:
+            group["flagged_n"] += 1
+        else:
+            group["unflagged_values"].append(row["residual"])
+        if row["observation_id"]:
+            group["worst"].append((abs(row["residual"]), row["observation_id"]))
+
+    evaporated = _mapping(_mapping(envelope).get("evaporated_mol_by_species"))
+    groups_by_unit: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for group in groups.values():
+        stats = _median_rms_from_float64(group["values"])
+        median, rms = stats if stats is not None else (None, None)
+        unflagged_stats = _median_rms_from_float64(group["unflagged_values"])
+        _unflagged_median, unflagged_rms = (
+            unflagged_stats if unflagged_stats is not None else (None, None)
+        )
+        worst_ids: list[str] = []
+        seen_ids: set[str] = set()
+        for _magnitude, observation_id in sorted(
+            group["worst"], key=lambda item: (-item[0], item[1])
+        ):
+            if observation_id in seen_ids:
+                continue
+            seen_ids.add(observation_id)
+            worst_ids.append(observation_id)
+            if len(worst_ids) == 3:
+                break
+        values = group["values"]
+        output = {
+            "rail": group["rail"],
+            "species": group["species"],
+            "engine": group["engine"],
+            "unit": group["unit"],
+            "n": len(values),
+            "flagged_n": group["flagged_n"],
+            "rms": None if rms is None else float(rms),
+            "rms_unflagged_only": (
+                None if unflagged_rms is None else float(unflagged_rms)
+            ),
+            "median": None if median is None else float(median),
+            "bias": math.fsum(values) / len(values) if values else None,
+            "hero_evaporated_mol": _number(evaporated.get(group["species"])),
+            "worst_observation_ids": worst_ids,
+        }
+        groups_by_unit[group["unit"]].append(output)
+
+    units = sorted(
+        groups_by_unit,
+        key=lambda value: (value != "dex", str(value).casefold()),
+    )
+    ranked: list[dict[str, Any]] = []
+    for unit_block in units:
+        block = groups_by_unit[unit_block]
+        block.sort(
+            key=lambda row: (
+                row["rms"] is None,
+                (row["rms"] or 0.0) if order == "best" else -(row["rms"] or 0.0),
+                row["rail"],
+                row["species"],
+                row["engine"],
+            )
+        )
+        for rank, row in enumerate(block, start=1):
+            ranked.append({"rank": rank, **row})
+    return ranked
+
+
+def _leaderboard_with_panel_report(
     rows: Sequence[Mapping[str, Any]] | Iterator[Mapping[str, Any]],
     *,
     feedstock: str = "lunar_mare_low_ti",
@@ -753,7 +1042,12 @@ def leaderboard(
     run: Mapping[str, Any] | None = None,
     tmin_K: float | None = None,
     tmax_K: float | None = None,
-) -> dict[str, Any]:
+    _rows_are_public: bool = False,
+    _reality_panel: dict[str, Any] | None = None,
+    resolver: _RealityPanelIdentityResolver | None = None,
+    catalog: Mapping[str, Any] | None = None,
+    aggregate_only_refused_count: int = 0,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
     """Rank priced residuals by prediction or by rail/species/engine/unit group."""
 
     if level not in {"row", "group"}:
@@ -762,6 +1056,41 @@ def leaderboard(
         raise ValueError("order must be 'worst' or 'best'")
     if limit < 0 or offset < 0:
         raise ValueError("limit and offset must be non-negative")
+
+    engine_values = _engine_filter_values(engine)
+    if iter(rows) is rows:
+        rows = tuple(rows)
+    if _rows_are_public:
+        if resolver is None:
+            raise TypeError("public leaderboard rows require a reality-panel resolver")
+        public_rows = tuple(rows)
+        reality_panel = _reality_panel
+    else:
+        source_rows = tuple(rows)
+        if resolver is None:
+            resolver = _default_panel_identity_resolver(catalog=catalog)
+        if catalog is None:
+            catalog = resolver.observations
+        public_rows, _held_out_rows = partition_panel_rows(
+            source_rows, resolver=resolver, catalog=catalog
+        )
+        aggregate_only_refused_count += sum(
+            1
+            for row in _held_out_rows
+            if resolver.source_class(row) == "unresolvable"
+            and _is_refused_row(row)
+        )
+        reality_panel = (
+            _reality_panel
+            if _reality_panel is not None
+            else decide_reality_panel(
+                source_rows,
+                resolver=resolver,
+                scope_rows=source_rows,
+                catalog=catalog,
+            )
+        )
+    rows = public_rows
 
     config = load_config_bundle(ROOT / "data")
     feedstock_id = str(feedstock).strip()
@@ -798,15 +1127,21 @@ def leaderboard(
             }
             if temperature_filter["min"] > temperature_filter["max"]:
                 raise ValueError("explicit temperature bounds do not overlap the run")
-    engine_values = _engine_filter_values(engine)
     engine_json = None if engine_values is None else sorted(engine_values)
 
     scored_rows: list[dict[str, Any]] = []
-    refused_count = 0
+    refused_count = aggregate_only_refused_count
     for payload in rows:
         if not isinstance(payload, Mapping) or is_store_stamp_payload(payload):
             continue
         row = payload
+        candidate = _mapping(row.get("candidate_observation"))
+        observation_id = _observation_id(row)
+        source = candidate.get("source_id") or row.get("source_id")
+        if not source and "::" in observation_id:
+            source = observation_id.split("::", 1)[0]
+        source = source or "unknown"
+        source = str(source)
         if _is_refused_row(row):
             refused_count += 1
             continue
@@ -850,48 +1185,18 @@ def leaderboard(
                     and float(temperature) > temperature_filter["max"]
                 ):
                     continue
-
-        residual = _number(numeric.get("value"))
-        residual_decimal = _hero_decimal(numeric.get("value"))
-        if residual is None or residual_decimal is None:
-            continue
-
-        candidate = _mapping(row.get("candidate_observation"))
-        predicted_decimal = _decimal_point(candidate.get("value"))
-        try:
-            operation_enum = MetricOperation(operation)
-        except ValueError:
-            operation_enum = None
-        observed_decimal = (
-            _reference_from_metric(operation_enum, predicted_decimal, residual_decimal)
-            if operation_enum is not None and predicted_decimal is not None
-            else None
+        scored_row = _scored_leaderboard_row(
+            row,
+            source=source,
+            row_rail=row_rail,
+            row_species=row_species,
+            row_engine=row_engine,
+            operation=operation,
+            unit_label=unit_label,
+            temperature=temperature,
         )
-        observation_id = _observation_id(row)
-        source = candidate.get("source_id") or row.get("source_id")
-        if not source and "::" in observation_id:
-            source = observation_id.split("::", 1)[0]
-        if not source:
-            source = "unknown"
-        flags = _row_flags(
-            row, d139_uncalibrated_kems=_is_d139_uncalibrated_kems_row(row)
-        )
-        scored_rows.append(
-            {
-                "rail": row_rail,
-                "species": row_species,
-                "engine": row_engine,
-                "unit": unit_label,
-                "residual": residual,
-                "flagged": bool(flags),
-                "observation_id": observation_id,
-                "source": str(source),
-                "T_K": None if temperature is None else float(temperature),
-                "observed": None if observed_decimal is None else float(observed_decimal),
-                "predicted": None if predicted_decimal is None else float(predicted_decimal),
-                "flags": flags,
-            }
-        )
+        if scored_row is not None:
+            scored_rows.append(scored_row)
 
     if level == "row":
         units = sorted(
@@ -931,87 +1236,9 @@ def leaderboard(
                     }
                 )
     else:
-        groups: dict[tuple[str, str, str, str], dict[str, Any]] = {}
-        for row in scored_rows:
-            key = (row["rail"], row["species"], row["engine"], row["unit"])
-            group = groups.setdefault(
-                key,
-                {
-                    "rail": row["rail"],
-                    "species": row["species"],
-                    "engine": row["engine"],
-                    "unit": row["unit"],
-                    "values": [],
-                    "unflagged_values": [],
-                    "worst": [],
-                    "flagged_n": 0,
-                },
-            )
-            group["values"].append(row["residual"])
-            if row["flagged"]:
-                group["flagged_n"] += 1
-            else:
-                group["unflagged_values"].append(row["residual"])
-            if row["observation_id"]:
-                group["worst"].append((abs(row["residual"]), row["observation_id"]))
-
-        evaporated = _mapping(_mapping(envelope).get("evaporated_mol_by_species"))
-        groups_by_unit: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        for group in groups.values():
-            stats = _median_rms_from_float64(group["values"])
-            median, rms = stats if stats is not None else (None, None)
-            unflagged_stats = _median_rms_from_float64(group["unflagged_values"])
-            _unflagged_median, unflagged_rms = (
-                unflagged_stats if unflagged_stats is not None else (None, None)
-            )
-            worst_ids: list[str] = []
-            seen_ids: set[str] = set()
-            for _magnitude, observation_id in sorted(
-                group["worst"], key=lambda item: (-item[0], item[1])
-            ):
-                if observation_id in seen_ids:
-                    continue
-                seen_ids.add(observation_id)
-                worst_ids.append(observation_id)
-                if len(worst_ids) == 3:
-                    break
-            values = group["values"]
-            output = {
-                "rail": group["rail"],
-                "species": group["species"],
-                "engine": group["engine"],
-                "unit": group["unit"],
-                "n": len(values),
-                "flagged_n": group["flagged_n"],
-                "rms": None if rms is None else float(rms),
-                "rms_unflagged_only": (
-                    None if unflagged_rms is None else float(unflagged_rms)
-                ),
-                "median": None if median is None else float(median),
-                "bias": math.fsum(values) / len(values) if values else None,
-                "hero_evaporated_mol": _number(evaporated.get(group["species"])),
-                "worst_observation_ids": worst_ids,
-            }
-            groups_by_unit[group["unit"]].append(output)
-
-        units = sorted(
-            groups_by_unit,
-            key=lambda value: (value != "dex", str(value).casefold()),
+        ranked = _group_ranked_rows(
+            scored_rows, envelope=envelope, order=order
         )
-        ranked = []
-        for unit_block in units:
-            block = groups_by_unit[unit_block]
-            block.sort(
-                key=lambda row: (
-                    row["rms"] is None,
-                    (row["rms"] or 0.0) if order == "best" else -(row["rms"] or 0.0),
-                    row["rail"],
-                    row["species"],
-                    row["engine"],
-                )
-            )
-            for rank, row in enumerate(block, start=1):
-                ranked.append({"rank": rank, **row})
 
     filters = {
         "feedstock": feedstock_id,
@@ -1030,7 +1257,7 @@ def leaderboard(
             else "within unit blocks; dex first, then remaining units alphabetically"
         ),
     }
-    return {
+    result = {
         "schema": "battery-leaderboard.v1",
         "filters": filters,
         "total": len(ranked),
@@ -1038,6 +1265,66 @@ def leaderboard(
         "offset": offset,
         "rows": ranked[offset : offset + limit],
     }
+    if reality_panel is not None:
+        result["reality_panels"] = reality_panel
+    return result, reality_panel
+
+
+def leaderboard(
+    rows: Sequence[Mapping[str, Any]] | Iterator[Mapping[str, Any]],
+    *,
+    reality_panel_path: Path | None = None,
+    feedstock: str = "lunar_mare_low_ti",
+    engine: str | Sequence[str] | None = None,
+    level: str = "row",
+    order: str = "worst",
+    limit: int = 10,
+    offset: int = 0,
+    rail: str | None = None,
+    species: str | None = None,
+    unit: str | None = None,
+    run: Mapping[str, Any] | None = None,
+    tmin_K: float | None = None,
+    tmax_K: float | None = None,
+    catalog: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Rank priced residuals by prediction or by rail/species/engine/unit group."""
+
+    ranked_input_rows = tuple(rows)
+    if catalog is None:
+        resolver = _default_panel_identity_resolver()
+    else:
+        resolver = _default_panel_identity_resolver(catalog=catalog)
+    resolution_catalog = resolver.observations if catalog is None else catalog
+    reality_panel = (
+        load_reality_panel_report_for_rows(
+            reality_panel_path,
+            ranked_input_rows,
+            resolver=resolver,
+            catalog=resolution_catalog,
+        )
+        if reality_panel_path is not None
+        else None
+    )
+    result, _panel = _leaderboard_with_panel_report(
+        ranked_input_rows,
+        feedstock=feedstock,
+        engine=engine,
+        level=level,
+        order=order,
+        limit=limit,
+        offset=offset,
+        rail=rail,
+        species=species,
+        unit=unit,
+        run=run,
+        tmin_K=tmin_K,
+        tmax_K=tmax_K,
+        _reality_panel=reality_panel,
+        resolver=resolver,
+        catalog=resolution_catalog,
+    )
+    return result
 
 
 def _display(value: object) -> str:
@@ -1053,6 +1340,7 @@ def _markdown(
     *,
     refused_by_engine_rail: Mapping[tuple[str, str], int] | None = None,
     unattributed_refusals: Mapping[tuple[str, str], int] | None = None,
+    reality_panel: Mapping[str, Any] | None = None,
 ) -> str:
     filters = _mapping(result.get("filters"))
     rows = _sequence(result.get("rows"))
@@ -1064,7 +1352,16 @@ def _markdown(
         f"Refused rows excluded: {filters.get('refused_count', 0)}.",
         f"Feedstock: `{filters.get('feedstock')}`; engine: `{filters.get('engine') or 'all'}`; "
         f"level: `{filters.get('level')}`; order: `{filters.get('order')}`.",
+        (
+            "Engine note: `internal-analytical` is an empirical screening engine; "
+            "its leaderboard results do not certify yields or phase claims."
+        ),
     ]
+    for notice in _sequence(result.get("notices")):
+        notice = _mapping(notice)
+        lines.append(
+            f"Notice ({notice.get('reason')}): {notice.get('assumption')}."
+        )
     if refused_by_engine_rail is not None:
         refusal_counts = "; ".join(
             f"{engine}/{rail}={count}"
@@ -1128,6 +1425,7 @@ def _markdown(
     )
     if not rows:
         lines.append("No ranked rows on this page.")
+        lines.extend(reality_panel_markdown_lines(reality_panel))
         return "\n".join(lines) + "\n"
 
     if filters.get("level") == "row":
@@ -1178,6 +1476,7 @@ def _markdown(
                 value = ", ".join(str(item) for item in value or [])
             cells.append(_display(value).replace("|", "\\|"))
         lines.append("| " + " | ".join(cells) + " |")
+    lines.extend(reality_panel_markdown_lines(reality_panel))
     return "\n".join(lines) + "\n"
 
 
@@ -1231,6 +1530,124 @@ def _csv_text(result: Mapping[str, Any]) -> str:
     return summary + stream.getvalue()
 
 
+def _reality_panel_csv_text(panel: Mapping[str, Any]) -> str:
+    columns = (
+        "panel_id",
+        "exposure_class",
+        "row_type",
+        "manifest_source_count",
+        "sources_present",
+        "n_candidates",
+        "n_refused",
+        "n_numeric",
+        "n_numeric_but_proxy_stratum",
+        "refusal_counts",
+        "tier",
+        "rail",
+        "engine",
+        "n",
+        "n_scored",
+        "n_score_eligible",
+        "n_inside_band",
+        "n_match",
+        "n_banded",
+        "match_rate_label",
+        "rms_dex",
+        "mean_dex",
+        "median_dex",
+        "median_abs_dex",
+        "band_width_dex",
+        "rms_over_band",
+        "n_no_band",
+        "match_rate",
+        "decision_strata",
+        "data_scatter_ratio",
+        "suppressed",
+    )
+    stream = io.StringIO(newline="")
+    writer = csv.DictWriter(stream, fieldnames=columns)
+    writer.writeheader()
+    omitted = panel.get("omitted")
+    if omitted is not None:
+        writer.writerow(
+            {
+                "panel_id": panel.get("panel_id"),
+                "row_type": "omitted",
+                "suppressed": omitted,
+            }
+        )
+        return stream.getvalue()
+    classes = _mapping(panel.get("classes"))
+    headline_rows = _sequence(panel.get("headline_rows"))
+    for exposure_class in EXPOSURE_CLASS_ORDER:
+        summary = _mapping(classes.get(exposure_class))
+        writer.writerow(
+            {
+                "panel_id": panel.get("panel_id"),
+                "exposure_class": exposure_class,
+                "row_type": "class",
+                **{
+                    key: summary.get(key)
+                    for key in (
+                        "manifest_source_count",
+                        "sources_present",
+                        "n_candidates",
+                        "n_refused",
+                        "n_numeric",
+                        "n_numeric_but_proxy_stratum",
+                    )
+                },
+                "refusal_counts": json.dumps(
+                    _mapping(summary.get("refusal_counts")),
+                    sort_keys=True,
+                    ensure_ascii=False,
+                ),
+            }
+        )
+        for raw in headline_rows:
+            row = _mapping(raw)
+            if row.get("exposure_class") != exposure_class:
+                continue
+            writer.writerow(
+                {
+                    "panel_id": panel.get("panel_id"),
+                    "exposure_class": exposure_class,
+                    "row_type": "aggregate",
+                    **{
+                        key: row.get(key)
+                        for key in (
+                            "tier",
+                            "rail",
+                            "engine",
+                            "n",
+                            "n_scored",
+                            "n_candidates",
+                            "n_refused",
+                            "n_score_eligible",
+                            "n_inside_band",
+                            "n_match",
+                            "n_banded",
+                            "match_rate_label",
+                            "rms_dex",
+                            "mean_dex",
+                            "median_dex",
+                            "median_abs_dex",
+                            "band_width_dex",
+                            "rms_over_band",
+                            "n_no_band",
+                            "match_rate",
+                            "data_scatter_ratio",
+                            "suppressed",
+                        )
+                    },
+                    "decision_strata": json.dumps(
+                        row.get("decision_strata") or [], ensure_ascii=False
+                    ),
+                }
+            )
+    return stream.getvalue()
+
+
 def _json_text(result: Mapping[str, Any]) -> str:
     return json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
@@ -1266,9 +1683,53 @@ def main(argv: Sequence[str] | None = None) -> int:
             run = loaded_run
         refused_by_engine_rail: dict[tuple[str, str], int] = defaultdict(int)
         unattributed_refusals: dict[tuple[str, str], int] = defaultdict(int)
-        result = leaderboard(
+        with _open_residual_jsonl(args.archive) as ledger:
+            ledger_bytes = ledger.read()
+        source_rows = tuple(
+            _iter_residual_jsonl_rows(io.BytesIO(ledger_bytes), args.archive)
+        )
+        archive_comparison_input = _archive_comparison_rows(args.archive)
+        if archive_comparison_input is None:
+            comparison_rows = None
+            archive_comparison_member_missing = False
+        else:
+            comparison_rows, has_comparison_member = archive_comparison_input
+            archive_comparison_member_missing = not has_comparison_member
+        resolver = _default_panel_identity_resolver(
+            catalog=None,
+            comparison_rows=comparison_rows,
+        )
+        public_rows, held_out_rows = partition_panel_rows(
+            source_rows,
+            resolver=resolver,
+            catalog=resolver.observations,
+        )
+        aggregate_only_rows = tuple(
+            row
+            for row in held_out_rows
+            if resolver.source_class(row) == "unresolvable"
+        )
+        aggregate_only_refused_count = sum(
+            1 for row in aggregate_only_rows if _is_refused_row(row)
+        )
+        for _row in _with_refusal_attribution(
+            iter(aggregate_only_rows),
+            refused_by_engine_rail,
+            unattributed_refusals,
+            rail_filter=args.rail,
+            species_filter=args.species,
+        ):
+            pass
+        reality_panel = _reality_panel_from_archive(
+            args.archive,
+            source_rows,
+            ledger_bytes,
+            resolver=resolver,
+            catalog=resolver.observations,
+        )
+        result, reality_panel = _leaderboard_with_panel_report(
             _with_refusal_attribution(
-                _iter_archive_rows(args.archive),
+                iter(public_rows),
                 refused_by_engine_rail,
                 unattributed_refusals,
                 rail_filter=args.rail,
@@ -1286,12 +1747,30 @@ def main(argv: Sequence[str] | None = None) -> int:
             run=run,
             tmin_K=args.tmin_K,
             tmax_K=args.tmax_K,
+            _rows_are_public=True,
+            _reality_panel=reality_panel,
+            resolver=resolver,
+            catalog=resolver.observations,
+            aggregate_only_refused_count=aggregate_only_refused_count,
         )
+        if archive_comparison_member_missing:
+            notice_kind = NoticeKind.ARCHIVE_COMPARISON_MEMBER_MISSING
+            result["notices"] = [
+                {
+                    "kind": notice_kind.value,
+                    "reason": notice_kind.value,
+                    "assumption": (
+                        "classified without comparison links; ids unresolvable "
+                        "without them are withheld"
+                    ),
+                }
+            ]
         if args.format == "md":
             rendered = _markdown(
                 result,
                 refused_by_engine_rail=refused_by_engine_rail,
                 unattributed_refusals=unattributed_refusals,
+                reality_panel=reality_panel,
             )
         else:
             rendered = {"json": _json_text, "csv": _csv_text}[args.format](result)
@@ -1307,6 +1786,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                     else args.out.with_suffix(".json")
                 )
                 json_path.write_text(_json_text(result), encoding="utf-8")
+            elif args.format == "csv":
+                panel_path = args.out.with_name(
+                    f"{args.out.stem}-reality-panels.csv"
+                )
+                if reality_panel is None or "omitted" in reality_panel:
+                    panel_path.unlink(missing_ok=True)
+                else:
+                    panel_path.write_text(
+                        _reality_panel_csv_text(reality_panel), encoding="utf-8"
+                    )
     except (OSError, ValueError, tarfile.TarError) as exc:
         print(f"battery leaderboard: {exc}", file=sys.stderr)
         return 2

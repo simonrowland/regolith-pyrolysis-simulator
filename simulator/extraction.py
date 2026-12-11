@@ -2889,6 +2889,11 @@ class ExtractionMixin:
             },
         )
         diagnostic = dict(kernel_result.diagnostic or {})
+        notices = diagnostic.get('notices') or ()
+        if notices:
+            self._redox_source_notices_this_hr.extend(
+                dict(notice) for notice in notices if isinstance(notice, Mapping)
+            )
         proposal = kernel_result.transition
         if proposal is None:
             if getattr(kernel_result, 'status', '') == 'refused':
@@ -2925,7 +2930,7 @@ class ExtractionMixin:
         self._apply_transition_redox_source_terms(
             transition,
             label='redox_source:c3_k_shuttle_reduction',
-            target_oxides=('FeO',),
+            target_oxides=('Fe2O3', 'FeO'),
             exchange_direction='redox_source:c3_k_shuttle_reduction',
         )
 
@@ -3011,6 +3016,11 @@ class ExtractionMixin:
             },
         )
         diagnostic = dict(kernel_result.diagnostic or {})
+        notices = diagnostic.get('notices') or ()
+        if notices:
+            self._redox_source_notices_this_hr.extend(
+                dict(notice) for notice in notices if isinstance(notice, Mapping)
+            )
         proposal = kernel_result.transition
         if proposal is None:
             if getattr(kernel_result, 'status', '') == 'refused':
@@ -3047,7 +3057,7 @@ class ExtractionMixin:
         self._apply_transition_redox_source_terms(
             transition,
             label='redox_source:c3_na_shuttle_reduction',
-            target_oxides=('FeO', 'Cr2O3', 'TiO2'),
+            target_oxides=('Fe2O3', 'FeO', 'Cr2O3', 'TiO2'),
             exchange_direction='redox_source:c3_na_shuttle_reduction',
         )
 

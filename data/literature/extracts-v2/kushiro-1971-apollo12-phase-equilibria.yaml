@@ -66,8 +66,7 @@ observations:
       reason: profile transition_temperature does not use wall
   value:
     kind: unavailable
-    unavailable_reason: 'no mapped transition_temperature field selected; source fields: quantity, property_kind, phase_appearance_as_printed,
-      temperature_as_printed, method_class, sentence_as_printed'
+    unavailable_reason: 'no mapped transition_temperature field selected; source fields: quantity, property_kind, method_class'
     approximate: false
   uncertainty:
     kind: none

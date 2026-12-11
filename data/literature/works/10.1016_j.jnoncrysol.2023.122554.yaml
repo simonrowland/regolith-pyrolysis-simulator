@@ -9,7 +9,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
     files:
     - asset_id: pdf:saini-2023-sulfur-vanadium-borosilicate-structure
       role: pdf
@@ -23,6 +23,12 @@ work:
       sha256:
         tag: unknown
         reason: INDEX does not give text sha256
+    - asset_id: tables:saini-2023-sulfur-vanadium-borosilicate-structure
+      role: table_csv
+      path: tables/saini-2023-sulfur-vanadium-borosilicate-structure
+      sha256:
+        tag: unknown
+        reason: INDEX does not give table sha256
     - asset_id: unknown:saini-2023-sulfur-vanadium-borosilicate-structure
       role: pdftotext
       path: unknown
@@ -31,17 +37,186 @@ work:
         reason: INDEX does not give an unmatched-layer asset
   doi: 10.1016/j.jnoncrysol.2023.122554
 experiments:
-- experiment_id: 10.1016/j.jnoncrysol.2023.122554::saini-2023-sulfur-vanadium-borosilicate-structure
+- experiment_id: 10.1016/j.jnoncrysol.2023.122554::experiment::0V
   kind: literature
   method:
     tag: unknown
-    reason: source does not state method
-  sample: {}
+    reason: experiment method not published
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2999954788162415550586893352'
+          - - B2O3
+            - '0.149996040315812540617898279'
+          - - SiO2
+            - '0.500028291935299573939706361'
+          - - Al2O3
+            - '0.04998018893264633038370602513'
+          - - V2O5
+            - '0'
+          - - SO3
+            - '0'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '28.97'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_B2O3_wt_pct
+          - state:
+              tag: value
+              value: '16.27'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_B2O3_g_mol
+          - state:
+              tag: value
+              value: '69.617'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '46.81'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '7.94'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_V2O5_wt_pct
+          - state:
+              tag: value
+              value: '0'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_V2O5_g_mol
+          - state:
+              tag: value
+              value: '181.878'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SO3_wt_pct
+          - state:
+              tag: value
+              value: '0'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SO3_g_mol
+          - state:
+              tag: value
+              value: '80.057'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '28.97'
+          B2O3: '16.27'
+          SiO2: '46.81'
+          Al2O3: '7.94'
+          V2O5: '0'
+          SO3: '0'
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
   conditions:
     temperature_K:
       state:
         tag: unknown
-        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+        reason: experiment temperature not published
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -64,7 +239,2037 @@ experiments:
     published_page: 3
     pdf_page_index: 2
     table: '1'
-    note: Table 1 measured composition values (parenthesized) for the identified glass sample.; column=Na2O
+    note: Table 1 unparenthesized values are the batched run composition.; row=0V
+- experiment_id: 10.1016/j.jnoncrysol.2023.122554::experiment::1V
+  kind: literature
+  method:
+    tag: unknown
+    reason: experiment method not published
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2969521533688965700143843085'
+          - - B2O3
+            - '0.1485204767902060050361550543'
+          - - SiO2
+            - '0.4950515061711499669535496041'
+          - - Al2O3
+            - '0.04948599483722289931463723064'
+          - - V2O5
+            - '0.009989868832524558681273802643'
+          - - SO3
+            - '0'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '28.16'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_B2O3_wt_pct
+          - state:
+              tag: value
+              value: '15.82'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_B2O3_g_mol
+          - state:
+              tag: value
+              value: '69.617'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '45.51'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '7.72'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_V2O5_wt_pct
+          - state:
+              tag: value
+              value: '2.78'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_V2O5_g_mol
+          - state:
+              tag: value
+              value: '181.878'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SO3_wt_pct
+          - state:
+              tag: value
+              value: '0'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SO3_g_mol
+          - state:
+              tag: value
+              value: '80.057'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '28.16'
+          B2O3: '15.82'
+          SiO2: '45.51'
+          Al2O3: '7.72'
+          V2O5: '2.78'
+          SO3: '0'
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 10.1016/j.jnoncrysol.2023.122554
+  locator:
+    page: 3
+    published_page: 3
+    pdf_page_index: 2
+    table: '1'
+    note: Table 1 unparenthesized values are the batched run composition.; row=1V
+- experiment_id: 10.1016/j.jnoncrysol.2023.122554::experiment::1V-1.25S
+  kind: literature
+  method:
+    tag: unknown
+    reason: experiment method not published
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2845184770868847276327386558'
+          - - B2O3
+            - '0.1484574216009327580646123064'
+          - - SiO2
+            - '0.4949789006906598149998356887'
+          - - Al2O3
+            - '0.0495246682545484304213596255'
+          - - V2O5
+            - '0.009987587654028968453518068638'
+          - - SO3
+            - '0.0125329447129453004279356541'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '26.89'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_B2O3_wt_pct
+          - state:
+              tag: value
+              value: '15.76'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_B2O3_g_mol
+          - state:
+              tag: value
+              value: '69.617'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '45.35'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '7.7'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_V2O5_wt_pct
+          - state:
+              tag: value
+              value: '2.77'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_V2O5_g_mol
+          - state:
+              tag: value
+              value: '181.878'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SO3_wt_pct
+          - state:
+              tag: value
+              value: '1.53'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SO3_g_mol
+          - state:
+              tag: value
+              value: '80.057'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '26.89'
+          B2O3: '15.76'
+          SiO2: '45.35'
+          Al2O3: '7.70'
+          V2O5: '2.77'
+          SO3: '1.53'
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 10.1016/j.jnoncrysol.2023.122554
+  locator:
+    page: 3
+    published_page: 3
+    pdf_page_index: 2
+    table: '1'
+    note: Table 1 unparenthesized values are the batched run composition.; row=1V-1.25S
+- experiment_id: 10.1016/j.jnoncrysol.2023.122554::experiment::2.5V
+  kind: literature
+  method:
+    tag: unknown
+    reason: experiment method not published
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2925023939903395111274168266'
+          - - B2O3
+            - '0.1463110977183406136216307991'
+          - - SiO2
+            - '0.4874623122386627754529133533'
+          - - Al2O3
+            - '0.0487313628377082096578102214'
+          - - V2O5
+            - '0.0249928332149488901402287989'
+          - - SO3
+            - '0'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '27'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_B2O3_wt_pct
+          - state:
+              tag: value
+              value: '15.17'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_B2O3_g_mol
+          - state:
+              tag: value
+              value: '69.617'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '43.62'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '7.4'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_V2O5_wt_pct
+          - state:
+              tag: value
+              value: '6.77'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_V2O5_g_mol
+          - state:
+              tag: value
+              value: '181.878'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SO3_wt_pct
+          - state:
+              tag: value
+              value: '0'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SO3_g_mol
+          - state:
+              tag: value
+              value: '80.057'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '27.00'
+          B2O3: '15.17'
+          SiO2: '43.62'
+          Al2O3: '7.40'
+          V2O5: '6.77'
+          SO3: '0'
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 10.1016/j.jnoncrysol.2023.122554
+  locator:
+    page: 3
+    published_page: 3
+    pdf_page_index: 2
+    table: '1'
+    note: Table 1 unparenthesized values are the batched run composition.; row=2.5V
+- experiment_id: 10.1016/j.jnoncrysol.2023.122554::experiment::2.5V-1.75S
+  kind: literature
+  method:
+    tag: unknown
+    reason: experiment method not published
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2749405635778750013168811716'
+          - - B2O3
+            - '0.1462636985107906857369135825'
+          - - SiO2
+            - '0.4875432133698109083086776394'
+          - - Al2O3
+            - '0.04874299841244668513257794265'
+          - - V2O5
+            - '0.02498933129571875894637648624'
+          - - SO3
+            - '0.01752019483335796055857317784'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '25.27'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_B2O3_wt_pct
+          - state:
+              tag: value
+              value: '15.1'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_B2O3_g_mol
+          - state:
+              tag: value
+              value: '69.617'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '43.44'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '7.37'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_V2O5_wt_pct
+          - state:
+              tag: value
+              value: '6.74'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_V2O5_g_mol
+          - state:
+              tag: value
+              value: '181.878'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SO3_wt_pct
+          - state:
+              tag: value
+              value: '2.08'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SO3_g_mol
+          - state:
+              tag: value
+              value: '80.057'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '25.27'
+          B2O3: '15.10'
+          SiO2: '43.44'
+          Al2O3: '7.37'
+          V2O5: '6.74'
+          SO3: '2.08'
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 10.1016/j.jnoncrysol.2023.122554
+  locator:
+    page: 3
+    published_page: 3
+    pdf_page_index: 2
+    table: '1'
+    note: Table 1 unparenthesized values are the batched run composition.; row=2.5V-1.75S
+- experiment_id: 10.1016/j.jnoncrysol.2023.122554::experiment::5V
+  kind: literature
+  method:
+    tag: unknown
+    reason: experiment method not published
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2849707514827812028879150646'
+          - - B2O3
+            - '0.1425006096813529360587497997'
+          - - SiO2
+            - '0.475048760027639833426736213'
+          - - Al2O3
+            - '0.0474806511271915700755565425'
+          - - V2O5
+            - '0.04999922768103445755104238046'
+          - - SO3
+            - '0'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '25.21'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_B2O3_wt_pct
+          - state:
+              tag: value
+              value: '14.16'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_B2O3_g_mol
+          - state:
+              tag: value
+              value: '69.617'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '40.74'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '6.91'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_V2O5_wt_pct
+          - state:
+              tag: value
+              value: '12.98'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_V2O5_g_mol
+          - state:
+              tag: value
+              value: '181.878'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SO3_wt_pct
+          - state:
+              tag: value
+              value: '0'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SO3_g_mol
+          - state:
+              tag: value
+              value: '80.057'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '25.21'
+          B2O3: '14.16'
+          SiO2: '40.74'
+          Al2O3: '6.91'
+          V2O5: '12.98'
+          SO3: '0'
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 10.1016/j.jnoncrysol.2023.122554
+  locator:
+    page: 3
+    published_page: 3
+    pdf_page_index: 2
+    table: '1'
+    note: Table 1 unparenthesized values are the batched run composition.; row=5V
+- experiment_id: 10.1016/j.jnoncrysol.2023.122554::experiment::5V-3S
+  kind: literature
+  method:
+    tag: unknown
+    reason: experiment method not published
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2549702831076342132643192107'
+          - - B2O3
+            - '0.1425055686091451612865139882'
+          - - SiO2
+            - '0.4750239595201214220476724103'
+          - - Al2O3
+            - '0.04750778434426362008849026221'
+          - - V2O5
+            - '0.05000420288295150253802691278'
+          - - SO3
+            - '0.02998820153588408077497721544'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '22.38'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_B2O3_wt_pct
+          - state:
+              tag: value
+              value: '14.05'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_B2O3_g_mol
+          - state:
+              tag: value
+              value: '69.617'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '40.42'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '6.86'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_V2O5_wt_pct
+          - state:
+              tag: value
+              value: '12.88'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_V2O5_g_mol
+          - state:
+              tag: value
+              value: '181.878'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SO3_wt_pct
+          - state:
+              tag: value
+              value: '3.4'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SO3_g_mol
+          - state:
+              tag: value
+              value: '80.057'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '22.38'
+          B2O3: '14.05'
+          SiO2: '40.42'
+          Al2O3: '6.86'
+          V2O5: '12.88'
+          SO3: '3.40'
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 10.1016/j.jnoncrysol.2023.122554
+  locator:
+    page: 3
+    published_page: 3
+    pdf_page_index: 2
+    table: '1'
+    note: Table 1 unparenthesized values are the batched run composition.; row=5V-3S
+- experiment_id: 10.1016/j.jnoncrysol.2023.122554::experiment::7.5V
+  kind: literature
+  method:
+    tag: unknown
+    reason: experiment method not published
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2774968281267204610792569069'
+          - - B2O3
+            - '0.1387294321336956510883004719'
+          - - SiO2
+            - '0.4625464330927455489279979591'
+          - - Al2O3
+            - '0.04625156494872005102523913177'
+          - - V2O5
+            - '0.07497574169811828787920552987'
+          - - SO3
+            - '0'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '23.56'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_B2O3_wt_pct
+          - state:
+              tag: value
+              value: '13.23'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_B2O3_g_mol
+          - state:
+              tag: value
+              value: '69.617'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '38.07'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '6.46'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_V2O5_wt_pct
+          - state:
+              tag: value
+              value: '18.68'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_V2O5_g_mol
+          - state:
+              tag: value
+              value: '181.878'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SO3_wt_pct
+          - state:
+              tag: value
+              value: '0'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SO3_g_mol
+          - state:
+              tag: value
+              value: '80.057'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '23.56'
+          B2O3: '13.23'
+          SiO2: '38.07'
+          Al2O3: '6.46'
+          V2O5: '18.68'
+          SO3: '0'
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 10.1016/j.jnoncrysol.2023.122554
+  locator:
+    page: 3
+    published_page: 3
+    pdf_page_index: 2
+    table: '1'
+    note: Table 1 unparenthesized values are the batched run composition.; row=7.5V
+- experiment_id: 10.1016/j.jnoncrysol.2023.122554::experiment::7.5V-6S
+  kind: literature
+  method:
+    tag: unknown
+    reason: experiment method not published
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2174564226900345413561834885'
+          - - B2O3
+            - '0.1387852010135863777907682185'
+          - - SiO2
+            - '0.4625687894329207527980634767'
+          - - Al2O3
+            - '0.0462176471447877246069510832'
+          - - V2O5
+            - '0.07499883034008518667133277689'
+          - - SO3
+            - '0.05997310937858541677670095615'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '18.19'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_B2O3_wt_pct
+          - state:
+              tag: value
+              value: '13.04'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_B2O3_g_mol
+          - state:
+              tag: value
+              value: '69.617'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '37.51'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '6.36'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_V2O5_wt_pct
+          - state:
+              tag: value
+              value: '18.41'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_V2O5_g_mol
+          - state:
+              tag: value
+              value: '181.878'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SO3_wt_pct
+          - state:
+              tag: value
+              value: '6.48'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SO3_g_mol
+          - state:
+              tag: value
+              value: '80.057'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '18.19'
+          B2O3: '13.04'
+          SiO2: '37.51'
+          Al2O3: '6.36'
+          V2O5: '18.41'
+          SO3: '6.48'
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 10.1016/j.jnoncrysol.2023.122554
+  locator:
+    page: 3
+    published_page: 3
+    pdf_page_index: 2
+    table: '1'
+    note: Table 1 unparenthesized values are the batched run composition.; row=7.5V-6S
+- experiment_id: 10.1016/j.jnoncrysol.2023.122554::experiment::9V
+  kind: literature
+  method:
+    tag: unknown
+    reason: experiment method not published
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.273021936154478755243788498'
+          - - B2O3
+            - '0.1365163178543276314314058823'
+          - - SiO2
+            - '0.4549973816608064178760533922'
+          - - Al2O3
+            - '0.04546904727236704386331468815'
+          - - V2O5
+            - '0.08999531705802015158543753891'
+          - - SO3
+            - '0'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '22.63'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_B2O3_wt_pct
+          - state:
+              tag: value
+              value: '12.71'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_B2O3_g_mol
+          - state:
+              tag: value
+              value: '69.617'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '36.56'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '6.2'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_V2O5_wt_pct
+          - state:
+              tag: value
+              value: '21.89'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_V2O5_g_mol
+          - state:
+              tag: value
+              value: '181.878'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SO3_wt_pct
+          - state:
+              tag: value
+              value: '0'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SO3_g_mol
+          - state:
+              tag: value
+              value: '80.057'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '22.63'
+          B2O3: '12.71'
+          SiO2: '36.56'
+          Al2O3: '6.20'
+          V2O5: '21.89'
+          SO3: '0'
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 10.1016/j.jnoncrysol.2023.122554
+  locator:
+    page: 3
+    published_page: 3
+    pdf_page_index: 2
+    table: '1'
+    note: Table 1 unparenthesized values are the batched run composition.; row=9V
+- experiment_id: 10.1016/j.jnoncrysol.2023.122554::experiment::9V-6.5S
+  kind: literature
+  method:
+    tag: unknown
+    reason: experiment method not published
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2080345561961020596253854428'
+          - - B2O3
+            - '0.1365327932234797166002810792'
+          - - SiO2
+            - '0.4552457094227798993436426319'
+          - - Al2O3
+            - '0.04553087801845408284158708574'
+          - - V2O5
+            - '0.09002478119059868353729956491'
+          - - SO3
+            - '0.06463128194858555805180419593'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '16.97'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_B2O3_wt_pct
+          - state:
+              tag: value
+              value: '12.51'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_B2O3_g_mol
+          - state:
+              tag: value
+              value: '69.617'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '36'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '6.11'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_V2O5_wt_pct
+          - state:
+              tag: value
+              value: '21.55'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_V2O5_g_mol
+          - state:
+              tag: value
+              value: '181.878'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - original_SO3_wt_pct
+          - state:
+              tag: value
+              value: '6.81'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        - - M_SO3_g_mol
+          - state:
+              tag: value
+              value: '80.057'
+            locator:
+              page: 3
+              published_page: 3
+              pdf_page_index: 2
+              table: '1'
+              note: Table 1 unparenthesized values are the batched run composition.
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '16.97'
+          B2O3: '12.51'
+          SiO2: '36.00'
+          Al2O3: '6.11'
+          V2O5: '21.55'
+          SO3: '6.81'
+      locator:
+        page: 3
+        published_page: 3
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 unparenthesized values are the batched run composition.
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 10.1016/j.jnoncrysol.2023.122554
+  locator:
+    page: 3
+    published_page: 3
+    pdf_page_index: 2
+    table: '1'
+    note: Table 1 unparenthesized values are the batched run composition.; row=9V-6.5S
 context:
 - observation_id: saini_2023_figure_10_raman_tg
   type: figure_record
@@ -653,7 +2858,7 @@ context:
   locator:
     page: 4
     pdf_page_index: 3
-    section: 3.1 Redox chemistry of vanadium
+    section: 3.1. Redox chemistry of vanadium in the investigated glasses
   attribution: present work
   units: XPS binding energy eV
   candidate_tokens:

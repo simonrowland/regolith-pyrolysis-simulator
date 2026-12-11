@@ -626,15 +626,15 @@ def test_default_and_test_configuration_cache_keys_are_byte_stable(
         lambda *_args, **_kwargs: (_ for _ in ()).throw(FileNotFoundError()),
     )
     # Leading bytes are the chemistry-version pin (engine number, u16 version).
-    # The merged cache versions retain the car's v5 pins and include green's
-    # t-539 Mg seam change; rebuild the header and verify each payload tail.
+    # Merged behavior gets a new engine-version prefix; rebuild the header
+    # while keeping each configuration payload tail byte-stable.
     snapshots = (
-        # v6 invalidates cached car and t-539 Mg seam predictions.
+        # v7 invalidates the car oxide-admission and green t-539 Mg behaviors.
         (
             "internal-analytical default",
             "internal-analytical",
             None,
-            "0200060008018b08020514686967685f745f6d656c745f616374697669747905086f70656e696d636305166f787967656e5f62616c616e63655f6261636b656e64050764656661756c74",
+            "0200070008018b08020514686967685f745f6d656c745f616374697669747905086f70656e696d636305166f787967656e5f62616c616e63655f6261636b656e64050764656661756c74",
         ),
         (
             "openimcc default",
@@ -646,19 +646,19 @@ def test_default_and_test_configuration_cache_keys_are_byte_stable(
             "AlphaMELTS default",
             "alphamelts",
             None,
-            "050006ff7708a47acb6e5ca7dafe87caabd285f5",
+            "050007ff7708a47acb6e5ca7dafe87caabd285f5",
         ),
         (
             "AlphaMELTS Python API default model",
             "alphamelts",
             {"transport": "python_api"},
-            "050006ff7708a47acb6e5ca7dafe87caabd285f5",
+            "050007ff7708a47acb6e5ca7dafe87caabd285f5",
         ),
         (
             "ThermoEngine default",
             "thermoengine",
             None,
-            "060006ff2330afdabce1130820fde70d072941aa",
+            "060007ff2330afdabce1130820fde70d072941aa",
         ),
         (
             "ThermoEngine explicit None defaults",
@@ -668,7 +668,7 @@ def test_default_and_test_configuration_cache_keys_are_byte_stable(
                 "configured_vapor_transport_pO2_bar": None,
                 "configured_vapor_transport_floor_bar": None,
             },
-            "060006ff2330afdabce1130820fde70d072941aa",
+            "060007ff2330afdabce1130820fde70d072941aa",
         ),
         (
             "VapoRock default",
@@ -690,7 +690,7 @@ def test_default_and_test_configuration_cache_keys_are_byte_stable(
             "MAGEMin default",
             "magemin",
             None,
-            "0400050008018b08030506627269646765050a73756270726f636573730508646174616261736505026967050a664f325f627566666572050371666d",
+            "0400060008018b08030506627269646765050a73756270726f636573730508646174616261736505026967050a664f325f627566666572050371666d",
         ),
         (
             "MAGEMin explicit None defaults",
@@ -701,7 +701,7 @@ def test_default_and_test_configuration_cache_keys_are_byte_stable(
                 "python_bridge": None,
                 "fO2_buffer": None,
             },
-            "0400050008018b08030506627269646765050a73756270726f636573730508646174616261736505026967050a664f325f627566666572050371666d",
+            "0400060008018b08030506627269646765050a73756270726f636573730508646174616261736505026967050a664f325f627566666572050371666d",
         ),
     )
     mismatches = {}
@@ -717,46 +717,46 @@ def test_default_and_test_configuration_cache_keys_are_byte_stable(
 
     case_legacy_wire_hex = {
         "AlphaMELTS transport mode": (
-            "050006ff08aef82d27a383e073ad83ef3a95a1f5"
+            "050007ff08aef82d27a383e073ad83ef3a95a1f5"
         ),
         "AlphaMELTS model": (
-            "050006ff08aef82d27a383e073ad83ef3a95a1f5"
+            "050007ff08aef82d27a383e073ad83ef3a95a1f5"
         ),
         "AlphaMELTS Python API model": (
-            "050006ff7708a47acb6e5ca7dafe87caabd285f5"
+            "050007ff7708a47acb6e5ca7dafe87caabd285f5"
         ),
         "AlphaMELTS redox buffer": (
-            "050006ff84021d1fcf18c54719c9792ae3309859"
+            "050007ff84021d1fcf18c54719c9792ae3309859"
         ),
         "AlphaMELTS fO2 offset": (
-            "050006ff8b7a9acff52ddfac563117c0e162ab62"
+            "050007ff8b7a9acff52ddfac563117c0e162ab62"
         ),
         "AlphaMELTS Fe3+/Fet ratio": (
-            "050006ff08aef82d27a383e073ad83ef3a95a1f5"
+            "050007ff08aef82d27a383e073ad83ef3a95a1f5"
         ),
         "AlphaMELTS configured vapor pO2": (
-            "050006ffed5e2dd0542d245c6de74c7e5b9191bb"
+            "050007ffed5e2dd0542d245c6de74c7e5b9191bb"
         ),
         "AlphaMELTS configured vapor floor": (
-            "050006ff08aef82d27a383e073ad83ef3a95a1f5"
+            "050007ff08aef82d27a383e073ad83ef3a95a1f5"
         ),
         "MAGEMin database": (
-            "0400050008018b08030506627269646765050a73756270726f636573730508646174616261736505026967050a664f325f627566666572050371666d"
+            "0400060008018b08030506627269646765050a73756270726f636573730508646174616261736505026967050a664f325f627566666572050371666d"
         ),
         "MAGEMin worker fO2 buffer": (
-            "0400050008018b08030506627269646765050a73756270726f636573730508646174616261736505026967050a664f325f627566666572050371666d"
+            "0400060008018b08030506627269646765050a73756270726f636573730508646174616261736505026967050a664f325f627566666572050371666d"
         ),
         "MAGEMin bridge selection": (
-            "0400050008018b08030506627269646765050a73756270726f636573730508646174616261736505026967050a664f325f627566666572050371666d"
+            "0400060008018b08030506627269646765050a73756270726f636573730508646174616261736505026967050a664f325f627566666572050371666d"
         ),
         "ThermoEngine transport model": (
-            "060006ff2330afdabce1130820fde70d072941aa"
+            "060007ff2330afdabce1130820fde70d072941aa"
         ),
         "ThermoEngine vapor transport pO2": (
-            "060006ff2330afdabce1130820fde70d072941aa"
+            "060007ff2330afdabce1130820fde70d072941aa"
         ),
         "ThermoEngine vapor transport floor": (
-            "060006ff2330afdabce1130820fde70d072941aa"
+            "060007ff2330afdabce1130820fde70d072941aa"
         ),
         "OpenIMCC loaded cell pack": (
             "0100010008018b080205086761735f7061636b050764656661756c7405096d656c745f7061636b050f6f70656e696d63632d76312e302e32"

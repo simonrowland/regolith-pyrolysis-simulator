@@ -358,12 +358,14 @@ REFUSAL_SUBPROCESS_DIED = "subprocess_died"
 
 # Wire tokens owned by alphamelts.py. Repeated here so this module does not
 # import the adapter. The allowlist pin binds each token to that constant.
-# These three are composition predicates evaluated before the binary starts,
-# so not_converged here is the guard's status, not a solver outcome.
+# These are composition predicates evaluated before the binary starts, so a
+# named refusal status or not_converged here is a guard result, not a solver
+# outcome.
 _PRELAUNCH_CRASH_REFUSAL_CODES = frozenset({
     "subprocess_fe_free_absolute_fo2_crash",
     "subprocess_cao_sio2_binary_crash",
     "subprocess_fe_free_silicate_imposed_fo2_crash",
+    "alphamelts_aborts_k2o_sio2_melt",
 })
 
 CACHEABLE_REFUSAL_CODES = frozenset({
@@ -433,8 +435,14 @@ def _cacheable_refusal_status(
     # process_failure is intentionally absent: a returncode, signal, or
     # timeout on the result stays unstored even when the reason is listed.
     return (
-        refusal_reason in _NOT_CONVERGED_CACHEABLE_REASONS
-        and status == "not_converged"
+        (
+            refusal_reason in _PRELAUNCH_CRASH_REFUSAL_CODES
+            and status == refusal_reason
+        )
+        or (
+            refusal_reason in _NOT_CONVERGED_CACHEABLE_REASONS
+            and status == "not_converged"
+        )
     )
 
 
@@ -460,12 +468,11 @@ def cacheable_refusal(result) -> bool:
 
 ENGINE_CHEMISTRY_VERSION = {
     "openimcc": 1,
-    # v6 keeps the car's v5 behavior and includes green's t-539 Mg seam.
-    "internal-analytical": 6,
+    "internal-analytical": 7,
     "vaporock": 1,
-    "magemin": 5,
-    "alphamelts": 6,
-    "thermoengine": 6,
+    "magemin": 6,
+    "alphamelts": 7,
+    "thermoengine": 7,
 }
 
 # Bump only when an engine change can alter predictions. Runtime identity is
@@ -484,6 +491,7 @@ ENGINE_CHEMISTRY_VERSION = {
 # thermoengine v3: 2026-11-17 shared _MELTSBackendSupport numeric changes altered cached results (93bbb34d5d, df3abcff40)
 # internal-analytical v2: 2026-11-17 stateless activity rewrite changed repeated-call vapor pressures (0e9b03818f)
 # internal-analytical v3: 2026-11-18 b265 e7fbd4c052 onto b-1244 71806e046 - vapour-rail continuation notice, wall-saturation thermo and evaporation drive
+# internal-analytical v4: 2026-12-08 data/species_catalog.yaml admits Gd2O3, La2O3, Sc2O3, V2O3, and Yb2O3; compositions containing these five oxides now solve instead of returning the cacheable internal_analytical_invalid_composition refusal
 # magemin v4: 2026-11-18 MAGEMin pin unchanged, b265 e7fbd4c052 onto b-1244 71806e046 - positive SiO2 outside [30, 80] wt% is predicted and flagged; Fe-free cells leave fO2 indeterminate
 # alphamelts v4: 2026-11-18 alphaMELTS binary pin unchanged, b265 e7fbd4c052 onto b-1244 71806e046 - subfloor oxygen extrapolation notice and freeze-gate cooling path
 # thermoengine v4: 2026-11-18 ThermoEngine pin unchanged, b265 e7fbd4c052 onto b-1244 71806e046 - same subfloor oxygen extrapolation notice
@@ -495,6 +503,15 @@ ENGINE_CHEMISTRY_VERSION = {
 # internal-analytical v6: includes green t-539 Mg seam (0b7973c3b5) over the car's v5 cache identity
 # alphamelts v6: includes green t-539 Mg fallback change (0b7973c3b5) over the car's v5 cache identity
 # thermoengine v6: includes green t-539 Mg fallback change (0b7973c3b5) over the car's v5 cache identity
+# internal-analytical v4: 2026-12-06 t-539 Mg boiling seam (19158e829e, 0b7973c3b5) - Mg Ellingham dG/K_decomp/activity move in 1363.15-1366 K only
+# alphamelts v5: 2026-12-06 alphaMELTS binary pin unchanged, t-539 Mg boiling seam (0b7973c3b5) - Ellingham-fallback Mg vapour pressure moves in 1363.15-1366 K
+# thermoengine v5: 2026-12-06 ThermoEngine pin unchanged, t-539 Mg boiling seam (0b7973c3b5) - Ellingham-fallback Mg vapour pressure moves in 1363.15-1366 K
+# alphamelts v6: 2026-12-08 alphaMELTS binary pin unchanged, ehkrs2 K2O-SiO2 prelaunch refusal (0e70304cb7, 12ebdddb49, bebbba2f60) - an imposed-fO2 two-component K2O-SiO2 melt now returns the cacheable refusal alphamelts_aborts_k2o_sio2_melt instead of the v5 not_converged/subprocess_fe_free_absolute_fo2_crash row or, for near-binary K2O-SiO2 melts that missed that guard, the v5 subprocess_died/out_of_domain SIGABRT row
+# internal-analytical v5: 2026-12-09 restack combines the separate v4 oxide-admission and t-539 Mg-seam changes; each branch used v4 for different output chemistry
+# magemin v6: 2026-12-11 merges green 84175812d3 first-launch startup billing with the car's v5 gate and typed-refusal behavior, changing which cold first calls return a prediction
+# internal-analytical v7: 2026-12-11 combines green t-539 Mg-seam chemistry with the car's v6 oxide-admission and gate behavior; both parents used v6 for different chemistry
+# alphamelts v7: 2026-12-11 combines the car's t-539 Mg fallback with green ehkrs2 K2O-SiO2 prelaunch refusal; both parents used v6 for different behavior
+# thermoengine v7: 2026-12-11 combines green t-539 Mg fallback with the car's additional v6 engine behavior; parent versions differ
 
 
 _ENGINE_CACHE_ROOT = Path(__file__).resolve().parents[1]

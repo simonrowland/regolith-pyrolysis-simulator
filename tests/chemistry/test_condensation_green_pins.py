@@ -169,6 +169,21 @@ def assert_pin(name, actual, tmp_path, runner_output=None):
     # 1.1368683772161604e-14 for all 9 hours. The balance-neutral hashes are
     # unchanged (9291f284... and a24bfde9...), and both capture pins still
     # match, so these are ledger-closure rounding leaves, not capture changes.
+    # b776 merge 2b4fd5b650 moves the lunar C0 capture. Parent 11ea5041
+    # still matches the previous lunar_24h pin (studio 256-2, 11 passed).
+    # 2b4fd5b650 and be95cd1d print the same T1217 lunar_24h object
+    # (studio 256-1 at the merge; studio 256-1 and 256-2 at be95cd1d).
+    # c2a_staged passed on both arms. K, Na and Mg condense on stage 4
+    # only; stages 0-3 and 5-7 stay 0. Ferric-first is the lunar C0 change
+    # the car regenerated goldens for, and stage 4 takes the new vapour:
+    # K 0.003130905493052217 -> 0.0031308767529470653 kg (delta
+    # -2.8740105151650597e-08), Na 0.07420939190232403 ->
+    # 0.07420900793638863 kg (delta -3.8396593540768187e-07),
+    # Mg 0.00010811283115814949 -> 0.00010811283107500654 kg
+    # (delta -8.314295161637036e-14). Inlet is the stage sum and terminal is
+    # the uncaptured remainder, so those keys move with stage 4. Cr, Fe
+    # and SiO move only in the last digits of the same measurement. The
+    # runner digest of that run is 7ce774ecf68a7a743c0b242a60b0ee4e99c07718c4bb8fd29fdee005735e41b7.
     expected = json.loads(PINS.read_text())[name]
     # Collect every species before failing: stopping at the first mismatch
     # hid stale Cr/SiO pins behind an Fe miss through two repins.

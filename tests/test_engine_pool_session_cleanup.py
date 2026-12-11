@@ -22,6 +22,7 @@ from simulator.engine_pool import (
     WarmEngineWorker,
     close_all_engine_pools,
 )
+from scripts._pytest_env import pytest_child_environment
 
 
 def _bootstrap_cleanup_worker(handler_started=None):
@@ -455,7 +456,7 @@ def test_session_provider_pool_survives_module_teardown(lazy_provider):
                 str(test_dir),
             ],
             cwd=Path(__file__).resolve().parents[1],
-            env={
+            env=pytest_child_environment({
                 **os.environ,
                 "PYTHONPATH": os.pathsep.join(
                     filter(
@@ -466,7 +467,7 @@ def test_session_provider_pool_survives_module_teardown(lazy_provider):
                         ),
                     )
                 ),
-            },
+            }),
             capture_output=True,
             text=True,
             timeout=60,

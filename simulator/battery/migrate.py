@@ -74,6 +74,7 @@ from typing import (
 
 import yaml
 
+from simulator.physical_constants import _SECONDS_PER_MINUTE
 from simulator.reference_data.hemingway_haas_robinson_1982_usgs_b1544_loader import (
     SOURCE_ID as _B1544_SOURCE_ID,
 )
@@ -96,7 +97,7 @@ from simulator.battery.source_declarations import (
     compilation_formation_basis_reason,
     compilation_formation_pressure,
 )
-from simulator.source_ids import SOSSI_FEGLEY_SOURCE_ID
+from simulator.source_ids import RICHTER_CAI_SOURCE_ID, SOSSI_FEGLEY_SOURCE_ID
 from simulator.battery.oxygen_identity import (
     _AIR_O2_MOLE_FRACTION,
     _ATM_BAR,
@@ -2174,6 +2175,7 @@ class _MassPercentClosureResult:
     dropped_mass: Decimal = Decimal("0")
     printed_analysis_total: Decimal | None = None
     unclosed_printed_oxide_total: Decimal | None = None
+    capability_gap_components: tuple[tuple[str, Decimal], ...] = ()
 
     def __iter__(self) -> Iterator[Composition | _CompositionRefusal | None]:
         # Preserve the established two-value unpacking at validation callers.
@@ -3110,7 +3112,7 @@ def _composition_from_plain(
         )
     pairs = tuple(
         (str(key), as_decimal(value))
-        for key, value in components
+        for key, value in (components.items() if _is_mapping(components) else components)
         if not _is_as_printed_provenance_echo(key)
     )
     if amount_basis is AmountBasis.MASS_PERCENT:
@@ -4523,6 +4525,35 @@ def observation_matches_source_tokens(
     return any(token in folded_id or token in folded_source for token in tokens)
 
 
+def _load_migrated_observations(
+    root: Path,
+    tokens: tuple[str, ...] | None,
+) -> dict[str, Observation]:
+    """Load observation records without deserializing unrelated works."""
+
+    observations: dict[str, Observation] = {}
+    for directory in (
+        root / "data" / "literature" / "extracts-v2",
+        root / "data" / "literature" / "observations-v2",
+    ):
+        if not directory.is_dir():
+            continue
+        for path in iter_observation_store_paths(directory):
+            if not path_matches_source_tokens(path, directory, tokens):
+                continue
+            doc = load_yaml(path)
+            if not isinstance(doc, Mapping):
+                continue
+            for raw_obs in doc.get("observations") or []:
+                obs = observation_from_plain(raw_obs)
+                if not observation_matches_source_tokens(
+                    obs.observation_id, obs.source_id, tokens
+                ):
+                    continue
+                observations[obs.observation_id] = obs
+    return observations
+
+
 def load_migrated_store(
     root: Path | None = None,
     *,
@@ -4553,25 +4584,7 @@ def load_migrated_store(
         for raw_exp in doc.get("experiments") or []:
             exp = experiment_from_plain(raw_exp)
             experiments[exp.experiment_id] = exp
-    for directory in (
-        root / "data" / "literature" / "extracts-v2",
-        root / "data" / "literature" / "observations-v2",
-    ):
-        if not directory.is_dir():
-            continue
-        for path in iter_observation_store_paths(directory):
-            if not path_matches_source_tokens(path, directory, tokens):
-                continue
-            doc = load_yaml(path)
-            if not isinstance(doc, Mapping):
-                continue
-            for raw_obs in doc.get("observations") or []:
-                obs = observation_from_plain(raw_obs)
-                if not observation_matches_source_tokens(
-                    obs.observation_id, obs.source_id, tokens
-                ):
-                    continue
-                observations[obs.observation_id] = obs
+    observations = _load_migrated_observations(root, tokens)
     from simulator.battery.validity import comparison_method_cell_constant_cancels
 
     # Persisted v2 activity rows omit the method prose; recover it from their
@@ -5115,7 +5128,7 @@ def _convert_rate_to_kg_per_s(
         # 1 mg = 1e-6 kg and 1 min = 60 s, so 1 mg/min =
         # 1e-6/60 kg/s = 1.6667e-8 kg/s.
         return (
-            amount * Decimal("0.000001") / Decimal("60"),
+            amount * Decimal("0.000001") / Decimal(_SECONDS_PER_MINUTE),
             "mg_per_min_to_kg_per_s",
         )
     if "table2doesnotstatetherateunit" in unit:
@@ -5305,7 +5318,12 @@ _CONVERSION_META: dict[str, tuple[Decimal, str, str, str]] = {
         "m3/s",
         "L/s",
     ),
-    "min_to_s": (Decimal("60"), "t_s = t_min × 60", "s", "min"),
+    "min_to_s": (
+        Decimal(_SECONDS_PER_MINUTE),
+        "t_s = t_min × 60",
+        "s",
+        "min",
+    ),
     "h_to_s": (Decimal("3600"), "t_s = t_h × 3600", "s", "h"),
     "ks_to_s": (Decimal("1000"), "t_s = t_ks × 1000", "s", "ks"),
     "thermochemical_calorie_to_J_exact": (
@@ -5351,7 +5369,7 @@ _CONVERSION_META: dict[str, tuple[Decimal, str, str, str]] = {
         "J/mol",
     ),
     "C_per_min_to_K_per_s": (
-        Decimal("60"),
+        Decimal(_SECONDS_PER_MINUTE),
         "rate_K_s = rate_C_per_min / 60",
         "K/s",
         "C/min",
@@ -5464,6 +5482,10 @@ _COMPOSITION_COMPONENTS_RETAINED_BY_DEFAULT = tuple(
     for name in _COMPOSITION_COMPONENTS
     if name not in _COMPOSITION_COMPONENTS_REQUIRING_ENGINE_LISTING
 )
+# MAGEMin's oxide input cannot represent sodium sulfide. Keep its printed amount
+# out of the oxide vector, but carry it as a capability gap instead of treating
+# it as an unknown component that invalidates the supported oxides.
+_MASS_PERCENT_ENGINE_CAPABILITY_GAP_COMPONENTS = frozenset({"Na2S"})
 
 
 def _is_engine_oxide_component(name: str) -> bool:
@@ -5658,7 +5680,16 @@ def _printed_composition_source_map(payload: object) -> Mapping[str, Any] | None
     return source_map or None
 
 
-def _named_printed_composition_map(payload: object) -> Mapping[str, Any] | None:
+def _named_printed_composition_field(
+    payload: object,
+) -> tuple[str, Mapping[str, Any]] | None:
+    """Return the first named printed map and the key that supplied it.
+
+    The key order is ``_PRINTED_COMPOSITION_MAP_KEYS``. A prose string is
+    not a map. The first nested mapping wins, including an empty parse, so
+    a later key cannot replace a printed field the owner already declined.
+    """
+
     if not isinstance(payload, Mapping):
         return None
     state = payload.get("state")
@@ -5669,8 +5700,243 @@ def _named_printed_composition_map(payload: object) -> Mapping[str, Any] | None:
     for key in _PRINTED_COMPOSITION_MAP_KEYS:
         nested = payload.get(key)
         if isinstance(nested, Mapping):
-            return _printed_composition_map(nested)
+            composition = _printed_composition_map(nested)
+            if composition is None:
+                return None
+            return key, composition
     return None
+
+
+def _named_printed_composition_map(payload: object) -> Mapping[str, Any] | None:
+    found = _named_printed_composition_field(payload)
+    return None if found is None else found[1]
+
+
+def _is_printed_ppm_amount_key(name: object) -> bool:
+    """A component label whose unit is ppm, not an oxide weight percent.
+
+    Mass-percent closure skips these amounts. The Langmuir charge omits
+    the same keys. 84 ppm is not 84 wt%.
+    """
+
+    return str(name).strip().casefold().endswith(("_ppm", " ppm"))
+
+
+# sample and sample_id stay ahead of composition_id. A run token that is
+# itself a printed start wins. composition_id is the material key on a
+# residue point (Zhang thesis HCHPM 1-1 → HCHPM).
+_SAMPLE_START_LOOKUP_KEYS = ("sample", "sample_id", "run_id", "composition_id")
+
+
+def _sample_start_token(value: object) -> str | None:
+    """Normalize a printed sample token shared by extraction and scoring."""
+
+    if not isinstance(value, str):
+        return None
+    token = (
+        value.replace("\u2013", "-")
+        .replace("\u2014", "-")
+        .replace("\u2212", "-")
+        .strip()
+    )
+    return token or None
+
+
+def _locator_carrying_sample_row(locator: Locator | None, item: object) -> Locator | None:
+    """Record the printed run token where the residue scorer already reads it.
+
+    ``_residue_sample_token`` reads ``row=`` from the locator note. A series
+    point can name that run as sample, sample_id, or run_id while its locator
+    has no row key (Zhang thesis ``HCHPM 1-1``, Georges ``sample_id``,
+    Ivanova ``sample``). composition_id is the material, not the run, so it
+    is not written here. A note that already contains ``row=`` is the printed
+    row and is left unchanged.
+    """
+
+    if locator is None or not isinstance(item, Mapping):
+        return locator
+    note = locator.note or ""
+    if "row=" in note:
+        return locator
+    token = None
+    for key in ("sample", "sample_id", "run_id"):
+        token = _sample_start_token(item.get(key))
+        if token:
+            break
+    if token is None:
+        return locator
+    stamped = f"{note}; row={token}".strip("; ")
+    return replace(locator, note=stamped)
+
+
+def _numeric_composition_signature(
+    mapping: Mapping[str, Any],
+) -> tuple[tuple[str, str], ...]:
+    items: list[tuple[str, str]] = []
+    for name, raw in mapping.items():
+        kind, amount = _classify_composition_cell(raw)
+        if kind == "number" and amount is not None:
+            items.append((str(name), format(amount, "f")))
+    return tuple(sorted(items))
+
+
+def _index_named_sample_starts(
+    rows: object,
+    context_containers: object = (),
+) -> tuple[
+    dict[str, tuple[Mapping[str, Any], Locator | None, str]],
+    set[str],
+]:
+    """Index one numeric named oxide map per sample token.
+
+    Identical maps for one token collapse. Two different numeric maps are
+    ambiguous and are not used. Flat residue assay cells are not named maps,
+    so they never enter this index. A prose-only composition does not.
+
+    A printed start can live on ``species.<formula>.context`` rather than
+    in observations. Zhang Table 3.1 (HCHPM and the other charges) is
+    ``type: initial_composition`` there. Only that type is indexed: a
+    context row of another type can reprint a measured residue under the
+    same sample id, and that reprint is not the charge. A context start
+    with no sample token is not indexed, so an untokened glass map is
+    not joined onto a prose composition_id.
+    """
+
+    found: dict[
+        str, tuple[Mapping[str, Any], Locator | None, str, tuple[tuple[str, str], ...]]
+    ] = {}
+    ambiguous: set[str] = set()
+
+    def add(
+        token: str | None,
+        field: str,
+        composition: Mapping[str, Any],
+        locator: Locator | None,
+    ) -> None:
+        if not token or token in ambiguous:
+            return
+        signature = _numeric_composition_signature(composition)
+        if not signature:
+            return
+        previous = found.get(token)
+        if previous is None:
+            found[token] = (composition, locator, field, signature)
+            return
+        if previous[3] != signature:
+            ambiguous.add(token)
+            found.pop(token, None)
+
+    def index_row(row: Mapping[str, Any]) -> None:
+        values = row.get("values")
+        if not isinstance(values, Mapping):
+            return
+        row_locator = locator_from_mapping(row.get("locator"))
+        named = _named_printed_composition_field(values)
+        if named is not None:
+            add(
+                _sample_start_token(
+                    values.get("sample_id")
+                    or values.get("sample")
+                    or values.get("run_id")
+                ),
+                named[0],
+                named[1],
+                row_locator,
+            )
+        for bucket in ("points", "series", "rows", "runs"):
+            items = values.get(bucket)
+            if not isinstance(items, list):
+                continue
+            for item in items:
+                if not isinstance(item, Mapping):
+                    continue
+                named = _named_printed_composition_field(item)
+                if named is None:
+                    continue
+                add(
+                    _sample_start_token(
+                        item.get("sample")
+                        or item.get("sample_id")
+                        or item.get("run_id")
+                    ),
+                    named[0],
+                    named[1],
+                    locator_from_mapping(item.get("locator")) or row_locator,
+                )
+
+    if not isinstance(rows, list) and not isinstance(rows, tuple):
+        return {}, set()
+    for _formula, row in rows:
+        if isinstance(row, Mapping):
+            index_row(row)
+    # Context initial charges are the same named maps. Residue reprints
+    # (any other context type) stay out, so they cannot disagree with
+    # the charge and drop the token.
+    for entry in context_containers or ():
+        if not isinstance(entry, tuple) or len(entry) != 2:
+            continue
+        _formula, container = entry
+        if not isinstance(container, (list, tuple)):
+            continue
+        for row in container:
+            if (
+                isinstance(row, Mapping)
+                and row.get("type") == "initial_composition"
+            ):
+                index_row(row)
+    index = {
+        token: (composition, locator, field)
+        for token, (composition, locator, field, _signature) in found.items()
+    }
+    return index, ambiguous
+
+
+def _lookup_named_sample_start(
+    item: Mapping[str, Any],
+    index: Mapping[str, tuple[Mapping[str, Any], Locator | None, str]],
+    ambiguous: set[str],
+) -> tuple[Mapping[str, Any], Locator | None, str] | None:
+    """Return the unique named start map for this row's sample token.
+
+    composition_id is the material key when the run token is not itself
+    a printed start. A run token earlier in the key list still wins.
+    """
+
+    tokens: list[str] = []
+    for key in _SAMPLE_START_LOOKUP_KEYS:
+        token = _sample_start_token(item.get(key))
+        if token and token not in tokens:
+            tokens.append(token)
+    if not tokens:
+        locator = item.get("locator")
+        if isinstance(locator, Mapping):
+            token = _sample_start_token(locator.get("row"))
+            if token:
+                tokens.append(token)
+    for token in tokens:
+        if token in ambiguous:
+            return None
+        found = index.get(token)
+        if found is not None:
+            return found
+    return None
+
+
+def _located_printed_component_map(
+    starting_map: Mapping[str, Any], locator: Locator | None
+) -> Located[Any]:
+    starting_values = {
+        name: (
+            format(amount, "f")
+            if kind == "number"
+            and amount is not None
+            and not isinstance(raw_amount, str)
+            else raw_amount
+        )
+        for name, raw_amount in starting_map.items()
+        for kind, amount in (_classify_composition_cell(raw_amount),)
+    }
+    return located_value(starting_values, locator)
 
 
 def _has_explicit_composition_field(payload: object) -> bool:
@@ -5873,7 +6139,7 @@ def _unrecognized_printed_chemical_components(
                 raw_name, explicit_map_value=raw_amount
             )
             # Explicit ppm units are not mass-percent amounts for closure.
-            or str(raw_name).strip().casefold().endswith(("_ppm", " ppm"))
+            or _is_printed_ppm_amount_key(raw_name)
             or (volatile is not None and volatile[0] != "Cl")
             # A phase assay reports Cl as a component; it is admitted by the
             # conversion above and must not also count as unsupported mass.
@@ -6172,6 +6438,23 @@ def _mass_percent_composition_derivation(
         )
     dropped = dict(closure_result.dropped_components)
     dropped_mass = closure_result.dropped_mass
+    capability_gaps = dict(closure_result.capability_gap_components)
+    if derivation is not None and capability_gaps:
+        details = ", ".join(
+            f"{name}={amount} wt%" for name, amount in capability_gaps.items()
+        )
+        derivation = replace(
+            derivation,
+            inputs=tuple(
+                dict.fromkeys(
+                    (
+                        *derivation.inputs,
+                        "engine_capability_gap: printed component(s) omitted "
+                        f"from oxide input without zeroing: {details}",
+                    )
+                )
+            ),
+        )
     if (
         dropped
         and dropped_mass <= _MASS_PERCENT_MAXIMUM_DROPPED_UNKNOWN
@@ -7373,9 +7656,9 @@ def _wt_percent_conversion_or_refusal(
             else ()
         )
 
-        # Collect invalid-cell diagnostics from every closure contributor before
-        # evaluating the new closure checks; the final decision gives these
-        # Green-era refusals priority over class (b) closure refusals.
+        # Collect duplicate-key diagnostics from every closure contributor
+        # before evaluating the new closure checks; the final decision gives
+        # these Green-era refusals priority over class (b) closure refusals.
         diagnostics: list[tuple[str, str]] = []
         component_maps: list[Mapping[str, Any]] = []
         for component_map in (wt, *declared_maps):
@@ -7412,20 +7695,23 @@ def _wt_percent_conversion_or_refusal(
                 name, _has_mass_suffix = _mass_percent_component_key(
                     str(raw_name)
                 )
+                if _classify_composition_cell(raw_amount)[0] != "blank":
+                    continue
                 if (
-                    _classify_composition_cell(raw_amount)[0] == "blank"
-                    and not (
-                        _volatile_closure_component(name) is not None
-                        and name != "S"
-                    )
+                    _volatile_closure_component(name) is not None
+                    and name != "S"
                 ):
-                    diagnostics.append(
-                        (
-                            _GREEN_READ_OXIDE_MAP,
-                            "mass-percent composition contains invalid component cells",
-                        )
+                    continue
+                # Na2S is an engine capability gap. An em-dash sulfide on a
+                # closed oxide pair is not an invalid oxide cell.
+                if name in _MASS_PERCENT_ENGINE_CAPABILITY_GAP_COMPONENTS:
+                    continue
+                diagnostics.append(
+                    (
+                        _GREEN_READ_OXIDE_MAP,
+                        "mass-percent composition contains invalid component cells",
                     )
-
+                )
         try:
             oxide_wt = _oxide_mass_percent_components(
                 wt,
@@ -7587,7 +7873,16 @@ def _wt_percent_conversion_or_refusal(
                 )
             )
 
-        closure_wt = {**admitted_wt, **volatile_wt}
+        capability_gap_components = {
+            name: amount
+            for name, amount in dropped.items()
+            if name in _MASS_PERCENT_ENGINE_CAPABILITY_GAP_COMPONENTS
+        }
+        closure_wt = {
+            **admitted_wt,
+            **volatile_wt,
+            **capability_gap_components,
+        }
         for name, amount in closure_only_wt.items():
             if name not in closure_wt:
                 closure_wt[name] = amount
@@ -7627,9 +7922,18 @@ def _wt_percent_conversion_or_refusal(
             "mass-percent composition contains a negative or non-finite amount"
         ):
             diagnostics.append((_M1_ONLY_CLOSURE_CONTRIBUTOR, closure_error))
-        if dropped_mass > _MASS_PERCENT_MAXIMUM_DROPPED_UNKNOWN:
+        unhandled_dropped = {
+            name: amount
+            for name, amount in dropped.items()
+            if name not in _MASS_PERCENT_ENGINE_CAPABILITY_GAP_COMPONENTS
+        }
+        unhandled_dropped_mass = sum(
+            (abs(amount) for amount in unhandled_dropped.values()), Decimal("0")
+        )
+        if unhandled_dropped_mass > _MASS_PERCENT_MAXIMUM_DROPPED_UNKNOWN:
             details = ", ".join(
-                f"{name}={amount} wt%" for name, amount in dropped.items()
+                f"{name}={amount} wt%"
+                for name, amount in unhandled_dropped.items()
             )
             green_rejected_unsupported = any(
                 dropped_sources.get(name) == _GREEN_READ_OXIDE_MAP
@@ -7638,7 +7942,7 @@ def _wt_percent_conversion_or_refusal(
                 and name not in ATOMIC_WEIGHTS_G_PER_MOL
                 and _volatile_closure_component(name) is None
                 and _kume_formula_unit_oxide(name) is None
-                for name, amount in dropped.items()
+                for name, amount in unhandled_dropped.items()
             )
             diagnostics.append(
                 (
@@ -7746,6 +8050,7 @@ def _wt_percent_conversion_or_refusal(
             dropped_mass=dropped_mass,
             printed_analysis_total=printed_analysis_total,
             unclosed_printed_oxide_total=unclosed_printed_oxide_total,
+            capability_gap_components=tuple(capability_gap_components.items()),
         )
     except (ArithmeticError, ValueError) as exc:
         return _MassPercentClosureResult(
@@ -8030,7 +8335,7 @@ def _mass_percent_composition_located(
 
 
 def _total_iron_reported_as_feo_notice(
-    wt: Mapping[str, Decimal] | None,
+    wt: Mapping[str, object] | None,
     quantity: Quantity | None,
     origin: str,
 ) -> Notice | None:
@@ -9314,6 +9619,9 @@ _OPEN_SYSTEM_METHOD_TOKENS = frozenset(
     }
 )
 _OPEN_SYSTEM_STARTING_BULK_BAND = "open_system_starting_bulk"
+_SLAG_ONLY_STARTING_BULK_BAND = "slag_only_starting_bulk_metal_ratio_unprinted"
+_SLAG_ONLY_STARTING_BULK_CONTEXT = "table_context=initial metal and slag columns"
+_NA_LOSS_RATE_COLUMN = "column_header=ΔNa/(Na_init·t)"
 # The printed locator note, not the source id. "normalized to 100% anhydrous"
 # means the charge was hydrous and the stored vector has no H2O.
 _ANHYDROUS_NORMALIZATION_NOTE = "normalized to 100% anhydrous"
@@ -9361,6 +9669,21 @@ def _open_system_starting_bulk_causes(experiment: Experiment) -> tuple[str, ...]
     for needle, label in _OPEN_SYSTEM_PRINTED_CAUSES:
         if needle in text:
             causes.append(label)
+    characterization = experiment.sample.characterization
+    characterization_locator = (
+        characterization.locator if characterization is not None else None
+    )
+    if (
+        characterization_locator is not None
+        and _NA_LOSS_RATE_COLUMN in (characterization_locator.note or "")
+    ):
+        if characterization.state.is_value:
+            causes.append("source-located Na loss rate; evaporation not modelled")
+        elif characterization.state.is_unknown:
+            causes.append(
+                "source-located Na loss rate; dash in printed Na-loss column; "
+                "default=no evaporation correction"
+            )
     if re.search(r"\bflux\b", text):
         causes.append("flux")
     initial = experiment.sample.initial_composition
@@ -9402,22 +9725,6 @@ def _is_printed_phase_mass_stamp(state: object) -> bool:
     )
 
 
-def _keeps_existing_composition(state: object) -> bool:
-    """A composition already usable as itself is not replaced.
-
-    Missing, unknown, and the mass-percent printed-phase stamp are not
-    usable engine inputs. Any other value stays as the row stated it.
-    A printed unknown on the row is refused earlier, by
-    ``_row_printed_composition_unknown``.
-    """
-
-    if not isinstance(state, State) or not state.is_value:
-        return False
-    if _is_printed_phase_mass_stamp(state):
-        return False
-    return True
-
-
 def _row_printed_composition_unknown(
     point_conditions: Mapping[str, Located[Any]] | None,
 ) -> bool:
@@ -9426,7 +9733,9 @@ def _row_printed_composition_unknown(
     That is a printed blank, with a reason. It is this row's statement.
     An experiment-level, group-level, or neighbouring starting bulk must
     not fill it. A missing key is not this refusal: the starting bulk may
-    still be this row's printed start.
+    still be this row's printed start. A mass-percent conversion refusal is
+    generated from the row's analyzed phase map, not a printed blank; the
+    equilibrium starting bulk replaces that analysis as engine input.
     """
 
     conditions = point_conditions or {}
@@ -9437,6 +9746,10 @@ def _row_printed_composition_unknown(
             and isinstance(located.state, State)
             and located.state.is_unknown
         ):
+            if (located.state.reason or "").startswith(
+                "mass-percent composition is not usable:"
+            ):
+                continue
             return True
     return False
 
@@ -9804,6 +10117,10 @@ def _apply_equilibrium_starting_bulk(
     initial = experiment.sample.initial_composition
     if initial is None:
         return point_conditions, []
+    if initial.state.is_value and isinstance(initial.state.value, Mapping):
+        initial = _owner_initial_from_printed(initial)
+        if initial is None:
+            return point_conditions, []
     mass_percent_refusal = (
         initial.state.is_unknown
         and (initial.state.reason or "").startswith(
@@ -9813,55 +10130,78 @@ def _apply_equilibrium_starting_bulk(
     if mass_percent_refusal:
         if _row_printed_composition_unknown(point_conditions):
             return point_conditions, []
-        if _keeps_existing_composition(ident_kwargs.get("composition")):
-            return point_conditions, []
         ident_kwargs["composition"] = initial.state
-        existing_point = (point_conditions or {}).get("composition")
-        if not (
-            isinstance(existing_point, Located)
-            and _keeps_existing_composition(existing_point.state)
+        point_conditions = {
+            **(point_conditions or {}),
+            "composition": initial,
+        }
+    else:
+        if (
+            not initial.state.is_value
+            or not isinstance(initial.state.value, Composition)
+            or initial.state.value.amount_basis
+            not in {AmountBasis.MOLE_FRACTION, AmountBasis.MOL_INVENTORY}
         ):
-            point_conditions = {
-                **(point_conditions or {}),
-                "composition": initial,
-            }
-        return point_conditions, []
-    if (
-        not initial.state.is_value
-        or not isinstance(initial.state.value, Composition)
-        or initial.state.value.amount_basis
-        not in {AmountBasis.MOLE_FRACTION, AmountBasis.MOL_INVENTORY}
-    ):
-        return point_conditions, []
-    composition = initial.state.value
-    if only_basis is not None and composition.basis != only_basis:
-        return point_conditions, []
-        return point_conditions, []
-    if _row_printed_composition_unknown(point_conditions):
-        return point_conditions, []
-    if _keeps_existing_composition(ident_kwargs.get("composition")):
-        return point_conditions, []
-    composition_for_row = composition
-    if not is_proxy_composition_flag(composition.proxy_flag):
-        composition_for_row = composition_with_provenance(
-            composition, PRINTED_STARTING_BULK
+            return point_conditions, []
+        composition = initial.state.value
+        if only_basis is not None and composition.basis != only_basis:
+            return point_conditions, []
+        if _row_printed_composition_unknown(point_conditions):
+            return point_conditions, []
+        composition_for_row = composition
+        if not is_proxy_composition_flag(composition.proxy_flag):
+            composition_for_row = composition_with_provenance(
+                composition, PRINTED_STARTING_BULK
+            )
+        located = Located(
+            State.of(composition_for_row),
+            locator=initial.locator,
+            inference=initial.inference,
         )
-    located = Located(
-        State.of(composition_for_row),
-        locator=initial.locator,
-        inference=initial.inference,
-    )
-    ident_kwargs["composition"] = located.state
-    existing_point = (point_conditions or {}).get("composition")
-    if not (
-        isinstance(existing_point, Located)
-        and _keeps_existing_composition(existing_point.state)
-    ):
+        ident_kwargs["composition"] = located.state
         point_conditions = {
             **(point_conditions or {}),
             "composition": initial,
         }
     notices: list[Notice] = []
+    if initial.inference is not None:
+        capability_gap = next(
+            (
+                item
+                for item in initial.inference.inputs
+                if item.startswith("engine_capability_gap: ")
+            ),
+            None,
+        )
+        if capability_gap is not None:
+            notices.append(
+                Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(quantity,),
+                    reason=capability_gap,
+                    origin=origin,
+                )
+            )
+    starting_note = (
+        initial.locator.note.casefold()
+        if initial.locator is not None and initial.locator.note is not None
+        else ""
+    )
+    if _SLAG_ONLY_STARTING_BULK_CONTEXT in starting_note:
+        notices.append(
+            Notice(
+                kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                affected_quantities=(quantity,),
+                reason=(
+                    "slag_only_starting_bulk_metal_ratio_unprinted: the engine uses "
+                    "the printed starting slag vector; no metal/slag mass ratio is "
+                    "reported and no correction is modelled"
+                ),
+                origin=origin,
+                band=_SLAG_ONLY_STARTING_BULK_BAND,
+                authority=Authority.BRIDGE,
+            )
+        )
     printed = experiment.sample.printed_composition
     printed_values = (
         printed.state.value
@@ -10057,7 +10397,12 @@ def _initial_charge_only_composition_proxy(
         # occupy identity while the point carries the refusal.
         reason = refusal_reasons[0] if refusal_reasons else None
         reason = reason or composition_unknown_reason()
-        invalid = Located(State.unknown(reason), locator=locator)
+        invalid = Located(
+            State.unknown(reason),
+            point_composition.locator
+            if isinstance(point_composition, Located) and point_composition.locator
+            else locator,
+        )
         conditions["composition"] = invalid
         return (
             replace(identity, composition=invalid.state),
@@ -10164,6 +10509,13 @@ def _initial_charge_only_composition_proxy(
                 conditions["composition"] = unknown
                 return replace(identity, composition=unknown.state), conditions, list(notices)
 
+    if composition is None:
+        located = conditions.get("composition")
+        if isinstance(located, Located) and located.state.is_value:
+            candidate = located.state.value
+            if isinstance(candidate, Composition):
+                composition = candidate
+                composition_locator = located.locator or locator
     printed = conditions.get("printed_composition")
     if (
         composition is None
@@ -10182,13 +10534,6 @@ def _initial_charge_only_composition_proxy(
                 composition_locator = initial.locator or locator
         if composition is None:
             refusal_reasons.append("printed initial charge is not a usable composition proxy")
-    if composition is None:
-        located = conditions.get("composition")
-        if isinstance(located, Located) and located.state.is_value:
-            candidate = located.state.value
-            if isinstance(candidate, Composition):
-                composition = candidate
-                composition_locator = located.locator or locator
     if composition is None and identity.composition is not None:
         if identity.composition.is_value and isinstance(
             identity.composition.value, Composition
@@ -10215,10 +10560,29 @@ def _initial_charge_only_composition_proxy(
         proxy_flag=INITIAL_CHARGE_ONLY_PROXY_FLAG,
         input_provenance=PRINTED_STARTING_BULK,
     )
+    starting_products = (
+        point_composition_context.get("starting_products_as_printed")
+        if isinstance(point_composition_context, Mapping)
+        else None
+    )
+    unreported_iron_addition = (
+        isinstance(starting_products, str)
+        and (
+            re.search(r"\+\s*Fe(?:2O3)?(?:\s|$)", starting_products)
+            is not None
+        )
+    )
     located_proxy = Located(State.of(composition), locator=composition_locator)
     conditions["composition"] = located_proxy
     updated_identity = replace(identity, composition=State.of(composition))
     if quantity is not None:
+        proxy_notice = INITIAL_CHARGE_ONLY_PROXY_NOTICE
+        if unreported_iron_addition:
+            proxy_notice += (
+                "; default: added Fe/Fe2O3 mass omitted from the input composition "
+                f"because Table 4 lists {starting_products!r} and the source does "
+                "not print its amount"
+            )
         updated_notices.append(
             Notice(
                 kind=NoticeKind.SOURCE_DISAGREEMENT,
@@ -10226,11 +10590,33 @@ def _initial_charge_only_composition_proxy(
                 reason=(
                     f"{SOURCE_INTERNALLY_INCONSISTENT_REASON_PREFIX} "
                     f"composition_role={INITIAL_CHARGE_ONLY_PROXY_FLAG}: "
-                    f"{INITIAL_CHARGE_ONLY_PROXY_NOTICE}"
+                    f"{proxy_notice}"
                 ),
                 origin=origin,
             )
         )
+        if unreported_iron_addition:
+            iron_components = point_oxide_map or point_declared_component_map
+            if iron_components is None and isinstance(
+                point_composition_context, Mapping
+            ):
+                raw_point_conditions = point_composition_context.get(
+                    "point_conditions"
+                )
+                if isinstance(raw_point_conditions, Mapping):
+                    iron_components = _printed_composition_map(
+                        raw_point_conditions.get("composition")
+                    )
+            iron_notice = _total_iron_reported_as_feo_notice(
+                iron_components,
+                quantity,
+                origin,
+            )
+            if iron_notice is not None and not any(
+                notice.kind is NoticeKind.TOTAL_IRON_REPORTED_AS_FEO
+                for notice in updated_notices
+            ):
+                updated_notices.append(iron_notice)
     return updated_identity, conditions, updated_notices
 
 
@@ -10643,7 +11029,7 @@ def _convert_printed_amount(amount: Decimal, unit: str) -> tuple[Decimal, str] |
         if normalized == "C":
             return amount + Decimal("273.15"), "celsius_to_kelvin"
         if normalized == "C/min":
-            return amount / Decimal(60), "C_per_min_to_K_per_s"
+            return amount / Decimal(_SECONDS_PER_MINUTE), "C_per_min_to_K_per_s"
         if normalized == "Torr":
             return amount * PA_PER_TORR, "Torr_to_Pa"
         if normalized == "atm":
@@ -10669,7 +11055,7 @@ def _convert_printed_amount(amount: Decimal, unit: str) -> tuple[Decimal, str] |
         if normalized == "s":
             return amount, "identity:s"
         if normalized == "min":
-            return amount * Decimal(60), "min_to_s"
+            return amount * Decimal(_SECONDS_PER_MINUTE), "min_to_s"
         if normalized == "h":
             return amount * Decimal(3600), "h_to_s"
         if normalized == "ks":
@@ -10970,7 +11356,11 @@ def _inference_for_printed_conversion(payload: Mapping[str, Any]) -> Derivation 
     if len(operands) == 3 and [unit for _, unit in operands] == ["h", "min", "s"]:
         if kind != "point":
             return None
-        total = operands[0][0] * 3600 + operands[1][0] * 60 + operands[2][0]
+        total = (
+            operands[0][0] * 3600
+            + operands[1][0] * Decimal(_SECONDS_PER_MINUTE)
+            + operands[2][0]
+        )
         if not _agrees_stored(total, stored[0]):
             return None
         return _clock_derivation(operands, locator)
@@ -19478,8 +19868,14 @@ def select_declared_source(
             unused_ancillary=unused,
             field_name=name,
         )
+    diagnostic_fields = [
+        str(name)
+        for name in payload
+        if not _is_as_printed_provenance_echo(name)
+    ]
     return _unavailable_selection(
-        f"no mapped {q_token.value} field selected; source fields: " + ", ".join(payload),
+        f"no mapped {q_token.value} field selected; source fields: "
+        + ", ".join(diagnostic_fields),
         condition_ranges=condition_ranges,
         unused_ancillary=unused,
     )
@@ -22205,7 +22601,7 @@ def _gate8_notice_from_calibration(
     )
     reason = (
         f"buffer_relative_fO2_converted: buffer={buffer}; "
-        f"offset_as_printed={offset_as_printed}; calibration={calibration_id}; "
+        f"printed offset={offset_as_printed}; calibration={calibration_id}; "
         f"T={temperature_K} K; authority={authority}; "
         f"calibration_range={lo:g}–{hi:g} K; band={band_text}; "
         f"band_basis={band_basis}; "
@@ -22982,7 +23378,7 @@ def _decision_for_buffer(
         parts.append("pressure_coefficient_spread=yes")
     if request.unmatched_calibration:
         parts.append(f"unmatched_calibration={request.unmatched_calibration}")
-    parts.append(f"buffer_as_printed={request.buffer_as_printed}")
+    parts.append(f"printed buffer={request.buffer_as_printed}")
     if evaluation.region is not None:
         parts.append(f"region={evaluation.region}")
     parts.extend(_edge_offset_text(item) for item in evaluation.edge_offsets)
@@ -27594,7 +27990,7 @@ class Migrator:
     @staticmethod
     def _richter_table1_sample_inputs(doc: Mapping[str, Any]) -> Mapping[str, Any]:
         """Lift Richter Table 1's run-specific mass and starting area to experiments."""
-        if doc.get("source_id") != "kems-010-richter-2007":
+        if doc.get("source_id") != RICHTER_CAI_SOURCE_ID:
             return doc
         samples: dict[str, tuple[Decimal, Decimal, Mapping[str, Any]]] = {}
         species = doc.get("species") or {}
@@ -27818,6 +28214,13 @@ class Migrator:
             printed_atmospheres_by_experiment
         )
         source_context["sample_compositions"] = sample_compositions
+        named_sample_starts, ambiguous_sample_starts = (
+            _index_named_sample_starts(
+                rows, tuple(iter_extract_context_containers(doc))
+            )
+        )
+        self._named_sample_start_maps = named_sample_starts
+        self._ambiguous_sample_start_tokens = ambiguous_sample_starts
         source_context["named_material_composition_records"] = (
             named_material_composition_records
         )
@@ -28135,6 +28538,9 @@ class Migrator:
             values = dict(raw_values)
         else:
             values = {}
+        source_notices = tuple(
+            _notice_from_plain(notice) for notice in (obs.get("notices") or ())
+        )
         context = source_context or {}
         closure_components_by_observation = context.get(
             "same_row_composition_closure_components"
@@ -30916,7 +31322,11 @@ class Migrator:
                     source_derivation=source_derivation,
                     phase_provenance=phase_provenance,
                     identity_provenance=identity_provenance,
-                    notices=(*point_notices, *ambient_pressure_notices),
+                    notices=(
+                        *source_notices,
+                        *point_notices,
+                        *ambient_pressure_notices,
+                    ),
                     equipment=obs.get("equipment"),
                     parent_reason=hold_reason,
                     parent_values=values,
@@ -31044,6 +31454,7 @@ class Migrator:
                         phase_provenance=phase_provenance,
                         identity_provenance=identity_provenance,
                         notices=(
+                            *source_notices,
                             *(
                                 ()
                                 if total_iron_notice is None
@@ -31182,6 +31593,7 @@ class Migrator:
                     phase_provenance=phase_provenance,
                     identity_provenance=identity_provenance,
                     notices=(
+                        *source_notices,
                         *(
                             ()
                             if total_iron_notice is None
@@ -31381,6 +31793,7 @@ class Migrator:
                         source_derivation=source_derivation,
                         phase_provenance=sample_source_provenance,
                         notices=(
+                            *source_notices,
                             *(
                                 ()
                                 if total_iron_notice is None
@@ -31438,10 +31851,7 @@ class Migrator:
             elif obs.get("uncertainty"):
                 verbatim["source_uncertainty"] = obs.get("uncertainty")
             uncertainty = Uncertainty(kind=UncertaintyKind.PRINTED, verbatim=verbatim)
-        observation_notices: list[Notice] = []
-        observation_notices.extend(
-            _notice_from_plain(notice) for notice in (obs.get("notices") or ())
-        )
+        observation_notices: list[Notice] = list(source_notices)
         observation_notices.extend(
             _source_value_flag_notices(values, quantity=q_token, origin=obs_id)
         )
@@ -32022,6 +32432,7 @@ class Migrator:
         use_printed_point_species: bool = False,
     ) -> bool:
         raw_item = item.get("item")
+        indexed_start_notice: Notice | None = None
         point_composition_context = (
             source_point_composition_context
             if source_point_composition_context is not None
@@ -32560,6 +32971,10 @@ class Migrator:
             if inherited_n is not None and exp_n is not None and inherited_n != exp_n:
                 ident_kwargs.pop("temperature_K", None)
         q_token_point = q_token
+        if q_token_point is Quantity.RESIDUE_COMPONENT_COMPOSITION:
+            point_locator = (
+                _locator_carrying_sample_row(point_locator, raw_item) or point_locator
+            )
         if (
             q_token_point is Quantity.ACTIVITY_COEFFICIENT
             and isinstance(raw_item, Mapping)
@@ -32595,7 +33010,8 @@ class Migrator:
                     "melt_reference_pairing",
                 }
             } or None
-        # Only closure-rule refusals suppress green's identity write.
+        # Closure refusals and missing-major initial-charge children suppress
+        # Green's identity overwrite.
         point_mass_closure_refused = any(
             refusal.closure_refusal
             for refusal in point_composition_refusal_classifications
@@ -32666,11 +33082,6 @@ class Migrator:
             )
             and not (
                 preserve_initial_charge_identity
-                and isinstance(ident_kwargs.get("composition"), State)
-                and ident_kwargs["composition"].is_value
-                and isinstance(ident_kwargs["composition"].value, Composition)
-                and ident_kwargs["composition"].value.proxy_flag
-                == INITIAL_CHARGE_ONLY_PROXY_FLAG
             )
             and not (
                 q_token_point is Quantity.RESIDUE_COMPONENT_COMPOSITION
@@ -33124,40 +33535,62 @@ class Migrator:
                 experiment_id = run_experiment.experiment_id
                 if (
                     q_token_point is Quantity.RESIDUE_COMPONENT_COMPOSITION
-                    and run_experiment.sample.printed_composition is not None
-                    and run_experiment.sample.printed_composition.state.is_value
                     and "starting_composition" not in (point_conditions or {})
                 ):
-                    starting = run_experiment.sample.printed_composition
-                    starting_map = _printed_composition_map(
-                        starting.state.value
+                    printed = run_experiment.sample.printed_composition
+                    printed_is_value = (
+                        printed is not None and printed.state.is_value
                     )
-                    if starting_map is None:
+                    starting_map = (
+                        _printed_composition_map(printed.state.value)
+                        if printed_is_value and printed is not None
+                        else None
+                    )
+                    indexed = None
+                    if starting_map is None and isinstance(raw_item, Mapping):
+                        indexed = _lookup_named_sample_start(
+                            raw_item,
+                            getattr(self, "_named_sample_start_maps", {}),
+                            getattr(self, "_ambiguous_sample_start_tokens", set()),
+                        )
+                    starting_composition = None
+                    if starting_map is not None and printed is not None:
+                        starting_composition = _located_printed_component_map(
+                            starting_map, printed.locator
+                        )
+                    elif indexed is not None:
+                        indexed_map, indexed_locator, indexed_field = indexed
+                        fallback_locator = (
+                            indexed_locator
+                            if indexed_locator is not None
+                            else printed.locator if printed is not None else None
+                        )
+                        starting_composition = _located_printed_component_map(
+                            indexed_map, fallback_locator
+                        )
+                        indexed_start_notice = Notice(
+                            kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                            affected_quantities=(
+                                Quantity.RESIDUE_COMPONENT_COMPOSITION,
+                            ),
+                            reason=(
+                                "starting_composition supplied by "
+                                f"{indexed_field}"
+                            ),
+                            origin=point_id,
+                        )
+                    elif printed_is_value and printed is not None:
                         starting_composition = Located(
                             State.unknown(
                                 "printed starting composition is not a component map"
                             ),
-                            locator=starting.locator,
+                            locator=printed.locator,
                         )
-                    else:
-                        starting_values = {
-                            name: (
-                                format(amount, "f")
-                                if kind == "number"
-                                and amount is not None
-                                and not isinstance(raw_amount, str)
-                                else raw_amount
-                            )
-                            for name, raw_amount in starting_map.items()
-                            for kind, amount in (_classify_composition_cell(raw_amount),)
+                    if starting_composition is not None:
+                        point_conditions = {
+                            **(point_conditions or {}),
+                            "starting_composition": starting_composition,
                         }
-                        starting_composition = located_value(
-                            starting_values, starting.locator
-                        )
-                    point_conditions = {
-                        **(point_conditions or {}),
-                        "starting_composition": starting_composition,
-                    }
                 pressure_environment = run_experiment.pressure_environment
                 total_pressure = pressure_environment.total_pressure_Pa
                 if q_token_point is Quantity.RESIDUE_COMPONENT_COMPOSITION:
@@ -33310,7 +33743,7 @@ class Migrator:
                     )
                     duration_min = _as_dec_or_none(raw_item.get("t_min"))
                     duration = (
-                        State.of(duration_min * Decimal("60"))
+                        State.of(duration_min * Decimal(_SECONDS_PER_MINUTE))
                         if duration_min is not None
                         else State.unknown(
                             "source has no located run duration for this point"
@@ -33821,6 +34254,8 @@ class Migrator:
             if oxygen_applied and refreshed_oxygen.state.is_value:
                 identity = replace(identity, fO2_Pa=refreshed_oxygen.state)
         child_notices = list(notices)
+        if indexed_start_notice is not None:
+            child_notices.append(indexed_start_notice)
         if isinstance(raw_item, Mapping):
             child_notices.extend(
                 _source_value_flag_notices(
