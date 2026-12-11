@@ -4375,6 +4375,11 @@ def _experiment_from_plain(
         else _located_from_plain(
             payload["fe_metal_saturated"], _boolean_from_plain
         ),
+        regime=(
+            payload["regime"].strip()
+            if isinstance(payload.get("regime"), str) and payload["regime"].strip()
+            else None
+        ),
     )
 
 

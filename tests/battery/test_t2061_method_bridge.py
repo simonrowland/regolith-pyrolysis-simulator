@@ -146,7 +146,12 @@ def test_explicit_langmuir_keeps_congruent_vacuum_preset() -> None:
     assert decision.assumption is None
     assert decision.buffered_fO2_log is None
     assert decision.species_backpressure_Pa is None
-    assert decision.total_pressure_Pa is None
+    # d-460: unstated total pressure on explicit Langmuir is the existing
+    # 1e-6 bar default, flagged. It is not left unset. Oxygen stays congruent.
+    assert decision.total_pressure_Pa == pytest.approx(0.1)
+    assert decision.pressure_assumption is not None
+    assert decision.pressure_assumption.startswith("pressure_default_applied:")
+    assert "stated_default_total_pressure:" in decision.pressure_assumption
     assert decision.carrier_pressure_Pa is None
 
 

@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from multiprocessing.util import Finalize
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from engines.builtin.evaporation_flux import BuiltinEvaporationFluxProvider
 from simulator.accounting.formulas import parse_formula
@@ -35,10 +35,10 @@ from simulator.source_ids import (
 )
 from simulator.chemistry.kernel.capabilities import ChemistryIntent
 from simulator.physical_constants import (
-    ATM_PA_DECIMAL,
     CELSIUS_TO_KELVIN_OFFSET,
     GAS_CONSTANT,
     PA_PER_BAR,
+    STANDARD_ATMOSPHERE_PA,
     _SECONDS_PER_MINUTE,
 )
 from simulator.chemistry.kernel.dto import IntentRequest, ProviderAccountView
@@ -549,6 +549,10 @@ class _MassLossMethodDecision:
     buffered_fO2_log: float | None = None
     pressure_assumption: str | None = None
     flags: tuple[str, ...] = ()
+    # Printed total-pressure interval. The point above is the geometric
+    # mean. Both endpoints stay so the caller can price the band.
+    pressure_endpoint_low_Pa: float | None = None
+    pressure_endpoint_high_Pa: float | None = None
 
 
 @dataclass(frozen=True)
@@ -3406,6 +3410,272 @@ def _species_far_field_background_Pa(
     return 0.0
 
 
+def _pressure_default_basis(experiment: object, observation: object | None) -> str:
+    """Quote the printed pressure note the default is standing in for."""
+
+    located = getattr(
+        getattr(experiment, "pressure_environment", None),
+        "total_pressure_Pa",
+        None,
+    )
+    parts: list[str] = []
+    reason = getattr(getattr(located, "state", None), "reason", None)
+    note = getattr(getattr(located, "locator", None), "note", None)
+    if isinstance(reason, str) and reason.strip():
+        parts.append(f"state.reason={reason.strip()}")
+    if isinstance(note, str) and note.strip():
+        parts.append(f"locator.note={note.strip()}")
+    if observation is not None:
+        point = getattr(observation, "point_conditions", None)
+        row = point.get("total_pressure_Pa") if isinstance(point, Mapping) else None
+        row_note = getattr(getattr(row, "locator", None), "note", None)
+        if isinstance(row_note, str) and row_note.strip():
+            parts.append(f"row.locator.note={row_note.strip()}")
+    text = "; ".join(parts) if parts else "no printed total-pressure point or bound"
+    if len(text) > 240:
+        text = text[:237] + "..."
+    return text
+
+
+class _ExperimentRegimePressure(NamedTuple):
+    """Pressure class for one printed experiment regime.
+
+    ``klass`` is ``vacuum``, ``ambient-atmosphere``, or ``flowing-gas``.
+    ``gas`` is set only for flowing-gas. A flowing gas with no stated
+    pressure is ~1 atm of that gas, not a vacuum and not a silent air fill.
+    """
+
+    klass: str
+    gas: str | None = None
+
+
+# Census of experiment-level ``regime:`` (the key beside ``method`` on an
+# ``experiments[]`` item, not pressure_environment.regime and not a table
+# or metadata regime). Procedural count of data/literature/extracts/,
+# 1094 yaml files, 4333 experiments, 114 with a string regime:
+#   vacuum_chamber_pyrolysis   14
+#   quench_equilibration      100
+# No current experiment regime is a flowing gas. The class is still a row
+# kind so a later flowing-gas regime states its gas instead of falling
+# through to ambient without a name.
+_EXPERIMENT_REGIME_PRESSURE: dict[str, _ExperimentRegimePressure] = {
+    # The token is the vacuum-chamber method. Unstated total pressure uses
+    # the free-molecular default already used for that method, 1e-6 bar.
+    # Nagahara 1996 prints this regime and no pressure; 0.1 Pa, not 101325 Pa.
+    "vacuum_chamber_pyrolysis": _ExperimentRegimePressure("vacuum"),
+    # A quench equilibration is not a vacuum chamber and names no carrier.
+    # Rows that also print a pressure point keep that point. An unstated
+    # total is 1 atm, which is already what this method token does, because
+    # it is not a vacuum method.
+    "quench_equilibration": _ExperimentRegimePressure("ambient-atmosphere"),
+}
+
+
+def _experiment_regime_path(
+    experiment: object,
+) -> tuple[str | None, _ExperimentRegimePressure | None]:
+    """Pressure class of the printed experiment regime.
+
+    None means the extract did not declare a regime, so the method regime
+    still chooses. ``unmapped`` is a declared string with no table row.
+    """
+
+    printed = _printed_experiment_regime(experiment)
+    if printed is None:
+        return None, None
+    row = _EXPERIMENT_REGIME_PRESSURE.get(printed)
+    if row is None:
+        return "unmapped", None
+    return row.klass, row
+
+
+def _printed_experiment_regime(experiment: object) -> str | None:
+    """Experiment-level regime string, or None when the extract omitted it."""
+
+    raw = getattr(experiment, "regime", None)
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    return None
+
+
+def _geometric_mean_pressure_pa(low_pa: Decimal, high_pa: Decimal) -> Decimal:
+    """Midpoint of log total pressure.
+
+    Premise: a printed pressure interval that spans orders of magnitude is
+    a range on log P, not a uniform draw on P. Hertz-Knudsen flux is linear
+    in the partial-pressure difference, and continuum diffusivity goes as
+    1/P, so log D = const - log P. The midpoint of the log rate is the
+    midpoint of log P.
+    Algebra: P_geo = sqrt(P_low * P_high). The arithmetic mean sits on the
+    high end of a log-spanning range and is not that midpoint.
+    Units: Pa in, Pa out.
+    Sanity: 2e-5 Torr to 8e-5 Torr has geometric mean 4e-5 Torr.
+    0.001 Pa to 0.01 Pa is sqrt(1e-5) Pa.
+    """
+
+    if (
+        low_pa <= 0
+        or high_pa <= 0
+        or not low_pa.is_finite()
+        or not high_pa.is_finite()
+    ):
+        raise ValueError("geometric mean requires two positive finite pressures")
+    return (low_pa * high_pa).sqrt()
+
+
+def _pressure_interval_pa(pressure_value: object) -> tuple[Decimal, Decimal] | None:
+    """Positive printed total-pressure interval, low then high, in Pa.
+
+    A value that is not an interval returns None, and the regime default
+    may then fill an unstated total. An interval that is missing an end,
+    not two finite pressures, non-positive, or inverted (high < low) is
+    invalid input. It raises ``pressure_interval_invalid``. The ends are
+    not reordered, and this is not ``total_pressure_not_stated``.
+    """
+
+    if getattr(getattr(pressure_value, "kind", None), "value", None) != "interval":
+        return None
+    low = getattr(pressure_value, "interval_low", None)
+    high = getattr(pressure_value, "interval_high", None)
+    try:
+        low_pa = None if low is None else Decimal(low)
+        high_pa = None if high is None else Decimal(high)
+    except (ArithmeticError, TypeError, ValueError):
+        low_pa = None
+        high_pa = None
+    if (
+        low_pa is None
+        or high_pa is None
+        or not low_pa.is_finite()
+        or not high_pa.is_finite()
+        or low_pa <= 0
+        or high_pa <= 0
+        or high_pa < low_pa
+    ):
+        raise ResidueInventoryRefusal(
+            "pressure_interval_invalid",
+            "printed total-pressure interval is non-positive, inverted, "
+            "or not two pressures",
+        )
+    return low_pa, high_pa
+
+
+def _vacuum_pressure_default_pa() -> float:
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        _DEFAULT_PRESSURE_BAR,
+    )
+
+    # 1e-6 bar * PA_PER_BAR (1e5 Pa/bar) = 0.1 Pa. Same constant the
+    # congruent scorer already uses. Not a new vacuum literal.
+    return float(_DEFAULT_PRESSURE_BAR) * PA_PER_BAR
+
+
+def _unstated_residue_pressure(
+    *,
+    regime: str,
+    assumption: str | None,
+    experiment: object,
+    observation: object | None,
+) -> tuple[float, str]:
+    """Stated total pressure when the source printed neither a point nor a bound.
+
+    Premise: d-460. An unstated total pressure is not a missing engine input.
+    The printed experiment regime chooses the default. The table is
+    ``_EXPERIMENT_REGIME_PRESSURE``: vacuum is the existing 1e-6 bar
+    free-molecular default, ambient-atmosphere is 101325 Pa, and a
+    flowing gas with no stated pressure is ~1 atm of that gas. With no
+    printed regime, explicit Langmuir, a vacuum-chamber method, or printed
+    vacuum / pump / Knudsen / in-vacuo text still uses 1e-6 bar, and every
+    other unstated total uses 101325 Pa. A regime string that is not in
+    the table is predicted at 101325 Pa with ``pressure_regime_unmapped``,
+    not with the silent ambient flag.
+    Relation: this number is P_total for the integrator. The species
+    far-field owner is not this function and is not set to P_total.
+    Units: 1e-6 bar * 1e5 Pa/bar = 0.1 Pa. 1 atm = 101325 Pa.
+    Limit: a printed point or upper bound is not passed here. A printed
+    interval is the geometric mean, owned by the caller, not by this fill.
+    Sanity: Nagahara prints ``vacuum_chamber_pyrolysis`` and no pressure,
+    so this returns 0.1 Pa, not 101325 Pa.
+    """
+
+    printed = _printed_experiment_regime(experiment)
+    row = (
+        _EXPERIMENT_REGIME_PRESSURE.get(printed)
+        if printed is not None
+        else None
+    )
+    basis = _pressure_default_basis(experiment, observation)
+    if printed is not None and row is None:
+        pressure = float(STANDARD_ATMOSPHERE_PA)
+        flag = (
+            "pressure_regime_unmapped: "
+            f"regime={printed}; predicted={pressure:.0f} Pa; "
+            "reason=experiment regime has no pressure-class row; "
+            f"quote={basis}; "
+            "stated_default_total_pressure: default=101325 Pa"
+        )
+        return pressure, flag
+    if row is not None and row.klass == "vacuum":
+        pressure = _vacuum_pressure_default_pa()
+        flag = (
+            "pressure_default_applied: reason=total_pressure_not_stated; "
+            f"default={pressure:.17g} Pa; "
+            f"experiment_regime={printed}; basis={basis}; "
+            "stated_default_total_pressure: default=1e-6 bar"
+        )
+        return pressure, flag
+    if row is not None and row.klass == "flowing-gas":
+        pressure = float(STANDARD_ATMOSPHERE_PA)
+        gas = row.gas or "unspecified"
+        flag = (
+            "pressure_default_applied: reason=total_pressure_not_stated; "
+            f"default={pressure:.0f} Pa (1 atm of {gas}); "
+            f"experiment_regime={printed}; "
+            "basis=printed flowing gas with no stated pressure is ~1 atm "
+            f"of {gas}; quote={basis}; "
+            "stated_default_total_pressure: default=101325 Pa"
+        )
+        return pressure, flag
+    if row is not None and row.klass == "ambient-atmosphere":
+        pressure = float(STANDARD_ATMOSPHERE_PA)
+        flag = (
+            "pressure_default_applied: mass_loss_total_pressure_assumption: "
+            "source total pressure is unstated; "
+            f"default={pressure:.0f} Pa (1 atm); "
+            f"experiment_regime={printed}; "
+            "basis=printed ambient-atmosphere regime; "
+            f"quote={basis}; "
+            "stated_default_total_pressure: default=101325 Pa"
+        )
+        return pressure, flag
+
+    vacuum = regime == "free_molecular" or (
+        regime == "legacy_free_molecular"
+        and (
+            assumption is None
+            or _mass_loss_vacuum_printed(experiment, observation)
+        )
+    )
+    if vacuum:
+        pressure = _vacuum_pressure_default_pa()
+        flag = (
+            "pressure_default_applied: reason=total_pressure_not_stated; "
+            f"default={pressure:.17g} Pa; basis={basis}; "
+            "stated_default_total_pressure: default=1e-6 bar"
+        )
+        return pressure, flag
+    pressure = float(STANDARD_ATMOSPHERE_PA)
+    flag = (
+        "pressure_default_applied: mass_loss_total_pressure_assumption: "
+        "source total pressure is unstated; "
+        f"default={pressure:.0f} Pa (1 atm); "
+        "basis=printed purge gas or DP-010 ambient-air condition; "
+        f"quote={basis}; "
+        "stated_default_total_pressure: default=101325 Pa"
+    )
+    return pressure, flag
+
+
 def _mass_loss_method_for_prediction(
     experiment: object,
     *,
@@ -3446,6 +3716,15 @@ def _mass_loss_method_for_prediction(
     row_gas_used = gas_text is None and row_gas is not None
     if row_gas_used:
         gas_text = row_gas
+    regime_path, regime_row = _experiment_regime_path(experiment)
+    if (
+        regime_path == "flowing-gas"
+        and gas_text is None
+        and regime_row is not None
+        and regime_row.gas
+    ):
+        # No stated pressure on a named flowing gas is ~1 atm of that gas.
+        gas_text = regime_row.gas
     assumption = None
     hydrogen_ambient = False
     if method is None:
@@ -3510,7 +3789,90 @@ def _mass_loss_method_for_prediction(
     )
     if pressure_is_bound:
         total_pressure_Pa = float(pressure_value.bound_value)
+    # A printed interval is a log-spanning range. The point is the geometric
+    # mean; both endpoints stay on the decision for the prediction band.
+    # That mean wins over the regime default, including 0.1 Pa for
+    # vacuum_chamber_pyrolysis. A non-positive or inverted interval is
+    # invalid input (pressure_interval_invalid), not an unstated total.
+    pressure_low: float | None = None
+    pressure_high: float | None = None
+    range_flag: str | None = None
+    interval = _pressure_interval_pa(pressure_value)
+    if interval is not None:
+        low_pa, high_pa = interval
+        mean_pa = _geometric_mean_pressure_pa(low_pa, high_pa)
+        total_pressure_Pa = float(mean_pa)
+        pressure_low = float(low_pa)
+        pressure_high = float(high_pa)
+        range_flag = (
+            "pressure_default_from_printed_range: "
+            f"low_Pa={low_pa}; high_Pa={high_pa}; "
+            f"geometric_mean_Pa={mean_pa}; "
+            "basis=midpoint of log pressure; "
+            "stated_default_total_pressure: geometric_mean of the printed interval"
+        )
 
+    def stated_pressure(
+        flags: tuple[str, ...],
+    ) -> tuple[float | None, str | None, tuple[str, ...]]:
+        # A located interval already stored the geometric mean. Do not
+        # replace it with the regime default (0.1 Pa on vacuum).
+        if total_pressure_Pa is not None:
+            return total_pressure_Pa, None, flags
+        pressure, flag = _unstated_residue_pressure(
+            regime=regime,
+            assumption=assumption,
+            experiment=experiment,
+            observation=observation,
+        )
+        return pressure, flag, (*flags, flag)
+
+    def finish(**kwargs: object) -> _MassLossMethodDecision:
+        flags = tuple(kwargs.pop("flags", ()) or ())
+        if range_flag is not None and range_flag not in flags:
+            flags = (*flags, range_flag)
+        return _MassLossMethodDecision(
+            pressure_endpoint_low_Pa=pressure_low,
+            pressure_endpoint_high_Pa=pressure_high,
+            flags=flags,
+            **kwargs,
+        )
+
+    # A printed vacuum regime uses the vacuum-chamber return even when the
+    # method token is unknown. A printed ambient, flowing-gas, or unmapped
+    # regime does not take the method's vacuum return. With no printed
+    # regime, the method regime decides, as before.
+    printed_vacuum = regime_path == "vacuum"
+    printed_blocks_vacuum = regime_path in {
+        "ambient-atmosphere",
+        "flowing-gas",
+        "unmapped",
+    }
+    if printed_vacuum or (
+        not printed_blocks_vacuum and regime == "free_molecular"
+    ):
+        filled_pressure, pressure_assumption, vacuum_flags = stated_pressure((
+            "mass_loss_far_field_species_backpressure_zero_open_purge: "
+            "default=0 Pa; basis=open vacuum sink",
+        ))
+        basis_regime = (
+            _printed_experiment_regime(experiment) or "vacuum_chamber_pyrolysis"
+        )
+        return finish(
+            method=method_value,
+            regime="free_molecular",
+            assumption=(
+                "mass_loss_method_assumption: "
+                "method_bridge_vacuum_chamber_as_langmuir; "
+                f"basis={basis_regime}; free-molecular limit"
+            ),
+            total_pressure_Pa=filled_pressure,
+            pressure_is_bound=pressure_is_bound,
+            species_backpressure_Pa=0.0,
+            carrier_pressure_Pa=0.0,
+            pressure_assumption=pressure_assumption,
+            flags=vacuum_flags,
+        )
     # Premise: a defaulted Langmuir method is not a printed vacuum. Oxygen
     # potential is the printed fO2, or DP-010 ambient air
     # (pO2 = 0.21 * P_total) when fO2 is absent and vacuum is not printed.
@@ -3518,49 +3880,51 @@ def _mass_loss_method_for_prediction(
     # P_total. Units: 0.21 * 101325 Pa = 21278.25 Pa = 0.2127825 bar,
     # log10(pO2/bar) = log10(0.2127825). Limit: an explicit Langmuir method,
     # or any row whose printed record is vacuum, returns here and keeps the
-    # congruent preset.
-    if regime == "legacy_free_molecular" and (
-        assumption is None or _mass_loss_vacuum_printed(experiment, observation)
+    # congruent oxygen preset. An unstated total on that return is the
+    # flagged 1e-6 bar default, not an unset pressure.
+    if (
+        not printed_blocks_vacuum
+        and regime == "legacy_free_molecular"
+        and (
+            assumption is None
+            or _mass_loss_vacuum_printed(experiment, observation)
+        )
     ):
-        return _MassLossMethodDecision(
+        vacuum_flags = (
+            (
+                "mass_loss_far_field_species_backpressure_zero_open_sweep: "
+                "ambient=H2; default=0 Pa; basis=unreacted carrier-gas sink",
+            )
+            if hydrogen_ambient
+            else ()
+        )
+        filled_pressure, pressure_assumption, vacuum_flags = stated_pressure(
+            vacuum_flags
+        )
+        return finish(
             method=method_value,
             regime=regime,
             assumption=assumption,
-            total_pressure_Pa=total_pressure_Pa,
+            total_pressure_Pa=filled_pressure,
             pressure_is_bound=pressure_is_bound,
             species_backpressure_Pa=0.0 if hydrogen_ambient else None,
-            flags=(
-                "mass_loss_far_field_species_backpressure_zero_open_sweep: "
-                "ambient=H2; default=0 Pa; basis=unreacted carrier-gas sink",
-            ) if hydrogen_ambient else (),
-        )
-    if regime == "free_molecular":
-        return _MassLossMethodDecision(
-            method=method_value,
-            regime=regime,
-            assumption=(
-                "mass_loss_method_assumption: "
-                "method_bridge_vacuum_chamber_as_langmuir; "
-                "basis=vacuum_chamber_pyrolysis; free-molecular limit"
-            ),
-            total_pressure_Pa=total_pressure_Pa,
-            pressure_is_bound=pressure_is_bound,
-            species_backpressure_Pa=0.0,
-            carrier_pressure_Pa=0.0,
-            flags=(
-                "mass_loss_far_field_species_backpressure_zero_open_purge: "
-                "default=0 Pa; basis=open vacuum sink",
-            ),
+            pressure_assumption=pressure_assumption,
+            flags=vacuum_flags,
         )
 
     source_pressure = total_pressure_Pa
     pressure_assumption = None
+    # A named flowing gas is a gas film at ~1 atm of that gas. Leaving the
+    # method's legacy Langmuir return here would keep an air redox default
+    # and drop the carrier.
+    if regime_path == "flowing-gas":
+        regime = "gas_film"
     if source_pressure is None:
-        source_pressure = float(ATM_PA_DECIMAL)
-        pressure_assumption = (
-            "mass_loss_total_pressure_assumption: source total pressure is "
-            f"unstated; default={ATM_PA_DECIMAL} Pa (1 atm); basis=printed purge gas "
-            "or DP-010 ambient-air condition"
+        source_pressure, pressure_assumption = _unstated_residue_pressure(
+            regime=regime,
+            assumption=assumption,
+            experiment=experiment,
+            observation=observation,
         )
 
     air_transport = (
@@ -3589,6 +3953,8 @@ def _mass_loss_method_for_prediction(
         "mass_loss_far_field_species_backpressure_zero_open_purge: "
         "default=0 Pa; basis=flowing open-carrier sink",
     ]
+    if pressure_assumption is not None:
+        flags.append(pressure_assumption)
     if unsupported_carrier_flag is not None:
         flags.append(unsupported_carrier_flag)
     if row_gas_used:
@@ -3723,7 +4089,7 @@ def _mass_loss_method_for_prediction(
             "mass_loss_carrier_unprinted_default_air:",
             "mass_loss_carrier_air_as_n2_transport:",
         )
-        return _MassLossMethodDecision(
+        return finish(
             method=method_value,
             regime="legacy_free_molecular",
             assumption=assumption,
@@ -3738,17 +4104,30 @@ def _mass_loss_method_for_prediction(
             ),
         )
 
-    bridge_flag = (
-        "method_bridge_tga_gas_film"
-        if method_value == MethodToken.TGA.value
-        else "method_bridge_solar_furnace"
-    )
-    assumption = (
-        "mass_loss_method_assumption: "
-        f"{bridge_flag}; source_method={method_value}; "
-        "open-surface gas-film bridge through the existing Langmuir integrator"
-    )
-    return _MassLossMethodDecision(
+    if regime_path == "flowing-gas":
+        gas_name = (
+            regime_row.gas
+            if regime_row is not None and regime_row.gas
+            else carrier_gas
+        )
+        assumption = (
+            "mass_loss_method_assumption: "
+            f"printed_flowing_gas={gas_name}; "
+            "no stated pressure means ~1 atm of that gas; "
+            "open-surface gas-film bridge through the existing Langmuir integrator"
+        )
+    else:
+        bridge_flag = (
+            "method_bridge_tga_gas_film"
+            if method_value == MethodToken.TGA.value
+            else "method_bridge_solar_furnace"
+        )
+        assumption = (
+            "mass_loss_method_assumption: "
+            f"{bridge_flag}; source_method={method_value}; "
+            "open-surface gas-film bridge through the existing Langmuir integrator"
+        )
+    return finish(
         method=method_value,
         regime="gas_film",
         assumption=assumption,
@@ -4212,10 +4591,10 @@ def _predict_mass_loss_fraction_after_duration(
     if pressure_assumption_flag is not None:
         provenance["pressure_assumption"] = pressure_assumption_flag
     if total_pressure_Pa is None:
-        # Only the vacuum congruent preset leaves pressure unset. Its scorer
-        # default is 1e-6 bar, and the notice names that default. A non-vacuum
-        # decision sets 101325 Pa in the method owner and must not take this
-        # vacuum default.
+        # The method owner fills an unstated total (0.1 Pa vacuum, 101325 Pa
+        # ambient) before this point. This remains the backstop for a decision
+        # that still arrived unset: only the vacuum regimes may take the
+        # scorer's 1e-6 bar default. A non-vacuum decision must not.
         if method_decision.regime not in {"legacy_free_molecular", "free_molecular"}:
             raise ResidueInventoryRefusal(
                 "total_pressure_not_stated",
