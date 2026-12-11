@@ -22027,11 +22027,6 @@ def _resolved_mass_kg(
         found = _observation_condition_amount(observation, condition_name, scale)
         if found is not None and found[0] > 0:
             return _ResolvedMassKg(found[0], found[1], None)
-    identity_mass = _identity_sample_mass_kg(observation)
-    if identity_mass is not None:
-        return _ResolvedMassKg(
-            Decimal(str(identity_mass)), None, "identity.sample_mass_kg"
-        )
     sample = None if experiment is None else getattr(experiment, "sample", None)
     located_mass = None if sample is None else getattr(sample, "mass_kg", None)
     sample_mass = _located_point(located_mass)
@@ -22097,6 +22092,11 @@ def _resolved_mass_kg(
             getattr(located_mass, "locator", None),
             None,
             flag,
+        )
+    identity_mass = _identity_sample_mass_kg(observation)
+    if identity_mass is not None:
+        return _ResolvedMassKg(
+            Decimal(str(identity_mass)), None, "identity.sample_mass_kg"
         )
     if sample is not None:
         derived = _geometry_mass_kg(sample)

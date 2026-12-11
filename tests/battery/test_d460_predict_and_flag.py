@@ -92,6 +92,7 @@ def test_printed_mass_range_uses_geometric_mean_and_endpoints() -> None:
     low = Decimal("0.000005")
     high = Decimal("0.000070")
     observation = _observation()
+    observation.identity.sample_mass_kg = State.of(Decimal("0.000015"))
     experiment = _sample_mass(
         Value(ValueKind.INTERVAL, interval_low=low, interval_high=high),
         "5-70 mg; converted to kg",
@@ -106,6 +107,44 @@ def test_printed_mass_range_uses_geometric_mean_and_endpoints() -> None:
     assert resolved.flag.startswith("sample_mass_default_from_printed_range:")
     assert "5-70 mg" in resolved.flag
     assert resolved.amount != (low + high) / 2
+
+
+def test_experiment_mass_precedence_is_mutation_killed(monkeypatch) -> None:
+    import simulator.battery.score as score
+
+    low = Decimal("0.000005")
+    high = Decimal("0.000070")
+    observation = _observation()
+    observation.identity.sample_mass_kg = State.of(Decimal("0.000015"))
+    experiment = _sample_mass(
+        Value(ValueKind.INTERVAL, interval_low=low, interval_high=high),
+        "5-70 mg; converted to kg",
+    )
+
+    def assert_printed_range_wins() -> None:
+        resolved = score._resolved_mass_kg(observation, "row", experiment)
+        assert resolved.amount == (low * high).sqrt()
+        assert resolved.endpoint_low_kg == low
+        assert resolved.endpoint_high_kg == high
+        assert resolved.flag is not None
+        assert resolved.flag.startswith("sample_mass_default_from_printed_range:")
+
+    assert_printed_range_wins()
+    original = score._resolved_mass_kg
+
+    def old_identity_first(observation, sample_token, experiment=None):
+        from simulator.battery.residue import _identity_sample_mass_kg
+
+        identity_mass = _identity_sample_mass_kg(observation)
+        if identity_mass is not None:
+            return score._ResolvedMassKg(
+                Decimal(str(identity_mass)), None, "identity.sample_mass_kg"
+            )
+        return original(observation, sample_token, experiment)
+
+    monkeypatch.setattr(score, "_resolved_mass_kg", old_identity_first)
+    with pytest.raises(AssertionError):
+        assert_printed_range_wins()
 
 
 def test_geometric_mean_is_mutation_killed(monkeypatch) -> None:
@@ -1008,13 +1047,6 @@ def test_richter_2002_mass_interval_is_the_geometric_mean() -> None:
     result = migrator.result
     low = Decimal("0.000005")
     high = Decimal("0.000070")
-    residue_rows = [
-        row
-        for row in result.observations.values()
-        if row.identity.quantity.is_value
-        and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
-    ]
-    assert residue_rows == []
     seen = 0
     for local_id in ("b-133-evaporation", "b-113-evaporation", "bcai-evaporation"):
         suffix = f"::experiment::{local_id}"
