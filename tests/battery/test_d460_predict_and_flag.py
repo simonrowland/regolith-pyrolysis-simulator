@@ -254,6 +254,42 @@ def test_approximate_mass_points_stay_flagged_before_identity() -> None:
     )
 
 
+def test_approximate_sample_mass_rule_is_mutation_killed(monkeypatch) -> None:
+    import simulator.battery.score as score
+
+    approximate_mass = Value(
+        ValueKind.POINT,
+        point=Decimal("0.000015"),
+        approximate=True,
+    )
+    observation = _observation()
+    experiment = _sample_mass(approximate_mass, "method locator")
+
+    def assert_approximate_mass_is_flagged() -> None:
+        resolved = score._resolved_mass_kg(observation, "row", experiment)
+        assert resolved.amount == Decimal("0.000015")
+        assert resolved.flag is not None
+        assert resolved.flag.startswith(
+            "sample_mass_default_from_approximate_printed_point:"
+        )
+
+    assert_approximate_mass_is_flagged()
+    original = score._resolved_mass_kg
+
+    def old_treat_approximate_as_exact(observation, sample_token, experiment=None):
+        located = experiment.sample.mass_kg
+        return score._ResolvedMassKg(
+            located.state.value.point,
+            located.locator,
+            "experiment.sample.mass_kg",
+        )
+
+    monkeypatch.setattr(score, "_resolved_mass_kg", old_treat_approximate_as_exact)
+    with pytest.raises(AssertionError):
+        assert_approximate_mass_is_flagged()
+    monkeypatch.setattr(score, "_resolved_mass_kg", original)
+
+
 def test_printed_volume_derives_mass_from_the_sphere_density() -> None:
     from simulator.battery.residue import _HASHIMOTO_DENSITY_KG_M3
 
