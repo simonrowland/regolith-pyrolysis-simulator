@@ -1008,6 +1008,7 @@ def test_owner_pn2_anchor_reports_current_certification_state(
     # compare owner kg/h directly at rel 1e-8; it is not reconstructed from q.
     # Units are kg/h. Limit: green values above describe old source pins and
     # cannot substitute for the corrected owner receipt.
+    print("PROBE-JSON-BEGIN", __import__("json").dumps({"probe": "owner_sio", "SiO_flux_kg_hr": repr(owner["SiO_flux_kg_hr"])}), "PROBE-JSON-END", flush=True)
     assert OWNER_SIO_FLUX_KG_HR_REGEN is not None, "controller regen pending"
     assert owner["SiO_flux_kg_hr"] == pytest.approx(
         OWNER_SIO_FLUX_KG_HR_REGEN,
