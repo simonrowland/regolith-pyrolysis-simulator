@@ -1714,6 +1714,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # this value (d-401).
         self._evaluated_transport_pO2_bar: float | None = None
         self._evaluated_transport_pO2_recorded: bool = False
+        self._vapour_closure_transport_pO2_bar: float | None = None
+        self._vapour_closure_transport_pO2_recorded: bool = False
         self._last_evaporation_flux_diagnostic: Dict[str, Any] = {}
         self._last_partial_melt_offgassing_diagnostic: Dict[str, Any] = {}
         # b-149 silent-zero class: typed zero_because notes (diagnostic only).
@@ -18390,6 +18392,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # A path that snapshots without evaluating must not reuse it.
         self._evaluated_transport_pO2_bar = None
         self._evaluated_transport_pO2_recorded = False
+        self._vapour_closure_transport_pO2_bar = None
+        self._vapour_closure_transport_pO2_recorded = False
         self._last_extraction_completeness_diagnostic = {}
         self._last_target_inventory_diagnostic = {}
         self._last_overlap_evaporation_diagnostic = {}
