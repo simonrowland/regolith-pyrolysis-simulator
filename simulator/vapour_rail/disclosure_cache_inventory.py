@@ -1054,7 +1054,9 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:computing_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 7374,
+        "line": _source_assignment_line(
+            'simulator/evaporation.py', 'computing_cache'
+        ),
         "kind": 'store',
         "name": 'computing_cache',
         "carries_disclosure": False,

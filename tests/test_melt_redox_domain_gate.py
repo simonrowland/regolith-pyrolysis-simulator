@@ -9,6 +9,13 @@ from simulator.core import (
 def _redox_liquid_predicate(curve, *, fe_respeciation=True):
     simulator = SimpleNamespace(
         _resolved_melt_redox_gate_authority=lambda _authority: curve,
+        # The floor presumption is admissible only for a Kress91 silicate.
+        melt=SimpleNamespace(
+            composition_wt_pct=lambda: {
+                "SiO2": 50.0,
+                "Al2O3": 50.0,
+            }
+        ),
     )
     predicate = (
         PyrolysisSimulator._fe_redox_respeciation_has_liquid_authority

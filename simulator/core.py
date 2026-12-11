@@ -18570,6 +18570,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     for species, status in (
                         live_effective_flux.alpha_authority_status_by_species.items()
                     )
+                    if species in evap_flux.species_kg_hr
                 }
                 evap_flux.carrier_authority_by_species = copy.deepcopy(
                     live_effective_flux.carrier_authority_by_species
@@ -18652,14 +18653,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 or {}
             )
-            cut_alpha_authority = dict(
-                getattr(
-                    self,
-                    '_alpha_authority_status_by_species_cut',
-                    {},
-                )
-                or {}
-            )
             for species, status in (
                 evap_flux.alpha_authority_status_by_species.items()
             ):
@@ -18671,19 +18664,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     committed_rate = 0.0
                 if math.isfinite(committed_rate) and committed_rate > 0.0:
                     engaged_alpha_authority[species] = status
-                    cut_alpha_authority.pop(species, None)
-                else:
-                    engaged_alpha_authority.pop(species, None)
-                    cut_alpha_authority[species] = {
-                        'status': 'cut',
-                        'reason': 'zero_rate',
-                        'alpha_authority_status': status,
-                    }
             self._alpha_authority_status_by_species_engaged = dict(
                 sorted(engaged_alpha_authority.items())
-            )
-            self._alpha_authority_status_by_species_cut = dict(
-                sorted(cut_alpha_authority.items())
             )
         self._pending_knudsen_zero_overhead_flow_marker = None
 

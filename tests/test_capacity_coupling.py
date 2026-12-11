@@ -1431,11 +1431,74 @@ def test_batch_resolver_freezes_removed_carrier_snapshot_across_next_pass(
     assert pressures == {'SiO': prices['SiO']}
 
 
+def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
+    monkeypatch,
+):
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    equilibrium = copy.deepcopy(sim._get_equilibrium())
+    evaluated_pO2_bar = equilibrium.pO2_bar
+    sim._last_vapor_pressure_diagnostic.pop('pO2_bar', None)
+
+    # Two numerical-floor units make this a positive trace, not missing O2.
+    target_pO2_bar = sim._oxygen_numerical_floor_bar() * 2.0
+    target_o2_mol = sim._headspace_o2_mol_for_pO2_bar(target_pO2_bar)
+    sim.atom_ledger.load_external_mol(
+        'process.overhead_gas',
+        {OXYGEN_SPECIES: target_o2_mol},
+        source='R57 changed headspace after vapour evaluation',
+        material_origin='reagent',
+    )
+    sim._refresh_oxygen_reservoir_transport_pO2_for_vapor()
+    current_pO2_bar = sim._vapor_pressure_dispatch_pO2_bar()
+    assert current_pO2_bar != evaluated_pO2_bar
+
+    original_dispatch = sim._dispatch_vapor_pressure_kernel_at_current_state
+    fresh_results = []
+
+    def capture_dispatch(*args, **kwargs):
+        result = original_dispatch(*args, **kwargs)
+        fresh_results.append((dict(kwargs), result[0]))
+        return result
+
+    monkeypatch.setattr(
+        sim,
+        '_dispatch_vapor_pressure_kernel_at_current_state',
+        capture_dispatch,
+    )
+    sim._resolve_evaporation_batch_flux_state(
+        equilibrium,
+        temperature_K=equilibrium.temperature_C + 273.15,
+        overhead_partials_Pa=None,
+    )
+
+    assert fresh_results
+    fresh_price_maps = []
+    for fresh_kwargs, fresh_result in fresh_results:
+        if 'observation_pO2_bar' not in fresh_kwargs:
+            continue
+        fresh_diagnostic = fresh_result.diagnostic or {}
+        assert fresh_kwargs['observation_pO2_bar'] == pytest.approx(
+            current_pO2_bar
+        )
+        assert fresh_kwargs['observation_pO2_bar'] != evaluated_pO2_bar
+        assert fresh_diagnostic['pO2_bar'] == pytest.approx(
+            fresh_kwargs['observation_pO2_bar']
+        )
+        fresh_price_maps.append(fresh_diagnostic['vapor_pressures_Pa'])
+    assert fresh_price_maps
+    assert any(
+        snapshot.pressure_Pa == fresh_prices[species]
+        for species, snapshot in sim._last_vapour_carrier_snapshots.items()
+        for fresh_prices in fresh_price_maps
+        if species in fresh_prices and snapshot.pressure_Pa is not None
+    )
+
+
 def test_batch_resolver_revalidates_all_cap_zero_without_positive_peer(
     monkeypatch,
 ):
-    from simulator.evaporation import CONTROL_FLUX_PRESSURES_KEY
-
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
@@ -1519,23 +1582,6 @@ def test_batch_resolver_revalidates_all_cap_zero_without_positive_peer(
         '_record_langmuir_refusal_notices',
         lambda *_args, **_kwargs: {},
     )
-    controls_calls = []
-
-    def revalidate_zero(
-        _sim,
-        base_controls,
-        *,
-        flux_pressures,
-        **_kwargs,
-    ):
-        controls_calls.append(dict(flux_pressures or {}))
-        return {**dict(base_controls), CONTROL_FLUX_PRESSURES_KEY: {}}
-
-    monkeypatch.setattr(
-        EvaporationMixin,
-        '_evaporation_provider_controls_for_state',
-        revalidate_zero,
-    )
     monkeypatch.setattr(
         EvaporationMixin,
         '_vapour_batch_resolution_outcome',
@@ -1552,7 +1598,9 @@ def test_batch_resolver_revalidates_all_cap_zero_without_positive_peer(
         overhead_partials_Pa={'Fe': 100.0},
     )
 
-    assert controls_calls == [{}]
+    # An all-cap-zero batch still requests a fresh price for its stale proof.
+    # The provider's empty result then remains empty; the prior zero is not
+    # republished as though the new evaluation had confirmed it.
     assert pressures == {}
     assert fresh_required_at_dispatch == [True]
 

@@ -3814,7 +3814,10 @@ class EvaporationMixin:
         vapor_pressure_diagnostic = dict(
             getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
         )
-        initial_transport_pO2 = vapor_pressure_diagnostic.get('pO2_bar')
+        initial_transport_pO2 = pressure_vapour_evaluation_consumed(
+            vapor_pressure_diagnostic,
+            dispatch_pO2_bar=getattr(equilibrium, 'pO2_bar', None),
+        )
         self._last_vapour_batch_terminal_outcome = None
         self._last_vapour_batch_selector_overlay = None
         self._last_vapour_carrier_snapshots = {}
@@ -3910,27 +3913,6 @@ class EvaporationMixin:
                 and not math.isfinite(initial_transport_pO2)
             ):
                 initial_transport_pO2 = None
-        if initial_transport_pO2 is None:
-            # The initial batch uses the live transport operand at entry when
-            # its diagnostic omits or cannot provide a finite pO2. Preserve
-            # that operand with its prices; a later pass must compare against
-            # the live reading, not infer absence from a numerical floor.
-            transport_reader = getattr(
-                self, '_vapor_pressure_dispatch_pO2_bar', None
-            )
-            if callable(transport_reader):
-                live_transport_pO2 = transport_reader()
-                if not isinstance(live_transport_pO2, bool):
-                    try:
-                        live_transport_pO2 = float(live_transport_pO2)
-                    except (TypeError, ValueError, OverflowError):
-                        live_transport_pO2 = None
-                    if (
-                        live_transport_pO2 is not None
-                        and math.isfinite(live_transport_pO2)
-                    ):
-                        initial_transport_pO2 = live_transport_pO2
-
         effective_pressure_source = _pre_rg_effective_pressure_source(
             self.vapor_pressures,
             equilibrium,
@@ -4386,6 +4368,7 @@ class EvaporationMixin:
                 )
         closed_pressures: dict[str, float] = {}
         langmuir_surface = None
+        failed_root_diagnostic = None
         initial_closure_outcome = None
         max_closure_passes = max(1, len(requested_candidates) + 1)
 
@@ -4576,39 +4559,6 @@ class EvaporationMixin:
                 # these exact transport operands. Keep its whole per-carrier
                 # snapshot for the first closure instead of redispatching and
                 # pairing a new price with old channel membership.
-                provider_result = vapor_pressure_diagnostic
-                fresh_diagnostic = vapor_pressure_diagnostic
-                fresh_pressures = {
-                    species: snapshots[species].pressure_Pa
-                    for species in active_species
-                }
-                iteration_transport_pO2 = initial_transport_pO2_bar
-            elif (
-                _pass == 0
-                and not zero_trial_o2_observation
-                and not callable(dispatch_current)
-                and not callable(getattr(
-                    self, '_vapor_pressure_dispatch_pO2_bar', None
-                ))
-                and isinstance(initial_transport_pO2_bar, Real)
-                and not isinstance(initial_transport_pO2_bar, bool)
-                and math.isfinite(float(initial_transport_pO2_bar))
-                and all(
-                    isinstance(
-                        snapshots.get(species), _VapourCarrierSnapshot
-                    )
-                    and snapshots[species].pressure_Pa is not None
-                    and not snapshots[species].fresh_required
-                    and snapshots[species].transport_pO2_bar
-                    == initial_transport_pO2_bar
-                    for species in active_species
-                )
-            ):
-                # Namespace hosts without either a provider dispatcher or a
-                # live pO2 reader have no new provider evaluation to request.
-                # Preserve green's initial batch publication, with each
-                # carrier's recorded operands intact; the explicit partial
-                # vector remains the closure film, not a rewritten snapshot.
                 provider_result = vapor_pressure_diagnostic
                 fresh_diagnostic = vapor_pressure_diagnostic
                 fresh_pressures = {
@@ -5035,6 +4985,10 @@ class EvaporationMixin:
                 )
             }
             if closure_failures:
+                if failed_root_diagnostic is None:
+                    failed_root_diagnostic = langmuir_surface.as_diagnostic()
+                    failed_root_diagnostic['overhead_partials_Pa'] = dict(partials)
+                    failed_root_diagnostic['overhead_pressure_Pa'] = film_pressure
                 EvaporationMixin._classify_hour_vapour_availability(
                     self,
                     equilibrium,
@@ -5152,6 +5106,8 @@ class EvaporationMixin:
             diagnostic["overhead_partials_Pa"] = dict(partials)
             diagnostic["overhead_pressure_Pa"] = film_pressure
             self._last_langmuir_surface_oxygen = diagnostic
+        elif failed_root_diagnostic is not None:
+            self._last_langmuir_surface_oxygen = failed_root_diagnostic
         self._last_vapour_batch_selector_overlay = copy.deepcopy(
             selector_flux_overlay
         )
@@ -9529,9 +9485,10 @@ class EvaporationMixin:
         vapor_pressure_diagnostic = dict(
             getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
         )
-        transport_pO2_bar = vapor_pressure_diagnostic.get('pO2_bar')
-        if transport_pO2_bar is None:
-            transport_pO2_bar = getattr(equilibrium, 'pO2_bar', None)
+        transport_pO2_bar = pressure_vapour_evaluation_consumed(
+            vapor_pressure_diagnostic,
+            dispatch_pO2_bar=getattr(equilibrium, 'pO2_bar', None),
+        )
         source_reaction_fO2_bar = vapor_pressure_diagnostic.get(
             'source_reaction_fO2_bar'
         )
