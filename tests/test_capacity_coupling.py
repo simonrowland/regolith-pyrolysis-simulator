@@ -1368,6 +1368,7 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     # independently executable per-species pressure and flux equations above
     # still run first. Units are kg/hr. Limit: only the aggregate non-P pin is
     # gated on the controller-supplied constant.
+    print("PROBE-JSON-BEGIN", __import__("json").dumps({"probe": "capacity", "non_phosphorus_kg_hr": repr(pins["non_phosphorus_kg_hr"])}), "PROBE-JSON-END", flush=True)
     assert CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN is not None, (
         "controller regen pending"
     )
@@ -1872,6 +1873,7 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
         species for species, row in parent_group.items()
         if row["parent_oxide"] == "Al2O3"
     )
+    print("PROBE-JSON-BEGIN", __import__("json").dumps({"probe": "al2o_group", "group_species": parent_depletion.get("group_species"), "pd": {k: repr(v) for k, v in parent_depletion.items()}}, default=repr), "PROBE-JSON-END", flush=True)
     assert parent_depletion["group_species"] == group_members
     assert "Al2O" in group_members
     raw_al2o = float(parent_depletion["raw_rate_kg_hr"])
