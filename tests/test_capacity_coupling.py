@@ -1695,18 +1695,31 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
     )
 
     def close_surface(_sim, publication, **_kwargs):
+        if publication_case == 'mixed-cap-zero-proof':
+            assert 'SiO' in publication
+        refused_species = (
+            {'SiO': 'retain Fe proof and close Na'}
+            if publication_case == 'mixed-cap-zero-proof'
+            and 'SiO' in publication
+            else {}
+        )
+        pressures = {
+            species: pressure
+            for species, pressure in publication.items()
+            if not (
+                publication_case == 'mixed-cap-zero-proof'
+                and species == 'SiO'
+            )
+        }
+        if refused_species:
+            assert 'SiO' not in pressures
         return LangmuirSurfaceOxygen(
-            pressures_Pa=dict(publication),
+            pressures_Pa=pressures,
             applied=False,
             surface_pO2_bar=None,
             relative_residual=None,
             warning=None,
-            refused_species=(
-                {'SiO': 'retain Fe proof and close Na'}
-                if publication_case == 'mixed-cap-zero-proof'
-                and 'SiO' in publication
-                else {}
-            ),
+            refused_species=refused_species,
             persisted_pO2_bar_by_species={},
             refusal_codes_by_species={},
         )
@@ -1862,8 +1875,11 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         )
         assert sim._evaluated_transport_pO2_recorded is True
         assert sim._evaluated_transport_pO2_bar is None
+        # A missing map is refusal evidence, not an explicit proven zero.
         assert any(
-            note['zero_because'] == 'kernel_ok_empty'
+            note['zero_because'] == 'refused_upstream'
+            and note['doctrine_category'] == 1
+            and note['field'] == 'vapor_pressures_Pa'
             for note in sim._silent_zero_notes
         )
         assert closure_diagnostic['pO2_bar'] == pytest.approx(0.025)

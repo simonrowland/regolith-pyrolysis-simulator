@@ -1408,6 +1408,44 @@ def _record_kernel_ok_empty(
     )
 
 
+def _record_kernel_pressure_map_missing(
+    host: Any,
+    diagnostic: dict[str, Any],
+    *,
+    site: str,
+) -> None:
+    from simulator.silent_zero import (
+        CATEGORY_REFUSE,
+        ZeroBecause,
+        merge_notes_into_mapping,
+        note_dict,
+        record_on_host,
+    )
+
+    # KERNEL_OK_EMPTY is a proven zero only for an explicit empty map. A
+    # missing map is missing provider evidence and remains a typed refusal.
+    detail = (
+        f"kernel_status={diagnostic.get('status', 'unknown')} omitted "
+        'vapor_pressures_Pa; no pressure was evaluated'
+    )
+    note = note_dict(
+        ZeroBecause.REFUSED_UPSTREAM,
+        site=site,
+        field='vapor_pressures_Pa',
+        detail=detail,
+        doctrine_category=CATEGORY_REFUSE,
+    )
+    merge_notes_into_mapping(diagnostic, [note])
+    record_on_host(
+        host,
+        ZeroBecause.REFUSED_UPSTREAM,
+        site=site,
+        field='vapor_pressures_Pa',
+        detail=detail,
+        doctrine_category=CATEGORY_REFUSE,
+    )
+
+
 def _publish_vapor_pressure_kernel_result(
     host: Any,
     result: Any,
@@ -12819,7 +12857,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
         kernel_warnings = getattr(kernel_result, 'warnings', ()) or ()
 
-        decision = usable_vapour_response(kernel_result)
+        request_catalog = getattr(self, 'vapour_rail_catalog', None)
+        request_builder = getattr(request_catalog, 'build_request', None)
+        ledger_reader = getattr(
+            getattr(self, 'atom_ledger', None), 'mol_by_account', None
+        )
+        expected_species = ()
+        if callable(request_builder) and callable(ledger_reader):
+            expected_species = request_builder(ledger_reader())
+        decision = usable_vapour_response(
+            kernel_result,
+            expected_species=expected_species,
+        )
         diagnostic = dict(decision.diagnostic)
         diagnostic.update(regime_diagnostic)
         if not isinstance(decision, _VapourResponseOutcome):
@@ -12838,9 +12887,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
             return
 
-        if decision.reason == 'kernel_ok_empty':
-            _record_kernel_ok_empty(
-                self, diagnostic, site='core.kernel_ok_empty'
+        if decision.reason == 'missing_pressure_map':
+            _record_kernel_pressure_map_missing(
+                self, diagnostic, site='core.kernel_pressure_map_missing'
             )
             # A missing map is not an evaluated zero and cannot replace the
             # previous equilibrium map or consume the dispatch operand.

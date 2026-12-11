@@ -2392,7 +2392,7 @@ class _UsableVapourResponse:
 def usable_vapour_response(
     response: Any,
     *,
-    expected_species: Iterable[str] | None = None,
+    expected_species: Iterable[str],
 ) -> _UsableVapourResponse | _VapourResponseOutcome:
     """Accept only a complete, finite pressure map with an authorized status."""
     raw_diagnostic = getattr(response, 'diagnostic', None)
@@ -2430,9 +2430,7 @@ def usable_vapour_response(
     if status == 'out_of_domain':
         diagnostic['flags'] = flags
     if raw_pressures is None:
-        return outcome(
-            'kernel_ok_empty' if status == 'ok' else 'missing_pressure_map'
-        )
+        return outcome('missing_pressure_map')
     if not isinstance(raw_pressures, Mapping):
         return outcome('invalid_pressure_map')
 
@@ -2448,7 +2446,7 @@ def usable_vapour_response(
         pressures[str(species)] = float(raw_pressure)
     if not pressures and status != 'ok':
         return outcome('invalid_pressure_map')
-    if not {str(s) for s in (expected_species or ())}.issubset(pressures):
+    if not {str(s) for s in expected_species}.issubset(pressures):
         return outcome('incomplete_pressure_map')
     diagnostic.update(status=status, vapor_pressures_Pa=pressures)
     return _UsableVapourResponse(status, pressures, diagnostic)
@@ -4233,7 +4231,7 @@ class EvaporationMixin:
             vapor_pressure_diagnostic['status'] = initial_provider_status
         initial_response = usable_vapour_response(
             vapor_pressure_diagnostic,
-            expected_species=vapor_pressures,
+            expected_species=requested_species_ids or (),
         )
         if isinstance(initial_response, _UsableVapourResponse):
             initial_provenance = initial_response.diagnostic.get(
@@ -4598,8 +4596,67 @@ class EvaporationMixin:
         closure_diagnostic: dict[str, Any] | None = None
         closure_transport_pO2_bar = None
         closure_succeeded = False
+
+        def record_closure_evidence(
+            species: str,
+            *,
+            refusal_reason: str | None = None,
+        ) -> None:
+            snapshot = snapshots.get(species)
+            if not isinstance(snapshot, _VapourCarrierSnapshot):
+                return
+            is_zero = snapshot.channel_state == 'zero_by_physics'
+            pressure = (
+                0.0
+                if is_zero
+                else snapshot.closed_pressure_Pa
+            )
+            state = snapshot.channel_state
+            if (
+                refusal_reason is not None or state == 'refusal'
+            ) and not is_zero:
+                state = 'refusal'
+                pressure = None
+            evidence = {
+                'pressure_Pa': pressure,
+                'provider_pressure_Pa': snapshot.pressure_Pa,
+                'consumed_transport_pO2_bar': snapshot.transport_pO2_bar,
+                'source_reaction_fO2_bar': snapshot.source_reaction_fO2_bar,
+                'provider_status': snapshot.provider_status,
+                'pressure_source': snapshot.pressure_source,
+                'provenance': (
+                    dict(snapshot.provenance)
+                    if isinstance(snapshot.provenance, Mapping)
+                    else None
+                ),
+                'provider_outcome': (
+                    dict(snapshot.provider_outcome)
+                    if isinstance(snapshot.provider_outcome, Mapping)
+                    else None
+                ),
+                'provider_flags': copy.deepcopy(snapshot.provider_flags),
+                'activity_coefficient': snapshot.activity_coefficient,
+                'channel_state': state,
+                'cap_proof': (
+                    dict(snapshot.cap_proof)
+                    if isinstance(snapshot.cap_proof, Mapping)
+                    else None
+                ),
+                'evaluation_id': snapshot.evaluation_id,
+            }
+            if refusal_reason is not None:
+                evidence['closure_refusal_reason'] = refusal_reason
+            closure_record_by_species[species] = evidence
+
         for _pass in range(max_closure_passes):
             if not active_species:
+                for species in snapshots:
+                    record_closure_evidence(
+                        species,
+                        refusal_reason=unavailable.get(species),
+                    )
+                closure_transport_pO2_bar = None
+                closure_succeeded = True
                 converged = True
                 break
 
@@ -4777,6 +4834,14 @@ class EvaporationMixin:
                 and not zero_trial_o2_observation
                 and not initial_transport_pO2_recorded
                 and not explicit_positive_trial
+                and all(
+                    isinstance(
+                        snapshots.get(species), _VapourCarrierSnapshot
+                    )
+                    and snapshots[species].pressure_Pa is not None
+                    and not snapshots[species].fresh_required
+                    for species in active_species
+                )
                 and not any(
                     isinstance(
                         snapshots.get(species), _VapourCarrierSnapshot
@@ -4829,7 +4894,10 @@ class EvaporationMixin:
                 # reopened carrier still requires the provider to run again.
                 provider_result = vapor_pressure_diagnostic
                 fresh_diagnostic = initial_response.diagnostic
-                fresh_pressures = initial_response.pressures
+                fresh_pressures = {
+                    species: snapshots[species].pressure_Pa
+                    for species in active_species
+                }
                 iteration_transport_pO2 = initial_transport_pO2_bar
             elif initial_snapshot_pass:
                 # The batch publication is already a provider evaluation at
@@ -4838,7 +4906,10 @@ class EvaporationMixin:
                 # pairing a new price with old channel membership.
                 provider_result = vapor_pressure_diagnostic
                 fresh_diagnostic = initial_response.diagnostic
-                fresh_pressures = initial_response.pressures
+                fresh_pressures = {
+                    species: snapshots[species].pressure_Pa
+                    for species in active_species
+                }
                 iteration_transport_pO2 = initial_transport_pO2_bar
             elif (
                 _pass == 0
@@ -4868,7 +4939,10 @@ class EvaporationMixin:
                 # operand. A caller-supplied vector still supplies the film.
                 provider_result = vapor_pressure_diagnostic
                 fresh_diagnostic = initial_response.diagnostic
-                fresh_pressures = initial_response.pressures
+                fresh_pressures = {
+                    species: snapshots[species].pressure_Pa
+                    for species in active_species
+                }
                 iteration_transport_pO2 = initial_transport_pO2_bar
             elif callable(dispatch_current) and (
                 not zero_trial_o2_observation
@@ -4886,9 +4960,18 @@ class EvaporationMixin:
                 else:
                     decision = usable_vapour_response(
                         provider_result,
+                        expected_species=requested_species_ids or (),
                     )
                     fresh_diagnostic = decision.diagnostic
                     if isinstance(decision, _UsableVapourResponse):
+                        from simulator.core import _record_kernel_ok_empty
+
+                        if not decision.pressures and decision.status == 'ok':
+                            _record_kernel_ok_empty(
+                                self,
+                                fresh_diagnostic,
+                                site='evaporation.batch_resolver.kernel_ok_empty',
+                            )
                         fresh_diagnostic['vapor_pressures_source'] = _vapor_sources(
                             fresh_diagnostic, provider_result
                         )
@@ -4915,13 +4998,18 @@ class EvaporationMixin:
                     else:
                         fresh_pressures = None
                         iteration_transport_pO2 = trial_consumed_transport_pO2
-                        if decision.reason == 'kernel_ok_empty':
-                            from simulator.core import _record_kernel_ok_empty
+                        if decision.reason == 'missing_pressure_map':
+                            from simulator.core import (
+                                _record_kernel_pressure_map_missing,
+                            )
 
-                            _record_kernel_ok_empty(
+                            _record_kernel_pressure_map_missing(
                                 self,
                                 fresh_diagnostic,
-                                site='evaporation.batch_resolver.kernel_ok_empty',
+                                site=(
+                                    'evaporation.batch_resolver.'
+                                    'kernel_pressure_map_missing'
+                                ),
                             )
             if zero_trial_o2_observation:
                 # A zero observation is not sent to the provider. Re-evaluate
@@ -5177,9 +5265,13 @@ class EvaporationMixin:
                     )
                 for species, snapshot in iteration_snapshots.items():
                     snapshots[species] = snapshot
+                    record_closure_evidence(
+                        species,
+                        refusal_reason=missing_provider_species.get(species),
+                    )
                 active_species.difference_update(missing_provider_species)
-                if not active_species and closure_record_by_species:
-                    # Earlier evidence closes; rejection adds neither price nor operand.
+                if not active_species:
+                    # Earlier proofs and this pass's typed refusals complete A.
                     closure_succeeded = True
                     converged = True
                     break
@@ -5369,7 +5461,9 @@ class EvaporationMixin:
                     ),
                     fresh_required=False,
                 )
-            pass_record_species = set(current_publication)
+            pass_record_species = (
+                set(current_publication) | set(active_species) | set(snapshots)
+            )
             for species, snapshot in snapshots.items():
                 if (
                     snapshot.channel_state == 'zero_by_physics'
@@ -5379,43 +5473,19 @@ class EvaporationMixin:
                     if snapshot.evaluation_id is not None:
                         closure_evaluation_ids.add(snapshot.evaluation_id)
             for species in pass_record_species:
-                snapshot = snapshots.get(species)
-                if not isinstance(snapshot, _VapourCarrierSnapshot):
-                    continue
-                evidence = {
-                    'pressure_Pa': (
-                        snapshot.closed_pressure_Pa
-                        if snapshot.closed_pressure_Pa is not None
-                        else snapshot.pressure_Pa
+                refusal_reason = closure_failures.get(species)
+                if refusal_reason is None:
+                    refusal_reason = unavailable_after_proof.get(species)
+                if refusal_reason is None:
+                    refusal_reason = unavailable.get(species)
+                record_closure_evidence(
+                    species,
+                    refusal_reason=(
+                        None
+                        if refusal_reason is None
+                        else str(refusal_reason)
                     ),
-                    'provider_pressure_Pa': snapshot.pressure_Pa,
-                    'consumed_transport_pO2_bar': snapshot.transport_pO2_bar,
-                    'source_reaction_fO2_bar': (
-                        snapshot.source_reaction_fO2_bar
-                    ),
-                    'provider_status': snapshot.provider_status,
-                    'pressure_source': snapshot.pressure_source,
-                    'provenance': (
-                        dict(snapshot.provenance)
-                        if isinstance(snapshot.provenance, Mapping)
-                        else None
-                    ),
-                    'provider_outcome': (
-                        dict(snapshot.provider_outcome)
-                        if isinstance(snapshot.provider_outcome, Mapping)
-                        else None
-                    ),
-                    'provider_flags': copy.deepcopy(snapshot.provider_flags),
-                    'activity_coefficient': snapshot.activity_coefficient,
-                    'channel_state': snapshot.channel_state,
-                    'cap_proof': (
-                        dict(snapshot.cap_proof)
-                        if isinstance(snapshot.cap_proof, Mapping)
-                        else None
-                    ),
-                    'evaluation_id': snapshot.evaluation_id,
-                }
-                closure_record_by_species[species] = evidence
+                )
             channel_states = flux_overlay_report.get(
                 'batch_channel_states', {}
             )
@@ -5492,20 +5562,11 @@ class EvaporationMixin:
                 )
                 converged = True
                 break
-            if (
-                not active_after_proof
-                and active_species
-                and all(
-                    isinstance(channel_states, Mapping)
-                    and channel_states.get(species) == 'zero_by_physics'
-                    for species in active_species
-                )
-            ):
-                # An empty active set reached by cap-zero proofs is a closed
-                # result, just like an unchanged active set.
+            if not active_after_proof:
+                # Empty after cap-zero proof, refusal, or both is closure.
                 closure_transport_pO2_bar = iteration_transport_pO2
                 closure_succeeded = True
-                active_species = active_after_proof
+                active_species = set()
                 converged = True
                 break
             active_species = active_after_proof
@@ -5524,6 +5585,10 @@ class EvaporationMixin:
                 record
                 for record in closure_record_by_species.values()
                 if record.get('evaluation_id') is not None
+                and (
+                    record.get('pressure_Pa') is not None
+                    or isinstance(record.get('cap_proof'), Mapping)
+                )
             ]
             if latest_evaluated_records:
                 latest_evaluation_id = max(
@@ -5535,14 +5600,18 @@ class EvaporationMixin:
                     for record in latest_evaluated_records
                     if record['evaluation_id'] == latest_evaluation_id
                 )
+            else:
+                closure_transport_pO2_bar = None
             closure_provenance = {
                 species: record['provenance']
                 for species, record in closure_record_by_species.items()
+                if record.get('pressure_Pa') is not None
                 if isinstance(record.get('provenance'), Mapping)
             }
             closure_sources = {
                 species: record['pressure_source']
                 for species, record in closure_record_by_species.items()
+                if record.get('pressure_Pa') is not None
                 if record.get('pressure_source') is not None
             }
             closure_source_fO2_by_species = {
@@ -5556,6 +5625,7 @@ class EvaporationMixin:
             closure_activities = {
                 species: record['activity_coefficient']
                 for species, record in closure_record_by_species.items()
+                if record.get('pressure_Pa') is not None
                 if record.get('activity_coefficient') is not None
             }
             closure_outcomes_by_species = {
@@ -5600,6 +5670,7 @@ class EvaporationMixin:
             from simulator.core import (
                 _publish_vapor_pressure_kernel_result,
                 _record_kernel_ok_empty,
+                _record_kernel_pressure_map_missing,
             )
 
             if len(closure_evaluation_ids) == 1:
@@ -5612,9 +5683,15 @@ class EvaporationMixin:
                     ) = provider_evaluations[evaluation_id]
                     decision = usable_vapour_response(
                         evaluation_diagnostic,
-                        expected_species=requested_candidates,
+                        expected_species=requested_species_ids or (),
                     )
                     if isinstance(decision, _UsableVapourResponse):
+                        if not decision.pressures and decision.status == 'ok':
+                            _record_kernel_ok_empty(
+                                self,
+                                decision.diagnostic,
+                                site='evaporation.batch_resolver.kernel_ok_empty',
+                            )
                         evaluation_diagnostic = decision.diagnostic
                         evaluation_diagnostic['vapor_pressures_source'] = (
                             _vapor_sources(evaluation_diagnostic)
@@ -5631,11 +5708,14 @@ class EvaporationMixin:
                             backend_sources=initial_backend_sources,
                         )
                     else:
-                        if decision.reason == 'kernel_ok_empty':
-                            _record_kernel_ok_empty(
+                        if decision.reason == 'missing_pressure_map':
+                            _record_kernel_pressure_map_missing(
                                 self,
                                 decision.diagnostic,
-                                site='evaporation.batch_resolver.kernel_ok_empty',
+                                site=(
+                                    'evaporation.batch_resolver.'
+                                    'kernel_pressure_map_missing'
+                                ),
                             )
                         remember_evaluated_transport_pO2(self, None)
             elif len(closure_evaluation_ids) > 1:
@@ -5658,11 +5738,17 @@ class EvaporationMixin:
                 if final_result is not None:
                     decision = usable_vapour_response(
                         final_result,
-                        expected_species=requested_candidates,
+                        expected_species=requested_species_ids or (),
                     )
                     final_diagnostic = decision.diagnostic
                     final_status = decision.status
                     if isinstance(decision, _UsableVapourResponse):
+                        if not decision.pressures and decision.status == 'ok':
+                            _record_kernel_ok_empty(
+                                self,
+                                final_diagnostic,
+                                site='evaporation.batch_resolver.kernel_ok_empty',
+                            )
                         final_diagnostic['vapor_pressures_source'] = _vapor_sources(
                             final_diagnostic, final_result
                         )
@@ -5686,11 +5772,14 @@ class EvaporationMixin:
                             backend_sources=initial_backend_sources,
                         )
                         final_published = True
-                    elif decision.reason == 'kernel_ok_empty':
-                        _record_kernel_ok_empty(
+                    elif decision.reason == 'missing_pressure_map':
+                        _record_kernel_pressure_map_missing(
                             self,
                             final_diagnostic,
-                            site='evaporation.batch_resolver.kernel_ok_empty',
+                            site=(
+                                'evaporation.batch_resolver.'
+                                'kernel_pressure_map_missing'
+                            ),
                         )
                     closure_diagnostic['publication_attempt'] = {
                         'status': final_status,
@@ -10409,16 +10498,42 @@ class EvaporationMixin:
         closure_records = vapor_pressure_diagnostic.get(
             'closure_record_by_species'
         )
-        # Reporting projection of the post-decision flux map (not a flux input).
         if isinstance(closure_records, Mapping):
-            live_reporting = dict(
-                vapor_pressure_diagnostic.get('vapor_pressures_Pa', {}) or {}
-            )
+            record_a = {
+                str(species): record
+                for species, record in closure_records.items()
+                if isinstance(record, Mapping)
+            }
+            live_reporting = {
+                species: record['pressure_Pa']
+                for species, record in record_a.items()
+                if record.get('pressure_Pa') is not None
+            }
+            record_a_sources = {
+                species: record['pressure_source']
+                for species, record in record_a.items()
+                if record.get('pressure_Pa') is not None
+                and record.get('pressure_source') is not None
+            }
+            record_a_provenance = {
+                species: record['provenance']
+                for species, record in record_a.items()
+                if record.get('pressure_Pa') is not None
+                and isinstance(record.get('provenance'), Mapping)
+            }
+            record_a_activities = {
+                species: record['activity_coefficient']
+                for species, record in record_a.items()
+                if record.get('pressure_Pa') is not None
+                and record.get('activity_coefficient') is not None
+            }
+            record_a_pO2_bar = vapor_pressure_diagnostic.get('pO2_bar')
         else:
-            with compatibility_pressure_read_context('reporting_projection'):
-                live_reporting = dict(
-                    getattr(equilibrium, 'vapor_pressures_Pa', {}) or {}
-                )
+            live_reporting = {}
+            record_a_sources = {}
+            record_a_provenance = {}
+            record_a_activities = {}
+            record_a_pO2_bar = None
         auxiliary_species_pressures = dict(vapor_pressures)
         overlay_states = (
             vapour_batch_flux_overlay.get('batch_channel_states', {})
@@ -10450,15 +10565,6 @@ class EvaporationMixin:
             getattr(self, 'setpoints', {}).get('chemistry_kernel', {}) or {}
         )
         carrier_gas = EvaporationMixin._evaporation_carrier_gas(self)
-        pressure_sources = vapor_pressure_diagnostic.get(
-            'vapor_pressures_source'
-        )
-        if not isinstance(pressure_sources, Mapping):
-            pressure_sources = (
-                {}
-                if isinstance(closure_records, Mapping)
-                else getattr(equilibrium, 'vapor_pressures_source', {})
-            )
         # d-376 amendment 1 O2 lower bound. The publisher subtracts
         # overhead O2 on a disabled film or an HKL upper bound only
         # when this step closed a surface root. ``root_closed`` is that
@@ -10478,16 +10584,10 @@ class EvaporationMixin:
             # for flux (source guard). Distinct from the batch flux map so a
             # missing batch key cannot silently fall through to live values.
             'vapor_pressures_Pa': live_reporting,
-            'vapor_pressures_source': dict(pressure_sources or {}),
-            'vapor_pressure_numerator_provenance': dict(
-                vapor_pressure_diagnostic.get(
-                    'vapor_pressure_numerator_provenance'
-                ) or {}
-            ),
-            'vapor_pressure_activities': EvaporationMixin._vapor_pressure_activity_operands(
-                equilibrium, vapor_pressure_diagnostic,
-            ),
-            'pO2_bar': vapor_pressure_diagnostic.get('pO2_bar'),
+            'vapor_pressures_source': record_a_sources,
+            'vapor_pressure_numerator_provenance': record_a_provenance,
+            'vapor_pressure_activities': record_a_activities,
+            'pO2_bar': record_a_pO2_bar,
             'molar_mass_kg_mol': molar_masses_kg_mol,
             'stoich_by_species': stoich_by_species,
             'available_oxide_kg': available_oxide_kg,
