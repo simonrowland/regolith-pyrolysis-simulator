@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import atexit
+import functools
 import json
 import math
 import multiprocessing
@@ -64,6 +65,7 @@ def _stamp_law_disclosure_metadata(metadata: dict[str, str]) -> None:
 def _isolated_law_disclosure(fn):
     """One registry per battery row, not the caller's run."""
 
+    @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         from simulator.vapour_rail.run_disclosure import disclosure_scope
 
@@ -4101,7 +4103,13 @@ def _predict_ozawa_forsterite(
         "alpha_by_channel": json.dumps({channel.species: channel.alpha for channel in channels}),
         "trajectory": json.dumps(trajectory),
     }
-    _stamp_law_disclosure_metadata(metadata)
+    from simulator.vapour_rail.run_disclosure import active_registry, active_snapshot
+
+    if active_registry() is not None:
+        metadata["law_disclosures"] = json.dumps(
+            [dict(item) for item in active_snapshot()],
+            sort_keys=True,
+        )
     return ResidueMassLossPrediction(loss, tuple(sorted(flags)), metadata)
 
 

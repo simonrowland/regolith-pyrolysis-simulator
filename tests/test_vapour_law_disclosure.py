@@ -2850,7 +2850,7 @@ def test_disclosure_survives_every_publication_point(
     monkeypatch.setattr(
         residue,
         "_mass_loss_area_inputs",
-        lambda *_a, **_k: (1.0e-4, 1.0e-4, 0.0),
+        lambda *_a, **_k: (1.0e-4, 1.0e-4, 0.0, None),
     )
     monkeypatch.setattr(
         residue,
@@ -5351,7 +5351,7 @@ def _one_internal_analytical_sossi_row(monkeypatch):
         element: source["species"][element]["observations"][0]["values"][
             "starting_measured_ppm"
         ]
-        for element in ("Mn", "Ti")
+        for element in residue._SOSSI_TRACE_PARENTS
     }
     catalog = yaml.safe_load(
         (_ROOT / "data/vapor_pressures.yaml").read_text(encoding="utf-8")

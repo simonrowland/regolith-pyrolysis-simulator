@@ -509,7 +509,7 @@ ENGINE_CHEMISTRY_VERSION = {
 # alphamelts v6: 2026-12-08 alphaMELTS binary pin unchanged, ehkrs2 K2O-SiO2 prelaunch refusal (0e70304cb7, 12ebdddb49, bebbba2f60) - an imposed-fO2 two-component K2O-SiO2 melt now returns the cacheable refusal alphamelts_aborts_k2o_sio2_melt instead of the v5 not_converged/subprocess_fe_free_absolute_fo2_crash row or, for near-binary K2O-SiO2 melts that missed that guard, the v5 subprocess_died/out_of_domain SIGABRT row
 # internal-analytical v5: 2026-12-09 restack combines the separate v4 oxide-admission and t-539 Mg-seam changes; each branch used v4 for different output chemistry
 # magemin v6: 2026-12-11 merges green 84175812d3 first-launch startup billing with the car's v5 gate and typed-refusal behavior, changing which cold first calls return a prediction
-# internal-analytical v7: 2026-12-11 combines green t-539 Mg-seam chemistry with the car's v6 oxide-admission and gate behavior; both parents used v6 for different chemistry
+# internal-analytical v7: 2026-12-11 combines green's v5 t-539 Mg-seam chemistry with the car's v6 oxide-admission and gate behavior; parents used v5 and v6 for different chemistry
 # alphamelts v7: 2026-12-11 combines the car's t-539 Mg fallback with green ehkrs2 K2O-SiO2 prelaunch refusal; both parents used v6 for different behavior
 # thermoengine v7: 2026-12-11 combines green t-539 Mg fallback with the car's additional v6 engine behavior; parent versions differ
 

@@ -19890,8 +19890,11 @@ def _cached_hashimoto_cohort(
         accept_stored_memo,
         stored_disclosures_known,
     )
+    from simulator.battery.residue import _HashimotoResiduePrediction
 
     for row in cohort.values():
+        if not isinstance(row, _HashimotoResiduePrediction):
+            continue
         provenance = getattr(row, "provenance", None)
         if not isinstance(provenance, Mapping) or "law_disclosures" not in provenance:
             cache.pop(cache_key, None)
@@ -19902,6 +19905,8 @@ def _cached_hashimoto_cohort(
     selected_provenances: list[Mapping[str, object]] = []
     for key in selected_keys:
         row = cohort.get(key)
+        if not isinstance(row, _HashimotoResiduePrediction):
+            continue
         provenance = getattr(row, "provenance", None)
         if not stored_disclosures_known(
             provenance if isinstance(provenance, Mapping) else None
@@ -20384,20 +20389,25 @@ def _knudsen_residue_prediction(
                 engine.value, reference, experiment, context.observations.values(),
                 _bench_for_score(experiment, context.benches) if experiment is not None else None,
             )
+            engine_prediction = (
+                isinstance(result, Mapping) and "engine_metadata" in result
+            )
             if cache is not None:
                 _residue_prediction_cache_entry(
                     cache, cache_source_id, engine, value=result
                 )
-                result = _cached_knudsen_result(cache, cache_key)
-                if result is None:
+                cached_result = _cached_knudsen_result(cache, cache_key)
+                if cached_result is None and engine_prediction:
                     raise ResidueInventoryRefusal(
                         "knudsen_disclosure_unmeasured",
                         "cached Knudsen result has no measured law disclosure",
                     )
+                if cached_result is not None:
+                    result = cached_result
             else:
                 from simulator.vapour_rail.run_disclosure import accept_stored_memo
 
-                if accept_stored_memo(result) is None:
+                if engine_prediction and accept_stored_memo(result) is None:
                     raise ResidueInventoryRefusal(
                         "knudsen_disclosure_unmeasured",
                         "Knudsen result has no measured law disclosure",
@@ -22260,10 +22270,31 @@ def _langmuir_residue_prediction(
                     "detail": str(exc.detail or ""),
                 }
             else:
-                law_disclosures = parse_stored_disclosure_field(
-                    result.engine_metadata.get("law_disclosures"),
-                    present="law_disclosures" in result.engine_metadata,
+                has_engine_metadata = hasattr(result, "engine_metadata")
+                engine_metadata = getattr(result, "engine_metadata", None)
+                not_modelled_oxides = _langmuir_not_modelled_oxides(
+                    engine_metadata
                 )
+                initial_inventory_mol = _mass_loss_initial_inventory_mol(
+                    {str(name): float(amount) for name, amount in weights.items()},
+                    float(mass_kg),
+                )
+                target_has_no_channel = (
+                    formula in not_modelled_oxides
+                    if subtype == "oxide_wt_percent"
+                    else _element_oxides_lack_evaporation_channel(
+                        formula, initial_inventory_mol, not_modelled_oxides
+                    )
+                )
+                if not has_engine_metadata or target_has_no_channel:
+                    law_disclosures = ()
+                elif isinstance(engine_metadata, Mapping):
+                    law_disclosures = parse_stored_disclosure_field(
+                        engine_metadata.get("law_disclosures"),
+                        present="law_disclosures" in engine_metadata,
+                    )
+                else:
+                    law_disclosures = None
                 if law_disclosures is None:
                     cached = {"error": "law_disclosures_unknown", "detail": "incomplete"}
                 else:
@@ -22329,10 +22360,7 @@ def _langmuir_residue_prediction(
                     cached = {
                         "composition_wt_pct": dict(result.composition_wt_pct or {}),
                         "final_inventory_mol": dict(result.final_inventory_mol or {}),
-                        "initial_inventory_mol": _mass_loss_initial_inventory_mol(
-                            {str(name): float(amount) for name, amount in weights.items()},
-                            float(mass_kg),
-                        ),
+                        "initial_inventory_mol": initial_inventory_mol,
                         "flags": tuple(flag_list),
                         "law_disclosures": [dict(item) for item in law_disclosures],
                         "printed_method": printed_method,
@@ -22360,13 +22388,7 @@ def _langmuir_residue_prediction(
                             or isinstance(backpressure, bool)
                             else float(backpressure)
                         ),
-                        "not_modelled_oxides": tuple(
-                            sorted(
-                                _langmuir_not_modelled_oxides(
-                                    getattr(result, "engine_metadata", None)
-                                )
-                            )
-                        ),
+                        "not_modelled_oxides": tuple(sorted(not_modelled_oxides)),
                         "error": None,
                     }
             _residue_prediction_cache_entry(
