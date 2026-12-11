@@ -21902,6 +21902,46 @@ def _endpoint_pair(
     return low, high
 
 
+# Joint corners when one row prints both a mass range and a pressure range.
+# Order is (mass, pressure): low/low, low/high, high/low, high/high.
+# The band is this corner set, not the union of the two endpoint slices.
+# A slice sits at the geometric mean of the other axis, and that mean is
+# not a corner of the printed rectangle.
+_PRINTED_RANGE_CORNER_LABELS = (
+    "low_low",
+    "low_high",
+    "high_low",
+    "high_high",
+)
+
+
+def _joint_corner_span(
+    cached: Mapping[str, object],
+    *,
+    formula: str,
+    kind: str,
+) -> tuple[float, float] | None:
+    """Min and max of the four (mass, pressure) corner predictions."""
+
+    numbers: list[float] = []
+    for label in _PRINTED_RANGE_CORNER_LABELS:
+        if kind == "oxide_wt_percent":
+            raw_map = cached.get(f"composition_wt_pct_corner_{label}")
+            if not isinstance(raw_map, Mapping):
+                return None
+            number = _finite_mapping_number(raw_map.get(formula))
+        elif kind == "element_ppm":
+            number = _inventory_element_ppm(
+                cached.get(f"final_inventory_mol_corner_{label}"), formula
+            )
+        else:
+            return None
+        if number is None:
+            return None
+        numbers.append(number)
+    return min(numbers), max(numbers)
+
+
 def _langmuir_mass_range_band(
     cached: Mapping[str, object],
     *,
@@ -21912,45 +21952,51 @@ def _langmuir_mass_range_band(
     """Endpoint spread for one residue cell. Empty when this row has no range.
 
     A printed mass range and a printed pressure range are each a pair of
-    integrator runs. When both are present the band is their union, not a
-    rectangle of the four corners.
+    integrator runs. When both are on one row the band is the hull of the
+    four joint corners, not the union of the two one-dimensional slices.
     """
 
-    mass_pair = None
-    if cached.get("mass_has_endpoints"):
-        mass_pair = _endpoint_pair(
-            cached,
-            formula=formula,
-            kind=kind,
-            composition_low="composition_wt_pct_low",
-            composition_high="composition_wt_pct_high",
-            inventory_low="final_inventory_mol_low",
-            inventory_high="final_inventory_mol_high",
-        )
-    pressure_pair = None
-    if cached.get("pressure_has_endpoints"):
-        pressure_pair = _endpoint_pair(
-            cached,
-            formula=formula,
-            kind=kind,
-            composition_low="composition_wt_pct_pressure_low",
-            composition_high="composition_wt_pct_pressure_high",
-            inventory_low="final_inventory_mol_pressure_low",
-            inventory_high="final_inventory_mol_pressure_high",
-        )
-    if mass_pair is None and pressure_pair is None:
-        return None
-    if mass_pair is not None and pressure_pair is None:
-        basis = "sample_mass_default_from_printed_range_endpoints"
-        low, high = mass_pair
-    elif pressure_pair is not None and mass_pair is None:
-        basis = "pressure_default_from_printed_range_endpoints"
-        low, high = pressure_pair
+    if cached.get("joint_corners"):
+        span = _joint_corner_span(cached, formula=formula, kind=kind)
+        if span is None:
+            return None
+        basis = "sample_mass_and_pressure_printed_range_corners"
+        low, high = span
     else:
-        basis = "sample_mass_and_pressure_printed_range_endpoints"
-        assert mass_pair is not None and pressure_pair is not None
-        low = min(*mass_pair, *pressure_pair)
-        high = max(*mass_pair, *pressure_pair)
+        mass_pair = None
+        if cached.get("mass_has_endpoints"):
+            mass_pair = _endpoint_pair(
+                cached,
+                formula=formula,
+                kind=kind,
+                composition_low="composition_wt_pct_low",
+                composition_high="composition_wt_pct_high",
+                inventory_low="final_inventory_mol_low",
+                inventory_high="final_inventory_mol_high",
+            )
+        pressure_pair = None
+        if cached.get("pressure_has_endpoints"):
+            pressure_pair = _endpoint_pair(
+                cached,
+                formula=formula,
+                kind=kind,
+                composition_low="composition_wt_pct_pressure_low",
+                composition_high="composition_wt_pct_pressure_high",
+                inventory_low="final_inventory_mol_pressure_low",
+                inventory_high="final_inventory_mol_pressure_high",
+            )
+        if mass_pair is None and pressure_pair is None:
+            return None
+        if mass_pair is not None and pressure_pair is None:
+            basis = "sample_mass_default_from_printed_range_endpoints"
+            low, high = mass_pair
+        elif pressure_pair is not None and mass_pair is None:
+            basis = "pressure_default_from_printed_range_endpoints"
+            low, high = pressure_pair
+        else:
+            # Both slice pairs without joint corners is not a hull. Do not
+            # publish their union.
+            return None
     unit = "oxide_wt_percent" if kind == "oxide_wt_percent" else "element_ppm"
     band = _mass_endpoint_prediction_band(
         float(point), low, high, unit=unit, basis=basis
@@ -22158,10 +22204,16 @@ def _sample_mass_stated_default(flag: str) -> StatedDefault:
         assumed = body.strip() or _head
     if not basis:
         basis = _head
+    # A printed mass range was stated. sample_mass_not_stated is only the
+    # reason when no mass information was printed.
+    if flag.startswith("sample_mass_default_from_printed_range:"):
+        original_reason = "sample_mass_default_from_printed_range"
+    else:
+        original_reason = "sample_mass_not_stated"
     return StatedDefault(
         axis="sample_mass_kg",
         assumed_value=assumed,
-        original_reason="sample_mass_not_stated",
+        original_reason=original_reason,
         basis=basis,
     )
 
@@ -22600,104 +22652,135 @@ def _langmuir_residue_prediction(
                     project_composition=True,
                 )
                 endpoint_results: dict[str, object] = {}
-                if (
-                    resolved_mass.endpoint_low_kg is not None
-                    and resolved_mass.endpoint_high_kg is not None
-                ):
-                    # Same integrator, the owner's two printed endpoints.
-                    # A geometry default recomputes the sphere area at that
-                    # mass. A printed area stays fixed.
-                    from simulator.battery.residue import _sossi_geometry_areas
-
-                    for endpoint_label, endpoint_mass in (
-                        ("low", resolved_mass.endpoint_low_kg),
-                        ("high", resolved_mass.endpoint_high_kg),
-                    ):
-                        endpoint_area = area_m2
-                        endpoint_area_locator = area_locator
-                        if geometry_default:
-                            endpoint_area = Decimal(
-                                str(
-                                    _sossi_geometry_areas(float(endpoint_mass))[
-                                        "pt_loop_bead_sphere_shrinking"
-                                    ]
-                                )
-                            )
-                            endpoint_area_locator = None
-                        endpoint_scoring, _endpoint_method = (
-                            _langmuir_scoring_experiment(
-                                experiment,
-                                composition=composition,
-                                composition_locator=composition_locator,
-                                mass_kg=endpoint_mass,
-                                mass_locator=mass_locator,
-                                area_m2=endpoint_area,
-                                area_locator=endpoint_area_locator,
-                                pressure=pressure,
-                                congruent_vacuum_preset=congruent_vacuum_preset,
-                            )
-                        )
-                        endpoint_results[endpoint_label] = predict_mass_loss_fraction(
-                            engine.value,
-                            endpoint_scoring,
-                            temperature_K=(
-                                None if temperature is None else float(temperature)
-                            ),
-                            source_document=_literature_extract(
-                                reference.source_id or ""
-                            ),
-                            observation=scoring_row,
-                            project_composition=True,
-                        )
                 pressure_low = getattr(decision, "pressure_endpoint_low_Pa", None)
                 pressure_high = getattr(decision, "pressure_endpoint_high_Pa", None)
-                if (
+                pressure_ends = (
                     isinstance(pressure_low, (int, float))
                     and not isinstance(pressure_low, bool)
                     and isinstance(pressure_high, (int, float))
                     and not isinstance(pressure_high, bool)
-                ):
-                    # Same integrator at the printed pressure endpoints.
-                    # The point run already used the geometric mean. Mass
-                    # endpoints, when present, stay at that mean pressure;
-                    # these two stay at the point mass. The band is the union.
-                    for endpoint_label, endpoint_pa in (
-                        ("pressure_low", pressure_low),
-                        ("pressure_high", pressure_high),
-                    ):
-                        endpoint_pressure = Located(
-                            State.of(
-                                Value(
-                                    ValueKind.POINT,
-                                    point=Decimal(str(endpoint_pa)),
-                                )
-                            ),
-                            None,
+                )
+                mass_ends = (
+                    resolved_mass.endpoint_low_kg is not None
+                    and resolved_mass.endpoint_high_kg is not None
+                )
+
+                def price_at(
+                    endpoint_mass: Decimal,
+                    endpoint_area: Decimal,
+                    endpoint_area_locator: Locator | None,
+                    endpoint_pressure: Located[Any] | None,
+                ) -> object:
+                    endpoint_scoring, _endpoint_method = (
+                        _langmuir_scoring_experiment(
+                            experiment,
+                            composition=composition,
+                            composition_locator=composition_locator,
+                            mass_kg=endpoint_mass,
+                            mass_locator=mass_locator,
+                            area_m2=endpoint_area,
+                            area_locator=endpoint_area_locator,
+                            pressure=endpoint_pressure,
+                            congruent_vacuum_preset=congruent_vacuum_preset,
                         )
-                        endpoint_scoring, _endpoint_method = (
-                            _langmuir_scoring_experiment(
-                                experiment,
-                                composition=composition,
-                                composition_locator=composition_locator,
-                                mass_kg=mass_kg,
-                                mass_locator=mass_locator,
-                                area_m2=area_m2,
-                                area_locator=area_locator,
-                                pressure=endpoint_pressure,
-                                congruent_vacuum_preset=congruent_vacuum_preset,
+                    )
+                    return predict_mass_loss_fraction(
+                        engine.value,
+                        endpoint_scoring,
+                        temperature_K=(
+                            None if temperature is None else float(temperature)
+                        ),
+                        source_document=_literature_extract(
+                            reference.source_id or ""
+                        ),
+                        observation=scoring_row,
+                        project_composition=True,
+                    )
+
+                def area_at(endpoint_mass: Decimal) -> tuple[Decimal, Locator | None]:
+                    if not geometry_default:
+                        return area_m2, area_locator
+                    from simulator.battery.residue import _sossi_geometry_areas
+
+                    return (
+                        Decimal(
+                            str(
+                                _sossi_geometry_areas(float(endpoint_mass))[
+                                    "pt_loop_bead_sphere_shrinking"
+                                ]
                             )
+                        ),
+                        None,
+                    )
+
+                def point_pressure(endpoint_pa: float) -> Located[Any]:
+                    return Located(
+                        State.of(
+                            Value(
+                                ValueKind.POINT,
+                                point=Decimal(str(endpoint_pa)),
+                            )
+                        ),
+                        None,
+                    )
+
+                if mass_ends and pressure_ends:
+                    # Both ranges on one row. The honest band is the hull
+                    # of the four joint corners, not the union of the two
+                    # endpoint slices. Each corner is that mass at that
+                    # printed pressure, not at the other axis's mean.
+                    assert resolved_mass.endpoint_low_kg is not None
+                    assert resolved_mass.endpoint_high_kg is not None
+                    assert isinstance(pressure_low, (int, float))
+                    assert isinstance(pressure_high, (int, float))
+                    for mass_label, endpoint_mass in (
+                        ("low", resolved_mass.endpoint_low_kg),
+                        ("high", resolved_mass.endpoint_high_kg),
+                    ):
+                        endpoint_area, endpoint_area_locator = area_at(endpoint_mass)
+                        for pressure_label, endpoint_pa in (
+                            ("low", float(pressure_low)),
+                            ("high", float(pressure_high)),
+                        ):
+                            endpoint_results[
+                                f"corner_{mass_label}_{pressure_label}"
+                            ] = price_at(
+                                endpoint_mass,
+                                endpoint_area,
+                                endpoint_area_locator,
+                                point_pressure(endpoint_pa),
+                            )
+                elif mass_ends:
+                    # Same integrator, the owner's two printed mass endpoints,
+                    # at the point pressure. A geometry default recomputes
+                    # the sphere area at that mass. A printed area stays fixed.
+                    assert resolved_mass.endpoint_low_kg is not None
+                    assert resolved_mass.endpoint_high_kg is not None
+                    for endpoint_label, endpoint_mass in (
+                        ("low", resolved_mass.endpoint_low_kg),
+                        ("high", resolved_mass.endpoint_high_kg),
+                    ):
+                        endpoint_area, endpoint_area_locator = area_at(endpoint_mass)
+                        endpoint_results[endpoint_label] = price_at(
+                            endpoint_mass,
+                            endpoint_area,
+                            endpoint_area_locator,
+                            pressure,
                         )
-                        endpoint_results[endpoint_label] = predict_mass_loss_fraction(
-                            engine.value,
-                            endpoint_scoring,
-                            temperature_K=(
-                                None if temperature is None else float(temperature)
-                            ),
-                            source_document=_literature_extract(
-                                reference.source_id or ""
-                            ),
-                            observation=scoring_row,
-                            project_composition=True,
+                elif pressure_ends:
+                    # Same integrator at the printed pressure endpoints and
+                    # the point mass. The point run already used the mean.
+                    assert isinstance(pressure_low, (int, float))
+                    assert isinstance(pressure_high, (int, float))
+                    for endpoint_label, endpoint_pa in (
+                        ("pressure_low", float(pressure_low)),
+                        ("pressure_high", float(pressure_high)),
+                    ):
+                        endpoint_results[endpoint_label] = price_at(
+                            mass_kg,
+                            area_m2,
+                            area_locator,
+                            point_pressure(endpoint_pa),
                         )
             except ResidueInventoryRefusal as exc:
                 cached = {"error": exc.reason, "detail": str(exc.detail or "")}
@@ -22804,8 +22887,24 @@ def _langmuir_residue_prediction(
                     "final_inventory_mol_pressure_high": _endpoint_map(
                         "pressure_high", "final_inventory_mol"
                     ),
+                    **{
+                        f"composition_wt_pct_corner_{label}": _endpoint_map(
+                            f"corner_{label}", "composition_wt_pct"
+                        )
+                        for label in _PRINTED_RANGE_CORNER_LABELS
+                    },
+                    **{
+                        f"final_inventory_mol_corner_{label}": _endpoint_map(
+                            f"corner_{label}", "final_inventory_mol"
+                        )
+                        for label in _PRINTED_RANGE_CORNER_LABELS
+                    },
                     "mass_has_endpoints": "low" in endpoint_results,
                     "pressure_has_endpoints": "pressure_low" in endpoint_results,
+                    "joint_corners": all(
+                        f"corner_{label}" in endpoint_results
+                        for label in _PRINTED_RANGE_CORNER_LABELS
+                    ),
                     "initial_inventory_mol": _mass_loss_initial_inventory_mol(
                         {str(name): float(amount) for name, amount in weights.items()},
                         float(mass_kg),
@@ -22935,31 +23034,67 @@ def _langmuir_residue_prediction(
             value = Decimal(str(retention))
             low_inventory = cached.get("final_inventory_mol_low")
             high_inventory = cached.get("final_inventory_mol_high")
-            if (
+            projection = {
+                "duration": (
+                    None
+                    if cached.get("duration_s") is None
+                    else float(cached["duration_s"])
+                ),
+                "temperature": (
+                    None
+                    if cached.get("temperature_K") is None
+                    else float(cached["temperature_K"])
+                ),
+                "fO2": cached.get("fo2_transport"),
+                "starting_composition": initial_inventory,
+                "sample_area_or_geometry": (
+                    None
+                    if cached.get("area_m2") is None
+                    else float(cached["area_m2"])
+                ),
+                "gas_conditions": gas_conditions,
+            }
+            if cached.get("joint_corners"):
+                # Hull of the four (mass, pressure) corners. Not the union
+                # of the mass slice and the pressure slice.
+                corner_retentions: list[float] = []
+                for label in _PRINTED_RANGE_CORNER_LABELS:
+                    corner_inventory = cached.get(
+                        f"final_inventory_mol_corner_{label}"
+                    )
+                    if not isinstance(corner_inventory, Mapping):
+                        corner_retentions = []
+                        break
+                    corner_retentions.append(
+                        float(
+                            _projected_element_retention_ratio(
+                                projection,
+                                initial_inventory,
+                                corner_inventory,
+                                formula,
+                                definition,
+                                concentration_basis=definition_record.get(
+                                    "concentration_basis"
+                                ),
+                                nonpositive_detail=(
+                                    f"no positive {formula} retention"
+                                ),
+                            )
+                        )
+                    )
+                if len(corner_retentions) == 4:
+                    endpoint_numbers = (
+                        min(corner_retentions),
+                        max(corner_retentions),
+                    )
+                    endpoint_basis = (
+                        "sample_mass_and_pressure_printed_range_corners"
+                    )
+            elif (
                 cached.get("mass_has_endpoints")
                 and isinstance(low_inventory, Mapping)
                 and isinstance(high_inventory, Mapping)
             ):
-                projection = {
-                    "duration": (
-                        None
-                        if cached.get("duration_s") is None
-                        else float(cached["duration_s"])
-                    ),
-                    "temperature": (
-                        None
-                        if cached.get("temperature_K") is None
-                        else float(cached["temperature_K"])
-                    ),
-                    "fO2": cached.get("fo2_transport"),
-                    "starting_composition": initial_inventory,
-                    "sample_area_or_geometry": (
-                        None
-                        if cached.get("area_m2") is None
-                        else float(cached["area_m2"])
-                    ),
-                    "gas_conditions": gas_conditions,
-                }
                 low_retention = _projected_element_retention_ratio(
                     projection,
                     initial_inventory,
@@ -22979,28 +23114,8 @@ def _langmuir_residue_prediction(
                     nonpositive_detail=f"no positive {formula} retention",
                 )
                 endpoint_numbers = (float(low_retention), float(high_retention))
-            if cached.get("pressure_has_endpoints"):
+            elif cached.get("pressure_has_endpoints"):
                 pressure_retentions: list[float] = []
-                pressure_projection = {
-                    "duration": (
-                        None
-                        if cached.get("duration_s") is None
-                        else float(cached["duration_s"])
-                    ),
-                    "temperature": (
-                        None
-                        if cached.get("temperature_K") is None
-                        else float(cached["temperature_K"])
-                    ),
-                    "fO2": cached.get("fo2_transport"),
-                    "starting_composition": initial_inventory,
-                    "sample_area_or_geometry": (
-                        None
-                        if cached.get("area_m2") is None
-                        else float(cached["area_m2"])
-                    ),
-                    "gas_conditions": gas_conditions,
-                }
                 for inventory_key in (
                     "final_inventory_mol_pressure_low",
                     "final_inventory_mol_pressure_high",
@@ -23011,7 +23126,7 @@ def _langmuir_residue_prediction(
                     pressure_retentions.append(
                         float(
                             _projected_element_retention_ratio(
-                                pressure_projection,
+                                projection,
                                 initial_inventory,
                                 pressure_inventory,
                                 formula,
@@ -23025,15 +23140,7 @@ def _langmuir_residue_prediction(
                             )
                         )
                     )
-                if pressure_retentions and endpoint_numbers is not None:
-                    endpoint_numbers = (
-                        min(*endpoint_numbers, *pressure_retentions),
-                        max(*endpoint_numbers, *pressure_retentions),
-                    )
-                    endpoint_basis = (
-                        "sample_mass_and_pressure_printed_range_endpoints"
-                    )
-                elif pressure_retentions:
+                if pressure_retentions:
                     endpoint_numbers = (
                         min(pressure_retentions),
                         max(pressure_retentions),

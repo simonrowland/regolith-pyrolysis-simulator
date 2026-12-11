@@ -3523,28 +3523,39 @@ def _geometric_mean_pressure_pa(low_pa: Decimal, high_pa: Decimal) -> Decimal:
 
 
 def _pressure_interval_pa(pressure_value: object) -> tuple[Decimal, Decimal] | None:
-    """Positive printed total-pressure interval, endpoints ordered, in Pa."""
+    """Positive printed total-pressure interval, low then high, in Pa.
+
+    A value that is not an interval returns None, and the regime default
+    may then fill an unstated total. An interval that is missing an end,
+    not two finite pressures, non-positive, or inverted (high < low) is
+    invalid input. It raises ``pressure_interval_invalid``. The ends are
+    not reordered, and this is not ``total_pressure_not_stated``.
+    """
 
     if getattr(getattr(pressure_value, "kind", None), "value", None) != "interval":
         return None
     low = getattr(pressure_value, "interval_low", None)
     high = getattr(pressure_value, "interval_high", None)
-    if low is None or high is None:
-        return None
     try:
-        low_pa = Decimal(low)
-        high_pa = Decimal(high)
+        low_pa = None if low is None else Decimal(low)
+        high_pa = None if high is None else Decimal(high)
     except (ArithmeticError, TypeError, ValueError):
-        return None
+        low_pa = None
+        high_pa = None
     if (
-        not low_pa.is_finite()
+        low_pa is None
+        or high_pa is None
+        or not low_pa.is_finite()
         or not high_pa.is_finite()
         or low_pa <= 0
         or high_pa <= 0
+        or high_pa < low_pa
     ):
-        return None
-    if high_pa < low_pa:
-        low_pa, high_pa = high_pa, low_pa
+        raise ResidueInventoryRefusal(
+            "pressure_interval_invalid",
+            "printed total-pressure interval is non-positive, inverted, "
+            "or not two pressures",
+        )
     return low_pa, high_pa
 
 
@@ -3779,19 +3790,13 @@ def _mass_loss_method_for_prediction(
         total_pressure_Pa = float(pressure_value.bound_value)
     # A printed interval is a log-spanning range. The point is the geometric
     # mean; both endpoints stay on the decision for the prediction band.
-    # A non-positive interval still cannot be reduced.
+    # That mean wins over the regime default, including 0.1 Pa for
+    # vacuum_chamber_pyrolysis. A non-positive or inverted interval is
+    # invalid input (pressure_interval_invalid), not an unstated total.
     pressure_low: float | None = None
     pressure_high: float | None = None
     range_flag: str | None = None
     interval = _pressure_interval_pa(pressure_value)
-    if (
-        getattr(getattr(pressure_value, "kind", None), "value", None) == "interval"
-        and interval is None
-    ):
-        raise ResidueInventoryRefusal(
-            "total_pressure_not_stated",
-            "printed total-pressure interval is not two positive pressures",
-        )
     if interval is not None:
         low_pa, high_pa = interval
         mean_pa = _geometric_mean_pressure_pa(low_pa, high_pa)
@@ -3809,6 +3814,8 @@ def _mass_loss_method_for_prediction(
     def stated_pressure(
         flags: tuple[str, ...],
     ) -> tuple[float | None, str | None, tuple[str, ...]]:
+        # A located interval already stored the geometric mean. Do not
+        # replace it with the regime default (0.1 Pa on vacuum).
         if total_pressure_Pa is not None:
             return total_pressure_Pa, None, flags
         pressure, flag = _unstated_residue_pressure(

@@ -326,37 +326,105 @@ def test_printed_pressure_interval_uses_the_geometric_mean(monkeypatch) -> None:
         assert_geometric()
 
 
+def _vacuum_interval_experiment(low: Decimal, high: Decimal):
+    """Unknown method, vacuum regime, located structured pressure interval."""
+
+    experiment = _experiment(None)
+    experiment.regime = "vacuum_chamber_pyrolysis"
+    experiment.pressure_environment.total_pressure_Pa = Located(
+        State.of(
+            Value(ValueKind.INTERVAL, interval_low=low, interval_high=high)
+        ),
+        _locator("printed vacuum range"),
+    )
+    return experiment
+
+
+def test_vacuum_regime_printed_interval_beats_the_default(monkeypatch) -> None:
+    """A vacuum row with a structured interval is not priced at 0.1 Pa.
+
+    The regime default would be 0.1 Pa. The located Value interval wins:
+    geometric mean, both endpoints, and pressure_default_from_printed_range.
+    Replacing the mean with 0.1 Pa fails this test.
+    """
+
+    low = Decimal("0.001")
+    high = Decimal("0.01")
+    mean = float((low * high).sqrt())
+    experiment = _vacuum_interval_experiment(low, high)
+
+    def assert_interval() -> None:
+        decision = _mass_loss_method_for_prediction(experiment)
+        assert decision.regime == "free_molecular"
+        assert decision.total_pressure_Pa == pytest.approx(mean)
+        assert decision.total_pressure_Pa != pytest.approx(0.1)
+        assert decision.pressure_endpoint_low_Pa == pytest.approx(float(low))
+        assert decision.pressure_endpoint_high_Pa == pytest.approx(float(high))
+        published = "\n".join(
+            (decision.pressure_assumption or "", *decision.flags)
+        )
+        assert "pressure_default_from_printed_range:" in published
+        assert "stated_default_total_pressure:" in published
+        assert "pressure_default_applied:" not in published
+
+    assert_interval()
+
+    def regime_default(_low_pa: Decimal, _high_pa: Decimal) -> Decimal:
+        return Decimal("0.1")
+
+    monkeypatch.setattr(
+        "simulator.battery.residue._geometric_mean_pressure_pa", regime_default
+    )
+    with pytest.raises(AssertionError):
+        assert_interval()
+
+
+def test_nonpositive_or_inverted_pressure_interval_is_invalid() -> None:
+    cases = (
+        (Decimal("0"), Decimal("1")),
+        (Decimal("-1"), Decimal("2")),
+        (Decimal("0.01"), Decimal("0.001")),
+    )
+    for low, high in cases:
+        experiment = _vacuum_interval_experiment(low, high)
+        with pytest.raises(ResidueInventoryRefusal) as raised:
+            _mass_loss_method_for_prediction(experiment)
+        assert raised.value.reason == "pressure_interval_invalid"
+        assert raised.value.reason != "total_pressure_not_stated"
+
+
 def test_noncongruent_route_records_the_owner_pressure(monkeypatch) -> None:
+    """The route returns the owner's pressure, not the 0.1 Pa vacuum default.
+
+    The previous mutation replaced this function with a refusal. That kill
+    did not depend on the number. This mutation returns 0.1 Pa, and the
+    assertion on the geometric mean fails.
+    """
+
     import simulator.battery.score as score
 
-    decision = _mass_loss_method_for_prediction(
-        _experiment(MethodToken.LANGMUIR_FREE_EVAPORATION)
-    )
-    experiment = SimpleNamespace(
-        pressure_environment=SimpleNamespace(total_pressure_Pa=None)
-    )
+    low = Decimal("0.001")
+    high = Decimal("0.01")
+    mean = float((low * high).sqrt())
+    experiment = _vacuum_interval_experiment(low, high)
+    decision = _mass_loss_method_for_prediction(experiment)
 
     def assert_owner_pressure() -> None:
-        try:
-            pressure = score._langmuir_route_pressure_pa(
-                experiment,
-                SimpleNamespace(),
-                decision,
-                congruent_vacuum_preset=False,
-            )
-        except ResidueInventoryRefusal as exc:
-            raise AssertionError(exc.reason) from exc
-        assert float(pressure) == pytest.approx(0.1)
+        pressure = score._langmuir_route_pressure_pa(
+            experiment,
+            SimpleNamespace(),
+            decision,
+            congruent_vacuum_preset=False,
+        )
+        assert float(pressure) == pytest.approx(mean)
+        assert float(pressure) != pytest.approx(0.1)
 
     assert_owner_pressure()
 
-    def old_refusal(*_args, **_kwargs):
-        raise ResidueInventoryRefusal(
-            "total_pressure_not_stated",
-            "non-vacuum mass-loss decision left total pressure unset",
-        )
+    def vacuum_default(*_args, **_kwargs):
+        return Decimal("0.1")
 
-    monkeypatch.setattr(score, "_langmuir_route_pressure_pa", old_refusal)
+    monkeypatch.setattr(score, "_langmuir_route_pressure_pa", vacuum_default)
     with pytest.raises(AssertionError):
         assert_owner_pressure()
 
@@ -409,6 +477,23 @@ def test_flags_reach_the_scored_notice_strata() -> None:
         and notice.stated_default.axis == "sample_mass_kg"
         for notice in mass_notices
     )
+    range_notice = next(
+        notice
+        for notice in mass_notices
+        if notice.reason.startswith("sample_mass_default_from_printed_range:")
+    )
+    typical_notice = next(
+        notice
+        for notice in mass_notices
+        if notice.reason.startswith("sample_mass_default_from_printed_typical:")
+    )
+    assert range_notice.stated_default is not None
+    assert (
+        range_notice.stated_default.original_reason
+        == "sample_mass_default_from_printed_range"
+    )
+    assert typical_notice.stated_default is not None
+    assert typical_notice.stated_default.original_reason == "sample_mass_not_stated"
     strata = flagged_strata(notices)
     assert FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE in strata
     assert FLAGGED_STRATUM_STATED_DEFAULT in strata
@@ -777,10 +862,138 @@ def test_printed_pressure_range_prices_both_endpoints(monkeypatch) -> None:
     assert band["lower"] == 30.0
     assert band["upper"] == 55.0
     assert band["basis"] == "pressure_default_from_printed_range_endpoints"
+    priced = prediction.identity.total_pressure_Pa
+    assert priced is not None and priced.is_value
+    assert float(priced.value) == pytest.approx(float((low * high).sqrt()))
+    assert float(priced.value) != pytest.approx(0.1)
     assert any(
         notice.reason.startswith("pressure_default_from_printed_range:")
         for notice in prediction.notices
     )
+
+
+def test_joint_mass_and_pressure_ranges_use_the_four_corners(monkeypatch) -> None:
+    """Both ranges on one row: the band is the four-corner hull.
+
+    The corners are (mass, pressure) pairs. A union of the mass slice at
+    the mean pressure and the pressure slice at the mean mass is not that
+    hull. Nagahara's regime is vacuum_chamber_pyrolysis; the point pressure
+    is still the geometric mean, not 0.1 Pa.
+    """
+
+    from dataclasses import replace
+    from pathlib import Path
+
+    import simulator.battery.residue as residue
+    import simulator.battery.score as score
+    from simulator.battery.migrate import Migrator
+    from simulator.battery.score import ScoreContext
+
+    root = Path(__file__).resolve().parents[2]
+    extract = (
+        root
+        / "data/literature/extracts/nagahara-1996-mgo-sio2-isothermal-evaporation.yaml"
+    )
+    migrator = Migrator(root)
+    migrator._migrate_extract(extract)
+    migrator.finalize()
+    result = migrator.result
+    context = ScoreContext(
+        works=result.works,
+        experiments=result.experiments,
+        observations=result.observations,
+        root=root,
+    )
+    row = next(
+        item
+        for item in context.observations.values()
+        if item.identity.quantity.is_value
+        and item.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and item.identity.species is not None
+        and item.identity.subtype is not None
+        and item.identity.subtype.is_value
+        and item.identity.subtype.value == "oxide_wt_percent"
+    )
+    formula = row.identity.species.formula
+    experiment = context.experiments[row.experiment_id]
+    assert experiment.regime == "vacuum_chamber_pyrolysis"
+    mass_low = Decimal("0.000005")
+    mass_high = Decimal("0.000070")
+    pressure_low = Decimal("0.001")
+    pressure_high = Decimal("0.01")
+    replaced = replace(
+        experiment,
+        sample=replace(
+            experiment.sample,
+            mass_kg=Located(
+                State.of(
+                    Value(
+                        ValueKind.INTERVAL,
+                        interval_low=mass_low,
+                        interval_high=mass_high,
+                    )
+                ),
+                getattr(experiment.sample.mass_kg, "locator", None),
+            ),
+        ),
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(
+                State.of(
+                    Value(
+                        ValueKind.INTERVAL,
+                        interval_low=pressure_low,
+                        interval_high=pressure_high,
+                    )
+                ),
+                experiment.pressure_environment.total_pressure_Pa.locator,
+            ),
+        ),
+    )
+    context = replace(
+        context,
+        experiments={**context.experiments, replaced.experiment_id: replaced},
+    )
+    seen: list[object] = []
+
+    def predict(_engine, scoring, **_kwargs):
+        mass = Decimal(str(scoring.sample.mass_kg.state.value.point))
+        value = scoring.pressure_environment.total_pressure_Pa.state.value
+        if value.kind is ValueKind.POINT:
+            seen.append((mass, Decimal(str(value.point))))
+        else:
+            seen.append((mass, value.interval_low, value.interval_high))
+        wt = (40.0, 10.0, 90.0, 25.0, 70.0)[len(seen) - 1]
+        return SimpleNamespace(
+            composition_wt_pct={formula: wt},
+            final_inventory_mol={formula: 1.0},
+            engine_flags=(),
+            engine_metadata=None,
+        )
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict)
+    prediction = score._langmuir_residue_prediction(
+        context, row, Engine.OPENIMCC, {}
+    )
+
+    mean_mass = (mass_low * mass_high).sqrt()
+    assert seen[0] == (mean_mass, pressure_low, pressure_high)
+    assert seen[1:] == [
+        (mass_low, pressure_low),
+        (mass_low, pressure_high),
+        (mass_high, pressure_low),
+        (mass_high, pressure_high),
+    ]
+    band = prediction.refusal_detail["residue_interval"]
+    assert band["comparable"] is True
+    assert band["point"] == 40.0
+    assert band["lower"] == 10.0
+    assert band["upper"] == 90.0
+    assert band["basis"] == "sample_mass_and_pressure_printed_range_corners"
+    priced = prediction.identity.total_pressure_Pa
+    assert priced is not None and priced.is_value
+    assert float(priced.value) == pytest.approx(float((pressure_low * pressure_high).sqrt()))
+    assert float(priced.value) != pytest.approx(0.1)
 
 
 def test_richter_2002_mass_interval_is_the_geometric_mean() -> None:
