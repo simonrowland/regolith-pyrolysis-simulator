@@ -5609,6 +5609,14 @@ species:
           Uk_plus_Uv_cm3_s: '8.88e3'
         note: Printed Uv column is 0.041 x 10^3 cm3/s at 1700 C etc. CSV stores the product.
           Pbar = (Pb+Po)/2 as printed. Knudsen flow predominates over viscous flow in this range.
+      field_classes:
+        F_mol_s: measured
+        Pb_Torr: model
+        Po_Torr: model
+        Pbar_Torr: model
+        Uk_cm3_s: model
+        Uv_cm3_s: model
+        Uk_plus_Uv_cm3_s: model
       equipment: *hashimoto_1983_equipment
     - observation_id: hashimoto_1983_table3_residue_composition_series_quoted
       type: rate_series

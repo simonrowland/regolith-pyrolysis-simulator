@@ -1498,6 +1498,7 @@ def test_uncalibrated_kems_residual_matches_between_oxygen_balance_engines() -> 
         for notice in openimcc.notices
     )
     # d-055/d-488 preserve both apparatus reasons and their printed band.
+    # uncertainty_confidence_level_assumed_1sigma adds no input-omitted stratum.
     assert flagged_strata(openimcc.notices) == (
         FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,

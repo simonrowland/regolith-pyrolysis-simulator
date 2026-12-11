@@ -31305,6 +31305,7 @@ class Migrator:
                             destination="kems-038-matchett-2006",
                         ),
                     )
+                point_uncertainty = uncertainty_for(obs.get("uncertainty"))
                 self._emit_exploded_point(
                     parent_id=(
                         f"{obs_id}::mass_loss_fraction"
@@ -31321,7 +31322,7 @@ class Migrator:
                     identity_base=(yield_quantity, species, ident_kwargs),
                     evidence=evidence,
                     admission=point_admission,
-                    uncertainty=uncertainty_for(obs.get("uncertainty")),
+                    uncertainty=point_uncertainty,
                     units=str(obs.get("units") or ""),
                     read_from=read_from,
                     derived_from=derived_from,
@@ -31336,6 +31337,7 @@ class Migrator:
                     equipment=obs.get("equipment"),
                     parent_reason=hold_reason,
                     parent_values=values,
+                    field_classes=obs.get("field_classes"),
                     composition_datum_declared=declares_composition_datum,
                     provenance=observation_provenance,
                     parent_point_conditions=point_conditions,
@@ -31471,6 +31473,7 @@ class Migrator:
                         equipment=obs.get("equipment"),
                         parent_reason=hold_reason,
                         parent_values=values,
+                        field_classes=obs.get("field_classes"),
                         composition_datum_declared=declares_composition_datum,
                         provenance=observation_provenance,
                         parent_point_conditions=point_conditions,
@@ -31611,6 +31614,7 @@ class Migrator:
                     equipment=obs.get("equipment"),
                     parent_reason=hold_reason,
                     parent_values=sg.point_context(values, declared_schema_gap),
+                    field_classes=obs.get("field_classes"),
                     composition_datum_declared=declares_composition_datum,
                     provenance=observation_provenance,
                     parent_point_conditions=point_conditions,
@@ -31811,6 +31815,7 @@ class Migrator:
                         equipment=obs.get("equipment"),
                         parent_reason=hold_reason,
                         parent_values=sg.point_context(values, declared_schema_gap, _values_without_row_lists if non_yield_points else None),
+                        field_classes=obs.get("field_classes"),
                         composition_datum_declared=declares_composition_datum,
                         provenance=observation_provenance,
                         parent_point_conditions=(
@@ -32429,6 +32434,7 @@ class Migrator:
         equipment: object = None,
         parent_reason: str | None = None,
         parent_values: object = None,
+        field_classes: object = None,
         composition_datum_declared: bool = False,
         provenance: Mapping[str, Any] | None = None,
         parent_point_conditions: Mapping[str, Located[Any]] | None = None,
@@ -33876,6 +33882,25 @@ class Migrator:
                             State.of(pressure_value), locator=pressure_locator
                         ),
                     }
+        # Po_Torr is the printed total only when this extract does not
+        # class that column as model. 1 atm = 101325 Pa = 760 Torr.
+        # _convert_printed_amount owns Pa = Torr * PA_PER_TORR. A
+        # vapour-pressure quantity keeps Po_Torr as p_sat. A printed
+        # point overwrites an experiment-level default. This is every
+        # exploded point, not only a residue-composition row.
+        if isinstance(raw_item, Mapping) and q_token_point not in {
+            Quantity.P_SAT,
+            Quantity.P_PARTIAL,
+            Quantity.P_REFERENCE,
+        }:
+            pascal = _po_torr_printed_total_pa(raw_item, field_classes)
+            if pascal is not None:
+                point_conditions = {
+                    **(point_conditions or {}),
+                    "total_pressure_Pa": Located(
+                        State.of(pascal), locator=point_locator
+                    ),
+                }
         if isinstance(raw_item, Mapping):
             raw_point_conditions = raw_item.get("point_conditions")
             if isinstance(raw_point_conditions, Mapping):
@@ -37758,6 +37783,31 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print("OK: regenerated derived store is byte-identical")
     return 0
+
+
+def _po_torr_printed_total_pa(raw_item: Mapping[str, Any], field_classes: object):
+    """Pa for a printed total stored as Po_Torr, or None.
+
+    The column is the printed chamber total when the extract does not
+    class it as model. Yakovlev–Parfenova and Gibson–Hubbard leave
+    Po_Torr unclassified and use it as that total. Hashimoto Table 5
+    classes it model: the oxygen partial pressure in Pbar = (Pb+Po)/2.
+    """
+
+    if isinstance(field_classes, Mapping):
+        klass = field_classes.get("Po_Torr")
+        if isinstance(klass, str) and klass.strip().casefold() == "model":
+            return None
+    if not isinstance(raw_item, Mapping):
+        return None
+    po_torr = _as_dec_or_none(raw_item.get("Po_Torr"))
+    if po_torr is None:
+        return None
+    converted = _convert_printed_amount(po_torr, "Torr")
+    if converted is None:
+        return None
+    pascal, _trail = converted
+    return pascal
 
 
 if __name__ == "__main__":
