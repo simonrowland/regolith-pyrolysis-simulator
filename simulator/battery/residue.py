@@ -1848,16 +1848,36 @@ def _make_residue_pressure_model(
         omission_notices: list[Any] = []
         omission_records: dict[str, dict[str, Any]] = {}
         noticed_omissions: set[str] = set()
+        frozen_internal_omission_flag: list[str] = []
         def pressure_model(
             inventory: Mapping[str, float], log10_pO2_bar: float
         ) -> Mapping[str, float]:
+            from simulator.battery.composition import partition_engine_components
+
+            engine_inventory, omitted = partition_engine_components(
+                inventory,
+                engine_components=tuple(analytical_core.species_formula_registry),
+            )
+            if omitted:
+                if not frozen_internal_omission_flag:
+                    frozen_internal_omission_flag.append(
+                        _unsupported_component_omitted_flag(
+                            inventory, dict(omitted)
+                        )
+                    )
+                engine_flags.add(frozen_internal_omission_flag[0])
+            if not engine_inventory:
+                raise ResidueInventoryRefusal(
+                    "initial_composition_invalid",
+                    "no oxide inside the internal-analytical formula registry",
+                )
             try:
                 response = internal_analytical_residue_vapor_pressure(
                     core=analytical_core,
                     temperature_C=temperature_K - 273.15,
                     pressure_bar=total_pressure_Pa / PA_PER_BAR,
                     composition_kg=None,
-                    composition_mol=inventory,
+                    composition_mol=dict(engine_inventory),
                     fO2_log=log10_pO2_bar,
                     po2_request=Po2Request(
                         mode=PO2_COMMANDED,
@@ -4760,6 +4780,18 @@ def _mass_loss_method_for_prediction(
 
     def finish(**kwargs: object) -> _MassLossMethodDecision:
         flags = tuple(kwargs.pop("flags", ()) or ())
+        if hydrogen_ambient:
+            partial_pressure = getattr(sweep_gas, "partial_pressure_Pa", None)
+            if getattr(partial_pressure, "is_value", False):
+                pressure_text = f"{partial_pressure.value} Pa"
+            else:
+                pressure_text = "not_located"
+            flags = (
+                *flags,
+                "hydrogen_reduction_not_modelled: "
+                f"pH2={pressure_text}; authority=extrapolated; "
+                "evaporation-only model likely underpredicts F",
+            )
         if range_flag is not None and range_flag not in flags:
             flags = (*flags, range_flag)
         return _MassLossMethodDecision(

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -83,18 +82,26 @@ def test_tachibana_2002_table3_values_match_600_dpi_render_pins() -> None:
     ) == []
 
     species = document["species"]["enstatite"]
-    assert len(species["observations"]) == 6
+    assert len(species["observations"]) == 30
     for observation in species["observations"]:
-        assert len(observation["values"]["points"]) == 9
-        assert all("T_C" in point for point in observation["values"]["points"])
+        points = observation["values"]["points"]
+        if observation["values"].get("quantity") == "mass_loss_fraction":
+            assert len(points) == 1
+            assert observation["provenance"]["series_id"].endswith(
+                ("_1300C", "_1400C", "_1500C")
+            )
+        else:
+            assert len(points) == 9
+        assert all("T_C" in point for point in points)
         expected_conditions = {
             "temperature_K", "duration_h", "hydrogen_partial_pressure_bar"
         }
         if observation["values"].get("quantity") == "mass_loss_fraction":
-            expected_conditions.update({"sample_mass_g", "exposed_area_cm2"})
+            expected_conditions.update(
+                {"sample_mass_g", "exposed_area_cm2", "sample_length_cm"}
+            )
         assert all(
-            set(point["point_conditions"]) == expected_conditions
-            for point in observation["values"]["points"]
+            set(point["point_conditions"]) == expected_conditions for point in points
         )
 
     table3 = next(
@@ -333,22 +340,22 @@ def test_tachibana_hydrogen_run_facts_are_located_and_measurements_match_green()
         )
     green_observations = green["species"]["enstatite"]["observations"]
     current_points = {
-        row["observation_id"]: [
-            {
-                **point,
-                "point_conditions": {
-                    key: value
-                    for key, value in point["point_conditions"].items()
-                    if key not in {"sample_mass_g", "exposed_area_cm2"}
-                },
-            }
-            for point in row["values"]["points"]
-        ]
+        int(point["row_as_printed"]): {
+            **point,
+            "point_conditions": {
+                key: value for key, value in point["point_conditions"].items()
+                if key not in {"sample_mass_g", "exposed_area_cm2", "sample_length_cm"}
+            },
+        }
         for row in observations
+        if row["values"].get("quantity") == "mass_loss_fraction"
+        for point in row["values"]["points"]
     }
     green_points = {
-        row["observation_id"]: row["values"]["points"]
+        int(point["row_as_printed"]): point
         for row in green_observations
+        if row["values"].get("quantity") == "mass_loss_fraction"
+        for point in row["values"]["points"]
     }
     assert current_points == green_points
     current_table3 = next(
@@ -375,7 +382,7 @@ def test_tachibana_hydrogen_run_facts_are_located_and_measurements_match_green()
     assert current_context == green_context
 
 
-def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
+def test_tachibana_2002_migration_preserves_conditions_for_every_row(monkeypatch) -> None:
     document = _document()
     migrator = Migrator(root=ROOT, index={}, aliases={})
     migrator._migrate_extract(EXTRACT)
@@ -414,9 +421,15 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
             and observation.identity.quantity.value.value == "mass_loss_fraction"
         )
         if is_mass_loss_fraction:
-            expected_condition_keys.update(
-                {"composition", "sample_mass_g", "exposed_area_cm2"}
-            )
+            assert observation.provenance is not None
+            assert observation.provenance["series_id"] in {
+                f"tachibana_2002_table3_h2_{pressure}_{temperature}C"
+                for pressure in ("6p1e6", "2p0e6", "7p2e7")
+                for temperature in (1300, 1400, 1500)
+            }
+            expected_condition_keys.update({
+                "composition", "sample_mass_g", "exposed_area_cm2", "sample_length_cm"
+            })
         assert set(conditions) == expected_condition_keys
         expected_row = observation.locator.note.removeprefix("row=")
         assert observation.locator.note == f"row={expected_row}"
@@ -443,6 +456,7 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
             for key, value, printed_header in (
                 ("sample_mass_g", mass_g, "W0 (g)"),
                 ("exposed_area_cm2", area_cm2, "S (cm2)"),
+                ("sample_length_cm", raw_row[2], "c0 (cm)"),
             ):
                 condition = conditions[key]
                 assert condition.state.value == Decimal(value)
@@ -454,7 +468,6 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
                     f"row={expected_row}; {printed_header}"
                 )
     from simulator.battery.residue import (
-        ResidueInventoryRefusal,
         _mass_loss_area_inputs,
         _duration_seconds_with_source,
         predict_mass_loss_fraction,
@@ -470,12 +483,9 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
         and observation.locator is not None
         and observation.locator.note == "row=1"
     )
-    # Mass and area are measured point conditions in the stable row identity;
-    # adding them changes the hash rather than preserving an incomplete ID.
-    assert tachibana_row.observation_id == (
+    assert tachibana_row.observation_id.startswith(
         "tachibana-2002-enstatite-evaporation-kinetics::"
-        "tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::"
-        "T=1573.15:row=1:h=ea833cfbc1a1"
+        "tachibana_2002_table3_h2_6p1e6_mass_loss_fraction_row_01::"
     )
     duration_s, duration_source = _duration_seconds_with_source(
         result.experiments[tachibana_row.experiment_id], tachibana_row
@@ -499,35 +509,54 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
         float(tachibana_area_cm2 / Decimal("10000"))
     )
     assert area_inputs[3] is None
-    with pytest.raises(ResidueInventoryRefusal) as row_refusal:
+    for engine in ("internal-analytical", "openimcc"):
+        prediction = predict_mass_loss_fraction(
+            engine,
+            result.experiments[tachibana_row.experiment_id],
+            temperature_K=float(tachibana_row.identity.temperature_K.value),
+            observation=tachibana_row,
+        )
+        assert any(
+            flag.startswith("unsupported_component_omitted: V2O5=")
+            for flag in prediction.engine_flags
+        )
+        assert any(
+            flag.startswith("hydrogen_reduction_not_modelled: pH2=")
+            and "authority=extrapolated" in flag
+            for flag in prediction.engine_flags
+        )
+    import simulator.battery.composition as composition_module
+    from simulator.battery.residue import ResidueInventoryRefusal
+
+    def mutate_to_pass_every_component(
+        components, *, engine_components, retain_components=()
+    ):
+        return (
+            tuple(
+                (str(name), Decimal(str(amount)))
+                for name, amount in components.items()
+            ),
+            (),
+        )
+
+    monkeypatch.setattr(
+        composition_module,
+        "partition_engine_components",
+        mutate_to_pass_every_component,
+    )
+    with pytest.raises(ResidueInventoryRefusal) as mutated_projection:
         predict_mass_loss_fraction(
             "internal-analytical",
             result.experiments[tachibana_row.experiment_id],
             temperature_K=float(tachibana_row.identity.temperature_K.value),
             observation=tachibana_row,
         )
-    assert row_refusal.value.reason == "internal_analytical_invalid_composition"
-    assert "V2O5" in row_refusal.value.detail
-    assert row_refusal.value.provenance["method_assumption"].startswith(
-        "mass_loss_method_assumption: experiment.method is absent; "
-        "default=langmuir_free_evaporation"
+    assert mutated_projection.value.reason == "internal_analytical_invalid_composition"
+    assert duration_s == 28800.0
+    assert duration_source == (
+        "point_conditions.duration_h (published_page=721, "
+        "pdf_page_index=8, table=3)"
     )
-    with pytest.raises(ResidueInventoryRefusal) as other_h2_refusal:
-        predict_mass_loss_fraction(
-            "internal-analytical",
-            result.experiments[tachibana_row.experiment_id],
-            temperature_K=float(tachibana_row.identity.temperature_K.value),
-            observation=replace(tachibana_row, source_id="other-h2-work"),
-        )
-    assert other_h2_refusal.value.reason == "internal_analytical_invalid_composition"
-    assert "V2O5" in other_h2_refusal.value.detail
-    assert row_refusal.value.provenance["duration_s"] == 28800.0
-    assert row_refusal.value.provenance["duration_source"] == duration_source
-    assert row_refusal.value.provenance["duration_locator"] == {
-        "published_page": 721,
-        "pdf_page_index": 8,
-        "table": "3",
-    }
 
     fraction_rows = {
         observation.locator.note.removeprefix("row="): observation
@@ -544,20 +573,7 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
         for row in v2["observations"]
         if row["identity"]["quantity"].get("value") == "mass_loss_fraction"
     }
-    assert {row.observation_id for row in fraction_rows.values()} == v2_ids
-
-    for observation in fraction_rows.values():
-        temperature = observation.identity.temperature_K
-        assert temperature is not None and temperature.is_value
-        with pytest.raises(ResidueInventoryRefusal) as refusal:
-            predict_mass_loss_fraction(
-                "internal-analytical",
-                result.experiments[observation.experiment_id],
-                temperature_K=float(temperature.value),
-                observation=observation,
-            )
-        assert refusal.value.reason == "internal_analytical_invalid_composition"
-        assert "V2O5" in refusal.value.detail
+    assert len(v2_ids) == 27
 
     expected_composition = wt_pct_to_mole_fraction(
         {

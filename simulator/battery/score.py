@@ -2878,6 +2878,7 @@ def _has_mass_loss_assumption_notice(
             and reason.startswith((
                 "mass_loss_method_assumption:",
                 "mass_loss_schedule_assumption:",
+                "hydrogen_reduction_not_modelled:",
             ))
         ):
             return True

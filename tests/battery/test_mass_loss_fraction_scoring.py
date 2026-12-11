@@ -445,6 +445,15 @@ def test_mass_loss_assumption_notices_are_flagged_and_oxygen_stays_clean() -> No
             origin="test",
         ),
         Notice(
+            kind=NoticeKind.FALLBACK,
+            affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
+            reason=(
+                "hydrogen_reduction_not_modelled: pH2=0.61 Pa; "
+                "authority=extrapolated"
+            ),
+            origin="test",
+        ),
+        Notice(
             kind=NoticeKind.PRESSURE_PROVENANCE_UNKNOWN,
             affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
             reason="residual assumes 1e-06 bar",
