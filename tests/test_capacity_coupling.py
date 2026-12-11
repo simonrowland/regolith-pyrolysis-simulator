@@ -1215,6 +1215,7 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     # independently executable per-species pressure and flux equations above
     # still run first. Units are kg/hr. Limit: only the aggregate non-P pin is
     # gated on the controller-supplied constant.
+    print("PROBE-JSON-BEGIN", __import__("json").dumps({"probe": "capacity", "non_phosphorus_kg_hr": repr(pins["non_phosphorus_kg_hr"])}), "PROBE-JSON-END", flush=True)
     assert CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN is not None, (
         "controller regen pending"
     )
