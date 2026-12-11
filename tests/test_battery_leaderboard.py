@@ -911,7 +911,12 @@ def test_archive_run_report_and_versioned_json_markdown_and_csv(
             str(markdown_path),
         ]
     ) == 0
-    assert "Total ranked rows: 1" in markdown_path.read_text(encoding="utf-8")
+    markdown = markdown_path.read_text(encoding="utf-8")
+    assert "Total ranked rows: 1" in markdown
+    assert markdown.count(
+        "Engine note: `internal-analytical` is an empirical screening engine; "
+        "its leaderboard results do not certify yields or phase claims."
+    ) == 1
 
     plain_markdown_path = tmp_path / "plain-leaderboard.md"
     assert leaderboard_module.main(

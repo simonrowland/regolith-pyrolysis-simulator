@@ -2,7 +2,7 @@
 
 The recipe optimizer searches recipe settings for one feedstock/profile pair against the profile objectives. Use it when you want a ranked set of candidate recipes instead of one manually tuned run.
 
-It is an operator tool for recipe search. It is not a chemistry-authority switch. Backend authority still follows the simulator backend rules, and current checked-in optimizer profiles keep every fidelity choice on the `internal-analytical` backend (the builtin analytical model; legacy name `stub`).
+It is an operator tool for recipe search. It is not a chemistry-authority switch. Backend authority still follows the simulator backend rules, and current checked-in optimizer profiles keep every fidelity choice on the `internal-analytical` backend (the built-in empirical screening engine; legacy name `stub`).
 
 Engineers who need runtime internals should read [Eval runtime architecture](architecture-eval-runtime.md). This guide stays operator-facing.
 
@@ -14,7 +14,7 @@ Use the optimizer when you need to:
 - Search for better objective tradeoffs, such as more stored oxygen, more metal product, lower energy, or shorter duration.
 - Produce auditable artifacts: `leaderboard.csv`, `pareto.json`, `search_provenance.json`, `winner.recipe.yaml`, `provenance.jsonl`, and the optimizer cache database.
 
-Do not treat an `internal-analytical`-backed (legacy `stub`) result as a real process prediction. Internal-analytical-backed studies are useful for UI, cache, profile, and workflow checks.
+Internal-analytical-backed studies provide quantitative empirical screening predictions and are useful for recipe exploration and workflow checks. They cannot certify yield or phase claims.
 
 ## Run From The Web
 
@@ -183,7 +183,7 @@ Operator meaning:
 
 | Flag | Honest interpretation |
 | --- | --- |
-| `internal-analytical` | Fast smoke-path evaluation on the built-in analytical model. Legacy input alias: `stub`. Useful for checking profiles, job wiring, artifacts, and UI. Not a real chemistry result. |
+| `internal-analytical` | Fast evaluation by the empirical screening engine: NIST-JANAF Ellingham and Antoine vapor thermodynamics with simplified melt activities. Legacy input alias: `stub`. Useful for recipe exploration; it cannot certify yield or phase claims. |
 | `fast` | Fast tier label. The study still checks the EvalSpec cache before running a fresh evaluation. In the checked-in profiles, this tier is also `internal-analytical`-backed. |
 | `high` | High tier label. Intended for real-backend work when a profile/backend config points there. In the checked-in profiles, this tier is also `internal-analytical`-backed. |
 | `auto` | Valid fidelity label. In the checked-in profiles, this tier is also `internal-analytical`-backed. |
