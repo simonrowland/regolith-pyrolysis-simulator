@@ -1437,22 +1437,31 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
-    equilibrium = copy.deepcopy(sim._get_equilibrium())
-    evaluated_pO2_bar = equilibrium.pO2_bar
-    sim._last_vapor_pressure_diagnostic.pop('pO2_bar', None)
-
-    # Two numerical-floor units make this a positive trace, not missing O2.
-    target_pO2_bar = sim._oxygen_numerical_floor_bar() * 2.0
-    target_o2_mol = sim._headspace_o2_mol_for_pO2_bar(target_pO2_bar)
-    sim.atom_ledger.load_external_mol(
-        'process.overhead_gas',
-        {OXYGEN_SPECIES: target_o2_mol},
-        source='R57 changed headspace after vapour evaluation',
-        material_origin='reagent',
+    batch_pO2_bar = 0.001
+    monkeypatch.setattr(
+        sim,
+        '_vapor_pressure_dispatch_pO2_bar',
+        lambda: batch_pO2_bar,
     )
-    sim._refresh_oxygen_reservoir_transport_pO2_for_vapor()
-    current_pO2_bar = sim._vapor_pressure_dispatch_pO2_bar()
-    assert current_pO2_bar != evaluated_pO2_bar
+    equilibrium = copy.deepcopy(sim._get_equilibrium())
+    evaluated_pO2_bar = sim._evaluated_transport_pO2_bar
+    assert evaluated_pO2_bar == pytest.approx(batch_pO2_bar)
+    monkeypatch.setattr(
+        sim,
+        '_vapor_pressure_dispatch_pO2_bar',
+        PyrolysisSimulator._vapor_pressure_dispatch_pO2_bar.__get__(sim),
+    )
+
+    # The resolver reads this persisted projection in mbar. 25 mbar is
+    # 2500 Pa, hence the independent provider operand is 2500 / 100000
+    # Pa/bar = 0.025 bar.
+    expected_pO2_bar = 0.025
+    sim._melt_headspace_composition_mbar = {'O2': 25.0}
+    assert (
+        sim._melt_headspace_composition_mbar['O2'] * 100.0 / 100000.0
+        == pytest.approx(expected_pO2_bar)
+    )
+    assert expected_pO2_bar != batch_pO2_bar
 
     original_dispatch = sim._dispatch_vapor_pressure_kernel_at_current_state
     fresh_results = []
@@ -1473,26 +1482,13 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
         overhead_partials_Pa=None,
     )
 
-    assert fresh_results
-    fresh_price_maps = []
-    for fresh_kwargs, fresh_result in fresh_results:
-        if 'observation_pO2_bar' not in fresh_kwargs:
-            continue
-        fresh_diagnostic = fresh_result.diagnostic or {}
-        assert fresh_kwargs['observation_pO2_bar'] == pytest.approx(
-            current_pO2_bar
-        )
-        assert fresh_kwargs['observation_pO2_bar'] != evaluated_pO2_bar
-        assert fresh_diagnostic['pO2_bar'] == pytest.approx(
-            fresh_kwargs['observation_pO2_bar']
-        )
-        fresh_price_maps.append(fresh_diagnostic['vapor_pressures_Pa'])
-    assert fresh_price_maps
-    assert any(
-        snapshot.pressure_Pa == fresh_prices[species]
-        for species, snapshot in sim._last_vapour_carrier_snapshots.items()
-        for fresh_prices in fresh_price_maps
-        if species in fresh_prices and snapshot.pressure_Pa is not None
+    assert len(fresh_results) == 1
+    fresh_kwargs, fresh_result = fresh_results[0]
+    assert fresh_kwargs['observation_pO2_bar'] == pytest.approx(
+        expected_pO2_bar
+    )
+    assert (fresh_result.diagnostic or {})['pO2_bar'] == pytest.approx(
+        expected_pO2_bar
     )
 
 

@@ -18653,17 +18653,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 or {}
             )
-            for species, status in (
-                evap_flux.alpha_authority_status_by_species.items()
-            ):
-                try:
-                    committed_rate = float(
-                        evap_flux.species_kg_hr.get(species, 0.0)
-                    )
-                except (TypeError, ValueError, OverflowError):
-                    committed_rate = 0.0
-                if math.isfinite(committed_rate) and committed_rate > 0.0:
-                    engaged_alpha_authority[species] = status
+            engaged_alpha_authority.update(
+                evap_flux.alpha_authority_status_by_species
+            )
             self._alpha_authority_status_by_species_engaged = dict(
                 sorted(engaged_alpha_authority.items())
             )

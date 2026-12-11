@@ -1128,7 +1128,9 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/runner/__init__.py:per_hour_summary_cache': {
         "path": 'simulator/runner/__init__.py',
-        "line": 6300,
+        "line": _source_assignment_line(
+            'simulator/runner/__init__.py', 'per_hour_summary_cache'
+        ),
         "kind": 'store',
         "name": 'per_hour_summary_cache',
         "carries_disclosure": False,

@@ -3814,9 +3814,14 @@ class EvaporationMixin:
         vapor_pressure_diagnostic = dict(
             getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
         )
-        initial_transport_pO2 = pressure_vapour_evaluation_consumed(
-            vapor_pressure_diagnostic,
-            dispatch_pO2_bar=getattr(equilibrium, 'pO2_bar', None),
+        # d-401's evaluation owner stamped the operand the provider consumed.
+        # The equilibrium result has no transport-pO2 field, and the reservoir
+        # may already have advanced since this publication. An absent stamp
+        # stays absent so it cannot authorize snapshot reuse.
+        initial_transport_pO2 = (
+            getattr(self, '_evaluated_transport_pO2_bar', None)
+            if getattr(self, '_evaluated_transport_pO2_recorded', False)
+            else None
         )
         self._last_vapour_batch_terminal_outcome = None
         self._last_vapour_batch_selector_overlay = None
@@ -4368,7 +4373,6 @@ class EvaporationMixin:
                 )
         closed_pressures: dict[str, float] = {}
         langmuir_surface = None
-        failed_root_diagnostic = None
         initial_closure_outcome = None
         max_closure_passes = max(1, len(requested_candidates) + 1)
 
@@ -4564,30 +4568,6 @@ class EvaporationMixin:
                 fresh_pressures = {
                     species: snapshots[species].pressure_Pa
                     for species in active_species
-                }
-                iteration_transport_pO2 = initial_transport_pO2_bar
-            elif (
-                _pass == 0
-                and trial_transport_pO2 is None
-                and not any(
-                    isinstance(
-                        snapshots.get(species), _VapourCarrierSnapshot
-                    )
-                    and snapshots[species].fresh_required
-                    for species in active_species
-                )
-            ):
-                # Green closes the initial batch evaluation directly when
-                # this trial has no O2 operand; it does not dispatch a second
-                # provider call just to invent one. This is the current batch
-                # evaluation, not a snapshot match: an absent operand never
-                # compares equal to a recorded one.
-                provider_result = vapor_pressure_diagnostic
-                fresh_diagnostic = vapor_pressure_diagnostic
-                fresh_pressures = {
-                    species: vapor_pressures[species]
-                    for species in active_species
-                    if species in vapor_pressures
                 }
                 iteration_transport_pO2 = initial_transport_pO2_bar
             elif callable(dispatch_current) and (
@@ -4985,10 +4965,6 @@ class EvaporationMixin:
                 )
             }
             if closure_failures:
-                if failed_root_diagnostic is None:
-                    failed_root_diagnostic = langmuir_surface.as_diagnostic()
-                    failed_root_diagnostic['overhead_partials_Pa'] = dict(partials)
-                    failed_root_diagnostic['overhead_pressure_Pa'] = film_pressure
                 EvaporationMixin._classify_hour_vapour_availability(
                     self,
                     equilibrium,
@@ -5106,8 +5082,6 @@ class EvaporationMixin:
             diagnostic["overhead_partials_Pa"] = dict(partials)
             diagnostic["overhead_pressure_Pa"] = film_pressure
             self._last_langmuir_surface_oxygen = diagnostic
-        elif failed_root_diagnostic is not None:
-            self._last_langmuir_surface_oxygen = failed_root_diagnostic
         self._last_vapour_batch_selector_overlay = copy.deepcopy(
             selector_flux_overlay
         )
@@ -5244,7 +5218,6 @@ class EvaporationMixin:
             restarted_unavailable_species = set()
             restarted_typed_refusals = {}
             late_unavailability_restart_used = False
-            self._langmuir_flux_closure_context = None
             from simulator.condensation import (
                 _resolve_lennard_jones_parameters,
                 _knudsen_number,
@@ -9485,9 +9458,13 @@ class EvaporationMixin:
         vapor_pressure_diagnostic = dict(
             getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
         )
-        transport_pO2_bar = pressure_vapour_evaluation_consumed(
-            vapor_pressure_diagnostic,
-            dispatch_pO2_bar=getattr(equilibrium, 'pO2_bar', None),
+        # Keep batch and carrier snapshots on the same d-401 evaluation stamp.
+        # Without a stamp the batch cannot authorize reuse; the active-set pass
+        # must evaluate at its current operand.
+        transport_pO2_bar = (
+            getattr(self, '_evaluated_transport_pO2_bar', None)
+            if getattr(self, '_evaluated_transport_pO2_recorded', False)
+            else None
         )
         source_reaction_fO2_bar = vapor_pressure_diagnostic.get(
             'source_reaction_fO2_bar'

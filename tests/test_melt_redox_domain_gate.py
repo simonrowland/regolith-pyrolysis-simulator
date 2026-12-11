@@ -17,6 +17,13 @@ def _redox_liquid_predicate(curve, *, fe_respeciation=True):
             }
         ),
     )
+    # Keep this in-band Kress91 silicate fixture on the real shared liquid
+    # predicate used by floor admission; the SimpleNamespace has no mixin.
+    simulator._melt_redox_temperature_shift_is_liquid = (
+        PyrolysisSimulator._melt_redox_temperature_shift_is_liquid.__get__(
+            simulator
+        )
+    )
     predicate = (
         PyrolysisSimulator._fe_redox_respeciation_has_liquid_authority
         if fe_respeciation

@@ -86,7 +86,6 @@ from simulator.vapour_rail.instrumentation import (
     serialize_vapour_answer,
     serialize_vapour_batch,
 )
-from simulator.chemistry.melt_activity import single_cation_mole_fractions
 from simulator.vapour_rail.u0_manifest import load_u0_manifest
 
 
@@ -1419,9 +1418,10 @@ def test_missing_activity_is_flagged_value_or_declared_henrian_upper_bound() -> 
     assert activity.verdict is ActivityVerdictKind.STATUS_BEARING_VALUE
     assert activity.reason == ActivityRefusalCode.MISSING_EVIDENCE.value
     assert activity.refusal_code is ActivityRefusalCode.MISSING_EVIDENCE
-    expected_parent_oxide_x = single_cation_mole_fractions(
-        ledger['process.cleaned_melt']
-    )['K2O']
+    # The parent-oxide basis contains 1 mol K2O, which contributes 2 mol K
+    # cations. KO0.5 is a gas-species formula, not another melt oxide entry,
+    # so X_K2O = 2 / 2 = 1 on the single-cation basis.
+    expected_parent_oxide_x = 1.0
     assert activity.value == pytest.approx(expected_parent_oxide_x)
     assert activity.derivation["input_parent_oxide_mole_fraction"] == pytest.approx(
         expected_parent_oxide_x

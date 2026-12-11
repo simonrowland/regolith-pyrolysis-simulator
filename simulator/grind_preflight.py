@@ -440,7 +440,7 @@ def assert_strict_vapor_result_payload(
 
 def assert_strict_vapor_result_store(
     db_path: Path,
-    decode_result_payload: Callable[[Any, Any], tuple[Any, Any]],
+    decode_result_payload: Callable[[Any, Any], tuple[Any, Any]] | None = None,
     *,
     context: str | None = None,
     approved_sources: frozenset[str] = APPROVED_LIVE_VAPOR_SOURCES,
@@ -487,10 +487,14 @@ def assert_strict_vapor_result_store(
         checked_rows += 1
         row_context = f"{context}:{row['cache_key']}"
         eval_spec = _json_mapping(row["eval_spec"], f"{row_context}.eval_spec")
-        _margins, result_blob = decode_result_payload(
-            None,
-            row["result_blob"],
-        )
+        if decode_result_payload is None:
+            result_blob = _json_value(
+                row["result_blob"], f"{row_context}.result_blob"
+            )
+        else:
+            _margins, result_blob = decode_result_payload(
+                None, row["result_blob"]
+            )
         notes = _json_value(row["notes"], f"{row_context}.notes")
         assert_strict_vapor_config(
             eval_spec,
