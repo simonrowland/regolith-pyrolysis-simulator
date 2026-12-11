@@ -3814,15 +3814,22 @@ class EvaporationMixin:
         vapor_pressure_diagnostic = dict(
             getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
         )
-        # d-401's evaluation owner stamped the operand the provider consumed.
-        # The equilibrium result has no transport-pO2 field, and the reservoir
-        # may already have advanced since this publication. An absent stamp
-        # stays absent so it cannot authorize snapshot reuse.
-        initial_transport_pO2 = (
-            getattr(self, '_evaluated_transport_pO2_bar', None)
-            if getattr(self, '_evaluated_transport_pO2_recorded', False)
+        # Keep the diagnostic operand when present, as green did; d-401's
+        # stamp supplies it when a replayed diagnostic omits pO2. Pass-0
+        # reuse separately checks whether d-401 recorded a known operand.
+        initial_transport_pO2_recorded = bool(
+            getattr(self, '_evaluated_transport_pO2_recorded', False)
+        )
+        initial_transport_pO2_stamp = (
+            _positive_transport_pO2_bar(
+                getattr(self, '_evaluated_transport_pO2_bar', None)
+            )
+            if initial_transport_pO2_recorded
             else None
         )
+        initial_transport_pO2 = vapor_pressure_diagnostic.get('pO2_bar')
+        if initial_transport_pO2 is None:
+            initial_transport_pO2 = initial_transport_pO2_stamp
         self._last_vapour_batch_terminal_outcome = None
         self._last_vapour_batch_selector_overlay = None
         self._last_vapour_carrier_snapshots = {}
@@ -3906,18 +3913,9 @@ class EvaporationMixin:
                 effective_pressure_source,
             )
 
-        if isinstance(initial_transport_pO2, bool):
-            initial_transport_pO2 = None
-        else:
-            try:
-                initial_transport_pO2 = float(initial_transport_pO2)
-            except (TypeError, ValueError, OverflowError):
-                initial_transport_pO2 = None
-            if (
-                initial_transport_pO2 is not None
-                and not math.isfinite(initial_transport_pO2)
-            ):
-                initial_transport_pO2 = None
+        initial_transport_pO2 = _positive_transport_pO2_bar(
+            initial_transport_pO2
+        )
         effective_pressure_source = _pre_rg_effective_pressure_source(
             self.vapor_pressures,
             equilibrium,
@@ -4543,22 +4541,65 @@ class EvaporationMixin:
                 and not isinstance(trial_transport_pO2, bool)
                 and math.isfinite(float(trial_transport_pO2))
             )
+            explicit_positive_trial = 'observation_pO2_bar' in dispatch_kwargs
+            no_recorded_batch_pass = (
+                _pass == 0
+                and not zero_trial_o2_observation
+                and not initial_transport_pO2_recorded
+                and not explicit_positive_trial
+                and not any(
+                    isinstance(
+                        snapshots.get(species), _VapourCarrierSnapshot
+                    )
+                    and snapshots[species].fresh_required
+                    for species in active_species
+                )
+            )
             initial_snapshot_pass = (
                 _pass == 0
                 and not zero_trial_o2_observation
-                and transport_operand_is_finite
+                and not no_recorded_batch_pass
+                and (
+                    (
+                        initial_transport_pO2_recorded
+                        and initial_transport_pO2_stamp is not None
+                        and transport_operand_is_finite
+                        and initial_transport_pO2_stamp
+                        == trial_transport_pO2
+                    )
+                    or (
+                        not initial_transport_pO2_recorded
+                        and explicit_positive_trial
+                        and transport_operand_is_finite
+                        and initial_transport_pO2 is not None
+                        and initial_transport_pO2 == trial_transport_pO2
+                    )
+                )
                 and all(
                     isinstance(
                         snapshots.get(species), _VapourCarrierSnapshot
                     )
                     and snapshots[species].pressure_Pa is not None
                     and not snapshots[species].fresh_required
+                    and snapshots[species].transport_pO2_bar is not None
                     and snapshots[species].transport_pO2_bar
                     == trial_transport_pO2
                     for species in active_species
                 )
             )
-            if initial_snapshot_pass:
+            if no_recorded_batch_pass:
+                # Green reused the initial publication without an operand
+                # check when this host had not recorded an evaluation. A
+                # reopened carrier still requires the provider to run again.
+                provider_result = vapor_pressure_diagnostic
+                fresh_diagnostic = vapor_pressure_diagnostic
+                fresh_pressures = {
+                    species: vapor_pressures[species]
+                    for species in active_species
+                    if species in vapor_pressures
+                }
+                iteration_transport_pO2 = initial_transport_pO2_bar
+            elif initial_snapshot_pass:
                 # The batch publication is already a provider evaluation at
                 # these exact transport operands. Keep its whole per-carrier
                 # snapshot for the first closure instead of redispatching and
@@ -4597,6 +4638,16 @@ class EvaporationMixin:
                         )
                     fresh_pressures = (
                         pressure_value if isinstance(pressure_value, Mapping) else {}
+                    )
+                    remember_evaluated_transport_pO2(
+                        self,
+                        pressure_vapour_evaluation_consumed(
+                            fresh_diagnostic,
+                            dispatch_pO2_bar=iteration_transport_pO2,
+                        ),
+                    )
+                    iteration_transport_pO2 = getattr(
+                        self, '_evaluated_transport_pO2_bar', None
                     )
             if zero_trial_o2_observation:
                 # A zero observation is not sent to the provider. Re-evaluate
@@ -9458,14 +9509,15 @@ class EvaporationMixin:
         vapor_pressure_diagnostic = dict(
             getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
         )
-        # Keep batch and carrier snapshots on the same d-401 evaluation stamp.
-        # Without a stamp the batch cannot authorize reuse; the active-set pass
-        # must evaluate at its current operand.
-        transport_pO2_bar = (
-            getattr(self, '_evaluated_transport_pO2_bar', None)
-            if getattr(self, '_evaluated_transport_pO2_recorded', False)
-            else None
-        )
+        # Keep green's diagnostic operand for the initial batch. The d-401
+        # stamp supplies it only when the restored diagnostic omits pO2.
+        transport_pO2_bar = vapor_pressure_diagnostic.get('pO2_bar')
+        if transport_pO2_bar is None and getattr(
+            self, '_evaluated_transport_pO2_recorded', False
+        ):
+            transport_pO2_bar = getattr(
+                self, '_evaluated_transport_pO2_bar', None
+            )
         source_reaction_fO2_bar = vapor_pressure_diagnostic.get(
             'source_reaction_fO2_bar'
         )
