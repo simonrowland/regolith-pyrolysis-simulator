@@ -13,13 +13,20 @@ import yaml
 
 import simulator.capacity_coupling as capacity_coupling
 import simulator.chemistry.melt_activity as melt_activity
-from engines.builtin.evaporation_flux import _NONTRIVIAL_FLUX_KG_HR
+from engines.builtin.evaporation_flux import (
+    _NONTRIVIAL_FLUX_KG_HR,
+    _registry_species_molar_mass_kg_mol,
+)
 from engines.builtin.overhead_bleed import (
     BuiltinOverheadBleedProvider,
     OXYGEN_SPECIES,
     compressible_pressure_capacity_fraction,
 )
 from simulator.accounting import AtomLedger, resolve_species_formula
+from simulator.accounting.completeness import (
+    _account_species_formula,
+    _species_mol,
+)
 from simulator.alpha_kinetics import ANALYTICAL_UPPER_BOUND_ALPHA_STATUS
 from simulator.capacity_coupling import (
     CapacityCouplingRefusalError,
@@ -40,7 +47,10 @@ from simulator.evaporation import (
     _pre_rg_effective_pressure_source,
     production_vapor_molar_mass_g_per_mol,
 )
-from simulator.condensation import _species_molar_flow_mol_s
+from simulator.condensation import (
+    _molecular_mass_kg_per_molecule,
+    _species_molar_flow_mol_s,
+)
 from simulator.physical_constants import GAS_CONSTANT, PA_PER_BAR
 from simulator.state import CampaignPhase, EvaporationFlux
 from simulator.vapour_rail.activity import ActivityVerdictKind
@@ -123,11 +133,36 @@ def test_evaporation_condensation_and_ledger_share_formula_registry_masses():
     }
     assert species_rows
     for species in sorted(species_rows):
-        formula = resolve_species_formula(species, registry)
+        formula_text = str(species_rows[species].get("formula") or species)
+        formula = resolve_species_formula(formula_text, registry)
         formula_mass_g_mol = formula.molar_mass_g_mol
+        completeness_formula = _account_species_formula(species)
+        assert completeness_formula.molar_mass_kg_per_mol() == (
+            formula.molar_mass_kg_per_mol()
+        )
+        assert _species_mol(
+            species, formula.molar_mass_kg_per_mol()
+        ) == pytest.approx(1.0, rel=1.0e-15, abs=0.0)
+        assert _registry_species_molar_mass_kg_mol(species, registry) == (
+            formula.molar_mass_kg_per_mol()
+        )
         assert production_vapor_molar_mass_g_per_mol(
             vapor_catalog, species, registry
         ) == formula_mass_g_mol
+        if species.endswith("_gas") and species_rows[species].get("formula"):
+            molecule_mass_kg = _molecular_mass_kg_per_molecule(
+                species,
+                vapor_pressure_data=vapor_catalog,
+                species_formula_registry={},
+            )
+            # Formula molar mass [kg/mol] divided by the exact Avogadro
+            # constant [molecules/mol] gives kg/molecule; the vapor row's
+            # declared formula resolves gas aliases without a caller mass map.
+            assert molecule_mass_kg == pytest.approx(
+                formula.molar_mass_kg_per_mol() / 6.02214076e23,
+                rel=1.0e-15,
+                abs=0.0,
+            )
 
         one_mol_per_second_rate = (
             formula.molar_mass_kg_per_mol() * 3600.0
@@ -135,7 +170,6 @@ def test_evaporation_condensation_and_ledger_share_formula_registry_masses():
         assert _species_molar_flow_mol_s(
             species,
             one_mol_per_second_rate,
-            vapor_pressure_data=vapor_catalog,
             species_formula_registry=registry,
         ) == pytest.approx(1.0, rel=1.0e-15, abs=0.0)
 
@@ -148,6 +182,9 @@ def test_evaporation_condensation_and_ledger_share_formula_registry_masses():
         assert lot.species_moles_for(registry)[species] == pytest.approx(
             1.0, rel=1.0e-15, abs=0.0
         )
+    assert _registry_species_molar_mass_kg_mol(
+        "Unobtainium", registry
+    ) is None
 
 
 def _record_transport_estimates(sim):
@@ -1131,18 +1168,19 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
 
     deterministic_gate_payload(sim)
     # The first C0 step uses d-252's 1 mbar Ar cover and 200 C/h ramp. The
-    # publisher records TiO in zero_net when its computed drive is non-positive;
-    # this typed zero is distinct from a positive sub-floor prediction.
+    # publisher records a zero committed TiO flux; that does not prove the
+    # sign of the thermodynamic drive. Positive sub-floor rates use a separate
+    # typed bucket.
     ceiling_flux_species = {"Ca", "CaO_gas", "TiO2_gas"}
     from tests.studio_pin_support import capacity_pin_values
 
     pins = capacity_pin_values(snapshot)
     flux_diagnostic = sim._last_evaporation_flux_diagnostic
     zero_net_rates = flux_diagnostic["zero_net_evaporation_flux"]
-    # Premise: J<=0 is assigned 0 kg/h by the series publisher and lands in
-    # zero_net_evaporation_flux; no positive rate is hidden by the 1e-12 kg/h
-    # debit floor. Units are kg/h. Limit: this checks this C0 step's computed
-    # drive, not a universal TiO equilibrium direction.
+    # Premise: the typed zero-net bucket records a zero committed kg/h rate;
+    # absence from below_threshold_evaporation_flux proves it was not withheld
+    # as a positive sub-floor rate. Units are kg/h. Limit: this says nothing
+    # about the sign of the unreported drive or a universal TiO direction.
     assert zero_net_rates["TiO"] == pytest.approx(0.0, rel=0.0, abs=0.0)
     assert "TiO" not in flux_diagnostic["evaporation_flux_kg_hr"]
     assert "TiO" not in (

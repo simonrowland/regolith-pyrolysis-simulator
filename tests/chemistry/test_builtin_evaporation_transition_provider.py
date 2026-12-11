@@ -102,22 +102,25 @@ def test_overhead_na_withdrawal_preserves_mixed_origins(
     origins = withdrawal.debits[0].origin_atom_moles
     assert origins["feedstock"]["Na"] == pytest.approx(1.0)
     assert origins["reagent"]["Na"] == pytest.approx(3.0)
-    assert withdrawal.debits[0].attribution_method_by_element["Na"] == "pool_ratio"
+    assert withdrawal.debits[0].attribution_method_by_element["Na"] == "tracked"
     assert ledger.origin_atom_moles_by_account()["process.overhead_gas"]["Na"] == pytest.approx(
         {"feedstock": 1.0, "reagent": 3.0}
     )
 
-    # Declaring Na must leave the guard intact for every undeclared element.
+    # Per-species books now cover K as well as Na; mixed K is drawn from its
+    # own species pool and reports tracked attribution.
     for origin, mol in (("feedstock", 1.0), ("reagent", 3.0)):
         ledger.load_external_mol(
             "process.overhead_gas", {"K": mol}, material_origin=origin,
         )
     k_molar_mass = resolve_species_formula("K", ledger.registry).molar_mass_kg_per_mol()
-    with pytest.raises(OriginUnresolvedError, match="explicitly amalgamated pool"):
-        ledger.move(
-            "test_undeclared_k_capture", "process.overhead_gas",
-            "process.condensation_train", {"K": 2.0 * k_molar_mass},
-        )
+    k_withdrawal = ledger.move(
+        "test_mixed_k_capture", "process.overhead_gas",
+        "process.condensation_train", {"K": 2.0 * k_molar_mass},
+    )
+    assert k_withdrawal.debits[0].origin_atom_moles["feedstock"]["K"] == pytest.approx(1.0)
+    assert k_withdrawal.debits[0].origin_atom_moles["reagent"]["K"] == pytest.approx(1.0)
+    assert k_withdrawal.debits[0].attribution_method_by_element["K"] == "tracked"
     ledger.assert_balanced()
 
 # ---------------------------------------------------------------------------

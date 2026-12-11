@@ -150,7 +150,10 @@ def _close_largest_bucket_residue(
     for key in sorted(capacities):
         if key == last or capacities[key] <= 0.0:
             continue
-        adjustment = residue * capacities[key] / total_headroom
+        # Divide first: at subnormal pool scales, ``residue * capacity`` can
+        # underflow even though the dimensionless headroom fraction and the
+        # final correction are both representable.
+        adjustment = residue * (capacities[key] / total_headroom)
         if adjustment == 0.0:
             continue
         if not _can_absorb(key, adjustment):

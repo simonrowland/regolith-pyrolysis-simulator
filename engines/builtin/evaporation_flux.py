@@ -31,9 +31,8 @@ works. The provider:
   see :meth:`EvaporationMixin._evaporation_stoich` for the source; the
   provider cannot call instance methods, so the caller serialises the
   stoich map into the request),
-- reads per-species molar masses via
-  ``control_inputs['molar_mass_kg_mol']`` (caller pulls these from the
-  same ``vapor_pressures.yaml`` payload the legacy path uses).
+- resolves every species molar mass from the formula registry on the
+  provider account view; caller-supplied mass maps are not flux inputs.
 
 Returns an :class:`IntentResult` with ``transition=None`` (kinetic flux
 is a *diagnostic* per binding spec §3; the atom-conserving ledger
@@ -72,6 +71,8 @@ from simulator.chemistry.kernel.provider import ChemistryProvider
 from simulator.config_flags import bool_feature_flag
 from simulator.physical_constants import PA_PER_BAR
 from simulator.scalar_boundary import is_declared_real_scalar
+from simulator.accounting.exceptions import AccountingError
+from simulator.accounting.formulas import resolve_species_formula
 
 
 _DEFAULT_EVAPORATION_ALPHA = {
@@ -85,15 +86,15 @@ DEFAULT_MELT_SURFACE_RENEWAL_BASE_KG_S_M2_PA = 0.0
 DEFAULT_MELT_SURFACE_RENEWAL_SOURCE = (
     "disabled:missing-species-state-dependent-melt-transfer-inputs"
 )
-# EVAPORATION-only class proxies: systematically composed refractory carriers borrow
-# the stored SiO collision parameters because direct high-temperature transport
-# data are absent, but each retains its formula molar mass. Their collision pair is
-# read from simulator.condensation; this table stores only each formula mass.
+# EVAPORATION-only transport proxies: systematically composed refractory carriers
+# borrow the SiO collision parameters because direct high-temperature transport
+# data are absent. The third item is a Lennard-Jones collision mass in g/mol, not
+# a chemistry molar-mass conversion input.
 # Sanity: SiO itself is the closest measured rail carrier; this proxy affects
 # only continuum gas resistance, never K(T), P_eq, stoichiometry, or the
 # condensation/deposition transport table. Outputs remain status-bearing and
 # direct collision data remain acquisition targets.
-_EVAPORATION_LJ_PROXY_MOLAR_MASSES = {
+_EVAPORATION_LJ_COLLISION_MASS_PROXY_G_MOL = {
     # t-609/t-622: keep the diagnostic monoxide upper-screen flux computable without
     # pretending direct transport authority. The SiO collision class is a
     # status-bearing continuum-resistance proxy; exact formula masses remain
@@ -126,6 +127,31 @@ _EVAPORATION_LJ_PROXY_MOLAR_MASSES = {
     "Si3": 84.2550,
     "SiO2_gas": 60.0830,
 }
+
+
+def _registry_species_molar_mass_kg_mol(
+    species: str,
+    registry: Mapping[str, Any],
+) -> float | None:
+    """Resolve formula mass from the canonical species formula registry.
+
+    Catalog gas aliases use their declared formula IDs (for example,
+    ``CaO_gas`` declares ``CaO``). The registry entry wins; the suffix
+    fallback supports callers with a base-only formula registry. An unknown
+    species remains a typed missing-mass condition.
+    """
+    try:
+        formula = resolve_species_formula(str(species), registry)
+    except AccountingError:
+        name = str(species)
+        if not name.endswith("_gas"):
+            return None
+        try:
+            formula = resolve_species_formula(name[:-4], registry)
+        except AccountingError:
+            return None
+    mass = formula.molar_mass_kg_per_mol()
+    return mass if math.isfinite(mass) and mass > 0.0 else None
 
 
 class EvaporationFluxConfigurationError(ValueError):
@@ -847,14 +873,16 @@ def _series_resistance_evaporation_flux_kg_m2_s(
             raise EvaporationFluxConfigurationError(
                 "gas resistance requires positive overhead_pressure_pa"
             )
-        proxy_molar_mass = _EVAPORATION_LJ_PROXY_MOLAR_MASSES.get(species)
+        proxy_collision_mass_g_mol = (
+            _EVAPORATION_LJ_COLLISION_MASS_PROXY_G_MOL.get(species)
+        )
         species_params = None
-        if proxy_molar_mass is not None:
+        if proxy_collision_mass_g_mol is not None:
             sio_sigma, sio_epsilon, _sio_molar_mass = _LENNARD_JONES_PARAMS["SiO"]
             species_params = (
                 sio_sigma,
                 sio_epsilon,
-                proxy_molar_mass,
+                proxy_collision_mass_g_mol,
             )
         d_ab_m2_s = _chapman_enskog_d_ab_m2_s(
             species,
@@ -1080,6 +1108,7 @@ def _solid_host_accepted_extents(
 def _solid_host_bakeout_result(
     *,
     controls: Mapping[str, Any],
+    species_formula_registry: Mapping[str, Any],
     control_audit: Any,
     temperature_K: float,
 ) -> IntentResult:
@@ -1127,9 +1156,6 @@ def _solid_host_bakeout_result(
     overhead = controls.get("overhead_partials_Pa") or {}
     if not isinstance(overhead, Mapping):
         overhead = {}
-    molar_mass = controls.get("molar_mass_kg_mol") or {}
-    if not isinstance(molar_mass, Mapping):
-        molar_mass = {}
     reactions = controls.get("reactions") or []
     if not isinstance(reactions, (list, tuple)):
         return _done("unavailable", "missing_reactions")
@@ -1137,6 +1163,7 @@ def _solid_host_bakeout_result(
     priced: list[dict[str, Any]] = []
     unavailable: list[dict[str, str]] = []
     host_remaining: dict[str, float] = {}
+    molar_mass: dict[str, float] = {}
     unsourced_alpha: list[str] = []
 
     for reaction in reactions:
@@ -1204,20 +1231,30 @@ def _solid_host_bakeout_result(
         if alpha is None:
             unsourced_alpha.append(reaction_id or driver)
             continue
-        driver_mass = _solid_host_positive(molar_mass.get(driver))
+        driver_mass = _solid_host_positive(
+            _registry_species_molar_mass_kg_mol(
+                driver, species_formula_registry
+            )
+        )
         if driver_mass is None:
             unavailable.append({
                 "reaction_id": reaction_id,
                 "reason": "missing_molar_mass",
             })
             continue
+        molar_mass[driver] = driver_mass
         missing_product_mass = False
         for species, phase, nu in terms:
-            if phase == "gas" and nu > 0.0 and _solid_host_positive(
-                molar_mass.get(species)
-            ) is None:
-                missing_product_mass = True
-                break
+            if phase == "gas" and nu > 0.0:
+                product_mass = _solid_host_positive(
+                    _registry_species_molar_mass_kg_mol(
+                        species, species_formula_registry
+                    )
+                )
+                if product_mass is None:
+                    missing_product_mass = True
+                    break
+                molar_mass[species] = product_mass
         if missing_product_mass:
             unavailable.append({
                 "reaction_id": reaction_id,
@@ -1397,11 +1434,6 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
         )
 
     def dispatch(self, request: IntentRequest) -> IntentResult:
-        # Lazy import: simulator.state pulls in simulator/__init__ which
-        # re-enters this module during package init -- see
-        # engines/builtin/__init__.py for the cycle description.
-        from simulator.state import MOLAR_MASS
-
         wrong_intent = reject_wrong_intent(
             request, ChemistryIntent.EVAPORATION_FLUX
         )
@@ -1415,6 +1447,9 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
         T_C = request.temperature_C
         T_K = T_C + 273.15
         controls = unpack_controls(request)
+        species_formula_registry = (
+            request.account_view.species_formula_registry
+        )
         # Uncertified melt-resistance model is refused at any T so the
         # hostile config cannot ride a cold early-return (T<400) as silent ok.
         series_config_early = controls.get("evaporation_series_resistance") or {}
@@ -1444,6 +1479,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
         if controls.get("solid_host_bakeout"):
             return _solid_host_bakeout_result(
                 controls=controls,
+                species_formula_registry=species_formula_registry,
                 control_audit=control_audit,
                 temperature_K=T_K,
             )
@@ -1489,14 +1525,12 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             or {}
         )
         pO2_bar = controls.get("pO2_bar")
-        molar_masses_kg_mol = dict(controls.get("molar_mass_kg_mol") or {})
         stoich_by_species = dict(controls.get("stoich_by_species") or {})
         available_oxide_kg = dict(controls.get("available_oxide_kg") or {})
 
         for mapping_name, values in (
             ("vapour_batch_flux_pressures_Pa", vapor_pressures),
             ("overhead_partials_Pa", overhead_partials),
-            ("molar_mass_kg_mol", molar_masses_kg_mol),
             ("available_oxide_kg", available_oxide_kg),
         ):
             if any(
@@ -1675,12 +1709,11 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                     )
                     if available_parent_kg <= 1.0e-12:
                         continue
-                M_kg_mol = molar_masses_kg_mol.get(species)
-                if M_kg_mol is None or M_kg_mol <= 0.0:
-                    molar_mass_g_mol = MOLAR_MASS.get(species)
-                    if molar_mass_g_mol is None or molar_mass_g_mol <= 0.0:
-                        continue
-                    M_kg_mol = molar_mass_g_mol / 1000.0
+                M_kg_mol = _registry_species_molar_mass_kg_mol(
+                    str(species), species_formula_registry
+                )
+                if M_kg_mol is None:
+                    continue
                 hkl_upper_bound_rate_kg_hr = (
                     alpha
                     * hertz_knudsen_k_kg_s_m2_pa(T_K, M_kg_mol)
@@ -1808,20 +1841,23 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
         for species, P_eq_Pa in vapor_pressures.items():
             P_eq_Pa = float(P_eq_Pa)
             if P_eq_Pa <= 0:
-                # No evaporative drive. Record a computed zero only when
-                # this carrier has the mass and stoich a positive flux
-                # would have used. Missing mass or stoich stays an
-                # omission, not a physical zero, and does not grow the
-                # missing-molar-mass warning this branch has always skipped.
+                # No evaporative drive, but still require a registry formula:
+                # an unknown species is a typed refusal, never a silently
+                # accepted zero row. A known zero is recorded only when its
+                # positive-flux stoichiometry is also available.
                 named = str(species)
-                molar = molar_masses_kg_mol.get(species)
-                if molar is None or float(molar) <= 0.0:
-                    molar_g = MOLAR_MASS.get(named)
-                    computable_mass = (
-                        molar_g is not None and float(molar_g) > 0.0
-                    )
-                else:
-                    computable_mass = True
+                computable_mass = (
+                    _registry_species_molar_mass_kg_mol(
+                        named, species_formula_registry
+                    ) is not None
+                )
+                if not computable_mass:
+                    missing_molar_mass[named] = {
+                        "policy": "typed_refusal_missing_registry_formula",
+                        "registry": "request.account_view.species_formula_registry",
+                        "P_eq_Pa": P_eq_Pa,
+                    }
+                    continue
                 stoich_zero = stoich_by_species.get(species) or {}
                 oxide_per_product = float(
                     stoich_zero.get("oxide_per_product_kg") or 0.0
@@ -1830,21 +1866,19 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                     zero_net_flux_kg_hr[named] = 0.0
                 continue
 
-            # Molar mass: prefer the per-species value the caller looked
-            # up from vapor_pressures.yaml; fall back to the grounded global
-            # MOLAR_MASS table. Never guess a molar mass for HK flux.
-            M_kg_mol = molar_masses_kg_mol.get(species)
-            if M_kg_mol is None or M_kg_mol <= 0.0:
-                molar_mass_g_mol = MOLAR_MASS.get(species)
-                if molar_mass_g_mol is None or molar_mass_g_mol <= 0.0:
-                    missing_molar_mass[species] = {
-                        "policy": "fail_loud_missing_molar_mass",
-                        "data_file": "data/vapor_pressures.yaml",
-                        "control": "molar_mass_kg_mol",
-                        "P_eq_Pa": P_eq_Pa,
-                    }
-                    continue
-                M_kg_mol = molar_mass_g_mol / 1000.0
+            # Chemistry mass comes only from the formula registry. Missing
+            # formulas are typed below; no caller map or state table may
+            # substitute a different kg-to-mol conversion.
+            M_kg_mol = _registry_species_molar_mass_kg_mol(
+                str(species), species_formula_registry
+            )
+            if M_kg_mol is None:
+                missing_molar_mass[str(species)] = {
+                    "policy": "typed_refusal_missing_registry_formula",
+                    "registry": "request.account_view.species_formula_registry",
+                    "P_eq_Pa": P_eq_Pa,
+                }
+                continue
 
             stoich = stoich_by_species.get(species) or {}
             oxide_per_product_kg = float(stoich.get("oxide_per_product_kg") or 0.0)
@@ -2016,7 +2050,11 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             else:
                 below_threshold_flux_kg_hr[species] = rate_kg_hr
 
-        if missing_transport_parameters and not computable_transport_species:
+        if (
+            missing_transport_parameters
+            and not computable_transport_species
+            and not missing_molar_mass
+        ):
             return IntentResult(
                 intent=ChemistryIntent.EVAPORATION_FLUX,
                 status="unavailable",
@@ -2078,9 +2116,9 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             )
         if missing_molar_mass:
             diagnostic["missing_molar_mass"] = missing_molar_mass
+            diagnostic["reason"] = "missing_registry_formula"
             warning_messages.append(
-                "missing molar_mass_g_mol for evaporation species in "
-                "data/vapor_pressures.yaml: "
+                "missing formula-registry molar mass for evaporation species: "
                 + ", ".join(sorted(missing_molar_mass))
             )
         if continuum_extrapolation is not None:
@@ -2122,7 +2160,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
 
         return IntentResult(
             intent=ChemistryIntent.EVAPORATION_FLUX,
-            status="ok",
+            status="refused" if missing_molar_mass else "ok",
             transition=None,
             control_audit=control_audit,
             diagnostic=diagnostic,

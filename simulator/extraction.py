@@ -227,7 +227,6 @@ class ExtractionMixin:
         *,
         reason: str,
         material_origin: str | None = None,
-        amalgamated_pool: bool = False,
     ) -> float:
         kg = max(0.0, float(kg))
         if kg <= self._LEDGER_KG_TOL:
@@ -241,7 +240,6 @@ class ExtractionMixin:
             {species: kg},
             reason=reason,
             material_origin=material_origin,
-            amalgamated_pool=amalgamated_pool,
         )
         return kg
 
@@ -3112,7 +3110,6 @@ class ExtractionMixin:
             species,
             recovered_kg,
             reason=f'recovered {species} condensate transfer',
-            amalgamated_pool=species in {'Na', 'K', 'Mg'},
         )
         self._remove_stage_collection_source_projection(
             source_account, species, moved_kg

@@ -562,7 +562,7 @@ def test_mixed_origin_overhead_oxygen_allows_partial_respeciation_withdrawal(
     assert total_overhead_o_atoms_mol == pytest.approx(
         0.90, rel=0.0, abs=1.0e-14
     )
-    assert o2_debit.attribution_method_by_element["O"] == "pool_ratio"
+    assert o2_debit.attribution_method_by_element["O"] == "tracked"
     assert o2_debit.origin_atom_moles["reagent"]["O"] == pytest.approx(
         0.10, rel=0.0, abs=1.0e-14
     )
@@ -602,10 +602,14 @@ def test_mixed_origin_overhead_oxygen_allows_partial_respeciation_withdrawal(
     assert sim.atom_ledger.mol_by_account("process.overhead_gas").get(
         "O2", 0.0
     ) == pytest.approx(0.0, rel=0.0, abs=1.0e-14)
-    assert sim.atom_ledger._overhead_species_o_origin_moles["SiO"][
-        "feedstock"
-    ] == pytest.approx(0.40, rel=0.0, abs=1.0e-14)
-    assert sim.atom_ledger._overhead_species_o_origin_moles.get("O2", {}) == {}
+    assert sim.atom_ledger._species_origin_atom_moles[
+        "process.overhead_gas"
+    ]["O"]["SiO"]["feedstock"] == pytest.approx(
+        0.40, rel=0.0, abs=1.0e-14
+    )
+    assert "O2" not in sim.atom_ledger._species_origin_atom_moles[
+        "process.overhead_gas"
+    ].get("O", {})
     total_o_after = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("O", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -742,14 +746,18 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
         observed["species_o_before_settle"] = {
             species: dict(origins)
             for species, origins in (
-                sim.atom_ledger._overhead_species_o_origin_moles.items()
+                sim.atom_ledger._species_origin_atom_moles[
+                    "process.overhead_gas"
+                ]["O"].items()
             )
         }
         settle(same_hour_inlet_o2_mol=same_hour_inlet_o2_mol)
         observed["species_o_after_settle"] = {
             species: dict(origins)
             for species, origins in (
-                sim.atom_ledger._overhead_species_o_origin_moles.items()
+                sim.atom_ledger._species_origin_atom_moles[
+                    "process.overhead_gas"
+                ]["O"].items()
             )
         }
 
@@ -1457,10 +1465,12 @@ def test_c3_shuttle_na_and_na2_vapour_keep_mixed_parent_origins(
     overhead_mol = sim.atom_ledger.mol_by_account().get(
         "process.overhead_gas", {}
     )
-    species_na_origins = sim.atom_ledger._overhead_species_na_origin_moles
-    species_na_unresolved = (
-        sim.atom_ledger._overhead_species_na_unresolved_moles
-    )
+    species_na_origins = sim.atom_ledger._species_origin_atom_moles[
+        "process.overhead_gas"
+    ]["Na"]
+    species_na_unresolved = sim.atom_ledger._species_unresolved_atom_moles.get(
+        "process.overhead_gas", {}
+    ).get("Na", {})
     for species in ("Na", "Na2"):
         atoms_per_molecule = float(
             resolve_species_formula(

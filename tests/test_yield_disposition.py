@@ -500,38 +500,25 @@ def test_partial_mixed_origin_withdrawal_requires_amalgamated_pool() -> None:
 
 
 @pytest.mark.parametrize("element", ("Na", "Mg"))
-def test_amalgamated_reagent_pool_uses_input_ratio_and_closes_exactly(
+def test_cleaned_melt_pool_uses_input_ratio_and_closes_exactly(
     element: str,
 ) -> None:
     ledger = AtomLedger()
     ledger.load_external(
-        "process.raw_feedstock",
+        "process.cleaned_melt",
         {element: 1.0},
         source="feedstock",
         material_origin="feedstock",
     )
     ledger.load_external(
-        f"reservoir.reagent.{element}",
+        "process.cleaned_melt",
         {element: 0.5},
         source="reagent",
         material_origin="reagent",
     )
     ledger.move(
-        "feedstock_to_pool",
-        "process.raw_feedstock",
-        "process.reagent_inventory",
-        {element: 1.0},
-    )
-    ledger.move(
-        "reagent_to_pool",
-        f"reservoir.reagent.{element}",
-        "process.reagent_inventory",
-        {element: 0.5},
-        amalgamated_pool=True,
-    )
-    ledger.move(
         "withdraw_pool",
-        "process.reagent_inventory",
+        "process.cleaned_melt",
         "process.condensation_train",
         {element: 0.75},
     )
@@ -1647,7 +1634,6 @@ def _refusal_sequence_session(
                     + 0.5 * POOL_WITHDRAWAL_RELATIVE_TOLERANCE
                 )
             },
-            amalgamated_pool=True,
         )
         active_ledger.load_external_mol(
             "process.reagent_added",
@@ -1706,7 +1692,6 @@ def test_run_executor_refusal_rollback_owns_all_ledger_state() -> None:
             "process.raw_feedstock",
             "process.condensation_train",
             {"Na": 1.0},
-            amalgamated_pool=True,
         )
         active_ledger.load_external_mol(
             "process.reagent_added",

@@ -3885,7 +3885,6 @@ class CondensationModel:
             if not o2_already_on_inlet:
                 carrier_mol_s, _ = _inlet_carrier_molar_flow_mol_s(
                     evap_flux.species_kg_hr, inlet_partials, total_pa,
-                    vapor_pressure_data=self.vapor_pressure_data,
                     species_formula_registry=self.species_formula_registry,
                 )
                 # The existing parcel interval is one hour. Committed O2
@@ -3893,7 +3892,7 @@ class CondensationModel:
                 # Normalize with the explicit transport carrier once.
                 mixture_mol_s = {
                     sp: _species_molar_flow_mol_s(
-                        sp, rate, vapor_pressure_data=self.vapor_pressure_data,
+                        sp, rate,
                         species_formula_registry=self.species_formula_registry,
                     ) for sp, rate in source_rates.items()
                 }
@@ -4186,7 +4185,6 @@ class CondensationModel:
             stage_molar_flow_mol_s = carrier_mol_s + _tracked_molar_flow_mol_s(
                 flowing_rates,
                 vapour_species,
-                vapor_pressure_data=self.vapor_pressure_data,
                 species_formula_registry=self.species_formula_registry,
             )
             heat_transfer_notice = None
@@ -7943,7 +7941,6 @@ def _species_molar_flow_mol_s(
     species: str,
     rate_kg_hr: float,
     *,
-    vapor_pressure_data: Mapping[str, Any] | None,
     species_formula_registry: Mapping[str, Any] | None = None,
 ) -> float:
     """Convert kg/h to mol/s with the account's canonical formula mass."""
@@ -7969,7 +7966,6 @@ def _tracked_molar_flow_mol_s(
     species_kg_hr: Mapping[str, float],
     species_names: tuple[str, ...] | None,
     *,
-    vapor_pressure_data: Mapping[str, Any] | None,
     species_formula_registry: Mapping[str, Any] | None = None,
 ) -> float:
     if species_names is None:
@@ -7983,7 +7979,6 @@ def _tracked_molar_flow_mol_s(
         _species_molar_flow_mol_s(
             str(species),
             rate,
-            vapor_pressure_data=vapor_pressure_data,
             species_formula_registry=species_formula_registry,
         )
         for species, rate in pairs
@@ -7995,7 +7990,6 @@ def _inlet_carrier_molar_flow_mol_s(
     inlet_partials_pa: Mapping[str, float],
     total_pressure_pa: float,
     *,
-    vapor_pressure_data: Mapping[str, Any] | None,
     species_formula_registry: Mapping[str, Any] | None = None,
 ) -> tuple[float, tuple[str, ...] | None]:
     """Carrier mol/s, and which species count as the condensing vapour.
@@ -8017,7 +8011,6 @@ def _inlet_carrier_molar_flow_mol_s(
     vapour_mol_s = _tracked_molar_flow_mol_s(
         inlet_species_kg_hr,
         species_names,
-        vapor_pressure_data=vapor_pressure_data,
         species_formula_registry=species_formula_registry,
     )
     partial_sum_pa = math.fsum(
@@ -9950,9 +9943,19 @@ def _molecular_mass_kg_per_molecule(
     vapor_pressure_data: Mapping[str, Any] | None = None,
     species_formula_registry: Mapping[str, Any] | None = None,
 ) -> float:
+    formula_id = str(species)
+    if isinstance(vapor_pressure_data, Mapping):
+        for family in ("metals", "oxide_vapors"):
+            rows = vapor_pressure_data.get(family) or {}
+            row = rows.get(species) if isinstance(rows, Mapping) else None
+            if isinstance(row, Mapping):
+                formula_id = str(
+                    row.get("formula") or row.get("formula_alias") or species
+                )
+                break
     try:
         molar_mass_g_mol = resolve_species_formula(
-            species, species_formula_registry
+            formula_id, species_formula_registry
         ).molar_mass_g_mol
     except AccountingError as exc:
         raise MolarMassUnavailable(

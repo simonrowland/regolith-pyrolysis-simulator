@@ -460,7 +460,7 @@ def test_stage3_alkali_credit_keeps_alkali_and_well_mixed_o2_origins(
     assert na2o.origin_atom_moles["feedstock"]["O"] == pytest.approx(
         0.75, rel=0.0, abs=1.0e-14
     )
-    remaining_o2_origins = sim.atom_ledger._overhead_species_o_origin_moles[
+    remaining_o2_origins = sim.atom_ledger._species_origin_atom_moles["process.overhead_gas"]["O"][
         "O2"
     ]
     assert remaining_o2_origins["reagent"] == pytest.approx(
@@ -1972,7 +1972,7 @@ def test_mre_partial_na_gas_capture_attributes_origins_pro_rata(
     assert origins == pytest.approx({"feedstock": 0.5, "reagent": 0.5})
     assert sim.atom_ledger.origin_attribution_methods_by_account()[
         "process.overhead_gas"
-    ]["Na"] == "pool_ratio"
+    ]["Na"] == "tracked"
 
 
 def test_evaporation_caller_counts_condensation_degraded_path_engagement(
@@ -2768,6 +2768,120 @@ def test_booked_condensation_uses_reaction_moles_for_debit_and_origin_map(
         assert wall_credit.origin_atom_moles[origin]["Na"] == pytest.approx(
             booked_reaction_mol, rel=5.0e-14, abs=0.0
         )
+
+
+@pytest.mark.parametrize(
+    ("booked_mol", "kg_request_mol", "expected_mol", "withheld"),
+    [
+        (1.000000000001, 1.000000000001, 1.0, True),
+        (0.99, 1.0, 0.99, False),
+    ],
+    ids=["booking-capped-to-live-stock", "booking-extent-is-debit"],
+)
+def test_booked_condensation_extent_caps_to_stock_and_matches_products(
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+    booked_mol,
+    kg_request_mol,
+    expected_mol,
+    withheld,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data,
+    )
+    species = "Na2O_gas"
+    product = "Na2O"
+    molar_mass = resolve_species_formula(
+        species, sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    booking = {
+        "baffle_products_mol": {},
+        "wall_products_mol_by_account": {
+            "process.wall_deposit": {product: booked_mol},
+        },
+        "reaction_legs": [{
+            "surface": "wall",
+            "account": "process.wall_deposit",
+            "reaction_id": "congruent",
+            "vapour_mol": booked_mol,
+            "products_mol": {product: booked_mol},
+            "oxygen_debit_mol": 0.0,
+            "oxygen_credit_mol": 0.0,
+        }],
+    }
+    result = BuiltinCondensationRouteProvider().dispatch(IntentRequest(
+        intent=ChemistryIntent.CONDENSATION_ROUTE,
+        account_view=ProviderAccountView(
+            accounts={
+                "process.overhead_gas": {species: 1.0},
+                "process.condensation_train": {},
+                "process.wall_deposit": {},
+                "terminal.chromium_condensed_oxide_stored": {},
+            },
+            species_formula_registry=sim.species_formula_registry,
+        ),
+        temperature_C=1100.0,
+        pressure_bar=1e-6,
+        control_inputs={
+            "species": species,
+            "condensed_kg": kg_request_mol * molar_mass,
+            "sp_data": {},
+            "wall_deposit_fraction": 1.0,
+            "wall_deposit_account_fractions": {
+                "process.wall_deposit": 1.0,
+            },
+            "wall_temperature_K": 1100.0,
+            "wall_deposit_account_temperatures_K": {
+                "process.wall_deposit": 1100.0,
+            },
+            "wall_reaction_booking": booking,
+        },
+    ))
+
+    assert result.status == "ok"
+    proposal = result.transition
+    assert proposal is not None
+    # Premise: the booking products are created from booked molecule extent.
+    # Algebra chooses min(booked, live stock), with the same factor applied to
+    # products when capped. Units are mol Na2O_gas/Na2O; the independent kg
+    # request cannot add an unbooked debit. Limit: only booked reaction legs
+    # use this path; unbooked captures still use registry kg/mol conversion.
+    assert proposal.debits["process.overhead_gas"][species] == pytest.approx(
+        expected_mol, rel=0.0, abs=0.0
+    )
+    assert proposal.credits["process.wall_deposit"][product] == pytest.approx(
+        expected_mol, rel=0.0, abs=0.0
+    )
+    if withheld:
+        notice = result.diagnostic["condensation_withheld"]
+        assert notice["kind"] == "booked_condensation_capped_to_live_stock"
+        assert notice["withheld_mol"] == pytest.approx(
+            booked_mol - expected_mol, rel=0.0, abs=1.0e-16
+        )
+    else:
+        assert "condensation_withheld" not in result.diagnostic
+
+    ledger = AtomLedger(registry=sim.species_formula_registry)
+    ledger.load_external_mol(
+        "process.overhead_gas", {species: 1.0},
+        source="booked condensation fixture", material_origin="feedstock",
+    )
+    meta = {
+        "origin_credit_sources": result.diagnostic["_origin_credit_sources"]
+    }
+    applied = ledger.apply(LedgerTransition(
+        name="booked_condensation_extent",
+        debits=tuple(
+            ledger.debit_mol(account, molecules)
+            for account, molecules in proposal.debits.items()
+        ),
+        credits=tuple(
+            ledger.credit_mol(account, molecules, meta=meta)
+            for account, molecules in proposal.credits.items()
+        ),
+    ))
+    applied.validate_conservation(sim.species_formula_registry)
 
 
 def test_provider_cro_wall_plan_uses_its_declared_free_reaction(

@@ -3829,7 +3829,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # through reservoir.fo2_buffer and back, because OXYGEN_RESERVOIR_EXCHANGE
         # credits inherit the debited O2 source mapping.
         reagent_o_atoms = float(
-            getattr(self.atom_ledger, "_overhead_species_o_origin_moles", {})
+            getattr(self.atom_ledger, "_species_origin_atom_moles", {})
+            .get("process.overhead_gas", {})
+            .get("O", {})
             .get(OXYGEN_SPECIES, {})
             .get("reagent", 0.0)
         )
@@ -14535,16 +14537,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         provider_diagnostic: Dict[str, Any] = {}
         committed = False
         if provider_reactions:
-            molar_mass_kg_mol: Dict[str, float] = {}
-            for reaction in provider_reactions:
-                for term in reaction.get("stoichiometry") or ():
-                    species = str(term.get("species_id") or "")
-                    if not species or species in molar_mass_kg_mol:
-                        continue
-                    molar_mass_kg_mol[species] = resolve_species_formula(
-                        species,
-                        self.species_formula_registry,
-                    ).molar_mass_kg_per_mol()
             train = getattr(self, "_volatiles_train_spec", None)
             throughput = getattr(train, "max_throughput_kg_hr", None)
             if not isinstance(throughput, (int, float)) or isinstance(throughput, bool):
@@ -14560,7 +14552,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 "overhead_partials_Pa": gas_partials_Pa_from_headspace_mbar(
                     headspace
                 ),
-                "molar_mass_kg_mol": molar_mass_kg_mol,
                 "reactions": provider_reactions,
                 "max_throughput_kg_hr": float(throughput),
                 "dt_hr": SUBSOLIDUS_STEP_DURATION_HR,

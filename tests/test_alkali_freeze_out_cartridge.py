@@ -11,6 +11,7 @@ from simulator.account_ids import (
     ALKALI_CARTRIDGE_ACCOUNT,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT,
 )
+from simulator.accounting.formulas import resolve_species_formula
 from simulator.accounting.ledger import AtomLedger
 from simulator.condensation import (
     CondensationModel,
@@ -193,7 +194,6 @@ def test_swing_closes_mass_and_keeps_solids_off_the_alkali_train():
             move.credit_account,
             {move.species: move.kg},
             reason=move.reason,
-            amalgamated_pool=move.species in {"Na", "K", "Mg"},
         )
     cartridge = ledger.kg_by_account(ALKALI_CARTRIDGE_ACCOUNT)
     assert not any(kg > 1e-12 for kg in cartridge.values())
@@ -246,6 +246,49 @@ def test_swing_partially_withdraws_mixed_origin_sio_from_the_train():
     sim._swing_alkali_freeze_out_cartridge(stage_idx, {"SiO": swing_kg})
     assert ledger.kg_by_account(_TRAIN)["SiO"] == pytest.approx(
         1.5 * MOLAR_MASS["SiO"] / 1000.0
+    )
+
+
+def test_alkali_cartridge_partial_debit_tracks_origins_per_species():
+    ledger = AtomLedger()
+    for origin in ("feedstock", "reagent"):
+        ledger.load_external_mol(
+            ALKALI_CARTRIDGE_ACCOUNT,
+            {"Na2O": 1.0},
+            source=f"{origin} Na2O capture",
+            material_origin=origin,
+        )
+
+    na2o_molar_mass = resolve_species_formula(
+        "Na2O", ledger.registry
+    ).molar_mass_kg_per_mol()
+    transition = ledger.move(
+        "partial_alkali_cartridge_draw",
+        ALKALI_CARTRIDGE_ACCOUNT,
+        _TRAIN,
+        {"Na2O": na2o_molar_mass},
+    )
+
+    # Premise: the cartridge can hold feedstock and reagent Na2O together,
+    # while the draw addresses only Na2O. Algebra takes half of each origin
+    # from the two-molecule species pool; every credited atom remains tagged
+    # `tracked` instead of borrowing an account-wide pool ratio. Units are mol
+    # Na atoms (1 mol Na2O debit contains 2 mol Na atoms). Limit: this is a
+    # species-local well-mixed draw; other accounts still require an explicit
+    # source map unless they are a ruled pool-ratio reservoir.
+    debit = transition.debits[0]
+    assert debit.attribution_method_by_element["Na"] == "tracked"
+    assert debit.origin_atom_moles["feedstock"]["Na"] == pytest.approx(
+        1.0, rel=0.0, abs=0.0
+    )
+    assert debit.origin_atom_moles["reagent"]["Na"] == pytest.approx(
+        1.0, rel=0.0, abs=0.0
+    )
+    remaining = ledger._species_origin_atom_moles[ALKALI_CARTRIDGE_ACCOUNT]["Na"][
+        "Na2O"
+    ]
+    assert remaining == pytest.approx(
+        {"feedstock": 1.0, "reagent": 1.0}, rel=0.0, abs=0.0
     )
 
 

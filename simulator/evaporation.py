@@ -4237,7 +4237,7 @@ class EvaporationMixin:
         # The dispatch-only helper centralises melt-derived T/P plumbing
         # so this call site stays in lock-step with the rest of the
         # simulator's kernel callers.
-        control_inputs, molar_masses_kg_mol = (
+        control_inputs = (
             EvaporationMixin._evaporation_flux_control_inputs(
                 self,
                 equilibrium,
@@ -4472,7 +4472,9 @@ class EvaporationMixin:
                 None,
             )
             if residual_capacity_mol is not None:
-                fe_molar_mass = float(molar_masses_kg_mol.get('Fe', 0.0) or 0.0)
+                fe_molar_mass = resolve_species_formula(
+                    'Fe', self.species_formula_registry
+                ).molar_mass_kg_per_mol()
                 # Explicit scheduling policy, not an activity calculation:
                 # native-pool Fe claims the shared transport capacity first,
                 # then melt-derived Fe is capped at the residual molar
@@ -6612,13 +6614,13 @@ class EvaporationMixin:
 
     def _build_evaporation_aux_maps(
         self, vapor_pressures: dict,
-    ) -> tuple[dict, dict, dict]:
+    ) -> tuple[dict, dict]:
         """Precompute per-species auxiliary inputs for EVAPORATION_FLUX.
 
-        Returns ``(molar_masses_kg_mol, stoich_by_species,
-        available_oxide_kg)``.
+        Returns ``(stoich_by_species, available_oxide_kg)``. Formula masses
+        come from the provider's account-view registry, not duplicated input.
 
-        These three maps are everything the kernel provider needs that
+        These maps are everything the kernel provider needs that
         cannot be derived from the request DTOs alone: the
         ``vapor_pressures.yaml`` payload plus the simulator's stoichiometric
         validation.
@@ -6630,7 +6632,6 @@ class EvaporationMixin:
         it can escape the evaporation boundary.
         """
 
-        molar_masses_kg_mol: dict[str, float] = {}
         stoich_by_species: dict[str, dict] = {}
         available_oxide_kg: dict[str, float] = {}
 
@@ -6647,17 +6648,6 @@ class EvaporationMixin:
             sp_data = metals_data.get(species, {})
             if not sp_data:
                 sp_data = oxide_vapors_data.get(species, {})
-
-            M_g_mol = production_vapor_molar_mass_g_per_mol(
-                self.vapor_pressures, species, self.species_formula_registry
-            )
-            if M_g_mol is None:
-                raise AccountingError(
-                    f"vapor species {species!r} requires "
-                    "molar_mass_g_mol metadata before evaporation flux "
-                    "can be emitted"
-                )
-            molar_masses_kg_mol[species] = M_g_mol / 1000.0
 
             parent_oxide = sp_data.get('parent_oxide', '')
             if not parent_oxide:
@@ -6694,7 +6684,7 @@ class EvaporationMixin:
                 )
             available_oxide_kg[species] = cleaned_oxide_kg
 
-        return molar_masses_kg_mol, stoich_by_species, available_oxide_kg
+        return stoich_by_species, available_oxide_kg
 
     def _evaporation_overhead_total_pressure_Pa(
         self,
@@ -6998,7 +6988,7 @@ class EvaporationMixin:
         vapour_batch_flux_pressures_Pa: Mapping[str, float] | None = None,
         vapour_batch_report: Mapping[str, Any] | None = None,
         vapour_batch_flux_overlay: Mapping[str, Any] | None = None,
-    ) -> tuple[dict[str, Any], dict[str, float]]:
+    ) -> dict[str, Any]:
         # VR-11: this already-gated map comes from the typed effective-pressure
         # seam. The kernel never reads equilibrium.vapor_pressures_Pa for flux.
         if vapour_batch_flux_pressures_Pa is not None:
@@ -7024,11 +7014,9 @@ class EvaporationMixin:
         # EvaporationFluxRefusal is present. The right repair is to register the type
         # there, not to launder it at one call site — a local re-type cannot know
         # which distant contracts depend on the original. Tracked in t-728.
-        (
-            molar_masses_kg_mol,
-            stoich_by_species,
-            available_oxide_kg,
-        ) = self._build_evaporation_aux_maps(vapor_pressures)
+        stoich_by_species, available_oxide_kg = (
+            self._build_evaporation_aux_maps(vapor_pressures)
+        )
         vapor_pressure_diagnostic = dict(
             getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
         )
@@ -7068,7 +7056,6 @@ class EvaporationMixin:
             ),
             'pO2_bar': vapor_pressure_diagnostic.get('pO2_bar'),
             'overhead_partials_Pa': dict(overhead_partials_Pa),
-            'molar_mass_kg_mol': molar_masses_kg_mol,
             'stoich_by_species': stoich_by_species,
             'available_oxide_kg': available_oxide_kg,
             'melt_surface_area_m2': float(self.melt.melt_surface_area_m2),
@@ -7132,7 +7119,7 @@ class EvaporationMixin:
         from engines.builtin.evaporation_flux import alpha_policy_controls
 
         controls.update(alpha_policy_controls(kernel_config))
-        return controls, molar_masses_kg_mol
+        return controls
 
     def _project_evaporation_overhead_source_mol_hr(
         self,
@@ -8859,12 +8846,6 @@ class EvaporationMixin:
             diagnostic=diagnostic,
             control_inputs=control_inputs,
         )
-        # Green: K and Mg are the same source-mixed overhead pool,
-        # declared when that cation is the credited species.
-        if species in ('K', 'Mg'):
-            self.atom_ledger.mark_amalgamated_pool(
-                'process.overhead_gas', (species,)
-            )
         if apply_evaporative_redox_source_terms:
             self._apply_evaporative_redox_source_terms(
                 transition,
@@ -9283,18 +9264,6 @@ class EvaporationMixin:
         )
         self.last_alkali_cartridge_swing_notices = notices
         for move in moves:
-            # The train holds this stage's condensate together with every
-            # other stage's deposit of the same element. The swing takes
-            # only this hour's cartridge mass, a partial withdrawal.
-            # ledger.move marks the credit after apply; the debit has to
-            # be a declared pool first or mixed origins refuse.
-            self.atom_ledger.mark_amalgamated_pool(
-                move.debit_account,
-                resolve_species_formula(
-                    move.species,
-                    self.atom_ledger.registry,
-                ).elements,
-            )
             self._move_ledger_species(
                 move.name,
                 move.debit_account,
@@ -9302,7 +9271,6 @@ class EvaporationMixin:
                 move.species,
                 move.kg,
                 reason=move.reason,
-                amalgamated_pool=move.species in {'Na', 'K', 'Mg'},
             )
             if move.retarget_source:
                 self._retarget_stage_collection_source(

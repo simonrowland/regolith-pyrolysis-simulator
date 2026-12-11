@@ -69,6 +69,7 @@ provider must declare every account the proposal touches
 
 from __future__ import annotations
 
+import copy
 import math
 import warnings
 from collections.abc import Iterable, Mapping
@@ -309,45 +310,128 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                     booked_baffle_vapour_parts.append(vapour_mol)
         booked_wall_vapour_mol = math.fsum(booked_wall_vapour_parts)
         booked_baffle_vapour_mol = math.fsum(booked_baffle_vapour_parts)
-
-        # Premise: reaction_legs retain the exact vapor-molecule extents used
-        # to book products, while the enclosing route later reconstructs the
-        # same capture as rate_kg_hr - remaining_kg_hr. That subtraction can
-        # lose low bits before kg/M is applied. Algebra debits each booked
-        # leg at its recorded mol extent, then adds only the unbooked mass
-        # residual divided by M; wall and baffle sums therefore use the same
-        # molecules as their origin maps. Units are mol vapor. Limit: routes
-        # without reaction bookings continue to derive extent from kg/M.
-        wall_deposit_mol = (
-            booked_wall_vapour_mol
-            + max(
-                0.0,
-                wall_deposit_kg
-                - booked_wall_vapour_mol * vapor_molar_mass,
-            ) / vapor_molar_mass
-        )
-        baffle_condensed_mol = (
-            booked_baffle_vapour_mol
-            + max(
-                0.0,
-                baffle_condensed_kg
-                - booked_baffle_vapour_mol * vapor_molar_mass,
-            ) / vapor_molar_mass
-        )
-        current_condensed_mol = math.fsum((
-            wall_deposit_mol,
-            baffle_condensed_mol,
+        booked_withheld: dict[str, Any] | None = None
+        booked_total_mol = math.fsum((
+            booked_wall_vapour_mol,
+            booked_baffle_vapour_mol,
         ))
-        if (
-            canonical_full_stock_mol is not None
-            and current_condensed_kg == overhead_species_kg
-            and booked_wall_vapour_mol == 0.0
-            and booked_baffle_vapour_mol == 0.0
-        ):
-            current_condensed_mol = canonical_full_stock_mol
-            baffle_condensed_mol = max(
-                0.0, current_condensed_mol - wall_deposit_mol
-            )
+        if isinstance(booking, Mapping) and booked_total_mol > 0.0:
+            requested_booked_mol = math.fsum((booked_total_mol, reactive_mol))
+            if requested_booked_mol > overhead_species_mol:
+                # Premise: booked legs and their products are one parcel, and
+                # overhead species molecules are the available stock. Algebra
+                # scales every booked reactant/product by live/requested mol;
+                # this keeps debit and credit extents identical. Units are mol
+                # vapor. Limit: only a positive booked extent is capped; the
+                # unbooked kg route below retains its existing conversion.
+                factor = (
+                    overhead_species_mol / requested_booked_mol
+                    if requested_booked_mol > 0.0 else 0.0
+                )
+                original_withheld_mol = requested_booked_mol - overhead_species_mol
+                booking = copy.deepcopy(dict(booking))
+                for field in (
+                    "baffle_products_mol",
+                    "baffle_products_mol_by_stage",
+                    "wall_products_mol_by_account",
+                ):
+                    raw = booking.get(field)
+                    if isinstance(raw, Mapping):
+                        if field == "baffle_products_mol":
+                            booking[field] = {
+                                str(product): float(amount) * factor
+                                for product, amount in raw.items()
+                            }
+                        else:
+                            booking[field] = {
+                                str(key): {
+                                    str(product): float(amount) * factor
+                                    for product, amount in dict(products).items()
+                                }
+                                for key, products in raw.items()
+                            }
+                for field in (
+                    "baffle_oxygen_debit_mol",
+                    "baffle_oxygen_credit_mol",
+                    "wall_oxygen_debit_mol",
+                    "wall_oxygen_credit_mol",
+                ):
+                    if field in booking:
+                        booking[field] = float(booking[field] or 0.0) * factor
+                for leg in booking.get("reaction_legs") or ():
+                    if not isinstance(leg, dict):
+                        continue
+                    for field in (
+                        "vapour_mol",
+                        "oxygen_debit_mol",
+                        "oxygen_credit_mol",
+                    ):
+                        if field in leg:
+                            leg[field] = float(leg[field] or 0.0) * factor
+                    products = leg.get("products_mol")
+                    if isinstance(products, Mapping):
+                        leg["products_mol"] = {
+                            str(product): float(amount) * factor
+                            for product, amount in products.items()
+                        }
+                reactive_mol *= factor
+                oxygen_mol *= factor
+                oxide_mol *= factor
+                booked_withheld = {
+                    "kind": "booked_condensation_capped_to_live_stock",
+                    "species": species,
+                    "withheld_mol": original_withheld_mol,
+                    "withheld_kg": original_withheld_mol * vapor_molar_mass,
+                }
+                booked_wall_vapour_parts = []
+                booked_baffle_vapour_parts = []
+                for leg in booking.get("reaction_legs") or ():
+                    if not isinstance(leg, Mapping):
+                        continue
+                    vapour_mol = max(0.0, float(leg.get("vapour_mol") or 0.0))
+                    if str(leg.get("surface") or "") == "wall":
+                        booked_wall_vapour_parts.append(vapour_mol)
+                    else:
+                        booked_baffle_vapour_parts.append(vapour_mol)
+                booked_wall_vapour_mol = math.fsum(booked_wall_vapour_parts)
+                booked_baffle_vapour_mol = math.fsum(booked_baffle_vapour_parts)
+                booked_total_mol = math.fsum((
+                    booked_wall_vapour_mol,
+                    booked_baffle_vapour_mol,
+                ))
+
+            # Premise: the booking is the molecule ledger that produced these
+            # product lots. Algebra uses its reaction extents directly; adding
+            # a kg-derived residual would debit molecules with no booked
+            # product. Units are mol species. Limit: routes with no reaction
+            # legs keep the independent unbooked kg-to-mol path below.
+            wall_deposit_mol = booked_wall_vapour_mol
+            baffle_condensed_mol = math.fsum((
+                booked_baffle_vapour_mol,
+                reactive_mol,
+            ))
+            current_condensed_mol = math.fsum((
+                wall_deposit_mol,
+                baffle_condensed_mol,
+            ))
+            wall_deposit_kg = wall_deposit_mol * vapor_molar_mass
+            baffle_condensed_kg = baffle_condensed_mol * vapor_molar_mass
+            current_condensed_kg = current_condensed_mol * vapor_molar_mass
+        else:
+            wall_deposit_mol = wall_deposit_kg / vapor_molar_mass
+            baffle_condensed_mol = baffle_condensed_kg / vapor_molar_mass
+            current_condensed_mol = math.fsum((
+                wall_deposit_mol,
+                baffle_condensed_mol,
+            ))
+            if (
+                canonical_full_stock_mol is not None
+                and current_condensed_kg == overhead_species_kg
+            ):
+                current_condensed_mol = canonical_full_stock_mol
+                baffle_condensed_mol = max(
+                    0.0, current_condensed_mol - wall_deposit_mol
+                )
         if isinstance(booking, Mapping):
             # The route already assigned the captured extent to the winning
             # reaction. These mols replace the static product map for this
@@ -664,6 +748,8 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                     "retained_holdup_drained_kg": float(drained_prior_kg),
                     "retained_holdup_retry_route": "stable_baffle_chemistry",
                     "_origin_credit_sources": origin_credit_sources,
+                    **({"condensation_withheld": booked_withheld}
+                       if booked_withheld is not None else {}),
                     "reason_skipped": "coupled product below numerical floor",
                     "wall_alkali_binding_diagnostic_state_by_account": (
                         self._copy_alkali_state(
@@ -700,6 +786,8 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 diagnostic={
                     "credited_condensed_kg": 0.0,
                     "reason_skipped": "empty condensation product credits",
+                    **({"condensation_withheld": booked_withheld}
+                       if booked_withheld is not None else {}),
                 },
             )
 
@@ -1149,6 +1237,8 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 "wall_alkali_binding_diagnostic_state_by_account": (
                     wall_plan["alkali_state_by_account"]
                 ),
+                **({"condensation_withheld": booked_withheld}
+                   if booked_withheld is not None else {}),
             },
         )
 

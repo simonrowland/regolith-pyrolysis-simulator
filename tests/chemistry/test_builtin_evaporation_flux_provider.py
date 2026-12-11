@@ -959,7 +959,7 @@ def test_provider_traces_subthreshold_flux_without_adding_it_to_flux_map():
 
 
 @pytest.mark.xdist_group("serial")
-def test_provider_skips_species_without_grounded_molar_mass():
+def test_provider_refuses_species_without_formula_registry_mass():
     provider = BuiltinEvaporationFluxProvider()
     view = ProviderAccountView(
         accounts={"process.cleaned_melt": {"Na2O": 10.0}},
@@ -1010,25 +1010,45 @@ def test_provider_skips_species_without_grounded_molar_mass():
             'vapour_batch_flux_pressures_Pa': {'Na': 100.0, 'Unobtainium': 100.0},
         },
     )
+    zero_drive_request = IntentRequest(
+        intent=ChemistryIntent.EVAPORATION_FLUX,
+        account_view=view,
+        temperature_C=1500.0,
+        pressure_bar=1e-6,
+        fO2_log=None,
+        control_inputs={
+            'overhead_pressure_pa': 0.0,
+            **base_controls,
+            'vapour_batch_flux_pressures_Pa': {'Unobtainium': 0.0},
+        },
+    )
 
     normal_result = provider.dispatch(normal_request)
     result = provider.dispatch(mixed_request)
+    zero_drive_result = provider.dispatch(zero_drive_request)
 
+    assert normal_result.status == "ok"
+    assert result.status == "refused"
     flux_kg_hr = result.diagnostic['evaporation_flux_kg_hr']
     assert 'Unobtainium' not in flux_kg_hr
     assert flux_kg_hr['Na'] == pytest.approx(
         normal_result.diagnostic['evaporation_flux_kg_hr']['Na'], rel=0, abs=0
     )
     assert result.diagnostic['missing_molar_mass']['Unobtainium'] == {
-        "policy": "fail_loud_missing_molar_mass",
-        "data_file": "data/vapor_pressures.yaml",
-        "control": "molar_mass_kg_mol",
+        "policy": "typed_refusal_missing_registry_formula",
+        "registry": "request.account_view.species_formula_registry",
         "P_eq_Pa": 100.0,
     }
     assert any(
-        "Unobtainium" in warning and "data/vapor_pressures.yaml" in warning
+        "Unobtainium" in warning and "formula-registry" in warning
         for warning in result.warnings
     )
+    # Premise: zero P_eq removes kinetic demand but does not supply a formula
+    # for an unregistered species. Units are molar mass from the formula
+    # registry; limit: a registered species with zero drive remains a typed
+    # zero row.
+    assert zero_drive_result.status == "refused"
+    assert "Unobtainium" in zero_drive_result.diagnostic["missing_molar_mass"]
 
 
 # ---------------------------------------------------------------------------

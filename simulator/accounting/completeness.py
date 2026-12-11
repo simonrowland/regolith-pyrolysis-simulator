@@ -5,12 +5,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import math
 from collections.abc import Mapping
+from functools import lru_cache
+from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
 from simulator.accounting.exceptions import AccountingError
 from simulator.accounting.formulas import (
     ATOMIC_WEIGHTS_G_PER_MOL,
+    load_species_formulas,
     parse_formula,
     resolve_species_formula,
 )
@@ -31,7 +34,6 @@ from simulator.accounting.queries import (
 from simulator.accounting.yield_disposition import (
     YIELD_DISPOSITION_MELT_BOUNDARY_PARTITION,
 )
-from simulator.state import MOLAR_MASS
 from simulator.vapour_rail.instrumentation import (
     VAPOUR_CARRIER_AUTHORITY_MISSING,
     VAPOUR_CARRIER_AUTHORITY_PROVEN_ZERO,
@@ -1372,6 +1374,13 @@ def vapor_contract_completeness(
     )
 
 
+@lru_cache(maxsize=1)
+def _completeness_species_formula_registry():
+    """Use catalog formula records as the completeness mass registry."""
+    catalog = Path(__file__).resolve().parents[2] / "data" / "species_catalog.yaml"
+    return load_species_formulas(catalog)
+
+
 def _account_species_formula(species: str):
     """Parse an inventory key. A trailing ``_gas`` suffix counts as the oxide.
 
@@ -1380,10 +1389,13 @@ def _account_species_formula(species: str):
     hot-vapor total.
     """
     text = str(species)
+    registry = _completeness_species_formula_registry()
+    if text in registry:
+        return resolve_species_formula(text, registry)
     suffix = "_gas"
     if text.endswith(suffix) and text != suffix:
         text = text[: -len(suffix)]
-    return parse_formula(text, species=species)
+    return resolve_species_formula(text, registry)
 
 
 def _target_equivalent_mol(target: str, species: str, kg: Any) -> float:
@@ -1412,13 +1424,11 @@ def _species_mol(species: str, kg: Any) -> float:
     amount = _non_negative_number(kg, f"{species} kg")
     if amount <= _EPS:
         return 0.0
-    molar_mass = MOLAR_MASS.get(species)
-    if molar_mass is None:
-        try:
-            formula = _account_species_formula(species)
-        except (AccountingError, ValueError) as exc:
-            raise KeyError(f"missing molar mass for {species}") from exc
-        molar_mass = formula.molar_mass_g_mol
+    try:
+        formula = _account_species_formula(species)
+    except (AccountingError, ValueError) as exc:
+        raise KeyError(f"missing molar mass for {species}") from exc
+    molar_mass = formula.molar_mass_g_mol
     if molar_mass is None:
         raise KeyError(f"missing molar mass for {species}")
     return amount * 1000.0 / float(molar_mass)

@@ -2271,8 +2271,12 @@ def test_condensation_residual_ignores_prior_holdup_drain_credit(monkeypatch):
         species_kg_hr={"Fe": evolved_kg},
     ))
 
+    # Premise: evolved minus condensed mass is the residual; binary subtraction
+    # may differ by one ULP from the separately represented literal 2e-8 kg.
+    # The production projection closes this mass within the ledger's 5e-14
+    # relative gate. Units are kg/h. Limit: no absolute floor is used.
     assert residual_flux.species_kg_hr["Fe"] == pytest.approx(
-        residual_kg, rel=0.0, abs=1e-24
+        residual_kg, rel=5.0e-14, abs=0.0
     )
     assert sim.atom_ledger.kg_by_account(
         "process.condensation_retained_holdup"
