@@ -776,15 +776,17 @@ engine's number, unless the operator explicitly sets the `allow_fallback_vapor` 
 recorded warning.
 <!-- impl: §9 -> simulator/chemistry/kernel/planner.py Planner.dispatch:144 — authority shadow planner -->
 
-- **The builtin analytic model** is the authoritative provider for vapor pressure, evaporation flux,
-  condensation routing, metallothermy, native-iron saturation, and electrolysis — the analytic kernels
-  of §§2–8. It is deterministic and transparent, it covers the non-equilibrium kinetic steps no
-  equilibrium engine models, and it predicts and flags out-of-domain values (extrapolated authority) while refusing missing or invalid input. It supplies the
-  oxide activities its own vapor-pressure path consumes — the ideal-for-non-iron, Kress-for-iron
-  treatment of §3 — but it does not run a Gibbs-energy minimization or compute phase boundaries. In
-  trust-architecture vocabulary this is the `internal-analytical` model (the legacy input alias
-  `stub` also serializes as `internal-analytical`), and it is denylisted from certification claims:
-  it can supply exploratory diagnostic evidence but cannot certify a yield or phase claim.
+- **The builtin analytic model** is the vapor-pressure provider. It also computes evaporation flux,
+  condensation routing, metallothermy, native-iron saturation, and electrolysis — the analytic
+  kernels of §§2–8. It is deterministic and transparent, covers the non-equilibrium kinetic steps no
+  equilibrium engine models, predicts and flags out-of-domain values, and refuses missing or invalid
+  input. It supplies the oxide activities its own vapor-pressure path consumes: a simplified
+  constant-table γ model with pure-endmember continuity for non-iron oxides, and Kress/CALPHAD FeO
+  activity, as described in §3. It does not solve full multicomponent silicate melt equilibrium,
+  perform Gibbs-energy minimization, or compute phase boundaries. In trust-architecture vocabulary
+  this is the `internal-analytical` model (the legacy input alias `stub` also serializes as
+  `internal-analytical`), an empirical screening engine. Its calculations provide quantitative
+  screening predictions but cannot certify a yield or phase claim.
 <!-- impl: §9 -> engines/builtin/__init__.py __all__:75 — builtin providers exported -->
 
 - **AlphaMELTS / MELTS** (via ThermoEngine / PetThermoTools) is the live path for silicate equilibrium:
