@@ -5984,7 +5984,7 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   +    4 Richter starting-material table cells (t-2067)
 #   = 13323.
 #   + 1922 (2026-12-10, w1209b289): Saini 2023 printed-pages locators moved to the corpus, digest-pinned; source-blind only when the corpus is unmounted.
-#   = 15245 on the accepted b289 tree.
+#   = 15859 on the accepted b289 tree.
 #   + 2010 coverage-batch additions from the production validator key-set diff:
 #     Cohen 126, Gibson-Hubbard 1973 42, Richter 227, Nagahara 59, Neuman 5,
 #     Shimaoka 181, Ulyanov-Nazarov 11, Ulyanov-Yakovlev 488,
@@ -11497,7 +11497,7 @@ def test_w1210_starting_composition_time_series_extracts(
             if point["t_min"] == 60
         ) == 66.2
         ambiguous = doc["source_caveats"][0]
-        assert ambiguous["locator"]["line_range"] == "31"
+        assert ambiguous["locator"]["line_range"] == "1-31"
         assert "1000 min" in ambiguous["note"]
         assert "47.8–48.5" in ambiguous["note"]
         assert all(
