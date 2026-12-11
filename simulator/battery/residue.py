@@ -3716,8 +3716,7 @@ def predict_knudsen_residue_composition(
     """Predict a residue at its own printed loss, never at its measured composition."""
     from dataclasses import replace
 
-    from simulator.battery.enums import AdmissionStatus, MEASURED_EVIDENCE, MethodToken, NoticeKind, Quantity, RegimeClass, ValueKind
-    from simulator.battery.identity import quantity_token
+    from simulator.battery.enums import NoticeKind, Quantity, RegimeClass
     from simulator.battery.records import Notice, StatedDefault
     from simulator.battery.source_oxygen import (
         SourceOxygenCondition, SourceOxygenFallback, _printed_source_oxygen_at_point, resolve_source_oxygen,

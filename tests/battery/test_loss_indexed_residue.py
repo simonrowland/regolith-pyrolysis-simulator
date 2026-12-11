@@ -836,8 +836,6 @@ def test_residue_engine_input_folds_ferric_through_the_owner(monkeypatch):
     a blocker, MnO is the spectator it already was.
     """
 
-    import simulator.battery.residue as residue
-
     flags: set[str] = set()
     seen, model = _openimcc_pressure_model(monkeypatch, flags)
     inventory = {
@@ -1212,8 +1210,6 @@ def test_markova_scored_charge_has_no_fe2o3_and_the_target_stays(monkeypatch):
 
 
 def test_phosphate_with_manganese_holds_the_spectator(monkeypatch):
-    import simulator.battery.residue as residue
-
     flags: set[str] = set()
     seen, model = _openimcc_pressure_model(monkeypatch, flags)
     model({"SiO2": 1.0, "MnO": 0.01, "P2O5": 0.01}, -10.0)
