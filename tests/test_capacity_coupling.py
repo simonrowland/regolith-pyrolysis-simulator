@@ -1517,12 +1517,19 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
     )
 
 
-def test_interval_transport_without_closure_records_absence():
+@pytest.mark.parametrize(
+    ('recorded', 'expected_pressure_bar'),
+    [(True, 0.050), (False, None)],
+    ids=('refresh-evaluation', 'no-evaluation'),
+)
+def test_interval_transport_without_closure_uses_only_recorded_refresh(
+    recorded, expected_pressure_bar
+):
     from simulator.evaporation import attach_evaluated_transport_pO2
 
     host = SimpleNamespace(
         _evaluated_transport_pO2_bar=0.050,
-        _evaluated_transport_pO2_recorded=True,
+        _evaluated_transport_pO2_recorded=recorded,
         _vapour_closure_transport_pO2_recorded=False,
     )
     flux = SimpleNamespace()
@@ -1530,7 +1537,7 @@ def test_interval_transport_without_closure_records_absence():
     attach_evaluated_transport_pO2(flux, host)
 
     assert flux.evaluated_transport_pO2 == {
-        'pressure_bar': None,
+        'pressure_bar': expected_pressure_bar,
         'evidence': 'vapour_evaluation',
     }
 
@@ -1543,6 +1550,7 @@ def test_interval_transport_without_closure_records_absence():
         'mixed-missing-map',
         'mixed-partial-ok',
         'mixed-out-of-domain',
+        'mixed-out-of-domain-complete',
         'mixed-cap-zero-proof',
         'mixed-publication-different-operand',
         'single-evaluation',
@@ -1618,6 +1626,7 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         ),
         {'Fe': 10.0, 'SiO': 20.0, 'Na': 30.0},
     )
+    partial_final_pressures = {'SiO': 20.0}
 
     def fresh_provider(**kwargs):
         response_index = len(provider_calls)
@@ -1636,22 +1645,17 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             )
             provider_results.append(result)
             return result, 0.050
-        if response_index == 2 and publication_case == 'mixed-partial-ok':
-            prices = {'SiO': 20.0}
-        elif (
+        if (
             response_index == 2
-            and publication_case == 'mixed-out-of-domain'
+            and publication_case in {'mixed-partial-ok', 'mixed-out-of-domain'}
         ):
-            prices = {'SiO': 20.0}
+            prices = partial_final_pressures
         else:
             prices = provider_prices[len(provider_results)]
         final_pO2_bar = (
             0.050
             if response_index == 2
-            and publication_case in {
-                'mixed-missing-map',
-                'mixed-publication-different-operand',
-            }
+            and publication_case == 'mixed-publication-different-operand'
             else 0.025
         )
         source = (
@@ -1661,7 +1665,10 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             'status': (
                 'out_of_domain'
                 if response_index == 2
-                and publication_case == 'mixed-out-of-domain'
+                and publication_case in {
+                    'mixed-out-of-domain',
+                    'mixed-out-of-domain-complete',
+                }
                 else 'ok'
             ),
             'vapor_pressures_Pa': dict(prices),
@@ -1790,9 +1797,9 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             assert provider_results[2].diagnostic['flags'] == {
                 'calibration': 'extrapolated'
             }
-            assert provider_results[2].diagnostic['vapor_pressures_Pa'] == {
-                'SiO': 20.0
-            }
+            assert provider_results[2].diagnostic['vapor_pressures_Pa'] == (
+                partial_final_pressures
+            )
         return
 
     expected_final_pressures = {'Fe': 10.0, 'SiO': 20.0, 'Na': 30.0}
@@ -1835,6 +1842,11 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         assert flux.evaluated_transport_pO2 == {
             'pressure_bar': 0.025,
             'evidence': 'vapour_evaluation',
+        }
+    if publication_case == 'mixed-out-of-domain-complete':
+        assert sim._last_vapor_pressure_diagnostic['status'] == 'out_of_domain'
+        assert sim._last_vapor_pressure_diagnostic['flags'] == {
+            'calibration': 'extrapolated'
         }
 
 

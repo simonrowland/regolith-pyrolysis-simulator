@@ -857,22 +857,21 @@ def attach_evaluated_transport_pO2(flux: Any, host: Any) -> None:
 
     Both headspace branches refresh the oxygen reservoir after the
     bleed, and the snapshot copies that later reservoir. The ceiling
-    must not read it as the pressure the flux used. When closure did not
-    record an operand, write absence instead of falling back to the
-    equilibrium publication stamp. Closure's consumed operand is Record
-    A; the final publication stamp is Record B.
+    must not read it as the pressure the flux used. Closure's consumed
+    operand is Record A. Without closure, the hour's refresh or
+    cache-consumption stamp is its evidence; an unrecorded hour is
+    absence. The final publication stamp is never interval evidence.
     """
 
     closure_recorded = getattr(
         host, "_vapour_closure_transport_pO2_recorded", False
     )
-    # The interval records only closure evidence (Record A). An evaluated
-    # equilibrium publication without a closure remains recorded absence.
-    pressure = (
-        getattr(host, "_vapour_closure_transport_pO2_bar", None)
-        if closure_recorded
-        else None
-    )
+    if closure_recorded:
+        pressure = getattr(host, "_vapour_closure_transport_pO2_bar", None)
+    elif getattr(host, "_evaluated_transport_pO2_recorded", False):
+        pressure = getattr(host, "_evaluated_transport_pO2_bar", None)
+    else:
+        pressure = None
     if pressure is not None and _positive_transport_pO2_bar(pressure) is None:
         pressure = None
     setattr(
