@@ -95,8 +95,8 @@ def test_uy_pressure_range_token_conversion_and_series_locator() -> None:
     experiment = _experiment(document, "basalt-isothermal-vacuum-figure1")
     assert experiment["pressure_range_as_published"] == "2×10^-5–8×10^-5 Torr"
     pressure = experiment["pressure_environment"]["total_pressure_Pa"]
-    assert pressure["state"]["tag"] == "unknown"
-    assert "not assigned to individual pressure runs" in pressure["state"]["reason"]
+    assert pressure["state"]["tag"] == "value"
+    assert pressure["state"]["value"]["kind"] == "interval"
     locator = pressure["locator"]
     assert locator["page"] == 1
     assert locator["pdf_page_index"] == 0
@@ -117,23 +117,49 @@ def test_uy_pressure_range_token_conversion_and_series_locator() -> None:
     assert low_relation == high_relation == "Torr_to_Pa"
     assert low == Decimal("0.002666447368421052631578947368")
     assert high == Decimal("0.01066578947368421052631578947")
+    assert Decimal(pressure["state"]["value"]["interval_low"]) == low
+    assert Decimal(pressure["state"]["value"]["interval_high"]) == high
 
     result = _migrate(UY)
-    assert _typed_experiment(result, "basalt-isothermal-vacuum-figure1").pressure_environment.total_pressure_Pa.state.is_unknown
+    migrated_pressure = _typed_experiment(
+        result, "basalt-isothermal-vacuum-figure1"
+    ).pressure_environment.total_pressure_Pa
+    assert migrated_pressure.state.is_value
+    assert migrated_pressure.state.value.kind is ValueKind.INTERVAL
+    assert Decimal(migrated_pressure.state.value.interval_low) == low
+    assert Decimal(migrated_pressure.state.value.interval_high) == high
     rows, reasons = _score_builtin(
         result, Rail.RESIDUE_COMPOSITION, "UY"
     )
     assert rows
     assert "sample_mass_not_stated" in reasons
+    assert "total_pressure_not_stated" not in reasons
 
 
-def test_un_pressure_recomputes_from_approximate_printed_atmospheres() -> None:
+def test_experiment_pressure_ranges_have_structured_total_pressure() -> None:
+    for path in sorted(EXTRACTS.glob("*.yaml")):
+        document = _document(path)
+        for experiment in document.get("experiments", ()):
+            if "pressure_range_as_published" not in experiment:
+                continue
+            pressure = experiment["pressure_environment"]["total_pressure_Pa"]
+            assert pressure["state"]["tag"] == "value", (
+                path.name,
+                experiment["experiment_id"],
+            )
+            assert pressure["state"]["value"]["kind"] == "interval", (
+                path.name,
+                experiment["experiment_id"],
+            )
+
+
+def test_un_pressure_recomputes_from_printed_equality() -> None:
     document = _document(UN)
     experiment = _experiment(document, "starting-basalt")
     pressure = experiment["pressure_environment"]["total_pressure_Pa"]
     assert experiment["pressure_as_published"] == "10^-8 atm"
     assert pressure["state"]["tag"] == "value"
-    assert pressure["state"]["value"]["approximate"] is True
+    assert pressure["state"]["value"]["approximate"] is False
     assert pressure["locator"]["line_range"] == "9"
     assert "p=10^-8 atm" in pressure["locator"]["note"]
     expected, relation = battery_migrate.convert_pressure_to_pa(
@@ -147,7 +173,7 @@ def test_un_pressure_recomputes_from_approximate_printed_atmospheres() -> None:
     migrated = _typed_experiment(result, "starting-basalt")
     assert _point_pressure(migrated.pressure_environment.total_pressure_Pa) == (
         expected,
-        True,
+        False,
     )
     assert not result.observations
 
@@ -158,7 +184,7 @@ def test_gh73_pressure_recomputes_and_preserves_oxygen_upper_bound() -> None:
     pressure = experiment["pressure_environment"]["total_pressure_Pa"]
     assert experiment["pressure_as_published"] == "total pressure 10^-6 Torr"
     assert pressure["state"]["tag"] == "value"
-    assert pressure["state"]["value"]["approximate"] is True
+    assert pressure["state"]["value"]["approximate"] is False
     assert pressure["locator"]["line_range"] == "7"
     assert "10^-6 Torr" in pressure["locator"]["note"]
     expected, relation = battery_migrate.convert_pressure_to_pa(
@@ -179,7 +205,7 @@ def test_gh73_pressure_recomputes_and_preserves_oxygen_upper_bound() -> None:
     migrated = _typed_experiment(result, "sample-14163-alkali-ratio-runs")
     assert _point_pressure(migrated.pressure_environment.total_pressure_Pa) == (
         expected,
-        True,
+        False,
     )
     rows, reasons = _score_builtin(result, None, "GH73")
     assert len(rows) == 7

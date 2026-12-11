@@ -344,11 +344,12 @@ experiments:
           point: '0.0001333223684210526315789473684'
           approximate: true
       locator:
-        source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
-        source_sha256: 4f5ada789524696f754e2b4df3bd90789652d98e8f36b2086e7fddf5306673c8
+        source_path: text/yakovlev-kosolapov-1972-basalt-fractional-vaporization/pdftotext-layout.txt
+        source_sha256: 43f7999dc4b277b17b9fcf2bd704f9d36be61425217c33704ae90172112312b0
         page: 1
         pdf_page_index: 0
         section: experimental method
+        line_range: '21-24'
         note: 'Printed chamber pressure token "~10^-6 torr" for the vacuum melts.'
     sweep_gas:
       state:
@@ -377,11 +378,12 @@ experiments:
           point: '0.00001333223684210526315789473684'
           approximate: true
       locator:
-        source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
-        source_sha256: 4f5ada789524696f754e2b4df3bd90789652d98e8f36b2086e7fddf5306673c8
+        source_path: text/yakovlev-kosolapov-1972-basalt-fractional-vaporization/pdftotext-layout.txt
+        source_sha256: 43f7999dc4b277b17b9fcf2bd704f9d36be61425217c33704ae90172112312b0
         page: 1
         pdf_page_index: 0
         section: experimental method
+        line_range: '37-38'
         note: 'Printed oxygen partial pressure token "pO2 10^-7 torr".'
   method_as_published: vacuum melting
 species:

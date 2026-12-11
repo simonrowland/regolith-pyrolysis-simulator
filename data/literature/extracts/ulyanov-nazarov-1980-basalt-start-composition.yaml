@@ -157,7 +157,7 @@ experiments:
     total_pressure_Pa:
       state:
         tag: value
-        value: {kind: point, point: '0.00101325', approximate: true}
+        value: {kind: point, point: '0.00101325', approximate: false}
       locator:
         source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
         source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
@@ -185,7 +185,7 @@ experiments:
       regime_class:
         tag: unknown
         reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
-  # 1 atm = 101325 Pa; the approximate printed p=10^-8 atm converts to 0.00101325 Pa.
+  # 1 atm = 101325 Pa; the printed equality p=10^-8 atm converts to 0.00101325 Pa.
   pressure_as_published: 10^-8 atm
   apparatus_as_published: Mo spiral crucible
   method_as_published: vacuum runs in a Mo spiral crucible

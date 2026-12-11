@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from hashlib import sha256
 from pathlib import Path
 import warnings
 
@@ -13,6 +14,7 @@ import simulator.battery.migrate as battery_migrate
 from simulator.battery.enums import Engine, Rail, ValueKind
 from simulator.battery.score import ScoreContext, score_store
 from tests.battery.factories import migrate_one_extract
+from tests.helpers.corpus_paths import regolith_corpus_root
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRACT = (
@@ -56,6 +58,33 @@ def _assert_yk_pressure_conversion(experiment: dict) -> None:
 def test_yk_pressure_values_recompute_and_pin_printed_tokens() -> None:
     experiment = _document()["experiments"][0]
     _assert_yk_pressure_conversion(experiment)
+
+    source_path = (
+        "text/yakovlev-kosolapov-1972-basalt-fractional-vaporization/"
+        "pdftotext-layout.txt"
+    )
+    source_bytes = (regolith_corpus_root() / source_path).read_bytes()
+    source_sha256 = (
+        "43f7999dc4b277b17b9fcf2bd704f9d36be61425217c33704ae90172112312b0"
+    )
+    assert sha256(source_bytes).hexdigest() == source_sha256
+    source_lines = source_bytes.decode("utf-8").splitlines()
+    pressure_locator = experiment["pressure_environment"]["total_pressure_Pa"][
+        "locator"
+    ]
+    oxygen_locator = experiment["fO2_control"]["oxygen_partial_pressure_Pa"][
+        "locator"
+    ]
+    for locator, line_range in (
+        (pressure_locator, "21-24"),
+        (oxygen_locator, "37-38"),
+    ):
+        assert locator["source_path"] == source_path
+        assert locator["source_sha256"] == source_sha256
+        assert locator["line_range"] == line_range
+    assert "(~ 10_6 тор)" in "\n".join(source_lines[20:24])
+    assert "Парциальное\nдавление кислорода" in "\n".join(source_lines[36:38])
+    assert "10-7 тор." in source_lines[37]
 
 
 def test_yk_recompute_rejects_a_rounded_torr_conversion(monkeypatch) -> None:

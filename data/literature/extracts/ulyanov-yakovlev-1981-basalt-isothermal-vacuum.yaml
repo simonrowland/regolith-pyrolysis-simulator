@@ -3979,9 +3979,11 @@ experiments:
   pressure_environment:
     total_pressure_Pa:
       state:
-        tag: unknown
-        reason: Figure markers are not assigned to individual pressure runs; the overall 2×10^-5–8×10^-5
-          Torr range is printed.
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.002666447368421052631578947368'
+          interval_high: '0.01066578947368421052631578947'
       locator:
         source_path: tables/ulyanov-yakovlev-1981-basalt-isothermal-vacuum/digitized-figure-1.md
         source_sha256: 38b0910ebf9e144f61b923398591832b53c2f8c6dc55231e7090d099e2d94ebf
@@ -4015,7 +4017,7 @@ experiments:
       locator: *id001
     temperature_as_published: 2000±20 °C
     duration_range_min_as_published: 8.5–71 min; not assigned to markers
-  # 1 Torr = 101325/760 Pa ≈ 133.322 Pa, so the printed endpoints are ≈2.67×10^-3–1.07×10^-2 Pa; the range remains unassigned to markers.
+  # 1 Torr = 101325/760 Pa; multiplying the printed 2×10^-5–8×10^-5 Torr endpoints gives 0.002666447368421052631578947368–0.01066578947368421052631578947 Pa. The range remains unassigned to markers.
   pressure_range_as_published: 2×10^-5–8×10^-5 Torr
 species:
   SiO2:
