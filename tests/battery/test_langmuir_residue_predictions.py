@@ -871,3 +871,71 @@ def test_unexpected_integrator_exception_is_attempted_unavailable(
     assert failed.refusal_reason is RefusalReason.ATTEMPTED_UNAVAILABLE
     assert failed.execution.state is ExecutionState.ATTEMPTED_UNAVAILABLE
     assert failed.refusal_detail["reason"] == "engine_nonconvergence"
+
+
+def test_langmuir_projection_replays_only_complete_law_disclosures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    import simulator.battery.residue as residue
+    from simulator.battery.enums import ExecutionState, RefusalReason
+    from simulator.battery.score import _langmuir_residue_prediction
+
+    context = load_score_context(sources=(NEUMAN_SOURCE,))
+    reference = context.observations[NEUMAN_CAO]
+    expected_disclosure = {
+        "law_id": "CaO:langmuir-projection-fixture",
+        "provenance": "fixture:projected-residue-law",
+        "authority": "cited",
+        "certified_band_K": [1500.0, 2200.0],
+        "anchor_gaps_dex": {"anchor-a": 0.125},
+        "closer": "fixture-table-1",
+        "certification_route": ["d-test-1"],
+        "evaluation_count": 1,
+    }
+    calls = []
+
+    def predict(_engine, _experiment, **kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(
+            composition_wt_pct={"CaO": 12.5},
+            final_inventory_mol={"CaO": 1.0},
+            engine_flags=(),
+            engine_metadata={
+                "law_disclosures": json.dumps([expected_disclosure])
+            },
+        )
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict)
+    cache = {}
+    cold = _langmuir_residue_prediction(
+        context, reference, Engine.INTERNAL_ANALYTICAL, cache
+    )
+    warm = _langmuir_residue_prediction(
+        context, reference, Engine.INTERNAL_ANALYTICAL, cache
+    )
+
+    assert len(calls) == 1
+    assert calls[0]["project_composition"] is True
+    assert cold.execution.state is ExecutionState.PRODUCED
+    assert warm.execution.state is ExecutionState.PRODUCED
+    assert cold.law_disclosures == warm.law_disclosures == (expected_disclosure,)
+
+    def missing_disclosures(_engine, _experiment, **_kwargs):
+        return SimpleNamespace(
+            composition_wt_pct={"CaO": 12.5},
+            final_inventory_mol={"CaO": 1.0},
+            engine_flags=(),
+            engine_metadata={},
+        )
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", missing_disclosures)
+    unknown = _langmuir_residue_prediction(
+        context, reference, Engine.INTERNAL_ANALYTICAL, {}
+    )
+
+    assert unknown.value is None
+    assert unknown.execution.state is ExecutionState.ATTEMPTED_UNAVAILABLE
+    assert unknown.refusal_reason is RefusalReason.ATTEMPTED_UNAVAILABLE
+    assert unknown.refusal_detail["reason"] == "law_disclosures_unknown"

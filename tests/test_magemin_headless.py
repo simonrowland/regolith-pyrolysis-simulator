@@ -46,7 +46,7 @@ def test_every_launch_uses_headless_env_and_slot(monkeypatch, tmp_path, launch):
     monkeypatch.setenv('OMPI_MCA_btl', 'tcp')
     monkeypatch.setenv('KEEP_MAGEMIN_TEST_VALUE', 'inherited')
     monkeypatch.setattr(
-        local_config, 'cache_version_for', lambda _engine, *, required=False: None
+        local_config, 'cache_version_for', lambda _: None
     )
     held = []
     seen = []
@@ -114,7 +114,7 @@ def test_version_probe_is_cached_by_binary_and_slot_timeout_is_typed(
     import simulator.engine_local_config as local_config
 
     monkeypatch.setattr(
-        local_config, 'cache_version_for', lambda _engine, *, required=False: None
+        local_config, 'cache_version_for', lambda _: None
     )
     monkeypatch.setattr(local_config, 'warn_legacy_once', lambda *_args: None)
     run_calls = []
@@ -221,7 +221,7 @@ def test_version_probe_repeats_when_binary_changes_at_same_path(
     import simulator.engine_local_config as local_config
 
     monkeypatch.setattr(
-        local_config, 'cache_version_for', lambda _engine, *, required=False: None
+        local_config, 'cache_version_for', lambda _: None
     )
     monkeypatch.setattr(local_config, 'warn_legacy_once', lambda *_args: None)
     binary = tmp_path / 'MAGEMin'

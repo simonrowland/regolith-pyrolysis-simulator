@@ -3017,7 +3017,7 @@ def test_isolated_worker_missing_disclosures_sets_typed_status(
     monkeypatch.setattr(
         worker._worker,
         "call",
-        lambda _payload, *, timeout_s: dict(response),
+        lambda request, *, timeout_s=None: dict(response),
     )
     request = {
         "pot_id": "isolated-cell-missing-disclosures",

@@ -635,7 +635,7 @@ def test_run_row_establishes_one_production_authority_pin(monkeypatch):
         simulator_type._clear_melt_redox_gate_authority_for_completed_hour
     )
 
-    def fail_then_recover(self, *, redox_state=None):
+    def fail_then_recover(self):
         from simulator.engine_binding_admission import write_gate_curve_memo_record
 
         nonlocal curve_calls
@@ -649,7 +649,6 @@ def test_run_row_establishes_one_production_authority_pin(monkeypatch):
             return write_gate_curve_memo_record(
                 self,
                 curve,
-                redox_state=redox_state,
                 provider_outcome="produced",
             )
         curve_calls += 1
@@ -664,14 +663,13 @@ def test_run_row_establishes_one_production_authority_pin(monkeypatch):
         return write_gate_curve_memo_record(
             self,
             curve,
-            redox_state=redox_state,
             provider_outcome="produced",
         )
 
-    def record_establish(self):
+    def record_establish(self, *, redox_state=None):
         nonlocal pin_window
         pin_window = True
-        authority = original_establish(self)
+        authority = original_establish(self, redox_state=redox_state)
         established.append(authority)
         return authority
 

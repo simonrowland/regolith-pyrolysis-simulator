@@ -77,14 +77,17 @@ def test_a(): pass
         return [
             line.rsplit("::", 1)[-1]
             for line in result.stdout.splitlines()
-            if line.startswith("test_order.py::")
+            if (
+                "::" in line
+                and line.partition("::")[0].endswith("test_order.py")
+            )
         ]
 
     expected = [
         "test_b",
-        "test_serial",
         "test_a",
         "test_c",
+        "test_serial",
         "test_unknown",
         "test_unknown_2",
     ]

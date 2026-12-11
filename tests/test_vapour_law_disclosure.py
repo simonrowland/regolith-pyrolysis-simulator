@@ -5633,7 +5633,7 @@ def test_ordering_publishes_one_disclosure_per_rank_evaluation(monkeypatch) -> N
     monkeypatch.setattr(
         extract_reproduction,
         "rail_alpha_comparability",
-        lambda _obs: (True, None, {}),
+        lambda _obs, *, T_K=None, point_T_is_measured=False: (True, None, {}),
     )
     vapor = _live_vapor()
     dispatch_calls = []
