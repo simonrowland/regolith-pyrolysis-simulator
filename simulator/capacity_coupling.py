@@ -104,11 +104,13 @@ def partition_melt_oxygen(
     cavern_capacity_kg: float = 0.0,
 ) -> OxygenShadowPartition:
     # O2 molecules leave a well-mixed headspace. First solve physical admission,
-    # cistern fill and relief using total stock and capacity only; then split
-    # each physical exit by the inlet share. Units are mol O2 and dimensionless
-    # fractions. Thus 10 mol with 0.1 mol admission always admits 0.1 mol,
-    # whether 0 or 2 mol came from inlet. Inlet-only exits are reagent, evolved
-    # only exits are feedstock, and zero O2 gives zero in every bucket.
+    # cistern fill and relief from total stock and capacity; those route amounts
+    # cannot depend on origin. Only relief is then divided between the separate
+    # external and melt-vent accounts: each origin's part is route_amount times
+    # its stock share. Units are mol O2 and dimensionless fractions. Thus 10 mol
+    # with 0.1 mol admission admits 0.1 mol for both all-feedstock and 80/20
+    # pools; a 1 mol cistern allowance fills by 1 mol in either case. The
+    # limit is zero O2, which yields zero in every physical and origin bucket.
     external_holdup = min(
         max(0.0, external_o2_holdup_mol), max(0.0, overhead_o2_mol)
     )
@@ -141,14 +143,19 @@ def partition_melt_oxygen(
     external_share = (
         external_holdup / physical_stock if physical_stock > 0.0 else 0.0
     )
-    feedstock_share = 1.0 - external_share
-    admitted = physical_admitted * feedstock_share
-    accumulated = physical_accumulated * feedstock_share
+    feedstock_share = (
+        max(0.0, physical_stock - external_holdup) / physical_stock
+        if physical_stock > 0.0
+        else 0.0
+    )
+    # Storage and cistern credits contain the complete physical route amount;
+    # the ledger carries both origins there. Separate vent accounts receive
+    # only their own origin's share of the physical relief. In particular,
+    # never derive the small-origin bucket as a residual of the larger one.
+    admitted = physical_admitted
+    accumulated = physical_accumulated
     relieved = physical_relieved * feedstock_share
-    # Close the last origin bucket against the physical debit. This keeps the
-    # two explicit credit sides summing to the same mol quantity without
-    # letting a share-dependent roundoff alter capacity or relief.
-    external = physical_debited - math.fsum((admitted, accumulated, relieved))
+    external = physical_relieved * external_share
     return OxygenShadowPartition(
         external,
         admitted,

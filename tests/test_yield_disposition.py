@@ -724,6 +724,63 @@ def test_condensation_capture_is_split_by_campaign_without_account_guess() -> No
     assert fractions["product_condensed"] == pytest.approx(0.6)
 
 
+def test_yield_report_accepts_exact_campaign_remainder_after_drain_and_refill() -> None:
+    ledger = AtomLedger()
+    account = "process.condensation_train"
+    sim = _sim(ledger)
+    ledger.load_external_mol(
+        account, {"Na": 0.1}, source="cleanup capture", material_origin="feedstock"
+    )
+    capture_ledger_snapshot(
+        sim, SimpleNamespace(hour=0, campaign="C0", campaign_hour=0)
+    )
+    ledger.load_external_mol(
+        account, {"Na": 0.2}, source="main capture", material_origin="feedstock"
+    )
+    capture_ledger_snapshot(
+        sim, SimpleNamespace(hour=1, campaign="C2A", campaign_hour=0)
+    )
+    ledger.move(
+        "withdraw_cleanup_and_main",
+        account,
+        "terminal.offgas",
+        {"Na": 0.1 * resolve_species_formula("Na", ledger.registry).molar_mass_kg_per_mol()},
+    )
+    capture_ledger_snapshot(
+        sim, SimpleNamespace(hour=2, campaign="C2A", campaign_hour=1)
+    )
+
+    remainder = ledger.mol_by_account(account)["Na"]
+    assert remainder == 0.20000000000000004
+    ledger.move(
+        "drain_exact_ledger_remainder",
+        account,
+        "terminal.offgas",
+        {
+            "Na": remainder
+            * resolve_species_formula("Na", ledger.registry).molar_mass_kg_per_mol()
+        },
+    )
+    capture_ledger_snapshot(
+        sim, SimpleNamespace(hour=3, campaign="C2A", campaign_hour=2)
+    )
+    ledger.load_external_mol(
+        account,
+        {"Na": 0.1},
+        source="later capture",
+        material_origin="feedstock",
+    )
+    capture_ledger_snapshot(
+        sim, SimpleNamespace(hour=4, campaign="C3", campaign_hour=0)
+    )
+
+    # The ledger's physical stock and share book are authoritative. Campaign
+    # replay is only a destination label and cannot reject its independently
+    # rounded 0.2 mol representation of the exact 0.20000000000000004 mol draw.
+    payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
+    assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
+
+
 @pytest.mark.parametrize("element", ("Na", "K"))
 def test_condensation_campaign_pool_withdrawal_uses_input_ratio(
     element: str,

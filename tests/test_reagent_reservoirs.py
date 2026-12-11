@@ -1,4 +1,5 @@
 import importlib
+from types import SimpleNamespace
 
 import pytest
 
@@ -94,6 +95,60 @@ def test_na_k_reagent_reservoir_credit_requires_policy():
             {"K": 1.0},
             reason="K credit without policy must fail",
         )
+
+
+def test_authorized_credit_limit_defines_reagent_origin():
+    AtomLedger = _required_attr("simulator.accounting", "AtomLedger")
+    AccountPolicy = _required_attr("simulator.accounting", "AccountPolicy")
+    MaterialOriginError = _required_attr(
+        "simulator.accounting", "MaterialOriginError"
+    )
+    build_yield_disposition = _required_attr(
+        "simulator.accounting.yield_disposition", "build_yield_disposition"
+    )
+    account = "reservoir.reagent.Na"
+    policy = AccountPolicy.reservoir(
+        account,
+        credit_limit_kg_by_species={"Na": 3.0},
+    )
+    ledger = AtomLedger(account_policies=(policy,))
+    ledger.load_external_mol(
+        account,
+        {"Na": 2.0},
+        source="authorized reagent reservoir load",
+        material_origin="reagent",
+    )
+
+    # The credit-limit policy, not the account prefix, establishes the
+    # single-origin credit line. Units are mol Na; the terminal share readout
+    # is physical stock multiplied by its 100% reagent attribution.
+    reagent_na = ledger.origin_atom_moles_by_account()[account]["Na"]["reagent"]
+    assert reagent_na == pytest.approx(2.0, rel=0.0, abs=0.0)
+    build_yield_disposition(SimpleNamespace(atom_ledger=ledger))
+
+    rejected = AtomLedger(account_policies=(policy,))
+    with pytest.raises(MaterialOriginError, match="cannot load non-reagent"):
+        rejected.load_external_mol(
+            account,
+            {"Na": 2.0},
+            source="mislabelled feedstock load",
+            material_origin="feedstock",
+        )
+
+    unconfigured = AtomLedger()
+    unconfigured.load_external_mol(
+        account,
+        {"Na": 2.0},
+        source="ordinary feedstock in a similarly named reservoir",
+        material_origin="feedstock",
+    )
+    assert unconfigured.origin_atom_moles_by_account()[account]["Na"][
+        "feedstock"
+    ] == pytest.approx(2.0, rel=0.0, abs=0.0)
+    assert unconfigured.origin_attribution_methods_by_account()[account][
+        "Na"
+    ] == "tracked"
+    build_yield_disposition(SimpleNamespace(atom_ledger=unconfigured))
 
 
 def test_recovered_reagent_transfer_is_zero_sum_debit_credit():

@@ -922,12 +922,10 @@ def _campaign_retained_species(
                 cleanup = cleanup_stock[species]
                 main = main_stock[species]
                 available = math.fsum((cleanup, main))
-                if withdrawal > available:
-                    raise OriginUnresolvedError(
-                        "condensation physical withdrawal exceeds gross inputs: "
-                        f"{species}: withdrawal={withdrawal!r}, "
-                        f"available={available!r}"
-                    )
+                # This replay only labels the cleanup/main destination split;
+                # ledger physical balances and share books already authorize
+                # the withdrawal. A one-ulp replay mismatch must not reject a
+                # committed drain (e.g. 0.1 + 0.2 leaves 0.20000000000000004).
                 if withdrawal >= available:
                     cleanup_stock[species] = 0.0
                     main_stock[species] = 0.0

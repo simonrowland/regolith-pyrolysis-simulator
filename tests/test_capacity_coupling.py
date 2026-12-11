@@ -334,6 +334,7 @@ def test_o2_only_picard_matrix_matches_hand_derived_fixed_point(dt_hr):
     assert result.oxygen.debited_mol == pytest.approx(
         result.oxygen.external_mol
         + result.oxygen.admitted_mol
+        + result.oxygen.accumulated_mol
         + result.oxygen.relieved_mol
     )
     assert all(
@@ -424,17 +425,66 @@ def test_relief_is_capped_by_post_admission_remainder():
         molar_mass_kg_mol=M_O2,
     )
 
-    # INPUTS: 10 mol total contains 2 mol inlet and 8 mol evolved. Admission
-    # and relief are physical first (1 + 9 mol); each product credit is then
-    # split by 8/10 feedstock and 2/10 reagent shares. Units are mol O2; the
-    # origin split cannot change capacity admission or relief.
-    assert partition.external_mol == pytest.approx(2.0)
-    assert partition.admitted_mol == pytest.approx(0.8)
+    # INPUTS: 10 mol stock contains 2 mol inlet and 8 mol evolved. One mol is
+    # admitted physically and 9 mol is relieved; each separate vent gets its
+    # route amount times the 2/10 or 8/10 origin share. Algebra: ext=9*0.2=1.8,
+    # melt=9*0.8=7.2 mol O2. Units are mol O2; the origin split cannot change
+    # either physical route amount.
+    assert partition.external_mol == pytest.approx(1.8)
+    assert partition.admitted_mol == pytest.approx(1.0)
     assert partition.relieved_mol == pytest.approx(7.2)
     assert partition.physical_admitted_mol == pytest.approx(1.0)
     assert partition.physical_relieved_mol == pytest.approx(9.0)
     assert partition.held_mol == 0.0
     assert partition.debited_mol == pytest.approx(10.0)
+
+
+def test_o2_capacity_routing_is_independent_of_origin_mix():
+    controls = {
+        "bled_o2_mol": 10.0,
+        "overhead_o2_mol": 10.0,
+        "capacity": FiniteCapacity(0.1 * M_O2),
+        "dt_hr": 1.0,
+        "p_o2_Pa": 0.0,
+        "k_relief_kg_hr_Pa": 0.0,
+        "p_open_Pa": 0.0,
+        "molar_mass_kg_mol": M_O2,
+    }
+    all_feedstock = partition_melt_oxygen(
+        **controls, external_o2_holdup_mol=0.0
+    )
+    mixed = partition_melt_oxygen(
+        **controls, external_o2_holdup_mol=2.0
+    )
+
+    # Premise: one-hour cold-train admission is 0.1 mol O2 from capacity /
+    # molar mass. This pure route solve must not use provenance when assigning
+    # that amount. Units are mol O2; limits are the zero-origin and 80/20 cases.
+    assert all_feedstock.admitted_mol == pytest.approx(0.1, rel=0.0, abs=1e-15)
+    assert mixed.admitted_mol == pytest.approx(0.1, rel=0.0, abs=1e-15)
+    assert mixed.accumulated_mol == 0.0
+    assert mixed.physical_debited_mol == pytest.approx(0.1, rel=0.0, abs=1e-15)
+
+    all_feedstock_cistern = partition_melt_oxygen(
+        **controls,
+        external_o2_holdup_mol=0.0,
+        accumulator_enabled=True,
+        cavern_capacity_kg=1.0 * M_O2,
+    )
+    mixed_cistern = partition_melt_oxygen(
+        **controls,
+        external_o2_holdup_mol=2.0,
+        accumulator_enabled=True,
+        cavern_capacity_kg=1.0 * M_O2,
+    )
+    # The admission removes 0.1 mol first; the 1 mol empty cistern allowance
+    # then books exactly 1 mol, independent of the 0/80:20 stock origin mix.
+    assert all_feedstock_cistern.accumulated_mol == pytest.approx(
+        1.0, rel=0.0, abs=1e-15
+    )
+    assert mixed_cistern.accumulated_mol == pytest.approx(
+        1.0, rel=0.0, abs=1e-15
+    )
 
 
 def test_accumulator_off_is_finite_capacity_partition_parity():
@@ -1720,6 +1770,40 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C4)
     sim.melt.temperature_C = 1600.0
+    al2o_stage_visits = []
+    project_stage_collection = sim._project_condensed_stage_collection
+
+    def record_al2o_stage_visits(
+        route_result,
+        species,
+        credited_condensed_kg,
+        product_kg_by_species=None,
+        *,
+        source_account="process.condensation_train",
+        swing_alkali_cartridge=True,
+    ):
+        if species == "Al2O":
+            intended = route_result.condensed_for_species(species)
+            assert intended > 1.0e-12
+            reaction = route_result.stage3_reactive_alkali_by_species.get(
+                species, {}
+            )
+            assert float(reaction.get("uptake_mol", 0.0)) == 0.0
+            scale = credited_condensed_kg / intended
+            for identity, species_kg in route_result.capture_kg_by_stage_identity.items():
+                visit_kg = float(species_kg.get(species, 0.0)) * scale
+                if visit_kg > 0.0:
+                    al2o_stage_visits.append((identity, visit_kg))
+        return project_stage_collection(
+            route_result,
+            species,
+            credited_condensed_kg,
+            product_kg_by_species,
+            source_account=source_account,
+            swing_alkali_cartridge=swing_alkali_cartridge,
+        )
+
+    sim._project_condensed_stage_collection = record_al2o_stage_visits
 
     snapshot = sim.step()
     from tests.chemistry.test_condensation_green_pins import (
@@ -1762,14 +1846,11 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     assert na_collector["Mg"] > 0.0
     assert k_trap["K"] > 0.0
     offgas = sim.atom_ledger.project_account_kg("terminal.offgas")
-    # Premise: the production transition and route record a committed Al2O
-    # flux, while stage UI collection applies an independent 1e-12 kg floor to
-    # each stage visit. Algebra: summed subfloor stage pieces can make a
-    # positive route_stage total while every individual booking is omitted;
-    # the exact collector rule is stage_product_kg <= 1e-12 kg. Units are kg/h
-    # for routed flux and kg for each one-hour stage booking. Limit: this
-    # assertion describes stage projection only; the ledger and route retain
-    # the subfloor mass and close it to wall plus uncaptured offgas.
+    # Premise: the C4 route records one Al2O product amount per stage visit,
+    # then the collector books only values strictly above 1e-12 kg. Algebra:
+    # scale each visit by committed train condensate / intended stage capture;
+    # the qualifying visit sum must equal the stage collection. Units are kg
+    # for each one-hour visit. Limit: below-floor visits remain in the ledger.
     flux_diagnostic = getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
     raw_al2o = float(
         (flux_diagnostic.get("evaporation_flux_kg_hr") or {}).get("Al2O", 0.0)
@@ -1840,11 +1921,26 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
         float(stage.collected_kg.get("Al2O", 0.0))
         for stage in sim.train.stages
     )
+    assert al2o_stage_visits
+    assert all(0.0 < visit_kg <= 1.0e-12 for _, visit_kg in al2o_stage_visits)
+    expected_recorded_stage_kg = math.fsum(
+        visit_kg for _, visit_kg in al2o_stage_visits if visit_kg > 1.0e-12
+    )
+    committed_train_kg = math.fsum(
+        float(lot.species_kg.get("Al2O", 0.0))
+        for lot in al2o_transition.credits
+        if lot.account == "process.condensation_train"
+    )
     assert recorded_wall_kg == pytest.approx(
         route_wall, rel=1.0e-12, abs=1.0e-24
     )
     assert route_stage > 0.0
-    assert recorded_stage_kg == 0.0
+    assert committed_train_kg == pytest.approx(
+        route_stage, rel=1.0e-12, abs=1.0e-24
+    )
+    assert recorded_stage_kg == pytest.approx(
+        expected_recorded_stage_kg, rel=0.0, abs=1.0e-24
+    )
     assert float(al2o_route["mass_closure_error_kg_hr"]) <= 1.0e-24
     assert offgas.get("Al2O", 0.0) == pytest.approx(
         route_remaining, rel=1.0e-12, abs=1.0e-24

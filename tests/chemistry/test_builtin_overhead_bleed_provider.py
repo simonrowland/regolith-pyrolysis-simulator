@@ -716,21 +716,27 @@ def test_finite_capacity_commits_admission_and_continuous_relief_once(
     assert len(sim.atom_ledger.transitions) == before_transitions + 1
     assert diagnostic["o2_admitted_mol"] == pytest.approx(1.0)
     assert diagnostic["o2_relieved_mol"] == pytest.approx(1.0)
-    assert diagnostic["external_o2_bled_mol"] == pytest.approx(1.0 / 3.0)
+    assert diagnostic["external_o2_bled_mol"] == pytest.approx(1.0 / 6.0)
     assert diagnostic["o2_held_mol"] == pytest.approx(10.0)
     assert diagnostic["bled_o2_mol"] == pytest.approx(2.0)
     assert sim.atom_ledger.mol_by_account("process.overhead_gas")[
         "O2"
     ] == pytest.approx(10.0)
+    # INPUTS: 12 mol O2 stock has 10 mol feedstock and 2 mol reagent. The
+    # physical route admits 1 mol and relieves 1 mol; admission remains a full
+    # 1 mol mixed credit, while the separate relief accounts receive
+    # 1*(10/12)=5/6 feedstock and 1*(2/12)=1/6 reagent mol. Units are mol O2;
+    # changing origin cannot resize storage or relief, and pure-origin limits
+    # assign all relief to the corresponding vent.
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_melt_offgas_stored"
-    )["O2"] == pytest.approx(5.0 / 6.0)
+    )["O2"] == pytest.approx(1.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_melt_offgas_vented_to_vacuum"
     )["O2"] == pytest.approx(5.0 / 6.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_bubbler_external_vented_to_vacuum"
-    )["O2"] == pytest.approx(1.0 / 3.0)
+    )["O2"] == pytest.approx(1.0 / 6.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_mre_anode_stored"
     ).get("O2", 0.0) == pytest.approx(mre_before)
@@ -801,11 +807,17 @@ def test_finite_capacity_physical_bleed_is_independent_of_o2_origin(
         external = origins.get(
             "terminal.oxygen_bubbler_external_vented_to_vacuum", {}
         ).get("O", {})
+        # Admission is one physical 0.1 mol O2 credit, so both origins stay
+        # mixed in storage. There is no pressure excess and therefore no
+        # externally vented share in this fixture.
         assert stored.get("feedstock", 0.0) == pytest.approx(
             expected_feedstock_o, rel=0.0, abs=1.0e-15
         )
-        assert external.get("reagent", 0.0) == pytest.approx(
+        assert stored.get("reagent", 0.0) == pytest.approx(
             expected_reagent_o, rel=0.0, abs=1.0e-15
+        )
+        assert external.get("reagent", 0.0) == pytest.approx(
+            0.0, rel=0.0, abs=1.0e-15
         )
         outcomes.append(diagnostic["physical_o2_debited_mol"])
 
