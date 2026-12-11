@@ -44,7 +44,7 @@ NEUMAN_CAO = (
 ZHANG_SIO2 = (
     "zhang-2021-acsesc-si::"
     "zhang_2021_table1_bas1400c15m_residue_composition::"
-    "T=1673.15:row=bas1400c15m:h=5f66783a4627"
+    "T=1673.15:row=bas1400c15m:h=cff0462663ba"
 )
 
 
