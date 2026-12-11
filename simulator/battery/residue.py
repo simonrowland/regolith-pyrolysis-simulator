@@ -4094,13 +4094,15 @@ def _predict_ozawa_forsterite(
             "residue_yield_fraction": 1.0 - loss,
             "residue_wt_pct": {"Mg2SiO4": 100.0} if loss < 1 else {},
         })
-    return ResidueMassLossPrediction(loss, tuple(sorted(flags)), {
+    metadata = {
         "duration_s": str(duration), "duration_source": duration_source,
         "thermochemistry_authority": "extrapolated" if extrapolated else "certified",
         "alpha_sources": json.dumps(["JANAF Mg-028, Mg-005, O-012; standard O2"]),
         "alpha_by_channel": json.dumps({channel.species: channel.alpha for channel in channels}),
         "trajectory": json.dumps(trajectory),
-    })
+    }
+    _stamp_law_disclosure_metadata(metadata)
+    return ResidueMassLossPrediction(loss, tuple(sorted(flags)), metadata)
 
 
 @_isolated_law_disclosure
@@ -6413,7 +6415,6 @@ def _predict_sossi_residue_cohort(
     engine_binding_identity: dict[str, str] | None = None
     if engine == "openimcc":
         try:
-            import openimcc
             from openimcc import load_gas_datapack
             from openimcc.kernel import ImccNonconvergenceError
             from simulator.melt_backend import openimcc_bridge
@@ -6533,10 +6534,6 @@ def _predict_sossi_residue_cohort(
             melt_activity_input_policy: dict[str, Any] = {}
             melt_activity_extensions: dict[str, dict[str, Any]] = {}
             if engine == "openimcc":
-                from simulator.diagnostic_helpers.binary_pot_battery import (
-                    _ENGINE_OUTER_TIMEOUT_S,
-                )
-
                 pO2_exponents = {
                     species: (1.0 if species == "O2" else -reaction_o2 / reaction_parent)
                     for species, _parent, reaction_parent, reaction_o2 in gas_channels
@@ -6545,106 +6542,19 @@ def _predict_sossi_residue_cohort(
                     parent == "MnO"
                     for _species, parent, _reaction_parent, _reaction_o2 in gas_channels
                 )
-
-                def pressure_model(
-                    composition: Mapping[str, float], log10_pO2_bar: float
-                ) -> Mapping[str, float]:
-                    key = tuple(sorted((str(k), float(v)) for k, v in composition.items()))
-                    base = pressure_cache.get(key)
-                    if base is None:
-                        try:
-                            activity_composition, activity_input_policy = (
-                                openimcc_bridge._cleaned_melt_policy(composition)
-                            )
-                            melt_activity_input_policy.update(activity_input_policy)
-                            timeout_s = _ENGINE_OUTER_TIMEOUT_S["openimcc"]
-                            state = _cached_isolated_openimcc_state(
-                                activity_composition,
-                                temperature_K,
-                                timeout_s=timeout_s,
-                                allow_extrapolation=True,
-                                allow_out_of_envelope=True,
-                            )
-                        except ImccNonconvergenceError as exc:
-                            raise ResidueEngineNonconvergence("openimcc", str(exc)) from exc
-                        except TimeoutError as exc:
-                            raise ResidueEngineNonconvergence(
-                                "openimcc",
-                                f"Sossi residue cohort OpenIMCC timeout: {exc}",
-                                reason="engine_timeout:openimcc:sossi_residue_cohort",
-                            ) from exc
-                        gas_parent_oxide_activities = dict(
-                            state.parent_oxide_activities
-                        )
-                        gas_parent_oxides = tuple(state.parent_oxides)
-                        if mno_channel_active:
-                            from simulator.chemistry.melt_activity import (
-                                melt_oxide_activity,
-                            )
-
-                            mno_activity = melt_oxide_activity(
-                                "MnO", composition, temperature_K=temperature_K
-                            )
-                            if mno_activity is None:
-                                raise ResidueInventoryRefusal(
-                                    "melt_activity_unavailable",
-                                    "OpenIMCC Mn gas channel needs a caller-supplied MnO activity",
-                                )
-                            mno_parent_activity = (
-                                mno_activity.thermodynamic_parent_activity()
-                            )
-                            if (
-                                not math.isfinite(mno_parent_activity)
-                                or mno_parent_activity < 0.0
-                            ):
-                                raise ResidueInventoryRefusal(
-                                    "melt_activity_invalid",
-                                    f"MnO activity extension returned {mno_parent_activity!r}",
-                                )
-                            gas_parent_oxide_activities["MnO"] = mno_parent_activity
-                            gas_parent_oxides += ("MnO",)
-                            melt_activity_extensions.setdefault(
-                                "MnO",
-                                {
-                                    "reason": (
-                                        "MnO is outside the IMCC-SF04 melt-activity domain; "
-                                        "the simulator constant-gamma extension supplies the "
-                                        "activity required by the new Mn gas channel"
-                                    ),
-                                    "authority_level": mno_activity.evidence_tier,
-                                    "certified_band_K": mno_activity.valid_range_K,
-                                    "activity_provenance": mno_activity.provenance(),
-                                },
-                            )
-                        gas_result = openimcc_bridge.evaluate_gas(
-                            gas_parent_oxide_activities,
-                            temperature_K,
-                            1.0,
-                            gas_pack,
-                            parent_oxides=gas_parent_oxides,
-                            allow_extrapolation=True,
-                            gas_pack_selection=(
-                                openimcc_bridge.DEFAULT_GAS_PACK_SELECTION
-                            ),
-                        )
-                        melt_pack_identity.update(
-                            {
-                                "model_id": str(state.pack_model_id),
-                                "datapack_version": str(state.pack_version),
-                                "pack_digest": str(state.pack_digest),
-                                "openimcc_version": str(state.openimcc_version),
-                            }
-                        )
-                        base = dict(gas_result)
-                        pressure_cache[key] = base
-                    pO2_bar = 10.0**log10_pO2_bar
-                    return {
-                        species: float(base.get(species, 0.0))
-                        * pO2_bar ** pO2_exponents[species]
-                        * PA_PER_BAR
-                        for species, _parent, _n, _o2 in gas_channels
-                        if species in pO2_exponents
-                    }
+                pressure_model = _sossi_openimcc_pressure_model(
+                    pressure_cache,
+                    temperature_K=temperature_K,
+                    gas_channels=gas_channels,
+                    gas_pack=gas_pack,
+                    pO2_exponents=pO2_exponents,
+                    mno_channel_active=mno_channel_active,
+                    melt_pack_identity=melt_pack_identity,
+                    melt_activity_input_policy=melt_activity_input_policy,
+                    melt_activity_extensions=melt_activity_extensions,
+                    openimcc_bridge=openimcc_bridge,
+                    nonconvergence_error=ImccNonconvergenceError,
+                )
             else:
                 from simulator.diagnostic_helpers.binary_pot_battery import (
                     PO2_COMMANDED,
@@ -6714,6 +6624,10 @@ def _predict_sossi_residue_cohort(
                 for element, parent in _SOSSI_TRACE_PARENTS.items()
                 if parent in missing_parent_oxides
             ]
+            if not channels:
+                raise ResidueInventoryRefusal(
+                    "channel_missing", ",".join(missing_elements)
+                )
             tracked_elements = tuple(_SOSSI_TRACE_PARENTS)
             initial_melt_mass_kg = math.fsum(
                 amount * _formula_terms(oxide)[1]

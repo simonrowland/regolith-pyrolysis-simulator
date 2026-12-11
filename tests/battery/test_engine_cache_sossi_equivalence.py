@@ -10,7 +10,11 @@ from simulator.engine_cache import _engine_cache_path_scope
 from tests.battery.engine_cache_score_equivalence import (
     assert_residue_score_cache_equivalence,
 )
-from tests.battery.test_sossi_residue_predictions import ROOT, SOURCE
+from tests.battery.test_sossi_residue_predictions import (
+    ROOT,
+    SOURCE,
+    _starting_trace_ppm,
+)
 
 pytestmark = pytest.mark.engine_cache_off
 
@@ -51,12 +55,7 @@ def test_fresh_sossi_cohorts_reuse_warm_engine_cache(
     source = yaml.safe_load(SOURCE.read_text())
     experiment = source["experiments"][0]
     experiment_id = str(experiment["experiment_id"])
-    starting_trace = {
-        element: source["species"][element]["observations"][0]["values"][
-            "starting_measured_ppm"
-        ]
-        for element in ("Mn", "Ti")
-    }
+    starting_trace = _starting_trace_ppm(source)
     catalog = yaml.safe_load((ROOT / "data/vapor_pressures.yaml").read_text())
 
     def no_evaporation(inventory, *_args, **_kwargs):
@@ -162,12 +161,7 @@ def test_internal_analytical_engine_cache_replays_direct_pressure_disclosures(
 
     source = yaml.safe_load(SOURCE.read_text())
     experiment = source["experiments"][0]
-    starting_trace = {
-        element: source["species"][element]["observations"][0]["values"][
-            "starting_measured_ppm"
-        ]
-        for element in ("Mn", "Ti")
-    }
+    starting_trace = _starting_trace_ppm(source)
     schedule = experiment["thermal_schedule"]
     temperature_K = residue._hashimoto_point_value(
         schedule["setpoints_and_holds"][0]["temperature_K"]
