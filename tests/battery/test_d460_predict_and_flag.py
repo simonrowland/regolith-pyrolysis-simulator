@@ -463,6 +463,36 @@ def test_normalized_endpoint_hull_is_not_comparable(monkeypatch) -> None:
         assert_not_comparable()
 
 
+def test_langmuir_fe2o3_rows_use_the_printed_basis_and_mutation_is_killed(
+    monkeypatch,
+) -> None:
+    import simulator.battery.score as score
+    from simulator.melt_backend.openimcc_bridge import (
+        FE2O3_TO_FEO_TOTAL_WT_FACTOR,
+    )
+
+    factor = float(FE2O3_TO_FEO_TOTAL_WT_FACTOR)
+
+    def assert_printed_basis() -> None:
+        model_formula, scale = score._langmuir_model_oxide_for_identity(
+            "Fe2O3", {"FeO": 8.0}
+        )
+        assert model_formula == "FeO"
+        assert 8.0 * factor * scale == pytest.approx(8.0)
+        assert score._langmuir_model_oxide_for_identity(
+            "FeO", {"FeO": 8.0}
+        ) == ("FeO", 1.0)
+
+    assert_printed_basis()
+    monkeypatch.setattr(
+        score,
+        "_langmuir_model_oxide_for_identity",
+        lambda formula, _composition: (formula, 1.0),
+    )
+    with pytest.raises(AssertionError):
+        assert_printed_basis()
+
+
 def test_explicit_vacuum_pressure_default_is_flagged() -> None:
     decision = _mass_loss_method_for_prediction(
         _experiment(MethodToken.LANGMUIR_FREE_EVAPORATION)
@@ -1251,7 +1281,7 @@ def test_joint_mass_and_pressure_ranges_use_the_four_corners(monkeypatch) -> Non
         (mass_high, pressure_high),
     ]
     band = prediction.refusal_detail["residue_interval"]
-    assert band["comparable"] is True
+    assert band["comparable"] is False
     assert band["point"] == 40.0
     assert band["lower"] == 10.0
     assert band["upper"] == 90.0
@@ -1731,6 +1761,7 @@ def test_yakovlev_1972_scored_openimcc_duration_range_receipt() -> None:
     statuses: Counter[str] = Counter()
     refusals: Counter[str] = Counter()
     identity_unknown_fields: list[tuple[str, object]] = []
+    row_outcomes: list[str] = []
     numeric = 0
     ferric_rows = 0
     for residual in residuals:
@@ -1746,9 +1777,15 @@ def test_yakovlev_1972_scored_openimcc_duration_range_receipt() -> None:
                 identity_unknown_fields.append(
                     (residual.reference, detail.get("fields"))
                 )
+            row_outcomes.append(
+                f"{residual.reference}:{rows_by_id[residual.reference].identity.species.formula}:{reason}"
+            )
             continue
         numeric += 1
         statuses[residual.status.value] += 1
+        row_outcomes.append(
+            f"{residual.reference}:{rows_by_id[residual.reference].identity.species.formula}:{residual.status.value}"
+        )
         reasons = " ".join(notice.reason for notice in residual.notices)
         assert "duration_default_from_printed_range:" in reasons
         if rows_by_id[residual.reference].identity.species.formula == "Fe2O3":
@@ -1758,12 +1795,19 @@ def test_yakovlev_1972_scored_openimcc_duration_range_receipt() -> None:
                 and notice.stated_default.axis == "duration_s"
                 for notice in residual.notices
             )
+    warnings.warn(
+        "D460-YAKOVLEV-1972 "
+        f"rows={len(rows)} numeric={numeric} match={statuses['match']} "
+        f"mismatch={statuses['mismatch']} no_band={statuses['no_band']} "
+        f"next_refusal={dict(refusals)} row_outcomes={sorted(row_outcomes)} "
+        f"Fe2O3_fold_factor={float(FE2O3_TO_FEO_TOTAL_WT_FACTOR):.5f} "
+        f"openimcc_file={openimcc.__file__} openimcc_hash={package_hash}",
+        stacklevel=1,
+    )
     assert numeric + sum(refusals.values()) == len(rows)
     assert refusals["duration_not_stated"] == 0
-    assert numeric == 14
-    assert refusals == Counter(
-        {"channel_missing": 2, "residue_metric_domain": 1}
-    )
+    assert numeric == 16
+    assert refusals == Counter({"residue_metric_domain": 1})
     assert identity_unknown_fields == []
     assert sum(
         row.identity.species.formula == "Fe2O3" for row in rows
@@ -1771,13 +1815,3 @@ def test_yakovlev_1972_scored_openimcc_duration_range_receipt() -> None:
     if numeric:
         assert ferric_rows == 2
     assert statuses["match"] + statuses["mismatch"] + statuses["no_band"] == numeric
-    warnings.warn(
-        "D460-YAKOVLEV-1972 "
-        f"rows={len(rows)} numeric={numeric} match={statuses['match']} "
-        f"mismatch={statuses['mismatch']} no_band={statuses['no_band']} "
-        f"next_refusal={dict(refusals)} Fe2O3_fold_factor="
-        f"{float(FE2O3_TO_FEO_TOTAL_WT_FACTOR):.5f} "
-        f"identity_unknown_fields={identity_unknown_fields} "
-        f"openimcc_file={openimcc.__file__} openimcc_hash={package_hash}",
-        stacklevel=1,
-    )

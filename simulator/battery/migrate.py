@@ -199,6 +199,7 @@ from simulator.battery.enums import (
     ValenceValueForm,
 )
 from simulator.yaml_cache import YAML12SafeLoader, load_cached_safe_yaml
+import simulator.battery.identity as _identity
 from simulator.battery.identity import (
     Exposure,
     Identity,
@@ -5706,20 +5707,6 @@ def _is_printed_ppm_amount_key(name: object) -> bool:
 _SAMPLE_START_LOOKUP_KEYS = ("sample", "sample_id", "run_id", "composition_id")
 
 
-def _sample_start_token(value: object) -> str | None:
-    """Normalize a printed sample token shared by extraction and scoring."""
-
-    if not isinstance(value, str):
-        return None
-    token = (
-        value.replace("\u2013", "-")
-        .replace("\u2014", "-")
-        .replace("\u2212", "-")
-        .strip()
-    )
-    return token or None
-
-
 def _locator_carrying_sample_row(locator: Locator | None, item: object) -> Locator | None:
     """Record the printed run token where the residue scorer already reads it.
 
@@ -5738,7 +5725,7 @@ def _locator_carrying_sample_row(locator: Locator | None, item: object) -> Locat
         return locator
     token = None
     for key in ("sample", "sample_id", "run_id"):
-        token = _sample_start_token(item.get(key))
+        token = _identity._normalize_sample_token(item.get(key))
         if token:
             break
     if token is None:
@@ -5812,7 +5799,7 @@ def _index_named_sample_starts(
         named = _named_printed_composition_field(values)
         if named is not None:
             add(
-                _sample_start_token(
+                _identity._normalize_sample_token(
                     values.get("sample_id")
                     or values.get("sample")
                     or values.get("run_id")
@@ -5832,7 +5819,7 @@ def _index_named_sample_starts(
                 if named is None:
                     continue
                 add(
-                    _sample_start_token(
+                    _identity._normalize_sample_token(
                         item.get("sample")
                         or item.get("sample_id")
                         or item.get("run_id")
@@ -5882,13 +5869,13 @@ def _lookup_named_sample_start(
 
     tokens: list[str] = []
     for key in _SAMPLE_START_LOOKUP_KEYS:
-        token = _sample_start_token(item.get(key))
+        token = _identity._normalize_sample_token(item.get(key))
         if token and token not in tokens:
             tokens.append(token)
     if not tokens:
         locator = item.get("locator")
         if isinstance(locator, Mapping):
-            token = _sample_start_token(locator.get("row"))
+            token = _identity._normalize_sample_token(locator.get("row"))
             if token:
                 tokens.append(token)
     for token in tokens:

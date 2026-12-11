@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
+import simulator.battery.identity as identity_module
 import simulator.battery.migrate as migrate_module
 import simulator.battery.score as score_module
 from simulator.battery.enums import AmountBasis, Engine, Quantity, ValueKind
@@ -961,14 +962,14 @@ def test_sample_id_with_a_space_becomes_the_residue_row_token(tmp_path: Path) ->
     assert tokens.count(None) == 1
 
 
-def test_score_sample_tokens_use_the_migration_owner(monkeypatch) -> None:
+def test_score_sample_tokens_use_the_identity_owner(monkeypatch) -> None:
     calls: list[object] = []
 
     def owner(value: object) -> str:
         calls.append(value)
         return "owner-token"
 
-    monkeypatch.setattr(migrate_module, "_sample_start_token", owner)
+    monkeypatch.setattr(identity_module, "_normalize_sample_token", owner)
     observation = SimpleNamespace(
         locator=Locator(page=1, note="row=HCHPM 1-1")
     )
@@ -1009,13 +1010,72 @@ def test_sample_token_normalization_behavior_is_pinned() -> None:
     printed = " HCHPM−1—1 "
     expected = "HCHPM-1-1"
 
-    assert migrate_module._sample_start_token(printed) == expected
+    assert identity_module._normalize_sample_token(printed) == expected
     observation = SimpleNamespace(
         locator=Locator(page=1, note=f"row={printed}")
     )
     assert score_module._residue_sample_token(observation) == expected
-    assert migrate_module._sample_start_token("") is None
-    assert migrate_module._sample_start_token(None) is None
+    assert identity_module._normalize_sample_token("") is None
+    assert identity_module._normalize_sample_token(None) is None
+
+
+def test_sample_token_consumer_copy_mutations_are_killed(
+    monkeypatch, tmp_path: Path
+) -> None:
+    original = identity_module._normalize_sample_token
+    calls: list[object] = []
+
+    def owner(value: object) -> str | None:
+        calls.append(value)
+        return original(value)
+
+    def legacy_copy(value: object) -> str | None:
+        if not isinstance(value, str):
+            return None
+        token = (
+            value.replace("\u2013", "-")
+            .replace("\u2014", "-")
+            .replace("\u2212", "-")
+            .strip()
+        )
+        return token or None
+
+    monkeypatch.setattr(identity_module, "_normalize_sample_token", owner)
+    printed = "HCHPM−1−1"
+    observation = SimpleNamespace(
+        locator=Locator(page=1, note=f"row={printed}")
+    )
+
+    def assert_score_uses_owner() -> None:
+        calls.clear()
+        assert score_module._residue_sample_token(observation) == "HCHPM-1-1"
+        assert calls == [printed]
+
+    assert_score_uses_owner()
+    monkeypatch.setattr(
+        score_module,
+        "_identity",
+        SimpleNamespace(_normalize_sample_token=legacy_copy),
+    )
+    with pytest.raises(AssertionError):
+        assert_score_uses_owner()
+
+    monkeypatch.setattr(score_module, "_identity", identity_module)
+
+    def assert_migration_uses_owner(root_dir: Path) -> None:
+        calls.clear()
+        result = _migrate_document(root_dir, _spaced_run_document())
+        assert "HCHPM 1-1" in _residue_tokens(result)
+        assert calls
+
+    assert_migration_uses_owner(tmp_path / "owner")
+    monkeypatch.setattr(
+        migrate_module,
+        "_identity",
+        SimpleNamespace(_normalize_sample_token=legacy_copy),
+    )
+    with pytest.raises(AssertionError):
+        assert_migration_uses_owner(tmp_path / "mutated")
 
 
 def test_without_the_sample_row_stamp_the_spaced_run_has_no_token(

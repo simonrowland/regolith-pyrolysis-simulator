@@ -49,7 +49,7 @@ import yaml
 from simulator.chemistry.formula_text import fold_subscript_digits
 from simulator.battery.decimal_tokens import decimal_token as _dec_token
 from simulator.battery.oxygen_identity import log10_fo2_to_pa
-import simulator.battery.migrate as _migrate
+import simulator.battery.identity as _identity
 from simulator.supervised_process_pool import (
     supervised_process_map,
 )
@@ -20869,7 +20869,7 @@ def _residue_sample_token(observation: Observation) -> str | None:
     def sample_token(raw: object) -> str | None:
         if not isinstance(raw, (str, int, float)) or isinstance(raw, bool):
             return None
-        return _migrate._sample_start_token(str(raw))
+        return _identity._normalize_sample_token(str(raw))
 
     def locator_sample_token(locator: object) -> str | None:
         note = (
@@ -20966,7 +20966,7 @@ def _residue_sample_token(observation: Observation) -> str | None:
         token = sample_token(sample.get(field_name))
         if token is not None:
             return token
-    return _migrate._sample_start_token(experiment_id)
+    return _identity._normalize_sample_token(experiment_id)
 
 def _condition_point_token(observation: Observation, field: str) -> str:
     located = (observation.point_conditions or {}).get(field)
@@ -21113,7 +21113,7 @@ def _printed_run_inputs(
     ) -> None:
         if sample is None or raw is None:
             return
-        token = _migrate._sample_start_token(str(sample))
+        token = _identity._normalize_sample_token(str(sample))
         amount = _si_amount_text(str(raw), scale)
         if not token or amount is None:
             return
@@ -22003,6 +22003,24 @@ def _langmuir_range_band_basis(axes: tuple[object, ...]) -> str:
     )
 
 
+def _langmuir_model_oxide_for_identity(
+    formula: str, composition_wt_pct: Mapping[str, object]
+) -> tuple[str, float]:
+    """Return the model oxide and scale for the row's printed iron basis."""
+
+    if (
+        formula == "Fe2O3"
+        and "Fe2O3" not in composition_wt_pct
+        and "FeO" in composition_wt_pct
+    ):
+        from simulator.melt_backend.openimcc_bridge import (
+            FE2O3_TO_FEO_TOTAL_WT_FACTOR,
+        )
+
+        return "FeO", 1.0 / float(FE2O3_TO_FEO_TOTAL_WT_FACTOR)
+    return formula, 1.0
+
+
 def _langmuir_mass_range_band(
     cached: Mapping[str, object],
     *,
@@ -22021,11 +22039,15 @@ def _langmuir_mass_range_band(
             continue
         if kind == "oxide_wt_percent":
             composition = endpoint.get("composition_wt_pct")
-            amount = (
-                _finite_mapping_number(composition.get(formula))
-                if isinstance(composition, Mapping)
-                else None
-            )
+            if isinstance(composition, Mapping):
+                model_formula, basis_scale = (
+                    _langmuir_model_oxide_for_identity(formula, composition)
+                )
+                amount = _finite_mapping_number(composition.get(model_formula))
+                if amount is not None:
+                    amount *= basis_scale
+            else:
+                amount = None
         elif kind == "element_ppm":
             amount = _inventory_element_ppm(
                 endpoint.get("final_inventory_mol"), formula
@@ -23168,12 +23190,15 @@ def _langmuir_residue_prediction(
                     tuple(cached.get("range_axes") or ())
                 )
         elif subtype == "oxide_wt_percent":
-            if formula in not_modelled:
+            model_formula, basis_scale = _langmuir_model_oxide_for_identity(
+                formula, composition_wt
+            )
+            if model_formula in not_modelled:
                 raise ResidueInventoryRefusal(
                     "channel_missing",
                     f"no evaporation channel for {formula}",
                 )
-            predicted = composition_wt.get(formula)
+            predicted = composition_wt.get(model_formula)
             if (
                 not isinstance(predicted, (int, float))
                 or isinstance(predicted, bool)
@@ -23187,7 +23212,7 @@ def _langmuir_residue_prediction(
                     "residue_metric_domain",
                     f"no positive {formula} residue",
                 )
-            value = Decimal(str(predicted))
+            value = Decimal(str(float(predicted) * basis_scale))
         else:
             from simulator.battery.residue import (
                 _inventory_bulk_and_element_masses_kg,
