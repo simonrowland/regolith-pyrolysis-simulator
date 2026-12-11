@@ -13,15 +13,397 @@ extraction:
 review_status: draft
 corrections: []
 fidelity_samples:
+- path: species.Na.context[shimaoka_1989_etter_l5_initial_oxide_composition].values.sample_id
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: Etter_L5_mineral_chemistry
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Etter_L5_mineral_chemistry
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '16'
+- path: species.Na.context[shimaoka_1989_etter_l5_initial_oxide_composition].values.composition_wt_pct.SiO2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '42.2'
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: SiO2
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '16'
+- path: species.Na.context[shimaoka_1989_etter_l5_initial_oxide_composition].values.composition_wt_pct.TiO2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '0.1'
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: TiO2
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '17'
+- path: species.Na.context[shimaoka_1989_etter_l5_initial_oxide_composition].values.composition_wt_pct.Al2O3
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '2.4'
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Al2O3
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '18'
+- path: species.Na.context[shimaoka_1989_etter_l5_initial_oxide_composition].values.composition_wt_pct.Cr2O3
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '0.6'
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Cr2O3
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '19'
+- path: species.Na.context[shimaoka_1989_etter_l5_initial_oxide_composition].values.composition_wt_pct.CaO
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '2.0'
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: CaO
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '20'
+- path: species.Na.context[shimaoka_1989_etter_l5_initial_oxide_composition].values.composition_wt_pct.FeO
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '17.6'
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: FeO
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '21'
+- path: species.Na.context[shimaoka_1989_etter_l5_initial_oxide_composition].values.composition_wt_pct.MgO
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '26.6'
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: MgO
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '22'
+- path: species.Na.context[shimaoka_1989_etter_l5_initial_oxide_composition].values.composition_wt_pct.MnO
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '0.3'
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: MnO
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '23'
+- path: species.Na.context[shimaoka_1989_etter_l5_initial_oxide_composition].values.composition_wt_pct.K2O
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '0.1'
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: K2O
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '24'
+- path: species.Na.context[shimaoka_1989_etter_l5_initial_oxide_composition].values.composition_wt_pct.Na2O
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '0.9'
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Na2O
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '25'
+- path: species.Na.context[shimaoka_1989_etter_l5_initial_oxide_composition].values.composition_wt_pct.FeS
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '6.1'
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: FeS
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '26'
+- path: species.Na.context[shimaoka_1989_etter_l5_initial_oxide_composition].values.composition_wt_pct.H2O+C
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '1.1'
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: H2O+C
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '27'
+- path: species.Na.observations[shimaoka_1989_table2_run_37_a].values.composition_id
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: Etter_L5_mineral_chemistry
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Etter_L5_mineral_chemistry
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '16'
+- path: species.Na.observations[shimaoka_1989_table2_run_35_a].values.composition_id
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: Etter_L5_mineral_chemistry
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Etter_L5_mineral_chemistry
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '16'
+- path: species.Na.observations[shimaoka_1989_table2_run_29_a].values.composition_id
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: Etter_L5_mineral_chemistry
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Etter_L5_mineral_chemistry
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '16'
+- path: species.Na.observations[shimaoka_1989_table2_run_30_a].values.composition_id
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: Etter_L5_mineral_chemistry
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Etter_L5_mineral_chemistry
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '16'
+- path: species.Na.observations[shimaoka_1989_table2_run_28_a].values.composition_id
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: Etter_L5_mineral_chemistry
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Etter_L5_mineral_chemistry
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '16'
+- path: species.Na.observations[shimaoka_1989_table2_run_27_a].values.composition_id
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: Etter_L5_mineral_chemistry
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Etter_L5_mineral_chemistry
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '16'
+- path: species.Na.observations[shimaoka_1989_table2_run_32_a].values.composition_id
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: Etter_L5_mineral_chemistry
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Etter_L5_mineral_chemistry
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '16'
+- path: species.Na.observations[shimaoka_1989_table2_run_31_a].values.composition_id
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: Etter_L5_mineral_chemistry
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Etter_L5_mineral_chemistry
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '16'
+- path: species.Na.observations[shimaoka_1989_table2_run_51_b].values.composition_id
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: Etter_L5_mineral_chemistry
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Etter_L5_mineral_chemistry
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '16'
+- path: species.Na.observations[shimaoka_1989_table2_run_53_b].values.composition_id
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: Etter_L5_mineral_chemistry
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Etter_L5_mineral_chemistry
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '16'
+- path: species.Na.observations[shimaoka_1989_table2_run_42_b].values.composition_id
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: Etter_L5_mineral_chemistry
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Etter_L5_mineral_chemistry
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '16'
+- path: species.Na.observations[shimaoka_1989_table2_run_41_b].values.composition_id
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: Etter_L5_mineral_chemistry
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Etter_L5_mineral_chemistry
+    column: Etter_bulk_wt_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '16'
 - species: Na
   observable: concentration_series
   observation_id: shimaoka_1989_table2_run_37_a
   field: residue_ppm
   value: 450.0
   locator:
+    page: 7
     published_page: 258
     pdf_page_index: 6
     table: '2'
+    row: 37 A
+    column: Na_ppm
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
 - species: Na
   observable: method
   observation_id: shimaoka_1989_table1_starting_material_assays
@@ -81,9 +463,16 @@ fidelity_samples:
     A_fine_wt_pct: 15.2
     B_coarse_wt_pct: 13.2
   locator:
+    page: 5
     published_page: 256
     pdf_page_index: 4
     table: '1'
+    row: starting_material_assays
+    column: all assay cells
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: 2-15
 - species: Na
   observable: method
   observation_id: shimaoka_1989_table3_author_calculated_rates
@@ -370,9 +759,2308 @@ fidelity_samples:
     method_class: model_derived
     attribution: Calculated by the authors using equation (4).
   locator:
+    page: 12
     published_page: 263
     pdf_page_index: 11
     table: '3'
+    row: all 16 printed rows
+    column: effective melt-area fraction, temperature and Na vaporization rate
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t3.csv
+    source_sha256: 2e6c9b4d712757c76b87c26d80d49eaadcf6d70bf5d54f656ac58489b0ced795
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2-17'
+- path: species.Na.observations[shimaoka_1989_table2_run_37_a].values.run_no
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 37
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 37 A
+    column: run_no
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_37_a].values.duration_min
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 70.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 37 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_37_a].values.weight_loss_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 3.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 37 A
+    column: weight_loss_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_37_a].values.holes_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 31.1
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 37 A
+    column: holes_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_37_a].values.total_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 6.16
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 37 A
+    column: total_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_37_a].values.outside_charge_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 0.25
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 37 A
+    column: outside_charge_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_37_a].values.degree_partial_melting_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 11.7
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 37 A
+    column: degree_partial_melting_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_37_a].values.residue_ppm
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 450.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 37 A
+    column: residue_ppm
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_37_a].values.T_C
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1200.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 37 A
+    column: T_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_37_a].values.material
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: sample A (<10 µm fine)
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_37_a].point_conditions.temperature_C.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '1200'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 37 A
+    column: temperature_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_37_a].point_conditions.duration_min.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '70'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 37 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_37_a].point_conditions.total_pressure_torr_as_published.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 7.7 × 10^-6 torr
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_35_a].values.run_no
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 35
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 35 A
+    column: run_no
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '3'
+- path: species.Na.observations[shimaoka_1989_table2_run_35_a].values.duration_min
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 160.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 35 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '3'
+- path: species.Na.observations[shimaoka_1989_table2_run_35_a].values.weight_loss_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 3.3
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 35 A
+    column: weight_loss_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '3'
+- path: species.Na.observations[shimaoka_1989_table2_run_35_a].values.holes_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 33.2
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 35 A
+    column: holes_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '3'
+- path: species.Na.observations[shimaoka_1989_table2_run_35_a].values.total_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 5.5
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 35 A
+    column: total_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '3'
+- path: species.Na.observations[shimaoka_1989_table2_run_35_a].values.outside_charge_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 0.27
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 35 A
+    column: outside_charge_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '3'
+- path: species.Na.observations[shimaoka_1989_table2_run_35_a].values.degree_partial_melting_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 13.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 35 A
+    column: degree_partial_melting_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '3'
+- path: species.Na.observations[shimaoka_1989_table2_run_35_a].values.residue_ppm
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 129.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 35 A
+    column: residue_ppm
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '3'
+- path: species.Na.observations[shimaoka_1989_table2_run_35_a].values.T_C
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1200.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 35 A
+    column: T_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '3'
+- path: species.Na.observations[shimaoka_1989_table2_run_35_a].values.material
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: sample A (<10 µm fine)
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_35_a].point_conditions.temperature_C.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '1200'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 35 A
+    column: temperature_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '3'
+- path: species.Na.observations[shimaoka_1989_table2_run_35_a].point_conditions.duration_min.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '160'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 35 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '3'
+- path: species.Na.observations[shimaoka_1989_table2_run_35_a].point_conditions.total_pressure_torr_as_published.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 7.7 × 10^-6 torr
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_29_a].values.run_no
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 29
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 29 A
+    column: run_no
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '4'
+- path: species.Na.observations[shimaoka_1989_table2_run_29_a].values.duration_min
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 40.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 29 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '4'
+- path: species.Na.observations[shimaoka_1989_table2_run_29_a].values.weight_loss_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 2.8
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 29 A
+    column: weight_loss_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '4'
+- path: species.Na.observations[shimaoka_1989_table2_run_29_a].values.holes_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 6.5
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 29 A
+    column: holes_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '4'
+- path: species.Na.observations[shimaoka_1989_table2_run_29_a].values.total_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 2.4
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 29 A
+    column: total_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '4'
+- path: species.Na.observations[shimaoka_1989_table2_run_29_a].values.outside_charge_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 0.3
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 29 A
+    column: outside_charge_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '4'
+- path: species.Na.observations[shimaoka_1989_table2_run_29_a].values.degree_partial_melting_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 25.2
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 29 A
+    column: degree_partial_melting_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '4'
+- path: species.Na.observations[shimaoka_1989_table2_run_29_a].values.residue_ppm
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1170.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 29 A
+    column: residue_ppm
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '4'
+- path: species.Na.observations[shimaoka_1989_table2_run_29_a].values.T_C
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1300.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 29 A
+    column: T_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '4'
+- path: species.Na.observations[shimaoka_1989_table2_run_29_a].values.material
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: sample A (<10 µm fine)
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_29_a].point_conditions.temperature_C.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '1300'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 29 A
+    column: temperature_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '4'
+- path: species.Na.observations[shimaoka_1989_table2_run_29_a].point_conditions.duration_min.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '40'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 29 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '4'
+- path: species.Na.observations[shimaoka_1989_table2_run_29_a].point_conditions.total_pressure_torr_as_published.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 7.7 × 10^-6 torr
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_30_a].values.run_no
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 30
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 30 A
+    column: run_no
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '5'
+- path: species.Na.observations[shimaoka_1989_table2_run_30_a].values.duration_min
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 56.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 30 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '5'
+- path: species.Na.observations[shimaoka_1989_table2_run_30_a].values.weight_loss_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 3.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 30 A
+    column: weight_loss_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '5'
+- path: species.Na.observations[shimaoka_1989_table2_run_30_a].values.holes_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 11.8
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 30 A
+    column: holes_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '5'
+- path: species.Na.observations[shimaoka_1989_table2_run_30_a].values.total_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 2.59
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 30 A
+    column: total_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '5'
+- path: species.Na.observations[shimaoka_1989_table2_run_30_a].values.outside_charge_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 0.26
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 30 A
+    column: outside_charge_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '5'
+- path: species.Na.observations[shimaoka_1989_table2_run_30_a].values.degree_partial_melting_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 22.1
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 30 A
+    column: degree_partial_melting_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '5'
+- path: species.Na.observations[shimaoka_1989_table2_run_30_a].values.residue_ppm
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 87.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 30 A
+    column: residue_ppm
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '5'
+- path: species.Na.observations[shimaoka_1989_table2_run_30_a].values.T_C
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1300.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 30 A
+    column: T_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '5'
+- path: species.Na.observations[shimaoka_1989_table2_run_30_a].values.material
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: sample A (<10 µm fine)
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_30_a].point_conditions.temperature_C.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '1300'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 30 A
+    column: temperature_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '5'
+- path: species.Na.observations[shimaoka_1989_table2_run_30_a].point_conditions.duration_min.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '56'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 30 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '5'
+- path: species.Na.observations[shimaoka_1989_table2_run_30_a].point_conditions.total_pressure_torr_as_published.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 7.7 × 10^-6 torr
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_28_a].values.run_no
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 28
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 28 A
+    column: run_no
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '6'
+- path: species.Na.observations[shimaoka_1989_table2_run_28_a].values.duration_min
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 80.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 28 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '6'
+- path: species.Na.observations[shimaoka_1989_table2_run_28_a].values.weight_loss_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 3.3
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 28 A
+    column: weight_loss_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '6'
+- path: species.Na.observations[shimaoka_1989_table2_run_28_a].values.holes_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 10.2
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 28 A
+    column: holes_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '6'
+- path: species.Na.observations[shimaoka_1989_table2_run_28_a].values.total_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 2.78
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 28 A
+    column: total_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '6'
+- path: species.Na.observations[shimaoka_1989_table2_run_28_a].values.outside_charge_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 0.29
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 28 A
+    column: outside_charge_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '6'
+- path: species.Na.observations[shimaoka_1989_table2_run_28_a].values.degree_partial_melting_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 31.1
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 28 A
+    column: degree_partial_melting_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '6'
+- path: species.Na.observations[shimaoka_1989_table2_run_28_a].values.residue_ppm
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 98.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 28 A
+    column: residue_ppm
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '6'
+- path: species.Na.observations[shimaoka_1989_table2_run_28_a].values.T_C
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1300.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 28 A
+    column: T_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '6'
+- path: species.Na.observations[shimaoka_1989_table2_run_28_a].values.material
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: sample A (<10 µm fine)
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_28_a].point_conditions.temperature_C.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '1300'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 28 A
+    column: temperature_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '6'
+- path: species.Na.observations[shimaoka_1989_table2_run_28_a].point_conditions.duration_min.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '80'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 28 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '6'
+- path: species.Na.observations[shimaoka_1989_table2_run_28_a].point_conditions.total_pressure_torr_as_published.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 7.7 × 10^-6 torr
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_27_a].values.run_no
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 27
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 27 A
+    column: run_no
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '7'
+- path: species.Na.observations[shimaoka_1989_table2_run_27_a].values.duration_min
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 120.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 27 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '7'
+- path: species.Na.observations[shimaoka_1989_table2_run_27_a].values.weight_loss_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 3.3
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 27 A
+    column: weight_loss_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '7'
+- path: species.Na.observations[shimaoka_1989_table2_run_27_a].values.holes_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 11.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 27 A
+    column: holes_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '7'
+- path: species.Na.observations[shimaoka_1989_table2_run_27_a].values.total_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 4.28
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 27 A
+    column: total_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '7'
+- path: species.Na.observations[shimaoka_1989_table2_run_27_a].values.outside_charge_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 0.34
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 27 A
+    column: outside_charge_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '7'
+- path: species.Na.observations[shimaoka_1989_table2_run_27_a].values.degree_partial_melting_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 22.3
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 27 A
+    column: degree_partial_melting_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '7'
+- path: species.Na.observations[shimaoka_1989_table2_run_27_a].values.residue_ppm
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 462.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 27 A
+    column: residue_ppm
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '7'
+- path: species.Na.observations[shimaoka_1989_table2_run_27_a].values.T_C
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1300.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 27 A
+    column: T_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '7'
+- path: species.Na.observations[shimaoka_1989_table2_run_27_a].values.material
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: sample A (<10 µm fine)
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_27_a].point_conditions.temperature_C.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '1300'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 27 A
+    column: temperature_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '7'
+- path: species.Na.observations[shimaoka_1989_table2_run_27_a].point_conditions.duration_min.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '120'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 27 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '7'
+- path: species.Na.observations[shimaoka_1989_table2_run_27_a].point_conditions.total_pressure_torr_as_published.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 7.7 × 10^-6 torr
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_32_a].values.run_no
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 32
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 32 A
+    column: run_no
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '8'
+- path: species.Na.observations[shimaoka_1989_table2_run_32_a].values.duration_min
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 138.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 32 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '8'
+- path: species.Na.observations[shimaoka_1989_table2_run_32_a].values.weight_loss_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 3.8
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 32 A
+    column: weight_loss_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '8'
+- path: species.Na.observations[shimaoka_1989_table2_run_32_a].values.holes_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 9.7
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 32 A
+    column: holes_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '8'
+- path: species.Na.observations[shimaoka_1989_table2_run_32_a].values.total_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 2.49
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 32 A
+    column: total_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '8'
+- path: species.Na.observations[shimaoka_1989_table2_run_32_a].values.outside_charge_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 0.26
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 32 A
+    column: outside_charge_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '8'
+- path: species.Na.observations[shimaoka_1989_table2_run_32_a].values.degree_partial_melting_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 24.2
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 32 A
+    column: degree_partial_melting_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '8'
+- path: species.Na.observations[shimaoka_1989_table2_run_32_a].values.residue_ppm
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 6.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 32 A
+    column: residue_ppm
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '8'
+- path: species.Na.observations[shimaoka_1989_table2_run_32_a].values.T_C
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1300.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 32 A
+    column: T_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '8'
+- path: species.Na.observations[shimaoka_1989_table2_run_32_a].values.material
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: sample A (<10 µm fine)
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_32_a].point_conditions.temperature_C.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '1300'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 32 A
+    column: temperature_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '8'
+- path: species.Na.observations[shimaoka_1989_table2_run_32_a].point_conditions.duration_min.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '138'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 32 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '8'
+- path: species.Na.observations[shimaoka_1989_table2_run_32_a].point_conditions.total_pressure_torr_as_published.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 7.7 × 10^-6 torr
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_31_a].values.run_no
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 31
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 31 A
+    column: run_no
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '9'
+- path: species.Na.observations[shimaoka_1989_table2_run_31_a].values.duration_min
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 160.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 31 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '9'
+- path: species.Na.observations[shimaoka_1989_table2_run_31_a].values.weight_loss_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 3.6
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 31 A
+    column: weight_loss_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '9'
+- path: species.Na.observations[shimaoka_1989_table2_run_31_a].values.holes_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 8.8
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 31 A
+    column: holes_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '9'
+- path: species.Na.observations[shimaoka_1989_table2_run_31_a].values.total_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 2.57
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 31 A
+    column: total_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '9'
+- path: species.Na.observations[shimaoka_1989_table2_run_31_a].values.outside_charge_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 0.27
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 31 A
+    column: outside_charge_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '9'
+- path: species.Na.observations[shimaoka_1989_table2_run_31_a].values.degree_partial_melting_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 32.3
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 31 A
+    column: degree_partial_melting_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '9'
+- path: species.Na.observations[shimaoka_1989_table2_run_31_a].values.residue_ppm
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 109.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 31 A
+    column: residue_ppm
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '9'
+- path: species.Na.observations[shimaoka_1989_table2_run_31_a].values.T_C
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1300.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 31 A
+    column: T_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '9'
+- path: species.Na.observations[shimaoka_1989_table2_run_31_a].values.material
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: sample A (<10 µm fine)
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_31_a].point_conditions.temperature_C.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '1300'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 31 A
+    column: temperature_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '9'
+- path: species.Na.observations[shimaoka_1989_table2_run_31_a].point_conditions.duration_min.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '160'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 31 A
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '9'
+- path: species.Na.observations[shimaoka_1989_table2_run_31_a].point_conditions.total_pressure_torr_as_published.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 7.7 × 10^-6 torr
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_51_b].values.run_no
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 51
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 51 B
+    column: run_no
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '11'
+- path: species.Na.observations[shimaoka_1989_table2_run_51_b].values.duration_min
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 30.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 51 B
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '11'
+- path: species.Na.observations[shimaoka_1989_table2_run_51_b].values.weight_loss_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1.9
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 51 B
+    column: weight_loss_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '11'
+- path: species.Na.observations[shimaoka_1989_table2_run_51_b].values.holes_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 41.6
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 51 B
+    column: holes_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '11'
+- path: species.Na.observations[shimaoka_1989_table2_run_51_b].values.total_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 3.24
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 51 B
+    column: total_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '11'
+- path: species.Na.observations[shimaoka_1989_table2_run_51_b].values.outside_charge_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 0.2
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 51 B
+    column: outside_charge_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '11'
+- path: species.Na.observations[shimaoka_1989_table2_run_51_b].values.degree_partial_melting_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 18.5
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 51 B
+    column: degree_partial_melting_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '11'
+- path: species.Na.observations[shimaoka_1989_table2_run_51_b].values.residue_ppm
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 2360.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 51 B
+    column: residue_ppm
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '11'
+- path: species.Na.observations[shimaoka_1989_table2_run_51_b].values.T_C
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1200.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 51 B
+    column: T_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '11'
+- path: species.Na.observations[shimaoka_1989_table2_run_51_b].values.material
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: sample B (50–90 µm coarse)
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_51_b].point_conditions.temperature_C.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '1200'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 51 B
+    column: temperature_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '11'
+- path: species.Na.observations[shimaoka_1989_table2_run_51_b].point_conditions.duration_min.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '30'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 51 B
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '11'
+- path: species.Na.observations[shimaoka_1989_table2_run_51_b].point_conditions.total_pressure_torr_as_published.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 7.7 × 10^-6 torr
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_53_b].values.run_no
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 53
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 53 B
+    column: run_no
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '12'
+- path: species.Na.observations[shimaoka_1989_table2_run_53_b].values.duration_min
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 30.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 53 B
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '12'
+- path: species.Na.observations[shimaoka_1989_table2_run_53_b].values.weight_loss_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1.8
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 53 B
+    column: weight_loss_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '12'
+- path: species.Na.observations[shimaoka_1989_table2_run_53_b].values.holes_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 58.5
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 53 B
+    column: holes_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '12'
+- path: species.Na.observations[shimaoka_1989_table2_run_53_b].values.total_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 3.59
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 53 B
+    column: total_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '12'
+- path: species.Na.observations[shimaoka_1989_table2_run_53_b].values.outside_charge_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 0.19
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 53 B
+    column: outside_charge_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '12'
+- path: species.Na.observations[shimaoka_1989_table2_run_53_b].values.degree_partial_melting_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 10.9
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 53 B
+    column: degree_partial_melting_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '12'
+- path: species.Na.observations[shimaoka_1989_table2_run_53_b].values.residue_ppm
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 354.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 53 B
+    column: residue_ppm
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '12'
+- path: species.Na.observations[shimaoka_1989_table2_run_53_b].values.T_C
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1250.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 53 B
+    column: T_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '12'
+- path: species.Na.observations[shimaoka_1989_table2_run_53_b].values.material
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: sample B (50–90 µm coarse)
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_53_b].point_conditions.temperature_C.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '1250'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 53 B
+    column: temperature_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '12'
+- path: species.Na.observations[shimaoka_1989_table2_run_53_b].point_conditions.duration_min.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '30'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 53 B
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '12'
+- path: species.Na.observations[shimaoka_1989_table2_run_53_b].point_conditions.total_pressure_torr_as_published.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 7.7 × 10^-6 torr
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_42_b].values.run_no
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 42
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 42 B
+    column: run_no
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '13'
+- path: species.Na.observations[shimaoka_1989_table2_run_42_b].values.duration_min
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 20.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 42 B
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '13'
+- path: species.Na.observations[shimaoka_1989_table2_run_42_b].values.weight_loss_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 2.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 42 B
+    column: weight_loss_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '13'
+- path: species.Na.observations[shimaoka_1989_table2_run_42_b].values.holes_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 56.5
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 42 B
+    column: holes_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '13'
+- path: species.Na.observations[shimaoka_1989_table2_run_42_b].values.total_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 5.25
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 42 B
+    column: total_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '13'
+- path: species.Na.observations[shimaoka_1989_table2_run_42_b].values.outside_charge_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 0.21
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 42 B
+    column: outside_charge_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '13'
+- path: species.Na.observations[shimaoka_1989_table2_run_42_b].values.degree_partial_melting_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 32.3
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 42 B
+    column: degree_partial_melting_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '13'
+- path: species.Na.observations[shimaoka_1989_table2_run_42_b].values.residue_ppm
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1120.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 42 B
+    column: residue_ppm
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '13'
+- path: species.Na.observations[shimaoka_1989_table2_run_42_b].values.T_C
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1300.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 42 B
+    column: T_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '13'
+- path: species.Na.observations[shimaoka_1989_table2_run_42_b].values.material
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: sample B (50–90 µm coarse)
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_42_b].point_conditions.temperature_C.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '1300'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 42 B
+    column: temperature_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '13'
+- path: species.Na.observations[shimaoka_1989_table2_run_42_b].point_conditions.duration_min.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '20'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 42 B
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '13'
+- path: species.Na.observations[shimaoka_1989_table2_run_42_b].point_conditions.total_pressure_torr_as_published.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 7.7 × 10^-6 torr
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_41_b].values.run_no
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 41
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 41 B
+    column: run_no
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '17'
+- path: species.Na.observations[shimaoka_1989_table2_run_41_b].values.duration_min
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 2.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 41 B
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '17'
+- path: species.Na.observations[shimaoka_1989_table2_run_41_b].values.weight_loss_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1.9
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 41 B
+    column: weight_loss_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '17'
+- path: species.Na.observations[shimaoka_1989_table2_run_41_b].values.holes_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 13.5
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 41 B
+    column: holes_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '17'
+- path: species.Na.observations[shimaoka_1989_table2_run_41_b].values.total_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1.41
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 41 B
+    column: total_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '17'
+- path: species.Na.observations[shimaoka_1989_table2_run_41_b].values.outside_charge_surface_area_cm2
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 0.2
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 41 B
+    column: outside_charge_surface_area_cm2
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '17'
+- path: species.Na.observations[shimaoka_1989_table2_run_41_b].values.degree_partial_melting_pct
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 33.6
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 41 B
+    column: degree_partial_melting_pct
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '17'
+- path: species.Na.observations[shimaoka_1989_table2_run_41_b].values.residue_ppm
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 65.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 41 B
+    column: residue_ppm
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '17'
+- path: species.Na.observations[shimaoka_1989_table2_run_41_b].values.T_C
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 1400.0
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 41 B
+    column: T_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '17'
+- path: species.Na.observations[shimaoka_1989_table2_run_41_b].values.material
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: sample B (50–90 µm coarse)
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
+- path: species.Na.observations[shimaoka_1989_table2_run_41_b].point_conditions.temperature_C.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '1400'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 41 B
+    column: temperature_C
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '17'
+- path: species.Na.observations[shimaoka_1989_table2_run_41_b].point_conditions.duration_min.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: '2'
+  locator:
+    page: 7
+    published_page: 258
+    pdf_page_index: 6
+    table: '2'
+    row: 41 B
+    column: duration_min
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+    source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '17'
+- path: species.Na.observations[shimaoka_1989_table2_run_41_b].point_conditions.total_pressure_torr_as_published.state.value
+  reviewed_by: w1210resext
+  reviewed_on: '2026-12-10'
+  value: 7.7 × 10^-6 torr
+  locator:
+    page: 3
+    published_page: 254
+    pdf_page_index: 2
+    section: 2.1–2.3 apparatus, pressure and heating conditions
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+    source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: '2'
 benches:
 - id: ta-vaporization-furnace
   identity:
@@ -865,10 +3553,16 @@ species:
     - observation_id: shimaoka_1989_table2_run_37_a
       type: concentration_series
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 37 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        row: 37 A
+        column: run conditions, weight loss and Na abundance
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+        source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '2'
       phase: quenched_partial_melt_run_product
       regime: vacuum_vaporization
       units: °C, min, wt%, cm², ppm as printed
@@ -878,7 +3572,7 @@ species:
         method_class: measured_tabulated
         standard_state: Bulk Na concentration in blank-corrected quenched run product measured by atomic absorption;
           not an oxide activity or vapor pressure.
-        material: Etter L5 sample A (fine <10 µm)
+        material: sample A (<10 µm fine)
         run_no: 37
         duration_min: 70.0
         weight_loss_pct: 3.0
@@ -888,16 +3582,91 @@ species:
         degree_partial_melting_pct: 11.7
         residue_ppm: 450.0
         T_C: 1200.0
+        starting_composition_id: sample-A
+        composition_id: Etter_L5_mineral_chemistry
+        field_locators:
+          composition_id:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Etter_L5_mineral_chemistry
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '16'
       uncertainty:
         note: No per-row numerical uncertainty is printed. Table 2 Na values are blank-corrected; the text identifies
           especially large uncertainty or rejection for runs 32A, 27A and 31A.
+      starting_composition_observation_id: shimaoka_1989_table1_starting_material_assays
+      point_conditions:
+        temperature_C:
+          state:
+            tag: value
+            value: '1200'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 37 A
+            column: temperature_C
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '2'
+        duration_min:
+          state:
+            tag: value
+            value: '70'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 37 A
+            column: duration_min
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '2'
+        total_pressure_torr_as_published:
+          state:
+            tag: value
+            value: 7.7 × 10^-6 torr
+          locator: &id034
+            page: 3
+            published_page: 254
+            pdf_page_index: 2
+            section: 2.1–2.3 apparatus, pressure and heating conditions
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/conditions.md
+            source_sha256: ddd53229ffbe6d129e2e15736bda5a061f12949b67a22cc39d906cc5ad0267d7
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '2'
+        atmosphere:
+          state:
+            tag: value
+            value: vacuum
+          locator: *id034
+        apparatus:
+          state:
+            tag: value
+            value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+          locator: *id034
     - observation_id: shimaoka_1989_table2_run_35_a
       type: concentration_series
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 35 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        row: 35 A
+        column: run conditions, weight loss and Na abundance
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+        source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '3'
       phase: quenched_partial_melt_run_product
       regime: vacuum_vaporization
       units: °C, min, wt%, cm², ppm as printed
@@ -907,7 +3676,7 @@ species:
         method_class: measured_tabulated
         standard_state: Bulk Na concentration in blank-corrected quenched run product measured by atomic absorption;
           not an oxide activity or vapor pressure.
-        material: Etter L5 sample A (fine <10 µm)
+        material: sample A (<10 µm fine)
         run_no: 35
         duration_min: 160.0
         weight_loss_pct: 3.3
@@ -917,16 +3686,83 @@ species:
         degree_partial_melting_pct: 13.0
         residue_ppm: 129.0
         T_C: 1200.0
+        starting_composition_id: sample-A
+        composition_id: Etter_L5_mineral_chemistry
+        field_locators:
+          composition_id:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Etter_L5_mineral_chemistry
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '16'
       uncertainty:
         note: No per-row numerical uncertainty is printed. Table 2 Na values are blank-corrected; the text identifies
           especially large uncertainty or rejection for runs 32A, 27A and 31A.
+      starting_composition_observation_id: shimaoka_1989_table1_starting_material_assays
+      point_conditions:
+        temperature_C:
+          state:
+            tag: value
+            value: '1200'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 35 A
+            column: temperature_C
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '3'
+        duration_min:
+          state:
+            tag: value
+            value: '160'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 35 A
+            column: duration_min
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '3'
+        total_pressure_torr_as_published:
+          state:
+            tag: value
+            value: 7.7 × 10^-6 torr
+          locator: *id034
+        atmosphere:
+          state:
+            tag: value
+            value: vacuum
+          locator: *id034
+        apparatus:
+          state:
+            tag: value
+            value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+          locator: *id034
     - observation_id: shimaoka_1989_table2_run_29_a
       type: concentration_series
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 29 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        row: 29 A
+        column: run conditions, weight loss and Na abundance
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+        source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '4'
       phase: quenched_partial_melt_run_product
       regime: vacuum_vaporization
       units: °C, min, wt%, cm², ppm as printed
@@ -936,7 +3772,7 @@ species:
         method_class: measured_tabulated
         standard_state: Bulk Na concentration in blank-corrected quenched run product measured by atomic absorption;
           not an oxide activity or vapor pressure.
-        material: Etter L5 sample A (fine <10 µm)
+        material: sample A (<10 µm fine)
         run_no: 29
         duration_min: 40.0
         weight_loss_pct: 2.8
@@ -946,16 +3782,83 @@ species:
         degree_partial_melting_pct: 25.2
         residue_ppm: 1170.0
         T_C: 1300.0
+        starting_composition_id: sample-A
+        composition_id: Etter_L5_mineral_chemistry
+        field_locators:
+          composition_id:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Etter_L5_mineral_chemistry
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '16'
       uncertainty:
         note: No per-row numerical uncertainty is printed. Table 2 Na values are blank-corrected; the text identifies
           especially large uncertainty or rejection for runs 32A, 27A and 31A.
+      starting_composition_observation_id: shimaoka_1989_table1_starting_material_assays
+      point_conditions:
+        temperature_C:
+          state:
+            tag: value
+            value: '1300'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 29 A
+            column: temperature_C
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '4'
+        duration_min:
+          state:
+            tag: value
+            value: '40'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 29 A
+            column: duration_min
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '4'
+        total_pressure_torr_as_published:
+          state:
+            tag: value
+            value: 7.7 × 10^-6 torr
+          locator: *id034
+        atmosphere:
+          state:
+            tag: value
+            value: vacuum
+          locator: *id034
+        apparatus:
+          state:
+            tag: value
+            value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+          locator: *id034
     - observation_id: shimaoka_1989_table2_run_30_a
       type: concentration_series
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 30 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        row: 30 A
+        column: run conditions, weight loss and Na abundance
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+        source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '5'
       phase: quenched_partial_melt_run_product
       regime: vacuum_vaporization
       units: °C, min, wt%, cm², ppm as printed
@@ -965,7 +3868,7 @@ species:
         method_class: measured_tabulated
         standard_state: Bulk Na concentration in blank-corrected quenched run product measured by atomic absorption;
           not an oxide activity or vapor pressure.
-        material: Etter L5 sample A (fine <10 µm)
+        material: sample A (<10 µm fine)
         run_no: 30
         duration_min: 56.0
         weight_loss_pct: 3.0
@@ -975,16 +3878,83 @@ species:
         degree_partial_melting_pct: 22.1
         residue_ppm: 87.0
         T_C: 1300.0
+        starting_composition_id: sample-A
+        composition_id: Etter_L5_mineral_chemistry
+        field_locators:
+          composition_id:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Etter_L5_mineral_chemistry
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '16'
       uncertainty:
         note: No per-row numerical uncertainty is printed. Table 2 Na values are blank-corrected; the text identifies
           especially large uncertainty or rejection for runs 32A, 27A and 31A.
+      starting_composition_observation_id: shimaoka_1989_table1_starting_material_assays
+      point_conditions:
+        temperature_C:
+          state:
+            tag: value
+            value: '1300'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 30 A
+            column: temperature_C
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '5'
+        duration_min:
+          state:
+            tag: value
+            value: '56'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 30 A
+            column: duration_min
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '5'
+        total_pressure_torr_as_published:
+          state:
+            tag: value
+            value: 7.7 × 10^-6 torr
+          locator: *id034
+        atmosphere:
+          state:
+            tag: value
+            value: vacuum
+          locator: *id034
+        apparatus:
+          state:
+            tag: value
+            value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+          locator: *id034
     - observation_id: shimaoka_1989_table2_run_28_a
       type: concentration_series
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 28 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        row: 28 A
+        column: run conditions, weight loss and Na abundance
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+        source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '6'
       phase: quenched_partial_melt_run_product
       regime: vacuum_vaporization
       units: °C, min, wt%, cm², ppm as printed
@@ -994,7 +3964,7 @@ species:
         method_class: measured_tabulated
         standard_state: Bulk Na concentration in blank-corrected quenched run product measured by atomic absorption;
           not an oxide activity or vapor pressure.
-        material: Etter L5 sample A (fine <10 µm)
+        material: sample A (<10 µm fine)
         run_no: 28
         duration_min: 80.0
         weight_loss_pct: 3.3
@@ -1004,16 +3974,83 @@ species:
         degree_partial_melting_pct: 31.1
         residue_ppm: 98.0
         T_C: 1300.0
+        starting_composition_id: sample-A
+        composition_id: Etter_L5_mineral_chemistry
+        field_locators:
+          composition_id:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Etter_L5_mineral_chemistry
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '16'
       uncertainty:
         note: No per-row numerical uncertainty is printed. Table 2 Na values are blank-corrected; the text identifies
           especially large uncertainty or rejection for runs 32A, 27A and 31A.
+      starting_composition_observation_id: shimaoka_1989_table1_starting_material_assays
+      point_conditions:
+        temperature_C:
+          state:
+            tag: value
+            value: '1300'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 28 A
+            column: temperature_C
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '6'
+        duration_min:
+          state:
+            tag: value
+            value: '80'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 28 A
+            column: duration_min
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '6'
+        total_pressure_torr_as_published:
+          state:
+            tag: value
+            value: 7.7 × 10^-6 torr
+          locator: *id034
+        atmosphere:
+          state:
+            tag: value
+            value: vacuum
+          locator: *id034
+        apparatus:
+          state:
+            tag: value
+            value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+          locator: *id034
     - observation_id: shimaoka_1989_table2_run_27_a
       type: concentration_series
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 27 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        row: 27 A
+        column: run conditions, weight loss and Na abundance
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+        source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '7'
       phase: quenched_partial_melt_run_product
       regime: vacuum_vaporization
       units: °C, min, wt%, cm², ppm as printed
@@ -1023,7 +4060,7 @@ species:
         method_class: measured_tabulated
         standard_state: Bulk Na concentration in blank-corrected quenched run product measured by atomic absorption;
           not an oxide activity or vapor pressure.
-        material: Etter L5 sample A (fine <10 µm)
+        material: sample A (<10 µm fine)
         run_no: 27
         duration_min: 120.0
         weight_loss_pct: 3.3
@@ -1033,16 +4070,83 @@ species:
         degree_partial_melting_pct: 22.3
         residue_ppm: 462.0
         T_C: 1300.0
+        starting_composition_id: sample-A
+        composition_id: Etter_L5_mineral_chemistry
+        field_locators:
+          composition_id:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Etter_L5_mineral_chemistry
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '16'
       uncertainty:
         note: No per-row numerical uncertainty is printed. Table 2 Na values are blank-corrected; the text identifies
           especially large uncertainty or rejection for runs 32A, 27A and 31A.
+      starting_composition_observation_id: shimaoka_1989_table1_starting_material_assays
+      point_conditions:
+        temperature_C:
+          state:
+            tag: value
+            value: '1300'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 27 A
+            column: temperature_C
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '7'
+        duration_min:
+          state:
+            tag: value
+            value: '120'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 27 A
+            column: duration_min
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '7'
+        total_pressure_torr_as_published:
+          state:
+            tag: value
+            value: 7.7 × 10^-6 torr
+          locator: *id034
+        atmosphere:
+          state:
+            tag: value
+            value: vacuum
+          locator: *id034
+        apparatus:
+          state:
+            tag: value
+            value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+          locator: *id034
     - observation_id: shimaoka_1989_table2_run_32_a
       type: concentration_series
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 32 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        row: 32 A
+        column: run conditions, weight loss and Na abundance
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+        source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '8'
       phase: quenched_partial_melt_run_product
       regime: vacuum_vaporization
       units: °C, min, wt%, cm², ppm as printed
@@ -1052,7 +4156,7 @@ species:
         method_class: measured_tabulated
         standard_state: Bulk Na concentration in blank-corrected quenched run product measured by atomic absorption;
           not an oxide activity or vapor pressure.
-        material: Etter L5 sample A (fine <10 µm)
+        material: sample A (<10 µm fine)
         run_no: 32
         duration_min: 138.0
         weight_loss_pct: 3.8
@@ -1062,18 +4166,85 @@ species:
         degree_partial_melting_pct: 24.2
         residue_ppm: 6.0
         T_C: 1300.0
+        starting_composition_id: sample-A
+        composition_id: Etter_L5_mineral_chemistry
+        field_locators:
+          composition_id:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Etter_L5_mineral_chemistry
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '16'
       uncertainty:
         note: No per-row numerical uncertainty is printed. Table 2 Na values are blank-corrected; the text identifies
           especially large uncertainty or rejection for runs 32A, 27A and 31A.
-      reason: 'source_internally_inconsistent: Table 2 prints 6 ppm for run 32A, while §3.4 prose states 5 ppm;
-        both values are retained at their respective locators.'
+      reason: 'source_internally_inconsistent: Table 2 prints 6 ppm for run 32A, while §3.4 prose states 5 ppm; both
+        values are retained at their respective locators.'
+      starting_composition_observation_id: shimaoka_1989_table1_starting_material_assays
+      point_conditions:
+        temperature_C:
+          state:
+            tag: value
+            value: '1300'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 32 A
+            column: temperature_C
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '8'
+        duration_min:
+          state:
+            tag: value
+            value: '138'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 32 A
+            column: duration_min
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '8'
+        total_pressure_torr_as_published:
+          state:
+            tag: value
+            value: 7.7 × 10^-6 torr
+          locator: *id034
+        atmosphere:
+          state:
+            tag: value
+            value: vacuum
+          locator: *id034
+        apparatus:
+          state:
+            tag: value
+            value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+          locator: *id034
     - observation_id: shimaoka_1989_table2_run_31_a
       type: concentration_series
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 31 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        row: 31 A
+        column: run conditions, weight loss and Na abundance
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+        source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '9'
       phase: quenched_partial_melt_run_product
       regime: vacuum_vaporization
       units: °C, min, wt%, cm², ppm as printed
@@ -1083,7 +4254,7 @@ species:
         method_class: measured_tabulated
         standard_state: Bulk Na concentration in blank-corrected quenched run product measured by atomic absorption;
           not an oxide activity or vapor pressure.
-        material: Etter L5 sample A (fine <10 µm)
+        material: sample A (<10 µm fine)
         run_no: 31
         duration_min: 160.0
         weight_loss_pct: 3.6
@@ -1093,16 +4264,83 @@ species:
         degree_partial_melting_pct: 32.3
         residue_ppm: 109.0
         T_C: 1300.0
+        starting_composition_id: sample-A
+        composition_id: Etter_L5_mineral_chemistry
+        field_locators:
+          composition_id:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Etter_L5_mineral_chemistry
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '16'
       uncertainty:
         note: No per-row numerical uncertainty is printed. Table 2 Na values are blank-corrected; the text identifies
           especially large uncertainty or rejection for runs 32A, 27A and 31A.
+      starting_composition_observation_id: shimaoka_1989_table1_starting_material_assays
+      point_conditions:
+        temperature_C:
+          state:
+            tag: value
+            value: '1300'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 31 A
+            column: temperature_C
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '9'
+        duration_min:
+          state:
+            tag: value
+            value: '160'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 31 A
+            column: duration_min
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '9'
+        total_pressure_torr_as_published:
+          state:
+            tag: value
+            value: 7.7 × 10^-6 torr
+          locator: *id034
+        atmosphere:
+          state:
+            tag: value
+            value: vacuum
+          locator: *id034
+        apparatus:
+          state:
+            tag: value
+            value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+          locator: *id034
     - observation_id: shimaoka_1989_table2_run_51_b
       type: concentration_series
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 51 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        row: 51 B
+        column: run conditions, weight loss and Na abundance
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+        source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '11'
       phase: quenched_partial_melt_run_product
       regime: vacuum_vaporization
       units: °C, min, wt%, cm², ppm as printed
@@ -1112,7 +4350,7 @@ species:
         method_class: measured_tabulated
         standard_state: Bulk Na concentration in blank-corrected quenched run product measured by atomic absorption;
           not an oxide activity or vapor pressure.
-        material: Etter L5 sample B (coarse 50–90 µm)
+        material: sample B (50–90 µm coarse)
         run_no: 51
         duration_min: 30.0
         weight_loss_pct: 1.9
@@ -1122,16 +4360,83 @@ species:
         degree_partial_melting_pct: 18.5
         residue_ppm: 2360.0
         T_C: 1200.0
+        starting_composition_id: sample-B
+        composition_id: Etter_L5_mineral_chemistry
+        field_locators:
+          composition_id:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Etter_L5_mineral_chemistry
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '16'
       uncertainty:
         note: No per-row numerical uncertainty is printed. Table 2 Na values are blank-corrected; the text identifies
           especially large uncertainty or rejection for runs 32A, 27A and 31A.
+      starting_composition_observation_id: shimaoka_1989_table1_starting_material_assays
+      point_conditions:
+        temperature_C:
+          state:
+            tag: value
+            value: '1200'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 51 B
+            column: temperature_C
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '11'
+        duration_min:
+          state:
+            tag: value
+            value: '30'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 51 B
+            column: duration_min
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '11'
+        total_pressure_torr_as_published:
+          state:
+            tag: value
+            value: 7.7 × 10^-6 torr
+          locator: *id034
+        atmosphere:
+          state:
+            tag: value
+            value: vacuum
+          locator: *id034
+        apparatus:
+          state:
+            tag: value
+            value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+          locator: *id034
     - observation_id: shimaoka_1989_table2_run_53_b
       type: concentration_series
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 53 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        row: 53 B
+        column: run conditions, weight loss and Na abundance
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+        source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '12'
       phase: quenched_partial_melt_run_product
       regime: vacuum_vaporization
       units: °C, min, wt%, cm², ppm as printed
@@ -1141,7 +4446,7 @@ species:
         method_class: measured_tabulated
         standard_state: Bulk Na concentration in blank-corrected quenched run product measured by atomic absorption;
           not an oxide activity or vapor pressure.
-        material: Etter L5 sample B (coarse 50–90 µm)
+        material: sample B (50–90 µm coarse)
         run_no: 53
         duration_min: 30.0
         weight_loss_pct: 1.8
@@ -1151,16 +4456,83 @@ species:
         degree_partial_melting_pct: 10.9
         residue_ppm: 354.0
         T_C: 1250.0
+        starting_composition_id: sample-B
+        composition_id: Etter_L5_mineral_chemistry
+        field_locators:
+          composition_id:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Etter_L5_mineral_chemistry
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '16'
       uncertainty:
         note: No per-row numerical uncertainty is printed. Table 2 Na values are blank-corrected; the text identifies
           especially large uncertainty or rejection for runs 32A, 27A and 31A.
+      starting_composition_observation_id: shimaoka_1989_table1_starting_material_assays
+      point_conditions:
+        temperature_C:
+          state:
+            tag: value
+            value: '1250'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 53 B
+            column: temperature_C
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '12'
+        duration_min:
+          state:
+            tag: value
+            value: '30'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 53 B
+            column: duration_min
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '12'
+        total_pressure_torr_as_published:
+          state:
+            tag: value
+            value: 7.7 × 10^-6 torr
+          locator: *id034
+        atmosphere:
+          state:
+            tag: value
+            value: vacuum
+          locator: *id034
+        apparatus:
+          state:
+            tag: value
+            value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+          locator: *id034
     - observation_id: shimaoka_1989_table2_run_42_b
       type: concentration_series
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 42 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        row: 42 B
+        column: run conditions, weight loss and Na abundance
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+        source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '13'
       phase: quenched_partial_melt_run_product
       regime: vacuum_vaporization
       units: °C, min, wt%, cm², ppm as printed
@@ -1170,7 +4542,7 @@ species:
         method_class: measured_tabulated
         standard_state: Bulk Na concentration in blank-corrected quenched run product measured by atomic absorption;
           not an oxide activity or vapor pressure.
-        material: Etter L5 sample B (coarse 50–90 µm)
+        material: sample B (50–90 µm coarse)
         run_no: 42
         duration_min: 20.0
         weight_loss_pct: 2.0
@@ -1180,16 +4552,83 @@ species:
         degree_partial_melting_pct: 32.3
         residue_ppm: 1120.0
         T_C: 1300.0
+        starting_composition_id: sample-B
+        composition_id: Etter_L5_mineral_chemistry
+        field_locators:
+          composition_id:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Etter_L5_mineral_chemistry
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '16'
       uncertainty:
         note: No per-row numerical uncertainty is printed. Table 2 Na values are blank-corrected; the text identifies
           especially large uncertainty or rejection for runs 32A, 27A and 31A.
+      starting_composition_observation_id: shimaoka_1989_table1_starting_material_assays
+      point_conditions:
+        temperature_C:
+          state:
+            tag: value
+            value: '1300'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 42 B
+            column: temperature_C
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '13'
+        duration_min:
+          state:
+            tag: value
+            value: '20'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 42 B
+            column: duration_min
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '13'
+        total_pressure_torr_as_published:
+          state:
+            tag: value
+            value: 7.7 × 10^-6 torr
+          locator: *id034
+        atmosphere:
+          state:
+            tag: value
+            value: vacuum
+          locator: *id034
+        apparatus:
+          state:
+            tag: value
+            value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+          locator: *id034
     - observation_id: shimaoka_1989_table2_run_41_b
       type: concentration_series
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 41 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        row: 41 B
+        column: run conditions, weight loss and Na abundance
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+        source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '17'
       phase: quenched_partial_melt_run_product
       regime: vacuum_vaporization
       units: °C, min, wt%, cm², ppm as printed
@@ -1199,7 +4638,7 @@ species:
         method_class: measured_tabulated
         standard_state: Bulk Na concentration in blank-corrected quenched run product measured by atomic absorption;
           not an oxide activity or vapor pressure.
-        material: Etter L5 sample B (coarse 50–90 µm)
+        material: sample B (50–90 µm coarse)
         run_no: 41
         duration_min: 2.0
         weight_loss_pct: 1.9
@@ -1209,9 +4648,70 @@ species:
         degree_partial_melting_pct: 33.6
         residue_ppm: 65.0
         T_C: 1400.0
+        starting_composition_id: sample-B
+        composition_id: Etter_L5_mineral_chemistry
+        field_locators:
+          composition_id:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Etter_L5_mineral_chemistry
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '16'
       uncertainty:
         note: No per-row numerical uncertainty is printed. Table 2 Na values are blank-corrected; the text identifies
           especially large uncertainty or rejection for runs 32A, 27A and 31A.
+      starting_composition_observation_id: shimaoka_1989_table1_starting_material_assays
+      point_conditions:
+        temperature_C:
+          state:
+            tag: value
+            value: '1400'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 41 B
+            column: temperature_C
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '17'
+        duration_min:
+          state:
+            tag: value
+            value: '2'
+          locator:
+            page: 7
+            published_page: 258
+            pdf_page_index: 6
+            table: '2'
+            row: 41 B
+            column: duration_min
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t2.csv
+            source_sha256: 2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '17'
+        total_pressure_torr_as_published:
+          state:
+            tag: value
+            value: 7.7 × 10^-6 torr
+          locator: *id034
+        atmosphere:
+          state:
+            tag: value
+            value: vacuum
+          locator: *id034
+        apparatus:
+          state:
+            tag: value
+            value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+          locator: *id034
     context:
     - observation_id: shimaoka_1989_table1_starting_material_assays
       type: method
@@ -1378,6 +4878,183 @@ species:
           metal_subtracted_bulk_wt_pct: 1.1
         - oxide_or_component: Total
           metal_subtracted_bulk_wt_pct: 100.0
+    - observation_id: shimaoka_1989_etter_l5_initial_oxide_composition
+      type: initial_composition
+      locator:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        row: Etter_L5_mineral_chemistry
+        column: Bulk*3
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+        source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '16-28'
+      units: wt% as printed
+      values:
+        quantity: metal-subtracted Etter L5 parent starting composition
+        method_class: quoted_attributed
+        sample_id: Etter_L5_mineral_chemistry
+        attribution: Rubin et al. (1983), Table 1 footnote *3, as reported in Shimaoka & Nakamura Table 1.
+        note: The full Table 1 Bulk*3 composition is transcribed at its printed values. It is the shared parent Etter composition, not an average of the distinct A and B starting-material Na assays.
+        composition_wt_pct:
+          SiO2: '42.2'
+          TiO2: '0.1'
+          Al2O3: '2.4'
+          Cr2O3: '0.6'
+          CaO: '2.0'
+          FeO: '17.6'
+          MgO: '26.6'
+          MnO: '0.3'
+          K2O: '0.1'
+          Na2O: '0.9'
+          FeS: '6.1'
+          H2O+C: '1.1'
+        field_locators:
+          sample_id:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Etter_L5_mineral_chemistry
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '16'
+          composition_wt_pct.SiO2:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: SiO2
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '16'
+          composition_wt_pct.TiO2:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: TiO2
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '17'
+          composition_wt_pct.Al2O3:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Al2O3
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '18'
+          composition_wt_pct.Cr2O3:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Cr2O3
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '19'
+          composition_wt_pct.CaO:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: CaO
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '20'
+          composition_wt_pct.FeO:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: FeO
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '21'
+          composition_wt_pct.MgO:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: MgO
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '22'
+          composition_wt_pct.MnO:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: MnO
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '23'
+          composition_wt_pct.K2O:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: K2O
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '24'
+          composition_wt_pct.Na2O:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: Na2O
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '25'
+          composition_wt_pct.FeS:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: FeS
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '26'
+          composition_wt_pct.H2O+C:
+            page: 5
+            published_page: 256
+            pdf_page_index: 4
+            table: '1'
+            row: H2O+C
+            column: Etter_bulk_wt_pct
+            quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+            source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+            source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+            line_range: '27'
     - observation_id: shimaoka_1989_analytical_methods
       type: method
       locator:

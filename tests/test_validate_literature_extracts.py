@@ -1,10 +1,74 @@
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import pytest
 
 from tools import validate_literature_extracts as validator
+
+
+def test_source_pin_accepts_a_complete_literal_caret_exponent(tmp_path: Path) -> None:
+    source = "Pressure was 1 × 10^-2 torr."
+    artifact = tmp_path / "tables" / "conditions.md"
+    artifact.parent.mkdir()
+    artifact.write_text(source, encoding="utf-8")
+    locator = {
+        "quotes_path": "tables/conditions.md",
+        "source_sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
+        "line_range": "1",
+    }
+    sample = {
+        "path": "species.X.observations[pressure].values.pressure_as_published",
+        "value": "1 × 10^-2 torr",
+        "locator": locator,
+    }
+
+    assert validator._locator_source_blind_reason(
+        sample,
+        artifact_root=tmp_path,
+        corpus_root=None,
+    ) is None
+    sample["value"] = "10"
+    assert validator._locator_source_blind_reason(
+        sample,
+        artifact_root=tmp_path,
+        corpus_root=None,
+    ) is not None
+
+
+def test_value_field_locators_are_provenance_not_measured_leaves() -> None:
+    observation = {
+        "values": {
+            "MgO_wt_pct": "28.05",
+            "series": [
+                {
+                    "MgO_wt_pct": "28.62",
+                    "locator": {
+                        "page": 4,
+                        "table": "1",
+                        "row": "sample-1",
+                        "line_range": "3",
+                    },
+                }
+            ],
+            "field_locators": {
+                "MgO_wt_pct": {
+                    "page": 4,
+                    "table": "1",
+                    "row": "sample-1",
+                    "column": "MgO_wt_pct",
+                    "line_range": "3",
+                    "source_sha256": "a" * 64,
+                }
+            },
+        }
+    }
+
+    assert validator._scored_measured_leaves(observation) == [
+        ("values", "MgO_wt_pct"),
+        ("values", "series", 0, "MgO_wt_pct"),
+    ]
 
 
 @pytest.mark.parametrize(
