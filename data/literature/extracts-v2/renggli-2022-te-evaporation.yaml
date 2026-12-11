@@ -2,7 +2,7 @@ schema_version: battery_observations.v2.1
 sources:
 - data/literature/extracts/renggli-2022-te-evaporation.yaml
 observations:
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1141.15:row=te_868a:h=d0e1e08b779b
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1141.15:row=te_868a:h=9e242068ebec
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -65,7 +65,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1141.15:row=te_868a:h=d0e1e08b779b
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1141.15:row=te_868a:h=9e242068ebec
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -132,6 +132,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=DB05
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -150,7 +160,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1141.15:row=te_868c:h=ebec65d54ae5
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1141.15:row=te_868c:h=19b13e2fb95c
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -213,7 +223,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1141.15:row=te_868c:h=ebec65d54ae5
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1141.15:row=te_868c:h=19b13e2fb95c
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -280,6 +290,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=DB06
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -298,7 +318,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012a:h=fad919b3fa26
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012a:h=dc0e2e4bd6c6
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -361,7 +381,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012a:h=fad919b3fa26
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012a:h=dc0e2e4bd6c6
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -428,6 +448,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=DB07
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -446,7 +476,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012b:h=e7893255bad5
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012b:h=cfea5be1a6be
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -509,7 +539,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012b:h=e7893255bad5
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012b:h=cfea5be1a6be
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -576,6 +606,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=DB08
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -594,7 +634,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012c:h=95581101cf08
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012c:h=c68fe8e6537e
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -657,7 +697,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012c:h=95581101cf08
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012c:h=c68fe8e6537e
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -724,6 +764,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=DB09
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -742,7 +792,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012d:h=be010ec2baab
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012d:h=e6a575e97c78
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -805,7 +855,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012d:h=be010ec2baab
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012d:h=e6a575e97c78
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -872,6 +922,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=DB10
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -890,7 +950,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012e:h=7da7a871922e
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012e:h=0bc3bfef2f2e
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -953,7 +1013,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012e:h=7da7a871922e
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012e:h=0bc3bfef2f2e
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -1020,6 +1080,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=DB11
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -1038,7 +1108,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012f:h=cbd2cd1d9a07
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012f:h=86536570c832
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -1101,7 +1171,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012f:h=cbd2cd1d9a07
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1285.15:row=te_1012f:h=86536570c832
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -1168,6 +1238,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=DB12
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -1186,7 +1266,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181a:h=f39bca2ddd97
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181a:h=ddd58c1478b5
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -1249,7 +1329,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181a:h=f39bca2ddd97
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181a:h=ddd58c1478b5
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -1316,6 +1396,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CO08
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -1334,7 +1424,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181b:h=0cdd034c42b8
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181b:h=c17d4034d6d7
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -1397,7 +1487,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181b:h=0cdd034c42b8
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181b:h=c17d4034d6d7
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -1464,6 +1554,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CO09
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -1482,7 +1582,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181c:h=96a1c129d870
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181c:h=471926f86a61
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -1545,7 +1645,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181c:h=96a1c129d870
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181c:h=471926f86a61
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -1612,6 +1712,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=DB13
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -1630,7 +1740,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181d:h=01610f9a2f8a
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181d:h=bfcb6a2bbf17
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -1693,7 +1803,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181d:h=01610f9a2f8a
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181d:h=bfcb6a2bbf17
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -1760,6 +1870,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CO10
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -1778,7 +1898,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181e:h=fe3965530c9a
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181e:h=2d58180e615a
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -1841,7 +1961,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181e:h=fe3965530c9a
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181e:h=2d58180e615a
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -1908,6 +2028,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CO11
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -1926,155 +2056,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181f:h=9dfb3480b852
-  experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
-  identity:
-    quantity:
-      tag: value
-      value: residue_component_composition
-    species:
-      formula: Te
-      phase:
-        tag: value
-        value: glass
-      polymorph:
-        tag: not_applicable
-        reason: not crystal
-      charge:
-        tag: value
-        value: 0
-    subtype:
-      tag: value
-      value: element_ppm_by_mass
-    temperature_K:
-      tag: value
-      value: '1454.15'
-    composition:
-      tag: unknown
-      reason: source has no located starting composition for this run
-    fO2_Pa:
-      tag: unknown
-      reason: source has no located oxygen condition for this run
-    total_pressure_Pa:
-      tag: unknown
-      reason: source has no located total pressure for this run
-    exposure:
-      tag: value
-      value:
-        area_m2:
-          tag: unknown
-          reason: source has no located exposed area for this run
-        duration_s:
-          tag: value
-          value: '900'
-    sample_mass_kg:
-      tag: unknown
-      reason: source has no located point sample mass for this run
-  value:
-    kind: point
-    point: '1331'
-    approximate: false
-  uncertainty:
-    kind: none
-  evidence:
-    class:
-      tag: value
-      value: measured_direct
-    original_method_class: measured_direct
-  admission:
-    status: admitted
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-  notices:
-  - kind: admission_defaulted
-    affected_quantities:
-    - residue_component_composition
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181f:h=9dfb3480b852
-  source_id: renggli-2022-te-evaporation
-  locator:
-    page: 6
-    published_page: 40
-    pdf_page_index: 5
-    table: '1'
-    note: row=DB14
-  read_from: pdf:renggli-2022-te-evaporation
-  point_conditions:
-    temperature_K:
-      state:
-        tag: value
-        value: '1454.15'
-      locator:
-        page: 6
-        published_page: 40
-        pdf_page_index: 5
-        table: '1'
-        note: row=DB14
-      inference:
-        relation: celsius_to_kelvin
-        inputs:
-        - T_K = T_C + 273.15
-        - original_unit=C
-        parameters:
-        - - original
-          - state:
-              tag: value
-              value: '1181'
-            locator:
-              page: 6
-              published_page: 40
-              pdf_page_index: 5
-              table: '1'
-              note: row=DB14
-        - - factor
-          - state:
-              tag: value
-              value: '273.15'
-            locator:
-              page: 6
-              published_page: 40
-              pdf_page_index: 5
-              table: '1'
-              note: row=DB14
-        output_unit: K
-        references: []
-    atmosphere:
-      state:
-        tag: unknown
-        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
-      locator:
-        page: 2
-        published_page: 36
-        pdf_page_index: 1
-        section: Experimental methods
-    time_min:
-      state:
-        tag: value
-        value: '15'
-      locator:
-        page: 6
-        published_page: 40
-        pdf_page_index: 5
-        table: '1'
-        note: row=DB14
-    log_fO2_nominal:
-      state:
-        tag: value
-        value: '-14.41'
-      locator:
-        page: 6
-        published_page: 40
-        pdf_page_index: 5
-        table: '1'
-  derivation:
-    relation: identity:as_published
-    inputs:
-    - pdf:renggli-2022-te-evaporation
-    parameters: []
-    output_unit: µg/g (ppm)
-    references: []
-  provenance:
-    printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181f:h=e601b6bdde2a
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181f:h=1f8ff7b0e8ff
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -2137,7 +2119,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181f:h=e601b6bdde2a
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181f:h=1f8ff7b0e8ff
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -2204,6 +2186,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CO12
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -2222,7 +2214,165 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1469.15:row=te_1196a:h=2d9e7528c1bb
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181f:h=78ff49e129ec
+  experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
+  identity:
+    quantity:
+      tag: value
+      value: residue_component_composition
+    species:
+      formula: Te
+      phase:
+        tag: value
+        value: glass
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: element_ppm_by_mass
+    temperature_K:
+      tag: value
+      value: '1454.15'
+    composition:
+      tag: unknown
+      reason: source has no located starting composition for this run
+    fO2_Pa:
+      tag: unknown
+      reason: source has no located oxygen condition for this run
+    total_pressure_Pa:
+      tag: unknown
+      reason: source has no located total pressure for this run
+    exposure:
+      tag: value
+      value:
+        area_m2:
+          tag: unknown
+          reason: source has no located exposed area for this run
+        duration_s:
+          tag: value
+          value: '900'
+    sample_mass_kg:
+      tag: unknown
+      reason: source has no located point sample mass for this run
+  value:
+    kind: point
+    point: '1331'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - residue_component_composition
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1454.15:row=te_1181f:h=78ff49e129ec
+  source_id: renggli-2022-te-evaporation
+  locator:
+    page: 6
+    published_page: 40
+    pdf_page_index: 5
+    table: '1'
+    note: row=DB14
+  read_from: pdf:renggli-2022-te-evaporation
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1454.15'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        note: row=DB14
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1181'
+            locator:
+              page: 6
+              published_page: 40
+              pdf_page_index: 5
+              table: '1'
+              note: row=DB14
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 6
+              published_page: 40
+              pdf_page_index: 5
+              table: '1'
+              note: row=DB14
+        output_unit: K
+        references: []
+    atmosphere:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+      locator:
+        page: 2
+        published_page: 36
+        pdf_page_index: 1
+        section: Experimental methods
+    time_min:
+      state:
+        tag: value
+        value: '15'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        note: row=DB14
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
+    log_fO2_nominal:
+      state:
+        tag: value
+        value: '-14.41'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+  derivation:
+    relation: identity:as_published
+    inputs:
+    - pdf:renggli-2022-te-evaporation
+    parameters: []
+    output_unit: µg/g (ppm)
+    references: []
+  provenance:
+    printed_phase: glass
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1469.15:row=te_1196a:h=3b8fcd021b36
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -2285,7 +2435,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1469.15:row=te_1196a:h=2d9e7528c1bb
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1469.15:row=te_1196a:h=3b8fcd021b36
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -2352,6 +2502,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=DB15
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -2370,7 +2530,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1469.15:row=te_1196c:h=893d8185986c
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1469.15:row=te_1196c:h=7c355108f32f
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -2433,7 +2593,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1469.15:row=te_1196c:h=893d8185986c
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1469.15:row=te_1196c:h=7c355108f32f
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -2500,6 +2660,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CR02
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -2518,7 +2688,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274a:h=eb2b1e7b83f3
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274a:h=de2cb9602a14
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -2581,7 +2751,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274a:h=eb2b1e7b83f3
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274a:h=de2cb9602a14
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -2648,6 +2818,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CO02
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -2666,7 +2846,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274b:h=89884bd58d09
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274b:h=1278107a7c81
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -2729,7 +2909,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274b:h=89884bd58d09
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274b:h=1278107a7c81
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -2796,6 +2976,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CO03
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -2814,7 +3004,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274c:h=917a39ae8fb0
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274c:h=63b89cddd1b5
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -2877,7 +3067,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274c:h=917a39ae8fb0
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274c:h=63b89cddd1b5
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -2944,6 +3134,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CO04
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -2962,7 +3162,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274d:h=b4b7afeb5a5f
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274d:h=c61216ce6590
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -3025,7 +3225,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274d:h=b4b7afeb5a5f
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274d:h=c61216ce6590
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -3092,6 +3292,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CO05
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -3110,7 +3320,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274e:h=bc2dbc367643
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274e:h=1b5ac3df78c1
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -3173,7 +3383,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274e:h=bc2dbc367643
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274e:h=1b5ac3df78c1
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -3240,6 +3450,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CO06
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -3258,7 +3478,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274f:h=19f3b4608757
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274f:h=03b21843fe3b
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -3321,7 +3541,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274f:h=19f3b4608757
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1547.15:row=te_1274f:h=03b21843fe3b
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -3388,6 +3608,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CO07
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -3406,7 +3636,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1574.15:row=te_1301c:h=d6633b33746d
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1574.15:row=te_1301c:h=cb3dbc6d217e
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -3469,7 +3699,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1574.15:row=te_1301c:h=d6633b33746d
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1574.15:row=te_1301c:h=cb3dbc6d217e
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -3536,6 +3766,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CR03
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -3554,7 +3794,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353a:h=0237d70d6690
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353a:h=da70e8e20370
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -3617,7 +3857,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353a:h=0237d70d6690
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353a:h=da70e8e20370
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -3684,6 +3924,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CR04
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -3702,155 +3952,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353b:h=49318c5b02d5
-  experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
-  identity:
-    quantity:
-      tag: value
-      value: residue_component_composition
-    species:
-      formula: Te
-      phase:
-        tag: value
-        value: glass
-      polymorph:
-        tag: not_applicable
-        reason: not crystal
-      charge:
-        tag: value
-        value: 0
-    subtype:
-      tag: value
-      value: element_ppm_by_mass
-    temperature_K:
-      tag: value
-      value: '1626.15'
-    composition:
-      tag: unknown
-      reason: source has no located starting composition for this run
-    fO2_Pa:
-      tag: unknown
-      reason: source has no located oxygen condition for this run
-    total_pressure_Pa:
-      tag: unknown
-      reason: source has no located total pressure for this run
-    exposure:
-      tag: value
-      value:
-        area_m2:
-          tag: unknown
-          reason: source has no located exposed area for this run
-        duration_s:
-          tag: value
-          value: '900'
-    sample_mass_kg:
-      tag: unknown
-      reason: source has no located point sample mass for this run
-  value:
-    kind: point
-    point: '2'
-    approximate: false
-  uncertainty:
-    kind: none
-  evidence:
-    class:
-      tag: value
-      value: measured_direct
-    original_method_class: measured_direct
-  admission:
-    status: admitted
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-  notices:
-  - kind: admission_defaulted
-    affected_quantities:
-    - residue_component_composition
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353b:h=49318c5b02d5
-  source_id: renggli-2022-te-evaporation
-  locator:
-    page: 6
-    published_page: 40
-    pdf_page_index: 5
-    table: '1'
-    note: row=CR05
-  read_from: pdf:renggli-2022-te-evaporation
-  point_conditions:
-    temperature_K:
-      state:
-        tag: value
-        value: '1626.15'
-      locator:
-        page: 6
-        published_page: 40
-        pdf_page_index: 5
-        table: '1'
-        note: row=CR05
-      inference:
-        relation: celsius_to_kelvin
-        inputs:
-        - T_K = T_C + 273.15
-        - original_unit=C
-        parameters:
-        - - original
-          - state:
-              tag: value
-              value: '1353'
-            locator:
-              page: 6
-              published_page: 40
-              pdf_page_index: 5
-              table: '1'
-              note: row=CR05
-        - - factor
-          - state:
-              tag: value
-              value: '273.15'
-            locator:
-              page: 6
-              published_page: 40
-              pdf_page_index: 5
-              table: '1'
-              note: row=CR05
-        output_unit: K
-        references: []
-    atmosphere:
-      state:
-        tag: unknown
-        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
-      locator:
-        page: 2
-        published_page: 36
-        pdf_page_index: 1
-        section: Experimental methods
-    time_min:
-      state:
-        tag: value
-        value: '15'
-      locator:
-        page: 6
-        published_page: 40
-        pdf_page_index: 5
-        table: '1'
-        note: row=CR05
-    log_fO2_nominal:
-      state:
-        tag: value
-        value: '-4.8'
-      locator:
-        page: 6
-        published_page: 40
-        pdf_page_index: 5
-        table: '1'
-  derivation:
-    relation: identity:as_published
-    inputs:
-    - pdf:renggli-2022-te-evaporation
-    parameters: []
-    output_unit: µg/g (ppm)
-    references: []
-  provenance:
-    printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353b:h=a3bd1655f277
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353b:h=7c8419fcccb5
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -3913,7 +4015,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353b:h=a3bd1655f277
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353b:h=7c8419fcccb5
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -3980,6 +4082,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=DB20
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -3998,7 +4110,165 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353c:h=7d2f8afc2a9c
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353b:h=954d1fb6580e
+  experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
+  identity:
+    quantity:
+      tag: value
+      value: residue_component_composition
+    species:
+      formula: Te
+      phase:
+        tag: value
+        value: glass
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: element_ppm_by_mass
+    temperature_K:
+      tag: value
+      value: '1626.15'
+    composition:
+      tag: unknown
+      reason: source has no located starting composition for this run
+    fO2_Pa:
+      tag: unknown
+      reason: source has no located oxygen condition for this run
+    total_pressure_Pa:
+      tag: unknown
+      reason: source has no located total pressure for this run
+    exposure:
+      tag: value
+      value:
+        area_m2:
+          tag: unknown
+          reason: source has no located exposed area for this run
+        duration_s:
+          tag: value
+          value: '900'
+    sample_mass_kg:
+      tag: unknown
+      reason: source has no located point sample mass for this run
+  value:
+    kind: point
+    point: '2'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - residue_component_composition
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353b:h=954d1fb6580e
+  source_id: renggli-2022-te-evaporation
+  locator:
+    page: 6
+    published_page: 40
+    pdf_page_index: 5
+    table: '1'
+    note: row=CR05
+  read_from: pdf:renggli-2022-te-evaporation
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1626.15'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        note: row=CR05
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1353'
+            locator:
+              page: 6
+              published_page: 40
+              pdf_page_index: 5
+              table: '1'
+              note: row=CR05
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 6
+              published_page: 40
+              pdf_page_index: 5
+              table: '1'
+              note: row=CR05
+        output_unit: K
+        references: []
+    atmosphere:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+      locator:
+        page: 2
+        published_page: 36
+        pdf_page_index: 1
+        section: Experimental methods
+    time_min:
+      state:
+        tag: value
+        value: '15'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        note: row=CR05
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
+    log_fO2_nominal:
+      state:
+        tag: value
+        value: '-4.8'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+  derivation:
+    relation: identity:as_published
+    inputs:
+    - pdf:renggli-2022-te-evaporation
+    parameters: []
+    output_unit: µg/g (ppm)
+    references: []
+  provenance:
+    printed_phase: glass
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353c:h=1d5ee5f6c1cf
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -4061,7 +4331,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353c:h=7d2f8afc2a9c
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353c:h=1d5ee5f6c1cf
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -4128,6 +4398,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CR06
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -4146,7 +4426,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353d:h=85d631bca0e6
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353d:h=58037db5f4f1
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -4209,7 +4489,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353d:h=85d631bca0e6
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353d:h=58037db5f4f1
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -4276,6 +4556,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CR07
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -4294,7 +4584,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353e:h=521ab228dd32
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353e:h=08ed60ad002f
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -4357,7 +4647,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353e:h=521ab228dd32
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353e:h=08ed60ad002f
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -4424,6 +4714,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CR08
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -4442,7 +4742,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353f:h=dd617767b8cd
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353f:h=8158d01cafe2
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -4505,7 +4805,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353f:h=dd617767b8cd
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1626.15:row=te_1353f:h=8158d01cafe2
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -4572,6 +4872,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CR09
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -4590,7 +4900,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1681.15:row=te_1408a:h=d189c872e3b1
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1681.15:row=te_1408a:h=d2fb1a169ea8
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -4653,7 +4963,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1681.15:row=te_1408a:h=d189c872e3b1
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1681.15:row=te_1408a:h=d2fb1a169ea8
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -4720,6 +5030,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=DB22
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -4738,7 +5058,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1681.15:row=te_1408c:h=7e2d7ee2d7b4
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1681.15:row=te_1408c:h=6a588ec2a866
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -4801,7 +5121,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1681.15:row=te_1408c:h=7e2d7ee2d7b4
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1681.15:row=te_1408c:h=6a588ec2a866
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -4868,6 +5188,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=DB23
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -4886,7 +5216,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1681.15:row=te_1408c:h=cb5617d63850
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1681.15:row=te_1408c:h=e959e8271c1c
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -4949,7 +5279,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1681.15:row=te_1408c:h=cb5617d63850
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1681.15:row=te_1408c:h=e959e8271c1c
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -5016,6 +5346,16 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=CR10
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value
@@ -5034,155 +5374,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1732.15:row=te_1459c:h=5e40ed73fcc6
-  experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
-  identity:
-    quantity:
-      tag: value
-      value: residue_component_composition
-    species:
-      formula: Te
-      phase:
-        tag: value
-        value: glass
-      polymorph:
-        tag: not_applicable
-        reason: not crystal
-      charge:
-        tag: value
-        value: 0
-    subtype:
-      tag: value
-      value: element_ppm_by_mass
-    temperature_K:
-      tag: value
-      value: '1732.15'
-    composition:
-      tag: unknown
-      reason: source has no located starting composition for this run
-    fO2_Pa:
-      tag: unknown
-      reason: source has no located oxygen condition for this run
-    total_pressure_Pa:
-      tag: unknown
-      reason: source has no located total pressure for this run
-    exposure:
-      tag: value
-      value:
-        area_m2:
-          tag: unknown
-          reason: source has no located exposed area for this run
-        duration_s:
-          tag: value
-          value: '900'
-    sample_mass_kg:
-      tag: unknown
-      reason: source has no located point sample mass for this run
-  value:
-    kind: point
-    point: '1.8'
-    approximate: false
-  uncertainty:
-    kind: none
-  evidence:
-    class:
-      tag: value
-      value: measured_direct
-    original_method_class: measured_direct
-  admission:
-    status: admitted
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-  notices:
-  - kind: admission_defaulted
-    affected_quantities:
-    - residue_component_composition
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1732.15:row=te_1459c:h=5e40ed73fcc6
-  source_id: renggli-2022-te-evaporation
-  locator:
-    page: 6
-    published_page: 40
-    pdf_page_index: 5
-    table: '1'
-    note: row=CR11
-  read_from: pdf:renggli-2022-te-evaporation
-  point_conditions:
-    temperature_K:
-      state:
-        tag: value
-        value: '1732.15'
-      locator:
-        page: 6
-        published_page: 40
-        pdf_page_index: 5
-        table: '1'
-        note: row=CR11
-      inference:
-        relation: celsius_to_kelvin
-        inputs:
-        - T_K = T_C + 273.15
-        - original_unit=C
-        parameters:
-        - - original
-          - state:
-              tag: value
-              value: '1459'
-            locator:
-              page: 6
-              published_page: 40
-              pdf_page_index: 5
-              table: '1'
-              note: row=CR11
-        - - factor
-          - state:
-              tag: value
-              value: '273.15'
-            locator:
-              page: 6
-              published_page: 40
-              pdf_page_index: 5
-              table: '1'
-              note: row=CR11
-        output_unit: K
-        references: []
-    atmosphere:
-      state:
-        tag: unknown
-        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
-      locator:
-        page: 2
-        published_page: 36
-        pdf_page_index: 1
-        section: Experimental methods
-    time_min:
-      state:
-        tag: value
-        value: '15'
-      locator:
-        page: 6
-        published_page: 40
-        pdf_page_index: 5
-        table: '1'
-        note: row=CR11
-    log_fO2_nominal:
-      state:
-        tag: value
-        value: '-5.4'
-      locator:
-        page: 6
-        published_page: 40
-        pdf_page_index: 5
-        table: '1'
-  derivation:
-    relation: identity:as_published
-    inputs:
-    - pdf:renggli-2022-te-evaporation
-    parameters: []
-    output_unit: µg/g (ppm)
-    references: []
-  provenance:
-    printed_phase: glass
-- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1732.15:row=te_1459c:h=611eae02b854
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1732.15:row=te_1459c:h=97d46d2280f6
   experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
   identity:
     quantity:
@@ -5245,7 +5437,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1732.15:row=te_1459c:h=611eae02b854
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1732.15:row=te_1459c:h=97d46d2280f6
   source_id: renggli-2022-te-evaporation
   locator:
     page: 6
@@ -5312,6 +5504,174 @@ observations:
         pdf_page_index: 5
         table: '1'
         note: row=DB24
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
+    log_fO2_nominal:
+      state:
+        tag: value
+        value: '-5.4'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+  derivation:
+    relation: identity:as_published
+    inputs:
+    - pdf:renggli-2022-te-evaporation
+    parameters: []
+    output_unit: µg/g (ppm)
+    references: []
+  provenance:
+    printed_phase: glass
+- observation_id: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1732.15:row=te_1459c:h=d71833090eaf
+  experiment_id: 10.1016/j.gca.2022.10.032::experiment::renggli-te-evaporation-series
+  identity:
+    quantity:
+      tag: value
+      value: residue_component_composition
+    species:
+      formula: Te
+      phase:
+        tag: value
+        value: glass
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: element_ppm_by_mass
+    temperature_K:
+      tag: value
+      value: '1732.15'
+    composition:
+      tag: unknown
+      reason: source has no located starting composition for this run
+    fO2_Pa:
+      tag: unknown
+      reason: source has no located oxygen condition for this run
+    total_pressure_Pa:
+      tag: unknown
+      reason: source has no located total pressure for this run
+    exposure:
+      tag: value
+      value:
+        area_m2:
+          tag: unknown
+          reason: source has no located exposed area for this run
+        duration_s:
+          tag: value
+          value: '900'
+    sample_mass_kg:
+      tag: unknown
+      reason: source has no located point sample mass for this run
+  value:
+    kind: point
+    point: '1.8'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - residue_component_composition
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: renggli-2022-te-evaporation::renggli_2022_table1_residue_te::T=1732.15:row=te_1459c:h=d71833090eaf
+  source_id: renggli-2022-te-evaporation
+  locator:
+    page: 6
+    published_page: 40
+    pdf_page_index: 5
+    table: '1'
+    note: row=CR11
+  read_from: pdf:renggli-2022-te-evaporation
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1732.15'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        note: row=CR11
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1459'
+            locator:
+              page: 6
+              published_page: 40
+              pdf_page_index: 5
+              table: '1'
+              note: row=CR11
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 6
+              published_page: 40
+              pdf_page_index: 5
+              table: '1'
+              note: row=CR11
+        output_unit: K
+        references: []
+    atmosphere:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+      locator:
+        page: 2
+        published_page: 36
+        pdf_page_index: 1
+        section: Experimental methods
+    time_min:
+      state:
+        tag: value
+        value: '15'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        note: row=CR11
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '6839'
+      locator:
+        page: 6
+        published_page: 40
+        pdf_page_index: 5
+        table: '1'
+        record: Initial mean (±2s.d.)
     log_fO2_nominal:
       state:
         tag: value

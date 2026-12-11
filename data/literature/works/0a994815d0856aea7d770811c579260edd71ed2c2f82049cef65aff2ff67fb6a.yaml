@@ -1,0 +1,627 @@
+schema_version: battery_work.v2.1
+work:
+  work_id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a
+  citation: Nagahara (1996), LPSC XXVII, abstract 1464, Figure 2.
+  source_ids:
+  - nagahara-1996-mgo-sio2-isothermal-evaporation
+  source_files:
+    corpus_repo: regolith-corpus
+    corpus_commit:
+      tag: value
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
+    files:
+    - asset_id: pdf:nagahara-1996-mgo-sio2-isothermal-evaporation
+      role: pdf
+      path: raw/nagahara-1996-mgo-sio2-isothermal-evaporation/nagahara-1996-mgo-sio2-isothermal-evaporation.pdf
+      sha256:
+        tag: value
+        value: bfc3f5b195de679ea289f3fbcc00695a07668437446f034a628995e4b2e8577f
+    - asset_id: pdftotext:nagahara-1996-mgo-sio2-isothermal-evaporation
+      role: pdftotext
+      path: text/nagahara-1996-mgo-sio2-isothermal-evaporation
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: tables:nagahara-1996-mgo-sio2-isothermal-evaporation
+      role: table_csv
+      path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation
+      sha256:
+        tag: unknown
+        reason: INDEX does not give table sha256
+    - asset_id: unknown:nagahara-1996-mgo-sio2-isothermal-evaporation
+      role: pdftotext
+      path: unknown
+      sha256:
+        tag: unknown
+        reason: INDEX does not give an unmatched-layer asset
+experiments:
+- experiment_id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a::experiment::sio2-60-wt-pct-start
+  kind: literature
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000015'
+          approximate: true
+      locator:
+        page: 1
+        published_page: 927
+        pdf_page_index: 0
+        section: Methods
+        note: Printed about 15 mg per charge.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5015472170832676561113000772'
+          - - MgO
+            - '0.4984527829167323438886999229'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '60'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '40'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '60'
+          MgO: '40'
+      locator:
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Pressure is not stated in the supplied abstract pages.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+        note: The source does not state a sweep gas.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  work_id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: Methods
+    note: source_sha256=238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+  bench_id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a::bench::nagahara-1996-mgo-sio2-isothermal-evaporation-bench
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: isothermal evaporation at 1700 °C
+      locator:
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+  regime: vacuum_chamber_pyrolysis
+- experiment_id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a::experiment::sio2-62-wt-pct-start
+  kind: literature
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000015'
+          approximate: true
+      locator:
+        page: 1
+        published_page: 927
+        pdf_page_index: 0
+        section: Methods
+        note: Printed about 15 mg per charge.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5225526881837355986049357571'
+          - - MgO
+            - '0.477447311816264401395064243'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '62'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '38'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '62'
+          MgO: '38'
+      locator:
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Pressure is not stated in the supplied abstract pages.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+        note: The source does not state a sweep gas.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  work_id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: Methods
+    note: source_sha256=238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+  bench_id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a::bench::nagahara-1996-mgo-sio2-isothermal-evaporation-bench
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: isothermal evaporation at 1700 °C
+      locator:
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+  regime: vacuum_chamber_pyrolysis
+- experiment_id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a::experiment::sio2-64-wt-pct-start
+  kind: literature
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000015'
+          approximate: true
+      locator:
+        page: 1
+        published_page: 927
+        pdf_page_index: 0
+        section: Methods
+        note: Printed about 15 mg per charge.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5439085838441107580816979599'
+          - - MgO
+            - '0.4560914161558892419183020399'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '64'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '36'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '64'
+          MgO: '36'
+      locator:
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Pressure is not stated in the supplied abstract pages.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+        note: The source does not state a sweep gas.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  work_id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: Methods
+    note: source_sha256=238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+  bench_id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a::bench::nagahara-1996-mgo-sio2-isothermal-evaporation-bench
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: isothermal evaporation at 1700 °C
+      locator:
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+  regime: vacuum_chamber_pyrolysis
+- experiment_id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a::experiment::sio2-68-wt-pct-start
+  kind: literature
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000015'
+          approximate: true
+      locator:
+        page: 1
+        published_page: 927
+        pdf_page_index: 0
+        section: Methods
+        note: Printed about 15 mg per charge.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5877073197510447474421700555'
+          - - MgO
+            - '0.4122926802489552525578299446'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '68'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '32'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 2
+              pdf_page_index: 1
+              figure: '2'
+              note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+              source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '68'
+          MgO: '32'
+      locator:
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system statement.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Pressure is not stated in the supplied abstract pages.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Methods
+        note: The source does not state a sweep gas.
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  work_id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: Methods
+    note: source_sha256=238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
+    source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+  bench_id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a::bench::nagahara-1996-mgo-sio2-isothermal-evaporation-bench
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: isothermal evaporation at 1700 °C
+      locator:
+        page: 2
+        pdf_page_index: 1
+        figure: '2'
+        source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
+  regime: vacuum_chamber_pyrolysis
+benches:
+- id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a::bench::nagahara-1996-mgo-sio2-isothermal-evaporation-bench
+  work_id: 0a994815d0856aea7d770811c579260edd71ed2c2f82049cef65aff2ff67fb6a
+  identity:
+    basis: described_in_this_work
+  apparatus_family:
+    state:
+      tag: unknown
+      reason: not_published
+  other_facts: []

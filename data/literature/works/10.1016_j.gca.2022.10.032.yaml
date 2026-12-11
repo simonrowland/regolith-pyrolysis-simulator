@@ -9,7 +9,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
     files:
     - asset_id: pdf:renggli-2022-te-evaporation
       role: pdf
@@ -257,6 +257,7 @@ context:
 - observation_id: renggli_2022_table1_all_printed_cells
   type: printed_data_context
   locator:
+    source_sha256: b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95
     page: 6
     published_page: 40
     pdf_page_index: 5
@@ -268,6 +269,31 @@ context:
     note: Complete Table 1 transcription, including standards, starting materials, all experiment rows, isotope columns, fTe
       ratios, log(fTe), and footnotes. The 36 experimental Te concentrations are also encoded as scored residue_ppm series
       above.
+    starting_material_assays:
+      DB02:
+        material: glass powder stock assay
+        measured_ppm: '7589'
+        two_sigma_ppm: '139'
+        locator:
+          source_sha256: b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95
+          page: 6
+          published_page: 40
+          pdf_page_index: 5
+          table: '1'
+          record: DB02 Glass powder
+          column: Te concentration (µg/g)
+      initial_mean:
+        material: glass powder and glass chips
+        measured_ppm: '6839'
+        two_sigma_ppm: '1041'
+        locator:
+          source_sha256: b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95
+          page: 6
+          published_page: 40
+          pdf_page_index: 5
+          table: '1'
+          record: Initial mean (±2s.d.)
+          column: Te concentration (µg/g)
     table_as_printed: "Table 1\nExperimental conditions and results. In the text and figures we report the results as log(fTe),\
       \ where fTe is the ratio of Te concentrations in the experiments to the glass powder\nstarting material DB02 (fTe =\
       \ [Te]residue/[Te]initial). Isotopic compositions are reported as D128/126Te.\n\n      Lab-    Sample       Temp.a \

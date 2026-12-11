@@ -1,15 +1,15 @@
 # Battery v2.1 migration report
 
-rows in: 95896
-records out (observations): 195916
-works: 873
-experiments: 8211
-queue size: 125824
-queue backlog: 101550
+rows in: 95922
+records out (observations): 196485
+works: 880
+experiments: 8226
+queue size: 125867
+queue backlog: 101593
 reference inputs: 24274
 identical-payload dedupe aliases: 342
 metadata files: 51
-index sources: 872
+index sources: 879
 hard issues: 656
 
 ## Unavailable input work census
@@ -203,22 +203,22 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 
 | count | spec | measured |
 |---|---:|---:|
-| citations | 147 | 866 (mismatch) |
-| doi_works | 56 | 465 (mismatch) |
-| no_doi_works | 91 | 408 (mismatch) |
-| admission_statuses | 374 | 32977 (mismatch) |
+| citations | 147 | 873 (mismatch) |
+| doi_works | 56 | 466 (mismatch) |
+| no_doi_works | 91 | 414 (mismatch) |
+| admission_statuses | 374 | 32990 (mismatch) |
 | supersedes | 422 | 649 (mismatch) |
-| series | 60 | 2422 (mismatch) |
+| series | 60 | 2448 (mismatch) |
 | gibbs_reference_pressures | 1617 | 1941 (mismatch) |
 | gibbs_reference_100000 | 1023 | 1242 (mismatch) |
 | gibbs_reference_101325 | 594 | 659 (mismatch) |
 | formulas | 1625 | 23559 (mismatch) |
 | equipment_payloads | 670 | 940 (mismatch) |
-| absent_admissions | 3511 | 19384 (mismatch) |
+| absent_admissions | 3511 | 19397 (mismatch) |
 | absent_classes | 2174 | 2095 (mismatch) |
 | range_only_T | 3125 | 3091 (mismatch) |
 | system_like_phases | 1065 | 2957 (mismatch) |
-| missing_phases | 237 | 1492 (mismatch) |
+| missing_phases | 237 | 1501 (mismatch) |
 | tabulated_lists | — | 6 |
 
 ## Evidence-class fall-throughs
@@ -19147,6 +19147,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/cho-suito-1994-cas-slag-activities.yaml` | 48 | 48 | 53 | 0 |
 | `data/literature/extracts/christensen-conway-kelley-1960-ri5565-aluminate-ferrite-thermal.yaml` | 19 | 92 | 38 | 0 |
 | `data/literature/extracts/christopoulou-2019-jace102-508-aam.yaml` | 0 | 0 | 1 | 0 |
+| `data/literature/extracts/cohen-2004-open-system-chondrule-melting.yaml` | 1 | 48 | 1 | 0 |
 | `data/literature/extracts/cohen-2006-iron-silicate-reduction-isotopes.yaml` | 15 | 274 | 18 | 0 |
 | `data/literature/extracts/colson-colson-1995-chromium-dimer-lpsc.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/colson-floden-1998-lpsc-co-nickel-activity.yaml` | 0 | 0 | 1 | 0 |
@@ -19225,6 +19226,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/giauque-powell-1939-cl2.yaml` | 1 | 1 | 4 | 0 |
 | `data/literature/extracts/giauque-ruehrwein-1939-hcn-psat.yaml` | 1 | 1 | 4 | 0 |
 | `data/literature/extracts/gibbons-1963-thesis-cas-slags-cas.yaml` | 6 | 6 | 18 | 0 |
+| `data/literature/extracts/gibson-hubbard-1973-lunar-soils-volatilization.yaml` | 2 | 7 | 13 | 0 |
 | `data/literature/extracts/gornerup-1996-cao-corner-liquidus.yaml` | 39 | 39 | 78 | 0 |
 | `data/literature/extracts/gorojovsky-wood-2026-sulfur-crustal.yaml` | 983 | 983 | 993 | 0 |
 | `data/literature/extracts/gran-sichen-2012-molten12-ladle-slag-liquidus.yaml` | 219 | 876 | 219 | 0 |
@@ -19336,7 +19338,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/kems-033-shornikov-2010.yaml` | 5 | 5 | 25 | 0 |
 | `data/literature/extracts/kems-035-sauerborn-2005.yaml` | 62 | 74 | 272 | 0 |
 | `data/literature/extracts/kems-036-sesko-2024.yaml` | 8 | 8 | 33 | 0 |
-| `data/literature/extracts/kems-037-richter-2002.yaml` | 0 | 0 | 1 | 0 |
+| `data/literature/extracts/kems-037-richter-2002.yaml` | 3 | 72 | 6 | 0 |
 | `data/literature/extracts/kems-038-matchett-2006.yaml` | 3 | 16 | 24 | 0 |
 | `data/literature/extracts/kems-039-wolf-2023-vaporock.yaml` | 4 | 4 | 14 | 0 |
 | `data/literature/extracts/kems-040-stolyarova-2015.yaml` | 2 | 2 | 7 | 0 |
@@ -19521,6 +19523,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/naess-2014-liquid-silicon-oxidation-fume-flux.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/nagabayashi-hino-banya-1989-phosphorus.yaml` | 10 | 14 | 48 | 0 |
 | `data/literature/extracts/nagahara-1993-sio2-evaporation-equilibrium-vacuum.yaml` | 0 | 0 | 1 | 0 |
+| `data/literature/extracts/nagahara-1996-mgo-sio2-isothermal-evaporation.yaml` | 4 | 18 | 4 | 0 |
 | `data/literature/extracts/nagahara-2000-metsoc63-5166.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/nagahara-ozawa-1996-forsterite-hydrogen-evaporation.yaml` | 191 | 191 | 479 | 0 |
 | `data/literature/extracts/nagahara-ozawa-1999-forsterite-surface-microstructures.yaml` | 5 | 16 | 9 | 0 |
@@ -19837,6 +19840,8 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/tyurnina-2023-sro-al2o3-sio2-vaporization.yaml` | 60 | 60 | 79 | 0 |
 | `data/literature/extracts/tyurnina-lopatin-stolyarova-2008-ba-borosilicate-kems.yaml` | 91 | 181 | 3 | 0 |
 | `data/literature/extracts/ueshima-1982-fe-mo-thermal.yaml` | 4 | 61 | 5 | 0 |
+| `data/literature/extracts/ulyanov-nazarov-1980-basalt-start-composition.yaml` | 0 | 0 | 1 | 0 |
+| `data/literature/extracts/ulyanov-yakovlev-1981-basalt-isothermal-vacuum.yaml` | 9 | 318 | 9 | 0 |
 | `data/literature/extracts/usgs-lunar-sourcebook-tab8-1.yaml` | 23 | 23 | 92 | 0 |
 | `data/literature/extracts/usgs-lunar-sourcebook-tab8-2.yaml` | 25 | 2185 | 2260 | 0 |
 | `data/literature/extracts/usgs-lunar-sourcebook-tab8-4.yaml` | 18 | 90 | 144 | 0 |
@@ -19885,6 +19890,8 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/yakovlev-2018-meteoritic-kems.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/yakovlev-2021-chondrule-alkali.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/yakovlev-2024-cai-vaporization.yaml` | 11 | 167 | 11 | 0 |
+| `data/literature/extracts/yakovlev-kosolapov-1972-basalt-fractional-vaporization.yaml` | 1 | 17 | 0 | 0 |
+| `data/literature/extracts/yakovlev-parfenova-1980-impactite-melt-vaporization.yaml` | 6 | 89 | 10 | 0 |
 | `data/literature/extracts/yakovleva-2019-mg-si-isotope-fractionation.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/yakovleva-2022-alkali-chondrule-evaporation.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/yam1983.yaml` | 3 | 16 | 33 | 0 |
@@ -20004,11 +20011,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 311545
+advisory issues: 313935
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 311545 |
+| `identity_incomplete` | 313935 |
 
 ## Notices
 

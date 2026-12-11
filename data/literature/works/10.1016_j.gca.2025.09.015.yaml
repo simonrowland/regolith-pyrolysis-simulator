@@ -10,7 +10,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
     files:
     - asset_id: pdf:florin-2025-cu-silicate-evaporation
       role: pdf
@@ -392,6 +392,7 @@ context:
 - observation_id: florin_2025_table_1_starting_glass_composition
   type: experiment_series
   locator:
+    source_sha256: c994322a991551d8b3f7c452dcee592d89232f05fc034b55afdedf5116627a4e
     page: 3
     pdf_page_index: 2
     published_page: 133

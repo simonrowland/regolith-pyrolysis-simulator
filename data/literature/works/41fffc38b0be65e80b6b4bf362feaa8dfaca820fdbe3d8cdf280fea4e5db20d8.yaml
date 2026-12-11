@@ -9,7 +9,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
     files:
     - asset_id: pdf:floss-1998-corundum-hibonite-evaporation-residues
       role: pdf
@@ -42,6 +42,17 @@ experiments:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Synthetic samples were weighed, but the paper gives no per-run charge mass.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: value
@@ -64,15 +75,17 @@ experiments:
         published_page: 192
         pdf_page_index: 1
         table: '2'
-        note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map: REE2O3
-          0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly as printed,
-          without wt% renormalization.'
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula and remains
+          in the table context. The component map retains supported oxide values without wt% renormalization.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
         - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
         - original_unit=wt_pct
+        - 'omitted trace components: HfO2, Y2O3'
+        - 'projected trace components omitted from engine composition: Y2O3=0.02 wt%, HfO2=0.02 wt%'
+        - 'projected trace mass fraction: 0.0003997601439136518089146512093'
         parameters:
         - - original_Al2O3_wt_pct
           - state:
@@ -83,10 +96,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_Al2O3_g_mol
           - state:
               tag: value
@@ -96,10 +108,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - original_CaO_wt_pct
           - state:
               tag: value
@@ -109,10 +120,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_CaO_g_mol
           - state:
               tag: value
@@ -122,10 +132,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - original_TiO2_wt_pct
           - state:
               tag: value
@@ -135,10 +144,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_TiO2_g_mol
           - state:
               tag: value
@@ -148,10 +156,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - original_MgO_wt_pct
           - state:
               tag: value
@@ -161,10 +168,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_MgO_g_mol
           - state:
               tag: value
@@ -174,10 +180,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - original_ZrO2_wt_pct
           - state:
               tag: value
@@ -187,10 +192,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_ZrO2_g_mol
           - state:
               tag: value
@@ -200,10 +204,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         output_unit: mole_fraction
         references: []
     printed_composition:
@@ -214,16 +217,17 @@ experiments:
           CaO: '8.35'
           TiO2: '1.59'
           MgO: '0.80'
+          Y2O3: '0.02'
           ZrO2: '0.02'
+          HfO2: '0.02'
       locator:
         page: 2
         published_page: 192
         pdf_page_index: 1
         table: '2'
-        note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map: REE2O3
-          0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly as printed,
-          without wt% renormalization.'
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        note: Table 2 synthetic CA6 supported component values in wt%; aggregate REE2O3 is retained in the separate table
+          context. Dashes and total are not components.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
   conditions:
     temperature_K:
       state:
@@ -271,22 +275,36 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-ca6-2
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Synthetic samples were weighed, but the paper gives no per-run charge mass.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: value
@@ -309,15 +327,17 @@ experiments:
         published_page: 192
         pdf_page_index: 1
         table: '2'
-        note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map: REE2O3
-          0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly as printed,
-          without wt% renormalization.'
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula and remains
+          in the table context. The component map retains supported oxide values without wt% renormalization.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
         - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
         - original_unit=wt_pct
+        - 'omitted trace components: HfO2, Y2O3'
+        - 'projected trace components omitted from engine composition: Y2O3=0.02 wt%, HfO2=0.02 wt%'
+        - 'projected trace mass fraction: 0.0003997601439136518089146512093'
         parameters:
         - - original_Al2O3_wt_pct
           - state:
@@ -328,10 +348,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_Al2O3_g_mol
           - state:
               tag: value
@@ -341,10 +360,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - original_CaO_wt_pct
           - state:
               tag: value
@@ -354,10 +372,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_CaO_g_mol
           - state:
               tag: value
@@ -367,10 +384,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - original_TiO2_wt_pct
           - state:
               tag: value
@@ -380,10 +396,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_TiO2_g_mol
           - state:
               tag: value
@@ -393,10 +408,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - original_MgO_wt_pct
           - state:
               tag: value
@@ -406,10 +420,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_MgO_g_mol
           - state:
               tag: value
@@ -419,10 +432,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - original_ZrO2_wt_pct
           - state:
               tag: value
@@ -432,10 +444,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_ZrO2_g_mol
           - state:
               tag: value
@@ -445,10 +456,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         output_unit: mole_fraction
         references: []
     printed_composition:
@@ -459,16 +469,17 @@ experiments:
           CaO: '8.35'
           TiO2: '1.59'
           MgO: '0.80'
+          Y2O3: '0.02'
           ZrO2: '0.02'
+          HfO2: '0.02'
       locator:
         page: 2
         published_page: 192
         pdf_page_index: 1
         table: '2'
-        note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map: REE2O3
-          0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly as printed,
-          without wt% renormalization.'
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        note: Table 2 synthetic CA6 supported component values in wt%; aggregate REE2O3 is retained in the separate table
+          context. Dashes and total are not components.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
   conditions:
     temperature_K:
       state:
@@ -516,22 +527,36 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-ca6-4
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Synthetic samples were weighed, but the paper gives no per-run charge mass.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: value
@@ -554,15 +579,17 @@ experiments:
         published_page: 192
         pdf_page_index: 1
         table: '2'
-        note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map: REE2O3
-          0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly as printed,
-          without wt% renormalization.'
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula and remains
+          in the table context. The component map retains supported oxide values without wt% renormalization.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
         - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
         - original_unit=wt_pct
+        - 'omitted trace components: HfO2, Y2O3'
+        - 'projected trace components omitted from engine composition: Y2O3=0.02 wt%, HfO2=0.02 wt%'
+        - 'projected trace mass fraction: 0.0003997601439136518089146512093'
         parameters:
         - - original_Al2O3_wt_pct
           - state:
@@ -573,10 +600,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_Al2O3_g_mol
           - state:
               tag: value
@@ -586,10 +612,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - original_CaO_wt_pct
           - state:
               tag: value
@@ -599,10 +624,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_CaO_g_mol
           - state:
               tag: value
@@ -612,10 +636,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - original_TiO2_wt_pct
           - state:
               tag: value
@@ -625,10 +648,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_TiO2_g_mol
           - state:
               tag: value
@@ -638,10 +660,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - original_MgO_wt_pct
           - state:
               tag: value
@@ -651,10 +672,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_MgO_g_mol
           - state:
               tag: value
@@ -664,10 +684,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - original_ZrO2_wt_pct
           - state:
               tag: value
@@ -677,10 +696,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         - - M_ZrO2_g_mol
           - state:
               tag: value
@@ -690,10 +708,9 @@ experiments:
               published_page: 192
               pdf_page_index: 1
               table: '2'
-              note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map:
-                REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly
-                as printed, without wt% renormalization.'
-              source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+              note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula
+                and remains in the table context. The component map retains supported oxide values without wt% renormalization.
+              source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         output_unit: mole_fraction
         references: []
     printed_composition:
@@ -704,16 +721,17 @@ experiments:
           CaO: '8.35'
           TiO2: '1.59'
           MgO: '0.80'
+          Y2O3: '0.02'
           ZrO2: '0.02'
+          HfO2: '0.02'
       locator:
         page: 2
         published_page: 192
         pdf_page_index: 1
         table: '2'
-        note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition map: REE2O3
-          0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained exactly as printed,
-          without wt% renormalization.'
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        note: Table 2 synthetic CA6 supported component values in wt%; aggregate REE2O3 is retained in the separate table
+          context. Dashes and total are not components.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
   conditions:
     temperature_K:
       state:
@@ -761,22 +779,40 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-mh-1
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.000063'
+          interval_high: '0.000086'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Natural fragments are printed as between 63 and 86 mg; no exact mass is assigned to an individual run.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -850,22 +886,40 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-mh-10
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.000063'
+          interval_high: '0.000086'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Natural fragments are printed as between 63 and 86 mg; no exact mass is assigned to an individual run.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -939,22 +993,40 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-mh-12
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.000063'
+          interval_high: '0.000086'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Natural fragments are printed as between 63 and 86 mg; no exact mass is assigned to an individual run.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -1028,22 +1100,40 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-mh-14
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.000063'
+          interval_high: '0.000086'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Natural fragments are printed as between 63 and 86 mg; no exact mass is assigned to an individual run.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -1117,22 +1207,40 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-mh-15
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.000063'
+          interval_high: '0.000086'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Natural fragments are printed as between 63 and 86 mg; no exact mass is assigned to an individual run.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -1206,22 +1314,40 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-mh-16
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.000063'
+          interval_high: '0.000086'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Natural fragments are printed as between 63 and 86 mg; no exact mass is assigned to an individual run.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -1295,22 +1421,40 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-mh-2
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.000063'
+          interval_high: '0.000086'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Natural fragments are printed as between 63 and 86 mg; no exact mass is assigned to an individual run.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -1384,22 +1528,40 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-mh-3
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.000063'
+          interval_high: '0.000086'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Natural fragments are printed as between 63 and 86 mg; no exact mass is assigned to an individual run.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -1473,22 +1635,40 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-mh-5
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.000063'
+          interval_high: '0.000086'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Natural fragments are printed as between 63 and 86 mg; no exact mass is assigned to an individual run.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -1562,22 +1742,40 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-mh-6
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.000063'
+          interval_high: '0.000086'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Natural fragments are printed as between 63 and 86 mg; no exact mass is assigned to an individual run.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -1651,22 +1849,40 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-mh-7
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.000063'
+          interval_high: '0.000086'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Natural fragments are printed as between 63 and 86 mg; no exact mass is assigned to an individual run.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -1740,22 +1956,40 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-mh-8
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.000063'
+          interval_high: '0.000086'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Natural fragments are printed as between 63 and 86 mg; no exact mass is assigned to an individual run.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -1829,22 +2063,40 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-mh-9
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.000063'
+          interval_high: '0.000086'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Natural fragments are printed as between 63 and 86 mg; no exact mass is assigned to an individual run.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -1918,22 +2170,36 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-rte-12
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Synthetic samples were weighed, but the paper gives no per-run charge mass.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -2007,22 +2273,36 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 - experiment_id: 41fffc38b0be65e80b6b4bf362feaa8dfaca820fdbe3d8cdf280fea4e5db20d8::experiment::floss-run-rte-13
   kind: literature
   method:
     tag: unknown
     reason: experiment method not published
   sample:
+    mass_kg:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Synthetic samples were weighed, but the paper gives no per-run charge mass.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     initial_composition:
       state:
         tag: unknown
@@ -2096,16 +2376,19 @@ experiments:
   thermal_schedule:
     total_duration_s:
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
+          approximate: false
       locator:
-        page: 2
-        published_page: 192
-        pdf_page_index: 1
-        table: '1'
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives a 1 to 120
-          min range across runs but does not assign a per-run duration.
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 1
+        published_page: 191
+        pdf_page_index: 0
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
 context:
 - type: starting_composition_analysis
   locator:
@@ -17942,7 +18225,7 @@ context:
   species: unknown
 - type: experimental_procedure
   locator:
-    source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
+    source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     page: 1
     pdf_page_index: 0
     published_page: 191
@@ -17974,7 +18257,7 @@ context:
   species: unknown
 - type: analytical_procedure
   locator:
-    source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
+    source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     page: 1
     pdf_page_index: 0
     published_page: 191
@@ -18001,7 +18284,7 @@ context:
       replicate_analyses: 10
       sample_scope_as_printed: one Madagascar hibonite grain
       locator:
-        source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
+        source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         page: 2
         pdf_page_index: 1
         published_page: 192
@@ -18020,7 +18303,7 @@ context:
   species: unknown
 - type: figure_read_candidates
   locator:
-    source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
+    source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     page: 3
     pdf_page_index: 2
     published_page: 193
@@ -18041,7 +18324,7 @@ context:
   species: unknown
 - type: qualitative_isotope_result
   locator:
-    source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
+    source_path: raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
     page: 10
     pdf_page_index: 9
     published_page: 200

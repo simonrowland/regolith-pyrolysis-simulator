@@ -10,7 +10,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
     files:
     - asset_id: pdf:neuman-2026-levitation-k-isotopes
       role: pdf
@@ -63,7 +63,10 @@ experiments:
         published_page: 52
         pdf_page_index: 2
         table: '1'
-        note: Starting fused-bead average composition; initial material, not a post-run residue.
+        note: Starting fused-bead average composition; major oxides and Li–V on physical page 3, remaining trace-element columns
+          Co–U on the Table 1 continuation at physical page 4; initial material, not a post-run residue. Both page images
+          checked at 300 dpi.
+        source_path: raw/neuman-2026-levitation-k-isotopes/neuman-2026-levitation-k-isotopes.pdf
   conditions:
     temperature_K:
       state:
@@ -146,7 +149,9 @@ experiments:
         published_page: 55
         pdf_page_index: 5
         table: '2'
-        note: Starting fused-bead average composition; initial material, not a post-run residue.
+        note: Starting fused-bead average composition; initial material, not a post-run residue; all major-oxide and trace-element
+          values checked against the Table 2 image on physical page 6 at 300 dpi.
+        source_path: raw/neuman-2026-levitation-k-isotopes/neuman-2026-levitation-k-isotopes.pdf
   conditions:
     temperature_K:
       state:

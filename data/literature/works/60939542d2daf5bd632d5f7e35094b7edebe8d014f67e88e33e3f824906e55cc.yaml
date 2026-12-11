@@ -1,0 +1,434 @@
+schema_version: battery_work.v2.1
+work:
+  work_id: 60939542d2daf5bd632d5f7e35094b7edebe8d014f67e88e33e3f824906e55cc
+  citation: Yakovlev & Kosolapov (1972), Russian DAN SSSR original, Table 1.
+  source_ids:
+  - yakovlev-kosolapov-1972-basalt-fractional-vaporization
+  source_files:
+    corpus_repo: regolith-corpus
+    corpus_commit:
+      tag: value
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
+    files:
+    - asset_id: pdf:yakovlev-kosolapov-1972-basalt-fractional-vaporization
+      role: pdf
+      path: raw/yakovlev-kosolapov-1972-basalt-fractional-vaporization/yakovlev-kosolapov-1972-basalt-fractional-vaporization.pdf
+      sha256:
+        tag: value
+        value: c3e87323c235eda45526678b74af8728a85b0fcc1ab8e2a3dd01d26409622891
+    - asset_id: pdftotext:yakovlev-kosolapov-1972-basalt-fractional-vaporization
+      role: pdftotext
+      path: text/yakovlev-kosolapov-1972-basalt-fractional-vaporization
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: tables:yakovlev-kosolapov-1972-basalt-fractional-vaporization
+      role: table_csv
+      path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization
+      sha256:
+        tag: unknown
+        reason: INDEX does not give table sha256
+    - asset_id: unknown:yakovlev-kosolapov-1972-basalt-fractional-vaporization
+      role: pdftotext
+      path: unknown
+      sha256:
+        tag: unknown
+        reason: INDEX does not give an unmatched-layer asset
+experiments:
+- experiment_id: 60939542d2daf5bd632d5f7e35094b7edebe8d014f67e88e33e3f824906e55cc::experiment::basalt-fractional-vaporization
+  kind: literature
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0004'
+          approximate: false
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: experimental method
+        note: 400 mg sample mass; converted to kg
+        source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+      inference:
+        relation: mg_to_kg
+        inputs:
+        - m_kg = m_mg / 1e6
+        - original_unit=mg
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '400'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: experimental method
+              note: 400 mg sample mass; converted to kg
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - factor
+          - state:
+              tag: value
+              value: '1000000'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: experimental method
+              note: 400 mg sample mass; converted to kg
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        output_unit: kg
+        references: []
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4962054271015352631407723436'
+          - - TiO2
+            - '0.05122007136799020002364264285'
+          - - Al2O3
+            - '0.0704489077688096483759312369'
+          - - Fe2O3
+            - '0.06664744139515262318460718861'
+          - - MgO
+            - '0.1190426559783248930510597431'
+          - - CaO
+            - '0.1640706182975593953628030081'
+          - - MnO
+            - '0.003127674539554771984464188271'
+          - - Na2O
+            - '0.0145427548924797708566458356'
+          - - K2O
+            - '0.0142059851326006681607465489'
+          - - P2O5
+            - '0.0004884635259927658593272646636'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        published_page: 971
+        pdf_page_index: 1
+        table: '1'
+        source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '43'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - original_TiO2_wt_pct
+          - state:
+              tag: value
+              value: '5.9'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - M_TiO2_g_mol
+          - state:
+              tag: value
+              value: '79.865'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '10.36'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - original_Fe2O3_wt_pct
+          - state:
+              tag: value
+              value: '15.35'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - M_Fe2O3_g_mol
+          - state:
+              tag: value
+              value: '159.687'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '6.92'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '13.27'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - original_MnO_wt_pct
+          - state:
+              tag: value
+              value: '0.32'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - M_MnO_g_mol
+          - state:
+              tag: value
+              value: '70.937044'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '1.3'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - original_K2O_wt_pct
+          - state:
+              tag: value
+              value: '1.93'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - M_K2O_g_mol
+          - state:
+              tag: value
+              value: '94.1956'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - original_P2O5_wt_pct
+          - state:
+              tag: value
+              value: '0.1'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        - - M_P2O5_g_mol
+          - state:
+              tag: value
+              value: '141.942523996'
+            locator:
+              page: 2
+              published_page: 971
+              pdf_page_index: 1
+              table: '1'
+              source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43'
+          TiO2: '5.9'
+          Al2O3: '10.36'
+          Fe2O3: '15.35'
+          MgO: '6.92'
+          CaO: '13.27'
+          MnO: '0.32'
+          Na2O: '1.3'
+          K2O: '1.93'
+          P2O5: '0.1'
+      locator:
+        page: 2
+        published_page: 971
+        pdf_page_index: 1
+        table: '1'
+        source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001333223684210526315789473684'
+          approximate: true
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: experimental method
+        line_range: 21-24
+        note: Printed chamber pressure token "~10^-6 torr" for the vacuum melts.
+        source_path: text/yakovlev-kosolapov-1972-basalt-fractional-vaporization/pdftotext-layout.txt
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: experimental method
+        note: The source does not state a sweep gas.
+        source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  work_id: 60939542d2daf5bd632d5f7e35094b7edebe8d014f67e88e33e3f824906e55cc
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: experimental method
+    note: source_sha256=4f5ada789524696f754e2b4df3bd90789652d98e8f36b2086e7fddf5306673c8
+    source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+  fO2_control:
+    channel:
+      tag: unknown
+      reason: The source does not identify an oxygen-control channel.
+    oxygen_partial_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.00001333223684210526315789473684'
+          approximate: false
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: experimental method
+        line_range: 37-38
+        note: Printed oxygen partial pressure token "pO2 10^-7 torr".
+        source_path: text/yakovlev-kosolapov-1972-basalt-fractional-vaporization/pdftotext-layout.txt
+  bench_id: 60939542d2daf5bd632d5f7e35094b7edebe8d014f67e88e33e3f824906e55cc::bench::yakovlev-kosolapov-1972-basalt-fractional-vaporization-bench
+  thermal_schedule:
+    total_duration_s:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '180'
+          interval_high: '6000'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 970
+        pdf_page_index: 0
+        section: experimental method
+        line_range: 22-24
+        note: Printed series duration 3–100 min; converted to seconds as 3 × 60 = 180 s and 100 × 60 = 6000 s. The interval
+          is not assigned to either residual-glass row.
+        source_path: raw/yakovlev-kosolapov-1972-basalt-fractional-vaporization/yakovlev-kosolapov-1972-basalt-fractional-vaporization.pdf
+  regime: vacuum_chamber_pyrolysis
+benches:
+- id: 60939542d2daf5bd632d5f7e35094b7edebe8d014f67e88e33e3f824906e55cc::bench::yakovlev-kosolapov-1972-basalt-fractional-vaporization-bench
+  work_id: 60939542d2daf5bd632d5f7e35094b7edebe8d014f67e88e33e3f824906e55cc
+  identity:
+    basis: described_in_this_work
+  apparatus_family:
+    state:
+      tag: unknown
+      reason: not_published
+  other_facts: []

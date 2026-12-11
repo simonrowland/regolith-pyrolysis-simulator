@@ -59,6 +59,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - residue_component_composition
+    reason: starting_composition supplied by composition_wt_pct
+    origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_27_a
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -66,21 +71,101 @@ observations:
     origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_27_a
   source_id: shimaoka-nakamura-1989-nipr2-252
   locator:
+    page: 7
     published_page: 258
     pdf_page_index: 6
     table: '2'
-    note: Run 27 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+    line_range: '7'
+    note: row=27 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+      source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
   read_from: pdf:shimaoka-nakamura-1989-nipr2-252
   point_conditions:
+    temperature_C:
+      state:
+        tag: value
+        value: '1300'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '7'
+    duration_min:
+      state:
+        tag: value
+        value: '120'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '7'
+    total_pressure_torr_as_published:
+      state:
+        tag: value
+        value: 7.7 × 10^-6 torr
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    atmosphere:
+      state:
+        tag: value
+        value: vacuum
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    apparatus:
+      state:
+        tag: value
+        value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '42.2'
+          TiO2: '0.1'
+          Al2O3: '2.4'
+          Cr2O3: '0.6'
+          CaO: '2.0'
+          FeO: '17.6'
+          MgO: '26.6'
+          MnO: '0.3'
+          K2O: '0.1'
+          Na2O: '0.9'
+          FeS: '6.1'
+          H2O+C: '1.1'
+      locator:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        line_range: 16-28
+        note: row=Etter_L5_mineral_chemistry; column=Bulk*3; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t1.csv; source_sha256=a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af;
+          source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
     temperature_K:
       state:
         tag: value
         value: '1573.15'
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 27 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        line_range: '7'
+        note: row=27 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+          source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -92,19 +177,25 @@ observations:
               tag: value
               value: '1300'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 27 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '7'
+              note: row=27 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         - - factor
           - state:
               tag: value
               value: '273.15'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 27 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '7'
+              note: row=27 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         output_unit: K
         references: []
   derivation:
@@ -173,6 +264,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - residue_component_composition
+    reason: starting_composition supplied by composition_wt_pct
+    origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_28_a
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -180,21 +276,101 @@ observations:
     origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_28_a
   source_id: shimaoka-nakamura-1989-nipr2-252
   locator:
+    page: 7
     published_page: 258
     pdf_page_index: 6
     table: '2'
-    note: Run 28 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+    line_range: '6'
+    note: row=28 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+      source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
   read_from: pdf:shimaoka-nakamura-1989-nipr2-252
   point_conditions:
+    temperature_C:
+      state:
+        tag: value
+        value: '1300'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '6'
+    duration_min:
+      state:
+        tag: value
+        value: '80'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '6'
+    total_pressure_torr_as_published:
+      state:
+        tag: value
+        value: 7.7 × 10^-6 torr
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    atmosphere:
+      state:
+        tag: value
+        value: vacuum
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    apparatus:
+      state:
+        tag: value
+        value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '42.2'
+          TiO2: '0.1'
+          Al2O3: '2.4'
+          Cr2O3: '0.6'
+          CaO: '2.0'
+          FeO: '17.6'
+          MgO: '26.6'
+          MnO: '0.3'
+          K2O: '0.1'
+          Na2O: '0.9'
+          FeS: '6.1'
+          H2O+C: '1.1'
+      locator:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        line_range: 16-28
+        note: row=Etter_L5_mineral_chemistry; column=Bulk*3; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t1.csv; source_sha256=a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af;
+          source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
     temperature_K:
       state:
         tag: value
         value: '1573.15'
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 28 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        line_range: '6'
+        note: row=28 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+          source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -206,19 +382,25 @@ observations:
               tag: value
               value: '1300'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 28 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '6'
+              note: row=28 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         - - factor
           - state:
               tag: value
               value: '273.15'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 28 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '6'
+              note: row=28 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         output_unit: K
         references: []
   derivation:
@@ -287,6 +469,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - residue_component_composition
+    reason: starting_composition supplied by composition_wt_pct
+    origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_29_a
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -294,21 +481,101 @@ observations:
     origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_29_a
   source_id: shimaoka-nakamura-1989-nipr2-252
   locator:
+    page: 7
     published_page: 258
     pdf_page_index: 6
     table: '2'
-    note: Run 29 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+    line_range: '4'
+    note: row=29 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+      source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
   read_from: pdf:shimaoka-nakamura-1989-nipr2-252
   point_conditions:
+    temperature_C:
+      state:
+        tag: value
+        value: '1300'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '4'
+    duration_min:
+      state:
+        tag: value
+        value: '40'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '4'
+    total_pressure_torr_as_published:
+      state:
+        tag: value
+        value: 7.7 × 10^-6 torr
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    atmosphere:
+      state:
+        tag: value
+        value: vacuum
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    apparatus:
+      state:
+        tag: value
+        value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '42.2'
+          TiO2: '0.1'
+          Al2O3: '2.4'
+          Cr2O3: '0.6'
+          CaO: '2.0'
+          FeO: '17.6'
+          MgO: '26.6'
+          MnO: '0.3'
+          K2O: '0.1'
+          Na2O: '0.9'
+          FeS: '6.1'
+          H2O+C: '1.1'
+      locator:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        line_range: 16-28
+        note: row=Etter_L5_mineral_chemistry; column=Bulk*3; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t1.csv; source_sha256=a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af;
+          source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
     temperature_K:
       state:
         tag: value
         value: '1573.15'
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 29 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        line_range: '4'
+        note: row=29 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+          source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -320,19 +587,25 @@ observations:
               tag: value
               value: '1300'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 29 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '4'
+              note: row=29 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         - - factor
           - state:
               tag: value
               value: '273.15'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 29 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '4'
+              note: row=29 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         output_unit: K
         references: []
   derivation:
@@ -401,6 +674,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - residue_component_composition
+    reason: starting_composition supplied by composition_wt_pct
+    origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_30_a
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -408,21 +686,101 @@ observations:
     origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_30_a
   source_id: shimaoka-nakamura-1989-nipr2-252
   locator:
+    page: 7
     published_page: 258
     pdf_page_index: 6
     table: '2'
-    note: Run 30 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+    line_range: '5'
+    note: row=30 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+      source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
   read_from: pdf:shimaoka-nakamura-1989-nipr2-252
   point_conditions:
+    temperature_C:
+      state:
+        tag: value
+        value: '1300'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '5'
+    duration_min:
+      state:
+        tag: value
+        value: '56'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '5'
+    total_pressure_torr_as_published:
+      state:
+        tag: value
+        value: 7.7 × 10^-6 torr
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    atmosphere:
+      state:
+        tag: value
+        value: vacuum
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    apparatus:
+      state:
+        tag: value
+        value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '42.2'
+          TiO2: '0.1'
+          Al2O3: '2.4'
+          Cr2O3: '0.6'
+          CaO: '2.0'
+          FeO: '17.6'
+          MgO: '26.6'
+          MnO: '0.3'
+          K2O: '0.1'
+          Na2O: '0.9'
+          FeS: '6.1'
+          H2O+C: '1.1'
+      locator:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        line_range: 16-28
+        note: row=Etter_L5_mineral_chemistry; column=Bulk*3; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t1.csv; source_sha256=a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af;
+          source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
     temperature_K:
       state:
         tag: value
         value: '1573.15'
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 30 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        line_range: '5'
+        note: row=30 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+          source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -434,19 +792,25 @@ observations:
               tag: value
               value: '1300'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 30 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '5'
+              note: row=30 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         - - factor
           - state:
               tag: value
               value: '273.15'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 30 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '5'
+              note: row=30 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         output_unit: K
         references: []
   derivation:
@@ -515,6 +879,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - residue_component_composition
+    reason: starting_composition supplied by composition_wt_pct
+    origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_31_a
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -522,21 +891,101 @@ observations:
     origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_31_a
   source_id: shimaoka-nakamura-1989-nipr2-252
   locator:
+    page: 7
     published_page: 258
     pdf_page_index: 6
     table: '2'
-    note: Run 31 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+    line_range: '9'
+    note: row=31 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+      source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
   read_from: pdf:shimaoka-nakamura-1989-nipr2-252
   point_conditions:
+    temperature_C:
+      state:
+        tag: value
+        value: '1300'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '9'
+    duration_min:
+      state:
+        tag: value
+        value: '160'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '9'
+    total_pressure_torr_as_published:
+      state:
+        tag: value
+        value: 7.7 × 10^-6 torr
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    atmosphere:
+      state:
+        tag: value
+        value: vacuum
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    apparatus:
+      state:
+        tag: value
+        value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '42.2'
+          TiO2: '0.1'
+          Al2O3: '2.4'
+          Cr2O3: '0.6'
+          CaO: '2.0'
+          FeO: '17.6'
+          MgO: '26.6'
+          MnO: '0.3'
+          K2O: '0.1'
+          Na2O: '0.9'
+          FeS: '6.1'
+          H2O+C: '1.1'
+      locator:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        line_range: 16-28
+        note: row=Etter_L5_mineral_chemistry; column=Bulk*3; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t1.csv; source_sha256=a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af;
+          source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
     temperature_K:
       state:
         tag: value
         value: '1573.15'
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 31 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        line_range: '9'
+        note: row=31 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+          source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -548,19 +997,25 @@ observations:
               tag: value
               value: '1300'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 31 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '9'
+              note: row=31 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         - - factor
           - state:
               tag: value
               value: '273.15'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 31 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '9'
+              note: row=31 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         output_unit: K
         references: []
   derivation:
@@ -629,6 +1084,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - residue_component_composition
+    reason: starting_composition supplied by composition_wt_pct
+    origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_32_a
   - kind: source_disagreement
     affected_quantities:
     - residue_component_composition
@@ -642,21 +1102,101 @@ observations:
     origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_32_a
   source_id: shimaoka-nakamura-1989-nipr2-252
   locator:
+    page: 7
     published_page: 258
     pdf_page_index: 6
     table: '2'
-    note: Run 32 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+    line_range: '8'
+    note: row=32 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+      source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
   read_from: pdf:shimaoka-nakamura-1989-nipr2-252
   point_conditions:
+    temperature_C:
+      state:
+        tag: value
+        value: '1300'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '8'
+    duration_min:
+      state:
+        tag: value
+        value: '138'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '8'
+    total_pressure_torr_as_published:
+      state:
+        tag: value
+        value: 7.7 × 10^-6 torr
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    atmosphere:
+      state:
+        tag: value
+        value: vacuum
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    apparatus:
+      state:
+        tag: value
+        value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '42.2'
+          TiO2: '0.1'
+          Al2O3: '2.4'
+          Cr2O3: '0.6'
+          CaO: '2.0'
+          FeO: '17.6'
+          MgO: '26.6'
+          MnO: '0.3'
+          K2O: '0.1'
+          Na2O: '0.9'
+          FeS: '6.1'
+          H2O+C: '1.1'
+      locator:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        line_range: 16-28
+        note: row=Etter_L5_mineral_chemistry; column=Bulk*3; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t1.csv; source_sha256=a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af;
+          source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
     temperature_K:
       state:
         tag: value
         value: '1573.15'
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 32 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        line_range: '8'
+        note: row=32 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+          source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -668,19 +1208,25 @@ observations:
               tag: value
               value: '1300'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 32 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '8'
+              note: row=32 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         - - factor
           - state:
               tag: value
               value: '273.15'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 32 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '8'
+              note: row=32 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         output_unit: K
         references: []
   derivation:
@@ -749,6 +1295,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - residue_component_composition
+    reason: starting_composition supplied by composition_wt_pct
+    origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_35_a
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -756,21 +1307,101 @@ observations:
     origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_35_a
   source_id: shimaoka-nakamura-1989-nipr2-252
   locator:
+    page: 7
     published_page: 258
     pdf_page_index: 6
     table: '2'
-    note: Run 35 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+    line_range: '3'
+    note: row=35 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+      source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
   read_from: pdf:shimaoka-nakamura-1989-nipr2-252
   point_conditions:
+    temperature_C:
+      state:
+        tag: value
+        value: '1200'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '3'
+    duration_min:
+      state:
+        tag: value
+        value: '160'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '3'
+    total_pressure_torr_as_published:
+      state:
+        tag: value
+        value: 7.7 × 10^-6 torr
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    atmosphere:
+      state:
+        tag: value
+        value: vacuum
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    apparatus:
+      state:
+        tag: value
+        value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '42.2'
+          TiO2: '0.1'
+          Al2O3: '2.4'
+          Cr2O3: '0.6'
+          CaO: '2.0'
+          FeO: '17.6'
+          MgO: '26.6'
+          MnO: '0.3'
+          K2O: '0.1'
+          Na2O: '0.9'
+          FeS: '6.1'
+          H2O+C: '1.1'
+      locator:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        line_range: 16-28
+        note: row=Etter_L5_mineral_chemistry; column=Bulk*3; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t1.csv; source_sha256=a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af;
+          source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
     temperature_K:
       state:
         tag: value
         value: '1473.15'
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 35 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        line_range: '3'
+        note: row=35 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+          source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -782,19 +1413,25 @@ observations:
               tag: value
               value: '1200'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 35 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '3'
+              note: row=35 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         - - factor
           - state:
               tag: value
               value: '273.15'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 35 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '3'
+              note: row=35 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         output_unit: K
         references: []
   derivation:
@@ -863,6 +1500,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - residue_component_composition
+    reason: starting_composition supplied by composition_wt_pct
+    origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_37_a
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -870,21 +1512,101 @@ observations:
     origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_37_a
   source_id: shimaoka-nakamura-1989-nipr2-252
   locator:
+    page: 7
     published_page: 258
     pdf_page_index: 6
     table: '2'
-    note: Run 37 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+    line_range: '2'
+    note: row=37 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+      source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
   read_from: pdf:shimaoka-nakamura-1989-nipr2-252
   point_conditions:
+    temperature_C:
+      state:
+        tag: value
+        value: '1200'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '2'
+    duration_min:
+      state:
+        tag: value
+        value: '70'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '2'
+    total_pressure_torr_as_published:
+      state:
+        tag: value
+        value: 7.7 × 10^-6 torr
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    atmosphere:
+      state:
+        tag: value
+        value: vacuum
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    apparatus:
+      state:
+        tag: value
+        value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '42.2'
+          TiO2: '0.1'
+          Al2O3: '2.4'
+          Cr2O3: '0.6'
+          CaO: '2.0'
+          FeO: '17.6'
+          MgO: '26.6'
+          MnO: '0.3'
+          K2O: '0.1'
+          Na2O: '0.9'
+          FeS: '6.1'
+          H2O+C: '1.1'
+      locator:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        line_range: 16-28
+        note: row=Etter_L5_mineral_chemistry; column=Bulk*3; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t1.csv; source_sha256=a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af;
+          source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
     temperature_K:
       state:
         tag: value
         value: '1473.15'
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 37 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        line_range: '2'
+        note: row=37 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+          source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -896,19 +1618,25 @@ observations:
               tag: value
               value: '1200'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 37 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '2'
+              note: row=37 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         - - factor
           - state:
               tag: value
               value: '273.15'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 37 A; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '2'
+              note: row=37 A; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         output_unit: K
         references: []
   derivation:
@@ -977,6 +1705,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - residue_component_composition
+    reason: starting_composition supplied by composition_wt_pct
+    origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_41_b
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -984,21 +1717,101 @@ observations:
     origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_41_b
   source_id: shimaoka-nakamura-1989-nipr2-252
   locator:
+    page: 7
     published_page: 258
     pdf_page_index: 6
     table: '2'
-    note: Run 41 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+    line_range: '17'
+    note: row=41 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+      source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
   read_from: pdf:shimaoka-nakamura-1989-nipr2-252
   point_conditions:
+    temperature_C:
+      state:
+        tag: value
+        value: '1400'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '17'
+    duration_min:
+      state:
+        tag: value
+        value: '2'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '17'
+    total_pressure_torr_as_published:
+      state:
+        tag: value
+        value: 7.7 × 10^-6 torr
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    atmosphere:
+      state:
+        tag: value
+        value: vacuum
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    apparatus:
+      state:
+        tag: value
+        value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '42.2'
+          TiO2: '0.1'
+          Al2O3: '2.4'
+          Cr2O3: '0.6'
+          CaO: '2.0'
+          FeO: '17.6'
+          MgO: '26.6'
+          MnO: '0.3'
+          K2O: '0.1'
+          Na2O: '0.9'
+          FeS: '6.1'
+          H2O+C: '1.1'
+      locator:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        line_range: 16-28
+        note: row=Etter_L5_mineral_chemistry; column=Bulk*3; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t1.csv; source_sha256=a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af;
+          source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
     temperature_K:
       state:
         tag: value
         value: '1673.15'
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 41 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        line_range: '17'
+        note: row=41 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+          source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -1010,19 +1823,25 @@ observations:
               tag: value
               value: '1400'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 41 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '17'
+              note: row=41 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         - - factor
           - state:
               tag: value
               value: '273.15'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 41 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '17'
+              note: row=41 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         output_unit: K
         references: []
   derivation:
@@ -1091,6 +1910,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - residue_component_composition
+    reason: starting_composition supplied by composition_wt_pct
+    origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_42_b
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -1098,21 +1922,101 @@ observations:
     origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_42_b
   source_id: shimaoka-nakamura-1989-nipr2-252
   locator:
+    page: 7
     published_page: 258
     pdf_page_index: 6
     table: '2'
-    note: Run 42 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+    line_range: '13'
+    note: row=42 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+      source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
   read_from: pdf:shimaoka-nakamura-1989-nipr2-252
   point_conditions:
+    temperature_C:
+      state:
+        tag: value
+        value: '1300'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '13'
+    duration_min:
+      state:
+        tag: value
+        value: '20'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '13'
+    total_pressure_torr_as_published:
+      state:
+        tag: value
+        value: 7.7 × 10^-6 torr
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    atmosphere:
+      state:
+        tag: value
+        value: vacuum
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    apparatus:
+      state:
+        tag: value
+        value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '42.2'
+          TiO2: '0.1'
+          Al2O3: '2.4'
+          Cr2O3: '0.6'
+          CaO: '2.0'
+          FeO: '17.6'
+          MgO: '26.6'
+          MnO: '0.3'
+          K2O: '0.1'
+          Na2O: '0.9'
+          FeS: '6.1'
+          H2O+C: '1.1'
+      locator:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        line_range: 16-28
+        note: row=Etter_L5_mineral_chemistry; column=Bulk*3; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t1.csv; source_sha256=a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af;
+          source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
     temperature_K:
       state:
         tag: value
         value: '1573.15'
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 42 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        line_range: '13'
+        note: row=42 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+          source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -1124,19 +2028,25 @@ observations:
               tag: value
               value: '1300'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 42 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '13'
+              note: row=42 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         - - factor
           - state:
               tag: value
               value: '273.15'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 42 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '13'
+              note: row=42 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         output_unit: K
         references: []
   derivation:
@@ -1205,6 +2115,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - residue_component_composition
+    reason: starting_composition supplied by composition_wt_pct
+    origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_51_b
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -1212,21 +2127,101 @@ observations:
     origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_51_b
   source_id: shimaoka-nakamura-1989-nipr2-252
   locator:
+    page: 7
     published_page: 258
     pdf_page_index: 6
     table: '2'
-    note: Run 51 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+    line_range: '11'
+    note: row=51 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+      source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
   read_from: pdf:shimaoka-nakamura-1989-nipr2-252
   point_conditions:
+    temperature_C:
+      state:
+        tag: value
+        value: '1200'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '11'
+    duration_min:
+      state:
+        tag: value
+        value: '30'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '11'
+    total_pressure_torr_as_published:
+      state:
+        tag: value
+        value: 7.7 × 10^-6 torr
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    atmosphere:
+      state:
+        tag: value
+        value: vacuum
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    apparatus:
+      state:
+        tag: value
+        value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '42.2'
+          TiO2: '0.1'
+          Al2O3: '2.4'
+          Cr2O3: '0.6'
+          CaO: '2.0'
+          FeO: '17.6'
+          MgO: '26.6'
+          MnO: '0.3'
+          K2O: '0.1'
+          Na2O: '0.9'
+          FeS: '6.1'
+          H2O+C: '1.1'
+      locator:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        line_range: 16-28
+        note: row=Etter_L5_mineral_chemistry; column=Bulk*3; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t1.csv; source_sha256=a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af;
+          source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
     temperature_K:
       state:
         tag: value
         value: '1473.15'
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 51 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        line_range: '11'
+        note: row=51 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+          source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -1238,19 +2233,25 @@ observations:
               tag: value
               value: '1200'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 51 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '11'
+              note: row=51 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         - - factor
           - state:
               tag: value
               value: '273.15'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 51 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '11'
+              note: row=51 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         output_unit: K
         references: []
   derivation:
@@ -1319,6 +2320,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - residue_component_composition
+    reason: starting_composition supplied by composition_wt_pct
+    origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_53_b
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -1326,21 +2332,101 @@ observations:
     origin: shimaoka-nakamura-1989-nipr2-252::shimaoka_1989_table2_run_53_b
   source_id: shimaoka-nakamura-1989-nipr2-252
   locator:
+    page: 7
     published_page: 258
     pdf_page_index: 6
     table: '2'
-    note: Run 53 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+    line_range: '12'
+    note: row=53 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+      source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
   read_from: pdf:shimaoka-nakamura-1989-nipr2-252
   point_conditions:
+    temperature_C:
+      state:
+        tag: value
+        value: '1250'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '12'
+    duration_min:
+      state:
+        tag: value
+        value: '30'
+      locator:
+        page: 7
+        published_page: 258
+        pdf_page_index: 6
+        table: '2'
+        line_range: '12'
+    total_pressure_torr_as_published:
+      state:
+        tag: value
+        value: 7.7 × 10^-6 torr
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    atmosphere:
+      state:
+        tag: value
+        value: vacuum
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    apparatus:
+      state:
+        tag: value
+        value: Evacuated chamber with an open tantalum crucible and tantalum resistance heater
+      locator:
+        page: 3
+        published_page: 254
+        pdf_page_index: 2
+        section: 2.1–2.3 apparatus, pressure and heating conditions
+        line_range: '2'
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '42.2'
+          TiO2: '0.1'
+          Al2O3: '2.4'
+          Cr2O3: '0.6'
+          CaO: '2.0'
+          FeO: '17.6'
+          MgO: '26.6'
+          MnO: '0.3'
+          K2O: '0.1'
+          Na2O: '0.9'
+          FeS: '6.1'
+          H2O+C: '1.1'
+      locator:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        line_range: 16-28
+        note: row=Etter_L5_mineral_chemistry; column=Bulk*3; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t1.csv; source_sha256=a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af;
+          source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
     temperature_K:
       state:
         tag: value
         value: '1523.15'
       locator:
+        page: 7
         published_page: 258
         pdf_page_index: 6
         table: '2'
-        note: Run 53 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+        line_range: '12'
+        note: row=53 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+          source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -1352,19 +2438,25 @@ observations:
               tag: value
               value: '1250'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 53 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '12'
+              note: row=53 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         - - factor
           - state:
               tag: value
               value: '273.15'
             locator:
+              page: 7
               published_page: 258
               pdf_page_index: 6
               table: '2'
-              note: Run 53 B; complete printed row is retained in tables/shimaoka-nakamura-1989-nipr2-252/t2.csv.
+              line_range: '12'
+              note: row=53 B; column=run conditions, weight loss and Na abundance; quotes_path=tables/shimaoka-nakamura-1989-nipr2-252/t2.csv;
+                source_sha256=2f0b2644e98a080c3af66d859a40280738c321daf8b233e6cf1a19e4410bae46; source_pdf_sha256=a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
         output_unit: K
         references: []
   derivation:

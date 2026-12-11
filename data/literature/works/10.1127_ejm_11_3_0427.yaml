@@ -9,7 +9,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
     files:
     - asset_id: pdf:kirschen-1999-si-ti-al-miscibility
       role: pdf
@@ -65,6 +65,7 @@ experiments:
     pdf_page_index: 9
     table: '4'
     note: Table 4, run ST 1-1H.
+  regime: quench_equilibration
 - experiment_id: 10.1127/ejm/11/3/0427::experiment::kirschen_1999_t4_st_1_2h
   kind: literature
   method:
@@ -99,6 +100,7 @@ experiments:
     pdf_page_index: 9
     table: '4'
     note: Table 4, run ST 1-2H.
+  regime: quench_equilibration
 - experiment_id: 10.1127/ejm/11/3/0427::experiment::kirschen_1999_t4_st_2_1h
   kind: literature
   method:
@@ -133,6 +135,7 @@ experiments:
     pdf_page_index: 9
     table: '4'
     note: Table 4, run ST 2-1H.
+  regime: quench_equilibration
 - experiment_id: 10.1127/ejm/11/3/0427::experiment::kirschen_1999_t4_st_3_1h
   kind: literature
   method:
@@ -167,6 +170,7 @@ experiments:
     pdf_page_index: 9
     table: '4'
     note: Table 4, run ST 3-1H.
+  regime: quench_equilibration
 - experiment_id: 10.1127/ejm/11/3/0427::experiment::kirschen_1999_t4_sta1_1h
   kind: literature
   method:
@@ -201,6 +205,7 @@ experiments:
     pdf_page_index: 9
     table: '4'
     note: Table 4, run STA1-1H.
+  regime: quench_equilibration
 - experiment_id: 10.1127/ejm/11/3/0427::experiment::kirschen_1999_t4_sta1_2h
   kind: literature
   method:
@@ -235,6 +240,7 @@ experiments:
     pdf_page_index: 9
     table: '4'
     note: Table 4, run STA1-2H.
+  regime: quench_equilibration
 - experiment_id: 10.1127/ejm/11/3/0427::experiment::kirschen_1999_t4_sta2_2h
   kind: literature
   method:
@@ -269,6 +275,7 @@ experiments:
     pdf_page_index: 9
     table: '4'
     note: Table 4, run STA2-2H¹.
+  regime: quench_equilibration
 - experiment_id: 10.1127/ejm/11/3/0427::experiment::kirschen_1999_t4_sta3_1h
   kind: literature
   method:
@@ -303,6 +310,7 @@ experiments:
     pdf_page_index: 9
     table: '4'
     note: Table 4, run STA3-1H¹.
+  regime: quench_equilibration
 - experiment_id: 10.1127/ejm/11/3/0427::experiment::kirschen_1999_t4_sta3_2h
   kind: literature
   method:
@@ -337,6 +345,7 @@ experiments:
     pdf_page_index: 9
     table: '4'
     note: Table 4, run STA3-2H¹.
+  regime: quench_equilibration
 - experiment_id: 10.1127/ejm/11/3/0427::experiment::kirschen_1999_t4_sta4_2h
   kind: literature
   method:
@@ -371,6 +380,7 @@ experiments:
     pdf_page_index: 9
     table: '4'
     note: Table 4, run STA4-2H¹.
+  regime: quench_equilibration
 - experiment_id: 10.1127/ejm/11/3/0427::experiment::kirschen_1999_t4_sta5_2h
   kind: literature
   method:
@@ -405,6 +415,7 @@ experiments:
     pdf_page_index: 9
     table: '4'
     note: Table 4, run STA5-2H¹.
+  regime: quench_equilibration
 context:
 - observation_id: kirschen_1999_fig1_whole_figure_figure_context
   type: figure_context

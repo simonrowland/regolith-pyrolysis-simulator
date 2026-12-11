@@ -1,0 +1,900 @@
+schema_version: battery_observations.v2.1
+sources:
+- data/literature/extracts/gibson-hubbard-1973-lunar-soils-volatilization.yaml
+observations:
+- observation_id: gibson-hubbard-1973-lunar-soils-volatilization::gibson_hubbard_1973_K_Ba_ratio_series::T=1223.15:h=48b0fd6429cc
+  experiment_id: 2319dc6308742bc58b3ac0b7569803a2139d903f70b896972fd698637eb76132::experiment::sample-14163-alkali-ratio-runs
+  identity:
+    quantity:
+      tag: unknown
+      reason: unsupported quantity 'elemental_abundance_ratio'
+    species:
+      formula: K
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1223.15'
+    total_pressure_Pa:
+      tag: value
+      value: '0.0001333223684210526315789473684'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; refusing to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: gibson-hubbard-1973-lunar-soils-volatilization
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: results
+    line_range: 7-17
+    note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  read_from: tables:gibson-hubbard-1973-lunar-soils-volatilization
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1223.15'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 7-17
+        note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '950'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: results
+              line_range: 7-17
+              note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+              source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: results
+              line_range: 7-17
+              note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+              source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        output_unit: K
+        references: []
+    total_pressure_Pa:
+      state:
+        tag: value
+        value: '0.0001333223684210526315789473684'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 7-17
+        note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    duration_h:
+      state:
+        tag: value
+        value: '72'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 7-17
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: Only an upper bound on pO2 is reported, not a point oxygen pressure.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 7-17
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  derivation:
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
+    inputs:
+    - tables:gibson-hubbard-1973-lunar-soils-volatilization
+    parameters: []
+    output_unit: Pa
+    references: []
+- observation_id: gibson-hubbard-1973-lunar-soils-volatilization::gibson_hubbard_1973_K_Ba_ratio_series::T=1223.15:h=f03f692766c4
+  experiment_id: 2319dc6308742bc58b3ac0b7569803a2139d903f70b896972fd698637eb76132::experiment::sample-14163-alkali-ratio-runs
+  identity:
+    quantity:
+      tag: unknown
+      reason: unsupported quantity 'elemental_abundance_ratio'
+    species:
+      formula: K
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1223.15'
+    total_pressure_Pa:
+      tag: value
+      value: '0.0001333223684210526315789473684'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; refusing to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: gibson-hubbard-1973-lunar-soils-volatilization
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: results
+    line_range: 7-17
+    note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  read_from: tables:gibson-hubbard-1973-lunar-soils-volatilization
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1223.15'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 7-17
+        note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '950'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: results
+              line_range: 7-17
+              note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+              source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: results
+              line_range: 7-17
+              note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+              source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        output_unit: K
+        references: []
+    total_pressure_Pa:
+      state:
+        tag: value
+        value: '0.0001333223684210526315789473684'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 7-17
+        note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    duration_h:
+      state:
+        tag: value
+        value: '24'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 7-17
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: Only an upper bound on pO2 is reported, not a point oxygen pressure.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 7-17
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  derivation:
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
+    inputs:
+    - tables:gibson-hubbard-1973-lunar-soils-volatilization
+    parameters: []
+    output_unit: Pa
+    references: []
+- observation_id: gibson-hubbard-1973-lunar-soils-volatilization::gibson_hubbard_1973_K_Ba_ratio_series::T=1323.15:h=2aaaeb025f29
+  experiment_id: 2319dc6308742bc58b3ac0b7569803a2139d903f70b896972fd698637eb76132::experiment::sample-14163-alkali-ratio-runs
+  identity:
+    quantity:
+      tag: unknown
+      reason: unsupported quantity 'elemental_abundance_ratio'
+    species:
+      formula: K
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1323.15'
+    total_pressure_Pa:
+      tag: value
+      value: '0.0001333223684210526315789473684'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; refusing to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: gibson-hubbard-1973-lunar-soils-volatilization
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: results
+    line_range: 7-17
+    note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  read_from: tables:gibson-hubbard-1973-lunar-soils-volatilization
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1323.15'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 7-17
+        note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1050'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: results
+              line_range: 7-17
+              note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+              source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: results
+              line_range: 7-17
+              note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+              source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        output_unit: K
+        references: []
+    total_pressure_Pa:
+      state:
+        tag: value
+        value: '0.0001333223684210526315789473684'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 7-17
+        note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    duration_h:
+      state:
+        tag: value
+        value: '72'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 7-17
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: Only an upper bound on pO2 is reported, not a point oxygen pressure.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 7-17
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  derivation:
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
+    inputs:
+    - tables:gibson-hubbard-1973-lunar-soils-volatilization
+    parameters: []
+    output_unit: Pa
+    references: []
+- observation_id: gibson-hubbard-1973-lunar-soils-volatilization::gibson_hubbard_1973_K_Rb_ratio_series::T=1223.15:h=acdabd660e92
+  experiment_id: 2319dc6308742bc58b3ac0b7569803a2139d903f70b896972fd698637eb76132::experiment::sample-14163-alkali-ratio-runs
+  identity:
+    quantity:
+      tag: unknown
+      reason: unsupported quantity 'elemental_abundance_ratio'
+    species:
+      formula: K
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1223.15'
+    total_pressure_Pa:
+      tag: value
+      value: '0.0001333223684210526315789473684'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; refusing to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: gibson-hubbard-1973-lunar-soils-volatilization
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: results
+    line_range: 5-15
+    note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  read_from: tables:gibson-hubbard-1973-lunar-soils-volatilization
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1223.15'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '950'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: results
+              line_range: 5-15
+              note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+              source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: results
+              line_range: 5-15
+              note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+              source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        output_unit: K
+        references: []
+    total_pressure_Pa:
+      state:
+        tag: value
+        value: '0.0001333223684210526315789473684'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    duration_h:
+      state:
+        tag: value
+        value: '24'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: Only an upper bound on pO2 is reported, not a point oxygen pressure.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  derivation:
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
+    inputs:
+    - tables:gibson-hubbard-1973-lunar-soils-volatilization
+    parameters: []
+    output_unit: Pa
+    references: []
+- observation_id: gibson-hubbard-1973-lunar-soils-volatilization::gibson_hubbard_1973_K_Rb_ratio_series::T=1223.15:h=d55fdb2f6ea1
+  experiment_id: 2319dc6308742bc58b3ac0b7569803a2139d903f70b896972fd698637eb76132::experiment::sample-14163-alkali-ratio-runs
+  identity:
+    quantity:
+      tag: unknown
+      reason: unsupported quantity 'elemental_abundance_ratio'
+    species:
+      formula: K
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1223.15'
+    total_pressure_Pa:
+      tag: value
+      value: '0.0001333223684210526315789473684'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; refusing to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: gibson-hubbard-1973-lunar-soils-volatilization
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: results
+    line_range: 5-15
+    note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  read_from: tables:gibson-hubbard-1973-lunar-soils-volatilization
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1223.15'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '950'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: results
+              line_range: 5-15
+              note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+              source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: results
+              line_range: 5-15
+              note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+              source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        output_unit: K
+        references: []
+    total_pressure_Pa:
+      state:
+        tag: value
+        value: '0.0001333223684210526315789473684'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    duration_h:
+      state:
+        tag: value
+        value: '72'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: Only an upper bound on pO2 is reported, not a point oxygen pressure.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  derivation:
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
+    inputs:
+    - tables:gibson-hubbard-1973-lunar-soils-volatilization
+    parameters: []
+    output_unit: Pa
+    references: []
+- observation_id: gibson-hubbard-1973-lunar-soils-volatilization::gibson_hubbard_1973_K_Rb_ratio_series::T=1323.15:h=1656dd3ccd11
+  experiment_id: 2319dc6308742bc58b3ac0b7569803a2139d903f70b896972fd698637eb76132::experiment::sample-14163-alkali-ratio-runs
+  identity:
+    quantity:
+      tag: unknown
+      reason: unsupported quantity 'elemental_abundance_ratio'
+    species:
+      formula: K
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1323.15'
+    total_pressure_Pa:
+      tag: value
+      value: '0.0001333223684210526315789473684'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; refusing to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: gibson-hubbard-1973-lunar-soils-volatilization
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: results
+    line_range: 5-15
+    note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  read_from: tables:gibson-hubbard-1973-lunar-soils-volatilization
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1323.15'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1050'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: results
+              line_range: 5-15
+              note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+              source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: results
+              line_range: 5-15
+              note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+              source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        output_unit: K
+        references: []
+    total_pressure_Pa:
+      state:
+        tag: value
+        value: '0.0001333223684210526315789473684'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    duration_h:
+      state:
+        tag: value
+        value: '72'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: Only an upper bound on pO2 is reported, not a point oxygen pressure.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  derivation:
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
+    inputs:
+    - tables:gibson-hubbard-1973-lunar-soils-volatilization
+    parameters: []
+    output_unit: Pa
+    references: []
+- observation_id: gibson-hubbard-1973-lunar-soils-volatilization::gibson_hubbard_1973_K_Rb_ratio_series::T=1323.15:h=80dcc4317b6c
+  experiment_id: 2319dc6308742bc58b3ac0b7569803a2139d903f70b896972fd698637eb76132::experiment::sample-14163-alkali-ratio-runs
+  identity:
+    quantity:
+      tag: unknown
+      reason: unsupported quantity 'elemental_abundance_ratio'
+    species:
+      formula: K
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1323.15'
+    total_pressure_Pa:
+      tag: value
+      value: '0.0001333223684210526315789473684'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; refusing to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: gibson-hubbard-1973-lunar-soils-volatilization
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: results
+    line_range: 5-15
+    note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  read_from: tables:gibson-hubbard-1973-lunar-soils-volatilization
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1323.15'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1050'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: results
+              line_range: 5-15
+              note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+              source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 1
+              pdf_page_index: 0
+              section: results
+              line_range: 5-15
+              note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+              source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+        output_unit: K
+        references: []
+    total_pressure_Pa:
+      state:
+        tag: value
+        value: '0.0001333223684210526315789473684'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08; sample=14163
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    duration_h:
+      state:
+        tag: value
+        value: '24'
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: Only an upper bound on pO2 is reported, not a point oxygen pressure.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: results
+        line_range: 5-15
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  derivation:
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
+    inputs:
+    - tables:gibson-hubbard-1973-lunar-soils-volatilization
+    parameters: []
+    output_unit: Pa
+    references: []

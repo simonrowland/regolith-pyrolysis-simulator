@@ -57,6 +57,41 @@ observations:
         page: 2
         section: Emf Cells and Experimental Procedure
         note: Oxygen activity is reported as about 0.2 bars.
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '20000'
+          approximate: false
+      locator:
+        page: 2
+        section: Emf Cells and Experimental Procedure
+        note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+      inference:
+        relation: bar_to_Pa
+        inputs:
+        - P_Pa = P_bar × 1e5
+        - original_unit=bar
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 2
+              section: Emf Cells and Experimental Procedure
+              note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+        - - factor
+          - state:
+              tag: value
+              value: '100000'
+            locator:
+              page: 2
+              section: Emf Cells and Experimental Procedure
+              note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+        output_unit: Pa
+        references: []
   derivation:
     relation: Equation (12), ΔG = −2FE, applied to the measured cell [2] EMF series.
     inputs: []
@@ -128,6 +163,41 @@ observations:
         page: 2
         section: Emf Cells and Experimental Procedure
         note: Oxygen activity is reported as about 0.2 bars.
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '20000'
+          approximate: false
+      locator:
+        page: 2
+        section: Emf Cells and Experimental Procedure
+        note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+      inference:
+        relation: bar_to_Pa
+        inputs:
+        - P_Pa = P_bar × 1e5
+        - original_unit=bar
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 2
+              section: Emf Cells and Experimental Procedure
+              note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+        - - factor
+          - state:
+              tag: value
+              value: '100000'
+            locator:
+              page: 2
+              section: Emf Cells and Experimental Procedure
+              note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+        output_unit: Pa
+        references: []
   derivation:
     relation: Equation (13) plus Equation (12), ΔG_cell3 = −2FE, gives the Equation (14) fit for reaction [11].
     inputs: []
@@ -241,6 +311,41 @@ observations:
         page: 2
         section: Emf Cells and Experimental Procedure
         note: Oxygen activity is reported as about 0.2 bars.
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '20000'
+          approximate: false
+      locator:
+        page: 2
+        section: Emf Cells and Experimental Procedure
+        note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+      inference:
+        relation: bar_to_Pa
+        inputs:
+        - P_Pa = P_bar × 1e5
+        - original_unit=bar
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 2
+              section: Emf Cells and Experimental Procedure
+              note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+        - - factor
+          - state:
+              tag: value
+              value: '100000'
+            locator:
+              page: 2
+              section: Emf Cells and Experimental Procedure
+              note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+        output_unit: Pa
+        references: []
   derivation:
     relation: Equation (15) combines the measured reaction Gibbs fit in Equation (13) with the JANAF CaO and Fe2O3 formation
       functions in Equations (17) and (18). The source does not print numeric EMF rows.
@@ -355,6 +460,41 @@ observations:
         page: 2
         section: Emf Cells and Experimental Procedure
         note: Oxygen activity is reported as about 0.2 bars.
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '20000'
+          approximate: false
+      locator:
+        page: 2
+        section: Emf Cells and Experimental Procedure
+        note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+      inference:
+        relation: bar_to_Pa
+        inputs:
+        - P_Pa = P_bar × 1e5
+        - original_unit=bar
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 2
+              section: Emf Cells and Experimental Procedure
+              note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+        - - factor
+          - state:
+              tag: value
+              value: '100000'
+            locator:
+              page: 2
+              section: Emf Cells and Experimental Procedure
+              note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+        output_unit: Pa
+        references: []
   derivation:
     relation: Equation (16) combines the measured reaction Gibbs fit in Equation (14), twice the JANAF CaO function, and the
       JANAF Fe2O3 function. The source does not print numeric EMF rows.
@@ -435,6 +575,41 @@ observations:
         page: 6
         published_page: 390
         equation: '24'
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '20000'
+          approximate: false
+      locator:
+        page: 2
+        section: Emf Cells and Experimental Procedure
+        note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+      inference:
+        relation: bar_to_Pa
+        inputs:
+        - P_Pa = P_bar × 1e5
+        - original_unit=bar
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 2
+              section: Emf Cells and Experimental Procedure
+              note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+        - - factor
+          - state:
+              tag: value
+              value: '100000'
+            locator:
+              page: 2
+              section: Emf Cells and Experimental Procedure
+              note: Oxygen activity is reported as about 0.2 bars; converted to Pa.
+        output_unit: Pa
+        references: []
   derivation:
     relation: ΔH°298(CaFe2O4) = ΔG°(CaFe2O4) − T Δ(Gef), Equation (21).
     inputs: []

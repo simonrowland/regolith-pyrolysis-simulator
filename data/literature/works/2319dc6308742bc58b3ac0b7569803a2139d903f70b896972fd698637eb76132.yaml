@@ -1,0 +1,97 @@
+schema_version: battery_work.v2.1
+work:
+  work_id: 2319dc6308742bc58b3ac0b7569803a2139d903f70b896972fd698637eb76132
+  citation: Gibson & Hubbard (1973), Lunar Science IV, Table 1 results as present in the supplied pages.
+  source_ids:
+  - gibson-hubbard-1973-lunar-soils-volatilization
+  source_files:
+    corpus_repo: regolith-corpus
+    corpus_commit:
+      tag: value
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
+    files:
+    - asset_id: pdf:gibson-hubbard-1973-lunar-soils-volatilization
+      role: pdf
+      path: raw/gibson-hubbard-1973-lunar-soils-volatilization/gibson-hubbard-1973-lunar-soils-volatilization.pdf
+      sha256:
+        tag: value
+        value: 66a9c6b7ec956a0cc2111db84dfbe25545cb85d945fd30a5a4a23d7a24f40183
+    - asset_id: pdftotext:gibson-hubbard-1973-lunar-soils-volatilization
+      role: pdftotext
+      path: text/gibson-hubbard-1973-lunar-soils-volatilization
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: tables:gibson-hubbard-1973-lunar-soils-volatilization
+      role: table_csv
+      path: tables/gibson-hubbard-1973-lunar-soils-volatilization
+      sha256:
+        tag: unknown
+        reason: INDEX does not give table sha256
+    - asset_id: unknown:gibson-hubbard-1973-lunar-soils-volatilization
+      role: pdftotext
+      path: unknown
+      sha256:
+        tag: unknown
+        reason: INDEX does not give an unmatched-layer asset
+experiments:
+- experiment_id: 2319dc6308742bc58b3ac0b7569803a2139d903f70b896972fd698637eb76132::experiment::sample-14163-alkali-ratio-runs
+  kind: literature
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001333223684210526315789473684'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 286
+        pdf_page_index: 0
+        section: experimental conditions
+        line_range: '7'
+        note: Printed total pressure 10^-6 Torr.
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: experimental conditions
+        note: The source does not state a sweep gas.
+        source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  work_id: 2319dc6308742bc58b3ac0b7569803a2139d903f70b896972fd698637eb76132
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: experimental conditions
+    note: source_sha256=6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
+    source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
+  bench_id: 2319dc6308742bc58b3ac0b7569803a2139d903f70b896972fd698637eb76132::bench::gibson-hubbard-1973-lunar-soils-volatilization-bench
+  regime: vacuum_chamber_pyrolysis
+benches:
+- id: 2319dc6308742bc58b3ac0b7569803a2139d903f70b896972fd698637eb76132::bench::gibson-hubbard-1973-lunar-soils-volatilization-bench
+  work_id: 2319dc6308742bc58b3ac0b7569803a2139d903f70b896972fd698637eb76132
+  identity:
+    basis: described_in_this_work
+  apparatus_family:
+    state:
+      tag: unknown
+      reason: not_published
+  other_facts: []

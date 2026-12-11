@@ -1,0 +1,419 @@
+schema_version: battery_work.v2.1
+work:
+  work_id: 9279ccc032ada123fb4ce7d7daa3229112016a2aa12a6a897c422f09878ac252
+  citation: Ulyanov & Yakovlev (1981), LPSC XII, abstract, Figure 1.
+  source_ids:
+  - ulyanov-yakovlev-1981-basalt-isothermal-vacuum
+  source_files:
+    corpus_repo: regolith-corpus
+    corpus_commit:
+      tag: value
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
+    files:
+    - asset_id: pdf:ulyanov-yakovlev-1981-basalt-isothermal-vacuum
+      role: pdf
+      path: raw/ulyanov-yakovlev-1981-basalt-isothermal-vacuum/ulyanov-yakovlev-1981-basalt-isothermal-vacuum.pdf
+      sha256:
+        tag: value
+        value: 800ab4f80206e58ed3cccaa9d6a7e482e1adf02a6d13c667c5a599eaa8ba12c3
+    - asset_id: pdftotext:ulyanov-yakovlev-1981-basalt-isothermal-vacuum
+      role: pdftotext
+      path: text/ulyanov-yakovlev-1981-basalt-isothermal-vacuum
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: tables:ulyanov-yakovlev-1981-basalt-isothermal-vacuum
+      role: table_csv
+      path: tables/ulyanov-yakovlev-1981-basalt-isothermal-vacuum
+      sha256:
+        tag: unknown
+        reason: INDEX does not give table sha256
+    - asset_id: unknown:ulyanov-yakovlev-1981-basalt-isothermal-vacuum
+      role: pdftotext
+      path: unknown
+      sha256:
+        tag: unknown
+        reason: INDEX does not give an unmatched-layer asset
+experiments:
+- experiment_id: 9279ccc032ada123fb4ce7d7daa3229112016a2aa12a6a897c422f09878ac252::experiment::basalt-isothermal-vacuum-figure1
+  kind: literature
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5443067310926260236766131364'
+          - - TiO2
+            - '0.00777867396733545969990471942'
+          - - Al2O3
+            - '0.1173064819558716855998096683'
+          - - Fe2O3
+            - '0.02289184020109713227247419493'
+          - - FeO
+            - '0.03577177627340082901119471334'
+          - - MnO
+            - '0.001843721704324475565397902359'
+          - - CaO
+            - '0.144135898168578466236087208'
+          - - MgO
+            - '0.09686449991943966744659941775'
+          - - K2O
+            - '0.002915795982967173182877622118'
+          - - Na2O
+            - '0.02521709352770309408491671638'
+          - - P2O5
+            - '0.0009674872066559932241247002476'
+          amount_basis: mole_fraction
+      locator:
+        page: 1
+        published_page: 1420
+        pdf_page_index: 0
+        paragraph: starting basalt composition
+        section: experimental procedure
+        source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '50.01'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - original_TiO2_wt_pct
+          - state:
+              tag: value
+              value: '0.95'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - M_TiO2_g_mol
+          - state:
+              tag: value
+              value: '79.865'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '18.29'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - original_Fe2O3_wt_pct
+          - state:
+              tag: value
+              value: '5.59'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - M_Fe2O3_g_mol
+          - state:
+              tag: value
+              value: '159.687'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - original_FeO_wt_pct
+          - state:
+              tag: value
+              value: '3.93'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - M_FeO_g_mol
+          - state:
+              tag: value
+              value: '71.844'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - original_MnO_wt_pct
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - M_MnO_g_mol
+          - state:
+              tag: value
+              value: '70.937044'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '12.36'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '5.97'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - original_K2O_wt_pct
+          - state:
+              tag: value
+              value: '0.42'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - M_K2O_g_mol
+          - state:
+              tag: value
+              value: '94.1956'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '2.39'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - original_P2O5_wt_pct
+          - state:
+              tag: value
+              value: '0.21'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        - - M_P2O5_g_mol
+          - state:
+              tag: value
+              value: '141.942523996'
+            locator:
+              page: 1
+              published_page: 1420
+              pdf_page_index: 0
+              paragraph: starting basalt composition
+              section: experimental procedure
+              source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '50.01'
+          TiO2: '0.95'
+          Al2O3: '18.29'
+          Fe2O3: '5.59'
+          FeO: '3.93'
+          MnO: '0.2'
+          CaO: '12.36'
+          MgO: '5.97'
+          K2O: '0.42'
+          Na2O: '2.39'
+          P2O5: '0.21'
+      locator:
+        page: 1
+        published_page: 1420
+        pdf_page_index: 0
+        paragraph: starting basalt composition
+        section: experimental procedure
+        source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.002666447368421052631578947368'
+          interval_high: '0.01066578947368421052631578947'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 1106
+        pdf_page_index: 0
+        section: Technique
+        line_range: '9'
+        note: Printed chamber pressure 2×10^-5–8×10^-5 Torr; applies to the series, not individual markers.
+        source_path: tables/ulyanov-yakovlev-1981-basalt-isothermal-vacuum/digitized-figure-1.md
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        page: 2
+        published_page: 1107
+        pdf_page_index: 1
+        section: experimental procedure
+        note: The source does not state a sweep gas.
+        source_path: tables/ulyanov-yakovlev-1981-basalt-isothermal-vacuum/digitized-figure-1.md
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  work_id: 9279ccc032ada123fb4ce7d7daa3229112016a2aa12a6a897c422f09878ac252
+  locator:
+    page: 2
+    published_page: 1107
+    pdf_page_index: 1
+    section: experimental procedure
+    note: source_sha256=38b0910ebf9e144f61b923398591832b53c2f8c6dc55231e7090d099e2d94ebf
+    source_path: tables/ulyanov-yakovlev-1981-basalt-isothermal-vacuum/digitized-figure-1.md
+  bench_id: 9279ccc032ada123fb4ce7d7daa3229112016a2aa12a6a897c422f09878ac252::bench::ulyanov-yakovlev-1981-basalt-isothermal-vacuum-bench
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: isothermal vacuum runs
+      locator:
+        page: 2
+        published_page: 1107
+        pdf_page_index: 1
+        section: experimental procedure
+        source_path: tables/ulyanov-yakovlev-1981-basalt-isothermal-vacuum/digitized-figure-1.md
+  regime: vacuum_chamber_pyrolysis
+benches:
+- id: 9279ccc032ada123fb4ce7d7daa3229112016a2aa12a6a897c422f09878ac252::bench::ulyanov-yakovlev-1981-basalt-isothermal-vacuum-bench
+  work_id: 9279ccc032ada123fb4ce7d7daa3229112016a2aa12a6a897c422f09878ac252
+  identity:
+    basis: described_in_this_work
+  apparatus_family:
+    state:
+      tag: unknown
+      reason: not_published
+  other_facts: []

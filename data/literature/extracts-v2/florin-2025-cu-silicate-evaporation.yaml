@@ -9026,7 +9026,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_a:h=612b1f2f9e07
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_a:h=d74a96e44bb4
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -9089,7 +9089,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_a:h=612b1f2f9e07
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_a:h=d74a96e44bb4
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -9157,6 +9157,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -9166,7 +9182,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_b:h=8fb4cb5e11cb
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_b:h=3985489ebd7f
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -9229,12 +9245,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_b:h=8fb4cb5e11cb
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_b:h=3985489ebd7f
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_b:h=8fb4cb5e11cb
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_b:h=3985489ebd7f
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -9302,6 +9318,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -9311,7 +9343,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_c:h=44786eb4ce68
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_c:h=a16c7ebaacb3
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -9374,12 +9406,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_c:h=44786eb4ce68
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_c:h=a16c7ebaacb3
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_c:h=44786eb4ce68
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_c:h=a16c7ebaacb3
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -9447,6 +9479,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -9456,7 +9504,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_d:h=975dbd197f3d
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_d:h=a241ab9962cf
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -9519,12 +9567,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_d:h=975dbd197f3d
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_d:h=a241ab9962cf
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_d:h=975dbd197f3d
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_d:h=a241ab9962cf
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -9592,6 +9640,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -9601,7 +9665,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_e:h=a386f629ae5c
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_e:h=1b0b0cf38b8f
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -9664,12 +9728,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_e:h=a386f629ae5c
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_e:h=1b0b0cf38b8f
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_e:h=a386f629ae5c
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_e:h=1b0b0cf38b8f
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -9737,6 +9801,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -9746,7 +9826,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_f:h=07b91c450467
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_f:h=dc0ba7ede746
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -9809,12 +9889,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_f:h=07b91c450467
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_f:h=dc0ba7ede746
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_f:h=07b91c450467
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1398.15:row=1125_f:h=dc0ba7ede746
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -9882,6 +9962,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -9891,7 +9987,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_a:h=3ab06055cedb
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_a:h=3de4a31f4a5b
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -9954,7 +10050,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_a:h=3ab06055cedb
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_a:h=3de4a31f4a5b
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -10022,6 +10118,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -10031,7 +10145,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_b:h=01633b1e2f09
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_b:h=d35995aafa95
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -10094,12 +10208,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_b:h=01633b1e2f09
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_b:h=d35995aafa95
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_b:h=01633b1e2f09
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_b:h=d35995aafa95
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -10167,6 +10281,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -10176,7 +10308,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_bii:h=bec195b8af71
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_bii:h=bfa4b62c4909
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -10239,12 +10371,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_bii:h=bec195b8af71
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_bii:h=bfa4b62c4909
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_bii:h=bec195b8af71
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_bii:h=bfa4b62c4909
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -10312,6 +10444,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -10321,7 +10471,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_c:h=a6a9bb438507
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_c:h=8153890b28c1
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -10384,12 +10534,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_c:h=a6a9bb438507
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_c:h=8153890b28c1
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_c:h=a6a9bb438507
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_c:h=8153890b28c1
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -10457,6 +10607,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -10466,7 +10634,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_d:h=8214074f953b
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_d:h=cd401c926e3d
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -10529,12 +10697,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_d:h=8214074f953b
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_d:h=cd401c926e3d
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_d:h=8214074f953b
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_d:h=cd401c926e3d
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -10602,6 +10770,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -10611,7 +10797,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_e:h=1e8c670ad845
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_e:h=52a8e95c42d4
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -10674,12 +10860,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_e:h=1e8c670ad845
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_e:h=52a8e95c42d4
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_e:h=1e8c670ad845
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_e:h=52a8e95c42d4
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -10747,6 +10933,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -10756,7 +10960,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_f:h=d6f08d639b89
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_f:h=eaa18e9a686d
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -10819,12 +11023,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_f:h=d6f08d639b89
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_f:h=eaa18e9a686d
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_f:h=d6f08d639b89
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1451.15:row=1178_f:h=eaa18e9a686d
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -10892,6 +11096,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -10901,7 +11123,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1482.15:row=1209_b:h=35e5200f35d0
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1482.15:row=1209_b:h=c564e18245e3
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -10964,12 +11186,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1482.15:row=1209_b:h=35e5200f35d0
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1482.15:row=1209_b:h=c564e18245e3
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1482.15:row=1209_b:h=35e5200f35d0
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1482.15:row=1209_b:h=c564e18245e3
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -11037,6 +11259,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -11046,7 +11284,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1482.15:row=1209_e:h=baafd3994398
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1482.15:row=1209_e:h=8a92f4c8a1cf
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -11109,12 +11347,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1482.15:row=1209_e:h=baafd3994398
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1482.15:row=1209_e:h=8a92f4c8a1cf
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1482.15:row=1209_e:h=baafd3994398
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1482.15:row=1209_e:h=8a92f4c8a1cf
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -11182,6 +11420,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -11191,7 +11445,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1498.15:row=1225_b:h=222f06f12933
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1498.15:row=1225_b:h=11658e4c3fef
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -11254,12 +11508,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1498.15:row=1225_b:h=222f06f12933
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1498.15:row=1225_b:h=11658e4c3fef
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1498.15:row=1225_b:h=222f06f12933
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1498.15:row=1225_b:h=11658e4c3fef
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -11327,6 +11581,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -11336,7 +11608,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1498.15:row=1225_e:h=7730928e9eaa
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1498.15:row=1225_e:h=5a6411d118ef
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -11399,12 +11671,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1498.15:row=1225_e:h=7730928e9eaa
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1498.15:row=1225_e:h=5a6411d118ef
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1498.15:row=1225_e:h=7730928e9eaa
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1498.15:row=1225_e:h=5a6411d118ef
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -11472,6 +11744,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -11481,7 +11771,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_a:h=dbffbb5781e0
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_a:h=8649c07d6cbd
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -11544,7 +11834,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_a:h=dbffbb5781e0
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_a:h=8649c07d6cbd
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -11612,6 +11902,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -11621,7 +11927,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_b:h=d818def9c8e2
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_b:h=a5aff56d562f
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -11684,12 +11990,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_b:h=d818def9c8e2
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_b:h=a5aff56d562f
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_b:h=d818def9c8e2
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_b:h=a5aff56d562f
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -11757,6 +12063,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -11766,7 +12088,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_c:h=e533b3dc5537
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_c:h=17939c14de60
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -11829,12 +12151,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_c:h=e533b3dc5537
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_c:h=17939c14de60
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_c:h=e533b3dc5537
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_c:h=17939c14de60
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -11902,6 +12224,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -11911,7 +12249,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_d:h=bba321860669
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_d:h=65ca4b052dae
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -11974,12 +12312,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_d:h=bba321860669
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_d:h=65ca4b052dae
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_d:h=bba321860669
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_d:h=65ca4b052dae
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -12047,6 +12385,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -12056,7 +12410,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_e:h=ac67fb8f7f5c
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_e:h=3eaf21c35fc3
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -12119,12 +12473,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_e:h=ac67fb8f7f5c
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_e:h=3eaf21c35fc3
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_e:h=ac67fb8f7f5c
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_e:h=3eaf21c35fc3
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -12192,6 +12546,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -12201,7 +12571,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_f:h=131c380a8e03
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_f:h=0588c97685d2
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -12264,12 +12634,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_f:h=131c380a8e03
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_f:h=0588c97685d2
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_f:h=131c380a8e03
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1528.15:row=1255_f:h=0588c97685d2
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -12337,6 +12707,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -12346,7 +12732,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_a:h=07f475617a5d
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_a:h=ab1c1f07a795
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -12409,7 +12795,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_a:h=07f475617a5d
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_a:h=ab1c1f07a795
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -12477,6 +12863,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -12486,7 +12890,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_b:h=38bf4c96edcf
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_b:h=985bb99ba869
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -12549,12 +12953,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_b:h=38bf4c96edcf
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_b:h=985bb99ba869
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_b:h=38bf4c96edcf
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_b:h=985bb99ba869
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -12622,6 +13026,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -12631,7 +13053,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_c:h=481a701700c1
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_c:h=74e65555ad09
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -12694,12 +13116,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_c:h=481a701700c1
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_c:h=74e65555ad09
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_c:h=481a701700c1
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_c:h=74e65555ad09
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -12767,6 +13189,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -12776,7 +13216,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_c_2:h=705d32b853b0
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_c_2:h=67f8bc4f77ef
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -12839,12 +13279,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_c_2:h=705d32b853b0
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_c_2:h=67f8bc4f77ef
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_c_2:h=705d32b853b0
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_c_2:h=67f8bc4f77ef
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -12912,6 +13352,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -12921,7 +13379,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_d:h=33c6a042a355
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_d:h=5c68d8126066
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -12984,12 +13442,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_d:h=33c6a042a355
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_d:h=5c68d8126066
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_d:h=33c6a042a355
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_d:h=5c68d8126066
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -13057,6 +13515,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -13066,7 +13542,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_f:h=900eb2c2f76c
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_f:h=4cdf7538a9bd
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -13129,12 +13605,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_f:h=900eb2c2f76c
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_f:h=4cdf7538a9bd
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_f:h=900eb2c2f76c
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1556.15:row=1283_f:h=4cdf7538a9bd
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -13202,6 +13678,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -13211,7 +13705,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1587.15:row=1314_b:h=3a1e159626ce
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1587.15:row=1314_b:h=611fd898b93b
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -13274,12 +13768,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1587.15:row=1314_b:h=3a1e159626ce
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1587.15:row=1314_b:h=611fd898b93b
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1587.15:row=1314_b:h=3a1e159626ce
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1587.15:row=1314_b:h=611fd898b93b
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -13347,6 +13841,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -13356,7 +13866,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1587.15:row=1314_e:h=f1d11e49bc81
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1587.15:row=1314_e:h=a7512335428e
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -13419,12 +13929,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1587.15:row=1314_e:h=f1d11e49bc81
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1587.15:row=1314_e:h=a7512335428e
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1587.15:row=1314_e:h=f1d11e49bc81
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1587.15:row=1314_e:h=a7512335428e
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -13492,6 +14002,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -13501,7 +14027,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1599.15:row=1326_b:h=d9bae43c3053
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1599.15:row=1326_b:h=4b7b2d8c8938
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -13564,12 +14090,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1599.15:row=1326_b:h=d9bae43c3053
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1599.15:row=1326_b:h=4b7b2d8c8938
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1599.15:row=1326_b:h=d9bae43c3053
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1599.15:row=1326_b:h=4b7b2d8c8938
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -13637,6 +14163,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -13646,7 +14190,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1599.15:row=1326_e:h=6d7b0c7e505c
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1599.15:row=1326_e:h=2ccb62d16715
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -13709,12 +14253,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1599.15:row=1326_e:h=6d7b0c7e505c
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1599.15:row=1326_e:h=2ccb62d16715
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1599.15:row=1326_e:h=6d7b0c7e505c
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1599.15:row=1326_e:h=2ccb62d16715
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -13782,6 +14326,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -13791,7 +14353,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_a:h=ee8b0fb34cd1
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_a:h=84565a1e005b
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -13854,7 +14416,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_a:h=ee8b0fb34cd1
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_a:h=84565a1e005b
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -13922,6 +14484,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -13931,7 +14509,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_b:h=847179a8f7f2
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_b:h=22ed16dfa671
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -13994,12 +14572,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_b:h=847179a8f7f2
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_b:h=22ed16dfa671
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_b:h=847179a8f7f2
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_b:h=22ed16dfa671
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -14067,6 +14645,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -14076,7 +14670,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_c:h=5d7128d0e0fb
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_c:h=3533440ad5d3
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -14139,12 +14733,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_c:h=5d7128d0e0fb
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_c:h=3533440ad5d3
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_c:h=5d7128d0e0fb
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_c:h=3533440ad5d3
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -14212,6 +14806,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -14221,7 +14831,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_d:h=6a0b3e426e06
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_d:h=591a8d90b2ff
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -14284,12 +14894,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_d:h=6a0b3e426e06
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_d:h=591a8d90b2ff
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_d:h=6a0b3e426e06
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_d:h=591a8d90b2ff
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -14357,6 +14967,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -14366,7 +14992,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_e:h=744b6a2c8d6b
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_e:h=02091af6c228
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -14429,12 +15055,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_e:h=744b6a2c8d6b
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_e:h=02091af6c228
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_e:h=744b6a2c8d6b
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_e:h=02091af6c228
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -14502,6 +15128,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -14511,7 +15153,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_f:h=8a1a3a0d8908
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_f:h=d865f3ccc8dc
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -14574,12 +15216,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_f:h=8a1a3a0d8908
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_f:h=d865f3ccc8dc
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_f:h=8a1a3a0d8908
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1643.15:row=1370_f:h=d865f3ccc8dc
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -14647,6 +15289,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -14656,7 +15314,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_a:h=8de61dd51458
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_a:h=7cb470814f2e
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -14719,7 +15377,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_a:h=8de61dd51458
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_a:h=7cb470814f2e
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -14787,6 +15445,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -14796,7 +15472,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_b:h=9e018a749f63
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_b:h=96c84f940276
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -14859,7 +15535,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_b:h=9e018a749f63
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_b:h=96c84f940276
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -14927,6 +15603,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -14936,7 +15630,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_c:h=c65a1110bdbd
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_c:h=109755d45123
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -14999,12 +15693,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_c:h=c65a1110bdbd
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_c:h=109755d45123
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_c:h=c65a1110bdbd
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_c:h=109755d45123
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -15072,6 +15766,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -15081,7 +15793,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_d:h=7ad609a460ab
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_d:h=bda5025b8e34
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -15144,12 +15856,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_d:h=7ad609a460ab
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_d:h=bda5025b8e34
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_d:h=7ad609a460ab
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_d:h=bda5025b8e34
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -15217,6 +15929,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -15226,7 +15956,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_e:h=ccd1934a79ca
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_e:h=ac90090b642f
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -15289,12 +16019,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_e:h=ccd1934a79ca
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_e:h=ac90090b642f
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_e:h=ccd1934a79ca
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1648.15:row=1375_e:h=ac90090b642f
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -15362,6 +16092,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -15371,152 +16119,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_b:h=9384919ba9d8
-  experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
-  identity:
-    quantity:
-      tag: value
-      value: residue_component_composition
-    species:
-      formula: Cu
-      phase:
-        tag: value
-        value: glass
-      polymorph:
-        tag: not_applicable
-        reason: not crystal
-      charge:
-        tag: value
-        value: 0
-    subtype:
-      tag: value
-      value: element_ppm_by_mass
-    temperature_K:
-      tag: value
-      value: '1705.15'
-    composition:
-      tag: unknown
-      reason: source has no located starting composition for this run
-    fO2_Pa:
-      tag: value
-      value: '4.570881896148750290003140644'
-    total_pressure_Pa:
-      tag: unknown
-      reason: source has no located total pressure for this run
-    exposure:
-      tag: value
-      value:
-        area_m2:
-          tag: unknown
-          reason: source has no located exposed area for this run
-        duration_s:
-          tag: unknown
-          reason: source has no located run duration for this point
-    sample_mass_kg:
-      tag: unknown
-      reason: source has no located point sample mass for this run
-  value:
-    kind: point
-    point: '1107'
-    approximate: false
-  uncertainty:
-    kind: none
-  evidence:
-    class:
-      tag: value
-      value: measured_direct
-    original_method_class: measured_direct
-  admission:
-    status: admitted
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-  notices:
-  - kind: input_omitted
-    affected_quantities:
-    - residue_component_composition
-    reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_b:h=9384919ba9d8
-  - kind: admission_defaulted
-    affected_quantities:
-    - residue_component_composition
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_b:h=9384919ba9d8
-  source_id: florin-2025-cu-silicate-evaporation
-  locator:
-    page: 5
-    published_page: 135
-    pdf_page_index: 4
-    table: '3'
-    note: All elemental experiment rows transcribed and render-checked; Cu concentration converted μg/g = ppm.
-  read_from: pdf:florin-2025-cu-silicate-evaporation
-  point_conditions:
-    temperature_K:
-      state:
-        tag: value
-        value: '1705.15'
-      locator:
-        page: 5
-        published_page: 135
-        pdf_page_index: 4
-        table: '3'
-        note: All elemental experiment rows transcribed and render-checked; Cu concentration converted μg/g = ppm.
-      inference:
-        relation: celsius_to_kelvin
-        inputs:
-        - T_K = T_C + 273.15
-        - original_unit=C
-        parameters:
-        - - original
-          - state:
-              tag: value
-              value: '1432'
-            locator:
-              page: 5
-              published_page: 135
-              pdf_page_index: 4
-              table: '3'
-              note: All elemental experiment rows transcribed and render-checked; Cu concentration converted μg/g = ppm.
-        - - factor
-          - state:
-              tag: value
-              value: '273.15'
-            locator:
-              page: 5
-              published_page: 135
-              pdf_page_index: 4
-              table: '3'
-              note: All elemental experiment rows transcribed and render-checked; Cu concentration converted μg/g = ppm.
-        output_unit: K
-        references: []
-    fO2_log:
-      state:
-        tag: value
-        value: '-4.34'
-      locator:
-        page: 5
-        published_page: 135
-        pdf_page_index: 4
-        table: '3'
-        note: All elemental experiment rows transcribed and render-checked; Cu concentration converted μg/g = ppm.
-    atmosphere:
-      state:
-        tag: unknown
-        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
-      locator:
-        page: 6
-        published_page: 136
-        pdf_page_index: 5
-        table: '3'
-        note: Cu-S isotopy sample series; source values in ERM-633 delta notation
-  derivation:
-    relation: identity:as_published
-    inputs:
-    - pdf:florin-2025-cu-silicate-evaporation
-    parameters: []
-    output_unit: Cu residue ppm (= μg/g); S μg/g; f and ln(f) as printed
-    references: []
-  provenance:
-    printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_b:h=f71e6dce8821
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_b:h=0e1560dada25
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -15579,12 +16182,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_b:h=f71e6dce8821
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_b:h=0e1560dada25
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_b:h=f71e6dce8821
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_b:h=0e1560dada25
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -15652,6 +16255,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -15661,7 +16280,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_e:h=1295ac6cebff
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_b:h=8242b636e5fd
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -15689,7 +16308,7 @@ observations:
       reason: source has no located starting composition for this run
     fO2_Pa:
       tag: value
-      value: '0.00001445439770745927511931481546'
+      value: '4.570881896148750290003140644'
     total_pressure_Pa:
       tag: unknown
       reason: source has no located total pressure for this run
@@ -15707,7 +16326,7 @@ observations:
       reason: source has no located point sample mass for this run
   value:
     kind: point
-    point: '184'
+    point: '1107'
     approximate: false
   uncertainty:
     kind: none
@@ -15724,12 +16343,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_e:h=1295ac6cebff
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_b:h=8242b636e5fd
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_e:h=1295ac6cebff
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_b:h=8242b636e5fd
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -15780,7 +16399,7 @@ observations:
     fO2_log:
       state:
         tag: value
-        value: '-9.84'
+        value: '-4.34'
       locator:
         page: 5
         published_page: 135
@@ -15797,6 +16416,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -15806,7 +16443,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_e:h=12a65f979d67
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_e:h=5fd9838136f2
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -15869,12 +16506,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_e:h=12a65f979d67
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_e:h=5fd9838136f2
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_e:h=12a65f979d67
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_e:h=5fd9838136f2
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -15942,6 +16579,22 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '43.8'
+          Al2O3: '13.51'
+          MgO: '9.49'
+          CaO: '20.58'
+          B2O3: '9.6'
+          CuO: '2.174'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 21740 μg/g / 10000 = 2.174 wt%; major oxides retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -15951,7 +16604,170 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1757.15:row=1484_b:h=79a65f516d47
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_e:h=b4c8f38990d4
+  experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: residue_component_composition
+    species:
+      formula: Cu
+      phase:
+        tag: value
+        value: glass
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: element_ppm_by_mass
+    temperature_K:
+      tag: value
+      value: '1705.15'
+    composition:
+      tag: unknown
+      reason: source has no located starting composition for this run
+    fO2_Pa:
+      tag: value
+      value: '0.00001445439770745927511931481546'
+    total_pressure_Pa:
+      tag: unknown
+      reason: source has no located total pressure for this run
+    exposure:
+      tag: value
+      value:
+        area_m2:
+          tag: unknown
+          reason: source has no located exposed area for this run
+        duration_s:
+          tag: unknown
+          reason: source has no located run duration for this point
+    sample_mass_kg:
+      tag: unknown
+      reason: source has no located point sample mass for this run
+  value:
+    kind: point
+    point: '184'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: input_omitted
+    affected_quantities:
+    - residue_component_composition
+    reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_e:h=b4c8f38990d4
+  - kind: admission_defaulted
+    affected_quantities:
+    - residue_component_composition
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1705.15:row=1432_e:h=b4c8f38990d4
+  source_id: florin-2025-cu-silicate-evaporation
+  locator:
+    page: 5
+    published_page: 135
+    pdf_page_index: 4
+    table: '3'
+    note: All elemental experiment rows transcribed and render-checked; Cu concentration converted μg/g = ppm.
+  read_from: pdf:florin-2025-cu-silicate-evaporation
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1705.15'
+      locator:
+        page: 5
+        published_page: 135
+        pdf_page_index: 4
+        table: '3'
+        note: All elemental experiment rows transcribed and render-checked; Cu concentration converted μg/g = ppm.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1432'
+            locator:
+              page: 5
+              published_page: 135
+              pdf_page_index: 4
+              table: '3'
+              note: All elemental experiment rows transcribed and render-checked; Cu concentration converted μg/g = ppm.
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 135
+              pdf_page_index: 4
+              table: '3'
+              note: All elemental experiment rows transcribed and render-checked; Cu concentration converted μg/g = ppm.
+        output_unit: K
+        references: []
+    fO2_log:
+      state:
+        tag: value
+        value: '-9.84'
+      locator:
+        page: 5
+        published_page: 135
+        pdf_page_index: 4
+        table: '3'
+        note: All elemental experiment rows transcribed and render-checked; Cu concentration converted μg/g = ppm.
+    atmosphere:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+      locator:
+        page: 6
+        published_page: 136
+        pdf_page_index: 5
+        table: '3'
+        note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
+  derivation:
+    relation: identity:as_published
+    inputs:
+    - pdf:florin-2025-cu-silicate-evaporation
+    parameters: []
+    output_unit: Cu residue ppm (= μg/g); S μg/g; f and ln(f) as printed
+    references: []
+  provenance:
+    printed_phase: glass
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1757.15:row=1484_b:h=85c007d2b668
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -16014,12 +16830,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1757.15:row=1484_b:h=79a65f516d47
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1757.15:row=1484_b:h=85c007d2b668
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1757.15:row=1484_b:h=79a65f516d47
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1757.15:row=1484_b:h=85c007d2b668
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -16087,6 +16903,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:
@@ -16096,7 +16930,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1757.15:row=1484_eii:h=641da81e003d
+- observation_id: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1757.15:row=1484_eii:h=79f8594b3851
   experiment_id: 10.1016/j.gca.2025.09.015::florin-2025-cu-silicate-evaporation
   identity:
     quantity:
@@ -16159,12 +16993,12 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'fO2 reference state not printed; 1 bar convention assumed (1 atm alternative: +0.0057 dex)'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1757.15:row=1484_eii:h=641da81e003d
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1757.15:row=1484_eii:h=79f8594b3851
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1757.15:row=1484_eii:h=641da81e003d
+    origin: florin-2025-cu-silicate-evaporation::florin_2025_table_3_elemental_residue_rows::T=1757.15:row=1484_eii:h=79f8594b3851
   source_id: florin-2025-cu-silicate-evaporation
   locator:
     page: 5
@@ -16232,6 +17066,24 @@ observations:
         pdf_page_index: 5
         table: '3'
         note: Cu-S isotopy sample series; source values in ERM-633 delta notation
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '45.3'
+          Al2O3: '14.07'
+          MgO: '7.4'
+          CaO: '20.77'
+          B2O3: '10.5'
+          CuO: '0.9221'
+          S: '0.489'
+      locator:
+        page: 3
+        published_page: 133
+        pdf_page_index: 2
+        table: '1'
+        note: 'derived-unit-conversion: CuO 9221 μg/g / 10000 = 0.9221 wt%; S 4890 μg/g / 10000 = 0.489 wt%; major oxides
+          retained as printed, without renormalization'
   derivation:
     relation: identity:as_published
     inputs:

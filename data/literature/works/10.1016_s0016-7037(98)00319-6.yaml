@@ -9,7 +9,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
     files:
     - asset_id: pdf:decapitani-kirschen-1998-excess-function
       role: pdf
@@ -75,6 +75,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 10-4.
+  regime: quench_equilibration
 - experiment_id: 10.1016/s0016-7037(98)00319-6::experiment::decapitani_kirschen_1998_t1_stc_10_5
   kind: literature
   method:
@@ -119,6 +120,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 10-5.
+  regime: quench_equilibration
 - experiment_id: 10.1016/s0016-7037(98)00319-6::experiment::decapitani_kirschen_1998_t1_stc_12_2
   kind: literature
   method:
@@ -163,6 +165,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 12-2.
+  regime: quench_equilibration
 - experiment_id: 10.1016/s0016-7037(98)00319-6::experiment::decapitani_kirschen_1998_t1_stc_12_3
   kind: literature
   method:
@@ -207,6 +210,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 12-3.
+  regime: quench_equilibration
 - experiment_id: 10.1016/s0016-7037(98)00319-6::experiment::decapitani_kirschen_1998_t1_stc_13_1
   kind: literature
   method:
@@ -251,6 +255,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 13-1.
+  regime: quench_equilibration
 - experiment_id: 10.1016/s0016-7037(98)00319-6::experiment::decapitani_kirschen_1998_t1_stc_13_3
   kind: literature
   method:
@@ -295,6 +300,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 13-3.
+  regime: quench_equilibration
 - experiment_id: 10.1016/s0016-7037(98)00319-6::experiment::decapitani_kirschen_1998_t1_stc_13_4
   kind: literature
   method:
@@ -339,6 +345,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 13-4.
+  regime: quench_equilibration
 - experiment_id: 10.1016/s0016-7037(98)00319-6::experiment::decapitani_kirschen_1998_t1_stc_14_1
   kind: literature
   method:
@@ -383,6 +390,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 14-1.
+  regime: quench_equilibration
 - experiment_id: 10.1016/s0016-7037(98)00319-6::experiment::decapitani_kirschen_1998_t1_stc_14_2
   kind: literature
   method:
@@ -427,6 +435,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 14-2.
+  regime: quench_equilibration
 - experiment_id: 10.1016/s0016-7037(98)00319-6::experiment::decapitani_kirschen_1998_t1_stc_2_1a
   kind: literature
   method:
@@ -471,6 +480,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 2-1a.
+  regime: quench_equilibration
 - experiment_id: 10.1016/s0016-7037(98)00319-6::experiment::decapitani_kirschen_1998_t1_stc_3_3
   kind: literature
   method:
@@ -515,6 +525,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 3-3.
+  regime: quench_equilibration
 - experiment_id: 10.1016/s0016-7037(98)00319-6::experiment::decapitani_kirschen_1998_t1_stc_3_4
   kind: literature
   method:
@@ -559,6 +570,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 3-4.
+  regime: quench_equilibration
 - experiment_id: 10.1016/s0016-7037(98)00319-6::experiment::decapitani_kirschen_1998_t1_stc_3_6
   kind: literature
   method:
@@ -603,6 +615,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 3-6.
+  regime: quench_equilibration
 - experiment_id: 10.1016/s0016-7037(98)00319-6::experiment::decapitani_kirschen_1998_t1_stc_4_11
   kind: literature
   method:
@@ -647,6 +660,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 4-11.
+  regime: quench_equilibration
 - experiment_id: 10.1016/s0016-7037(98)00319-6::experiment::decapitani_kirschen_1998_t1_stc_5_11b
   kind: literature
   method:
@@ -691,6 +705,7 @@ experiments:
     pdf_page_index: 5
     table: '1'
     note: Table 1, run STC 5-11b.
+  regime: quench_equilibration
 context:
 - observation_id: decapitani_kirschen_1998_excess_function_fig1_figure_context
   type: figure_context

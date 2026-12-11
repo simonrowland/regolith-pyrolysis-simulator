@@ -9,7 +9,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
     files:
     - asset_id: pdf:georges-2000-potassium-evaporation-thesis
       role: pdf
@@ -4934,6 +4934,464 @@ context:
         marker_count: 5
     numeric_points: []
   context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_figure_iii_8_deferred
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_ii_6_cs_synthetic_al2o3
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 65
+    pdf_page_index: 64
+    published_page: 49
+    table: II.6
+    row: Al2O3
+    column: synthétique
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CS
+    analysis_as_printed: synthétique
+    component_as_printed: Al2O3
+    value_as_printed: '11.80'
+    basis_as_printed: wt%
+    standard_deviation_as_printed: '0.18'
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_ii_6_cs_synthetic_al2o3
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_ii_6_cs_synthetic_cao
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 65
+    pdf_page_index: 64
+    published_page: 49
+    table: II.6
+    row: CaO
+    column: synthétique
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CS
+    analysis_as_printed: synthétique
+    component_as_printed: CaO
+    value_as_printed: '46.00'
+    basis_as_printed: wt%
+    standard_deviation_as_printed: '0.37'
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_ii_6_cs_synthetic_cao
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_ii_6_cs_synthetic_mgo
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 65
+    pdf_page_index: 64
+    published_page: 49
+    table: II.6
+    row: MgO
+    column: synthétique
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CS
+    analysis_as_printed: synthétique
+    component_as_printed: MgO
+    value_as_printed: '5.90'
+    basis_as_printed: wt%
+    standard_deviation_as_printed: '0.13'
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_ii_6_cs_synthetic_mgo
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_ii_6_cs_synthetic_sio2
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 65
+    pdf_page_index: 64
+    published_page: 49
+    table: II.6
+    row: SiO2
+    column: synthétique
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CS
+    analysis_as_printed: synthétique
+    component_as_printed: SiO2
+    value_as_printed: '36.30'
+    basis_as_printed: wt%
+    standard_deviation_as_printed: '0.35'
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_ii_6_cs_synthetic_sio2
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_ii_6_cs_theoretical_al2o3
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 65
+    pdf_page_index: 64
+    published_page: 49
+    table: II.6
+    row: Al2O3
+    column: théorique
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CS
+    analysis_as_printed: théorique
+    component_as_printed: Al2O3
+    value_as_printed: '12.00'
+    basis_as_printed: wt%
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_ii_6_cs_theoretical_al2o3
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_ii_6_cs_theoretical_cao
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 65
+    pdf_page_index: 64
+    published_page: 49
+    table: II.6
+    row: CaO
+    column: théorique
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CS
+    analysis_as_printed: théorique
+    component_as_printed: CaO
+    value_as_printed: '45.50'
+    basis_as_printed: wt%
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_ii_6_cs_theoretical_cao
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_ii_6_cs_theoretical_mgo
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 65
+    pdf_page_index: 64
+    published_page: 49
+    table: II.6
+    row: MgO
+    column: théorique
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CS
+    analysis_as_printed: théorique
+    component_as_printed: MgO
+    value_as_printed: '5.97'
+    basis_as_printed: wt%
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_ii_6_cs_theoretical_mgo
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_ii_6_cs_theoretical_sio2
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 65
+    pdf_page_index: 64
+    published_page: 49
+    table: II.6
+    row: SiO2
+    column: théorique
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CS
+    analysis_as_printed: théorique
+    component_as_printed: SiO2
+    value_as_printed: '36.53'
+    basis_as_printed: wt%
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_ii_6_cs_theoretical_sio2
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_iii_1_cmas1_al2o3
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 76
+    pdf_page_index: 75
+    published_page: 60
+    table: III.1
+    row: CMAS1
+    column: Al2O3
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CMAS1
+    component_as_printed: Al2O3
+    value_as_printed: '14.53'
+    basis_as_printed: wt%
+    standard_deviation_as_printed: '0.34'
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_iii_1_cmas1_al2o3
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_iii_1_cmas1_cao
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 76
+    pdf_page_index: 75
+    published_page: 60
+    table: III.1
+    row: CMAS1
+    column: CaO
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CMAS1
+    component_as_printed: CaO
+    value_as_printed: '14.48'
+    basis_as_printed: wt%
+    standard_deviation_as_printed: '0.2'
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_iii_1_cmas1_cao
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_iii_1_cmas1_mgo
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 76
+    pdf_page_index: 75
+    published_page: 60
+    table: III.1
+    row: CMAS1
+    column: MgO
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CMAS1
+    component_as_printed: MgO
+    value_as_printed: '11.23'
+    basis_as_printed: wt%
+    standard_deviation_as_printed: '0.11'
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_iii_1_cmas1_mgo
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_iii_1_cmas1_nbot
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 76
+    pdf_page_index: 75
+    published_page: 60
+    table: III.1
+    row: CMAS1
+    column: NBO/T
+    note: Printed non-oxide ratio retained as context; not a component of the starting oxide map.
+  units: ratio
+  values:
+    quantity_as_printed: initial non-bridging oxygen to tetrahedral ratio
+    composition_id_as_printed: CMAS1
+    component_as_printed: NBO/T
+    value_as_printed: '0.63'
+    basis_as_printed: ratio
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_iii_1_cmas1_nbot
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_iii_1_cmas1_sio2
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 76
+    pdf_page_index: 75
+    published_page: 60
+    table: III.1
+    row: CMAS1
+    column: SiO2
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CMAS1
+    component_as_printed: SiO2
+    value_as_printed: '57.76'
+    basis_as_printed: wt%
+    standard_deviation_as_printed: '0.65'
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_iii_1_cmas1_sio2
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_iii_1_cmask1_al2o3
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 76
+    pdf_page_index: 75
+    published_page: 60
+    table: III.1
+    row: CMASK1
+    column: Al2O3
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CMASK1
+    component_as_printed: Al2O3
+    value_as_printed: '14.67'
+    basis_as_printed: wt%
+    standard_deviation_as_printed: '0.38'
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_iii_1_cmask1_al2o3
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_iii_1_cmask1_cao
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 76
+    pdf_page_index: 75
+    published_page: 60
+    table: III.1
+    row: CMASK1
+    column: CaO
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CMASK1
+    component_as_printed: CaO
+    value_as_printed: '12.58'
+    basis_as_printed: wt%
+    standard_deviation_as_printed: '0.26'
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_iii_1_cmask1_cao
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_iii_1_cmask1_k2o
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 76
+    pdf_page_index: 75
+    published_page: 60
+    table: III.1
+    row: CMASK1
+    column: K2O
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CMASK1
+    component_as_printed: K2O
+    value_as_printed: '17.81'
+    basis_as_printed: wt%
+    standard_deviation_as_printed: '0.16'
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_iii_1_cmask1_k2o
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_iii_1_cmask1_mgo
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 76
+    pdf_page_index: 75
+    published_page: 60
+    table: III.1
+    row: CMASK1
+    column: MgO
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CMASK1
+    component_as_printed: MgO
+    value_as_printed: '10.08'
+    basis_as_printed: wt%
+    standard_deviation_as_printed: '0.19'
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_iii_1_cmask1_mgo
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_iii_1_cmask1_nbot
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 76
+    pdf_page_index: 75
+    published_page: 60
+    table: III.1
+    row: CMASK1
+    column: NBO/T
+    note: Printed non-oxide ratio retained as context; not a component of the starting oxide map.
+  units: ratio
+  values:
+    quantity_as_printed: initial non-bridging oxygen to tetrahedral ratio
+    composition_id_as_printed: CMASK1
+    component_as_printed: NBO/T
+    value_as_printed: '0.84'
+    basis_as_printed: ratio
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_iii_1_cmask1_nbot
+  work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
+  source_id: georges-2000-potassium-evaporation-thesis
+  species: SiO2
+- observation_id: georges_2000_table_iii_1_cmask1_sio2
+  type: starting_composition_analysis
+  locator:
+    source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
+    source_sha256: edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462
+    page: 76
+    pdf_page_index: 75
+    published_page: 60
+    table: III.1
+    row: CMASK1
+    column: SiO2
+    note: Printed source cell; decimal comma normalized to period in the numeric field.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    composition_id_as_printed: CMASK1
+    component_as_printed: SiO2
+    value_as_printed: '43.59'
+    basis_as_printed: wt%
+    standard_deviation_as_printed: '0.58'
+  context_id: georges-2000-potassium-evaporation-thesis::context::georges_2000_table_iii_1_cmask1_sio2
   work_id: e10f957e077124d6114e837d68b7671b1e44b7ec83eeb2859db77ff0f51e64ae
   source_id: georges-2000-potassium-evaporation-thesis
   species: SiO2

@@ -10,7 +10,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
     files:
     - asset_id: pdf:wang-2001-solar-melt-evaporation-residues
       role: pdf
@@ -808,6 +808,27 @@ context:
         table: '1'
         row: SC9
   context_id: wang-2001-solar-melt-evaporation-residues::context::wang_2001_table1_ln2o3_aggregate_no_formula
+  work_id: 10.1016/s0016-7037(00)00529-9
+  source_id: wang-2001-solar-melt-evaporation-residues
+  species: SiO2
+- observation_id: wang_2001_table1_starting_composition_aggregate_ln2o3
+  type: starting_composition_analysis
+  locator:
+    page: 4
+    published_page: 482
+    pdf_page_index: 3
+    source_sha256: 2d3ff08c92283b4449c0f199a695807b2bb6a605cd456edbc42dfc62d79fe8df
+    table: '1'
+    row: Starting comp.
+    column: b
+    note: Aggregate starting rare-earth oxide value; not a single canonical component formula.
+  units: wt%
+  values:
+    quantity_as_printed: starting composition analysis
+    component_as_printed: ΣLn2O3
+    value_as_printed: '0.142'
+    basis_as_printed: wt%
+  context_id: wang-2001-solar-melt-evaporation-residues::context::wang_2001_table1_starting_composition_aggregate_ln2o3
   work_id: 10.1016/s0016-7037(00)00529-9
   source_id: wang-2001-solar-melt-evaporation-residues
   species: SiO2

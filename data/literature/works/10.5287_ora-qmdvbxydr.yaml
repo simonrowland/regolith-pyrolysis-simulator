@@ -8,7 +8,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
     files:
     - asset_id: pdf:norris-2016-trace-volatility-thesis
       role: pdf
@@ -74,13 +74,13 @@ experiments:
           - - K2O
             - '0.0004606441194562125994912063457'
           amount_basis: mole_fraction
-          proxy_flag: initial_charge_only
           input_provenance: printed_starting_bulk
       locator:
         page: 220
         published_page: 190
         pdf_page_index: 219
         table: '5.2'
+        record: EBT1
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
@@ -96,6 +96,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_SiO2_g_mol
           - state:
               tag: value
@@ -105,6 +106,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_TiO2_wt_pct
           - state:
               tag: value
@@ -114,6 +116,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_TiO2_g_mol
           - state:
               tag: value
@@ -123,6 +126,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_Al2O3_wt_pct
           - state:
               tag: value
@@ -132,6 +136,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_Al2O3_g_mol
           - state:
               tag: value
@@ -141,6 +146,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_FeO_wt_pct
           - state:
               tag: value
@@ -150,6 +156,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_FeO_g_mol
           - state:
               tag: value
@@ -159,6 +166,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_MnO_wt_pct
           - state:
               tag: value
@@ -168,6 +176,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_MnO_g_mol
           - state:
               tag: value
@@ -177,6 +186,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_MgO_wt_pct
           - state:
               tag: value
@@ -186,6 +196,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_MgO_g_mol
           - state:
               tag: value
@@ -195,6 +206,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_CaO_wt_pct
           - state:
               tag: value
@@ -204,6 +216,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_CaO_g_mol
           - state:
               tag: value
@@ -213,6 +226,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_Na2O_wt_pct
           - state:
               tag: value
@@ -222,6 +236,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_Na2O_g_mol
           - state:
               tag: value
@@ -231,6 +246,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_K2O_wt_pct
           - state:
               tag: value
@@ -240,6 +256,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_K2O_g_mol
           - state:
               tag: value
@@ -249,6 +266,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         output_unit: mole_fraction
         references: []
     printed_composition:
@@ -427,13 +445,13 @@ experiments:
           - - K2O
             - '0.0004606441194562125994912063457'
           amount_basis: mole_fraction
-          proxy_flag: initial_charge_only
           input_provenance: printed_starting_bulk
       locator:
         page: 220
         published_page: 190
         pdf_page_index: 219
         table: '5.2'
+        record: EBT1
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
@@ -449,6 +467,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_SiO2_g_mol
           - state:
               tag: value
@@ -458,6 +477,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_TiO2_wt_pct
           - state:
               tag: value
@@ -467,6 +487,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_TiO2_g_mol
           - state:
               tag: value
@@ -476,6 +497,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_Al2O3_wt_pct
           - state:
               tag: value
@@ -485,6 +507,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_Al2O3_g_mol
           - state:
               tag: value
@@ -494,6 +517,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_FeO_wt_pct
           - state:
               tag: value
@@ -503,6 +527,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_FeO_g_mol
           - state:
               tag: value
@@ -512,6 +537,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_MnO_wt_pct
           - state:
               tag: value
@@ -521,6 +547,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_MnO_g_mol
           - state:
               tag: value
@@ -530,6 +557,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_MgO_wt_pct
           - state:
               tag: value
@@ -539,6 +567,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_MgO_g_mol
           - state:
               tag: value
@@ -548,6 +577,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_CaO_wt_pct
           - state:
               tag: value
@@ -557,6 +587,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_CaO_g_mol
           - state:
               tag: value
@@ -566,6 +597,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_Na2O_wt_pct
           - state:
               tag: value
@@ -575,6 +607,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_Na2O_g_mol
           - state:
               tag: value
@@ -584,6 +617,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_K2O_wt_pct
           - state:
               tag: value
@@ -593,6 +627,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_K2O_g_mol
           - state:
               tag: value
@@ -602,6 +637,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         output_unit: mole_fraction
         references: []
     printed_composition:
@@ -780,13 +816,13 @@ experiments:
           - - K2O
             - '0.0004606441194562125994912063457'
           amount_basis: mole_fraction
-          proxy_flag: initial_charge_only
           input_provenance: printed_starting_bulk
       locator:
         page: 220
         published_page: 190
         pdf_page_index: 219
         table: '5.2'
+        record: EBT1
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
@@ -802,6 +838,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_SiO2_g_mol
           - state:
               tag: value
@@ -811,6 +848,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_TiO2_wt_pct
           - state:
               tag: value
@@ -820,6 +858,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_TiO2_g_mol
           - state:
               tag: value
@@ -829,6 +868,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_Al2O3_wt_pct
           - state:
               tag: value
@@ -838,6 +878,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_Al2O3_g_mol
           - state:
               tag: value
@@ -847,6 +888,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_FeO_wt_pct
           - state:
               tag: value
@@ -856,6 +898,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_FeO_g_mol
           - state:
               tag: value
@@ -865,6 +908,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_MnO_wt_pct
           - state:
               tag: value
@@ -874,6 +918,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_MnO_g_mol
           - state:
               tag: value
@@ -883,6 +928,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_MgO_wt_pct
           - state:
               tag: value
@@ -892,6 +938,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_MgO_g_mol
           - state:
               tag: value
@@ -901,6 +948,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_CaO_wt_pct
           - state:
               tag: value
@@ -910,6 +958,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_CaO_g_mol
           - state:
               tag: value
@@ -919,6 +968,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_Na2O_wt_pct
           - state:
               tag: value
@@ -928,6 +978,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_Na2O_g_mol
           - state:
               tag: value
@@ -937,6 +988,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_K2O_wt_pct
           - state:
               tag: value
@@ -946,6 +998,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_K2O_g_mol
           - state:
               tag: value
@@ -955,6 +1008,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         output_unit: mole_fraction
         references: []
     printed_composition:
@@ -1133,13 +1187,13 @@ experiments:
           - - K2O
             - '0.0004606441194562125994912063457'
           amount_basis: mole_fraction
-          proxy_flag: initial_charge_only
           input_provenance: printed_starting_bulk
       locator:
         page: 220
         published_page: 190
         pdf_page_index: 219
         table: '5.2'
+        record: EBT1
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
@@ -1155,6 +1209,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_SiO2_g_mol
           - state:
               tag: value
@@ -1164,6 +1219,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_TiO2_wt_pct
           - state:
               tag: value
@@ -1173,6 +1229,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_TiO2_g_mol
           - state:
               tag: value
@@ -1182,6 +1239,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_Al2O3_wt_pct
           - state:
               tag: value
@@ -1191,6 +1249,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_Al2O3_g_mol
           - state:
               tag: value
@@ -1200,6 +1259,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_FeO_wt_pct
           - state:
               tag: value
@@ -1209,6 +1269,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_FeO_g_mol
           - state:
               tag: value
@@ -1218,6 +1279,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_MnO_wt_pct
           - state:
               tag: value
@@ -1227,6 +1289,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_MnO_g_mol
           - state:
               tag: value
@@ -1236,6 +1299,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_MgO_wt_pct
           - state:
               tag: value
@@ -1245,6 +1309,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_MgO_g_mol
           - state:
               tag: value
@@ -1254,6 +1319,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_CaO_wt_pct
           - state:
               tag: value
@@ -1263,6 +1329,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_CaO_g_mol
           - state:
               tag: value
@@ -1272,6 +1339,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_Na2O_wt_pct
           - state:
               tag: value
@@ -1281,6 +1349,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_Na2O_g_mol
           - state:
               tag: value
@@ -1290,6 +1359,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - original_K2O_wt_pct
           - state:
               tag: value
@@ -1299,6 +1369,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         - - M_K2O_g_mol
           - state:
               tag: value
@@ -1308,6 +1379,7 @@ experiments:
               published_page: 190
               pdf_page_index: 219
               table: '5.2'
+              record: EBT1
         output_unit: mole_fraction
         references: []
     printed_composition:

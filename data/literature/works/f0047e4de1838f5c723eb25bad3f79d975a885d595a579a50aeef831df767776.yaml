@@ -9,7 +9,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
     files:
     - asset_id: pdf:shimaoka-nakamura-1989-nipr2-252
       role: pdf
@@ -974,6 +974,188 @@ context:
     definitions: M(M₀) and C(C₀) are bulk-charge Na amount and concentration at duration t (or at t=0), respectively. Assumes
       all Na in partial melts and constant partial-melt surface and volume.
   context_id: shimaoka-nakamura-1989-nipr2-252::context::shimaoka_1989_equations_2_3
+  work_id: f0047e4de1838f5c723eb25bad3f79d975a885d595a579a50aeef831df767776
+  source_id: shimaoka-nakamura-1989-nipr2-252
+  species: Na
+- observation_id: shimaoka_1989_etter_l5_initial_oxide_composition
+  type: initial_composition
+  locator:
+    page: 5
+    published_page: 256
+    pdf_page_index: 4
+    table: '1'
+    row: Etter_L5_mineral_chemistry
+    column: Bulk*3
+    quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+    source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+    source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+    line_range: 16-28
+  units: wt% as printed
+  values:
+    quantity: metal-subtracted Etter L5 parent starting composition
+    method_class: quoted_attributed
+    sample_id: Etter_L5_mineral_chemistry
+    attribution: Rubin et al. (1983), Table 1 footnote *3, as reported in Shimaoka & Nakamura Table 1.
+    note: The full Table 1 Bulk*3 composition is transcribed at its printed values. It is the shared parent Etter composition,
+      not an average of the distinct A and B starting-material Na assays.
+    composition_wt_pct:
+      SiO2: '42.2'
+      TiO2: '0.1'
+      Al2O3: '2.4'
+      Cr2O3: '0.6'
+      CaO: '2.0'
+      FeO: '17.6'
+      MgO: '26.6'
+      MnO: '0.3'
+      K2O: '0.1'
+      Na2O: '0.9'
+      FeS: '6.1'
+      H2O+C: '1.1'
+    field_locators:
+      sample_id:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        row: Etter_L5_mineral_chemistry
+        column: Etter_bulk_wt_pct
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+        source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '16'
+      composition_wt_pct.SiO2:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        row: SiO2
+        column: Etter_bulk_wt_pct
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+        source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '16'
+      composition_wt_pct.TiO2:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        row: TiO2
+        column: Etter_bulk_wt_pct
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+        source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '17'
+      composition_wt_pct.Al2O3:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        row: Al2O3
+        column: Etter_bulk_wt_pct
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+        source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '18'
+      composition_wt_pct.Cr2O3:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        row: Cr2O3
+        column: Etter_bulk_wt_pct
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+        source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '19'
+      composition_wt_pct.CaO:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        row: CaO
+        column: Etter_bulk_wt_pct
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+        source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '20'
+      composition_wt_pct.FeO:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        row: FeO
+        column: Etter_bulk_wt_pct
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+        source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '21'
+      composition_wt_pct.MgO:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        row: MgO
+        column: Etter_bulk_wt_pct
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+        source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '22'
+      composition_wt_pct.MnO:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        row: MnO
+        column: Etter_bulk_wt_pct
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+        source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '23'
+      composition_wt_pct.K2O:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        row: K2O
+        column: Etter_bulk_wt_pct
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+        source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '24'
+      composition_wt_pct.Na2O:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        row: Na2O
+        column: Etter_bulk_wt_pct
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+        source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '25'
+      composition_wt_pct.FeS:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        row: FeS
+        column: Etter_bulk_wt_pct
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+        source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '26'
+      composition_wt_pct.H2O+C:
+        page: 5
+        published_page: 256
+        pdf_page_index: 4
+        table: '1'
+        row: H2O+C
+        column: Etter_bulk_wt_pct
+        quotes_path: tables/shimaoka-nakamura-1989-nipr2-252/t1.csv
+        source_sha256: a5e4e6deb82fa949f923c3e541c9c0415f26593899cf368a131ad8d721a2c3af
+        source_pdf_sha256: a440416bc584759c38b412a9128a7741a4cc188f2cdcee5e85f6df2473ec0906
+        line_range: '27'
+  context_id: shimaoka-nakamura-1989-nipr2-252::context::shimaoka_1989_etter_l5_initial_oxide_composition
   work_id: f0047e4de1838f5c723eb25bad3f79d975a885d595a579a50aeef831df767776
   source_id: shimaoka-nakamura-1989-nipr2-252
   species: Na

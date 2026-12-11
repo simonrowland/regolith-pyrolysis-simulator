@@ -132,6 +132,47 @@ observations:
               note: 'Printed melting relation for Mg2TiO4: 1756 °C, incongruent melting'
         output_unit: K
         references: []
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '20265'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 463
+        pdf_page_index: 0
+        section: Introduction
+        note: Printed P(O2) = 0.2 atm; converted using 1 atm = 101325 Pa
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 1
+              published_page: 463
+              pdf_page_index: 0
+              section: Introduction
+              note: Printed P(O2) = 0.2 atm; converted using 1 atm = 101325 Pa
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 1
+              published_page: 463
+              pdf_page_index: 0
+              section: Introduction
+              note: Printed P(O2) = 0.2 atm; converted using 1 atm = 101325 Pa
+        output_unit: Pa
+        references: []
   provenance:
     printed_phase: cr
 - observation_id: woermann-1969-mg-fe-ti-oxides::woermann1969_mgo_tio2_invariant_1620_mgo
@@ -1744,6 +1785,47 @@ observations:
               note: 'Printed melting relation for MgTi2O5: 1662 °C, congruent melting'
         output_unit: K
         references: []
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '20265'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 463
+        pdf_page_index: 0
+        section: Introduction
+        note: Printed P(O2) = 0.2 atm; converted using 1 atm = 101325 Pa
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 1
+              published_page: 463
+              pdf_page_index: 0
+              section: Introduction
+              note: Printed P(O2) = 0.2 atm; converted using 1 atm = 101325 Pa
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 1
+              published_page: 463
+              pdf_page_index: 0
+              section: Introduction
+              note: Printed P(O2) = 0.2 atm; converted using 1 atm = 101325 Pa
+        output_unit: Pa
+        references: []
   provenance:
     printed_phase: cr
 - observation_id: woermann-1969-mg-fe-ti-oxides::woermann1969_mgtio3_melting_temperature
@@ -1875,6 +1957,47 @@ observations:
               section: Abstract
               note: 'Printed melting relation for MgTiO3: 1630 °C, incongruent melting'
         output_unit: K
+        references: []
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '20265'
+          approximate: false
+      locator:
+        page: 1
+        published_page: 463
+        pdf_page_index: 0
+        section: Introduction
+        note: Printed P(O2) = 0.2 atm; converted using 1 atm = 101325 Pa
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 1
+              published_page: 463
+              pdf_page_index: 0
+              section: Introduction
+              note: Printed P(O2) = 0.2 atm; converted using 1 atm = 101325 Pa
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 1
+              published_page: 463
+              pdf_page_index: 0
+              section: Introduction
+              note: Printed P(O2) = 0.2 atm; converted using 1 atm = 101325 Pa
+        output_unit: Pa
         references: []
   provenance:
     printed_phase: cr

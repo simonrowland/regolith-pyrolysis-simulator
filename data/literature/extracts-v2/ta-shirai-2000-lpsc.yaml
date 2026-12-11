@@ -176,8 +176,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: no fO2_Pa mapped from source
+      tag: value
+      value: '0.00001'
     total_pressure_Pa:
       tag: value
       value: '101325'
@@ -226,6 +226,17 @@ observations:
         figure: 1a
         paragraph: Estimation of alpha*
         note: Printed alpha*=0.08 at p(O2)=10^-10 bar
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.00001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-10 bar; SI conversion only
   derived_from:
   - ta-shirai-2000-lpsc::shirai_2000_fig1a_1300_pO2_1e-8::point:0
   - ta-shirai-2000-lpsc::shirai_2000_fig1a_1300_pO2_1e-8::point:1
@@ -307,8 +318,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: no fO2_Pa mapped from source
+      tag: value
+      value: '0.001'
     total_pressure_Pa:
       tag: value
       value: '101325'
@@ -357,6 +368,17 @@ observations:
         figure: 1a
         paragraph: Estimation of alpha*
         note: Printed alpha*=0.13 at p(O2)=10^-8 bar
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-8 bar; SI conversion only
   derived_from:
   - ta-shirai-2000-lpsc::shirai_2000_fig1a_1300_pO2_1e-8::point:0
   - ta-shirai-2000-lpsc::shirai_2000_fig1a_1300_pO2_1e-8::point:1
@@ -438,8 +460,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: no fO2_Pa mapped from source
+      tag: value
+      value: '0.0001'
     total_pressure_Pa:
       tag: value
       value: '101325'
@@ -488,6 +510,17 @@ observations:
         figure: 1a
         paragraph: Estimation of alpha*
         note: Printed alpha*=0.095 at p(O2)=10^-9 bar
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-9 bar; SI conversion only
   derived_from:
   - ta-shirai-2000-lpsc::shirai_2000_fig1a_1300_pO2_1e-8::point:0
   - ta-shirai-2000-lpsc::shirai_2000_fig1a_1300_pO2_1e-8::point:1
@@ -569,8 +602,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: no fO2_Pa mapped from source
+      tag: value
+      value: '0.00001'
     total_pressure_Pa:
       tag: value
       value: '101325'
@@ -619,6 +652,17 @@ observations:
         figure: 1b
         paragraph: Estimation of alpha*
         note: Printed alpha*=0.05 at p(O2)=10^-10 bar
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.00001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-10 bar; SI conversion only
   derived_from:
   - ta-shirai-2000-lpsc::shirai_2000_fig1b_1400_pO2_1e-8::point:0
   - ta-shirai-2000-lpsc::shirai_2000_fig1b_1400_pO2_1e-8::point:1
@@ -698,8 +742,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: no fO2_Pa mapped from source
+      tag: value
+      value: '0.001'
     total_pressure_Pa:
       tag: value
       value: '101325'
@@ -748,6 +792,17 @@ observations:
         figure: 1b
         paragraph: Estimation of alpha*
         note: Printed alpha*=0.048 at p(O2)=10^-8 bar
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-8 bar; SI conversion only
   derived_from:
   - ta-shirai-2000-lpsc::shirai_2000_fig1b_1400_pO2_1e-8::point:0
   - ta-shirai-2000-lpsc::shirai_2000_fig1b_1400_pO2_1e-8::point:1
@@ -827,8 +882,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: no fO2_Pa mapped from source
+      tag: value
+      value: '0.0001'
     total_pressure_Pa:
       tag: value
       value: '101325'
@@ -877,6 +932,17 @@ observations:
         figure: 1b
         paragraph: Estimation of alpha*
         note: Printed alpha*=0.043 at p(O2)=10^-9 bar
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-9 bar; SI conversion only
   derived_from:
   - ta-shirai-2000-lpsc::shirai_2000_fig1b_1400_pO2_1e-8::point:0
   - ta-shirai-2000-lpsc::shirai_2000_fig1b_1400_pO2_1e-8::point:1
@@ -966,6 +1032,17 @@ observations:
         page: 2
         figure: 1a
         note: Triangle series; p(O2)=10^-10 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.00001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-10 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1031,6 +1108,17 @@ observations:
         page: 2
         figure: 1a
         note: Triangle series; p(O2)=10^-10 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.00001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-10 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1096,6 +1184,17 @@ observations:
         page: 2
         figure: 1a
         note: Triangle series; p(O2)=10^-10 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.00001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-10 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1161,6 +1260,17 @@ observations:
         page: 2
         figure: 1a
         note: Triangle series; p(O2)=10^-10 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.00001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-10 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1226,6 +1336,17 @@ observations:
         page: 2
         figure: 1a
         note: Solid-circle series; p(O2)=10^-8 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-8 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1291,6 +1412,17 @@ observations:
         page: 2
         figure: 1a
         note: Solid-circle series; p(O2)=10^-8 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-8 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1356,6 +1488,17 @@ observations:
         page: 2
         figure: 1a
         note: Solid-circle series; p(O2)=10^-8 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-8 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1421,6 +1564,17 @@ observations:
         page: 2
         figure: 1a
         note: Solid-circle series; p(O2)=10^-8 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-8 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1486,6 +1640,17 @@ observations:
         page: 2
         figure: 1a
         note: Solid-circle series; p(O2)=10^-8 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-8 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1551,6 +1716,17 @@ observations:
         page: 2
         figure: 1a
         note: Solid-circle series; p(O2)=10^-8 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-8 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1616,6 +1792,17 @@ observations:
         page: 2
         figure: 1a
         note: Solid-circle series; p(O2)=10^-8 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-8 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1681,6 +1868,17 @@ observations:
         page: 2
         figure: 1a
         note: Solid-circle series; p(O2)=10^-8 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-8 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1746,6 +1944,17 @@ observations:
         page: 2
         figure: 1a
         note: Square series; p(O2)=10^-9 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-9 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1811,6 +2020,17 @@ observations:
         page: 2
         figure: 1a
         note: Square series; p(O2)=10^-9 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-9 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1876,6 +2096,17 @@ observations:
         page: 2
         figure: 1a
         note: Square series; p(O2)=10^-9 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-9 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -1941,6 +2172,17 @@ observations:
         page: 2
         figure: 1a
         note: Square series; p(O2)=10^-9 bar, T=1300 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-9 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -2006,6 +2248,17 @@ observations:
         page: 2
         figure: 1b
         note: Triangle series; p(O2)=10^-10 bar, T=1400 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.00001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-10 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -2071,6 +2324,17 @@ observations:
         page: 2
         figure: 1b
         note: Triangle series; p(O2)=10^-10 bar, T=1400 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.00001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-10 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -2136,6 +2400,17 @@ observations:
         page: 2
         figure: 1b
         note: Triangle series; p(O2)=10^-10 bar, T=1400 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.00001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-10 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -2201,6 +2476,17 @@ observations:
         page: 2
         figure: 1b
         note: Triangle series; p(O2)=10^-10 bar, T=1400 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.00001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-10 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -2266,6 +2552,17 @@ observations:
         page: 2
         figure: 1b
         note: Triangle series; p(O2)=10^-10 bar, T=1400 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.00001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-10 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -2331,6 +2628,17 @@ observations:
         page: 2
         figure: 1b
         note: Solid-circle series; p(O2)=10^-8 bar, T=1400 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-8 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -2396,6 +2704,17 @@ observations:
         page: 2
         figure: 1b
         note: Solid-circle series; p(O2)=10^-8 bar, T=1400 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-8 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -2461,6 +2780,17 @@ observations:
         page: 2
         figure: 1b
         note: Solid-circle series; p(O2)=10^-8 bar, T=1400 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-8 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -2526,6 +2856,17 @@ observations:
         page: 2
         figure: 1b
         note: Solid-circle series; p(O2)=10^-8 bar, T=1400 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-8 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -2591,6 +2932,17 @@ observations:
         page: 2
         figure: 1b
         note: Square series; p(O2)=10^-9 bar, T=1400 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-9 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -2656,6 +3008,17 @@ observations:
         page: 2
         figure: 1b
         note: Square series; p(O2)=10^-9 bar, T=1400 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-9 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -2721,6 +3084,17 @@ observations:
         page: 2
         figure: 1b
         note: Square series; p(O2)=10^-9 bar, T=1400 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-9 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:
@@ -2786,6 +3160,17 @@ observations:
         page: 2
         figure: 1b
         note: Square series; p(O2)=10^-9 bar, T=1400 C
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001'
+          approximate: false
+      locator:
+        page: 1
+        section: Experiments
+        note: Printed p(O2)=10^-9 bar; SI conversion only
   derivation:
     relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope)
     inputs:

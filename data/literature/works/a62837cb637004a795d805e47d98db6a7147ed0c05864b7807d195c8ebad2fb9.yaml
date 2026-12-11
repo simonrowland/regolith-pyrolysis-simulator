@@ -1,0 +1,868 @@
+schema_version: battery_work.v2.1
+work:
+  work_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9
+  citation: Yakovlev & Parfenova (1980), LPSC XI, abstract 1456, Tables 2–3.
+  source_ids:
+  - yakovlev-parfenova-1980-impactite-melt-vaporization
+  source_files:
+    corpus_repo: regolith-corpus
+    corpus_commit:
+      tag: value
+      value: e9e763615282d2739e3a0e25b0e7c58985164818
+    files:
+    - asset_id: pdf:yakovlev-parfenova-1980-impactite-melt-vaporization
+      role: pdf
+      path: raw/yakovlev-parfenova-1980-impactite-melt-vaporization/yakovlev-parfenova-1980-impactite-melt-vaporization.pdf
+      sha256:
+        tag: value
+        value: 9d4a62f38387894cd8ce3de402b2e22c470f853add1ffe7227ba306ad1fe17ca
+    - asset_id: pdftotext:yakovlev-parfenova-1980-impactite-melt-vaporization
+      role: pdftotext
+      path: text/yakovlev-parfenova-1980-impactite-melt-vaporization
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: tables:yakovlev-parfenova-1980-impactite-melt-vaporization
+      role: table_csv
+      path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization
+      sha256:
+        tag: unknown
+        reason: INDEX does not give table sha256
+    - asset_id: unknown:yakovlev-parfenova-1980-impactite-melt-vaporization
+      role: pdftotext
+      path: unknown
+      sha256:
+        tag: unknown
+        reason: INDEX does not give an unmatched-layer asset
+experiments:
+- experiment_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9::experiment::table2-alaskite-granite
+  kind: literature
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  sample:
+    printed_composition:
+      state:
+        tag: unknown
+        reason: Table 2 initial K2O and Na2O are partial analyses, not a full melt composition.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '2'
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Point pressure is supplied in each Table 2 series row.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '2'
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '2'
+        note: The source does not state a sweep gas.
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  work_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9
+  locator:
+    page: 3
+    published_page: 1287
+    pdf_page_index: 2
+    table: '2'
+    note: source_sha256=136acf8b4fd1e5a54d22f5fbb2dab655f6320050991d124bccf09b5b4514cc7b
+    source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+  bench_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9::bench::yakovlev-parfenova-1980-impactite-melt-vaporization-bench
+  regime: vacuum_chamber_pyrolysis
+- experiment_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9::experiment::table2-amphib-gneiss
+  kind: literature
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  sample:
+    printed_composition:
+      state:
+        tag: unknown
+        reason: Table 2 initial K2O and Na2O are partial analyses, not a full melt composition.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '2'
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Point pressure is supplied in each Table 2 series row.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '2'
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '2'
+        note: The source does not state a sweep gas.
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  work_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9
+  locator:
+    page: 3
+    published_page: 1287
+    pdf_page_index: 2
+    table: '2'
+    note: source_sha256=136acf8b4fd1e5a54d22f5fbb2dab655f6320050991d124bccf09b5b4514cc7b
+    source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+  bench_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9::bench::yakovlev-parfenova-1980-impactite-melt-vaporization-bench
+  regime: vacuum_chamber_pyrolysis
+- experiment_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9::experiment::table2-dolerite
+  kind: literature
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  sample:
+    printed_composition:
+      state:
+        tag: unknown
+        reason: Table 2 initial K2O and Na2O are partial analyses, not a full melt composition.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '2'
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Point pressure is supplied in each Table 2 series row.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '2'
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '2'
+        note: The source does not state a sweep gas.
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  work_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9
+  locator:
+    page: 3
+    published_page: 1287
+    pdf_page_index: 2
+    table: '2'
+    note: source_sha256=136acf8b4fd1e5a54d22f5fbb2dab655f6320050991d124bccf09b5b4514cc7b
+    source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+  bench_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9::bench::yakovlev-parfenova-1980-impactite-melt-vaporization-bench
+  regime: vacuum_chamber_pyrolysis
+- experiment_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9::experiment::table2-granite
+  kind: literature
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  sample:
+    printed_composition:
+      state:
+        tag: unknown
+        reason: Table 2 initial K2O and Na2O are partial analyses, not a full melt composition.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '2'
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Point pressure is supplied in each Table 2 series row.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '2'
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '2'
+        note: The source does not state a sweep gas.
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  work_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9
+  locator:
+    page: 3
+    published_page: 1287
+    pdf_page_index: 2
+    table: '2'
+    note: source_sha256=136acf8b4fd1e5a54d22f5fbb2dab655f6320050991d124bccf09b5b4514cc7b
+    source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+  bench_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9::bench::yakovlev-parfenova-1980-impactite-melt-vaporization-bench
+  regime: vacuum_chamber_pyrolysis
+- experiment_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9::experiment::table3-amphib-gneiss
+  kind: literature
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.7160371213351715472265067452'
+          - - TiO2
+            - '0.01029586681184215299288741571'
+          - - Al2O3
+            - '0.08361500991760879264262867733'
+          - - FeO
+            - '0.06629144120257313616329984985'
+          - - MnO
+            - '0.0007418674196147432802771570402'
+          - - MgO
+            - '0.03101093421124989564660999534'
+          - - CaO
+            - '0.04000175136307159871346135155'
+          - - Na2O
+            - '0.02833866117952110981225640346'
+          - - K2O
+            - '0.02213798272769464518192308306'
+          - - P2O5
+            - '0.001529363831652378340149321465'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '3'
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '65.4'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_TiO2_wt_pct
+          - state:
+              tag: value
+              value: '1.25'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_TiO2_g_mol
+          - state:
+              tag: value
+              value: '79.865'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '12.96'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_FeO_wt_pct
+          - state:
+              tag: value
+              value: '7.24'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_FeO_g_mol
+          - state:
+              tag: value
+              value: '71.844'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_MnO_wt_pct
+          - state:
+              tag: value
+              value: '0.08'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_MnO_g_mol
+          - state:
+              tag: value
+              value: '70.937044'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '1.9'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '3.41'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '2.67'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_K2O_wt_pct
+          - state:
+              tag: value
+              value: '3.17'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_K2O_g_mol
+          - state:
+              tag: value
+              value: '94.1956'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_P2O5_wt_pct
+          - state:
+              tag: value
+              value: '0.33'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_P2O5_g_mol
+          - state:
+              tag: value
+              value: '141.942523996'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '65.4'
+          TiO2: '1.25'
+          Al2O3: '12.96'
+          FeO: '7.24'
+          MnO: '0.08'
+          MgO: '1.9'
+          CaO: '3.41'
+          Na2O: '2.67'
+          K2O: '3.17'
+          P2O5: '0.33'
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '3'
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Table 3 reports 10^-5 Torr, carried at each series point.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '3'
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '3'
+        note: The source does not state a sweep gas.
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  work_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9
+  locator:
+    page: 3
+    published_page: 1287
+    pdf_page_index: 2
+    table: '3'
+    note: source_sha256=136acf8b4fd1e5a54d22f5fbb2dab655f6320050991d124bccf09b5b4514cc7b
+    source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+  bench_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9::bench::yakovlev-parfenova-1980-impactite-melt-vaporization-bench
+  regime: vacuum_chamber_pyrolysis
+- experiment_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9::experiment::table3-granite
+  kind: literature
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.8013481863097655965362255114'
+          - - TiO2
+            - '0.00442195499631021416519527412'
+          - - Al2O3
+            - '0.07748432141922256478048524626'
+          - - FeO
+            - '0.03176961685692715486224754409'
+          - - MgO
+            - '0.003732129805582779601407255348'
+          - - CaO
+            - '0.0134118943313843764505254996'
+          - - Na2O
+            - '0.03904248454822404363192234089'
+          - - K2O
+            - '0.02860511207755750421403816335'
+          - - P2O5
+            - '0.0001842996550257657579531650945'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '3'
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '73.62'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_TiO2_wt_pct
+          - state:
+              tag: value
+              value: '0.54'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_TiO2_g_mol
+          - state:
+              tag: value
+              value: '79.865'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '12.08'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_FeO_wt_pct
+          - state:
+              tag: value
+              value: '3.49'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_FeO_g_mol
+          - state:
+              tag: value
+              value: '71.844'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '0.23'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '1.15'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '3.7'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_K2O_wt_pct
+          - state:
+              tag: value
+              value: '4.12'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_K2O_g_mol
+          - state:
+              tag: value
+              value: '94.1956'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - original_P2O5_wt_pct
+          - state:
+              tag: value
+              value: '0.04'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        - - M_P2O5_g_mol
+          - state:
+              tag: value
+              value: '141.942523996'
+            locator:
+              page: 3
+              published_page: 1287
+              pdf_page_index: 2
+              table: '3'
+              source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '73.62'
+          TiO2: '0.54'
+          Al2O3: '12.08'
+          FeO: '3.49'
+          MgO: '0.23'
+          CaO: '1.15'
+          Na2O: '3.7'
+          K2O: '4.12'
+          P2O5: '0.04'
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '3'
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Table 3 reports 10^-5 Torr, carried at each series point.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '3'
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        page: 3
+        published_page: 1287
+        pdf_page_index: 2
+        table: '3'
+        note: The source does not state a sweep gas.
+        source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  work_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9
+  locator:
+    page: 3
+    published_page: 1287
+    pdf_page_index: 2
+    table: '3'
+    note: source_sha256=136acf8b4fd1e5a54d22f5fbb2dab655f6320050991d124bccf09b5b4514cc7b
+    source_path: tables/yakovlev-parfenova-1980-impactite-melt-vaporization/transcription.md
+  bench_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9::bench::yakovlev-parfenova-1980-impactite-melt-vaporization-bench
+  regime: vacuum_chamber_pyrolysis
+benches:
+- id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9::bench::yakovlev-parfenova-1980-impactite-melt-vaporization-bench
+  work_id: a62837cb637004a795d805e47d98db6a7147ed0c05864b7807d195c8ebad2fb9
+  identity:
+    basis: described_in_this_work
+  apparatus_family:
+    state:
+      tag: unknown
+      reason: not_published
+  other_facts: []

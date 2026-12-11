@@ -1946,7 +1946,7 @@ observations:
     parameters: []
     output_unit: Pa
     references: []
-- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-1-hr-column:h=2186ede236fe
+- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-1-hr-column:h=34c4efde55c8
   experiment_id: 041f89d5a08bd3194508d7c09a388ca2fad00b979559e82d5ed90b6b9c31e95e::experiment::gibson-hubbard-1972-run-14163-1050c-1hr
   identity:
     quantity:
@@ -2011,7 +2011,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: source admission_status=pending_validation; owner ruling d-056; not a reviewer decision'
-    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-1-hr-column:h=2186ede236fe
+    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-1-hr-column:h=34c4efde55c8
   source_id: kems-024-gibson-hubbard-1972
   locator:
     published_page: 2005
@@ -2115,6 +2115,17 @@ observations:
         paragraph: K row; 14163 1050°C 1 hr column
         note: row=14163-1050c-1hr
         source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '4840'
+      locator:
+        page: 3
+        published_page: 2005
+        pdf_page_index: 2
+        table: '2'
+        note: Table 2 reports the separate initial-aliquot K value as 4,840 ppm.
+        source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
   derivation:
     relation: identity:as_published
     inputs:
@@ -2122,7 +2133,7 @@ observations:
     parameters: []
     output_unit: ppm
     references: []
-- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-6-hr-column:h=5bb5bda06fe4
+- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-6-hr-column:h=81519eb34100
   experiment_id: 041f89d5a08bd3194508d7c09a388ca2fad00b979559e82d5ed90b6b9c31e95e::experiment::gibson-hubbard-1972-run-14163-1050c-6hr
   identity:
     quantity:
@@ -2187,7 +2198,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: source admission_status=pending_validation; owner ruling d-056; not a reviewer decision'
-    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-6-hr-column:h=5bb5bda06fe4
+    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-6-hr-column:h=81519eb34100
   source_id: kems-024-gibson-hubbard-1972
   locator:
     published_page: 2005
@@ -2291,6 +2302,17 @@ observations:
         paragraph: K row; 14163 1050°C 6 hr column
         note: row=14163-1050c-6hr
         source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '4840'
+      locator:
+        page: 3
+        published_page: 2005
+        pdf_page_index: 2
+        table: '2'
+        note: Table 2 reports the separate initial-aliquot K value as 4,840 ppm.
+        source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
   derivation:
     relation: identity:as_published
     inputs:
@@ -2298,7 +2320,7 @@ observations:
     parameters: []
     output_unit: ppm
     references: []
-- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-72-hr-column:h=dc7443d5d14a
+- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-72-hr-column:h=e3f7f29a803e
   experiment_id: 041f89d5a08bd3194508d7c09a388ca2fad00b979559e82d5ed90b6b9c31e95e::experiment::gibson-hubbard-1972-run-14163-1050c-72hr
   identity:
     quantity:
@@ -2363,7 +2385,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: source admission_status=pending_validation; owner ruling d-056; not a reviewer decision'
-    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-72-hr-column:h=dc7443d5d14a
+    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-72-hr-column:h=e3f7f29a803e
   source_id: kems-024-gibson-hubbard-1972
   locator:
     published_page: 2005
@@ -2467,6 +2489,17 @@ observations:
         paragraph: K row; 14163 1050°C 72 hr column
         note: row=14163-1050c-72hr
         source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '4840'
+      locator:
+        page: 3
+        published_page: 2005
+        pdf_page_index: 2
+        table: '2'
+        note: Table 2 reports the separate initial-aliquot K value as 4,840 ppm.
+        source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
   derivation:
     relation: identity:as_published
     inputs:
@@ -2474,7 +2507,7 @@ observations:
     parameters: []
     output_unit: ppm
     references: []
-- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-instantaneous-column:h=fa9e2b94082c
+- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-instantaneous-column:h=7047cdc5252f
   experiment_id: 041f89d5a08bd3194508d7c09a388ca2fad00b979559e82d5ed90b6b9c31e95e::experiment::gibson-hubbard-1972-run-14163-1050c-instantaneous
   identity:
     quantity:
@@ -2539,7 +2572,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: source admission_status=pending_validation; owner ruling d-056; not a reviewer decision'
-    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-instantaneous-column:h=fa9e2b94082c
+    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:row=k-row;-14163-1050°c-instantaneous-column:h=7047cdc5252f
   source_id: kems-024-gibson-hubbard-1972
   locator:
     published_page: 2005
@@ -2632,6 +2665,17 @@ observations:
       locator:
         published_page: 2004
         section: Experimental procedures
+        source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '4840'
+      locator:
+        page: 3
+        published_page: 2005
+        pdf_page_index: 2
+        table: '2'
+        note: Table 2 reports the separate initial-aliquot K value as 4,840 ppm.
         source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
   derivation:
     relation: identity:as_published
@@ -5687,7 +5731,7 @@ observations:
     parameters: []
     output_unit: Pa
     references: []
-- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-1-hr-column:h=8a94209c3035
+- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-1-hr-column:h=d9dff86ca9e7
   experiment_id: 041f89d5a08bd3194508d7c09a388ca2fad00b979559e82d5ed90b6b9c31e95e::experiment::gibson-hubbard-1972-run-14163-1050c-1hr
   identity:
     quantity:
@@ -5752,7 +5796,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: source admission_status=pending_validation; owner ruling d-056; not a reviewer decision'
-    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-1-hr-column:h=8a94209c3035
+    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-1-hr-column:h=d9dff86ca9e7
   source_id: kems-024-gibson-hubbard-1972
   locator:
     published_page: 2005
@@ -5856,6 +5900,17 @@ observations:
         paragraph: Na row; 14163 1050°C 1 hr column
         note: row=14163-1050c-1hr
         source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '5100'
+      locator:
+        page: 3
+        published_page: 2005
+        pdf_page_index: 2
+        table: '2'
+        note: Table 2 reports the separate initial-aliquot Na value as 5,100 ppm.
+        source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
   derivation:
     relation: identity:as_published
     inputs:
@@ -5863,7 +5918,7 @@ observations:
     parameters: []
     output_unit: ppm
     references: []
-- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-6-hr-column:h=44e6a5e22b28
+- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-6-hr-column:h=54036fe26dbb
   experiment_id: 041f89d5a08bd3194508d7c09a388ca2fad00b979559e82d5ed90b6b9c31e95e::experiment::gibson-hubbard-1972-run-14163-1050c-6hr
   identity:
     quantity:
@@ -5928,7 +5983,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: source admission_status=pending_validation; owner ruling d-056; not a reviewer decision'
-    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-6-hr-column:h=44e6a5e22b28
+    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-6-hr-column:h=54036fe26dbb
   source_id: kems-024-gibson-hubbard-1972
   locator:
     published_page: 2005
@@ -6032,6 +6087,17 @@ observations:
         paragraph: Na row; 14163 1050°C 6 hr column
         note: row=14163-1050c-6hr
         source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '5100'
+      locator:
+        page: 3
+        published_page: 2005
+        pdf_page_index: 2
+        table: '2'
+        note: Table 2 reports the separate initial-aliquot Na value as 5,100 ppm.
+        source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
   derivation:
     relation: identity:as_published
     inputs:
@@ -6039,7 +6105,7 @@ observations:
     parameters: []
     output_unit: ppm
     references: []
-- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-72-hr-column:h=fef5d179c6b3
+- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-72-hr-column:h=adfaebed4d71
   experiment_id: 041f89d5a08bd3194508d7c09a388ca2fad00b979559e82d5ed90b6b9c31e95e::experiment::gibson-hubbard-1972-run-14163-1050c-72hr
   identity:
     quantity:
@@ -6104,7 +6170,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: source admission_status=pending_validation; owner ruling d-056; not a reviewer decision'
-    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-72-hr-column:h=fef5d179c6b3
+    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-72-hr-column:h=adfaebed4d71
   source_id: kems-024-gibson-hubbard-1972
   locator:
     published_page: 2005
@@ -6208,6 +6274,17 @@ observations:
         paragraph: Na row; 14163 1050°C 72 hr column
         note: row=14163-1050c-72hr
         source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '5100'
+      locator:
+        page: 3
+        published_page: 2005
+        pdf_page_index: 2
+        table: '2'
+        note: Table 2 reports the separate initial-aliquot Na value as 5,100 ppm.
+        source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
   derivation:
     relation: identity:as_published
     inputs:
@@ -6215,7 +6292,7 @@ observations:
     parameters: []
     output_unit: ppm
     references: []
-- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-instantaneous-column:h=741c7948e873
+- observation_id: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-instantaneous-column:h=9cfce0d35cb5
   experiment_id: 041f89d5a08bd3194508d7c09a388ca2fad00b979559e82d5ed90b6b9c31e95e::experiment::gibson-hubbard-1972-run-14163-1050c-instantaneous
   identity:
     quantity:
@@ -6280,7 +6357,7 @@ observations:
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: source admission_status=pending_validation; owner ruling d-056; not a reviewer decision'
-    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-instantaneous-column:h=741c7948e873
+    origin: kems-024-gibson-hubbard-1972::gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:row=na-row;-14163-1050°c-instantaneous-column:h=9cfce0d35cb5
   source_id: kems-024-gibson-hubbard-1972
   locator:
     published_page: 2005
@@ -6373,6 +6450,17 @@ observations:
       locator:
         published_page: 2004
         section: Experimental procedures
+        source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
+    starting_component_ppm:
+      state:
+        tag: value
+        value: '5100'
+      locator:
+        page: 3
+        published_page: 2005
+        pdf_page_index: 2
+        table: '2'
+        note: Table 2 reports the separate initial-aliquot Na value as 5,100 ppm.
         source_path: raw/kems-024-gibson-hubbard-1972/kems-024-gibson-hubbard-1972.pdf
   derivation:
     relation: identity:as_published
