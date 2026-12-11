@@ -1147,6 +1147,7 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
 
     deterministic_gate_payload(sim)
     assert c6_partial_o2_rows
+    print("PROBE-JSON-BEGIN", __import__("json").dumps({"probe": "c6", "rows": [list(map(repr, r)) for r in c6_partial_o2_rows[:3]]}), "PROBE-JSON-END", flush=True)
     assert C6_AVAILABLE_O2_MOL_REGEN is not None, (
         "controller regen pending: pin C6 available_o2_mol"
     )
