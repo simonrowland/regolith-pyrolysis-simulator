@@ -3290,7 +3290,15 @@ def _anchor_candidates(reference, rows, evidence_values: frozenset) -> list[tupl
         if temperature is None or not temperature.is_value:
             continue
         t, x = float(temperature.value), float(row.value.point)
-        if not math.isfinite(x) or not math.isfinite(t) or not 0.0 < x < 1.0 or t <= 0.0:
+        # A printed zero is the start. x < 0 and x >= 1 stay invalid.
+        # The integrator path still requires 0 < x < 1.
+        if (
+            not math.isfinite(x)
+            or not math.isfinite(t)
+            or x < 0.0
+            or x >= 1.0
+            or t <= 0.0
+        ):
             raise ResidueInventoryRefusal("printed_temperature_path_missing_or_invalid")
         found.append((t, x, row))
     return found
@@ -3750,6 +3758,17 @@ def predict_knudsen_residue_composition(
     extent = _select_loss_indexed_extent(reference, rows)
     path = extent.path
     target = extent.target
+    if target == 0.0:
+        # No evaporation has been printed. The residue is the start, and
+        # the integrator is not called: its path domain stays 0 < x < 1.
+        return {
+            "composition_wt_pct": {
+                str(oxide): float(weight) for oxide, weight in wt_pct.items()
+            },
+            "measured_mass_loss_fraction": target,
+            "temperature_path": path,
+            "notices": (),
+        }
     anchors = extent.anchors
     target_temperature = path[-1][1]
     if decision.route == "knudsen":

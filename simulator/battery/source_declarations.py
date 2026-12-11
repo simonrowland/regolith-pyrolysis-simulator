@@ -130,7 +130,8 @@ SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
     RICHTER_CAI_SOURCE_ID: {
         "residue_predictor": SourceRule(
             RICHTER_RESIDUE_PREDICTOR,
-            "Richter Table 1 residue oxides use the existing mass-loss trajectory",
+            "Richter Table 1 residue oxides use the printed-loss route; "
+            "the duration clock runs only when the loss-indexed owner declines",
         ),
     },
     SOSSI_SOURCE_ID: {

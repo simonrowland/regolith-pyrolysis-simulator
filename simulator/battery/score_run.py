@@ -592,6 +592,8 @@ def _score_store_with_decisions(
                                 selected_experiment_ids=prepared.sossi_experiment_ids,
                                 test_experiment_ids=prepared.test_experiment_ids,
                             )
+                        # A printed loss is the residue coordinate. The Richter
+                        # duration clock runs only when this owner declines.
                         if (
                             _shard_failure_reason is None
                             and duplicate_detail is None
@@ -601,6 +603,15 @@ def _score_store_with_decisions(
                             and declared_residue_predictor(point.source_id)
                             == RICHTER_RESIDUE_PREDICTOR
                             and engine in {Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL}
+                            and (
+                                experiment is None
+                                or loss_indexed_residue_decision(
+                                    experiment,
+                                    point,
+                                    context.observations.values(),
+                                ).route
+                                == "not_loss_indexed"
+                            )
                         ):
                             prediction = _richter_residue_prediction(
                                 context, point, engine, residue_prediction_cache

@@ -231,6 +231,15 @@ def test_richter_r11_residue_rail_routes_the_printed_endpoint(monkeypatch) -> No
     monkeypatch.setattr(
         score_module, "_predict_mass_loss_with_residue", existing_mass_loss_path
     )
+    # Production scores a printed loss on the loss-indexed route. This
+    # test pins the clock fallback: the integrated endpoint is consumed
+    # only when that owner declines.
+    from simulator.battery.residue import LossIndexedResidueDecision
+
+    monkeypatch.setattr(
+        "simulator.battery.residue.loss_indexed_residue_decision",
+        lambda *_args, **_kwargs: LossIndexedResidueDecision("not_loss_indexed"),
+    )
     residuals, candidates = score_store(
         context, engines=(Engine.OPENIMCC,), rail=Rail.RESIDUE_COMPOSITION
     )
