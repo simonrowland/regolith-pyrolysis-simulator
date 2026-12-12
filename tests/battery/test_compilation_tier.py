@@ -10272,15 +10272,6 @@ def test_t2074_ellingham_delta_fg_log10_kf_uses_shared_helper() -> None:
     )
 
 
-# Cp-capable engines the 8dcfaf14d router kept for an unknown phase.
-_UNKNOWN_PHASE_CP_FLOOR = (
-    Engine.VAPOROCK,
-    Engine.THERMOENGINE,
-    Engine.MAGEMIN,
-    Engine.NASA_CEA_9,
-)
-
-
 @functools.lru_cache(maxsize=None)
 def _stored_observation(relative: str, observation_id: str):
     """One real store observation. Not a factory row."""
@@ -10330,80 +10321,164 @@ def _assert_engines_at_least(cell, expected: tuple[Engine, ...]) -> None:
     assert not missing, tuple(engine.value for engine in routed)
 
 
-def _assert_fe006_liquid_table_routes_and_scores() -> None:
-    """Fe-006 is the liquid table (state l / Fe1(l)) from 298.15 K.
-
-    d89649a90c stamped glass at T<=1200 and routed no engine. NASA liquid
-    record NG-1477 covers the species. The 8dcfaf14d router kept every
-    Cp-capable engine because the phase token is unknown.
-    """
-
-    from simulator.battery.compilation_tier import _source_phase_window
+def _janaf_table_id(cell):
     from simulator.battery.source_declarations import source_rule_enabled
 
-    observation = _stored_observation(
+    if cell.locator is not None and source_rule_enabled(
+        cell.source_id, "janaf_phase_table_id"
+    ):
+        return cell.locator.table
+    return None
+
+
+def _assert_glass_side_window(cell, temperature: Decimal) -> None:
+    """T <= the printed boundary is glass, with or without a table id."""
+
+    from simulator.battery.compilation_tier import (
+        _UnroutedEngines,
+        _resolve_symbol,
+        _source_phase_window,
+    )
+
+    table = _janaf_table_id(cell)
+    for source_table_id in (table, None):
+        window = _source_phase_window(
+            cell.identity,
+            source_table_id=source_table_id,
+            temperature_K=temperature,
+        )
+        assert window is not None and window[0] is Phase.GLASS, source_table_id
+    # Ellingham calls _resolve_symbol with no source_table_id.
+    resolution = _resolve_symbol(
+        Engine.INTERNAL_ANALYTICAL,
+        cell.identity,
+        origin=cell.observation_id,
+        temperature_K=temperature,
+    )
+    assert resolution.phase is Phase.GLASS
+    assert resolution.defaulted is False
+    routed = _routed_production_engines(cell)
+    assert isinstance(routed, _UnroutedEngines), tuple(
+        engine.value for engine in routed
+    )
+    assert any(
+        decline.startswith(f"{Engine.NASA_CEA_9.value}:") for decline in routed.declines
+    )
+
+
+def _assert_fe006_glass_side_is_not_the_liquid_polynomial() -> None:
+    """Fe-006 at 1000 K is the printed glass side, not NG-1477 liquid.
+
+    The store point is Cp 41.355 J/K/mol and H−H298 23.291 kJ/mol.
+    NASA NG-1477 is a constant liquid Cp 46.024. Pairing them compares
+    different phases. No engine has the glass phase, so the cell is one
+    ``compilation-thermo-unrouted`` refusal.
+    """
+
+    from simulator.battery.compilation_tier import _ellingham_attempt
+    from simulator.battery.score import score_store
+
+    cp = _stored_observation(
+        "compilations-janaf/janaf-Fe.yaml",
+        "nist-janaf-4th:Fe-006:cp:phase-window:whole",
+    )
+    enthalpy = _stored_observation(
         "compilations-janaf/janaf-Fe.yaml",
         "nist-janaf-4th:Fe-006:H_minus_H298:phase-window:whole",
     )
-    cell = _series_cell_at(observation, Decimal("298.15"))
-    _assert_engines_at_least(cell, _UNKNOWN_PHASE_CP_FLOOR)
-    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, cell)
-    assert attempt.value is not None, attempt.refusal_detail
-    table = (
-        cell.locator.table
-        if cell.locator is not None
-        and source_rule_enabled(cell.source_id, "janaf_phase_table_id")
-        else None
+    cp_cell = _series_cell_at(cp, Decimal("1000"))
+    enthalpy_cell = _series_cell_at(enthalpy, Decimal("1000"))
+    assert cp_cell.value.point == Decimal("41.355")
+    assert enthalpy_cell.value.point == Decimal("23.291")
+    _assert_glass_side_window(cp_cell, Decimal("1000"))
+    _assert_glass_side_window(enthalpy_cell, Decimal("1000"))
+    nasa = predict_thermo_attempt(Engine.NASA_CEA_9, cp_cell)
+    assert nasa.value is None
+    assert nasa.refusal_detail["reason"] == "nasa-cea-phase-not-covered"
+    ellingham = _ellingham_attempt(
+        cp_cell.identity,
+        Quantity.DELTA_FG,
+        Decimal("1000"),
+        origin=cp_cell.observation_id,
     )
-    window = _source_phase_window(
-        cell.identity,
-        source_table_id=table,
-        temperature_K=Decimal("298.15"),
+    assert ellingham.value is None
+    feo = _stored_observation(
+        "compilations-janaf/janaf-Fe.yaml",
+        "nist-janaf-4th:Fe-019:cp:phase-window:whole",
     )
-    assert window is not None and window[0] is Phase.L
+    feo_cell = _series_cell_at(feo, Decimal("298.15"))
+    assert feo_cell.value.point == Decimal("48.116")
+    _assert_glass_side_window(feo_cell, Decimal("298.15"))
+    experiment = F.tabulation_experiment(experiment_id=cp.experiment_id)
+    residuals, _candidates = score_store(
+        _context(
+            cp,
+            experiments={experiment.experiment_id: experiment},
+        ),
+        engines=(Engine.VAPOROCK, Engine.NASA_CEA_9, Engine.THERMOENGINE),
+    )
+    matched = [
+        row for row in residuals if row.reference == cp_cell.observation_id
+    ]
+    assert matched, "thermochemistry cell absent from numeric and refusal outputs"
+    assert all(row.numeric is None for row in matched)
+    assert any(
+        row.refusal is not None
+        and row.refusal.detail.get("reason") == "compilation-thermo-unrouted"
+        for row in matched
+    )
 
 
-def test_fe006_liquid_table_unknown_phase_keeps_engines_and_scores() -> None:
-    _assert_fe006_liquid_table_routes_and_scores()
+def test_fe006_glass_side_pins_the_printed_1000_k_point() -> None:
+    _assert_fe006_glass_side_is_not_the_liquid_polynomial()
 
 
-def test_fe006_glass_stamp_mutation_drops_the_liquid_score(monkeypatch) -> None:
-    """The d89649a90c glass stamp is the failure this guard names."""
+def test_fe006_manifest_liquid_binding_drops_the_glass_side(monkeypatch) -> None:
+    """Binding T <= the boundary to manifest liquid is the failure."""
 
     import simulator.battery.compilation_tier as compilation_tier
 
     monkeypatch.setattr(
         compilation_tier,
         "_source_phase_window",
-        lambda *_args, **_kwargs: (Phase.GLASS, "mutation: glass stamp"),
+        lambda *_args, **_kwargs: (Phase.L, "mutation: manifest liquid"),
     )
     with pytest.raises(AssertionError):
-        _assert_fe006_liquid_table_routes_and_scores()
+        _assert_fe006_glass_side_is_not_the_liquid_polynomial()
 
 
-def _assert_fe019_unknown_phase_keeps_base_engines() -> None:
-    """FeO liquid table has no NASA liquid record. It must still be routed.
+def _assert_fe006_liquid_side_keeps_nasa() -> None:
+    """Above the printed boundary the same table is liquid and NASA stays.
 
-    d89649a90c routed this 298.15 K cell to no engine. 8dcfaf14d kept every
-    Cp-capable engine. NASA still refuses ``nasa-cea-phase-not-covered``.
+    Fe-006 at 1300 K prints Cp 46.024, the constant liquid value. The
+    stored phase token is still unknown. Dropping every unknown token
+    before the window removes this route.
     """
+
+    from simulator.battery.compilation_tier import _source_phase_window
 
     observation = _stored_observation(
         "compilations-janaf/janaf-Fe.yaml",
-        "nist-janaf-4th:Fe-019:cp:phase-window:whole",
+        "nist-janaf-4th:Fe-006:cp:phase-window:whole",
     )
-    cell = _series_cell_at(observation, Decimal("298.15"))
-    _assert_engines_at_least(cell, _UNKNOWN_PHASE_CP_FLOOR)
-    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, cell)
-    assert attempt.value is None
-    assert attempt.refusal_detail["reason"] == "nasa-cea-phase-not-covered"
+    cell = _series_cell_at(observation, Decimal("1300"))
+    assert cell.value.point == Decimal("46.024")
+    window = _source_phase_window(
+        cell.identity,
+        source_table_id=_janaf_table_id(cell),
+        temperature_K=Decimal("1300"),
+    )
+    assert window is not None and window[0] is Phase.L
+    _assert_engines_at_least(cell, (Engine.NASA_CEA_9,))
 
 
-def test_fe019_unknown_phase_keeps_the_engines_it_routed_to_before() -> None:
-    _assert_fe019_unknown_phase_keeps_base_engines()
+def test_fe006_above_the_printed_boundary_stays_liquid() -> None:
+    _assert_fe006_liquid_side_keeps_nasa()
 
 
-def test_unknown_phase_prefilter_mutation_drops_fe019(monkeypatch) -> None:
+def test_unknown_phase_prefilter_mutation_drops_fe006_liquid_side(
+    monkeypatch,
+) -> None:
     import simulator.battery.compilation_tier as compilation_tier
     from simulator.battery.records import phase_token
 
@@ -10421,7 +10496,48 @@ def test_unknown_phase_prefilter_mutation_drops_fe019(monkeypatch) -> None:
         compilation_tier, "_compilation_engines_for_pair", regressed
     )
     with pytest.raises(AssertionError):
-        _assert_fe019_unknown_phase_keeps_base_engines()
+        _assert_fe006_liquid_side_keeps_nasa()
+
+
+def test_ellingham_attempt_keeps_glass_side_without_source_table_id(
+    monkeypatch,
+) -> None:
+    """``_ellingham_attempt`` does not pass ``source_table_id``.
+
+    The glass arm has to answer that call. A manifest-liquid fallback
+    never runs, because there is no table id to look up.
+    """
+
+    import simulator.battery.compilation_tier as compilation_tier
+
+    observation = _stored_observation(
+        "compilations-janaf/janaf-Fe.yaml",
+        "nist-janaf-4th:Fe-006:cp:phase-window:whole",
+    )
+    cell = _series_cell_at(observation, Decimal("1000"))
+    seen: dict[str, object] = {}
+    original = compilation_tier._resolve_symbol
+
+    def spy(engine, identity, **kwargs):
+        resolution = original(engine, identity, **kwargs)
+        seen["engine"] = engine
+        seen["source_table_id"] = kwargs.get("source_table_id")
+        seen["phase"] = resolution.phase
+        seen["defaulted"] = resolution.defaulted
+        return resolution
+
+    monkeypatch.setattr(compilation_tier, "_resolve_symbol", spy)
+    attempt = compilation_tier._ellingham_attempt(
+        cell.identity,
+        Quantity.DELTA_FG,
+        Decimal("1000"),
+        origin=cell.observation_id,
+    )
+    assert seen["engine"] is Engine.INTERNAL_ANALYTICAL
+    assert seen["source_table_id"] is None
+    assert seen["phase"] is Phase.GLASS
+    assert seen["defaulted"] is False
+    assert attempt.value is None
 
 
 def _assert_fe001_wustite_is_a_visible_refusal() -> None:
@@ -10477,6 +10593,67 @@ def test_plain_empty_route_mutation_drops_the_unrouted_cell(monkeypatch) -> None
     )
     with pytest.raises(AssertionError):
         _assert_fe001_wustite_is_a_visible_refusal()
+
+
+def _assert_unrouted_carrier_is_a_decliner() -> None:
+    """The refusal sits on an engine named in the declines.
+
+    ``engine_set[0]`` is AlphaMELTS, which does not emit Cp and is not a
+    decliner. Fe-001 wüstite declines are NASA and the pure-phase map.
+    """
+
+    from simulator.battery.score import score_store
+
+    observation = _stored_observation(
+        "compilations-janaf/janaf-Fe.yaml",
+        "nist-janaf-4th:Fe-001:cp:phase-window:whole",
+    )
+    cell = _series_cell_at(observation, Decimal("1100"))
+    engines = (Engine.ALPHAMELTS, Engine.NASA_CEA_9, Engine.THERMOENGINE)
+    experiment = F.tabulation_experiment(experiment_id=observation.experiment_id)
+    residuals, _candidates = score_store(
+        _context(
+            observation,
+            experiments={experiment.experiment_id: experiment},
+        ),
+        engines=engines,
+    )
+    matched = [
+        row
+        for row in residuals
+        if row.reference == cell.observation_id
+        and row.refusal is not None
+        and row.refusal.detail.get("reason") == "compilation-thermo-unrouted"
+    ]
+    assert len(matched) == 1
+    declines = matched[0].refusal.detail.get("declines")
+    assert declines
+    decliner = declines[0].split(":", 1)[0]
+    assert decliner != Engine.ALPHAMELTS.value
+    assert Engine.ALPHAMELTS.value not in {
+        item.split(":", 1)[0] for item in declines
+    }
+    assert matched[0].candidate_request is not None
+    assert matched[0].candidate_request.engine.value == decliner
+    assert matched[0].candidate_request.engine is not engines[0]
+
+
+def test_unrouted_refusal_carrier_is_an_engine_in_the_declines() -> None:
+    _assert_unrouted_carrier_is_a_decliner()
+
+
+def test_engine_set_head_mutation_files_the_refusal_on_a_non_decliner(
+    monkeypatch,
+) -> None:
+    import simulator.battery.compilation_tier as compilation_tier
+
+    monkeypatch.setattr(
+        compilation_tier._UnroutedEngines,
+        "refusal_engine",
+        lambda _self, engines: engines[0],
+    )
+    with pytest.raises(AssertionError):
+        _assert_unrouted_carrier_is_a_decliner()
 
 
 @pytest.mark.parametrize(

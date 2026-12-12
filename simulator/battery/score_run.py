@@ -524,7 +524,7 @@ def _score_store_with_decisions(
                         and quantity is not None
                         and engine_set
                     ):
-                        carrier = engine_set[0]
+                        carrier = routed_engines.refusal_engine(engine_set)
                         prediction = _unrouted_compilation_prediction(
                             point,
                             carrier,

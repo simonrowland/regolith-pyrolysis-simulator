@@ -250,6 +250,24 @@ class _UnroutedEngines(tuple):
         result.declines = declines
         return result
 
+    def refusal_engine(self, engines: Sequence[Engine]) -> Engine:
+        """Carrier for the one refusal: an engine this route declined.
+
+        ``SCORE_ENGINE_SET`` starts with VapoRock. Using ``engines[0]``
+        files the residual on VapoRock when the declines are NASA and
+        the pure-phase engines. The first decline that names a member
+        of ``engines`` is the carrier.
+        """
+
+        by_value = {engine.value: engine for engine in engines}
+        for decline in self.declines:
+            engine = by_value.get(decline.split(":", 1)[0])
+            if engine is not None:
+                return engine
+        if not engines:
+            raise ValueError("unrouted compilation cell has no engine")
+        return engines[0]
+
 
 def _compilation_engines_for_pair(
     engines: Sequence[Engine],
@@ -279,15 +297,25 @@ def _compilation_engines_for_pair(
         return tuple(engines)
     species = identity.species
     phase = phase_token(species) if species is not None else None
+    temperature = _state_value(identity.temperature_K)
+    temperature_d = None if temperature is None else as_decimal(temperature)
+    # A printed window is a phase. Unknown with no window stays on every
+    # thermo engine so the attempt can flag the engine-stable default.
+    source_window = (
+        _source_phase_window(
+            identity,
+            source_table_id=source_table_id,
+            temperature_K=temperature_d,
+        )
+        if species is not None and phase is None
+        else None
+    )
     routed: list[Engine] = []
     declines: list[str] = []
     for engine in engines:
         if quantity not in _engine_thermo_quantities(engine):
             continue
-        # An unresolved phase is missing input, not evidence of no engine
-        # capability. The attempt applies the source window, else the
-        # engine-stable phase with a flag. Do not drop the engine here.
-        if species is None or phase is None:
+        if species is None or (phase is None and source_window is None):
             routed.append(engine)
             continue
         if engine in {Engine.THERMOENGINE, Engine.MAGEMIN}:
@@ -337,7 +365,21 @@ def _compilation_engines_for_pair(
                 declines.append(f"{engine.value}:{resolution.reason}")
             continue
         if engine is Engine.VAPOROCK:
-            if _vaporock_gas_phase_capability(identity) is not False:
+            capability = _vaporock_gas_phase_capability(identity)
+            if capability is None and source_window is not None:
+                resolution = _resolve_symbol(
+                    Engine.VAPOROCK,
+                    identity,
+                    origin=origin,
+                    source_table_id=source_table_id,
+                    temperature_K=temperature_d,
+                )
+                capability = (
+                    None
+                    if resolution.phase is None
+                    else resolution.phase is Phase.G
+                )
+            if capability is not False:
                 routed.append(engine)
             else:
                 declines.append(f"{engine.value}:engine-thermo-does-not-emit")
@@ -3622,13 +3664,16 @@ def _source_phase_window(
                         f"printed transition at {boundary} K selects {phase.value}; "
                         f"source_reason={reason}"
                     )
-            # Temperatures at or below the printed boundary stay on this
-            # table. The generator does not stamp glass when the series also
-            # stores the liquid side, because one phase axis cannot hold both
-            # (janaf._glass_region_segment). Fe-006 is state l / Fe1(l) from
-            # 298.15 K (manifest phase l). A glass stamp excluded that liquid
-            # table from every engine. A printed Phase.GLASS token never
-            # reaches this regex.
+            # T <= the printed boundary is the glass / supercooled side.
+            # Fe-006 prints GLASS <--> LIQUID at 1200 K: Cp is 41.355 at
+            # 1000 K and the constant liquid 46.024 only at and above that
+            # row. This arm does not read source_table_id, so Ellingham
+            # (which omits it) stays off the manifest liquid phase.
+            elif "glass" in reason.casefold():
+                return Phase.GLASS, (
+                    f"printed transition at {boundary} K selects glass; "
+                    f"source_reason={reason}"
+                )
     table_id = source_table_id
     if table_id is None:
         return None
