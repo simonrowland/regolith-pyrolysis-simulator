@@ -1664,6 +1664,7 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
     initial_equilibrium_diagnostic = dict(
         sim._last_vapor_pressure_diagnostic
     )
+    initial_transport_pO2_bar = sim._evaluated_transport_pO2_bar
     monkeypatch.setattr(
         sim, '_vapor_pressure_dispatch_pO2_bar', lambda: 0.025
     )
@@ -1892,11 +1893,17 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         return
 
     if publication_case == 'single-evaluation-out-of-domain-partial':
-        # SiO and Na are typed upper bounds, so the sole provider call prices
-        # only Fe; the final publication still requested all three carriers.
-        assert len(provider_calls) == 1
+        # Under 79-R1/77-R1, the partial first response gets a coherent final
+        # dispatch. SiO and Na remain requested for publication, so its SiO-
+        # only result is incomplete and the prior publication stays intact.
+        assert len(provider_calls) == 2
+        assert provider_calls[0] == {}
+        assert provider_calls[1]['observation_pO2_bar'] == pytest.approx(0.025)
         assert provider_results[0].diagnostic['vapor_pressures_Pa'] == {
             'Fe': 1200.0
+        }
+        assert provider_results[1].diagnostic['vapor_pressures_Pa'] == {
+            'SiO': 350.0
         }
         assert equilibrium.vapor_pressures_Pa == initial_equilibrium_pressures
         assert equilibrium.vapor_pressures_source == initial_equilibrium_sources
@@ -1904,7 +1911,15 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             sim._last_vapor_pressure_diagnostic
             == initial_equilibrium_diagnostic
         )
-        assert sim._evaluated_transport_pO2_bar == pytest.approx(0.025)
+        assert sim._last_vapor_pressure_diagnostic['vapor_pressures_Pa'] == (
+            equilibrium.vapor_pressures_Pa
+        )
+        assert sim._last_vapor_pressure_diagnostic['vapor_pressures_source'] == (
+            equilibrium.vapor_pressures_source
+        )
+        assert sim._evaluated_transport_pO2_bar == pytest.approx(
+            initial_transport_pO2_bar
+        )
         return
 
     # Closure uses both evaluations, so it asks for one coherent final
