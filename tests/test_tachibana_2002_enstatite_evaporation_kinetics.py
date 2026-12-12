@@ -407,6 +407,7 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row(monkeypatch
             table3["values"]["pressure_group_3_bar_as_printed"],
         )
     ]
+    from simulator.battery.residue import _mass_loss_method_for_prediction
 
     for observation in result.observations.values():
         conditions = observation.point_conditions
@@ -462,6 +463,31 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row(monkeypatch
             pressure_index
         ]
         if is_mass_loss_fraction:
+            decision = _mass_loss_method_for_prediction(
+                result.experiments[observation.experiment_id],
+                observation=observation,
+            )
+            assert decision.total_pressure_Pa == pytest.approx(
+                (0.61, 0.20, 0.072)[pressure_index]
+            )
+            assert decision.regime == "free_molecular"
+            assert decision.buffered_fO2_log is None
+            assert not any(
+                flag.startswith("mass_loss_ambient_air_redox_default:")
+                for flag in decision.flags
+            )
+            assert any(
+                flag.startswith(
+                    "mass_loss_method_assumption: hydrogen_pressure_used_as_total_pressure;"
+                )
+                for flag in decision.flags
+            )
+            assert any(
+                flag.startswith(
+                    "mass_loss_method_assumption: hydrogen_reduction_not_modelled:"
+                )
+                for flag in decision.flags
+            )
             mass_g, area_cm2 = TACHIBANA_TABLE3_INITIAL_MASS_G_AND_AREA_CM2[
                 int(expected_row) - 1
             ]
@@ -500,9 +526,23 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row(monkeypatch
         "tachibana-2002-enstatite-evaporation-kinetics::"
         "tachibana_2002_table3_h2_6p1e6_mass_loss_fraction_row_01::"
     )
+    assert tachibana_row.value.point == Decimal("0.079")
+    row1_mass_mg = (
+        tachibana_row.point_conditions["sample_mass_g"].state.value * Decimal("1000")
+    )
+    assert row1_mass_mg == Decimal("6.93")
+    row1_precision = dict(tachibana_row.uncertainty.derivation.parameters)[
+        "microbalance_precision_mg"
+    ]
+    assert row1_precision.state.value == Decimal("0.1")
     assert _mass_loss_fraction_uncertainty_from_independent_weighings(
         0.0, 10.0, 0.1
     ) == pytest.approx(0.0141421356)
+    assert _mass_loss_fraction_uncertainty_from_independent_weighings(
+        float(tachibana_row.value.point),
+        float(row1_mass_mg),
+        float(row1_precision.state.value),
+    ) == pytest.approx(0.0196176, rel=1e-6)
     duration_s, duration_source = _duration_seconds_with_source(
         result.experiments[tachibana_row.experiment_id], tachibana_row
     )
@@ -542,7 +582,10 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row(monkeypatch
         )
         assert float(omitted_wt_pct) == pytest.approx(0.120012)
         assert any(
-            flag.startswith("hydrogen_reduction_not_modelled: pH2=")
+            flag.startswith(
+                "mass_loss_method_assumption: "
+                "hydrogen_reduction_not_modelled: pH2="
+            )
             and "authority=extrapolated" in flag
             for flag in prediction.engine_flags
         )
@@ -657,8 +700,14 @@ def test_tachibana_table3_fraction_scores_with_each_supported_engine(
     engine,
     tachibana_table3_score_data,
 ) -> None:
-    from simulator.battery.enums import Rail
-    from simulator.battery.score import ScoreContext, residual_key_slots, score_store
+    from simulator.battery.enums import NoticeKind, Rail
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION,
+        ScoreContext,
+        flagged_strata,
+        residual_key_slots,
+        score_store,
+    )
 
     result, observations = tachibana_table3_score_data
     observation = observations[str(row_number)]
@@ -686,6 +735,19 @@ def test_tachibana_table3_fraction_scores_with_each_supported_engine(
         row_number,
         engine.value,
         residual.status.value,
+    )
+    hydrogen_notice = next(
+        notice
+        for notice in residual.notices
+        if "hydrogen_reduction_not_modelled" in notice.reason
+    )
+    assert hydrogen_notice.kind is NoticeKind.FALLBACK
+    assert FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION in flagged_strata(
+        (hydrogen_notice,)
+    )
+    assert not any(
+        notice.reason.startswith("mass_loss_ambient_air_redox_default:")
+        for notice in residual.notices
     )
 
 

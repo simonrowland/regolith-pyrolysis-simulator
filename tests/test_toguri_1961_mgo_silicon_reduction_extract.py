@@ -398,31 +398,7 @@ def test_toguri_figure3_points_score_with_flagged_silicothermic_extension(
         print(f"Toguri {engine.value}: {counts}")
 
 
-def test_uncharacterized_remainder_stays_in_the_full_charge_denominator(
-    toguri_result,
-) -> None:
-    import simulator.battery.residue as residue
-
-    observation = _mass_loss_observations(toguri_result)["2"]
-    experiment = toguri_result.experiments[observation.experiment_id]
-    composition = experiment.sample.initial_composition.state.value
-    inventory, remainder_flag = residue._mass_loss_initial_inventory_mol(
-        {name: float(amount) for name, amount in composition.components},
-        0.030,
-        observation=observation,
-    )
-    admitted_mass_kg = math.fsum(
-        amount * residue._formula_terms(name)[1]
-        for name, amount in inventory.items()
-    )
-
-    assert admitted_mass_kg == pytest.approx(0.030 * 0.99406)
-    assert remainder_flag is not None
-    assert "uncharacterized_remainder_treated_nonvolatile" in remainder_flag
-    assert "mass_fraction=0.00594" in remainder_flag
-
-
-def test_old_full_charge_renormalization_fails_the_remainder_contract(
+def test_remainder_contract_fails_under_renormalization_mutation(
     monkeypatch,
     toguri_result,
 ) -> None:
@@ -434,14 +410,8 @@ def test_old_full_charge_renormalization_fails_the_remainder_contract(
     weights = {name: float(amount) for name, amount in composition.components}
     original = residue._mass_loss_initial_inventory_mol
 
-    def normalize_to_listed_components(wt_pct, sample_mass_kg, *, observation=None):
-        return original(wt_pct, sample_mass_kg)
-
-    monkeypatch.setattr(
-        residue, "_mass_loss_initial_inventory_mol", normalize_to_listed_components
-    )
-    with pytest.raises(AssertionError):
-        inventory, _remainder_flag = residue._mass_loss_initial_inventory_mol(
+    def assert_remainder_contract():
+        inventory, remainder_flag = residue._mass_loss_initial_inventory_mol(
             weights, 0.030, observation=observation
         )
         admitted_mass_kg = math.fsum(
@@ -449,6 +419,20 @@ def test_old_full_charge_renormalization_fails_the_remainder_contract(
             for name, amount in inventory.items()
         )
         assert admitted_mass_kg == pytest.approx(0.030 * 0.99406)
+        assert remainder_flag is not None
+        assert "uncharacterized_remainder_treated_nonvolatile" in remainder_flag
+        assert "mass_fraction=0.00594" in remainder_flag
+
+    assert_remainder_contract()
+
+    def normalize_to_listed_components(wt_pct, sample_mass_kg, *, observation=None):
+        return original(wt_pct, sample_mass_kg)
+
+    monkeypatch.setattr(
+        residue, "_mass_loss_initial_inventory_mol", normalize_to_listed_components
+    )
+    with pytest.raises(AssertionError):
+        assert_remainder_contract()
 
 
 def test_silicothermic_flag_removal_fails_the_prediction_contract(
@@ -459,6 +443,19 @@ def test_silicothermic_flag_removal_fails_the_prediction_contract(
 
     observation = _mass_loss_observations(toguri_result)["2"]
     experiment = toguri_result.experiments[observation.experiment_id]
+
+    def assert_silicothermic_flag():
+        decision = residue._mass_loss_method_for_prediction(
+            experiment,
+            observation=observation,
+        )
+        assert any(
+            flag.startswith("mass_loss_method_assumption:")
+            and "silicothermic_reduction_not_modelled" in flag
+            for flag in decision.flags
+        )
+
+    assert_silicothermic_flag()
     original = residue._mass_loss_method_for_prediction
 
     def without_silicothermic_flag(*args, **kwargs):
@@ -477,12 +474,5 @@ def test_silicothermic_flag_removal_fails_the_prediction_contract(
         "_mass_loss_method_for_prediction",
         without_silicothermic_flag,
     )
-    decision = residue._mass_loss_method_for_prediction(
-        experiment,
-        observation=observation,
-    )
     with pytest.raises(AssertionError):
-        assert any(
-            "silicothermic_reduction_not_modelled" in flag
-            for flag in decision.flags
-        )
+        assert_silicothermic_flag()

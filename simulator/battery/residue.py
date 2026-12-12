@@ -4680,15 +4680,14 @@ def _mass_loss_method_for_prediction(
     ):
         # No stated pressure on a named flowing gas is ~1 atm of that gas.
         gas_text = regime_row.gas
+    hydrogen_ambient = str(gas_text or "").strip().casefold() in {
+        "h2", "hydrogen",
+    } or any(
+        getattr(component, "species", None) == "H2"
+        for component in sweep_components
+    )
     assumption = None
-    hydrogen_ambient = False
     if method is None:
-        hydrogen_ambient = str(gas_text or "").strip().casefold() in {
-            "h2", "hydrogen",
-        } or any(
-            getattr(component, "species", None) == "H2"
-            for component in sweep_components
-        )
         if capability_gate_only:
             return None
         method_value = MethodToken.LANGMUIR_FREE_EVAPORATION.value
@@ -4767,6 +4766,27 @@ def _mass_loss_method_for_prediction(
             "stated_default_total_pressure: geometric_mean of the printed interval"
         )
 
+    hydrogen_pressure_as_total_flag = None
+    if hydrogen_ambient and total_pressure_Pa is None:
+        hydrogen_pressure = _located_point(
+            getattr(sweep_gas, "partial_pressure_Pa", None)
+        )
+        if hydrogen_pressure is not None and hydrogen_pressure > 0.0:
+            total_pressure_Pa = hydrogen_pressure
+            from simulator.battery.waypoints import _VACUUM_PRESSURE_THRESHOLD_PA
+
+            if total_pressure_Pa <= float(_VACUUM_PRESSURE_THRESHOLD_PA):
+                regime = "free_molecular"
+            hydrogen_pressure_as_total_flag = (
+                "mass_loss_method_assumption: "
+                "hydrogen_pressure_used_as_total_pressure; "
+                f"pH2={hydrogen_pressure:.17g} Pa; "
+                f"P_total={total_pressure_Pa:.17g} Pa; "
+                "basis=published_page=715, section=2.2, H2 flowed under "
+                "continuous evacuation with no other carrier gas printed; "
+                "separate total pressure unreported"
+            )
+
     def stated_pressure(
         flags: tuple[str, ...],
     ) -> tuple[float | None, str | None, tuple[str, ...]]:
@@ -4784,6 +4804,8 @@ def _mass_loss_method_for_prediction(
 
     def finish(**kwargs: object) -> _MassLossMethodDecision:
         flags = tuple(kwargs.pop("flags", ()) or ())
+        if hydrogen_pressure_as_total_flag is not None:
+            flags = (*flags, hydrogen_pressure_as_total_flag)
         if hydrogen_ambient:
             partial_pressure = getattr(sweep_gas, "partial_pressure_Pa", None)
             if getattr(partial_pressure, "is_value", False):
@@ -4792,6 +4814,7 @@ def _mass_loss_method_for_prediction(
                 pressure_text = "not_located"
             flags = (
                 *flags,
+                "mass_loss_method_assumption: "
                 "hydrogen_reduction_not_modelled: "
                 f"pH2={pressure_text}; authority=extrapolated; "
                 "evaporation-only model likely underpredicts F",
@@ -4986,7 +5009,12 @@ def _mass_loss_method_for_prediction(
             buffered_fO2_log = math.log10(explicit_fO2_Pa / PA_PER_BAR)
     from simulator.environment import cover_gas_partial_pressures
 
-    if air_transport and source_pressure > 0.0 and buffered_fO2_log is None:
+    if (
+        air_transport
+        and not hydrogen_ambient
+        and source_pressure > 0.0
+        and buffered_fO2_log is None
+    ):
         pO2_Pa = cover_gas_partial_pressures("air", source_pressure)["O2"]
         buffered_fO2_log = math.log10(pO2_Pa / PA_PER_BAR)
         flags.append(
@@ -5046,7 +5074,11 @@ def _mass_loss_method_for_prediction(
         # The printed method had no vacuum adapter. Keep the flagged Langmuir
         # kinetic default (no gas film) but do not skip the fO2 block above
         # and do not put P_total on the species ceiling.
-        if buffered_fO2_log is None and source_pressure > 0.0:
+        if (
+            buffered_fO2_log is None
+            and source_pressure > 0.0
+            and not hydrogen_ambient
+        ):
             pO2_Pa = cover_gas_partial_pressures("air", source_pressure)["O2"]
             buffered_fO2_log = math.log10(pO2_Pa / PA_PER_BAR)
             flags.append(
@@ -5373,16 +5405,13 @@ def _mass_loss_fraction_uncertainty_from_independent_weighings(
         or precision_mg <= 0.0
     ):
         raise ResidueInventoryRefusal("bulk_mass_loss_uncertainty_invalid")
-    # For F=(m0-m1)/m0, propagate the independent ±sigma_m weighings and
-    # initial-mass denominator: sigma_F = sqrt((sigma_m/m0)^2 +
-    # (sigma_m/m0)^2 + (F*sigma_m/m0)^2). Both masses are in mg, so each
-    # ratio and sigma_F are dimensionless. At m0=10 mg and F=0, sigma_m=0.1
-    # mg gives sqrt(2)*(0.1/10) ≈ 0.01414.
+    # Premise: F=(m0-m1)/m0 and m0, m1 are independent weighings with equal σ.
+    # The partials are ∂F/∂m1=-1/m0 and ∂F/∂m0=m1/m0²=(1-F)/m0, so
+    # σ_F=(σ/m0)*sqrt(1+(1-F)²). Unit check: σ and m0 are both mass, making
+    # σ_F dimensionless. At F=0 this limits to sqrt(2)*σ/m0.
     precision_ratio = precision_mg / initial_mass_mg
-    return math.sqrt(
-        precision_ratio**2
-        + precision_ratio**2
-        + (mass_loss_fraction * precision_ratio) ** 2
+    return precision_ratio * math.sqrt(
+        1.0 + (1.0 - mass_loss_fraction) ** 2
     )
 
 
