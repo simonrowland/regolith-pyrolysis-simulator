@@ -1659,12 +1659,14 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         # not carry pO2_bar, so the d-401 stamp is the only operand evidence.
         sim._last_vapor_pressure_diagnostic.pop('pO2_bar', None)
         sim._evaluated_transport_pO2_bar = 0.001
+    if publication_case == 'single-evaluation-out-of-domain-partial':
+        sim._last_vapor_pressure_diagnostic['pO2_bar'] = 0.001
+        sim._evaluated_transport_pO2_bar = 0.001
     initial_equilibrium_pressures = dict(equilibrium.vapor_pressures_Pa)
     initial_equilibrium_sources = dict(equilibrium.vapor_pressures_source)
     initial_equilibrium_diagnostic = dict(
         sim._last_vapor_pressure_diagnostic
     )
-    initial_transport_pO2_bar = sim._evaluated_transport_pO2_bar
     monkeypatch.setattr(
         sim, '_vapor_pressure_dispatch_pO2_bar', lambda: 0.025
     )
@@ -1917,9 +1919,7 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         assert sim._last_vapor_pressure_diagnostic['vapor_pressures_source'] == (
             equilibrium.vapor_pressures_source
         )
-        assert sim._evaluated_transport_pO2_bar == pytest.approx(
-            initial_transport_pO2_bar
-        )
+        assert sim._evaluated_transport_pO2_bar == pytest.approx(0.001)
         return
 
     # Closure uses both evaluations, so it asks for one coherent final
