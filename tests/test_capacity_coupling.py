@@ -1494,6 +1494,7 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
     )
     assert fresh_results == []
     assert sim._evaluated_transport_pO2_bar == pytest.approx(0.001)
+    published_pressure_map = dict(equilibrium.vapor_pressures_Pa)
 
     # The owner now reads 25 mbar x 100 Pa/mbar / 1e5 Pa/bar = 0.025 bar.
     expected_pO2_bar = 0.025
@@ -1513,8 +1514,12 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
         expected_pO2_bar
     )
     assert sim._evaluated_transport_pO2_recorded is True
-    assert sim._evaluated_transport_pO2_bar == pytest.approx(
-        expected_pO2_bar
+    # Under 77-R1, the incomplete 0.025 response is not published, so the
+    # map and its operand remain the prior 0.001-bar publication.
+    assert sim._evaluated_transport_pO2_bar == pytest.approx(0.001)
+    assert equilibrium.vapor_pressures_Pa == published_pressure_map
+    assert sim._last_vapor_pressure_diagnostic['vapor_pressures_Pa'] == (
+        published_pressure_map
     )
     assert equilibrium.vapor_pressures_Pa == (
         sim._last_vapor_pressure_diagnostic['vapor_pressures_Pa']
