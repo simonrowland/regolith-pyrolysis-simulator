@@ -1078,12 +1078,15 @@ def _close_printed_mode_vector(
         # rounds liquid to 1, then 1 - 1 = 0 and the olivine is dropped.
         # d-367 forbids that silent zero (controller ruling 2026-11-10).
         # A tie keeps the later index, which is the old last-token
-        # assignment when that token is one of the largest.
+        # assignment when that token is one of the largest. For a finite
+        # sum of the others, largest + (1 - that sum) is 1.
         largest = max(
             range(len(scaled)),
             key=lambda index: (scaled[index], index),
         )
-        scaled[largest] += 1.0 - math.fsum(scaled)
+        scaled[largest] = 1.0 - sum(
+            value for index, value in enumerate(scaled) if index != largest
+        )
         parsed_modes = [
             (name, value)
             for (name, _token, _raw, _fraction), value in zip(

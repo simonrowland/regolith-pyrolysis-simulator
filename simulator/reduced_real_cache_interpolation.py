@@ -820,21 +820,19 @@ def _simplex_barycentric_weights(
     ):
         return None
     v0 = [float(value) for value in simplex_vectors[0]]
-    matrix = [[1.0] * (dimension + 1)]
-    rhs = [1.0]
-    for coordinate in range(dimension):
-        matrix.append([
-            0.0,
-            *(
-                float(simplex_vectors[vertex][coordinate]) - v0[coordinate]
-                for vertex in range(1, dimension + 1)
-            ),
-        ])
-        rhs.append(float(query_vector[coordinate]) - v0[coordinate])
+    matrix = [
+        [
+            float(simplex_vectors[row + 1][col]) - v0[col]
+            for row in range(dimension)
+        ]
+        for col in range(dimension)
+    ]
+    rhs = [float(query_vector[col]) - v0[col] for col in range(dimension)]
     try:
-        weights = _solve_linear_system(matrix, rhs)
+        coeffs = _solve_linear_system(matrix, rhs)
     except ValueError:
         return None
+    weights = [1.0 - sum(coeffs)] + coeffs
     if any(weight < -1.0e-8 for weight in weights):
         return None
     total = sum(weights)
