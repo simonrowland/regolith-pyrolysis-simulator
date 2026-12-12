@@ -627,3 +627,64 @@ def test_disabling_early_nodeid_binding_makes_the_module_scope_row_stale(
         assert "stale monkeypatch signature" in _failure_text(result)
     finally:
         _restore_guard(guard, snap)
+
+
+@pytest.mark.skipif(_CENSUS_MODE, reason="census mode suppresses stale-row assertions")
+def test_dynamic_handler_patch_has_same_verdict_before_or_after_registration(
+    pytester,
+):
+    """The allowlisted node sees one signature on either side of app setup."""
+
+    repo_root = Path(__file__).resolve().parents[1]
+    test_file = repo_root / "tests/test_run_command_plane.py"
+    registration_node = (
+        f"{test_file}::test_submit_id_header_is_client_scoped_and_payload_bound"
+    )
+    guarded_node = (
+        f"{test_file}::test_active_idempotency_tokens_are_never_evicted"
+    )
+    for order in (
+        (registration_node, guarded_node),
+        (guarded_node, registration_node),
+    ):
+        result = run_pytester_subprocess(
+            pytester,
+            "-v",
+            "-p",
+            "no:cacheprovider",
+            "-o",
+            "addopts=",
+            "-n",
+            "0",
+            *order,
+        )
+        output = _failure_text(result)
+        assert result.ret == 0, output
+        assert output.index(order[0].split("::")[-1]) < output.index(
+            order[1].split("::")[-1]
+        )
+        assert "2 passed" in output
+
+
+@pytest.mark.skipif(_CENSUS_MODE, reason="census mode suppresses stale-row assertions")
+def test_failed_setattr_does_not_satisfy_allowlist_row(
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+):
+    import tests._monkeypatch_signature_guard as guard
+
+    target = "simulator.engine_cache.missing_engine_cache_key"
+    previous_allowlist = guard._ALLOWLIST
+    guard._ALLOWLIST = frozenset({(target, request.node.nodeid)})
+    try:
+        with pytest.raises(AttributeError, match="missing_engine_cache_key"):
+            monkeypatch.setattr(
+                engine_cache,
+                "missing_engine_cache_key",
+                lambda *_args, **_kwargs: None,
+                raising=True,
+            )
+        with pytest.raises(AssertionError, match="stale monkeypatch signature"):
+            assert_allowlist_rows_were_violated(request.node.nodeid)
+    finally:
+        guard._ALLOWLIST = previous_allowlist
