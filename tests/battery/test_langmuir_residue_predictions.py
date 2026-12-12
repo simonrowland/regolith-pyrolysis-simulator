@@ -262,7 +262,7 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
         and "unsupported_component_omitted:" in notice.reason
         and "Rb2O" in notice.reason
         for notice in zhang_openimcc.notices
-    )
+    ), zhang_openimcc.notices
     assert FLAGGED_STRATUM_INPUT_OMITTED in flagged_strata(
         zhang_openimcc.notices
     )
