@@ -263,12 +263,25 @@ def test_series_cell_parent_walk_mutation_withholds_the_row(
 def test_borisov_non_melts_engines_are_typed_refusals(
     affected_store, tmp_path: Path
 ) -> None:
+    from tests.battery.factories import tabulation_experiment
+
     observations = affected_store["observations"]
     for observation_id in _BORISOV_IDS:
         observation = observations[observation_id]
+        # A missing experiment is referential_integrity and returns before
+        # _predict_phase_row. Production scorecards carry the experiment.
+        experiment = tabulation_experiment(experiment_id=observation.experiment_id)
+        context = _context_for(affected_store, observation)
+        context = type(context)(
+            works=context.works,
+            experiments={experiment.experiment_id: experiment},
+            observations=context.observations,
+            origins=context.origins,
+            root=context.root,
+        )
         path = tmp_path / f"{observation_id.replace(':', '_')}.jsonl"
         _score_store_to_jsonl(
-            _context_for(affected_store, observation),
+            context,
             path,
             catalog={observation.observation_id: observation},
             engines=(Engine.VAPOROCK, Engine.NASA_CEA_9),

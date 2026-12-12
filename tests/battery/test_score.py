@@ -17247,14 +17247,22 @@ def test_streamed_scoring_is_byte_identical_to_legacy_fixture(
         and row["numeric"].get("decision_band")
         for row in rows
     )
-    assert not any(
-        isinstance(row.get("numeric"), dict)
-        and isinstance(row["numeric"].get("decision_band"), dict)
-        and row["numeric"]["decision_band"].get("rule")
-        .startswith("printed_1sigma:")
+    # Empty thermochemistry routes reach this stub. The authored printed
+    # bands and no-band rows are in the ledger; they used to be dropped.
+    printed = sorted(
+        row["reference"]
         for row in rows
+        if isinstance(row.get("numeric"), dict)
+        and isinstance(row["numeric"].get("decision_band"), dict)
+        and str(row["numeric"]["decision_band"].get("rule") or "").startswith(
+            "printed_1sigma:"
+        )
     )
-    assert not any(row.get("status") == ResidualStatus.NO_BAND.value for row in rows)
+    assert printed == [
+        "fixture-non-dex-dimensionless-band",
+        "fixture-printed",
+    ]
+    assert any(row.get("status") == ResidualStatus.NO_BAND.value for row in rows)
     assert any(row.get("status") == ResidualStatus.REFUSED.value for row in rows)
 
 

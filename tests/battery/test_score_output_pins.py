@@ -2718,7 +2718,14 @@ def test_parallel_merge_and_recovery_preserve_green_decimal_band_bytes(
                 engines=engines,
                 workers=2,
             )
-            assert written == 2
+            # Residual lines only; the stamp is not in this count. Empty
+            # routes now reach the stub, so the merge is the whole pin.
+            expected_rows = sum(
+                1
+                for line in PIN_RESIDUAL_JSONL.splitlines()
+                if line and '"kind":"battery_store_stamp"' not in line
+            )
+            assert written == expected_rows
             assert metadata.aggregate is not None
             partial = path.with_name(path.name + ".partial")
             summary = path.with_suffix(".summary.json")
