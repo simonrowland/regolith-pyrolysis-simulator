@@ -183,7 +183,13 @@ def assert_pin(name, actual, tmp_path, runner_output=None):
     # (delta -8.314295161637036e-14). Inlet is the stage sum and terminal is
     # the uncaptured remainder, so those keys move with stage 4. Cr, Fe
     # and SiO move only in the last digits of the same measurement. The
-    # runner digest of that run is 7ce774ecf68a7a743c0b242a60b0ee4e99c07718c4bb8fd29fdee005735e41b7.
+    # runner digest of that run was 7ce774ecf68a7a743c0b242a60b0ee4e99c07718c4bb8fd29fdee005735e41b7.
+    # t-2083 (declared gamma bands, on the b291 tree) moves only the runner
+    # digests: the per-hour payload gains the gamma-domain authority labels.
+    # The species measurements are unchanged (every species compared equal on
+    # Mac-Studio-256-1, 2026-12-12). New digests: lunar_24h
+    # 5961abeaa21cc581404eb1ee4b0f3d8a17e92d7e8b41027dbc6de09ae7def3fd,
+    # c2a_staged b3e7a392a858003bd03381252af5c1b024bd636a2ce5cad1e2a20602442046e2.
     expected = json.loads(PINS.read_text())[name]
     # Collect every species before failing: stopping at the first mismatch
     # hid stale Cr/SiO pins behind an Fe miss through two repins.
