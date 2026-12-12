@@ -246,7 +246,7 @@ def test_reaction_context_and_undigitized_figures_remain_context_only(
             assert observation.locator.line_range == str(first_line + point_index)
             assert observation.uncertainty.kind is UncertaintyKind.DERIVED
             assert observation.uncertainty.value == Decimal("0.005")
-            assert observation.uncertainty.basis == "dimensionless"
+            assert observation.uncertainty.basis == "absolute_fraction_of_initial_mass"
             assert observation.uncertainty.derivation.relation == (
                 "toguri_1961_figure3_digitizer_y_read_uncertainty_to_fraction"
             )
@@ -294,7 +294,12 @@ def test_toguri_figure3_points_score_with_flagged_silicothermic_extension(
         line,
         engine.value,
         residual.status.value,
-        residual.refusal,
+        None
+        if residual.refusal is None
+        else (
+            residual.refusal.detail.get("reason"),
+            residual.refusal.detail.get("detail"),
+        ),
         tuple(notice.reason for notice in residual.notices),
     )
     _assert_silicothermic_prediction_is_flagged(residual)
