@@ -5460,6 +5460,10 @@ class EvaporationMixin:
                 closure_transport_pO2_bar if closure_price_supplied else None
             )
             self._vapour_closure_transport_pO2_recorded = True
+            if closure_price_supplied and len(closure_evaluation_ids) <= 1:
+                remember_evaluated_transport_pO2(
+                    self, closure_transport_pO2_bar
+                )
         published_pressures = dict(
             closed_pressures if langmuir_surface is not None else {}
         )
