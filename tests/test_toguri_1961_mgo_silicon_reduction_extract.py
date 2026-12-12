@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from decimal import Decimal
 
@@ -88,6 +89,13 @@ def _assert_silicothermic_prediction_is_flagged(residual) -> None:
         "silicothermic_reduction_not_modelled" in notice.reason
         for notice in residual.notices
     )
+    remainder_notices = [
+        notice
+        for notice in residual.notices
+        if "uncharacterized_remainder_treated_nonvolatile" in notice.reason
+    ]
+    assert len(remainder_notices) == 1
+    assert "mass_fraction=0.00594" in remainder_notices[0].reason
     assert FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION in flagged_strata(residual.notices)
 
 
@@ -95,6 +103,24 @@ def test_reaction_context_and_undigitized_figures_remain_context_only(
     toguri_result,
 ) -> None:
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    curve_experiments = [
+        experiment
+        for experiment in document["experiments"]
+        if experiment["experiment_id"].startswith("toguri_1961_figure3_curve_")
+    ]
+    assert len(curve_experiments) == 3
+    for experiment in curve_experiments:
+        composition = experiment["sample"]["initial_composition"]["state"]["value"]
+        assert composition["basis"] == "printed_phase_composition"
+        assert composition["components"] == [["MgO", "82"], ["Si", "17.406"]]
+        assert "Derived charge Si" in composition["analysis_selection_rule"]
+        assert "uncharacterized" in composition["analysis_selection_rule"]
+        migrated_composition = toguri_result.experiments[
+            experiment["experiment_id"]
+        ].sample.initial_composition.state.value
+        assert migrated_composition.analysis_selection_rule.startswith(
+            "Derived charge Si"
+        )
     context = document["species"]["SiO2"]["context"]
     by_id = {item["observation_id"]: item for item in context}
 
@@ -184,7 +210,7 @@ def test_reaction_context_and_undigitized_figures_remain_context_only(
     for row in observations:
         assert row["uncertainty"]["kind"] == "derived"
         assert row["uncertainty"]["value"] == "0.005"
-        assert row["uncertainty"]["basis"] == "dimensionless"
+        assert row["uncertainty"]["basis"] == "absolute_fraction_of_initial_mass"
         assert "verbatim" not in row["uncertainty"]
         assert row["provenance"]["digitization"][
             "uncertainty_origin"
@@ -222,6 +248,15 @@ def test_reaction_context_and_undigitized_figures_remain_context_only(
             observations_by_line[str(line)]
             for line in range(first_line, last_line + 1)
         ]
+        digitizer_locator = curve_observations[0].provenance["digitization"][
+            "read_method_locator"
+        ]
+        assert digitizer_locator == {
+            "page": 4,
+            "published_page": 543,
+            "pdf_page_index": 3,
+            "figure": "3",
+        }
         assert all(
             observation.provenance["series_id"]
             == f"toguri_1961_figure3_curve_{curve}_{duration_min}min"
@@ -268,41 +303,124 @@ def test_reaction_context_and_undigitized_figures_remain_context_only(
     assert validation.hard_issues == (), validation.hard_issues
 
 
-@pytest.mark.parametrize("line", range(2, 23))
-@pytest.mark.parametrize("engine", (Engine.INTERNAL_ANALYTICAL, Engine.OPENIMCC))
 def test_toguri_figure3_points_score_with_flagged_silicothermic_extension(
-    line,
-    engine,
     toguri_result,
 ) -> None:
-    observation = _mass_loss_observations(toguri_result)[str(line)]
+    observations = _mass_loss_observations(toguri_result)
+    engines = (Engine.INTERNAL_ANALYTICAL, Engine.OPENIMCC)
     context = ScoreContext(
         works=toguri_result.works,
         experiments=toguri_result.experiments,
-        observations={observation.observation_id: observation},
+        observations={
+            observation.observation_id: observation
+            for observation in observations.values()
+        },
         root=REPO_ROOT,
     )
     residuals, _candidates = score_store(
         context,
-        engines=(engine,),
+        engines=engines,
         rail=Rail.PYROLYSIS_YIELD,
     )
-    assert len(residuals) == 1
-    residual = residuals[0]
-    assert Engine(residual_key_slots(residual.key)[2]) is engine
-    assert residual.numeric is not None, (
-        line,
-        engine.value,
-        residual.status.value,
-        None
-        if residual.refusal is None
-        else (
-            residual.refusal.detail.get("reason"),
-            residual.refusal.detail.get("detail"),
-        ),
-        tuple(notice.reason for notice in residual.notices),
+    assert len(residuals) == len(observations) * len(engines)
+    assert len({residual.key for residual in residuals}) == len(residuals)
+    for residual in residuals:
+        assert Engine(residual_key_slots(residual.key)[2]) in engines
+        assert residual.numeric is not None, (
+            residual.key,
+            residual.status.value,
+            None
+            if residual.refusal is None
+            else (
+                residual.refusal.detail.get("reason"),
+                residual.refusal.detail.get("detail"),
+            ),
+            tuple(notice.reason for notice in residual.notices),
+        )
+        _assert_silicothermic_prediction_is_flagged(residual)
+
+    for engine in engines:
+        engine_residuals = [
+            residual
+            for residual in residuals
+            if Engine(residual_key_slots(residual.key)[2]) is engine
+        ]
+        counts = {
+            "numeric": sum(
+                residual.numeric is not None for residual in engine_residuals
+            ),
+            "match": sum(
+                residual.status is ResidualStatus.MATCH
+                for residual in engine_residuals
+            ),
+            "mismatch": sum(
+                residual.status is ResidualStatus.MISMATCH
+                for residual in engine_residuals
+            ),
+            "no_band": sum(
+                residual.status is ResidualStatus.NO_BAND
+                for residual in engine_residuals
+            ),
+            "refusal": sum(
+                residual.numeric is None for residual in engine_residuals
+            ),
+        }
+        assert len(engine_residuals) == len(observations)
+        assert counts["numeric"] == len(observations)
+        print(f"Toguri {engine.value}: {counts}")
+
+
+def test_uncharacterized_remainder_stays_in_the_full_charge_denominator(
+    toguri_result,
+) -> None:
+    import simulator.battery.residue as residue
+
+    observation = _mass_loss_observations(toguri_result)["2"]
+    experiment = toguri_result.experiments[observation.experiment_id]
+    composition = experiment.sample.initial_composition.state.value
+    inventory, remainder_flag = residue._mass_loss_initial_inventory_mol(
+        {name: float(amount) for name, amount in composition.components},
+        0.030,
+        observation=observation,
     )
-    _assert_silicothermic_prediction_is_flagged(residual)
+    admitted_mass_kg = math.fsum(
+        amount * residue._formula_terms(name)[1]
+        for name, amount in inventory.items()
+    )
+
+    assert admitted_mass_kg == pytest.approx(0.030 * 0.99406)
+    assert remainder_flag is not None
+    assert "uncharacterized_remainder_treated_nonvolatile" in remainder_flag
+    assert "mass_fraction=0.00594" in remainder_flag
+
+
+def test_old_full_charge_renormalization_fails_the_remainder_contract(
+    monkeypatch,
+    toguri_result,
+) -> None:
+    import simulator.battery.residue as residue
+
+    observation = _mass_loss_observations(toguri_result)["2"]
+    experiment = toguri_result.experiments[observation.experiment_id]
+    composition = experiment.sample.initial_composition.state.value
+    weights = {name: float(amount) for name, amount in composition.components}
+    original = residue._mass_loss_initial_inventory_mol
+
+    def normalize_to_listed_components(wt_pct, sample_mass_kg, *, observation=None):
+        return original(wt_pct, sample_mass_kg)
+
+    monkeypatch.setattr(
+        residue, "_mass_loss_initial_inventory_mol", normalize_to_listed_components
+    )
+    with pytest.raises(AssertionError):
+        inventory, _remainder_flag = residue._mass_loss_initial_inventory_mol(
+            weights, 0.030, observation=observation
+        )
+        admitted_mass_kg = math.fsum(
+            amount * residue._formula_terms(name)[1]
+            for name, amount in inventory.items()
+        )
+        assert admitted_mass_kg == pytest.approx(0.030 * 0.99406)
 
 
 def test_silicothermic_flag_removal_fails_the_prediction_contract(

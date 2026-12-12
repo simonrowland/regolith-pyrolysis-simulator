@@ -921,7 +921,7 @@ def test_retention_mapping_uses_printed_basis_and_mutation_kills_flip(
     sample_token = score_module._residue_sample_token(reference)
     assert sample_token is not None
     mass_kg = score_module._resolved_mass_kg(reference, sample_token).amount
-    initial = residue._mass_loss_initial_inventory_mol(
+    initial, _remainder_assumption = residue._mass_loss_initial_inventory_mol(
         {str(name): float(amount) for name, amount in weights.items()},
         float(mass_kg),
     )

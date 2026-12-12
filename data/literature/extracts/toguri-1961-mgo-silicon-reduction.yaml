@@ -44,7 +44,7 @@ experiments:
         state:
           tag: value
           value:
-            basis: reported_initial_charge_mass_percent
+            basis: printed_phase_composition
             amount_basis: mass_percent
             components:
               - [MgO, '82']
@@ -52,9 +52,9 @@ experiments:
             proxy_flag: initial_charge_only
             proxy_source: Toguri and Pidgeon (1961), Experimental Procedures
             analysis_selection_rule: >-
-              MgO is the reported 82 wt% charge component; Si is derived from
-              18 wt% ferrosilicon containing 96.7 wt% Si. The remaining 0.594
-              wt% of the charge is uncharacterized and is not assigned a formula.
+              Derived charge Si = 18 wt% ferrosilicon × 0.967 Si mass fraction
+              = 17.406 wt%; MgO is the reported 82 wt% component. The remaining 0.594
+              wt% is uncharacterized and is not assigned a formula.
         locator: {page: 2, published_page: 541, pdf_page_index: 1, section: Experimental Procedures}
     conditions:
       duration_min:
@@ -358,10 +358,7 @@ species:
               marker_count: 0
               method_class: model_derived
           attribution: Toguri and Pidgeon (1961)
-          digitisation: >-
-            Twenty-one manually digitized points are migrated as three mass-loss
-            yield series under species.MgO observations. The read method and
-            estimated uncertainty are recorded in the landed table README.
+          digitisation: deferred to a figure pass
       - observation_id: toguri_1961_figure_3
         type: figure_only
         locator:
@@ -395,7 +392,10 @@ species:
               marker_count: 7
               method_class: measured_direct
           attribution: Toguri and Pidgeon (1961)
-          digitisation: deferred to a figure pass
+          digitisation: >-
+            Twenty-one manually digitized points are migrated as three mass-loss
+            yield series under species.MgO observations. The read method and
+            estimated uncertainty are recorded in the landed table README.
       - observation_id: toguri_1961_figure_4
         type: figure_only
         locator:
@@ -435,7 +435,7 @@ species:
             temperature_read_uncertainty_C: 5
             weight_loss_read_uncertainty_pct_point: 0.5
             uncertainty_origin: derived_digitizer_estimate_not_printed
-            read_method_locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/README.md, line_range: '6-11'}
+            read_method_locator: {page: 4, published_page: 543, pdf_page_index: 3, figure: '3'}
         phase: cr
         units: '%'
         per: initial_mass
@@ -449,7 +449,7 @@ species:
             parameters:
               - - digitized_weight_loss_read_uncertainty_pct_point
                 - state: {tag: value, value: '0.5'}
-                  locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/README.md, line_range: '6-11'}
+                  locator: {page: 4, published_page: 543, pdf_page_index: 3, figure: '3'}
             output_unit: dimensionless
         values:
           quantity: mass_loss_fraction
@@ -469,7 +469,7 @@ species:
         provenance:
           series_id: toguri_1961_figure3_curve_B_20min
           reaction_class: silicothermic_reduction
-          digitization: {method: manual_marker_centres_on_250_dpi_page_render, temperature_read_uncertainty_C: 5, weight_loss_read_uncertainty_pct_point: 0.5, uncertainty_origin: derived_digitizer_estimate_not_printed, read_method_locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/README.md, line_range: '6-11'}}
+          digitization: {method: manual_marker_centres_on_250_dpi_page_render, temperature_read_uncertainty_C: 5, weight_loss_read_uncertainty_pct_point: 0.5, uncertainty_origin: derived_digitizer_estimate_not_printed, read_method_locator: {page: 4, published_page: 543, pdf_page_index: 3, figure: '3'}}
         phase: cr
         units: '%'
         per: initial_mass
@@ -492,7 +492,7 @@ species:
         provenance:
           series_id: toguri_1961_figure3_curve_C_30min
           reaction_class: silicothermic_reduction
-          digitization: {method: manual_marker_centres_on_250_dpi_page_render, temperature_read_uncertainty_C: 5, weight_loss_read_uncertainty_pct_point: 0.5, uncertainty_origin: derived_digitizer_estimate_not_printed, read_method_locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/README.md, line_range: '6-11'}}
+          digitization: {method: manual_marker_centres_on_250_dpi_page_render, temperature_read_uncertainty_C: 5, weight_loss_read_uncertainty_pct_point: 0.5, uncertainty_origin: derived_digitizer_estimate_not_printed, read_method_locator: {page: 4, published_page: 543, pdf_page_index: 3, figure: '3'}}
         phase: cr
         units: '%'
         per: initial_mass

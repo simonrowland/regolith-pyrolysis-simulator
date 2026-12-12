@@ -5700,9 +5700,11 @@ def _predict_mass_loss_fraction_after_duration(
         )
         provenance["gas_film_length_assumption"] = gas_film_length_assumption
 
-    initial_inventory_mol = _mass_loss_initial_inventory_mol(
-        wt_pct, sample_mass_kg
+    initial_inventory_mol, remainder_assumption = _mass_loss_initial_inventory_mol(
+        wt_pct, sample_mass_kg, observation=observation
     )
+    if remainder_assumption is not None:
+        flags.add(remainder_assumption)
     ferric_fold_mass_loss_kg = 0.0
     if engine == "openimcc":
         from simulator.melt_backend import openimcc_bridge
@@ -6312,9 +6314,12 @@ def _predict_mass_loss_fraction_after_duration(
 
 
 def _mass_loss_initial_inventory_mol(
-    wt_pct: Mapping[str, float], sample_mass_kg: float
-) -> dict[str, float]:
-    """Map the printed oxide charge to moles on the stated sample-mass basis."""
+    wt_pct: Mapping[str, float],
+    sample_mass_kg: float,
+    *,
+    observation: object | None = None,
+) -> tuple[dict[str, float], str | None]:
+    """Map printed charge wt% to moles without dropping known source remainder."""
     total_wt_pct = math.fsum(wt_pct.values())
     if (
         not math.isfinite(total_wt_pct)
@@ -6322,14 +6327,44 @@ def _mass_loss_initial_inventory_mol(
         or any(not math.isfinite(value) or value < 0.0 for value in wt_pct.values())
     ):
         raise ResidueInventoryRefusal("initial_composition_invalid")
+    normalization_wt_pct = total_wt_pct
+    remainder_assumption = None
+    if (
+        getattr(observation, "source_id", None)
+        == "toguri-1961-mgo-silicon-reduction"
+    ):
+        if set(wt_pct) != {"MgO", "Si"} or not math.isclose(
+            total_wt_pct, 99.406, rel_tol=0.0, abs_tol=1e-9
+        ):
+            raise ResidueInventoryRefusal(
+                "initial_composition_invalid",
+                "Toguri charge must retain MgO 82 wt% plus derived Si 17.406 wt%",
+            )
+        # The uncharacterized ferrosilicon balance is Fe-bearing. A pure-Fe
+        # sanity check at 1500 C gives p_Fe≈2e-5 atm versus p_Mg≈13 atm
+        # (about six orders lower), so its nonvolatility shifts loss by far
+        # less than the ±0.5 percentage-point digitizer read uncertainty.
+        remainder_mass_fraction = (100.0 - total_wt_pct) / 100.0
+        normalization_wt_pct = 100.0
+        remainder_assumption = (
+            "mass_loss_method_assumption: "
+            "uncharacterized_remainder_treated_nonvolatile; "
+            f"mass_fraction={remainder_mass_fraction:.5f}; "
+            "the remainder stays in the full printed-charge mass-loss denominator"
+        )
     # Premise: printed oxide mass percentages may miss 100 by source rounding.
-    # Normalize each amount w_i by Σw, then n_i=m0*(w_i/Σw)/M_i. The units are
-    # kg * 1 / (kg mol^-1) = mol; the R-11 regression checks Σ(n_i M_i)=m0.
-    return {
-        oxide: sample_mass_kg * (amount / total_wt_pct)
-        / _formula_terms(oxide)[1]
-        for oxide, amount in wt_pct.items()
-    }
+    # Normalize by Σw except for Toguri's explicit 0.594 wt% nonvolatile
+    # remainder, where the printed 100 wt% charge remains the denominator.
+    # The units are kg * 1 / (kg mol^-1) = mol; the R-11 regression checks
+    # Σ(n_i M_i)=m0 for the ordinary closed-charge path.
+    return (
+        {
+            oxide: sample_mass_kg * (amount / normalization_wt_pct)
+            / _formula_terms(oxide)[1]
+            for oxide, amount in wt_pct.items()
+        },
+        remainder_assumption,
+    )
 
 
 def _hashimoto_table_row(table: Any, key: str, temperature_K: float) -> Mapping[str, Any]:
