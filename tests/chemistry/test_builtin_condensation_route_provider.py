@@ -2932,6 +2932,127 @@ def test_booked_condensation_extent_caps_to_stock_and_matches_products(
     ) == pytest.approx(1.0 - expected_mol, rel=0.0, abs=0.0)
 
 
+def test_booked_product_closure_accepts_one_ulp_unrepresentable_sum(
+    vapor_pressure_data, feedstocks_data, setpoints_data
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    species = "Na2O_gas"
+    molar_mass = resolve_species_formula(
+        species, sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    extents = (1.0, 0.9999999999999987)
+    na_products = (1.3021698387174814, 0.2750586358868338)
+    reaction_legs = []
+    for index, (extent, sodium_mol) in enumerate(zip(extents, na_products)):
+        reaction_legs.append({
+            "surface": "baffle",
+            "stage_key": f"stage-{index}",
+            "reaction_id": "oxide_to_sodium",
+            "vapour_mol": extent,
+            "products_mol": {
+                "Na": sodium_mol,
+                "Na2": extent - sodium_mol / 2.0,
+            },
+            "oxygen_debit_mol": 0.0,
+            "oxygen_credit_mol": 0.5 * extent,
+        })
+    booking = {
+        "baffle_products_mol": {
+            "Na": math.fsum(na_products),
+            "Na2": math.fsum(
+                extent - sodium_mol / 2.0
+                for extent, sodium_mol in zip(extents, na_products)
+            ),
+        },
+        "baffle_products_mol_by_stage": {
+            str(leg["stage_key"]): dict(leg["products_mol"])
+            for leg in reaction_legs
+        },
+        "baffle_oxygen_debit_mol": 0.0,
+        "baffle_oxygen_credit_mol": math.fsum(
+            0.5 * extent for extent in extents
+        ),
+        "wall_products_mol_by_account": {},
+        "wall_oxygen_debit_mol": 0.0,
+        "wall_oxygen_credit_mol": 0.0,
+        "reaction_legs": reaction_legs,
+    }
+    result = BuiltinCondensationRouteProvider().dispatch(IntentRequest(
+        intent=ChemistryIntent.CONDENSATION_ROUTE,
+        account_view=ProviderAccountView(
+            accounts={
+                "process.overhead_gas": {species: 1.0},
+                "process.condensation_train": {},
+                "process.wall_deposit": {},
+                "terminal.chromium_condensed_oxide_stored": {},
+            },
+            species_formula_registry=sim.species_formula_registry,
+        ),
+        temperature_C=1100.0,
+        pressure_bar=1.0e-6,
+        control_inputs={
+            "species": species,
+            "condensed_kg": 1.1 * molar_mass,
+            "sp_data": {},
+            "wall_deposit_fraction": 0.0,
+            "wall_deposit_account_fractions": {},
+            "wall_reaction_booking": booking,
+        },
+    ))
+
+    assert result.status == "ok"
+    proposal = result.transition
+    assert proposal is not None
+    # Premise: the largest booked leg leaves an unrepresentable one-ULP Na
+    # product residual when fsum adds the other 0.137529317943417 mol. Algebra:
+    # the target is 0.7886142373021582 mol, while adjacent largest-leg values
+    # sum to 0.7886142373021581 or 0.7886142373021583; both are within the
+    # ledger's 1e-12 relative conservation tolerance. Units are mol Na atoms.
+    # Limit: a material stoichiometric mismatch beyond that gate still refuses.
+    na_target_mol = 0.7886142373021582
+    other_leg_na_mol = 0.137529317943417
+    largest_leg_na_mol = na_target_mol - other_leg_na_mol
+    assert math.fsum((other_leg_na_mol, largest_leg_na_mol)) != na_target_mol
+    assert math.isclose(
+        math.fsum((other_leg_na_mol, largest_leg_na_mol)),
+        na_target_mol,
+        rel_tol=1.0e-12,
+        abs_tol=0.0,
+    )
+    assert proposal.debits["process.overhead_gas"][species] == 1.0
+    assert proposal.credits["process.condensation_train"]["Na"] == pytest.approx(
+        na_target_mol, rel=1.0e-12, abs=0.0
+    )
+
+    ledger = AtomLedger(registry=sim.species_formula_registry)
+    ledger.load_external_mol(
+        "process.overhead_gas",
+        {species: 1.0},
+        source="one-ULP booked closure",
+        material_origin="feedstock",
+    )
+    origin_meta = {
+        "origin_credit_sources": result.diagnostic["_origin_credit_sources"]
+    }
+    applied = ledger.apply(LedgerTransition(
+        name="booked_product_one_ulp_closure",
+        debits=tuple(
+            ledger.debit_mol(account, molecules)
+            for account, molecules in proposal.debits.items()
+        ),
+        credits=tuple(
+            ledger.credit_mol(account, molecules, meta=origin_meta)
+            for account, molecules in proposal.credits.items()
+        ),
+    ))
+    applied.validate_conservation(sim.species_formula_registry)
+
+
 def test_multi_leg_booked_condensation_cap_closes_largest_leg_to_live_stock(
     vapor_pressure_data, feedstocks_data, setpoints_data
 ):
@@ -3205,7 +3326,13 @@ def test_provider_folds_only_same_species_subfloor_baffle_product_into_wall(
     )
     assert kernel_result.transition is not None
     committed = sim._chem_kernel.commit_batch(
-        ChemistryIntent.CONDENSATION_ROUTE, kernel_result.transition
+        ChemistryIntent.CONDENSATION_ROUTE,
+        kernel_result.transition,
+        transition_meta={
+            "origin_credit_sources": kernel_result.diagnostic[
+                "_origin_credit_sources"
+            ]
+        },
     )
     registry = sim.atom_ledger.registry
     assert committed.debit_mass_kg(registry) == pytest.approx(

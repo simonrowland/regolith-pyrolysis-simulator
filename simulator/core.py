@@ -3022,10 +3022,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             transition,
             balances_before,
         )
-        self._observe_reagent_provenance_transition(
-            transition,
-            balances_before,
-        )
+        self._observe_reagent_provenance_transition()
         self._observe_cost_transition_best_effort(
             intent=intent,
             transition=transition,
@@ -3038,8 +3035,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
     def _observe_reagent_provenance_transition(
         self,
-        _transition: LedgerTransition,
-        _balances_before: Mapping[str, Mapping[str, float]],
     ) -> None:
         feedstock_recovered_kg: Dict[str, float] = {}
         non_feedstock_kg: Dict[str, Dict[str, float]] = {}
@@ -3066,118 +3061,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     ] = reagent_kg
         self._feedstock_recovered_reagent_kg_by_species = feedstock_recovered_kg
         self._non_feedstock_reagent_element_kg_by_account = non_feedstock_kg
-
-    def _consume_non_feedstock_reagent_element(
-        self,
-        account: str,
-        element: str,
-        debited_element_kg: float,
-        total_element_kg: float,
-    ) -> float:
-        balances = getattr(
-            self,
-            '_non_feedstock_reagent_element_kg_by_account',
-            None,
-        )
-        if not isinstance(balances, dict):
-            balances = {}
-            self._non_feedstock_reagent_element_kg_by_account = balances
-        account_balances = balances.get(account, {})
-        if not isinstance(account_balances, dict):
-            return 0.0
-        live_kg = max(0.0, float(account_balances.get(element, 0.0) or 0.0))
-        if live_kg <= 1.0e-12 or debited_element_kg <= 1.0e-12 or total_element_kg <= 1.0e-12:
-            return 0.0
-        live_kg = min(live_kg, total_element_kg)
-        consumed_kg = min(live_kg, debited_element_kg * live_kg / total_element_kg)
-        remaining_kg = max(
-            0.0,
-            float(account_balances.get(element, 0.0) or 0.0) - consumed_kg,
-        )
-        if remaining_kg <= 1.0e-12:
-            account_balances.pop(element, None)
-        else:
-            account_balances[element] = remaining_kg
-        if not account_balances:
-            balances.pop(account, None)
-        return consumed_kg
-
-    def _credit_non_feedstock_reagent_element(
-        self,
-        transition: LedgerTransition,
-        element: str,
-        source_kg: float,
-    ) -> None:
-        credit_element_kg: list[tuple[str, float]] = []
-        for lot in transition.credits:
-            kg = self._transition_lot_element_kg(lot, element)
-            if kg > 1.0e-12:
-                credit_element_kg.append((str(lot.account), kg))
-        total_credit_kg = sum(kg for _account, kg in credit_element_kg)
-        if source_kg <= 1.0e-12 or total_credit_kg <= 1.0e-12:
-            return
-        for account, kg in credit_element_kg:
-            self._add_non_feedstock_reagent_element(
-                account,
-                element,
-                source_kg * kg / total_credit_kg,
-            )
-
-    def _add_non_feedstock_reagent_element(
-        self,
-        account: str,
-        element: str,
-        kg: float,
-    ) -> None:
-        if kg <= 1.0e-12:
-            return
-        balances = getattr(
-            self,
-            '_non_feedstock_reagent_element_kg_by_account',
-            None,
-        )
-        if not isinstance(balances, dict):
-            balances = {}
-            self._non_feedstock_reagent_element_kg_by_account = balances
-        account_balances = balances.setdefault(str(account), {})
-        account_balances[str(element)] = (
-            float(account_balances.get(str(element), 0.0) or 0.0)
-            + float(kg)
-        )
-
-    def _transition_lot_element_kg(self, lot: Any, element: str) -> float:
-        return self._species_mapping_element_kg(lot.species_kg, element)
-
-    def _species_mapping_element_kg(
-        self,
-        species_kg: Mapping[str, float],
-        element: str,
-    ) -> float:
-        total_kg = 0.0
-        for species, kg in species_kg.items():
-            amount_kg = max(0.0, float(kg or 0.0))
-            if amount_kg <= 1.0e-12:
-                continue
-            total_kg += self._species_element_kg(str(species), element, amount_kg)
-        return total_kg
-
-    def _species_element_kg(
-        self,
-        species: str,
-        element: str,
-        species_kg: float,
-    ) -> float:
-        formula = resolve_species_formula(species, self.species_formula_registry)
-        count = float(formula.elements.get(element, 0.0) or 0.0)
-        if count <= 0.0:
-            return 0.0
-        element_formula = resolve_species_formula(element, self.species_formula_registry)
-        return (
-            float(species_kg)
-            * count
-            * element_formula.molar_mass_kg_per_mol()
-            / formula.molar_mass_kg_per_mol()
-        )
 
     def _cleaned_melt_reduction_source_terms_from_transition(
         self,
@@ -10388,10 +10271,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 ChemistryIntent.BACKEND_EQUILIBRIUM,
                 transition,
             )
-            self._observe_reagent_provenance_transition(
-                transition,
-                balances_before,
-            )
+            self._observe_reagent_provenance_transition()
             self._project_cleaned_melt_from_atom_ledger()
         return self._record_equilibrium_status(
             result,

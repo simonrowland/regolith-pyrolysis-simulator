@@ -104,6 +104,11 @@ def test_explicit_no_cold_train_uses_provider_storage_partition(
 
     assert result.status == "ok"
     assert result.transition is not None
+    # NoColdTrain stores the whole O2 draw; no melt-vent leg exists, so its
+    # diagnostic is exactly zero rather than an uninitialized branch value.
+    assert result.diagnostic["melt_o2_vented_mol"] == pytest.approx(
+        0.0, rel=0.0, abs=0.0
+    )
     assert sim.atom_ledger.kg_by_account(
         "terminal.oxygen_melt_offgas_stored"
     )["O2"] == pytest.approx(5.0)
@@ -662,10 +667,10 @@ def test_external_o2_bleed_is_not_stored_as_melt_offgas_product(
     assert diagnostic["external_o2_bled_mol"] == pytest.approx(4.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_melt_offgas_stored"
-    )["O2"] == pytest.approx(6.0)
+    )["O2"] == pytest.approx(10.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_bubbler_external_vented_to_vacuum"
-    )["O2"] == pytest.approx(4.0)
+    ).get("O2", 0.0) == pytest.approx(0.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_melt_offgas_vented_to_vacuum"
     ).get("O2", 0.0) == pytest.approx(0.0)
@@ -723,20 +728,18 @@ def test_finite_capacity_commits_admission_and_continuous_relief_once(
         "O2"
     ] == pytest.approx(10.0)
     # INPUTS: 12 mol O2 stock has 10 mol feedstock and 2 mol reagent. The
-    # physical route admits 1 mol and relieves 1 mol; admission remains a full
-    # 1 mol mixed credit, while the separate relief accounts receive
-    # 1*(10/12)=5/6 feedstock and 1*(2/12)=1/6 reagent mol. Units are mol O2;
-    # changing origin cannot resize storage or relief, and pure-origin limits
-    # assign all relief to the corresponding vent.
+    # physical route admits 1 mol and relieves 1 mol. Storage is a full mixed
+    # credit and relief has one physical destination; the 1/6 external value
+    # above is a share readout, not an account allocation. Units are mol O2.
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_melt_offgas_stored"
     )["O2"] == pytest.approx(1.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_melt_offgas_vented_to_vacuum"
-    )["O2"] == pytest.approx(5.0 / 6.0)
+    )["O2"] == pytest.approx(1.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_bubbler_external_vented_to_vacuum"
-    )["O2"] == pytest.approx(1.0 / 6.0)
+    ).get("O2", 0.0) == pytest.approx(0.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_mre_anode_stored"
     ).get("O2", 0.0) == pytest.approx(mre_before)
@@ -778,10 +781,11 @@ def test_finite_capacity_physical_bleed_is_independent_of_o2_origin(
                 "external_o2_in_overhead_mol": origin_moles.get("reagent", 0.0),
                 "cold_train_capacity": FiniteCapacity(0.1 * o2_molar_mass),
                 "dt_hr": 1.0,
-                # With p_ref == p_open the valid positive relief coefficient
-                # has no pressure excess to act on; admission alone sets the
-                # 0.1 mol physical draw in this origin-independence case.
-                "p_ref_Pa": 900.0,
+                # INPUTS: the 0.1 mol capacity admits 0.1 mol; a 100 Pa
+                # pressure excess with k=M_O2/100 kg h^-1 Pa^-1 relieves
+                # (M_O2/100)*100/M_O2 = 1 mol in one hour. Units reduce to
+                # mol O2. Limit: relief is capped by the post-admission stock.
+                "p_ref_Pa": 1000.0,
                 "p_open_Pa": 900.0,
                 "vessel_rating_Pa": 2000.0,
                 "k_relief_kg_hr_Pa": o2_molar_mass / 100.0,
@@ -792,39 +796,75 @@ def test_finite_capacity_physical_bleed_is_independent_of_o2_origin(
         assert result.transition is not None
         diagnostic = dict(result.diagnostic or {})
         assert diagnostic["physical_o2_debited_mol"] == pytest.approx(
-            0.1, rel=0.0, abs=1.0e-15
+            1.1, rel=0.0, abs=1.0e-15
         )
         assert diagnostic["o2_admitted_mol"] == pytest.approx(
             0.1, rel=0.0, abs=1.0e-15
         )
+        assert diagnostic["o2_relieved_mol"] == pytest.approx(
+            1.0, rel=0.0, abs=1.0e-15
+        )
         assert sim.atom_ledger.mol_by_account("process.overhead_gas")["O2"] == pytest.approx(
-            9.9, rel=0.0, abs=2.0e-15
+            8.9, rel=0.0, abs=2.0e-15
         )
         origins = sim.atom_ledger.origin_atom_moles_by_account()
         expected_feedstock_o = 2.0 * (0.1 * origin_moles["feedstock"] / 10.0)
         expected_reagent_o = 2.0 * (0.1 * origin_moles.get("reagent", 0.0) / 10.0)
         stored = origins.get("terminal.oxygen_melt_offgas_stored", {}).get("O", {})
+        vented = origins.get(
+            "terminal.oxygen_melt_offgas_vented_to_vacuum", {}
+        ).get("O", {})
         external = origins.get(
             "terminal.oxygen_bubbler_external_vented_to_vacuum", {}
         ).get("O", {})
-        # Admission is one physical 0.1 mol O2 credit, so both origins stay
-        # mixed in storage. There is no pressure excess and therefore no
-        # externally vented share in this fixture.
+        # Both destinations receive fixed physical quantities; their tracked
+        # shares retain each source mix. External is a share readout, not a
+        # second product-credit account.
         assert stored.get("feedstock", 0.0) == pytest.approx(
             expected_feedstock_o, rel=0.0, abs=1.0e-15
         )
         assert stored.get("reagent", 0.0) == pytest.approx(
             expected_reagent_o, rel=0.0, abs=1.0e-15
         )
+        assert vented.get("feedstock", 0.0) == pytest.approx(
+            2.0 * (1.0 * origin_moles["feedstock"] / 10.0),
+            rel=0.0,
+            abs=1.0e-15,
+        )
+        assert vented.get("reagent", 0.0) == pytest.approx(
+            2.0 * (1.0 * origin_moles.get("reagent", 0.0) / 10.0),
+            rel=0.0,
+            abs=1.0e-15,
+        )
         assert external.get("reagent", 0.0) == pytest.approx(
             0.0, rel=0.0, abs=1.0e-15
         )
-        outcomes.append(diagnostic["physical_o2_debited_mol"])
+        physical_destinations = sim.atom_ledger.mol_by_account()
+        outcomes.append(
+            (
+                diagnostic["physical_o2_debited_mol"],
+                physical_destinations[
+                    "terminal.oxygen_melt_offgas_stored"
+                ]["O2"],
+                physical_destinations[
+                    "terminal.oxygen_melt_offgas_vented_to_vacuum"
+                ]["O2"],
+            )
+        )
 
-    # Premise: identical physical O2 stock and cold-train capacity determine
-    # the physical debit before provenance. Algebra gives 0.1 kg/h × 1 h / M_O2
-    # = 0.1 mol; units are mol O2. Limit: only the origin split changes.
-    assert outcomes == pytest.approx([0.1, 0.1], rel=0.0, abs=1.0e-15)
+    # Premise: identical physical O2 stock, capacity, and pressure determine
+    # routing before provenance. Algebra gives 0.1 mol admitted plus 1 mol
+    # relieved from the 10 mol stock. Units are mol O2. Limit: origin shares
+    # change, while each physical destination remains fixed.
+    assert [row[0] for row in outcomes] == pytest.approx(
+        [1.1, 1.1], rel=0.0, abs=2.0e-15
+    )
+    assert [row[1] for row in outcomes] == pytest.approx(
+        [0.1, 0.1], rel=0.0, abs=2.0e-15
+    )
+    assert [row[2] for row in outcomes] == pytest.approx(
+        [1.0, 1.0], rel=0.0, abs=2.0e-15
+    )
 
 
 def test_finite_capacity_relief_flows_with_zero_ordinary_conductance(
@@ -875,10 +915,10 @@ def test_finite_capacity_relief_flows_with_zero_ordinary_conductance(
     ] == pytest.approx(11.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_melt_offgas_vented_to_vacuum"
-    )["O2"] == pytest.approx(5.0 / 6.0)
+    )["O2"] == pytest.approx(1.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_bubbler_external_vented_to_vacuum"
-    )["O2"] == pytest.approx(1.0 / 6.0)
+    ).get("O2", 0.0) == pytest.approx(0.0)
     assert max(
         (abs(value) for value in result.transition.atom_balance_proof.values()),
         default=0.0,

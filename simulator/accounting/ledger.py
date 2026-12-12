@@ -975,7 +975,25 @@ class AtomLedger:
                     self._balances.get(str(debit_account), {}).get(species, 0.0)
                 )
                 stored_kg = stored_mol * molar_mass
-                if _is_full_stock_kg_request(requested_kg, stored_kg):
+                # Normal accounts cannot carry signed debt. Treat only a
+                # sub-gate excess over this identity move's stored stock as
+                # conversion roundoff and move the canonical mol stock; the
+                # matching credit uses that same closed amount. The relative
+                # comparison has no absolute floor, so it cannot authorize a
+                # material fractional overdraft on a tiny pool.
+                identity_excess = requested_kg - stored_kg
+                identity_tolerance = self.balance_relative_tolerance * max(
+                    abs(requested_kg), abs(stored_kg)
+                )
+                normal_full_stock = (
+                    not self.account_policy(debit_account).allow_negative
+                    and stored_mol > 0.0
+                    and 0.0 < identity_excess <= identity_tolerance
+                )
+                if (
+                    _is_full_stock_kg_request(requested_kg, stored_kg)
+                    or normal_full_stock
+                ):
                     species_mol[str(species)] = stored_mol
                     canonical_full_stock_mol[str(species)] = stored_mol
                 else:
@@ -1031,13 +1049,6 @@ class AtomLedger:
     ) -> None:
         account = str(lot.account)
         physical_atoms = lot.atom_moles_for(self.registry)
-        attributed_by_element = {
-            str(element): math.fsum(
-                float(elements.get(element, 0.0))
-                for elements in lot.origin_atom_moles.values()
-            )
-            for element in physical_atoms
-        }
         if account in _ACCOUNT_ORIGIN_SHARE_BOOK_ACCOUNTS:
             current = _signed_atom_moles_from_species_mol(
                 balances_before.get(account, {}), self.registry
@@ -1049,8 +1060,15 @@ class AtomLedger:
                     origin: float(lot.origin_atom_moles.get(origin, {}).get(element, 0.0))
                     for origin in MATERIAL_ORIGINS
                 }
-                credit["unresolved"] = max(
-                    0.0, float(credit_stock) - attributed_by_element[element]
+                # Premise: origin metadata stores absolute atom amounts, but
+                # the pool book stores shares. Algebra takes the missing
+                # unresolved fraction as 1 - sum(origin_amount / physical),
+                # then converts it back by physical × share. Units are
+                # dimensionless until the final mol-atoms product. Limit:
+                # known-origin excess within lot tolerance is normalized by
+                # the share merger; it is not a new origin.
+                credit["unresolved"] = float(credit_stock) * (
+                    _unresolved_origin_share(credit_stock, credit.values())
                 )
                 prior_stock = max(0.0, float(current.get(element, 0.0)))
                 shares_by_element[element] = _merge_origin_share_vector(
@@ -1089,9 +1107,8 @@ class AtomLedger:
                     ) * share
                     for origin in MATERIAL_ORIGINS
                 }
-                credit["unresolved"] = max(
-                    0.0,
-                    float(credit_stock) - math.fsum(credit.values()),
+                credit["unresolved"] = float(credit_stock) * (
+                    _unresolved_origin_share(credit_stock, credit.values())
                 )
                 prior_stock = max(
                     0.0,
@@ -1597,13 +1614,19 @@ class AtomLedger:
                             (source_account, source_species, float(elements[element]))
                             for (source_account, source_species), elements
                             in debit_species_physical_atoms.items()
-                            if source_species == species
-                            and float(elements.get(element, 0.0)) > 0.0
+                            if float(elements.get(element, 0.0)) > 0.0
                         ]
                         if len(matching) == 1 and (
                             amount <= matching[0][2]
                             or _origin_close_enough(amount, matching[0][2])
                         ):
+                            # A product species may differ from its sole
+                            # same-element reactant (for example SiO -> SiO2
+                            # or SO3 + C -> CO). With one debited source pool,
+                            # the product element inherits amount × that
+                            # pool's share; multiple source pools remain
+                            # ambiguous and require the transition's explicit
+                            # per-credit mapping.
                             source_account, source_species, _ = matching[0]
                             raw_sources = [{
                                 "account": source_account,
@@ -2417,13 +2440,15 @@ class AtomLedger:
                     species,
                     movement_scale_kg,
                 )
-                if kg >= -tolerance_kg:
+                if kg >= 0.0:
                     continue
                 if not policy.allow_negative:
                     raise OverdraftError(
                         f"insufficient available {species!r} in normal account {account!r}: "
                         f"balance would be {kg:.12g} kg"
                     )
+                if kg >= -tolerance_kg:
+                    continue
                 limit = policy.credit_limit_kg_by_species.get(species)
                 if limit is None:
                     # b-284: NOT an overdraw. The two OverdraftErrors either side
@@ -2727,20 +2752,42 @@ def _lot_unattributed_atom_moles(
     lot: MaterialLot,
     registry: Mapping[str, Any],
 ) -> dict[str, float]:
-    known_by_element: defaultdict[str, float] = defaultdict(float)
-    for elements in lot.origin_atom_moles.values():
-        _merge_element_amounts(known_by_element, elements)
-    return {
-        str(element): amount
-        for element, physical in lot.atom_moles_for(registry).items()
-        if (
-            amount := max(
-                0.0,
-                float(physical) - known_by_element.get(str(element), 0.0),
-            )
+    unattributed = {}
+    for element, physical in lot.atom_moles_for(registry).items():
+        unresolved_share = _unresolved_origin_share(
+            float(physical),
+            (
+                float(elements.get(str(element), 0.0))
+                for elements in lot.origin_atom_moles.values()
+            ),
         )
-        > 0.0
-    }
+        amount = float(physical) * unresolved_share
+        if amount > 0.0:
+            unattributed[str(element)] = amount
+    return unattributed
+
+
+def _unresolved_origin_share(
+    physical_atoms: float,
+    attributed_origin_atoms: Iterable[float],
+) -> float:
+    """Return the unassigned share of a physical element pool.
+
+    Premise: origin-bearing lots report absolute mol-atoms while share books
+    represent every origin as a fraction of physical stock. Algebra divides
+    known origin amounts by stock before summing, then reports any missing
+    share; callers recover the amount as stock × share. Units are
+    dimensionless. Limit: excess known origin amounts remain subject to the
+    lot closure validation and are not reclassified as unresolved.
+    """
+    stock = max(0.0, float(physical_atoms))
+    if stock == 0.0:
+        return 0.0
+    known_share = math.fsum(
+        max(0.0, float(amount)) / stock
+        for amount in attributed_origin_atoms
+    )
+    return max(0.0, 1.0 - known_share)
 
 
 def _project_origin_unattributed_debt(

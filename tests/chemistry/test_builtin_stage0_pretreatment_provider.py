@@ -46,6 +46,7 @@ import pytest
 from engines.builtin.stage0_pretreatment import (
     BuiltinStage0PretreatmentProvider,
     REACTION_FAMILY_BOUDOUARD,
+    REACTION_FAMILY_CATION_SULFATE_CARBON,
     REACTION_FAMILY_COMPLETE_OXIDATION,
     REACTION_FAMILY_PERCHLORATE,
     REACTION_FAMILY_SULFATE_CARBON,
@@ -56,7 +57,7 @@ from simulator.account_ids import (
     OXYGEN_STORED_ACCOUNTS,
     OXYGEN_VENTED_ACCOUNTS,
 )
-from simulator.accounting import MaterialOriginError
+from simulator.accounting import AtomLedger, LedgerTransition, MaterialOriginError
 from simulator.accounting.formulas import (
     ATOMIC_WEIGHTS_G_PER_MOL,
     resolve_species_formula,
@@ -73,7 +74,7 @@ from simulator.chemistry.kernel import (
     LedgerTransitionProposal,
 )
 from simulator.chemistry.kernel.dto import ProviderAccountView
-from tests.chemistry.conftest import _atom_check, _build_sim
+from tests.chemistry.conftest import _atom_check, _build_sim, _load_yaml
 
 
 def _dispatch_bound_proposal(kernel, proposal):
@@ -914,10 +915,105 @@ def test_sulfate_carbon_matches_legacy_stoich(
     # Expected: SO2 = extent_mol = 2.0; CO = extent_mol = 2.0.
     assert abs(so2_mol - extent_mol) < 1e-12
     assert abs(co_mol - extent_mol) < 1e-12
+    source_map = result.diagnostic["_origin_credit_sources"]["terminal.offgas"]
+    # Each product's carbon and oxygen are mapped to the reactants that carry
+    # those atoms; this keeps the source share on both sulfate-carbon products.
+    assert source_map["CO"]["C"] == [{
+        "account": "process.reagent_inventory",
+        "species": "C",
+        "mol_atoms": pytest.approx(extent_mol),
+    }]
+    assert source_map["CO"]["O"] == [{
+        "account": "process.stage0_salt_feed",
+        "species": "SO3",
+        "mol_atoms": pytest.approx(extent_mol),
+    }]
+    assert source_map["SO2"]["S"][0]["mol_atoms"] == pytest.approx(
+        extent_mol
+    )
+    assert source_map["SO2"]["O"][0]["mol_atoms"] == pytest.approx(
+        2.0 * extent_mol
+    )
     assert result.diagnostic["reagent_consumed_kg"] == pytest.approx(
         c_consumed_kg)
     assert proposal.debits["process.reagent_inventory"]["C"] == pytest.approx(
         c_consumed_kg / M_C)
+
+
+def test_cation_sulfate_products_inherit_each_reactant_origin():
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        _load_yaml("vapor_pressures.yaml"),
+        _load_yaml("feedstocks.yaml"),
+        _load_yaml("setpoints.yaml"),
+    )
+    registry = sim.species_formula_registry
+    formula_mass = {
+        species: resolve_species_formula(
+            species, registry
+        ).molar_mass_kg_per_mol()
+        for species in ("CaSO4", "C", "SO2", "CO", "CaO")
+    }
+    result = BuiltinStage0PretreatmentProvider().dispatch(IntentRequest(
+        intent=ChemistryIntent.STAGE0_PRETREATMENT,
+        account_view=ProviderAccountView(
+            accounts={
+                "process.stage0_salt_feed": {},
+                "process.reagent_inventory": {},
+            },
+            species_formula_registry=registry,
+        ),
+        temperature_C=25.0,
+        pressure_bar=1.0e-6,
+        control_inputs={
+            "reaction_family": REACTION_FAMILY_CATION_SULFATE_CARBON,
+            "debits": (
+                ("process.stage0_salt_feed", {"CaSO4": formula_mass["CaSO4"]}),
+                ("process.reagent_inventory", {"C": formula_mass["C"]}),
+            ),
+            "products_kg": {
+                "SO2": formula_mass["SO2"],
+                "CO": formula_mass["CO"],
+            },
+            "oxide_products_kg": {"CaO": formula_mass["CaO"]},
+        },
+    ))
+    assert result.status == "ok"
+    proposal = result.transition
+    assert proposal is not None
+
+    ledger = AtomLedger(registry=registry)
+    ledger.load_external_mol(
+        "process.stage0_salt_feed", {"CaSO4": 1.0},
+        source="cation sulfate feed", material_origin="feedstock",
+    )
+    ledger.load_external_mol(
+        "process.reagent_inventory", {"C": 1.0},
+        source="reagent carbon", material_origin="reagent",
+    )
+    origin_meta = {
+        "origin_credit_sources": result.diagnostic["_origin_credit_sources"]
+    }
+    applied = ledger.apply(LedgerTransition(
+        name="cation_sulfate_carbon_origin_mapping",
+        debits=tuple(
+            ledger.debit_mol(account, species_moles)
+            for account, species_moles in proposal.debits.items()
+        ),
+        credits=tuple(
+            ledger.credit_mol(account, species_moles, meta=origin_meta)
+            for account, species_moles in proposal.credits.items()
+        ),
+    ))
+    applied.validate_conservation(registry)
+
+    offgas = next(lot for lot in applied.credits if lot.account == "terminal.offgas")
+    oxide = next(lot for lot in applied.credits if lot.account == "process.cleaned_melt")
+    assert offgas.origin_atom_moles["reagent"]["C"] == pytest.approx(1.0)
+    assert offgas.origin_atom_moles["feedstock"]["O"] == pytest.approx(3.0)
+    assert offgas.origin_atom_moles["feedstock"]["S"] == pytest.approx(1.0)
+    assert oxide.origin_atom_moles["feedstock"]["Ca"] == pytest.approx(1.0)
+    assert oxide.origin_atom_moles["feedstock"]["O"] == pytest.approx(1.0)
 
 
 def test_boudouard_matches_legacy_stoich(
@@ -984,6 +1080,22 @@ def test_boudouard_matches_legacy_stoich(
         c_consumed_kg)
     assert proposal.debits["process.reagent_inventory"]["C"] == pytest.approx(
         extent_mol)
+    source_map = result.diagnostic["_origin_credit_sources"]["terminal.offgas"]
+    # Boudouard's two CO carbon atoms are sourced half from C and half from
+    # CO2; the two oxygen atoms come only from the CO2 molecule.
+    carbon_rows = source_map["CO"]["C"]
+    assert {
+        (row["account"], row["species"]): row["mol_atoms"]
+        for row in carbon_rows
+    } == {
+        ("process.reagent_inventory", "C"): pytest.approx(extent_mol),
+        ("reservoir.stage0_process_gas", "CO2"): pytest.approx(extent_mol),
+    }
+    assert source_map["CO"]["O"] == [{
+        "account": "reservoir.stage0_process_gas",
+        "species": "CO2",
+        "mol_atoms": pytest.approx(2.0 * extent_mol),
+    }]
 
 
 def test_boudouard_source_origin_is_typed_and_not_inferred_from_account(

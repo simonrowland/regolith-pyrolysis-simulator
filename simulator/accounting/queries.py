@@ -858,12 +858,15 @@ class AccountingQueries:
             for account in OXYGEN_STORED_ACCOUNTS
         }
         vented_by_source = {
-            account: _ledger_o2_kg(self.ledger, account)
+            account: _o2_vent_origin_partition_kg(self.ledger, account)[
+                "non_external"
+            ]
             for account in OXYGEN_VENTED_ACCOUNTS
         }
-        external_bubbler_vented = _ledger_o2_kg(
-            self.ledger, OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT
-        )
+        external_bubbler_vented = math.fsum(
+            _o2_vent_origin_partition_kg(self.ledger, account)["external"]
+            for account in OXYGEN_VENTED_ACCOUNTS
+        ) + _ledger_o2_kg(self.ledger, OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT)
         captured_by_source = {
             account: _ledger_o2_kg(self.ledger, account)
             for account in OXYGEN_CAPTURED_ACCOUNTS
@@ -1290,6 +1293,26 @@ class AccountingQueries:
 def _ledger_o2_kg(ledger: Any, account: str) -> float:
     species_kg = ledger.project_account_kg(account)
     return float(species_kg.get(OXYGEN_SPECIES, 0.0))
+
+
+def _o2_vent_origin_partition_kg(ledger: Any, account: str) -> dict[str, float]:
+    origins = ledger.origin_atom_moles_by_account().get(account, {}).get("O", {})
+    unresolved = ledger.unresolved_origin_atom_moles_by_account().get(
+        account, {}
+    ).get("O", 0.0)
+    # O atoms and O2 carry the same oxygen mass. Sum each explicitly tracked
+    # share; unresolved oxygen stays in the non-external vent readout rather
+    # than being inferred as a residual from the physical vent total.
+    external_kg = _oxygen_atom_mol_to_o2_equivalent_kg(
+        float(origins.get("reagent", 0.0))
+    )
+    non_external_kg = _oxygen_atom_mol_to_o2_equivalent_kg(
+        math.fsum((
+            float(origins.get("feedstock", 0.0)),
+            float(unresolved),
+        ))
+    )
+    return {"external": external_kg, "non_external": non_external_kg}
 
 
 def _ratio_or_none(numerator: float, denominator: float) -> float | None:

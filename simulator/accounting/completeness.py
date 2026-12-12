@@ -1014,10 +1014,18 @@ def target_species_yield_by_initial_cleaned_melt(
                 accounts=TARGET_YIELD_PRODUCT_ACCOUNTS,
                 gross_product_target_equiv_mol=gross_product_mol,
             )
-            product_mol = max(0.0, gross_product_mol - min(
-                gross_product_mol,
-                excluded_mol,
-            ))
+            # Premise: terminal product stocks carry live species share vectors.
+            # Algebra sums each allowed element inventory times feedstock and
+            # unresolved shares instead of deriving provenance by subtraction.
+            # Units are target element mol. Limit: bookkeeping reagent species
+            # are excluded before the share lookup.
+            product_mol = _share_book_element_mol(
+                element,
+                queries,
+                accounts=TARGET_YIELD_PRODUCT_ACCOUNTS,
+                species=product_species_kg,
+                origins=("feedstock", "unresolved"),
+            )
             if denominator_mol <= _EPS:
                 results[target] = TargetSpeciesYield(
                     target,
@@ -1286,43 +1294,58 @@ def vapor_contract_completeness(
     gross_product_account_mol = _contract_target_equivalent_mol(
         contract, product_kg, "product"
     )
-    product_account_mol = gross_product_account_mol
     reagent_provenance = _contract_reagent_provenance_target_equivalent_mol(
         contract, queries
     )
-    product_non_feedstock_mol = _non_feedstock_reagent_element_mol(
+    _non_feedstock_reagent_element_mol(
         contract.element,
         queries,
         accounts=product_accounts,
         gross_surface_target_equiv_mol=gross_product_account_mol,
     )
-    product_account_mol = max(
-        0.0,
-        product_account_mol - min(product_account_mol, product_non_feedstock_mol),
+    # Premise: tracked stocks carry a share vector for each element/source.
+    # Algebra sums physical atom mol × (feedstock share + unresolved share)
+    # over contract-allowed species. Units are target element mol. Limit:
+    # missing vectors refuse; unresolved origin is not labeled as reagent.
+    product_account_mol = _share_book_element_mol(
+        contract.element,
+        queries,
+        accounts=product_accounts,
+        species=contract.allowed_species,
+        origins=("feedstock", "unresolved"),
     )
     product_mol = product_account_mol + reagent_provenance.feedstock_recovered_mol
     residual_mol = _contract_residual_target_equivalent_mol(
         contract, residual_kg
     )
-    residual_non_feedstock_mol = _non_feedstock_reagent_element_mol(
+    _non_feedstock_reagent_element_mol(
         contract.element,
         queries,
         accounts=contract.residual_accounts,
         gross_surface_target_equiv_mol=residual_mol,
     )
-    residual_mol = max(
-        0.0,
-        residual_mol - min(residual_mol, residual_non_feedstock_mol),
+    residual_mol = _share_book_element_mol(
+        contract.element,
+        queries,
+        accounts=contract.residual_accounts,
+        species=contract.residual_species,
+        origins=("feedstock", "unresolved"),
     )
     wall_mol = _contract_target_equivalent_mol(contract, wall_kg, "wall")
     if contract.wall_account:
-        wall_non_feedstock_mol = _non_feedstock_reagent_element_mol(
+        _non_feedstock_reagent_element_mol(
             contract.element,
             queries,
             account_pattern=contract.wall_account,
             gross_surface_target_equiv_mol=wall_mol,
         )
-        wall_mol = max(0.0, wall_mol - min(wall_mol, wall_non_feedstock_mol))
+        wall_mol = _share_book_element_mol(
+            contract.element,
+            queries,
+            account_pattern=contract.wall_account,
+            species=contract.allowed_species,
+            origins=("feedstock", "unresolved"),
+        )
     if wall_mol > _WALL_EPS and not contract.wall_account:
         raise CompletionContractBlocked(
             f"{contract.contract_id}: wall deposit present without wall term"
@@ -1736,6 +1759,78 @@ def _feedstock_recovered_reagent_kg(element: str, queries: Any) -> float:
     )
 
 
+def _share_book_element_mol(
+    element: str,
+    queries: Any,
+    *,
+    origins: tuple[str, ...],
+    accounts: tuple[str, ...] = (),
+    account_pattern: str | None = None,
+    species: Any = None,
+) -> float:
+    """Project selected origin shares onto current physical element stock."""
+    ledger = getattr(queries, "ledger", None)
+    balances = getattr(ledger, "mol_by_account", None)
+    if ledger is None or not callable(balances):
+        raise CompletionContractBlocked("origin share ledger is unavailable")
+    account_mol = balances()
+    selected = set(str(account) for account in accounts)
+    if account_pattern is not None:
+        pattern = str(account_pattern)
+        if pattern.endswith("*"):
+            prefix = pattern[:-1]
+            selected.update(
+                str(account)
+                for account in account_mol
+                if str(account).startswith(prefix)
+            )
+        else:
+            selected.add(pattern)
+    species_filter = (
+        set(str(name) for name in species)
+        if species is not None else None
+    )
+    total = 0.0
+    for account in selected:
+        elements = account_mol.get(account, {})
+        account_shares = getattr(ledger, "_origin_shares", {}).get(
+            account, {}
+        ).get(element)
+        per_species_shares = getattr(
+            ledger, "_species_origin_shares", {}
+        ).get(account, {}).get(element, {})
+        for species_name, raw_mol in elements.items():
+            if species_filter is not None and species_name not in species_filter:
+                continue
+            species_mol = max(0.0, float(raw_mol))
+            if species_mol <= 0.0:
+                continue
+            formula = resolve_species_formula(species_name, ledger.registry)
+            coefficient = float(formula.elements.get(element, 0.0))
+            if coefficient <= 0.0:
+                continue
+            if account_shares is not None:
+                share_vector = account_shares
+            elif ledger._is_authorized_reagent_credit(account, species_name):
+                share_vector = {"reagent": 1.0}
+            else:
+                share_vector = per_species_shares.get(species_name)
+                if not share_vector:
+                    raise CompletionContractBlocked(
+                        "origin share missing for completeness projection: "
+                        f"{account}.{species_name}.{element}"
+                    )
+            selected_share = math.fsum(
+                float(share_vector.get(origin, 0.0)) for origin in origins
+            )
+            # Premise: the ledger owns the live share vector for this pool.
+            # Algebra: physical species mol × element coefficient × selected
+            # origin share. Units are mol element atoms; limits are the supplied
+            # account/species selection, with no share inferred from a remainder.
+            total += species_mol * coefficient * selected_share
+    return total
+
+
 def _credit_line_reagent_kg(element: str, queries: Any) -> float:
     helper = getattr(queries, "c3_alkali_credit_outstanding_kg_by_species", None)
     if not callable(helper):
@@ -1743,13 +1838,21 @@ def _credit_line_reagent_kg(element: str, queries: Any) -> float:
     credit_kg = _reagent_mapping_species_kg(helper(), element, "credit_line")
     if credit_kg <= _EPS:
         return 0.0
-    reagent_kg = _species_kg_by_accounts(queries, ("process.reagent_inventory",))
-    process_reagent_kg = _non_negative_number(
-        reagent_kg.get(element, 0.0),
-        f"process.reagent_inventory.{element}",
+    # Premise: recovered feedstock and charged reagent share this account.
+    # Algebra reads reagent mol from the ledger share and converts with the
+    # registry atomic mass. Units are kg element; the outstanding credit line
+    # caps eligibility, while no gross-minus-feedstock residual assigns origin.
+    reagent_mol = _share_book_element_mol(
+        element,
+        queries,
+        accounts=("process.reagent_inventory",),
+        species=(element,),
+        origins=("reagent",),
     )
-    feedstock_kg = _feedstock_recovered_reagent_kg(element, queries)
-    return min(credit_kg, max(0.0, process_reagent_kg - feedstock_kg))
+    molar_mass_g_mol = resolve_species_formula(
+        element, getattr(queries.ledger, "registry", {})
+    ).molar_mass_g_mol
+    return min(credit_kg, reagent_mol * float(molar_mass_g_mol) / 1000.0)
 
 
 def _non_feedstock_reagent_element_mol(
@@ -2053,18 +2156,50 @@ def _target_element_required_provenance_mol(element: str, queries: Any) -> float
     introduced_mol = declared_mol + credit_mol
     if introduced_mol <= _EPS:
         return inventory_mol
-    # Unspent and live-inventory surfaces overlap: subtract their maximum once
-    # from total declared-plus-credited introduction to obtain spent provenance.
-    live_unspent_mol = max(unspent_mol, inventory_mol)
-    return max(0.0, introduced_mol - live_unspent_mol)
+    # Premise: current reagent shares are stored on each account; inventory
+    # accounts are the unspent portion. Algebra directly sums reagent share
+    # atoms outside those inventories, equivalent to deployed provenance
+    # without subtracting live stock from an input total. Units are mol atoms.
+    # Limit: only configured additive/credit signals enable this completeness
+    # gate; unconfigured reagent shares are still reported by the ledger.
+    ledger = getattr(queries, "ledger", None)
+    if ledger is None:
+        raise CompletionContractBlocked("origin share ledger is unavailable")
+    account_origins = ledger.origin_atom_moles_by_account()
+    return math.fsum(
+        float(element_origins.get("reagent", 0.0))
+        for account, elements in account_origins.items()
+        if account != "process.reagent_inventory"
+        and not str(account).startswith("reservoir.reagent.")
+        and (element_origins := elements.get(element)) is not None
+    )
 
 
 def _external_unspent_additive_reagent_element_mol(element: str, queries: Any) -> float:
-    unspent_mol = _unspent_additive_reagent_element_mol(element, queries)
-    recovered_mol = _feedstock_recovered_reagent_element_mol(element, queries)
-    if math.isinf(unspent_mol):
+    helper = getattr(queries, "unspent_additive_reagents_kg", None)
+    if not callable(helper):
+        return 0.0
+    values = helper()
+    if not isinstance(values, Mapping):
         return math.inf
-    return max(0.0, unspent_mol - recovered_mol)
+    if not any(
+        _unspent_reagent_element(str(species)) == element
+        for species in values
+    ):
+        return 0.0
+    # The live reagent shares separate charged reagent from feedstock Na/K
+    # recovered into the same process inventory. Amount × reagent share is
+    # mol atoms; only species named by the unspent-additive surface qualify.
+    return _share_book_element_mol(
+        element,
+        queries,
+        accounts=(
+            f"reservoir.reagent.{element}",
+            "process.reagent_inventory",
+        ),
+        species=(element,),
+        origins=("reagent",),
+    )
 
 
 def _unspent_additive_reagent_element_mol(element: str, queries: Any) -> float:
@@ -2099,9 +2234,17 @@ def _credit_line_reagent_element_mol(element: str, queries: Any) -> float:
 
 
 def _external_reagent_inventory_element_mol(element: str, queries: Any) -> float:
-    inventory_mol = _reagent_inventory_element_mol(element, queries)
-    recovered_mol = _feedstock_recovered_reagent_element_mol(element, queries)
-    return max(0.0, inventory_mol - recovered_mol)
+    # Premise: process.reagent_inventory can contain both recovered feedstock
+    # and charged reagent. Algebra reads the live reagent-origin share directly
+    # in mol element atoms, so recovered feedstock is not inferred by subtraction.
+    # Limit: this surface covers the process inventory account only.
+    return _share_book_element_mol(
+        element,
+        queries,
+        accounts=("process.reagent_inventory",),
+        species=(element,),
+        origins=("reagent",),
+    )
 
 
 def _reagent_inventory_element_mol(element: str, queries: Any) -> float:

@@ -654,8 +654,10 @@ def test_provider_partition_projection_tracks_changes_on_both_runtime_paths(
                 "o2_vented_mol": vented_mol,
                 "melt_o2_vented_mol": vented_mol,
                 "external_o2_vented_mol": 0.0,
+                "o2_admitted_mol": admitted_mol,
                 "o2_relieved_mol": vented_mol,
                 "o2_held_mol": 0.0,
+                "physical_o2_debited_mol": admitted_mol + vented_mol,
             }
         )
 

@@ -7,7 +7,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from simulator.accounting.exceptions import AccountingError, OriginUnresolvedError
+from simulator.accounting.exceptions import (
+    AccountingError,
+    OriginUnresolvedError,
+    OverdraftError,
+)
 from simulator.accounting.ledger import (
     AccountPolicy,
     AtomLedger,
@@ -98,6 +102,34 @@ def test_initial_balance_clips_negative_tolerance_dust_to_zero():
 def test_initial_balance_refuses_negative_mass_below_tolerance():
     with pytest.raises(AccountingError):
         AtomLedger(initial_balances={"initial": {"Si": -2e-12}})
+
+
+def test_unauthorized_subtolerance_overdraw_moves_only_available_stock():
+    ledger = AtomLedger()
+    account = "process.raw_feedstock"
+    sodium_mass = resolve_species_formula("Na", ledger.registry).molar_mass_kg_per_mol()
+    ledger.load_external_mol(
+        account,
+        {"Na": 1.0},
+        source="one-mol stock",
+        material_origin="feedstock",
+    )
+
+    # Premise: normal accounts may not carry negative stock. Algebra: the
+    # requested 1 + 1e-14 mol is within the full-stock kg/molar-mass identity
+    # tolerance, so the canonical debit and matching credit are exactly the
+    # stored 1 mol. Units are mol Na and kg Na. Limit: larger excesses still
+    # raise OverdraftError.
+    applied = ledger.move(
+        "subtolerance_overdraw_is_full_stock",
+        account,
+        "terminal.offgas",
+        {"Na": (1.0 + 1.0e-14) * sodium_mass},
+    )
+
+    assert applied.debits[0].species_moles_for(ledger.registry)["Na"] == 1.0
+    assert ledger.mol_by_account(account)["Na"] == 0.0
+    assert ledger.mol_by_account("terminal.offgas")["Na"] == 1.0
 
 
 def test_near_full_debit_retains_unmatched_species_residue():
@@ -1101,7 +1133,7 @@ def test_opt_in_origin_invariant_names_transition_account_element_and_sums(
         ledger.transfer("invariant_transition", (), ())
     message = str(caught.value)
     assert "invariant_transition" in message
-    assert "account=process.cleaned_melt" in message
+    assert "account='process.cleaned_melt'" in message
     assert "element=Ti" in message
     assert "sum=0.5" in message
 

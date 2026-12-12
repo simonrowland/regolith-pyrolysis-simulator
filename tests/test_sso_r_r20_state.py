@@ -967,7 +967,7 @@ def test_production_hour_partial_cleaned_melt_o_debit_is_pro_rata(
             sim.species_formula_registry
         ).items()
     )
-    assert feo_debit.attribution_method_by_element["O"] == "pool_ratio"
+    assert feo_debit.attribution_method_by_element["O"] == "tracked"
     # Premise: this is a partial FeO loss from the loaded melt. Algebra: its
     # O debit W is positive and less than the input O inventory I; both are
     # mol O-atoms. Limit: this test's 0.05 mol O2 dose and one FeO carrier.
@@ -1120,16 +1120,34 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                     committed_o2_debit_mol = 0.0
                     if required_o2_mol > 0.0:
                         transition_name = str(diagnostic["transition_name"])
-                        match_index = next(
-                            index
-                            for index, transition in enumerate(hour_transitions)
+                        matching = [
+                            transition
+                            for transition in hour_transitions
                             if transition.name == transition_name
-                        )
-                        committed_transition = hour_transitions.pop(match_index)
+                            and math.isclose(
+                                math.fsum(
+                                    _transition_account_species_mol(
+                                        sim,
+                                        transition,
+                                        side="debits",
+                                        account=account,
+                                        species="O2",
+                                    )
+                                    for account in (
+                                        "process.overhead_gas",
+                                        "reservoir.fo2_buffer",
+                                    )
+                                ),
+                                applied_o2_mol,
+                                rel_tol=1.0e-12,
+                                abs_tol=1.0e-12,
+                            )
+                        ]
+                        assert len(matching) == 1
                         committed_o2_debit_mol = math.fsum(
                             _transition_account_species_mol(
                                 sim,
-                                committed_transition,
+                                matching[0],
                                 side="debits",
                                 account=account,
                                 species="O2",
@@ -1465,9 +1483,9 @@ def test_c3_shuttle_na_and_na2_vapour_keep_mixed_parent_origins(
     overhead_mol = sim.atom_ledger.mol_by_account().get(
         "process.overhead_gas", {}
     )
-    species_na_shares = sim.atom_ledger._species_origin_shares[
-        "process.overhead_gas"
-    ]["Na"]
+    overhead_na_shares = sim.atom_ledger._species_origin_shares.get(
+        "process.overhead_gas", {}
+    ).get("Na", {})
     for species in ("Na", "Na2"):
         atoms_per_molecule = float(
             resolve_species_formula(
@@ -1475,7 +1493,12 @@ def test_c3_shuttle_na_and_na2_vapour_keep_mixed_parent_origins(
             ).elements["Na"]
         )
         physical_atoms = float(overhead_mol.get(species, 0.0)) * atoms_per_molecule
-        shares = species_na_shares[species]
+        shares = overhead_na_shares.get(species, {})
+        if physical_atoms == 0.0:
+            # An empty account drops its share vector with the zero stock.
+            assert not shares
+            continue
+        assert shares
         # Premise: the share book stores composition, not a second atom stock.
         # Algebra: sum(origin shares)=1, and physical Na atoms are species mol
         # × Na coefficient. Units are dimensionless shares and mol Na-atoms.
@@ -2229,7 +2252,7 @@ def test_o2_bubbler_external_passthrough_not_terminal_product_o2() -> None:
         passthrough_mol
     )
     assert sim.atom_ledger.kg_by_account(
-        "terminal.oxygen_bubbler_external_vented_to_vacuum"
+        "terminal.oxygen_melt_offgas_stored"
     )["O2"] == pytest.approx(passthrough_kg)
     assert sim.atom_ledger.kg_by_account(
         "terminal.oxygen_melt_offgas_stored"
@@ -2276,10 +2299,10 @@ def test_carrier_inlet_o2_bleed_is_external_offgas_not_product(monkeypatch) -> N
     assert result.diagnostic["external_o2_bled_mol"] == pytest.approx(
         inlet_o2_mol, rel=0.0, abs=1.0e-14
     )
-    external_account = sim.atom_ledger.kg_by_account(
-        OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT
+    stored_account = sim.atom_ledger.kg_by_account(
+        "terminal.oxygen_melt_offgas_stored"
     )
-    assert external_account["O2"] == pytest.approx(
+    assert stored_account["O2"] == pytest.approx(
         inlet_o2_mol * OXYGEN_MOLAR_MASS_KG_PER_MOL,
         rel=0.0,
         abs=1.0e-15,
@@ -2293,15 +2316,15 @@ def test_carrier_inlet_o2_bleed_is_external_offgas_not_product(monkeypatch) -> N
     assert sim._o2_bubbler_external_o2_overhead_mol() == pytest.approx(
         0.0, rel=0.0, abs=1.0e-14
     )
-    external_credit = next(
+    stored_credit = next(
         lot
         for lot in reversed(sim.atom_ledger.transitions[-1].credits)
-        if lot.account == OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT
+        if lot.account == "terminal.oxygen_melt_offgas_stored"
     )
-    assert external_credit.origin_atom_moles["reagent"]["O"] == pytest.approx(
+    assert stored_credit.origin_atom_moles["reagent"]["O"] == pytest.approx(
         2.0 * inlet_o2_mol, rel=0.0, abs=1.0e-14
     )
-    assert external_credit.origin_atom_moles.get("feedstock", {}).get(
+    assert stored_credit.origin_atom_moles.get("feedstock", {}).get(
         "O", 0.0
     ) == pytest.approx(0.0, rel=0.0, abs=1.0e-14)
 
@@ -2384,16 +2407,16 @@ def test_mixed_origin_bleed_credits_keep_o2_and_sio_source_lots(monkeypatch) -> 
     bleed = sim._dispatch_overhead_bleed(force_drain_all=True)
     assert bleed.transition is not None
     transition = sim.atom_ledger.transitions[-1]
-    external_o2 = next(
+    stored_o2 = next(
         lot
         for lot in transition.credits
-        if lot.account == OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT
+        if lot.account == "terminal.oxygen_melt_offgas_stored"
         and "O2" in lot.species_kg
     )
-    assert external_o2.origin_atom_moles["reagent"]["O"] == pytest.approx(
+    assert stored_o2.origin_atom_moles["reagent"]["O"] == pytest.approx(
         2.0 * inlet_o2_mol, rel=0.0, abs=1.0e-14
     )
-    assert external_o2.origin_atom_moles.get("feedstock", {}).get(
+    assert stored_o2.origin_atom_moles.get("feedstock", {}).get(
         "O", 0.0
     ) == pytest.approx(0.0, rel=0.0, abs=1.0e-14)
     melt_o2_credit_lots = [
@@ -2667,17 +2690,17 @@ def test_inlet_o2_bleed_is_not_product_oxygen_in_yield_disposition(
         row for row in payload["fraction_table"]["rows"]
         if row["element"] == "O"
     )
-    external_streams = [
+    vent_streams = [
         stream for stream in payload["terminal_species_streams"]
-        if stream["account"] == OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT
+        if stream["account"] == "terminal.oxygen_melt_offgas_vented_to_vacuum"
     ]
     # Premise: a well-mixed inlet-only O2 bleed remains reagent-origin and
     # maps to offgas_vented. Algebra: feedstock O in product_oxygen is zero
     # because the stream's reagent fraction is 1; units are element fractions.
     # Limit: melt-derived oxygen still uses its separate product bins.
     assert oxygen["destination_fractions"].get("product_oxygen", 0.0) == 0.0
-    assert len(external_streams) == 1
-    assert external_streams[0]["destination"] == "offgas_vented"
+    assert len(vent_streams) == 1
+    assert vent_streams[0]["destination"] == "offgas_vented"
     assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
 
 
@@ -2757,7 +2780,12 @@ def test_overhead_o2_origin_limits_are_molecule_scoped(
 
 @pytest.mark.parametrize(
     ("inlet_o2_mol", "coproduct_o2_mol"),
-    [(2.0, 8.0), (1.0e-12, 10.0 - 1.0e-12)],
+    [
+        (2.0, 8.0),
+        (1.0e-12, 10.0 - 1.0e-12),
+        (10.0 - 1.0e-12, 1.0e-12),
+    ],
+    ids=["mixed", "reagent-trace", "feedstock-trace"],
 )
 def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
     monkeypatch, inlet_o2_mol: float, coproduct_o2_mol: float,
@@ -2822,12 +2850,11 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
     result = sim._dispatch_overhead_bleed(force_drain_all=True)
 
     assert result.transition is not None
-    # Premise: each parameter case has 10 mol total O2. Admission is 0.1 mol,
-    # cistern fill is 0.2 mol, and physical relief is 10 - 0.1 - 0.2 = 9.7
-    # mol. The separate relief accounts receive 9.7*inlet/10 reagent and
-    # 9.7*coproduct/10 feedstock; stored and cistern credits keep their full
-    # physical amounts with both shares. O atoms are twice O2 molecules. Units
-    # are mol O2 and mol O-atoms; cases include 2/8 and trace-inlet limits.
+    # Premise: each case has 10 mol total O2. Admission is 0.1 mol, cistern
+    # fill is 0.2 mol, and physical relief is 10 - 0.1 - 0.2 = 9.7 mol,
+    # independent of its origin mix. The 9.7*inlet/10 value is only an
+    # external-share readout; one vent credit carries all relief at the input
+    # shares. O atoms are twice O2 molecules. Units are mol O2 and mol O-atoms.
     expected_admitted = (
         0.1 * OXYGEN_MOLAR_MASS_KG_PER_MOL
         / OXYGEN_MOLAR_MASS_KG_PER_MOL
@@ -2840,12 +2867,8 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
         inlet_o2_mol + coproduct_o2_mol
         - expected_admitted - expected_accumulated
     )
-    expected_external_vented = (
+    expected_external_vent_readout = (
         expected_relieved * inlet_o2_mol
-        / (inlet_o2_mol + coproduct_o2_mol)
-    )
-    expected_melt_vented = (
-        expected_relieved * coproduct_o2_mol
         / (inlet_o2_mol + coproduct_o2_mol)
     )
     relief_capacity_mol = (
@@ -2890,19 +2913,9 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
         rel=1.0e-10,
         abs=1.0e-14,
     )
-    external = next(
-        lot for lot in transition.credits
-        if lot.account == OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT
+    assert result.diagnostic["external_o2_bled_mol"] == pytest.approx(
+        expected_external_vent_readout, rel=1.0e-10, abs=1.0e-25
     )
-    assert external.species_moles_for(sim.species_formula_registry)["O2"] == (
-        pytest.approx(expected_external_vented, rel=1.0e-10, abs=1.0e-25)
-    )
-    assert external.origin_atom_moles["reagent"]["O"] == pytest.approx(
-        2.0 * expected_external_vented, rel=1.0e-10, abs=1.0e-25
-    )
-    assert external.origin_atom_moles.get("feedstock", {}).get(
-        "O", 0.0
-    ) == pytest.approx(0.0, rel=0.0, abs=1.0e-14)
     melt_accounts = {
         "terminal.oxygen_melt_offgas_stored",
         "reservoir.oxygen_cistern_liquid_inventory",
@@ -2915,7 +2928,7 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
     expected_physical_by_account = {
         "terminal.oxygen_melt_offgas_stored": expected_admitted,
         "reservoir.oxygen_cistern_liquid_inventory": expected_accumulated,
-        "terminal.oxygen_melt_offgas_vented_to_vacuum": expected_melt_vented,
+        "terminal.oxygen_melt_offgas_vented_to_vacuum": expected_relieved,
     }
     assert {lot.account for lot in feed_lots} == set(expected_physical_by_account)
     for lot in feed_lots:
@@ -2923,16 +2936,12 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
         assert o2_mol == pytest.approx(
             expected_physical_by_account[lot.account], rel=0.0, abs=1.0e-14
         )
-        if lot.account == "terminal.oxygen_melt_offgas_vented_to_vacuum":
-            expected_feedstock_o2 = expected_melt_vented
-            expected_reagent_o2 = 0.0
-        else:
-            expected_feedstock_o2 = o2_mol * coproduct_o2_mol / (
-                inlet_o2_mol + coproduct_o2_mol
-            )
-            expected_reagent_o2 = o2_mol * inlet_o2_mol / (
-                inlet_o2_mol + coproduct_o2_mol
-            )
+        expected_feedstock_o2 = o2_mol * coproduct_o2_mol / (
+            inlet_o2_mol + coproduct_o2_mol
+        )
+        expected_reagent_o2 = o2_mol * inlet_o2_mol / (
+            inlet_o2_mol + coproduct_o2_mol
+        )
         assert lot.origin_atom_moles["feedstock"]["O"] == pytest.approx(
             2.0 * expected_feedstock_o2, rel=1.0e-10, abs=1.0e-25
         )
@@ -2971,14 +2980,17 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
     )
 
 
+@pytest.mark.parametrize(
+    ("inlet_o2_mol", "coproduct_o2_mol"),
+    [(0.05, 0.20), (6.0, 4.0)],
+    ids=["small-mixed", "no-cold-train-6-4-full-drain"],
+)
 def test_production_bleed_keeps_mixed_o2_and_sio_credit_origins(
-    monkeypatch,
+    monkeypatch, inlet_o2_mol: float, coproduct_o2_mol: float,
 ) -> None:
     from simulator.thermal_train import NoColdTrain
 
     sim = _make_sim()
-    inlet_o2_mol = 0.05
-    coproduct_o2_mol = 0.20
     _seed_o2_bubbler_redox_state(sim, fO2_log=-10.0)
     _configure_o2_bubbler(
         sim,
@@ -3012,49 +3024,41 @@ def test_production_bleed_keeps_mixed_o2_and_sio_credit_origins(
     assert result.transition is not None
     transition = sim.atom_ledger.transitions[-1]
     o2_credits = [lot for lot in transition.credits if "O2" in lot.species_kg]
-    external = next(
-        lot for lot in o2_credits
-        if lot.account == OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT
-    )
-    product = next(
-        lot for lot in o2_credits
-        if lot.account == "terminal.oxygen_melt_offgas_stored"
+    assert len(o2_credits) == 1
+    vent = o2_credits[0]
+    assert vent.account == "terminal.oxygen_melt_offgas_stored"
+    assert vent.species_moles_for(sim.species_formula_registry)["O2"] == pytest.approx(
+        inlet_o2_mol + coproduct_o2_mol, rel=0.0, abs=1.0e-14
     )
     sio_offgas = next(
         lot for lot in transition.credits
         if lot.account == "terminal.offgas" and "SiO" in lot.species_kg
     )
-    # Premise: 0.05 mol inlet and 0.20 mol co-evolved O2 are well-mixed
-    # molecules, while the separate 0.40 mol SiO oxygen stays with SiO.
+    # Premise: inlet and co-evolved O2 are well-mixed molecules, while SiO's
+    # oxygen stays in its separate species pool.
     # Algebra: an O2 atom balance doubles each molecule count; units are mol
     # O-atoms. Limits: inlet-only selects reagent, coproduct-only selects
     # feedstock, and zero O2 creates no O2 credit.
-    assert external.origin_atom_moles["reagent"]["O"] == pytest.approx(
+    assert vent.origin_atom_moles["reagent"]["O"] == pytest.approx(
         2.0 * inlet_o2_mol, rel=0.0, abs=1.0e-14
     )
-    assert external.origin_atom_moles.get("feedstock", {}).get(
-        "O", 0.0
-    ) == pytest.approx(0.0, rel=0.0, abs=1.0e-14)
-    assert product.origin_atom_moles["feedstock"]["O"] == pytest.approx(
+    assert vent.origin_atom_moles["feedstock"]["O"] == pytest.approx(
         2.0 * coproduct_o2_mol, rel=0.0, abs=1.0e-14
     )
-    assert product.origin_atom_moles.get("reagent", {}).get(
-        "O", 0.0
-    ) == pytest.approx(0.0, rel=0.0, abs=1.0e-14)
     assert sio_offgas.origin_atom_moles["feedstock"]["O"] == pytest.approx(
-        0.40, rel=0.0, abs=1.0e-14
+        2.0 * coproduct_o2_mol, rel=0.0, abs=1.0e-14
     )
     assert sio_offgas.origin_atom_moles.get("reagent", {}).get(
         "O", 0.0
     ) == pytest.approx(0.0, rel=0.0, abs=1.0e-14)
     assert "O2" not in sim.product_ledger()
     payload = build_yield_disposition(sim)
-    external_streams = [
+    stored_streams = [
         stream for stream in payload["terminal_species_streams"]
-        if stream["account"] == OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT
+        if stream["account"] == "terminal.oxygen_melt_offgas_stored"
     ]
-    assert len(external_streams) == 1
-    assert external_streams[0]["destination"] == "offgas_vented"
+    assert len(stored_streams) == 1
+    assert stored_streams[0]["destination"] == "product_oxygen"
     oxygen = next(
         row for row in payload["fraction_table"]["rows"]
         if row["element"] == "O"

@@ -279,15 +279,14 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
             controls,
             overhead_o2_mol,
         )
-        external_o2_bled_mol = (
-            min(
-                bled_o2_mol,
-                bled_o2_mol * external_o2_holdup_mol / overhead_o2_mol,
-            )
-            if bled_o2_mol > 0.0 and overhead_o2_mol > 0.0
-            else 0.0
+        external_o2_share = (
+            min(max(0.0, external_o2_holdup_mol), overhead_o2_mol)
+            / overhead_o2_mol
+            if overhead_o2_mol > 0.0 else 0.0
         )
-        melt_o2_bled_mol = max(0.0, bled_o2_mol - external_o2_bled_mol)
+        external_o2_bled_mol = 0.0
+        melt_o2_bled_mol = bled_o2_mol
+        melt_o2_vented_mol = 0.0
         actual_o2_debit_mol = bled_o2_mol
         capacity = controls.get("cold_train_capacity")
         o2_held_mol = 0.0
@@ -350,31 +349,27 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
                     ),
                 )
                 external_o2_bled_mol = partition.external_mol
-                o2_stored_mol = partition.admitted_mol
+                o2_stored_mol = partition.physical_admitted_mol
                 o2_accumulated_mol = partition.accumulated_mol
-                melt_o2_vented_mol = partition.relieved_mol
+                melt_o2_vented_mol = partition.physical_relieved_mol
                 o2_held_mol = partition.held_mol
                 actual_o2_debit_mol = partition.debited_mol
                 physical_o2_admitted_mol = partition.physical_admitted_mol
                 physical_o2_accumulated_mol = partition.physical_accumulated_mol
                 physical_o2_relieved_mol = partition.physical_relieved_mol
-                feedstock_share = (
-                    max(0.0, overhead_o2_mol - external_o2_holdup_mol)
-                    / overhead_o2_mol
-                )
-                melt_o2_bled_mol = (
-                    physical_o2_admitted_mol * feedstock_share
-                    + physical_o2_accumulated_mol * feedstock_share
-                    + melt_o2_vented_mol
-                )
             else:
                 o2_stored_mol = 0.0
-                melt_o2_vented_mol = 0.0
+                melt_o2_vented_mol = bled_o2_mol
+                physical_o2_relieved_mol = bled_o2_mol
+                external_o2_bled_mol = bled_o2_mol * external_o2_share
         else:
-            melt_o2_vented_mol = 0.0
-            o2_stored_mol = melt_o2_bled_mol
-            physical_o2_admitted_mol = o2_stored_mol
-        o2_vented_mol = melt_o2_vented_mol + external_o2_bled_mol
+            # No finite cold-train route exists: the entire physical bleed is
+            # retained in the legacy melt-offgas account. Its origin share is
+            # diagnostic only and does not split the destination.
+            o2_stored_mol = bled_o2_mol
+            physical_o2_admitted_mol = bled_o2_mol
+            external_o2_bled_mol = bled_o2_mol * external_o2_share
+        o2_vented_mol = physical_o2_relieved_mol
         debited_mol = dict(candidate_bled_mol)
         if actual_o2_debit_mol > 0.0:
             debited_mol[OXYGEN_SPECIES] = actual_o2_debit_mol
@@ -388,13 +383,9 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
             credits[OXYGEN_CISTERN_LIQUID_INVENTORY_ACCOUNT] = {
                 OXYGEN_SPECIES: o2_accumulated_mol
             }
-        if melt_o2_vented_mol > 0.0:
+        if physical_o2_relieved_mol > 0.0:
             credits[OXYGEN_MELT_OFFGAS_VENTED_ACCOUNT] = {
-                OXYGEN_SPECIES: melt_o2_vented_mol
-            }
-        if external_o2_bled_mol > 0.0:
-            credits[OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT] = {
-                OXYGEN_SPECIES: external_o2_bled_mol
+                OXYGEN_SPECIES: physical_o2_relieved_mol
             }
 
         for species, mol in candidate_bled_mol.items():
@@ -418,35 +409,10 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
                 },
             )
         debits = {PROCESS_OVERHEAD_GAS_ACCOUNT: debited_mol}
-        # O2 storage and cistern credits preserve the complete physical route
-        # amount and inherit its mixed origin shares from overhead. The two
-        # vent accounts are separated by origin, so relief is split as
-        # physical_relief * stock_share. For 10 mol with 2 mol inlet and 8 mol
-        # evolved, 0.1 mol admission and 0.2 mol cistern fill remain 0.1/0.2
-        # mol for every mix; only the 7.7 mol relief is split 20/80. Units are
-        # mol O2 (mol-atoms in the map); inlet-only/evolved-only limits route
-        # their entire relieved share to one vent, and zero O2 emits no rows.
-        # Other O-bearing species (e.g. SiO) remain identity transfers and do
-        # not enter the O2 share calculation.
-        origin_credit_sources: dict[
-            str, dict[str, dict[str, list[dict[str, object]]]]
-        ] = {}
-        for account, species_moles in credits.items():
-            o2_mol = float(species_moles.get(OXYGEN_SPECIES, 0.0))
-            if o2_mol <= 0.0:
-                continue
-            source = {
-                "account": PROCESS_OVERHEAD_GAS_ACCOUNT,
-                "species": OXYGEN_SPECIES,
-                "mol_atoms": 2.0 * o2_mol,
-            }
-            if account == OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT:
-                source["origin"] = "reagent"
-            elif account == OXYGEN_MELT_OFFGAS_VENTED_ACCOUNT:
-                source["origin"] = "feedstock"
-            origin_credit_sources.setdefault(account, {}).setdefault(
-                OXYGEN_SPECIES, {}
-            )["O"] = [source]
+        # Storage, cistern and the single vent each receive their full physical
+        # route amount. The ledger transfers the source share vector to every
+        # destination; the external and melt diagnostic amounts are only
+        # origin readouts and never select an account or change a route.
         atom_proof = build_atom_balance_proof(
             debits, credits, registry, resolve_species_formula
         )
@@ -491,7 +457,6 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
                 "external_o2_vented_kg": (
                     external_o2_bled_mol * molar_mass.get(OXYGEN_SPECIES, 0.0)
                 ),
-                "_origin_credit_sources": origin_credit_sources,
                 "p_ref_Pa": controls.get("p_ref_Pa"),
                 **(
                     {

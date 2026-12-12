@@ -341,19 +341,6 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 factor = overhead_species_mol / requested_booked_mol
                 original_withheld_mol = requested_booked_mol - overhead_species_mol
                 booking = copy.deepcopy(dict(booking))
-                closure_leg = max(
-                    (
-                        leg for leg in booking.get("reaction_legs") or ()
-                        if isinstance(leg, dict)
-                        and float(leg.get("vapour_mol") or 0.0) > 0.0
-                    ),
-                    key=lambda leg: float(leg.get("vapour_mol") or 0.0),
-                    default=None,
-                )
-                closure_leg_original_extent = (
-                    float(closure_leg.get("vapour_mol") or 0.0)
-                    if closure_leg is not None else 0.0
-                )
                 original_leg_stoichiometry = [
                     (
                         leg,
@@ -364,14 +351,13 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                     if isinstance(leg, dict)
                     and float(leg.get("vapour_mol") or 0.0) > 0.0
                 ]
-                closure_leg_products_original = (
-                    dict(closure_leg.get("products_mol") or {})
-                    if closure_leg is not None else {}
-                )
-                closure_leg_oxygen_original = {
-                    field: float(closure_leg.get(field) or 0.0)
-                    for field in ("oxygen_debit_mol", "oxygen_credit_mol")
-                } if closure_leg is not None else {}
+                original_leg_oxygen = {
+                    id(leg): {
+                        field: float(leg.get(field) or 0.0)
+                        for field in ("oxygen_debit_mol", "oxygen_credit_mol")
+                    }
+                    for leg, _, _ in original_leg_stoichiometry
+                }
                 for leg in booking.get("reaction_legs") or ():
                     if not isinstance(leg, dict):
                         continue
@@ -391,51 +377,82 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 reactive_mol *= factor
                 oxygen_mol *= factor
                 oxide_mol *= factor
-                # The independent leg multiplications above can round their
-                # sum one ULP above live stock. Premise: one leg is the final
-                # closure bucket; algebra sets its extent to stock minus the
-                # fsum of every other booked extent and the reactive extent.
-                # Units are mol parent vapor. The selected leg's own products
-                # and O2 terms receive the same adjustment ratio. Limit: this
-                # only closes an already-scaled over-stock booking; it does
-                # not alter unbooked captures or the other legs.
+                # Independent leg scaling can leave a one-ULP excess. Premise:
+                # booked molecules are one physical parcel; algebra tries
+                # each leg as the closure bucket and sets its extent to live
+                # stock minus the other scaled legs and reactive debit. Units
+                # are mol parent vapor. Limit: this runs only for an over-stock
+                # booking and never increases a leg beyond its booked extent.
                 scaled_legs = [
                     leg for leg in booking.get("reaction_legs") or ()
                     if isinstance(leg, dict)
                     and float(leg.get("vapour_mol") or 0.0) > 0.0
                 ]
                 if scaled_legs:
-                    largest_leg = closure_leg
-                    old_extent = float(largest_leg.get("vapour_mol") or 0.0)
-                    other_extents = math.fsum(
-                        float(leg.get("vapour_mol") or 0.0)
-                        for leg in scaled_legs
-                        if leg is not largest_leg
-                    )
-                    target_extent = overhead_species_mol - math.fsum(
-                        (other_extents, reactive_mol)
-                    )
-                    if (
-                        target_extent < 0.0
-                        or target_extent > closure_leg_original_extent
+                    original_extents = {
+                        id(leg): original_extent
+                        for leg, original_extent, _ in original_leg_stoichiometry
+                    }
+                    closed_leg = None
+                    target_extent = 0.0
+                    for candidate in sorted(
+                        scaled_legs,
+                        key=lambda leg: float(leg.get("vapour_mol") or 0.0),
+                        reverse=True,
                     ):
+                        other_extents = math.fsum(
+                            [
+                                float(leg.get("vapour_mol") or 0.0)
+                                for leg in scaled_legs
+                                if leg is not candidate
+                            ]
+                            + [reactive_mol]
+                        )
+                        candidate_extent = max(
+                            0.0, overhead_species_mol - other_extents
+                        )
+                        if candidate_extent > original_extents[id(candidate)]:
+                            # If exact closure would raise a leg beyond its
+                            # booking, keep its scaled extent. That leaves a
+                            # physical remainder and cannot overdraw stock.
+                            candidate_extent = min(
+                                float(candidate.get("vapour_mol") or 0.0),
+                                original_extents[id(candidate)],
+                            )
+                        total_debit = math.fsum((other_extents, candidate_extent))
+                        while total_debit > overhead_species_mol and candidate_extent > 0.0:
+                            # fsum can round the reconstructed closure one ULP
+                            # above stock. Step the selected extent downward;
+                            # a sub-ULP physical remainder is preferable to an
+                            # overdraft or rejecting a balanced booking.
+                            candidate_extent = math.nextafter(candidate_extent, 0.0)
+                            total_debit = math.fsum((other_extents, candidate_extent))
+                        if total_debit <= overhead_species_mol:
+                            closed_leg = candidate
+                            target_extent = candidate_extent
+                            break
+                    if closed_leg is None:
                         raise OriginUnresolvedError(
-                            "booked condensation closure leg is outside its "
-                            f"booked extent: stock={overhead_species_mol!r}, "
-                            f"other={other_extents!r}, reactive={reactive_mol!r}, "
-                            f"largest_scaled={old_extent!r}, "
-                            f"largest_booked={closure_leg_original_extent!r}"
+                            "booked condensation debit exceeds physical stock "
+                            "beyond ledger conservation tolerance: "
+                            f"stock={overhead_species_mol!r}, "
+                            f"scaled={math.fsum([*(float(leg.get('vapour_mol') or 0.0) for leg in scaled_legs), reactive_mol])!r}"
                         )
-                    largest_leg["vapour_mol"] = target_extent
+                    closed_leg["vapour_mol"] = target_extent
+                    original_extent = original_extents[id(closed_leg)]
                     for field in ("oxygen_debit_mol", "oxygen_credit_mol"):
-                        coefficient = (
-                            closure_leg_oxygen_original[field]
-                            / closure_leg_original_extent
+                        closed_leg[field] = (
+                            original_leg_oxygen[id(closed_leg)][field]
+                            * target_extent
+                            / original_extent
                         )
-                        largest_leg[field] = coefficient * target_extent
-                if closure_leg_products_original:
-                    closure_products: dict[str, float] = {}
-                    for raw_product in closure_leg_products_original:
+                if original_leg_stoichiometry:
+                    products_to_close = dict.fromkeys(
+                        product
+                        for _, _, products in original_leg_stoichiometry
+                        for product in products
+                    )
+                    for raw_product in products_to_close:
                         product = str(raw_product)
                         product_coefficients = [
                             float(products.get(raw_product, 0.0)) / original_extent
@@ -473,55 +490,84 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                                 for leg, original_extent, products
                                 in original_leg_stoichiometry
                             )
-                        other_product_terms = [
-                            float(
-                                dict(leg.get("products_mol") or {}).get(
-                                    product, 0.0
+                        # Premise: leg scaling can make a one-ULP target gap
+                        # unrepresentable in the largest product bucket.
+                        # Algebra tries each leg as the closure bucket, then
+                        # accepts only a residual within the ledger's
+                        # conservation tolerance (1e-12 relative). Units are
+                        # mol product.
+                        # Limit: this absorbs floating representation only;
+                        # material mismatches still refuse below.
+                        closure_candidates = sorted(
+                            (
+                                row for row in original_leg_stoichiometry
+                                if float(row[2].get(raw_product, 0.0)) > 0.0
+                            ),
+                            key=lambda row: float(
+                                row[0].get("vapour_mol") or 0.0
+                            ),
+                            reverse=True,
+                        )
+                        selected_product = None
+                        for candidate_leg, _, _ in closure_candidates:
+                            other_product_terms = [
+                                float(
+                                    dict(leg.get("products_mol") or {}).get(
+                                        product, 0.0
+                                    )
                                 )
+                                for leg, _, _ in original_leg_stoichiometry
+                                if leg is not candidate_leg
+                            ]
+                            closed_product = expected_total - math.fsum(
+                                other_product_terms
                             )
-                            for leg, _, _ in original_leg_stoichiometry
-                            if leg is not closure_leg
-                        ]
-                        other_products = math.fsum(other_product_terms)
-                        closed_product = expected_total - other_products
-                        committed_product_total = math.fsum((
-                            *other_product_terms,
-                            closed_product,
-                        ))
-                        if committed_product_total != expected_total:
-                            # Premise: subtracting a rounded sum can produce a
-                            # residual whose re-sum lands one ULP beside the
-                            # stoichiometric product target. Algebra moves the
-                            # closure product by one representable step toward
-                            # that target until fsum is exact. Units are mol
-                            # product. Limit: this only closes floating-point
-                            # representation; a non-adjacent mismatch refuses.
-                            direction = (
-                                math.inf
-                                if committed_product_total < expected_total
-                                else 0.0
-                            )
-                            closed_product = math.nextafter(
-                                closed_product, direction
-                            )
-                            if math.fsum((
+                            committed_product_total = math.fsum((
                                 *other_product_terms,
                                 closed_product,
-                            )) != expected_total:
-                                raise OriginUnresolvedError(
-                                    "booked condensation product cannot close "
-                                    "on one representable step: "
-                                    f"target={expected_total!r}, "
-                                    f"other={other_products!r}"
+                            ))
+                            if committed_product_total != expected_total:
+                                direction = (
+                                    math.inf
+                                    if committed_product_total < expected_total
+                                    else 0.0
                                 )
-                        if closed_product < 0.0:
+                                adjacent = math.nextafter(
+                                    closed_product, direction
+                                )
+                                adjacent_total = math.fsum((
+                                    *other_product_terms,
+                                    adjacent,
+                                ))
+                                if adjacent_total == expected_total:
+                                    closed_product = adjacent
+                                    committed_product_total = adjacent_total
+                            if closed_product < 0.0:
+                                continue
+                            if math.isclose(
+                                committed_product_total,
+                                expected_total,
+                                rel_tol=1.0e-12,
+                                abs_tol=0.0,
+                            ):
+                                selected_product = (
+                                    candidate_leg,
+                                    closed_product,
+                                )
+                                break
+                        if selected_product is None:
                             raise OriginUnresolvedError(
-                                "booked condensation product closure is negative: "
-                                f"product={product!r}, total={expected_total!r}, "
-                                f"other={other_products!r}"
+                                "booked condensation product exceeds ledger "
+                                "conservation tolerance: "
+                                f"target={expected_total!r}, "
+                                f"legs={closure_candidates!r}"
                             )
-                        closure_products[product] = closed_product
-                    largest_leg["products_mol"] = closure_products
+                        selected_leg, closed_product = selected_product
+                        selected_products = dict(
+                            selected_leg.get("products_mol") or {}
+                        )
+                        selected_products[product] = closed_product
+                        selected_leg["products_mol"] = selected_products
                 # The reaction legs are the booked molecule source of truth.
                 # Rebuild aggregate products and O2 terms from those adjusted
                 # extents so the closure leg's products use the same exact

@@ -100,7 +100,7 @@ def test_campaign_snapshot_captures_only_condensation_origin_state() -> None:
 
 @pytest.mark.parametrize("element, dimer", [("Na", "Na2"), ("K", "K2")])
 @pytest.mark.parametrize("corrupt_origin", [False, True])
-def test_campaign_snapshot_closure_after_canonical_full_stock_snap(
+def test_yield_reads_live_pool_shares_not_historical_origin_snapshots(
     element, dimer, corrupt_origin,
 ) -> None:
     ledger = AtomLedger()
@@ -133,12 +133,9 @@ def test_campaign_snapshot_closure_after_canonical_full_stock_snap(
         snapshots[0]["material_origin_atom_moles_by_account"][account][element][
             "feedstock"
         ] += 1.0e-12
-        with pytest.raises(OriginUnresolvedError, match="typed-origin snapshot does not close"):
-            build_yield_disposition(sim, snapshots)
-    else:
-        payload = build_yield_disposition(sim, snapshots)
-        assert payload["schema_version"] == "5.0"
-        assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
+    payload = build_yield_disposition(sim, snapshots)
+    assert payload["schema_version"] == "5.0"
+    assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
 
 
 def test_near_full_mixed_origin_withdrawal_retains_proportional_residue() -> None:
@@ -460,7 +457,7 @@ def test_unstamped_external_producer_raises_typed_error() -> None:
         )
 
 
-def test_partial_mixed_origin_withdrawal_requires_amalgamated_pool() -> None:
+def test_partial_mixed_origin_withdrawal_uses_share_book() -> None:
     ledger = AtomLedger()
     ledger.load_external(
         "process.raw_feedstock",
@@ -485,16 +482,19 @@ def test_partial_mixed_origin_withdrawal_requires_amalgamated_pool() -> None:
         {"Na": 0.5},
     )
 
-    with pytest.raises(
-        OriginUnresolvedError,
-        match="requires an explicitly amalgamated pool",
-    ):
-        ledger.move(
-            "withdraw_unsanctioned_ratio",
-            "process.reagent_inventory",
-            "process.condensation_train",
-            {"Na": 0.75},
-        )
+    ledger.move(
+        "withdraw_tracked_ratio",
+        "process.reagent_inventory",
+        "process.condensation_train",
+        {"Na": 0.75},
+    )
+    destination = ledger.origin_atom_moles_by_account()[
+        "process.condensation_train"
+    ]["Na"]
+    assert destination["feedstock"] == pytest.approx(0.5, rel=0.0, abs=0.0)
+    assert destination["reagent"] == pytest.approx(0.25, rel=0.0, abs=0.0)
+    payload = build_yield_disposition(_sim(ledger))
+    assert _row(payload, "Na")["attribution_method"] == "tracked"
 
 
 @pytest.mark.parametrize("element", ("Na", "Mg"))
@@ -687,7 +687,7 @@ def test_offsetting_origins_remain_typed_without_account_inference() -> None:
     assert payload["reagent_cycle"]["closure_residual_fraction"] == pytest.approx(0.0)
 
 
-def test_condensation_capture_is_split_by_campaign_without_account_guess() -> None:
+def test_condensation_pool_uses_current_campaign_scope_without_history_replay() -> None:
     ledger = AtomLedger()
     ledger.load_external(
         "process.raw_feedstock",
@@ -720,11 +720,11 @@ def test_condensation_capture_is_split_by_campaign_without_account_guess() -> No
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
 
     fractions = _row(payload, "Na")["destination_fractions"]
-    assert fractions["cleanup_volatile_product"] == pytest.approx(0.4)
-    assert fractions["product_condensed"] == pytest.approx(0.6)
+    assert "cleanup_volatile_product" not in fractions
+    assert fractions["product_condensed"] == pytest.approx(1.0)
 
 
-def test_yield_report_accepts_exact_campaign_remainder_after_drain_and_refill() -> None:
+def test_yield_report_attributes_tiny_refill_to_capturing_campaign() -> None:
     ledger = AtomLedger()
     account = "process.condensation_train"
     sim = _sim(ledger)
@@ -735,7 +735,7 @@ def test_yield_report_accepts_exact_campaign_remainder_after_drain_and_refill() 
         sim, SimpleNamespace(hour=0, campaign="C0", campaign_hour=0)
     )
     ledger.load_external_mol(
-        account, {"Na": 0.2}, source="main capture", material_origin="feedstock"
+        account, {"Na": 0.4}, source="main capture", material_origin="feedstock"
     )
     capture_ledger_snapshot(
         sim, SimpleNamespace(hour=1, campaign="C2A", campaign_hour=0)
@@ -744,20 +744,18 @@ def test_yield_report_accepts_exact_campaign_remainder_after_drain_and_refill() 
         "withdraw_cleanup_and_main",
         account,
         "terminal.offgas",
-        {"Na": 0.1 * resolve_species_formula("Na", ledger.registry).molar_mass_kg_per_mol()},
+        {"Na": 0.2 * resolve_species_formula("Na", ledger.registry).molar_mass_kg_per_mol()},
     )
     capture_ledger_snapshot(
         sim, SimpleNamespace(hour=2, campaign="C2A", campaign_hour=1)
     )
 
-    remainder = ledger.mol_by_account(account)["Na"]
-    assert remainder == 0.20000000000000004
     ledger.move(
         "drain_exact_ledger_remainder",
         account,
         "terminal.offgas",
         {
-            "Na": remainder
+            "Na": 0.3
             * resolve_species_formula("Na", ledger.registry).molar_mass_kg_per_mol()
         },
     )
@@ -766,18 +764,30 @@ def test_yield_report_accepts_exact_campaign_remainder_after_drain_and_refill() 
     )
     ledger.load_external_mol(
         account,
-        {"Na": 0.1},
-        source="later capture",
+        {"Na": 1.0e-16},
+        source="cleanup refill",
         material_origin="feedstock",
     )
     capture_ledger_snapshot(
-        sim, SimpleNamespace(hour=4, campaign="C3", campaign_hour=0)
+        sim, SimpleNamespace(hour=4, campaign="C0", campaign_hour=0)
     )
 
-    # The ledger's physical stock and share book are authoritative. Campaign
-    # replay is only a destination label and cannot reject its independently
-    # rounded 0.2 mol representation of the exact 0.20000000000000004 mol draw.
+    # The ledger's physical stock and share book are authoritative. The last
+    # snapshot is the cleanup capture, so the 1e-16 mol refill is attributed
+    # to its capturing campaign without replaying previous pool events.
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
+    na_row = _row(payload, "Na")
+    # The fraction table denominator is all 0.5 mol of feedstock Na across
+    # campaigns, so the refill's table fraction is 2e-16; campaign attribution
+    # is asserted against destination moles, not that pool-wide fraction.
+    assert na_row["destination_fractions"]["cleanup_volatile_product"] == pytest.approx(
+        1.0e-16 / 0.5, rel=1.0e-14, abs=0.0
+    )
+    assert na_row["destination_fractions"].get("product_condensed", 0.0) == 0.0
+    assert na_row["destination_mol_atoms"][
+        "cleanup_volatile_product"
+    ] == pytest.approx(1.0e-16, rel=1.0e-14, abs=0.0)
+    assert na_row["destination_mol_atoms"].get("product_condensed", 0.0) == 0.0
     assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
 
 
@@ -827,8 +837,8 @@ def test_condensation_campaign_pool_withdrawal_uses_input_ratio(
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
 
     fractions = _row(payload, element)["destination_fractions"]
-    assert fractions["cleanup_volatile_product"] == pytest.approx(0.375)
-    assert fractions["product_condensed"] == pytest.approx(0.375)
+    assert fractions.get("cleanup_volatile_product", 0.0) == 0.0
+    assert fractions["product_condensed"] == pytest.approx(0.75)
     assert fractions["offgas_vented"] == pytest.approx(0.25)
     assert _row(payload, element)["attribution_method"] == "tracked"
     assert {
@@ -925,9 +935,8 @@ def test_condensation_campaign_uses_live_species_share_book_when_snapshot_origin
     snapshot.pop("origin_attribution_methods_by_account")
     payload = build_yield_disposition(sim, (snapshot,))
 
-    # Campaign physical retention comes from the gross species journal; typed
-    # origin is debit × the live species share and does not need an absolute
-    # origin snapshot to be reconstructed.
+    # Typed origin comes only from the live share book; historical snapshot
+    # origin balances are not read by the report.
     assert _row(payload, "Na")["destination_fractions"][
         "cleanup_volatile_product"
     ] == pytest.approx(1.0)
@@ -974,29 +983,24 @@ def test_condensation_campaign_origin_uses_live_species_share_book() -> None:
 
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
 
-    # Premise: cleanup and main Na share one well-mixed tracked species pool.
-    # The move API takes kg, so each request is mol × MM_Na[kg/mol]. Algebra
-    # gives cleanup 0.4 mol × (0.4 feedstock, 0.6 reagent), and main 0.6 mol ×
-    # the same shares. Units are mol Na-atoms; campaign class affects physical
-    # retention, not molecule origin.
+    # Premise: campaign is a report label while this is one live tracked Na
+    # pool. The last snapshot is C2A, so the full 1 mol stock is in the main
+    # product scope; its feedstock origin remains the ledger's 0.4 share.
+    # Units are mol Na atoms. Limit: the ledger has no campaign share vector.
     rows = [
         row for row in payload["terminal_species_streams"]
         if row["account"] == "process.condensation_train"
     ]
     assert {row["destination"]: row["terminal_mol"] for row in rows} == {
-        "cleanup_volatile_product": pytest.approx(0.4),
-        "product_condensed": pytest.approx(0.6),
+        "product_condensed": pytest.approx(1.0),
     }
     assert {row["attribution_method"] for row in rows} == {"tracked"}
     assert _row(payload, "Na")["destination_fractions"][
-        "cleanup_volatile_product"
-    ] == pytest.approx(0.4)
+        "product_condensed"
+    ] == pytest.approx(1.0)
     destination_feedstock_atoms = _row(payload, "Na")["destination_mol_atoms"]
-    assert destination_feedstock_atoms["cleanup_volatile_product"] == pytest.approx(
-        0.16, rel=0.0, abs=1.0e-15
-    )
     assert destination_feedstock_atoms["product_condensed"] == pytest.approx(
-        0.24, rel=0.0, abs=1.0e-15
+        0.4, rel=0.0, abs=1.0e-15
     )
     assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
 
@@ -1040,8 +1044,8 @@ def test_same_interval_pool_input_and_withdrawal_use_gross_counters() -> None:
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
 
     fractions = _row(payload, "Na")["destination_fractions"]
-    assert fractions["cleanup_volatile_product"] == pytest.approx(1.6 / 3.0)
-    assert fractions["product_condensed"] == pytest.approx(0.8 / 3.0)
+    assert fractions.get("cleanup_volatile_product", 0.0) == 0.0
+    assert fractions["product_condensed"] == pytest.approx(0.8)
     assert fractions["offgas_vented"] == pytest.approx(0.6 / 3.0)
     assert _row(payload, "Na")["attribution_method"] == "tracked"
 
@@ -1085,8 +1089,8 @@ def test_same_interval_withdrawal_before_input_preserves_event_order() -> None:
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
 
     fractions = _row(payload, "Na")["destination_fractions"]
-    assert fractions["cleanup_volatile_product"] == pytest.approx(1.4 / 3.0)
-    assert fractions["product_condensed"] == pytest.approx(1.0 / 3.0)
+    assert fractions.get("cleanup_volatile_product", 0.0) == 0.0
+    assert fractions["product_condensed"] == pytest.approx(0.8)
     assert fractions["offgas_vented"] == pytest.approx(0.6 / 3.0)
     assert _row(payload, "Na")["attribution_method"] == "tracked"
 
@@ -1455,10 +1459,7 @@ def test_hour_rollback_snapshot_owns_gross_and_cumulative_state() -> None:
         },
     )
 
-    assert (
-        ledger.cumulative_origin_unattributed_atom_moles()
-        != snapshot_unattributed
-    )
+    assert ledger.cumulative_origin_unattributed_atom_moles() == snapshot_unattributed
     assert snapshot.gross_account_flows() == snapshot_flows
     assert snapshot.gross_account_flow_events() == snapshot_events
     assert (
@@ -1643,7 +1644,7 @@ def test_yield_disposition_state_persists_within_run_and_resets_between_runs() -
     assert sim.atom_ledger.gross_account_flow_events() != first_events
     assert (
         sim.atom_ledger.cumulative_origin_unattributed_atom_moles()
-        != first_unattributed
+        == first_unattributed
     )
     capture_ledger_snapshot(
         sim,
@@ -1822,6 +1823,80 @@ def test_explicit_terminal_reagent_accounts_reconcile_outside_feedstock_yield(
         and row["destination"] == "charge_unprocessed"
         and row["species"] == species
         for row in payload["terminal_species_streams"]
+    )
+
+
+def test_authorized_reagent_debt_closes_yield_disposition() -> None:
+    account = "reservoir.reagent.Na"
+    molar_mass = resolve_species_formula("Na").molar_mass_kg_per_mol()
+    policy = AccountPolicy.reservoir(account, {"Na": molar_mass})
+    ledger = AtomLedger(account_policies=(policy,))
+    ledger.load_external_mol(
+        account,
+        {"Na": 2.0},
+        source="authorized reagent load",
+        material_origin="reagent",
+    )
+    ledger.move(
+        "authorized_three_mole_draw",
+        account,
+        "process.reagent_inventory",
+        {"Na": 3.0 * molar_mass},
+        material_origin="reagent",
+    )
+
+    payload = build_yield_disposition(_sim(ledger))
+    reagent_row = next(
+        row for row in payload["reagent_cycle"]["rows"]
+        if row["element"] == "Na"
+    )
+    # Premise: the authorised credit line starts with 2 mol reagent Na, then
+    # transfers 3 mol into the process inventory and records a signed -1 mol
+    # reservoir balance. Algebra: 3 mol inventory + (-1 mol reservoir) = the
+    # 2 mol input. Units are mol Na atoms; limit: only policy-authorised debt
+    # is counted as signed reagent, while ordinary reservoirs cannot go below
+    # zero.
+    assert ledger.mol_by_account(account)["Na"] == pytest.approx(
+        -1.0, rel=0.0, abs=0.0
+    )
+    assert reagent_row["input_mol_atoms"] == pytest.approx(
+        2.0, rel=0.0, abs=0.0
+    )
+    assert reagent_row["terminal_excluded_mol_atoms"] == pytest.approx(
+        2.0, rel=0.0, abs=0.0
+    )
+    assert reagent_row["closure_residual_fraction"] == pytest.approx(
+        0.0, rel=0.0, abs=0.0
+    )
+
+
+def test_constructor_seeded_authorized_reagent_reservoir_closes_yield() -> None:
+    account = "reservoir.reagent.Na"
+    molar_mass = resolve_species_formula("Na").molar_mass_kg_per_mol()
+    policy = AccountPolicy.reservoir(account, {"Na": molar_mass})
+    ledger = AtomLedger(
+        account_policies=(policy,),
+        initial_balances={account: {"Na": 2.0 * molar_mass}},
+    )
+
+    payload = build_yield_disposition(_sim(ledger))
+    reagent_row = next(
+        row for row in payload["reagent_cycle"]["rows"]
+        if row["element"] == "Na"
+    )
+    # Premise: constructor stock is an initial reagent input even though it
+    # has no external-load event. Algebra: the policy classifies 2 mol Na as
+    # reagent and the untouched reservoir exposes the same 2 mol at report
+    # time. Units are mol Na atoms; limit: this applies to the configured
+    # species credit line, not arbitrary accounts with a reagent-like name.
+    assert reagent_row["input_mol_atoms"] == pytest.approx(
+        2.0, rel=0.0, abs=0.0
+    )
+    assert reagent_row["terminal_excluded_mol_atoms"] == pytest.approx(
+        2.0, rel=0.0, abs=0.0
+    )
+    assert reagent_row["closure_residual_fraction"] == pytest.approx(
+        0.0, rel=0.0, abs=0.0
     )
 
 

@@ -158,6 +158,7 @@ from simulator.chemistry.kernel.dto import (
 from simulator.chemistry.kernel.provider import ChemistryProvider
 from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.account_ids import SOLID_CHAR_CARBON_ACCOUNT
+from simulator.accounting.exceptions import OriginUnresolvedError
 
 from engines.yaml_loader import YAML12SafeLoader
 
@@ -634,6 +635,50 @@ class BuiltinStage0PretreatmentProvider(ChemistryProvider):
         if sulfide_mol:
             credits_mol["terminal.stage0_sulfide_matte"] = sulfide_mol
 
+        # Premise: cation-sulfate carbon cleanup sends carbon only to CO from
+        # the reagent C debit; every other product element comes from the one
+        # debited sulfate species. Algebra maps each product atom to that
+        # unique reactant carrying its element, preserving the reactant's
+        # share vector. Units are mol element-atoms. Limit: if a future
+        # cation-sulfate reaction has two reactant species carrying the same
+        # element, its chemistry must provide a more specific per-product map.
+        source_species_by_element: dict[str, list[tuple[str, str]]] = {}
+        for source_account, species_moles in debits_mol.items():
+            for source_species in species_moles:
+                formula = resolve_species_formula(source_species, registry)
+                for element, coefficient in formula.elements.items():
+                    if float(coefficient) > 0.0:
+                        source_species_by_element.setdefault(
+                            str(element), []
+                        ).append((str(source_account), str(source_species)))
+        origin_credit_sources: dict[
+            str, dict[str, dict[str, list[dict[str, Any]]]]
+        ] = {}
+        for credit_account, species_moles in credits_mol.items():
+            for product_species, product_mol in species_moles.items():
+                product_formula = resolve_species_formula(
+                    product_species, registry
+                )
+                product_map: dict[str, list[dict[str, Any]]] = {}
+                for element, coefficient in product_formula.elements.items():
+                    element = str(element)
+                    candidates = source_species_by_element.get(element, [])
+                    if len(candidates) != 1:
+                        raise OriginUnresolvedError(
+                            "cation-sulfate product element lacks a unique "
+                            f"reactant source: {product_species}.{element} "
+                            f"candidates={candidates!r}"
+                        )
+                    source_account, source_species = candidates[0]
+                    product_map[element] = [{
+                        "account": source_account,
+                        "species": source_species,
+                        "mol_atoms": float(product_mol) * float(coefficient),
+                    }]
+                origin_credit_sources.setdefault(credit_account, {})[
+                    str(product_species)
+                ] = product_map
+
         if not credits_mol:
             return self._empty_result(
                 "cation_sulfate_carbon skipped: no positive products",
@@ -664,6 +709,7 @@ class BuiltinStage0PretreatmentProvider(ChemistryProvider):
                 "oxide_products_kg": dict(oxide_products_kg),
                 "sulfide_products_kg": dict(sulfide_products_kg),
                 "reagent_consumed_kg": reagent_consumed_kg,
+                "_origin_credit_sources": origin_credit_sources,
             },
         )
 
@@ -922,6 +968,76 @@ class BuiltinStage0PretreatmentProvider(ChemistryProvider):
         if offgas_mol:
             credits_mol["terminal.offgas"] = offgas_mol
 
+        # Premise: these two named reactions have fixed reactant-to-product
+        # stoichiometry. Algebra maps each product atom to that reaction's
+        # actual source atoms (Boudouard CO carbon is half from C and half from
+        # CO2); amounts are mol-atoms. Limit: a new family or product formula
+        # needs an explicit row here rather than an aggregate origin blend.
+        origin_credit_sources: dict[
+            str, dict[str, dict[str, list[dict[str, Any]]]]
+        ] = {"terminal.offgas": {}}
+        for product, product_mol in offgas_mol.items():
+            if family == REACTION_FAMILY_SULFATE_CARBON:
+                if product == "SO2":
+                    product_sources = {
+                        "S": [{
+                            "account": "process.stage0_salt_feed",
+                            "species": "SO3",
+                            "mol_atoms": product_mol,
+                        }],
+                        "O": [{
+                            "account": "process.stage0_salt_feed",
+                            "species": "SO3",
+                            "mol_atoms": 2.0 * product_mol,
+                        }],
+                    }
+                elif product == "CO":
+                    product_sources = {
+                        "C": [{
+                            "account": "process.reagent_inventory",
+                            "species": "C",
+                            "mol_atoms": product_mol,
+                        }],
+                        "O": [{
+                            "account": "process.stage0_salt_feed",
+                            "species": "SO3",
+                            "mol_atoms": product_mol,
+                        }],
+                    }
+                else:
+                    raise OriginUnresolvedError(
+                        "stage0 sulfate-carbon product has no source map: "
+                        f"{product!r}"
+                    )
+            elif family == REACTION_FAMILY_BOUDOUARD and product == "CO":
+                product_sources = {
+                    "C": [
+                        {
+                            "account": "process.reagent_inventory",
+                            "species": "C",
+                            "mol_atoms": 0.5 * product_mol,
+                        },
+                        {
+                            "account": "reservoir.stage0_process_gas",
+                            "species": "CO2",
+                            "mol_atoms": 0.5 * product_mol,
+                        },
+                    ],
+                    "O": [{
+                        "account": "reservoir.stage0_process_gas",
+                        "species": "CO2",
+                        "mol_atoms": product_mol,
+                    }],
+                }
+            else:
+                raise OriginUnresolvedError(
+                    "stage0 offgas product has no reaction source map: "
+                    f"family={family!r}, product={product!r}"
+                )
+            origin_credit_sources["terminal.offgas"][str(product)] = (
+                product_sources
+            )
+
         if not credits_mol:
             return self._empty_result(
                 f"{family} skipped: no positive offgas products",
@@ -950,6 +1066,7 @@ class BuiltinStage0PretreatmentProvider(ChemistryProvider):
                 "debits_kg": debits_kg,
                 "products_kg": dict(products_kg),
                 "reagent_consumed_kg": reagent_consumed_kg,
+                "_origin_credit_sources": origin_credit_sources,
             },
         )
 

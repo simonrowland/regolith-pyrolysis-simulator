@@ -205,38 +205,47 @@ def test_evaporation_condensation_and_ledger_share_formula_registry_masses():
 
         lot = ledger.load_external(
             "process.cleaned_melt",
-            {species: formula.molar_mass_kg_per_mol()},
+            {alias: formula.molar_mass_kg_per_mol()},
             source="formula-registry molar-mass contract",
             material_origin="feedstock",
         )
-        assert lot.species_moles_for(registry)[species] == pytest.approx(
+        assert lot.species_moles_for(registry)[alias] == pytest.approx(
             1.0, rel=1.0e-15, abs=0.0
         )
     assert _registry_species_molar_mass_kg_mol(
         "Unobtainium", registry, vapor_catalog
     ) is None
-    # An alias must resolve through its declared catalog formula. Algebra is
-    # not allowed to strip `_gas` and reuse a base species; an undeclared
-    # positive-flow alias therefore raises the formula resolver's typed error.
-    with pytest.raises(AccountingError, match="declared catalog formula"):
+    # An alias must resolve through its declared catalog formula or its own
+    # registry entry. Algebra may not strip `_gas` to invent a formula; an
+    # alias absent from both sources raises the resolver's typed error.
+    with pytest.raises(
+        AccountingError,
+        match="no declared formula or registry entry",
+    ):
         _species_molar_flow_mol_s(
             "H2O_gas",
             1.0,
             species_formula_registry={},
             species_formula_catalog={},
         )
-    # A registry key named like an alias does not declare its chemistry; the
-    # conversion still requires the catalog's alias -> formula mapping.
-    with pytest.raises(AccountingError, match="declared catalog formula"):
-        _species_molar_flow_mol_s(
+    # A registry alias is an explicit formula entry under rule 15. Its formula
+    # mass converts the matching mass rate to one mol/s without a catalog row.
+    registry_alias_mass = resolve_species_formula("H2O").molar_mass_kg_per_mol()
+    assert _species_molar_flow_mol_s(
             "H2O_gas",
-            1.0,
+            registry_alias_mass * 3600.0,
             species_formula_registry={"H2O_gas": "H2O"},
             species_formula_catalog={},
-        )
-    with pytest.raises(AccountingError, match="declared catalog formula"):
+        ) == pytest.approx(1.0, rel=1.0e-15, abs=0.0)
+    with pytest.raises(
+        AccountingError,
+        match="no declared formula or registry entry",
+    ):
         _account_species_formula("H2O_gas")
-    with pytest.raises(AccountingError, match="declared catalog formula"):
+    with pytest.raises(
+        AccountingError,
+        match="no declared formula or registry entry",
+    ):
         _flowing_species_partial_pressures_pa(
             {"H2O_gas": 1.0},
             100.0,
@@ -332,8 +341,7 @@ def test_o2_only_picard_matrix_matches_hand_derived_fixed_point(dt_hr):
     assert result.oxygen.relieved_mol == 0.0
     assert result.oxygen.held_mol >= 0.0
     assert result.oxygen.debited_mol == pytest.approx(
-        result.oxygen.external_mol
-        + result.oxygen.admitted_mol
+        result.oxygen.admitted_mol
         + result.oxygen.accumulated_mol
         + result.oxygen.relieved_mol
     )
@@ -398,9 +406,8 @@ def test_two_species_binding_fixture_preserves_non_o2_head_partition(dt_hr):
         expected_n2_bled
     )
     assert result.oxygen.held_mol >= 0.0
-    assert result.oxygen.relieved_mol <= (
-        result.bled_species_mol["O2"] - result.oxygen.external_mol
-        - result.oxygen.admitted_mol + 1.0e-15
+    assert result.oxygen.relieved_mol == pytest.approx(
+        result.oxygen.physical_relieved_mol
     )
     assert all(
         later <= earlier + 1.0e-9
@@ -426,13 +433,12 @@ def test_relief_is_capped_by_post_admission_remainder():
     )
 
     # INPUTS: 10 mol stock contains 2 mol inlet and 8 mol evolved. One mol is
-    # admitted physically and 9 mol is relieved; each separate vent gets its
-    # route amount times the 2/10 or 8/10 origin share. Algebra: ext=9*0.2=1.8,
-    # melt=9*0.8=7.2 mol O2. Units are mol O2; the origin split cannot change
-    # either physical route amount.
+    # admitted and 9 mol is relieved independent of origin. The 1.8 mol
+    # external value is a reagent-origin readout (9 mol times the 2/10 share),
+    # not a second route. Units are mol O2; origin limits affect only shares.
     assert partition.external_mol == pytest.approx(1.8)
     assert partition.admitted_mol == pytest.approx(1.0)
-    assert partition.relieved_mol == pytest.approx(7.2)
+    assert partition.relieved_mol == pytest.approx(9.0)
     assert partition.physical_admitted_mol == pytest.approx(1.0)
     assert partition.physical_relieved_mol == pytest.approx(9.0)
     assert partition.held_mol == 0.0
@@ -464,6 +470,8 @@ def test_o2_capacity_routing_is_independent_of_origin_mix():
     assert mixed.admitted_mol == pytest.approx(0.1, rel=0.0, abs=1e-15)
     assert mixed.accumulated_mol == 0.0
     assert mixed.physical_debited_mol == pytest.approx(0.1, rel=0.0, abs=1e-15)
+    assert all_feedstock.physical_relieved_mol == mixed.physical_relieved_mol
+    assert all_feedstock.external_mol == mixed.external_mol == 0.0
 
     all_feedstock_cistern = partition_melt_oxygen(
         **controls,
@@ -1292,18 +1300,22 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     flux_diagnostic = sim._last_evaporation_flux_diagnostic
     zero_net_rates = flux_diagnostic.get("zero_net_evaporation_flux", {})
     below_threshold = flux_diagnostic["below_threshold_evaporation_flux"]
-    # Premise: the publisher emits zero_net_evaporation_flux only when a
-    # species has a computed non-positive series rate; a positive rate at or
-    # below the kg/h debit floor is instead in below_threshold_evaporation_flux.
-    # Units: the stored value and threshold are kg/h. Limit: this identifies
-    # TiO's classification for this hour; it does not infer the sign of its
-    # unreported thermodynamic drive.
-    ti_o_subfloor_kg_hr = float(below_threshold["fluxes_kg_hr"]["TiO"])
-    assert 0.0 < ti_o_subfloor_kg_hr <= float(
-        below_threshold["threshold_kg_hr"]
-    )
+    below_rates = below_threshold.get("fluxes_kg_hr", {})
+    # Premise: a computed non-positive series rate is typed in zero_net, while
+    # a positive rate at/below the collection floor is typed below_threshold.
+    # Algebra: exactly one bucket may contain TiO, and either representation
+    # means no committed flux. Units are kg/h. Limit: the zero bucket does not
+    # establish the sign of the equilibrium drive; it records only the series
+    # rate after transport resistance.
+    assert ("TiO" in below_rates) != ("TiO" in zero_net_rates)
+    if "TiO" in below_rates:
+        ti_o_subfloor_kg_hr = float(below_rates["TiO"])
+        assert 0.0 < ti_o_subfloor_kg_hr <= float(
+            below_threshold["threshold_kg_hr"]
+        )
+    else:
+        assert float(zero_net_rates["TiO"]) == 0.0
     assert "TiO" not in flux_diagnostic["evaporation_flux_kg_hr"]
-    assert "TiO" not in zero_net_rates
     # Premise: 2dd36665f9 routes evaporation coproduct O2 into the same-hour
     # gas, changing surface pO2 and each oxide's P_eq. Algebra: the published
     # carrier law solves q=K(P_eq-p)=C(p-p_sink), hence
@@ -1765,11 +1777,42 @@ def test_c0_pipe_cap_withheld_creates_missing_diagnostic():
     )
 
 
+def test_al2o_qualifying_stage_visit_is_published():
+    from simulator.condensation import CondensationRouteResult
+    from simulator.condensation_routing import (
+        STAGE_KEY_BY_NUMBER,
+        stage_index_for_visit_identity,
+    )
+
+    sim = _real_capacity_sim()
+    visit_kg = 1.5e-12
+    route = CondensationRouteResult(
+        condensed_by_stage_species={
+            STAGE_KEY_BY_NUMBER[1]: {"Al2O": visit_kg},
+        },
+        capture_kg_by_stage_identity={(1, 0): {"Al2O": visit_kg}},
+    )
+
+    sim._project_condensed_stage_collection(route, "Al2O", visit_kg)
+
+    stage_idx = stage_index_for_visit_identity(sim.train, 1, 0)
+    assert stage_idx is not None
+    # The publisher's collection floor is 1e-12 kg. This route supplies a
+    # 1.5e-12 kg visit (kg projected and kg committed), so dropping every
+    # qualifying visit leaves no stage entry and fails this assertion.
+    assert sim.train.stages[stage_idx].collected_kg["Al2O"] == pytest.approx(
+        visit_kg, rel=0.0, abs=1.0e-24
+    )
+
+
 def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     """Ca/Ti ceiling flux stays live on a hot campaign the C0 cap does not scale."""
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C4)
     sim.melt.temperature_C = 1600.0
+    initial_al2o_overhead_kg = sim.atom_ledger.kg_by_account(
+        "process.overhead_gas"
+    ).get("Al2O", 0.0)
     al2o_stage_visits = []
     project_stage_collection = sim._project_condensed_stage_collection
 
@@ -1921,6 +1964,9 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
         float(stage.collected_kg.get("Al2O", 0.0))
         for stage in sim.train.stages
     )
+    final_al2o_overhead_kg = sim.atom_ledger.kg_by_account(
+        "process.overhead_gas"
+    ).get("Al2O", 0.0)
     assert al2o_stage_visits
     assert all(0.0 < visit_kg <= 1.0e-12 for _, visit_kg in al2o_stage_visits)
     expected_recorded_stage_kg = math.fsum(
@@ -1942,8 +1988,18 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
         expected_recorded_stage_kg, rel=0.0, abs=1.0e-24
     )
     assert float(al2o_route["mass_closure_error_kg_hr"]) <= 1.0e-24
-    assert offgas.get("Al2O", 0.0) == pytest.approx(
-        route_remaining, rel=1.0e-12, abs=1.0e-24
+    # Premise: route_remaining is the vapour left in the headspace after
+    # condensation; the later same-hour bleed partitions it between terminal
+    # offgas and residual overhead. Algebra therefore compares their sum with
+    # prior headspace plus route_remaining. Units are kg Al2O. Limit: this
+    # species balance excludes the independently recorded wall/stage deposits.
+    assert math.fsum((
+        offgas.get("Al2O", 0.0),
+        final_al2o_overhead_kg,
+    )) == pytest.approx(
+        initial_al2o_overhead_kg + route_remaining,
+        rel=1.0e-12,
+        abs=1.0e-24,
     )
     for species in (
         "AlO",

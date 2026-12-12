@@ -7,7 +7,7 @@ import math
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any, Callable, NamedTuple
+from typing import Any, NamedTuple
 
 from simulator.accounting.exceptions import OriginUnresolvedError
 from simulator.accounting.formulas import resolve_species_formula
@@ -233,41 +233,6 @@ def _pool_flow_snapshot(
             )
         },
     }
-
-
-def _snapshot_pool_species(
-    row: Mapping[str, Any],
-    flow_name: str,
-    account: str,
-) -> dict[str, float]:
-    flow = row.get(flow_name)
-    if not isinstance(flow, Mapping):
-        raise OriginUnresolvedError(f"missing {flow_name} pool counters")
-    ledger = flow.get("ledger")
-    if not isinstance(ledger, Mapping):
-        raise OriginUnresolvedError(f"malformed {flow_name} physical counters")
-    return _positive_species(ledger.get(account, {}))
-
-
-def _snapshot_pool_events(
-    row: Mapping[str, Any],
-    account: str,
-) -> tuple[Mapping[str, Any], ...]:
-    raw_events = row.get("gross_events")
-    if not isinstance(raw_events, list):
-        raise OriginUnresolvedError("missing ordered gross pool events")
-    events = []
-    for event in raw_events:
-        if not isinstance(event, Mapping):
-            raise OriginUnresolvedError("malformed ordered gross pool event")
-        if event.get("account") != account:
-            raise OriginUnresolvedError(
-                f"gross pool event account mismatch for {account}"
-            )
-        if event.get("direction") not in {"inputs", "withdrawals"}:
-            raise OriginUnresolvedError("malformed gross pool event direction")
-        events.append(event)
-    return tuple(events)
 
 
 def build_yield_disposition(
@@ -529,9 +494,22 @@ def _input_atoms(
     ledger: Any,
 ) -> tuple[dict[str, float], dict[str, float]]:
     external = ledger.external_origin_atom_moles()
+    reagent = defaultdict(
+        float, _element_mol_atoms(external.get("reagent", {}))
+    )
+    # Constructor-seeded authorised reservoir stock is reagent by policy,
+    # just like later reagent loads. It is an initial input, not an external
+    # load event, so include its signed atom amount here exactly once.
+    for account, species_mol in ledger._initial_balances.items():
+        for species, amount in species_mol.items():
+            if not ledger._is_authorized_reagent_credit(account, species):
+                continue
+            formula = resolve_species_formula(species, ledger.registry)
+            for element, coefficient in formula.elements.items():
+                reagent[str(element)] += float(amount) * float(coefficient)
     return (
         _element_mol_atoms(external.get("feedstock", {})),
-        _element_mol_atoms(external.get("reagent", {})),
+        dict(reagent),
     )
 
 
@@ -560,10 +538,20 @@ def _terminal_portions(
     ] = defaultdict(lambda: defaultdict(float))
 
     for account, raw_species in terminal.items():
+        account = str(account)
+        for species, raw_amount in raw_species.items():
+            amount = float(raw_amount)
+            if amount >= 0.0 or not ledger._is_authorized_reagent_credit(
+                account, str(species)
+            ):
+                continue
+            formula = resolve_species_formula(str(species), registry)
+            for element, coefficient in formula.elements.items():
+                reagent_terminal[str(element)] += amount * float(coefficient)
+                reagent_method_sets[str(element)].add("tracked")
         species_mol = _positive_species(raw_species)
         if not species_mol:
             continue
-        account = str(account)
         physical_atoms = _element_atoms(species_mol, registry)
         account_origins = origin_balances.get(account, {})
         account_unresolved = unresolved_balances.get(account, {})
@@ -748,107 +736,65 @@ def _condensation_portions(
     registry: Mapping[str, Any],
     species_origin_shares: Mapping[str, Mapping[str, Mapping[str, float]]],
 ) -> list[_Portion]:
-    cleanup_species = _campaign_retained_species(
-        snapshots,
-        _CONDENSATION_ACCOUNT,
+    if not terminal_species:
+        return []
+    # Campaign scope is a report label, not a separately tracked pool. Use
+    # only the current snapshot's campaign for the live stock; replaying old
+    # inputs and withdrawals creates a second rounded book and can assign a
+    # later refill to a campaign whose physical stock has already been drained.
+    current_campaign = (
+        _campaign_name(snapshots[-1].get("campaign")) if snapshots else ""
     )
-    cleanup_species = {
-        species: min(amount, terminal_species.get(species, 0.0))
-        for species, amount in cleanup_species.items()
-        if min(amount, terminal_species.get(species, 0.0)) > 0.0
+    cleanup_campaign = current_campaign in _CLEANUP_CAMPAIGNS
+    destination = (
+        "cleanup_volatile_product" if cleanup_campaign else "product_condensed"
+    )
+    campaign_scope = "C0/C0B" if cleanup_campaign else "main_sequence"
+    by_origin: dict[str, defaultdict[str, float]] = {
+        "feedstock": defaultdict(float),
+        "reagent": defaultdict(float),
+        "unresolved": defaultdict(float),
     }
-    main_species = {
-        species: max(0.0, amount - cleanup_species.get(species, 0.0))
-        for species, amount in terminal_species.items()
-        if amount - cleanup_species.get(species, 0.0) > 0.0
-    }
-
-    def project_share_book(
-        species_moles: Mapping[str, float],
-    ) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
-        by_origin: dict[str, defaultdict[str, float]] = {
-            "feedstock": defaultdict(float),
-            "reagent": defaultdict(float),
-            "unresolved": defaultdict(float),
-        }
-        for species, species_mol in species_moles.items():
-            formula = resolve_species_formula(species, registry)
-            for element, coefficient in formula.elements.items():
-                physical_atoms = float(species_mol) * float(coefficient)
-                shares = species_origin_shares.get(str(element), {}).get(
-                    str(species),
+    for species, species_mol in terminal_species.items():
+        formula = resolve_species_formula(species, registry)
+        for element, coefficient in formula.elements.items():
+            physical_atoms = float(species_mol) * float(coefficient)
+            shares = species_origin_shares.get(str(element), {}).get(str(species))
+            if not shares:
+                raise OriginUnresolvedError(
+                    "condensation species has no origin share vector: "
+                    f"{species}.{element}"
                 )
-                if not shares:
-                    raise OriginUnresolvedError(
-                        "condensation species has no origin share vector: "
-                        f"{species}.{element}"
-                    )
-                for origin in by_origin:
-                    by_origin[origin][str(element)] += physical_atoms * float(
-                        shares.get(origin, 0.0)
-                    )
-        return tuple(dict(values) for values in by_origin.values())
-
-    (
-        cleanup_feedstock,
-        cleanup_reagent,
-        cleanup_origin_unattributed,
-    ) = project_share_book(cleanup_species)
-    (
-        main_feedstock,
-        main_reagent,
-        main_origin_unattributed,
-    ) = project_share_book(main_species)
+            for origin in by_origin:
+                by_origin[origin][str(element)] += physical_atoms * float(
+                    shares.get(origin, 0.0)
+                )
+    feedstock = dict(by_origin["feedstock"])
+    reagent = dict(by_origin["reagent"])
+    unresolved = dict(by_origin["unresolved"])
     _assert_origin_split_closes(
-        "condensation cleanup split",
-        cleanup_species,
-        cleanup_feedstock,
-        cleanup_reagent,
-        cleanup_origin_unattributed,
+        "condensation live share book",
+        terminal_species,
+        feedstock,
+        reagent,
+        unresolved,
         registry,
     )
-    _assert_origin_split_closes(
-        "condensation main split",
-        main_species,
-        main_feedstock,
-        main_reagent,
-        main_origin_unattributed,
-        registry,
-    )
-    result = []
-    if cleanup_species:
-        result.append(
-            _Portion(
-                account=_CONDENSATION_ACCOUNT,
-                destination="cleanup_volatile_product",
-                species_mol=cleanup_species,
-                feedstock_atoms=cleanup_feedstock,
-                reagent_atoms=cleanup_reagent,
-                origin_unattributed_atoms=cleanup_origin_unattributed,
-                attribution_method_by_element={
-                    element: "tracked"
-                    for element in set(cleanup_feedstock) | set(cleanup_reagent)
-                },
-                campaign_scope="C0/C0B",
-            )
+    return [
+        _Portion(
+            account=_CONDENSATION_ACCOUNT,
+            destination=destination,
+            species_mol=terminal_species,
+            feedstock_atoms=feedstock,
+            reagent_atoms=reagent,
+            origin_unattributed_atoms=unresolved,
+            attribution_method_by_element={
+                element: "tracked"
+                for element in set(feedstock) | set(reagent)
+            },
+            campaign_scope=campaign_scope,
         )
-    if main_species:
-        result.append(
-            _Portion(
-                account=_CONDENSATION_ACCOUNT,
-                destination="product_condensed",
-                species_mol=main_species,
-                feedstock_atoms=main_feedstock,
-                reagent_atoms=main_reagent,
-                origin_unattributed_atoms=main_origin_unattributed,
-                attribution_method_by_element={
-                    element: "tracked"
-                    for element in set(main_feedstock) | set(main_reagent)
-                },
-                campaign_scope="main_sequence",
-            )
-        )
-    return result
+    ]
 
 
 def _assert_origin_split_closes(
@@ -882,106 +828,6 @@ def _assert_origin_split_closes(
                 f"origin_unattributed={origin_unattributed:.12g}, "
                 f"physical={physical:.12g} mol-atoms"
             )
-
-
-def _campaign_retained_species(
-    snapshots: tuple[Mapping[str, Any], ...],
-    account: str,
-) -> dict[str, float]:
-    cleanup_stock: defaultdict[str, float] = defaultdict(float)
-    main_stock: defaultdict[str, float] = defaultdict(float)
-    previous_events: tuple[Mapping[str, Any], ...] = ()
-    for row in snapshots:
-        current_events = _snapshot_pool_events(row, account)
-        if (
-            len(current_events) < len(previous_events)
-            or current_events[: len(previous_events)] != previous_events
-        ):
-            raise OriginUnresolvedError(
-                "ordered gross pool event journal changed or decreased"
-            )
-        _assert_pool_event_counters_match(
-            row,
-            current_events,
-            _pool_event_species,
-            lambda snapshot, direction: _snapshot_pool_species(
-                snapshot, direction, account
-            ),
-        )
-        cleanup_campaign = (
-            _campaign_name(row.get("campaign")) in _CLEANUP_CAMPAIGNS
-        )
-        for event in current_events[len(previous_events) :]:
-            values = _pool_event_species(event)
-            if event["direction"] == "inputs":
-                stock = cleanup_stock if cleanup_campaign else main_stock
-                for species, amount in values.items():
-                    stock[species] += amount
-                continue
-            for species, withdrawal in values.items():
-                cleanup = cleanup_stock[species]
-                main = main_stock[species]
-                available = math.fsum((cleanup, main))
-                # This replay only labels the cleanup/main destination split;
-                # ledger physical balances and share books already authorize
-                # the withdrawal. A one-ulp replay mismatch must not reject a
-                # committed drain (e.g. 0.1 + 0.2 leaves 0.20000000000000004).
-                if withdrawal >= available:
-                    cleanup_stock[species] = 0.0
-                    main_stock[species] = 0.0
-                    continue
-                if available <= 0.0:
-                    continue
-                cleanup_draw = withdrawal * (cleanup / available)
-                main_draw = withdrawal - cleanup_draw
-                cleanup_stock[species] = max(0.0, cleanup - cleanup_draw)
-                main_stock[species] = max(0.0, main - main_draw)
-        previous_events = current_events
-    return {
-        species: amount
-        for species, amount in cleanup_stock.items()
-        if amount > 0.0
-    }
-
-
-def _pool_event_species(event: Mapping[str, Any]) -> dict[str, float]:
-    values = event.get("species_mol")
-    if not isinstance(values, Mapping):
-        raise OriginUnresolvedError("malformed gross pool species event")
-    return _positive_species(values)
-
-
-def _assert_pool_event_counters_match(
-    row: Mapping[str, Any],
-    events: tuple[Mapping[str, Any], ...],
-    event_values: Callable[[Mapping[str, Any]], dict[str, float]],
-    counter_values: Callable[[Mapping[str, Any], str], dict[str, float]],
-) -> None:
-    for direction, counter_name in (
-        ("inputs", "gross_inputs"),
-        ("withdrawals", "gross_withdrawals"),
-    ):
-        journal: defaultdict[str, float] = defaultdict(float)
-        for event in events:
-            if event["direction"] != direction:
-                continue
-            for key, amount in event_values(event).items():
-                journal[key] += amount
-        counters = counter_values(row, counter_name)
-        for key in set(journal) | set(counters):
-            recorded = float(counters.get(key, 0.0))
-            expected = float(journal.get(key, 0.0))
-            if not math.isclose(
-                recorded,
-                expected,
-                rel_tol=0.0,
-                abs_tol=_atom_tolerance(max(recorded, expected)),
-            ):
-                raise OriginUnresolvedError(
-                    f"{counter_name} counter disagrees with ordered events "
-                    f"for {key}: counter={recorded:.12g}, "
-                    f"events={expected:.12g}"
-                )
 
 
 def _typed_origin_amount(value: Any, label: str) -> float:
@@ -1299,7 +1145,7 @@ def _full_atom_closure(
     for species_mol in terminal.values():
         _merge_atoms(
             terminal_atoms,
-            _element_atoms(_positive_species(species_mol), registry),
+            _element_atoms(species_mol, registry),
         )
 
     rows: list[dict[str, float | str]] = []
