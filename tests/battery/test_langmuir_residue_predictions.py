@@ -258,14 +258,13 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
     assert zhang_openimcc.numeric is None
     assert zhang_openimcc.refusal.detail["reason"] == "imcc_component_outside_domain"
     assert "Rb2O" in str(zhang_openimcc.refusal.detail["detail"])
-    assert zhang_analytical.numeric is None
-    assert (
-        zhang_analytical.refusal.detail["reason"]
-        == "residue_pressure_channels_missing"
+    assert zhang_analytical.numeric is not None
+    assert any(
+        notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+        and "unsupported_component_omitted:" in notice.reason
+        and "Rb2O" in notice.reason
+        for notice in zhang_analytical.notices
     )
-    zhang_detail = str(zhang_analytical.refusal.detail["detail"])
-    assert "NaO" in zhang_detail and "KO" in zhang_detail
-    assert "Rb" in zhang_detail
     zero_ids = set(zero_rows)
     zero_residuals = [
         residual for residual in residuals if residual.reference in zero_ids
@@ -1305,7 +1304,16 @@ def test_missing_alkali_channels_stay_refusals(
             pressures["K"] = 1.0
         return SimpleNamespace(vapor_pressures_Pa=pressures, diagnostics={})
 
-    monkeypatch.setattr(binary_pot_battery, "_new_internal_analytical_core", lambda: object())
+    analytical_core = SimpleNamespace(
+        species_formula_registry=dict.fromkeys(
+            ("SiO2", "Na2O", "K2O", "Rb2O", "ZrO2")
+        )
+    )
+    monkeypatch.setattr(
+        binary_pot_battery,
+        "_new_internal_analytical_core",
+        lambda: analytical_core,
+    )
     monkeypatch.setattr(
         binary_pot_battery, "internal_analytical_residue_vapor_pressure", vapor
     )

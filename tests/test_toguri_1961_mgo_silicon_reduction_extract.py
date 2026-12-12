@@ -108,6 +108,10 @@ def test_reaction_context_and_undigitized_figures_remain_context_only(
         for experiment in document["experiments"]
         if experiment["experiment_id"].startswith("toguri_1961_figure3_curve_")
     ]
+    migrated_experiments = {
+        experiment.experiment_id.rsplit("::", 1)[-1]: experiment
+        for experiment in toguri_result.experiments.values()
+    }
     assert len(curve_experiments) == 3
     for experiment in curve_experiments:
         composition = experiment["sample"]["initial_composition"]["state"]["value"]
@@ -115,7 +119,7 @@ def test_reaction_context_and_undigitized_figures_remain_context_only(
         assert composition["components"] == [["MgO", "82"], ["Si", "17.406"]]
         assert "Derived charge Si" in composition["analysis_selection_rule"]
         assert "uncharacterized" in composition["analysis_selection_rule"]
-        migrated_composition = toguri_result.experiments[
+        migrated_composition = migrated_experiments[
             experiment["experiment_id"]
         ].sample.initial_composition.state.value
         assert migrated_composition.analysis_selection_rule.startswith(
@@ -222,13 +226,38 @@ def test_reaction_context_and_undigitized_figures_remain_context_only(
             "weight_loss_read_uncertainty_pct_point"
         ] == 0.5
         for point in row["values"]["points"]:
+            assert "marker" not in point
+            assert "temperature_K" not in point["point_conditions"]
             assert point["locator"]["source_path"] == CSV_PATH
-            assert point["point_conditions"]["temperature_K"]["locator"][
-                "source_path"
-            ] == CSV_PATH
             assert point["point_conditions"]["duration_min"]["locator"][
                 "source_path"
             ] == CSV_PATH
+
+    fidelity_samples = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))[
+        "fidelity_samples"
+    ]
+    assert len(fidelity_samples) == 63
+    samples_by_path = {sample["path"]: sample for sample in fidelity_samples}
+    assert len(samples_by_path) == 63
+    for curve, _duration_min, _line_range, points in CURVES:
+        observation_id = f"toguri_1961_figure3_curve_{curve}_mass_loss_fraction"
+        for point_index, (temperature_C, mass_loss_pct) in enumerate(points):
+            point_path = (
+                f"species.MgO.observations[{observation_id}]"
+                f".values.points[{point_index}]"
+            )
+            for suffix, expected in (
+                ("T_C", temperature_C),
+                ("mass_loss_pct", float(mass_loss_pct)),
+                (
+                    "point_conditions.duration_min.state.value",
+                    _duration_min,
+                ),
+            ):
+                sample = samples_by_path[f"{point_path}.{suffix}"]
+                assert sample["value"] == expected
+                assert sample["locator"]["source_path"] == CSV_PATH
+                assert sample["reviewed_by"] == "w1212yieldts"
 
     source = EXTRACT.read_text(encoding="utf-8")
     loader = YAML12SafeLoader(source)
@@ -275,19 +304,12 @@ def test_reaction_context_and_undigitized_figures_remain_context_only(
             assert observation.identity.temperature_K.value == celsius_to_kelvin(
                 Decimal(temperature_C)
             )
-            assert observation.point_conditions["temperature_K"].state.value == (
-                celsius_to_kelvin(Decimal(temperature_C))
-            )
             assert observation.locator.line_range == str(first_line + point_index)
             assert observation.uncertainty.kind is UncertaintyKind.DERIVED
             assert observation.uncertainty.value == Decimal("0.005")
             assert observation.uncertainty.basis == "absolute_fraction_of_initial_mass"
             assert observation.uncertainty.derivation.relation == (
                 "toguri_1961_figure3_digitizer_y_read_uncertainty_to_fraction"
-            )
-            assert (
-                observation.point_conditions["temperature_K"].locator.source_path
-                == CSV_PATH
             )
             assert (
                 observation.point_conditions["duration_min"].locator.source_path
