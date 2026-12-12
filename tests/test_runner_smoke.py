@@ -2557,8 +2557,12 @@ def test_runner_golden_fixture_matches(scenario, runner_golden_loader):
         assert canonical_hours == expected_hours
         # The committed mars golden's per-hour summary. The condenser stack
         # regenerated that fixture; this is its sha256, not a second run.
+        # t-2083 (declared gamma bands, b291 tree) regenerated the fixture
+        # again: the per-hour summary gains the gamma-domain authority labels,
+        # so this digest moves from dc698b14... with no physical value change
+        # (the canonical_hours equality above is the value check).
         assert hashlib.sha256(canonical_hours).hexdigest() == (
-            "dc698b1407dd501052c9ca37b314cd670dcb49474fc084b5cdc3a3b4c612f8ba"
+            "513257898e2e7d66b9a154edc9f70d64a626fc372f5aba8faa09e7aed7f4fac6"
         )
 
 
