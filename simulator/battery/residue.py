@@ -4766,11 +4766,22 @@ def _mass_loss_method_for_prediction(
             "stated_default_total_pressure: geometric_mean of the printed interval"
         )
 
+    hydrogen_partial_pressure = getattr(sweep_gas, "partial_pressure_Pa", None)
+    hydrogen_pressure = None
+    hydrogen_pressure_text = "not_located"
+    if getattr(hydrogen_partial_pressure, "is_value", False):
+        raw_hydrogen_pressure = getattr(hydrogen_partial_pressure, "value", None)
+        try:
+            located_hydrogen_pressure = float(raw_hydrogen_pressure)
+        except (TypeError, ValueError, OverflowError):
+            pass
+        else:
+            if math.isfinite(located_hydrogen_pressure):
+                hydrogen_pressure = located_hydrogen_pressure
+                hydrogen_pressure_text = f"{raw_hydrogen_pressure} Pa"
+
     hydrogen_pressure_as_total_flag = None
     if hydrogen_ambient and total_pressure_Pa is None:
-        hydrogen_pressure = _located_point(
-            getattr(sweep_gas, "partial_pressure_Pa", None)
-        )
         if hydrogen_pressure is not None and hydrogen_pressure > 0.0:
             total_pressure_Pa = hydrogen_pressure
             from simulator.battery.waypoints import _VACUUM_PRESSURE_THRESHOLD_PA
@@ -4807,16 +4818,11 @@ def _mass_loss_method_for_prediction(
         if hydrogen_pressure_as_total_flag is not None:
             flags = (*flags, hydrogen_pressure_as_total_flag)
         if hydrogen_ambient:
-            partial_pressure = getattr(sweep_gas, "partial_pressure_Pa", None)
-            if getattr(partial_pressure, "is_value", False):
-                pressure_text = f"{partial_pressure.value} Pa"
-            else:
-                pressure_text = "not_located"
             flags = (
                 *flags,
                 "mass_loss_method_assumption: "
                 "hydrogen_reduction_not_modelled: "
-                f"pH2={pressure_text}; authority=extrapolated; "
+                f"pH2={hydrogen_pressure_text}; authority=extrapolated; "
                 "evaporation-only model likely underpredicts F",
             )
         observation_provenance = getattr(observation, "provenance", None)
