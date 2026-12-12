@@ -258,7 +258,7 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
     zhang_analytical = zhang_by_engine[Engine.INTERNAL_ANALYTICAL.value]
     assert zhang_openimcc.numeric is not None
     assert any(
-        notice.kind is NoticeKind.INPUT_OMITTED
+        notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
         and "unsupported_component_omitted:" in notice.reason
         and "Rb2O" in notice.reason
         for notice in zhang_openimcc.notices
