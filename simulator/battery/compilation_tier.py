@@ -235,6 +235,22 @@ def _engine_thermo_quantities(engine: Engine) -> frozenset[Quantity]:
     return _ENGINE_THERMO_QUANTITIES.get(engine, frozenset())
 
 
+class _UnroutedEngines(tuple):
+    """Empty thermochemistry route that still names each decline.
+
+    A plain empty tuple is a different case (internal consistency, or a
+    quantity this router does not own). Scoring emits one typed refusal
+    only for this object, so an eligible cell cannot vanish.
+    """
+
+    declines: tuple[str, ...]
+
+    def __new__(cls, declines: tuple[str, ...] = ()) -> _UnroutedEngines:
+        result = super().__new__(cls, ())
+        result.declines = declines
+        return result
+
+
 def _compilation_engines_for_pair(
     engines: Sequence[Engine],
     identity: Identity,
@@ -264,12 +280,14 @@ def _compilation_engines_for_pair(
     species = identity.species
     phase = phase_token(species) if species is not None else None
     routed: list[Engine] = []
+    declines: list[str] = []
     for engine in engines:
         if quantity not in _engine_thermo_quantities(engine):
             continue
         # An unresolved phase is missing input, not evidence of no engine
-        # capability. Keep it so the scorer can emit its typed refusal.
-        if species is None:
+        # capability. The attempt applies the source window, else the
+        # engine-stable phase with a flag. Do not drop the engine here.
+        if species is None or phase is None:
             routed.append(engine)
             continue
         if engine in {Engine.THERMOENGINE, Engine.MAGEMIN}:
@@ -288,22 +306,18 @@ def _compilation_engines_for_pair(
                 "pure-phase-symbol-unmapped",
             }:
                 routed.append(engine)
+            else:
+                declines.append(f"{engine.value}:{resolution.reason}")
             continue
         if engine is Engine.NASA_CEA_9:
             temperature = _state_value(identity.temperature_K)
             temperature_d = None if temperature is None else as_decimal(temperature)
-            phase_alternatives = (
-                _nasa_cea_phase_alternatives(species, temperature_d)
-                if phase is None and temperature_d is not None
-                else ()
-            )
             phase_resolution = _resolve_symbol(
                 Engine.NASA_CEA_9,
                 identity,
                 origin=origin,
                 source_table_id=source_table_id,
                 temperature_K=temperature_d,
-                alternatives=phase_alternatives,
             )
             if phase_resolution.phase is None:
                 routed.append(engine)
@@ -319,26 +333,19 @@ def _compilation_engines_for_pair(
                 "nasa-cea-phase-not-covered",
             }:
                 routed.append(engine)
+            else:
+                declines.append(f"{engine.value}:{resolution.reason}")
             continue
         if engine is Engine.VAPOROCK:
-            if phase is not None:
-                if _vaporock_gas_phase_capability(identity) is not False:
-                    routed.append(engine)
-                continue
-            temperature = _state_value(identity.temperature_K)
-            resolution = _resolve_symbol(
-                Engine.VAPOROCK,
-                identity,
-                origin=origin,
-                source_table_id=source_table_id,
-                temperature_K=(
-                    None if temperature is None else as_decimal(temperature)
-                ),
-            )
-            if resolution.phase is Phase.G or resolution.phase is None:
+            if _vaporock_gas_phase_capability(identity) is not False:
                 routed.append(engine)
+            else:
+                declines.append(f"{engine.value}:engine-thermo-does-not-emit")
             continue
-        if engine is Engine.INTERNAL_ANALYTICAL and quantity in _ENGINE_ELLINGHAM_QUANTITIES:
+        if (
+            engine is Engine.INTERNAL_ANALYTICAL
+            and quantity in _ENGINE_ELLINGHAM_QUANTITIES
+        ):
             temperature = _state_value(identity.temperature_K)
             if temperature is not None and as_decimal(temperature) > 0:
                 attempt = _ellingham_attempt(
@@ -347,15 +354,19 @@ def _compilation_engines_for_pair(
                     as_decimal(temperature),
                     origin="compilation-routing",
                 )
-                if attempt.refusal_detail.get("reason") in {
+                reason = attempt.refusal_detail.get("reason")
+                if reason in {
                     "engine-thermo-does-not-emit",
                     "ellingham-phase-or-polymorph-not-in-fit",
                 }:
+                    declines.append(f"{engine.value}:{reason}")
                     continue
         # Internal Analytical's fusion evaluator remains the capability
         # owner; only its declared fusion quantities are routed here.
         routed.append(engine)
-    return tuple(routed)
+    if routed:
+        return tuple(routed)
+    return _UnroutedEngines(tuple(declines))
 
 
 def _compilation_engines_for_scoring(
@@ -396,6 +407,27 @@ def _compilation_engines_for_scoring(
             else None
         ),
     )
+
+
+def _unrouted_compilation_prediction(
+    observation: Observation,
+    engine: Engine,
+    declines: tuple[str, ...],
+):
+    """One typed refusal when no thermo engine can be called for this cell."""
+
+    identity = observation.identity
+    quantity = quantity_token(identity) if isinstance(identity, Identity) else None
+    if quantity is None:
+        raise ValueError("unrouted compilation cell has no quantity")
+    attempt = _refuse(
+        RefusalReason.UNSUPPORTED,
+        "compilation-thermo-unrouted",
+        quantity=quantity,
+        origin=observation.observation_id,
+        extra={"declines": list(declines)},
+    )
+    return _prediction_from_attempt(engine, observation, attempt)
 
 
 class _SelectedResiduals(tuple):
@@ -3590,11 +3622,13 @@ def _source_phase_window(
                         f"printed transition at {boundary} K selects {phase.value}; "
                         f"source_reason={reason}"
                     )
-            elif "glass" in reason.casefold():
-                return Phase.GLASS, (
-                    f"printed transition at {boundary} K selects glass; "
-                    f"source_reason={reason}"
-                )
+            # Temperatures at or below the printed boundary stay on this
+            # table. The generator does not stamp glass when the series also
+            # stores the liquid side, because one phase axis cannot hold both
+            # (janaf._glass_region_segment). Fe-006 is state l / Fe1(l) from
+            # 298.15 K (manifest phase l). A glass stamp excluded that liquid
+            # table from every engine. A printed Phase.GLASS token never
+            # reaches this regex.
     table_id = source_table_id
     if table_id is None:
         return None

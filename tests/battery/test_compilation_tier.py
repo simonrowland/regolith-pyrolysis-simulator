@@ -2280,9 +2280,15 @@ def test_unrouted_summary_uses_filtered_population_for_all_report_paths(
         assert "| nasa_cea_9 | cp | cr |" not in report
 
 
-def test_unrouted_summary_keeps_selected_zero_residual_across_report_paths(
+def test_unrouted_thermochemistry_refusal_stays_in_the_census(
     tmp_path: Path,
 ) -> None:
+    """A selected thermo cell with no callable engine is a typed refusal.
+
+    The unrouted-pair census still lists the skipped engine. The cell is
+    not absent from both the numeric and refusal outputs.
+    """
+
     import simulator.battery.score as score_module
 
     experiment = F.tabulation_experiment()
@@ -2300,7 +2306,14 @@ def test_unrouted_summary_keeps_selected_zero_residual_across_report_paths(
     residuals, _candidates, _strata = score_module._score_store_with_decisions(
         context, engines=engines
     )
-    assert not residuals
+    assert len(residuals) == 1
+    assert residuals[0].reference == observation.observation_id
+    assert residuals[0].numeric is None
+    assert residuals[0].refusal is not None
+    assert (
+        residuals[0].refusal.detail.get("reason")
+        == "compilation-thermo-unrouted"
+    )
     assert residuals.selected == {observation.observation_id}
     direct_report = score_module.render_score_report(
         residuals, context=context, engines=engines
@@ -2311,7 +2324,7 @@ def test_unrouted_summary_keeps_selected_zero_residual_across_report_paths(
         context, residuals_path, engines=engines
     )
     partial_path = residuals_path.with_name(residuals_path.name + ".partial")
-    assert residual_count == 0
+    assert residual_count == 1
     assert metadata.selected_reference_ids == {observation.observation_id}
     streamed_report = score_module._render_score_report_from_payloads_legacy(
         score_module._ResidualJsonlRows(partial_path, metadata=metadata),
@@ -10257,3 +10270,257 @@ def test_t2074_ellingham_delta_fg_log10_kf_uses_shared_helper() -> None:
     assert logk.value == log10K_from_delta_fG_kJ_mol(
         gibbs.value, Decimal("2200")
     )
+
+
+# Cp-capable engines the 8dcfaf14d router kept for an unknown phase.
+_UNKNOWN_PHASE_CP_FLOOR = (
+    Engine.VAPOROCK,
+    Engine.THERMOENGINE,
+    Engine.MAGEMIN,
+    Engine.NASA_CEA_9,
+)
+
+
+@functools.lru_cache(maxsize=None)
+def _stored_observation(relative: str, observation_id: str):
+    """One real store observation. Not a factory row."""
+
+    from simulator.battery.migrate import load_yaml, observation_from_plain
+
+    payload = load_yaml(_OBS_V2 / relative)
+    for item in payload["observations"]:
+        if item.get("observation_id") == observation_id:
+            return observation_from_plain(item)
+    raise AssertionError(f"{observation_id} is not in {relative}")
+
+
+def _series_cell_at(observation, temperature: Decimal):
+    for cell in _iter_compilation_series_cells(
+        observation, observation.observation_id
+    ):
+        state = cell.identity.temperature_K
+        if getattr(state, "is_value", False) and state.value == temperature:
+            return cell
+    raise AssertionError(
+        f"no cell at {temperature} in {observation.observation_id}"
+    )
+
+
+def _routed_production_engines(cell):
+    from simulator.battery.compilation_tier import _compilation_engines_for_pair
+    from simulator.battery.score import SCORE_ENGINE_SET
+    from simulator.battery.source_declarations import source_rule_enabled
+
+    table = None
+    if cell.locator is not None and source_rule_enabled(
+        cell.source_id, "janaf_phase_table_id"
+    ):
+        table = cell.locator.table
+    return _compilation_engines_for_pair(
+        SCORE_ENGINE_SET,
+        cell.identity,
+        origin=cell.observation_id,
+        source_table_id=table,
+    )
+
+
+def _assert_engines_at_least(cell, expected: tuple[Engine, ...]) -> None:
+    routed = _routed_production_engines(cell)
+    missing = tuple(engine for engine in expected if engine not in routed)
+    assert not missing, tuple(engine.value for engine in routed)
+
+
+def _assert_fe006_liquid_table_routes_and_scores() -> None:
+    """Fe-006 is the liquid table (state l / Fe1(l)) from 298.15 K.
+
+    d89649a90c stamped glass at T<=1200 and routed no engine. NASA liquid
+    record NG-1477 covers the species. The 8dcfaf14d router kept every
+    Cp-capable engine because the phase token is unknown.
+    """
+
+    from simulator.battery.compilation_tier import _source_phase_window
+    from simulator.battery.source_declarations import source_rule_enabled
+
+    observation = _stored_observation(
+        "compilations-janaf/janaf-Fe.yaml",
+        "nist-janaf-4th:Fe-006:H_minus_H298:phase-window:whole",
+    )
+    cell = _series_cell_at(observation, Decimal("298.15"))
+    _assert_engines_at_least(cell, _UNKNOWN_PHASE_CP_FLOOR)
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, cell)
+    assert attempt.value is not None, attempt.refusal_detail
+    table = (
+        cell.locator.table
+        if cell.locator is not None
+        and source_rule_enabled(cell.source_id, "janaf_phase_table_id")
+        else None
+    )
+    window = _source_phase_window(
+        cell.identity,
+        source_table_id=table,
+        temperature_K=Decimal("298.15"),
+    )
+    assert window is not None and window[0] is Phase.L
+
+
+def test_fe006_liquid_table_unknown_phase_keeps_engines_and_scores() -> None:
+    _assert_fe006_liquid_table_routes_and_scores()
+
+
+def test_fe006_glass_stamp_mutation_drops_the_liquid_score(monkeypatch) -> None:
+    """The d89649a90c glass stamp is the failure this guard names."""
+
+    import simulator.battery.compilation_tier as compilation_tier
+
+    monkeypatch.setattr(
+        compilation_tier,
+        "_source_phase_window",
+        lambda *_args, **_kwargs: (Phase.GLASS, "mutation: glass stamp"),
+    )
+    with pytest.raises(AssertionError):
+        _assert_fe006_liquid_table_routes_and_scores()
+
+
+def _assert_fe019_unknown_phase_keeps_base_engines() -> None:
+    """FeO liquid table has no NASA liquid record. It must still be routed.
+
+    d89649a90c routed this 298.15 K cell to no engine. 8dcfaf14d kept every
+    Cp-capable engine. NASA still refuses ``nasa-cea-phase-not-covered``.
+    """
+
+    observation = _stored_observation(
+        "compilations-janaf/janaf-Fe.yaml",
+        "nist-janaf-4th:Fe-019:cp:phase-window:whole",
+    )
+    cell = _series_cell_at(observation, Decimal("298.15"))
+    _assert_engines_at_least(cell, _UNKNOWN_PHASE_CP_FLOOR)
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, cell)
+    assert attempt.value is None
+    assert attempt.refusal_detail["reason"] == "nasa-cea-phase-not-covered"
+
+
+def test_fe019_unknown_phase_keeps_the_engines_it_routed_to_before() -> None:
+    _assert_fe019_unknown_phase_keeps_base_engines()
+
+
+def test_unknown_phase_prefilter_mutation_drops_fe019(monkeypatch) -> None:
+    import simulator.battery.compilation_tier as compilation_tier
+    from simulator.battery.records import phase_token
+
+    original = compilation_tier._compilation_engines_for_pair
+
+    def regressed(engines, identity, **kwargs):
+        routed = original(engines, identity, **kwargs)
+        species = identity.species
+        phase = phase_token(species) if species is not None else None
+        if phase is None:
+            return ()
+        return routed
+
+    monkeypatch.setattr(
+        compilation_tier, "_compilation_engines_for_pair", regressed
+    )
+    with pytest.raises(AssertionError):
+        _assert_fe019_unknown_phase_keeps_base_engines()
+
+
+def _assert_fe001_wustite_is_a_visible_refusal() -> None:
+    """Known wustite that no engine can call must still be a refusal.
+
+    d89649a90c and 8dcfaf14d both routed Fe-001 cp at 1100 K to no engine
+    (``nasa-cea-formula-not-covered``, ``pure-phase-symbol-unmapped``). The
+    scorer emitted neither a number nor a refusal.
+    """
+
+    from simulator.battery.score import score_store
+
+    observation = _stored_observation(
+        "compilations-janaf/janaf-Fe.yaml",
+        "nist-janaf-4th:Fe-001:cp:phase-window:whole",
+    )
+    cell = _series_cell_at(observation, Decimal("1100"))
+    routed = _routed_production_engines(cell)
+    assert not routed
+    # The store experiment is not the factory default. Without it, scoring
+    # refuses REFERENTIAL_INTEGRITY before the unrouted prediction is read.
+    experiment = F.tabulation_experiment(experiment_id=observation.experiment_id)
+    residuals, _candidates = score_store(
+        _context(
+            observation,
+            experiments={experiment.experiment_id: experiment},
+        ),
+        engines=(Engine.NASA_CEA_9, Engine.THERMOENGINE),
+    )
+    matched = [
+        row for row in residuals if row.reference == cell.observation_id
+    ]
+    assert matched, "thermochemistry cell absent from numeric and refusal outputs"
+    assert all(row.numeric is None for row in matched)
+    assert any(
+        row.refusal is not None
+        and row.refusal.detail.get("reason") == "compilation-thermo-unrouted"
+        for row in matched
+    )
+
+
+def test_unrouted_thermochemistry_cell_is_a_visible_refusal() -> None:
+    _assert_fe001_wustite_is_a_visible_refusal()
+
+
+def test_plain_empty_route_mutation_drops_the_unrouted_cell(monkeypatch) -> None:
+    import simulator.battery.compilation_tier as compilation_tier
+
+    monkeypatch.setattr(
+        compilation_tier,
+        "_compilation_engines_for_pair",
+        lambda *_args, **_kwargs: (),
+    )
+    with pytest.raises(AssertionError):
+        _assert_fe001_wustite_is_a_visible_refusal()
+
+
+@pytest.mark.parametrize(
+    ("relative", "observation_id", "temperature", "expected"),
+    (
+        (
+            "compilations-pankratz-1984-usbm-b677.yaml",
+            "pankratz-1984-usbm-b677:table-0010:cp",
+            Decimal("1200"),
+            (Engine.VAPOROCK, Engine.NASA_CEA_9),
+        ),
+        (
+            "compilations-pankratz-1987-usbm-b689.yaml",
+            "pankratz-1987-usbm-b689:page-0003:cp",
+            Decimal("400"),
+            (Engine.VAPOROCK,),
+        ),
+        (
+            "compilations-pankratz-1994-usbm-b696.yaml",
+            "pankratz-1994-usbm-b696:page-0006:H_minus_H298",
+            Decimal("1200"),
+            (Engine.VAPOROCK,),
+        ),
+        (
+            "compilations-robie-hemingway-1995-usgs-b2131.yaml",
+            "robie-hemingway-1995-usgs-b2131:high-temperature-p067:cp:w0",
+            Decimal("800"),
+            (Engine.NASA_CEA_9,),
+        ),
+    ),
+    ids=("pankratz-1984", "pankratz-1987", "pankratz-1994", "robie-b2131"),
+)
+def test_compilation_sources_keep_engines_routed_before_phase_prefilter(
+    relative: str,
+    observation_id: str,
+    temperature: Decimal,
+    expected: tuple[Engine, ...],
+) -> None:
+    """Floor for sources whose sampled cells did not go to zero engines.
+
+    These four cells route to the same engines at d89649a90c and at
+    8dcfaf14d. The guard fails if a later pre-filter drops one of them.
+    """
+
+    observation = _stored_observation(relative, observation_id)
+    cell = _series_cell_at(observation, temperature)
+    _assert_engines_at_least(cell, expected)
