@@ -1867,7 +1867,7 @@ def test_compilation_thermo_routes_by_phase_and_engine_quantity_capability() -> 
     assert _compilation_engines_for_pair(
         SCORE_ENGINE_SET,
         replace(liquid_cp, quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION),
-    ) == (Engine.ALPHAMELTS, Engine.THERMOENGINE, Engine.MAGEMIN)
+    ) == tuple(SCORE_ENGINE_SET)
     assert _compilation_engines_for_pair(
         SCORE_ENGINE_SET,
         replace(gas_cp, quantity=Quantity.P_PARTIAL),
@@ -1880,7 +1880,7 @@ def test_compilation_thermo_routes_by_phase_and_engine_quantity_capability() -> 
     )
 
 
-def _assert_measured_phase_rows_skip_non_assemblage_engines(
+def _assert_measured_phase_rows_refuse_non_assemblage_engines(
     quantity: Quantity,
 ) -> None:
     from simulator.battery.score import score_store
@@ -1888,7 +1888,7 @@ def _assert_measured_phase_rows_skip_non_assemblage_engines(
     observation = F.observation(
         f"measured-phase-routing-{quantity.value}",
         "exp-1",
-        _na2o_liquid(quantity),
+        replace(_na2o_liquid(quantity), subtype=State.of("wt_percent")),
         Decimal("50"),
         evidence=EvidenceClass.MEASURED_DIRECT,
         source_id=f"measured-phase-routing-{quantity.value}",
@@ -1897,9 +1897,47 @@ def _assert_measured_phase_rows_skip_non_assemblage_engines(
         _context(observation),
         engines=(Engine.VAPOROCK, Engine.INTERNAL_ANALYTICAL),
     )
-    assert not any(
-        row.reference == observation.observation_id for row in residuals
-    ), "production scoring retained non-assemblage phase engines"
+    matched = [
+        row for row in residuals if row.reference == observation.observation_id
+    ]
+    assert matched, "production scoring dropped non-assemblage phase engines"
+    assert {
+        (row.candidate_request.engine, row.refusal.reason) for row in matched
+    } == {
+        (Engine.VAPOROCK, RefusalReason.ENGINE_DOES_NOT_REPORT_PHASE_COMPOSITION),
+        (
+            Engine.INTERNAL_ANALYTICAL,
+            RefusalReason.ENGINE_DOES_NOT_REPORT_PHASE_COMPOSITION,
+        ),
+    }
+
+
+def _assert_phase_routes_share_the_owner(quantity: Quantity) -> None:
+    from simulator.battery.compilation_tier import (
+        _compilation_engines_for_pair,
+        _compilation_engines_for_scoring,
+    )
+    from simulator.battery.score import SCORE_ENGINE_SET
+
+    observation = F.observation(
+        f"measured-phase-routing-candidate-{quantity.value}",
+        "exp-1",
+        replace(_na2o_liquid(quantity), subtype=State.of("wt_percent")),
+        Decimal("50"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id=f"measured-phase-routing-candidate-{quantity.value}",
+    )
+    scoring = _compilation_engines_for_scoring(
+        SCORE_ENGINE_SET,
+        observation,
+        None,
+        production_scoring=True,
+    )
+    paired = _compilation_engines_for_pair(SCORE_ENGINE_SET, observation.identity)
+    assert scoring == tuple(SCORE_ENGINE_SET), (
+        "phase route owner dropped non-assemblage engines"
+    )
+    assert paired == scoring, "phase route callers disagree"
 
 
 @pytest.mark.parametrize(
@@ -1907,26 +1945,10 @@ def _assert_measured_phase_rows_skip_non_assemblage_engines(
     (Quantity.EQUILIBRIUM_PHASE_COMPOSITION, Quantity.DISTRIBUTION_RATIO),
     ids=("phase-composition", "distribution-ratio"),
 )
-def test_measured_phase_rows_route_only_to_assemblage_engines(
+def test_measured_phase_rows_attempt_every_requested_engine(
     quantity: Quantity,
 ) -> None:
-    from simulator.battery.compilation_tier import _compilation_engines_for_scoring
-    from simulator.battery.score import MELTS_ENGINES, SCORE_ENGINE_SET
-
-    observation = F.observation(
-        f"measured-phase-routing-candidate-{quantity.value}",
-        "exp-1",
-        _na2o_liquid(quantity),
-        Decimal("50"),
-        evidence=EvidenceClass.MEASURED_DIRECT,
-        source_id=f"measured-phase-routing-candidate-{quantity.value}",
-    )
-    assert _compilation_engines_for_scoring(
-        SCORE_ENGINE_SET,
-        observation,
-        None,
-        production_scoring=True,
-    ) == tuple(engine for engine in SCORE_ENGINE_SET if engine in MELTS_ENGINES)
+    _assert_phase_routes_share_the_owner(quantity)
 
 
 @pytest.mark.parametrize(
@@ -1938,21 +1960,55 @@ def test_measured_phase_routing_mutation_reaches_production_consumer(
     quantity: Quantity, monkeypatch
 ) -> None:
     import simulator.battery.compilation_tier as compilation_tier
+    from simulator.battery.score import MELTS_ENGINES
 
-    _assert_measured_phase_rows_skip_non_assemblage_engines(quantity)
+    _assert_measured_phase_rows_refuse_non_assemblage_engines(quantity)
+
+    def melts_only(engines, _observation, _origin, *, production_scoring):
+        if not production_scoring:
+            return tuple(engines)
+        return tuple(engine for engine in engines if engine in MELTS_ENGINES)
+
     with monkeypatch.context() as mutation:
         mutation.setattr(
             compilation_tier,
             "_compilation_engines_for_scoring",
-            lambda engines, _observation, _origin, *, production_scoring: tuple(
-                engines
-            ),
+            melts_only,
         )
         with pytest.raises(
             AssertionError,
-            match="production scoring retained non-assemblage phase engines",
+            match="production scoring dropped non-assemblage phase engines",
         ):
-            _assert_measured_phase_rows_skip_non_assemblage_engines(quantity)
+            _assert_measured_phase_rows_refuse_non_assemblage_engines(quantity)
+
+
+def test_phase_assemblage_owner_mutation_restores_the_melts_filter(
+    monkeypatch,
+) -> None:
+    """The MELTS filter on the shared owner hides non-assemblage engines."""
+
+    import simulator.battery.compilation_tier as compilation_tier
+    from simulator.battery.score import MELTS_ENGINES
+
+    for quantity in (
+        Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        Quantity.DISTRIBUTION_RATIO,
+    ):
+        _assert_phase_routes_share_the_owner(quantity)
+    original = compilation_tier._compilation_engines_for_pair
+
+    def melts_only(engines, identity, *args, **kwargs):
+        if quantity_token(identity) in compilation_tier._PHASE_ASSEMBLAGE_QUANTITIES:
+            return tuple(engine for engine in engines if engine in MELTS_ENGINES)
+        return original(engines, identity, *args, **kwargs)
+
+    monkeypatch.setattr(
+        compilation_tier, "_compilation_engines_for_pair", melts_only
+    )
+    with pytest.raises(
+        AssertionError, match="phase route owner dropped non-assemblage engines"
+    ):
+        _assert_phase_routes_share_the_owner(Quantity.EQUILIBRIUM_PHASE_COMPOSITION)
 
 
 @pytest.mark.parametrize(

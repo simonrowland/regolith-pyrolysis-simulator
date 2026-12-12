@@ -276,15 +276,19 @@ def _compilation_engines_for_pair(
     origin: str = "",
     source_table_id: str | None = None,
 ) -> tuple[Engine, ...]:
-    """Keep engines whose owners declare a capability for this identity."""
+    """Keep engines whose owners declare a capability for this identity.
 
-    from simulator.battery.score import MELTS_ENGINES
+    Phase-assemblage quantities reach every requested engine. Scoring,
+    the unrouted summary, and the NASA-9 fit all call this function.
+    An engine that cannot report an assemblage refuses in
+    ``_predict_phase_row``; dropping it here left no residual.
+    """
 
     quantity = quantity_token(identity)
     if quantity is None:
         return tuple(engines)
     if quantity in _PHASE_ASSEMBLAGE_QUANTITIES:
-        return tuple(engine for engine in engines if engine in MELTS_ENGINES)
+        return tuple(engines)
     if quantity is Quantity.P_PARTIAL:
         return tuple(engine for engine in engines if engine is not Engine.MAGEMIN)
     if quantity is Quantity.FE3_FE2_RATIO:
@@ -418,7 +422,11 @@ def _compilation_engines_for_scoring(
     *,
     production_scoring: bool,
 ) -> tuple[Engine, ...]:
-    """Apply production compilation filtering before building residuals."""
+    """Apply production compilation filtering before building residuals.
+
+    Phase-assemblage rows go through ``_compilation_engines_for_pair``,
+    the same owner the unrouted summary and the NASA-9 fit use.
+    """
 
     if not production_scoring:
         return tuple(engines)

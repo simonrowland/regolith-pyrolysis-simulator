@@ -1637,6 +1637,9 @@ def _score_store_to_jsonl(
             selected_reference_count=len(stream.selected_reference_ids),
             selected_reference_ids=frozenset(stream.selected_reference_ids),
             held_out_panel_rows=tuple(stream.panel_rows),
+            panel_withheld_counts=tuple(
+                sorted(stream.panel_withheld_counts.items())
+            ),
         )
     finally:
         stream.close()
