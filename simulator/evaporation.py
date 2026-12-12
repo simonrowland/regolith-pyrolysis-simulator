@@ -835,19 +835,16 @@ def pressure_vapour_evaluation_consumed(
 
 
 def remember_evaluated_transport_pO2(host: Any, pressure_bar: Any) -> None:
-    """Record the transport pO2 this vapour evaluation consumed.
+    """Record the transport pO2 for the currently published pressure map.
 
-    d-401. The activity-1 ceiling needs the oxygen potential the hour's
-    flux evaluation used. Live refresh and equilibrium-cache consumption
-    pass ``pressure_vapour_evaluation_consumed``. Non-capacity closure
-    redispatches also record a response's consumed operand unless they use
-    an explicit observation trial; those trials leave the live stamp alone.
-    The live refresh records absence on entry, so a sub-400 K or frozen
-    hour that did not dispatch keeps that absence, and overwrites it
-    when the dispatch consumed a pressure. Cache consumption writes the
-    restored evaluation after the hour reset has cleared the previous
-    stamp. A positive finite pressure is kept. Anything else is a
-    recorded absence, not a later reservoir value and not ``p_ref``.
+    d-401. Live refresh and equilibrium-cache consumption record the
+    evaluation their published map consumed. Closure moves the stamp only
+    through the coherent publication writer; an unpublished response,
+    including an explicit observation trial, leaves it unchanged. A
+    published observation response records its observation operand, so a
+    later pass redispatches if that differs from the transport owner. A
+    positive finite pressure is kept. Anything else is a recorded absence,
+    not a later reservoir value and not ``p_ref``.
     """
 
     host._evaluated_transport_pO2_bar = _positive_transport_pO2_bar(pressure_bar)
@@ -4812,14 +4809,6 @@ class EvaporationMixin:
                     iteration_transport_pO2 = _positive_transport_pO2_bar(
                         consumed_transport_pO2
                     )
-                    if (
-                        provider_result is not None
-                        and not capacity_solve
-                        and 'observation_pO2_bar' not in dispatch_kwargs
-                    ):
-                        remember_evaluated_transport_pO2(
-                            self, iteration_transport_pO2
-                        )
                     fresh_evaluation_id = next_evaluation_id
                     next_evaluation_id += 1
                     evaluation_diagnostic = dict(fresh_diagnostic)
@@ -5421,7 +5410,6 @@ class EvaporationMixin:
                     final_result = None
                     final_dispatch_pO2_bar = None
 
-                final_published = False
                 if final_result is not None:
                     final_raw_diagnostic = getattr(
                         final_result, 'diagnostic', {}
@@ -5460,11 +5448,8 @@ class EvaporationMixin:
                                 backend_sources=initial_backend_sources,
                             )
                         )
-                        final_published = True
-                if not final_published:
-                    # The previously published map remains intact, but its
-                    # operand can no longer certify it after mixed closure.
-                    remember_evaluated_transport_pO2(self, None)
+                # An unpublishable final response leaves the previous map
+                # and its matching transport operand intact.
         if not capacity_solve and closure_evaluated:
             self._vapour_closure_transport_pO2_bar = (
                 closure_transport_pO2_bar if closure_price_supplied else None

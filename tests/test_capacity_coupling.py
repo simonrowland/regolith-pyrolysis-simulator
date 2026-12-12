@@ -1617,6 +1617,7 @@ def test_interval_transport_without_closure_uses_only_recorded_refresh(
         'mixed-unavailable',
         'mixed-missing-map',
         'mixed-partial-ok',
+        'mixed-partial-stale-map',
         'mixed-out-of-domain',
         'mixed-out-of-domain-complete',
         'mixed-cap-zero-proof',
@@ -1639,6 +1640,11 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
     sim._last_vapor_pressure_diagnostic['pO2_bar'] = 0.025
     sim._evaluated_transport_pO2_recorded = True
     sim._evaluated_transport_pO2_bar = 0.025
+    if publication_case == 'mixed-partial-stale-map':
+        # The existing map was evaluated at 0.001 bar; its diagnostic does
+        # not carry pO2_bar, so the d-401 stamp is the only operand evidence.
+        sim._last_vapor_pressure_diagnostic.pop('pO2_bar', None)
+        sim._evaluated_transport_pO2_bar = 0.001
     initial_equilibrium_pressures = dict(equilibrium.vapor_pressures_Pa)
     initial_equilibrium_sources = dict(equilibrium.vapor_pressures_source)
     initial_equilibrium_diagnostic = dict(
@@ -1699,6 +1705,7 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             else {'SiO': 350.0}
         ),
         {'Fe': 10.0, 'SiO': 20.0, 'Na': 30.0},
+        {'Fe': 15.0, 'SiO': 25.0, 'Na': 35.0},
     )
     partial_final_pressures = {'SiO': 20.0}
 
@@ -1721,9 +1728,15 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             return result, 0.050
         if (
             response_index == 2
-            and publication_case in {'mixed-partial-ok', 'mixed-out-of-domain'}
+            and publication_case in {
+                'mixed-partial-ok',
+                'mixed-partial-stale-map',
+                'mixed-out-of-domain',
+            }
         ):
             prices = partial_final_pressures
+        elif response_index >= 3:
+            prices = provider_prices[3]
         elif (
             response_index == 0
             and publication_case == 'single-evaluation-out-of-domain-partial'
@@ -1898,6 +1911,7 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         'mixed-unavailable',
         'mixed-missing-map',
         'mixed-partial-ok',
+        'mixed-partial-stale-map',
         'mixed-out-of-domain',
     }:
         assert len(provider_results) == (
@@ -1910,7 +1924,14 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             == initial_equilibrium_diagnostic
         )
         assert sim._evaluated_transport_pO2_recorded is True
-        assert sim._evaluated_transport_pO2_bar is None
+        expected_unpublished_stamp = (
+            0.001
+            if publication_case == 'mixed-partial-stale-map'
+            else 0.025
+        )
+        assert sim._evaluated_transport_pO2_bar == pytest.approx(
+            expected_unpublished_stamp
+        )
         if publication_case == 'mixed-missing-map':
             assert 'vapor_pressures_Pa' not in provider_results[2].diagnostic
             assert not hasattr(provider_results[2], 'vapor_pressures_Pa')
@@ -1925,6 +1946,23 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             }
             assert provider_results[2].diagnostic['vapor_pressures_Pa'] == (
                 partial_final_pressures
+            )
+        if publication_case == 'mixed-partial-stale-map':
+            assert 'pO2_bar' not in initial_equilibrium_diagnostic
+            assert sim._last_vapor_pressure_diagnostic == (
+                initial_equilibrium_diagnostic
+            )
+            assert sim._evaluated_transport_pO2_bar == pytest.approx(0.001)
+
+            # The old map cannot be reused for the live 0.025 bar operand.
+            sim._resolve_evaporation_batch_flux_state(
+                equilibrium,
+                temperature_K=1873.15,
+                **resolution_kwargs,
+            )
+            assert len(provider_calls) > 3
+            assert provider_results[3].diagnostic['pO2_bar'] == pytest.approx(
+                0.025
             )
         return
 
