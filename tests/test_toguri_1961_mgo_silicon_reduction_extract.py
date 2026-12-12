@@ -366,7 +366,13 @@ def test_toguri_figure3_points_score_with_flagged_silicothermic_extension(
             ),
         }
         assert len(engine_residuals) == len(observations)
-        assert counts["numeric"] == len(observations)
+        assert counts == {
+            "numeric": len(observations),
+            "match": 0,
+            "mismatch": 0,
+            "no_band": len(observations),
+            "refusal": 0,
+        }
         print(f"Toguri {engine.value}: {counts}")
 
 
