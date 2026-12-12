@@ -762,13 +762,13 @@ def test_t622_cross_revision_additivity_evidence_is_reproducible() -> None:
     candidate_payload = yaml.safe_load(
         T622_LANDING_CATALOG_FIXTURE.read_text(encoding="utf-8")
     )
-    candidate_catalog = compile_vapour_rail_catalog(
-        candidate_payload,
-        emit_u0_request_rules=False,
-        bound_effective_fits=bound_effective_fit_evidence(
-            _yaml("vapor_pressures.yaml")
-        ),
-    )
+    candidate_pressure_bands = {
+        species_id: species["pressure_models"][0]["valid_domain"]["temperature_K"]
+        for family in candidate_payload["families"].values()
+        for species_id, species in (
+            family.get("physical_properties", {}).get("species", {}).items()
+        )
+    }
     assert (
         f"PASS: {equivalence['compiled_species_compared']} pre-existing species, "
         f"{equivalence['evaluation_cases_compared']} exact grid cases"
@@ -856,13 +856,15 @@ def test_t622_cross_revision_additivity_evidence_is_reproducible() -> None:
         notice = case["candidate_domain_notice"]
         assert notice["reason"] == reason
         assert notice["authority_level"] == "extrapolated"
-        candidate_evaluator = candidate_catalog.species[case["key"][0]].evaluator
-        assert candidate_evaluator is not None
-        # The baseline reason names the component thermo polynomial's table
-        # support; the candidate continuation notice reports the compiled
-        # pressure evaluator's narrower valid domain used as its tangent edge.
+        # For Al2, the baseline reason's [300, 6000] K band is the
+        # cea_AL2_gibbs segment coverage. The notice certifies the selected
+        # pressure model's declared valid_domain.temperature_K band
+        # [1400, 2273.15] K, which this assertion checks against the pinned
+        # catalog fixture. The reciprocal-T tangent is anchored at 6000 K
+        # after its boundary search starts at the declared upper edge.
         assert notice["certified_band"]["temperature_K"] == [
-            float(bound).hex() for bound in candidate_evaluator.valid_temperature_K
+            float(bound).hex()
+            for bound in candidate_pressure_bands[case["key"][0]]
         ]
         assert notice["continuation"] == "reciprocal_T_tangent"
         continuation = case["continuation"]
