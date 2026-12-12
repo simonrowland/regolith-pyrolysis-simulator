@@ -1505,17 +1505,26 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
         overhead_partials_Pa=None,
     )
 
-    assert len(fresh_results) == 1
+    assert len(fresh_results) == 2
     fresh_kwargs, fresh_result = fresh_results[0]
+    final_kwargs, final_result = fresh_results[1]
     assert 'observation_pO2_bar' not in fresh_kwargs
-    assert len(provider_operands) == 1
-    assert provider_operands[0] == pytest.approx(expected_pO2_bar)
+    assert final_kwargs['observation_pO2_bar'] == pytest.approx(
+        expected_pO2_bar
+    )
+    assert len(provider_operands) == 2
+    assert provider_operands == pytest.approx(
+        [expected_pO2_bar, expected_pO2_bar]
+    )
     assert (fresh_result.diagnostic or {})['pO2_bar'] == pytest.approx(
         expected_pO2_bar
     )
+    assert (final_result.diagnostic or {})['pO2_bar'] == pytest.approx(
+        expected_pO2_bar
+    )
     assert sim._evaluated_transport_pO2_recorded is True
-    # Under 77-R1, the incomplete 0.025 response is not published, so the
-    # map and its operand remain the prior 0.001-bar publication.
+    # Under 79-R1, the incomplete 0.025 response triggers a final coherent
+    # dispatch. Its incomplete result leaves the prior publication in place.
     assert sim._evaluated_transport_pO2_bar == pytest.approx(0.001)
     assert equilibrium.vapor_pressures_Pa == published_pressure_map
     assert sim._last_vapor_pressure_diagnostic['vapor_pressures_Pa'] == (

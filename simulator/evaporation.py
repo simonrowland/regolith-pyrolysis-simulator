@@ -5361,6 +5361,9 @@ class EvaporationMixin:
         if not capacity_solve and closure_succeeded:
             from simulator.core import _publish_vapor_pressure_kernel_result
 
+            needs_final_publication_dispatch = (
+                len(closure_evaluation_ids) > 1
+            )
             if len(closure_evaluation_ids) == 1:
                 evaluation_id = next(iter(closure_evaluation_ids))
                 if evaluation_id != 0:
@@ -5394,7 +5397,9 @@ class EvaporationMixin:
                                 backend_sources=initial_backend_sources,
                             )
                         )
-            elif len(closure_evaluation_ids) > 1:
+                    else:
+                        needs_final_publication_dispatch = True
+            if needs_final_publication_dispatch:
                 final_dispatch_kwargs = dict(dispatch_kwargs)
                 if closure_transport_pO2_bar is not None:
                     final_dispatch_kwargs['observation_pO2_bar'] = (
