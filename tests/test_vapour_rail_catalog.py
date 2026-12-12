@@ -403,6 +403,2896 @@ def _git_show_catalog_at_revision(root: Path, revision: str) -> bytes | None:
     return shown.stdout
 
 
+def _yaml_numeric_leaf_tokens(raw: bytes) -> dict[str, tuple[str, str]]:
+    """Map every numeric YAML value leaf to its tag and original token text."""
+    from yaml.nodes import MappingNode, ScalarNode, SequenceNode
+
+    text = raw.decode("utf-8")
+    root = yaml.compose(text)
+    assert root is not None
+    leaves: dict[str, tuple[str, str]] = {}
+
+    def visit(node, path: str) -> None:
+        if isinstance(node, MappingNode):
+            for key_node, value_node in node.value:
+                key = str(key_node.value)
+                visit(value_node, f"{path}.{key}" if path else key)
+        elif isinstance(node, SequenceNode):
+            for index, child in enumerate(node.value):
+                visit(child, f"{path}[{index}]")
+        elif isinstance(node, ScalarNode) and node.tag in {
+            "tag:yaml.org,2002:int",
+            "tag:yaml.org,2002:float",
+        }:
+            token = text[node.start_mark.index : node.end_mark.index]
+            leaves[path] = (node.tag, token)
+
+    visit(root, "")
+    return leaves
+
+
+def _catalog_pressure_grid(catalog) -> dict[tuple[str, str], str]:
+    pressures: dict[tuple[str, str], str] = {}
+    for species_id, species in catalog.species.items():
+        evaluator = species.evaluator
+        if evaluator is None:
+            continue
+        low, high = species.valid_temperature_K
+        for fraction in (0.0, 0.25, 0.5, 0.75, 1.0):
+            temperature_K = float(low + (high - low) * fraction)
+            pressure = evaluator.evaluate(
+                temperature_K,
+                source_activity=1.0,
+                pO2_bar=1.0,
+            ).pressure_pa
+            pressures[(species_id, temperature_K.hex())] = pressure.hex()
+    return pressures
+
+
+def _catalog_source_classifications(payload, catalog) -> dict[tuple[str, str, str], str]:
+    from engines.builtin.vapor_pressure import (
+        vapor_pressure_antoine_coefficients,
+        vapor_pressure_source_label,
+    )
+
+    legacy = vapor_pressure_legacy_view(payload)
+    classifications: dict[tuple[str, str, str], str] = {}
+    for group_id, group in legacy.items():
+        if not isinstance(group, dict):
+            continue
+        for species_id, row in group.items():
+            if not isinstance(row, dict) or species_id not in catalog.species:
+                continue
+            species = catalog.species[species_id]
+            if species.evaluator is None:
+                continue
+            low, high = species.valid_temperature_K
+            for fraction in (0.0, 0.25, 0.5, 0.75, 1.0):
+                temperature_K = float(low + (high - low) * fraction)
+                _, coefficient_block = vapor_pressure_antoine_coefficients(
+                    row,
+                    temperature_K,
+                )
+                classifications[(group_id, species_id, temperature_K.hex())] = (
+                    vapor_pressure_source_label(
+                        "builtin_authoritative",
+                        row,
+                        coefficient_block=coefficient_block,
+                        temperature_K=temperature_K,
+                    )
+                )
+    return classifications
+
+
+def test_chunk4_metadata_preserves_every_numeric_catalog_leaf() -> None:
+    root = Path(__file__).resolve().parents[1]
+    parent_raw = _git_show_catalog_at_revision(root, "ea3a00eb55")
+    assert parent_raw is not None, "chunk-4 parent catalog must be available"
+    candidate_raw = (DATA_DIR / "vapor_pressures.yaml").read_bytes()
+
+    before = _yaml_numeric_leaf_tokens(parent_raw)
+    after = _yaml_numeric_leaf_tokens(candidate_raw)
+    differences = [
+        (path, before.get(path), after.get(path))
+        for path in sorted(before.keys() | after.keys())
+        if before.get(path) != after.get(path)
+    ]
+    assert not differences, f"numeric YAML leaf tokens changed: {differences[:10]}"
+
+
+def test_chunk4_parent_candidate_classification_and_pressure_parity() -> None:
+    root = Path(__file__).resolve().parents[1]
+    parent_raw = _git_show_catalog_at_revision(root, "ea3a00eb55")
+    assert parent_raw is not None, "chunk-4 parent catalog must be available"
+    candidate_raw = (DATA_DIR / "vapor_pressures.yaml").read_bytes()
+    parent_payload = yaml.safe_load(parent_raw)
+    candidate_payload = yaml.safe_load(candidate_raw)
+
+    parent_catalog = compile_vapour_rail_catalog(
+        parent_payload,
+        emit_u0_request_rules=False,
+    )
+    candidate_catalog = compile_vapour_rail_catalog(
+        candidate_payload,
+        emit_u0_request_rules=False,
+    )
+
+    assert _catalog_source_classifications(parent_payload, parent_catalog) == (
+        _catalog_source_classifications(candidate_payload, candidate_catalog)
+    )
+    assert _catalog_pressure_grid(parent_catalog) == _catalog_pressure_grid(
+        candidate_catalog
+    )
+
+
+def _assert_cited_disclosure_loci_match_structured_repository_records(
+    only_rows: set[tuple[str, str]] | None = None,
+) -> None:
+    """A cited file must contain the named locus for a related species."""
+    import json
+    import math
+
+    root = Path(__file__).resolve().parents[1]
+    payload = _yaml("vapor_pressures.yaml")
+    failures = []
+    repository_source_cache = {}
+    repository_source_index_cache = {}
+    evidence_kinds = {
+        "external_validation_anchor",
+        "thermochemical_table",
+        "model_scope",
+        "sidecar_surface",
+        "context",
+    }
+    value_id_species = {
+        ("docs/chemistry-provenance.yaml", "Fe_pure_antoine"): "Fe",
+    }
+
+    from simulator.reference_data.janaf import ELEMENT_SYMBOLS
+    from tools.vp_cea_ingest import _canonical_gas_id
+
+    class SpeciesIdentityError(ValueError):
+        def __init__(self, reason: str) -> None:
+            super().__init__(reason)
+            self.reason = reason
+
+    field_phase_tokens = {
+        "g": "g",
+        "gas": "g",
+        "ideal_gas": "g",
+        "l": "l",
+        "liquid": "l",
+        "condensed_liquid": "l",
+        "cr": "cr",
+        "crystalline": "cr",
+        "crystal": "cr",
+        "s": "s",
+        "solid": "s",
+        "condensed_solid": "s",
+        "condensed": "condensed",
+        "cr,l": "cr,l",
+    }
+    suffix_phase_tokens = field_phase_tokens
+
+    def charge_field_identity(value):
+        if isinstance(value, bool):
+            raise SpeciesIdentityError("malformed charge field")
+        if isinstance(value, int):
+            return value
+        if isinstance(value, float) and math.isfinite(value) and value.is_integer():
+            return int(value)
+        if isinstance(value, str) and value:
+            sign = value[0] if value[0] in "+-" else ""
+            digits = value[1:] if sign else value
+            if (digits and all("0" <= char <= "9" for char in digits)) or (
+                sign and not digits
+            ):
+                magnitude = int(digits) if digits else 1
+                return -magnitude if sign == "-" else magnitude
+        raise SpeciesIdentityError("malformed charge field")
+
+    def phase_field_identity(value):
+        if not isinstance(value, str) or value not in field_phase_tokens:
+            raise SpeciesIdentityError("malformed phase field")
+        return field_phase_tokens[value]
+
+    def merge_species_identities(identities):
+        identities = [identity for identity in identities if identity is not None]
+        if not identities:
+            return None
+        compositions = {identity[0] for identity in identities}
+        charges = {identity[1] for identity in identities}
+        phases = {identity[2] for identity in identities if identity[2] is not None}
+        if len(compositions) != 1 or len(charges) != 1 or len(phases) > 1:
+            return None
+        return (
+            next(iter(compositions)),
+            next(iter(charges)),
+            next(iter(phases), None),
+        )
+
+    def canonical_species(label, charge_fields=(), phase_fields=()):
+        """Strictly parse aliases into one Hill composition, charge, and phase."""
+        if not isinstance(label, str) or not label:
+            raise SpeciesIdentityError("malformed species label")
+        aliases = label.split("/")
+        if any(not alias.strip() for alias in aliases):
+            raise SpeciesIdentityError("empty formula alias")
+
+        field_charge = charge_fields[0] if charge_fields else None
+        field_phase = phase_fields[0] if phase_fields else None
+        identities = []
+
+        def scan_formula(formula):
+            index = 0
+
+            def consume_count(position, *, required=False):
+                start = position
+                while position < len(formula) and "0" <= formula[position] <= "9":
+                    position += 1
+                if required and start == position:
+                    raise SpeciesIdentityError("malformed species label")
+                return position, int(formula[start:position]) if start != position else 1
+
+            def scan_group(nested):
+                nonlocal index
+                counts = {}
+                while index < len(formula):
+                    char = formula[index]
+                    if char == ")":
+                        if not nested:
+                            raise SpeciesIdentityError("malformed species label")
+                        return counts
+                    if char == "(":
+                        index += 1
+                        group_counts = scan_group(True)
+                        if not group_counts or index >= len(formula) or formula[index] != ")":
+                            raise SpeciesIdentityError("malformed species label")
+                        index += 1
+                        index, multiplier = consume_count(index, required=True)
+                        for element, count in group_counts.items():
+                            counts[element] = counts.get(element, 0) + count * multiplier
+                        continue
+                    if "A" <= char <= "Z":
+                        element = char
+                        index += 1
+                        if index < len(formula) and "a" <= formula[index] <= "z":
+                            element += formula[index]
+                            index += 1
+                        if element not in ELEMENT_SYMBOLS:
+                            raise SpeciesIdentityError("malformed species label")
+                        index, count = consume_count(index)
+                        counts[element] = counts.get(element, 0) + count
+                        continue
+                    raise SpeciesIdentityError("malformed species label")
+                if nested:
+                    raise SpeciesIdentityError("malformed species label")
+                return counts
+
+            counts = scan_group(False)
+            if not counts or index != len(formula):
+                raise SpeciesIdentityError("malformed species label")
+            if "C" in counts:
+                order = ["C"] + (["H"] if "H" in counts else [])
+                order.extend(sorted(set(counts) - set(order)))
+            else:
+                order = sorted(counts)
+            return tuple((element, counts[element]) for element in order)
+
+        for alias in aliases:
+            body = alias.strip()
+            if any(char.isspace() for char in body):
+                raise SpeciesIdentityError("malformed species label")
+            suffix_phase = None
+            if body.endswith(")"):
+                open_index = body.rfind("(")
+                if open_index >= 0:
+                    suffix_token = body[open_index + 1 : -1]
+                    suffix_phase = suffix_phase_tokens.get(suffix_token)
+                    if suffix_phase is not None:
+                        body = body[:open_index]
+
+            sign_index = max(body.rfind("+"), body.rfind("-"))
+            embedded_charge = None
+            if sign_index >= 0:
+                sign = body[sign_index]
+                magnitude_text = body[sign_index + 1 :]
+                if any("0" > char or char > "9" for char in magnitude_text):
+                    raise SpeciesIdentityError("malformed species label")
+                magnitude = int(magnitude_text) if magnitude_text else 1
+                embedded_charge = -magnitude if sign == "-" else magnitude
+                body = body[:sign_index]
+
+            if embedded_charge is not None and field_charge is not None:
+                if embedded_charge != field_charge:
+                    raise SpeciesIdentityError("conflicting charge fields")
+            if suffix_phase is not None and field_phase is not None:
+                if suffix_phase != field_phase:
+                    raise SpeciesIdentityError("conflicting phase fields")
+
+            identity_charge = (
+                embedded_charge if embedded_charge is not None else field_charge
+            )
+            if identity_charge is None:
+                identity_charge = 0
+            identity_phase = suffix_phase if suffix_phase is not None else field_phase
+            identities.append(
+                (scan_formula(body), identity_charge, identity_phase)
+            )
+
+        merged = merge_species_identities(identities)
+        if merged is None:
+            raise SpeciesIdentityError("chemically inconsistent formula aliases")
+        return merged
+
+    cea_phase_suffix_options = {
+        "I": {"condensed"},
+        "I'": {"condensed"},
+        "I-y": {"condensed"},
+        "II": {"condensed"},
+        "II-r": {"condensed"},
+        "III": {"condensed"},
+        "III,II": {"condensed"},
+        "IV": {"condensed"},
+        "V": {"condensed"},
+        "L": {"l"},
+        "a": {"s", "condensed"},
+        "a'": {"condensed"},
+        "a-qz": {"condensed"},
+        "an": {"condensed"},
+        "b": {"s", "condensed"},
+        "b-crt": {"condensed"},
+        "b-qz": {"condensed"},
+        "c": {"s", "condensed"},
+        "cr": {"s"},
+        "crI": {"condensed"},
+        "crII": {"condensed"},
+        "d": {"s"},
+        "gr": {"condensed"},
+    }
+    for phase_token, phase_identity in suffix_phase_tokens.items():
+        cea_phase_suffix_options.setdefault(phase_token, {phase_identity})
+        if phase_token.isalpha():
+            cea_phase_suffix_options.setdefault(
+                phase_token.upper(), {phase_identity}
+            )
+
+    def cea_formula_candidates(formula):
+        """Return strict formula parses for CEA's uppercase element spelling."""
+        from functools import lru_cache
+
+        if not isinstance(formula, str) or not formula:
+            raise SpeciesIdentityError("malformed CEA species name")
+
+        @lru_cache(maxsize=None)
+        def parse_sequence(position):
+            if position == len(formula) or formula[position] == ")":
+                return (("", position),)
+
+            results = []
+            if formula[position] == "(":
+                for group, close_position in parse_sequence(position + 1):
+                    if close_position >= len(formula) or formula[close_position] != ")":
+                        continue
+                    count_position = close_position + 1
+                    count_start = count_position
+                    while (
+                        count_position < len(formula)
+                        and "0" <= formula[count_position] <= "9"
+                    ):
+                        count_position += 1
+                    if count_start == count_position:
+                        continue
+                    suffix = formula[count_start:count_position]
+                    for tail, end_position in parse_sequence(count_position):
+                        results.append((f"({group}){suffix}{tail}", end_position))
+            elif "A" <= formula[position] <= "Z":
+                for symbol in ELEMENT_SYMBOLS:
+                    spelling = formula[position : position + len(symbol)]
+                    if spelling != symbol and spelling != symbol.upper():
+                        continue
+                    count_position = position + len(symbol)
+                    count_start = count_position
+                    while (
+                        count_position < len(formula)
+                        and "0" <= formula[count_position] <= "9"
+                    ):
+                        count_position += 1
+                    count = formula[count_start:count_position]
+                    for tail, end_position in parse_sequence(count_position):
+                        results.append((f"{symbol}{count}{tail}", end_position))
+            return tuple(results)
+
+        return {
+            normalized
+            for normalized, end_position in parse_sequence(0)
+            if end_position == len(formula)
+        }
+
+    def canonical_cea_species(label, formula_label, charge_fields=(), phase_fields=()):
+        """Parse a CEA name and require its chemistry to match its formula field."""
+        if not isinstance(label, str) or not label:
+            raise SpeciesIdentityError("malformed species label")
+        field_charges = [charge_field_identity(value) for value in charge_fields]
+        field_phases = [phase_field_identity(value) for value in phase_fields]
+        expected = canonical_species(formula_label, field_charges, field_phases)
+        body = label
+        cea_phase = None
+        if body.endswith(")") and "(" in body:
+            suffix = body.rsplit("(", 1)[1][:-1]
+            if suffix in cea_phase_suffix_options:
+                body = body[: body.rfind("(")]
+                allowed_phases = cea_phase_suffix_options[suffix]
+                if expected[2] is not None:
+                    if expected[2] not in allowed_phases:
+                        raise SpeciesIdentityError(
+                            f"CEA phase suffix {suffix!r} does not match phase "
+                            f"{expected[2]!r} in {sorted(allowed_phases)!r}"
+                        )
+                    cea_phase = expected[2]
+                elif len(allowed_phases) == 1:
+                    cea_phase = next(iter(allowed_phases))
+                else:
+                    raise SpeciesIdentityError("ambiguous CEA phase suffix")
+
+        sign_index = max(body.rfind("+"), body.rfind("-"))
+        cea_charge = None
+        if sign_index >= 0:
+            sign = body[sign_index]
+            magnitude_text = body[sign_index + 1 :]
+            if any(not ("0" <= char <= "9") for char in magnitude_text):
+                raise SpeciesIdentityError("malformed species label: CEA charge suffix")
+            magnitude = int(magnitude_text) if magnitude_text else 1
+            cea_charge = -magnitude if sign == "-" else magnitude
+            body = body[:sign_index]
+
+        if len(set(field_charges)) > 1 or (
+            cea_charge is not None
+            and field_charges
+            and cea_charge != field_charges[0]
+        ):
+            raise SpeciesIdentityError("conflicting charge fields")
+        if cea_charge is not None:
+            effective_charges = [cea_charge]
+        else:
+            effective_charges = field_charges
+        effective_phases = list(field_phases)
+        if cea_phase is not None:
+            effective_phases.append(cea_phase)
+
+        candidate_formulas = cea_formula_candidates(body)
+        if not candidate_formulas:
+            raise SpeciesIdentityError("malformed species label")
+        # Prefer the parse with fewer two-letter symbols: CO is C + O, and SIO is S + I + O;
+        # equal alternatives stay ambiguous.
+        least_case_adjustment = min(
+            sum(char.islower() for char in candidate)
+            for candidate in candidate_formulas
+        )
+        candidate_formulas = {
+            candidate
+            for candidate in candidate_formulas
+            if sum(char.islower() for char in candidate) == least_case_adjustment
+        }
+        if len(candidate_formulas) != 1:
+            raise SpeciesIdentityError("ambiguous CEA species name")
+        matching = set()
+        for candidate_formula in candidate_formulas:
+            try:
+                candidate = canonical_species(
+                    candidate_formula,
+                    effective_charges,
+                    effective_phases,
+                )
+            except SpeciesIdentityError:
+                continue
+            if candidate == expected:
+                matching.add(candidate)
+        if len(matching) != 1:
+            raise SpeciesIdentityError(
+                "CEA name does not canonically match values.formula "
+                "(inconsistent CEA identity)"
+            )
+        return next(iter(matching))
+
+    def identity_matches_any(identity, candidates):
+        if identity is None or not isinstance(identity, tuple):
+            return False
+        return any(
+            identity[0] == candidate[0]
+            and identity[1] == candidate[1]
+            and (
+                identity[2] is None
+                or candidate[2] is None
+                or identity[2] == candidate[2]
+            )
+            for candidate in candidates
+        )
+
+    def neutral_gas_identities_matching(identities, candidates):
+        return {
+            candidate
+            for candidate in candidates
+            if any(
+                identity[1] == 0
+                and identity[2] == "g"
+                and identity_matches_any(identity, {candidate})
+                for identity in identities
+            )
+        }
+
+    def is_janaf_compilation_source(repository_source):
+        return (
+            repository_source.startswith("data/literature/compilations/janaf/")
+            or repository_source.startswith(
+                "data/literature/observations-v2/compilations-janaf/"
+            )
+        )
+
+    def source_identity_grammar(repository_source):
+        if repository_source == "data/literature/extracts/nasa-cea-thermo.yaml":
+            return "cea"
+        if is_janaf_compilation_source(repository_source) or repository_source in {
+            "data/literature/extracts/janaf-4th.yaml",
+            "data/literature/extracts-v2/janaf-4th.yaml",
+        }:
+            return "janaf"
+        return "strict"
+
+    def collect_species_identity(
+        repository_source,
+        *,
+        storage_key=None,
+        record=None,
+        observation=None,
+        index_entry=None,
+        table_values=None,
+    ):
+        """Collect and compare every species label using its source's grammar."""
+        grammar = source_identity_grammar(repository_source)
+        record = record if isinstance(record, dict) else {}
+        observation = observation if isinstance(observation, dict) else {}
+        values = observation.get("values", {})
+        values = values if isinstance(values, dict) else {}
+        locator = observation.get("locator", {})
+        locator = locator if isinstance(locator, dict) else {}
+        index_entry = index_entry if isinstance(index_entry, dict) else {}
+        table_values = table_values if isinstance(table_values, dict) else {}
+
+        species_fields = {
+            "cea_name",
+            "formula",
+            "formula_as_published",
+            "formula_label",
+            "formula_normalised",
+            "formula_normalized",
+            "gas_species",
+            "record_name",
+            "species",
+            "species_formula",
+            "species_name",
+        }
+        identity_labels = []
+
+        def collect_fields(mapping, *, include_record=False):
+            for field, value in mapping.items():
+                normalized_field = field.lower() if isinstance(field, str) else ""
+                if not (
+                    normalized_field in species_fields
+                    or normalized_field.endswith("_formula")
+                    or normalized_field.endswith("_species")
+                    or (include_record and normalized_field == "record")
+                ):
+                    continue
+                if isinstance(value, str):
+                    identity_labels.append((field, value))
+                elif isinstance(value, list):
+                    if not value:
+                        raise SpeciesIdentityError(
+                            f"empty species identity field {field!r}"
+                        )
+                    identity_labels.extend((field, item) for item in value)
+                else:
+                    raise SpeciesIdentityError(
+                        f"malformed species identity field {field!r}"
+                    )
+
+        if storage_key is not None:
+            if not isinstance(storage_key, str) or not storage_key:
+                raise SpeciesIdentityError("malformed species storage key")
+            identity_labels.append(("storage_key", storage_key))
+        collect_fields(record)
+        collect_fields(observation)
+        collect_fields(values)
+        collect_fields(locator, include_record=grammar == "cea")
+        collect_fields(index_entry)
+        collect_fields(table_values)
+
+        charge_fields = []
+        phase_fields = []
+        for mapping in (record, observation, values, locator, index_entry, table_values):
+            if "charge" in mapping:
+                charge_fields.append(charge_field_identity(mapping["charge"]))
+            for field in ("phase", "state"):
+                if field in mapping:
+                    phase_fields.append(phase_field_identity(mapping[field]))
+        if len(set(charge_fields)) > 1:
+            raise SpeciesIdentityError("conflicting charge fields")
+        if len(set(phase_fields)) > 1:
+            raise SpeciesIdentityError("conflicting phase fields")
+
+        if grammar == "cea":
+            if storage_key is None:
+                raise SpeciesIdentityError("missing required CEA storage key")
+            formula = values.get("formula")
+            cea_name = values.get("cea_name")
+            locator_name = locator.get("record")
+            if not isinstance(formula, str) or not formula:
+                raise SpeciesIdentityError("missing required CEA values.formula")
+            if not isinstance(cea_name, str) or not cea_name:
+                raise SpeciesIdentityError("missing required CEA values.cea_name")
+            if not isinstance(locator_name, str) or not locator_name:
+                raise SpeciesIdentityError("missing required CEA locator.record")
+            if storage_key == _canonical_gas_id(cea_name):
+                # The CEA producer encodes its source name into this storage key.
+                identity_labels = [
+                    (field, label)
+                    for field, label in identity_labels
+                    if field != "storage_key"
+                ]
+                identity_labels.append(("storage_key", cea_name))
+
+        if not identity_labels:
+            raise SpeciesIdentityError("missing species identity")
+        parse = canonical_species
+        if grammar == "cea":
+            parse = lambda label, charges, phases: canonical_cea_species(
+                label, formula, charges, phases
+            )
+        identities = [
+            parse(label, charge_fields, phase_fields)
+            for _field, label in identity_labels
+        ]
+        identity = merge_species_identities(identities)
+        if identity is None:
+            raise SpeciesIdentityError("chemically inconsistent species identities")
+        return identity
+
+    def row_related_species_names(row):
+        names = {row.get("parent_oxide")}
+        for model in row.get("pressure_models", []):
+            thermo = model.get("species_thermo", {})
+            if isinstance(thermo, dict):
+                names.update(thermo)
+            reaction = model.get("gas_exchange_reaction", {})
+            if isinstance(reaction, dict):
+                for side in ("reactants", "products"):
+                    names.update(
+                        item.get("formula")
+                        for item in reaction.get(side, [])
+                        if isinstance(item, dict)
+                    )
+        for reaction in row.get("source_reactions", []):
+            if not isinstance(reaction, dict):
+                continue
+            for side in ("reactants", "products"):
+                names.update(
+                    item.get("formula")
+                    for item in reaction.get(side, [])
+                    if isinstance(item, dict)
+                )
+        return {name for name in names if isinstance(name, str) and name}
+
+    def related_species_identities(names):
+        identities = set()
+        for name in names:
+            try:
+                identity = canonical_species(name)
+            except SpeciesIdentityError:
+                continue
+            else:
+                identities.add(identity)
+        return identities
+
+    def canonical_catalog_row_identity(species_id, row):
+        """Require the row key and formula to parse to one vapor species."""
+        if not isinstance(species_id, str) or not species_id:
+            raise SpeciesIdentityError("malformed catalog row species id")
+        formula = row.get("formula")
+        if not isinstance(formula, str) or not formula:
+            raise SpeciesIdentityError("missing catalog row formula")
+        charge_fields = (
+            [charge_field_identity(row["charge"])] if "charge" in row else []
+        )
+        phase_fields = [
+            phase_field_identity(row[field])
+            for field in ("phase", "state")
+            if field in row
+        ]
+
+        try:
+            key_identity = canonical_species(species_id, charge_fields, phase_fields)
+        except SpeciesIdentityError as original_error:
+            # Current catalog keys use these explicit storage suffixes for gas rows.
+            for suffix in ("_association_gas", "_gas"):
+                if species_id.endswith(suffix):
+                    key_identity = canonical_species(
+                        f"{species_id[:-len(suffix)]}(g)",
+                        charge_fields,
+                        phase_fields,
+                    )
+                    break
+            else:
+                raise original_error
+        formula_identity = canonical_species(formula, charge_fields, phase_fields)
+        identity = merge_species_identities((key_identity, formula_identity))
+        if identity is None:
+            raise SpeciesIdentityError(
+                "catalog row key and formula have inconsistent species identities"
+            )
+        return identity
+
+    def catalog_row_identity_candidates():
+        identities = []
+        for family in payload.get("families", {}).values():
+            if not isinstance(family, dict):
+                continue
+            species_rows = family.get("physical_properties", {}).get("species", {})
+            if not isinstance(species_rows, dict):
+                continue
+            for species_id, row in species_rows.items():
+                if not isinstance(row, dict):
+                    continue
+                try:
+                    identities.append(
+                        canonical_catalog_row_identity(species_id, row)
+                    )
+                except SpeciesIdentityError:
+                    continue
+        return identities
+
+    catalog_identity_candidates = catalog_row_identity_candidates()
+
+    def validate_base_vapor_references(row):
+        models = row.get("pressure_models", [])
+        if not isinstance(models, list):
+            raise SpeciesIdentityError("malformed catalog pressure_models")
+        base_references = {}
+        for model in models:
+            if not isinstance(model, dict) or "base_vapor_formula" not in model:
+                continue
+            formula = model["base_vapor_formula"]
+            base_identity = canonical_species(formula)
+            reaction = model.get("gas_exchange_reaction", {})
+            reaction_labels = []
+            if isinstance(reaction, dict):
+                for side in ("reactants", "products"):
+                    items = reaction.get(side, [])
+                    if isinstance(items, list):
+                        reaction_labels.extend(
+                            item.get("formula")
+                            for item in items
+                            if isinstance(item, dict)
+                        )
+            reaction_identities = [
+                canonical_species(label) for label in reaction_labels
+            ]
+            catalog_match = identity_matches_any(
+                base_identity, catalog_identity_candidates
+            )
+            reaction_match = identity_matches_any(base_identity, reaction_identities)
+            if not reaction_match:
+                if not catalog_match:
+                    raise SpeciesIdentityError(
+                        f"base vapor formula {formula!r} has no matching catalog row "
+                        "or selected gas-exchange reaction species"
+                    )
+                raise SpeciesIdentityError(
+                    f"base vapor formula {formula!r} is absent from the selected "
+                    "gas-exchange reaction"
+                )
+            base_references[base_identity] = formula
+        return base_references
+
+    def source_species_records(source, repository_source):
+        records = source.get("species", {})
+        if not isinstance(records, dict):
+            return {}
+        indexed = {}
+        for record_name, record in records.items():
+            if not isinstance(record, dict):
+                continue
+            observations = record.get("observations", [])
+            indexed_observations = {}
+            if isinstance(observations, list):
+                for observation in observations:
+                    if (
+                        not isinstance(observation, dict)
+                        or not isinstance(observation.get("observation_id"), str)
+                    ):
+                        continue
+                    values = observation.get("values", {})
+                    if not isinstance(values, dict):
+                        values = {}
+                    try:
+                        observation_identity = collect_species_identity(
+                            repository_source,
+                            storage_key=record_name,
+                            record=record,
+                            observation=observation,
+                        )
+                        observation_identity_consistent = True
+                        observation_identity_error = None
+                        identities = {observation_identity}
+                    except SpeciesIdentityError as exc:
+                        observation_identity_consistent = False
+                        observation_identity_error = exc.reason
+                        identities = set()
+                    indexed_observations[observation["observation_id"]] = {
+                        "type": observation.get("type"),
+                        "values": values,
+                        "identities": identities,
+                        "identity_consistent": observation_identity_consistent,
+                        "identity_error": observation_identity_error,
+                    }
+            record_observation_identities = [
+                next(iter(observation["identities"]))
+                for observation in indexed_observations.values()
+                if observation["identity_consistent"] and observation["identities"]
+            ]
+            record_identity = merge_species_identities(record_observation_identities)
+            record_identity_consistent = (
+                bool(indexed_observations)
+                and all(
+                    observation["identity_consistent"]
+                    for observation in indexed_observations.values()
+                )
+                and record_identity is not None
+            )
+            record_identity_error = (
+                next(
+                    (
+                        observation["identity_error"]
+                        for observation in indexed_observations.values()
+                        if not observation["identity_consistent"]
+                    ),
+                    "source record has inconsistent species identities",
+                )
+                if not record_identity_consistent
+                else None
+            )
+            indexed[record_name] = {
+                "identities": {record_identity} if record_identity is not None else set(),
+                "identity_consistent": record_identity_consistent,
+                "identity_error": record_identity_error,
+                "observations": indexed_observations,
+            }
+        return indexed
+
+    def source_observation_id_counts(source):
+        counts = {}
+        records = source.get("species", {})
+        if not isinstance(records, dict):
+            return counts
+        for record in records.values():
+            if not isinstance(record, dict):
+                continue
+            observations = record.get("observations", [])
+            if not isinstance(observations, list):
+                continue
+            for observation in observations:
+                if not isinstance(observation, dict):
+                    continue
+                observation_id = observation.get("observation_id")
+                if isinstance(observation_id, str) and observation_id:
+                    counts[observation_id] = counts.get(observation_id, 0) + 1
+        return counts
+
+    def source_table_ids(source, repository_source):
+        tables = {}
+        table = source.get("table")
+        if isinstance(table, dict) and isinstance(table.get("table_id"), str):
+            index_entry = table.get("index_entry", {})
+            try:
+                if is_janaf_compilation_source(repository_source) and (
+                    not isinstance(index_entry, dict)
+                    or not isinstance(index_entry.get("formula"), str)
+                    or not index_entry["formula"]
+                    or not isinstance(index_entry.get("state"), str)
+                    or not index_entry["state"]
+                ):
+                    raise SpeciesIdentityError(
+                        "missing required JANAF table index identity (formula and state)"
+                    )
+                identity = collect_species_identity(
+                    repository_source,
+                    record=table,
+                    index_entry=index_entry,
+                    table_values=table.get("values"),
+                )
+                identities = {identity}
+                identity_consistent = True
+                identity_error = None
+            except SpeciesIdentityError as exc:
+                identities = set()
+                identity_consistent = False
+                identity_error = exc.reason
+            charge = (
+                charge_field_identity(index_entry["charge"])
+                if isinstance(index_entry, dict) and "charge" in index_entry
+                else None
+            )
+            tables[table["table_id"]] = {
+                "identities": identities,
+                "identity_consistent": identity_consistent,
+                "identity_error": identity_error,
+                "charge": charge,
+                "thermochemical": has_thermochemical_content(
+                    table.get("values"),
+                    repository_source,
+                ),
+            }
+        return tables
+
+    def source_value_ids(source):
+        values = source.get("values", [])
+        if not isinstance(values, list):
+            return {}
+        return {
+            value["id"]: value
+            for value in values
+            if isinstance(value, dict) and isinstance(value.get("id"), str)
+        }
+
+    def has_thermochemical_content(value, repository_source):
+        def finite_number(item):
+            return (
+                isinstance(item, (int, float))
+                and not isinstance(item, bool)
+                and math.isfinite(item)
+            )
+
+        def finite_cell(item):
+            return isinstance(item, dict) and finite_number(item.get("value"))
+
+        def ordered_bounds(segment):
+            return (
+                isinstance(segment, dict)
+                and finite_number(segment.get("T_min_K"))
+                and finite_number(segment.get("T_max_K"))
+                and segment["T_min_K"] < segment["T_max_K"]
+            )
+
+        def has_nasa_cea_segments(segments):
+            return isinstance(segments, list) and bool(segments) and all(
+                ordered_bounds(segment)
+                and isinstance(segment.get("a_coefficients"), list)
+                and len(segment["a_coefficients"]) == 7
+                and all(finite_number(item) for item in segment["a_coefficients"])
+                and finite_number(segment.get("b1"))
+                and finite_number(segment.get("b2"))
+                for segment in segments
+            )
+
+        def has_janaf_compilation_rows(rows):
+            return isinstance(rows, list) and any(
+                isinstance(row, dict)
+                and finite_cell(row.get("temperature"))
+                and any(
+                    finite_cell(row.get(key))
+                    for key in (
+                        "formation_gibbs_energy",
+                        "log10_formation_equilibrium_constant",
+                    )
+                )
+                for row in rows
+            )
+
+        grammar = source_identity_grammar(repository_source)
+        if grammar == "cea":
+            return isinstance(value, dict) and has_nasa_cea_segments(
+                value.get("segments")
+            )
+        if grammar == "janaf":
+            if isinstance(value, list):
+                return has_janaf_compilation_rows(value)
+            if not isinstance(value, dict):
+                return False
+            if "tabulated_delta_fG_kJ_mol" in value:
+                rows = value["tabulated_delta_fG_kJ_mol"]
+                return isinstance(rows, list) and bool(rows) and all(
+                    isinstance(row, dict)
+                    and set(row) == {"T_K", "delta_fG"}
+                    and finite_number(row.get("T_K"))
+                    and finite_number(row.get("delta_fG"))
+                    for row in rows
+                )
+            janaf_extract_anchor_schemas = {
+                frozenset(
+                    {
+                        "table_id",
+                        "formula_label",
+                        "standard_pressure",
+                        "T_K",
+                        "delta_fH_298_kJ_mol",
+                        "delta_fG_298_kJ_mol",
+                        "units_as_published",
+                        "S_298_J_molK",
+                    }
+                ),
+                frozenset(
+                    {
+                        "table_id",
+                        "formula_label",
+                        "standard_pressure",
+                        "T_K",
+                        "delta_fH_298_kJ_mol",
+                        "delta_fG_298_kJ_mol",
+                        "units_as_published",
+                        "S_298_J_molK",
+                        "uncertainty_flag",
+                    }
+                ),
+                frozenset(
+                    {
+                        "table_id",
+                        "standard_pressure",
+                        "T_K",
+                        "delta_fH_298_kJ_mol",
+                        "delta_fG_298_kJ_mol",
+                        "units_as_published",
+                        "CODATA_delta_fH_298_kJ_mol",
+                        "CODATA_delta_fH_uncertainty_kJ_mol",
+                    }
+                ),
+            }
+            is_janaf_extract_anchor = (
+                repository_source == "data/literature/extracts/janaf-4th.yaml"
+                and frozenset(value) in janaf_extract_anchor_schemas
+            )
+            is_janaf_table_anchor = (
+                repository_source.startswith("data/literature/compilations/janaf/")
+                and set(value) == {"formula", "T_K", "delta_fG_298_kJ_mol"}
+            )
+            return (
+                (is_janaf_extract_anchor or is_janaf_table_anchor)
+                and finite_number(value.get("T_K"))
+                and value["T_K"] == 298.15
+                and finite_number(value.get("delta_fG_298_kJ_mol"))
+            )
+        if (
+            repository_source
+            == "data/literature/extracts/lamoreaux-hildenbrand-1984.yaml"
+            and isinstance(value, dict)
+            and value.get("quantity") == "gibbs_energy_function_polynomial_segments"
+        ):
+            segments = value.get("segments")
+            coefficients = ("A", "B_1e3", "C_1e6", "D_1e9")
+            return isinstance(segments, list) and bool(segments) and all(
+                ordered_bounds(segment)
+                and all(finite_number(segment.get(key)) for key in coefficients)
+                for segment in segments
+            )
+        return False
+
+    def is_thermochemical_observation(observation, repository_source):
+        return (
+            observation.get("type") == "gibbs_table"
+            and has_thermochemical_content(
+                observation.get("values"),
+                repository_source,
+            )
+        )
+
+    for family_id, family in payload.get("families", {}).items():
+        if not isinstance(family, dict):
+            continue
+        physical = family.get("physical_properties", {})
+        species_rows = physical.get("species", {}) if isinstance(physical, dict) else {}
+        if not isinstance(species_rows, dict):
+            continue
+        for species_id, row in species_rows.items():
+            if not isinstance(row, dict):
+                continue
+            if only_rows is not None and (family_id, species_id) not in only_rows:
+                continue
+            citation = row.get("provenance_disclosure", {}).get("source_citation", {})
+            if not isinstance(citation, dict):
+                continue
+            references = citation.get("references", [])
+            if isinstance(references, list):
+                for reference in references:
+                    if (
+                        isinstance(reference, dict)
+                        and reference.get("evidence_kind") not in evidence_kinds
+                    ):
+                        failures.append(
+                            f"{family_id}/{species_id}: citation reference has missing or "
+                            f"unknown evidence_kind {reference.get('evidence_kind')!r}"
+                        )
+            if citation.get("status") != "cited":
+                continue
+            if not references:
+                failures.append(f"{family_id}/{species_id}: cited disclosure has no references")
+                continue
+            row_key = f"{family_id}/{species_id}"
+            try:
+                row_identity = canonical_catalog_row_identity(species_id, row)
+            except SpeciesIdentityError as exc:
+                failures.append(
+                    f"{row_key}: invalid catalog row species identity ({exc.reason})"
+                )
+                row_identity = None
+            try:
+                base_reference_evidence_required = validate_base_vapor_references(row)
+            except SpeciesIdentityError as exc:
+                failures.append(
+                    f"{row_key}: invalid base/reference species identity ({exc.reason})"
+                )
+                base_reference_evidence_required = {}
+            base_reference_evidence_found = set()
+            identity_species = {row_identity} if row_identity is not None else set()
+            vapor_species = identity_species
+            related_species = related_species_identities(
+                row_related_species_names(row)
+            ) | identity_species
+            thermochemical_reference_found = False
+            row_gas_locus_found = False
+            for reference in references:
+                if not isinstance(reference, dict):
+                    failures.append(f"{family_id}/{species_id}: malformed citation reference")
+                    continue
+                evidence_kind = reference.get("evidence_kind")
+                is_thermochemical_reference = evidence_kind == "thermochemical_table"
+                locus_species = (
+                    related_species
+                    if evidence_kind in {"context", "thermochemical_table"}
+                    else identity_species
+                )
+                thermochemical_reference_found |= is_thermochemical_reference
+                reference_thermochemical_record_found = False
+                repository_source = reference.get("repository_source")
+                locus = reference.get("locus", {})
+                if not isinstance(repository_source, str) or not isinstance(locus, dict):
+                    failures.append(f"{row_key}: citation is missing repository_source or locus")
+                    continue
+                if repository_source not in repository_source_cache:
+                    source_path = root / repository_source
+                    try:
+                        if source_path.suffix == ".json":
+                            source = json.loads(
+                                source_path.read_text(encoding="utf-8")
+                            )
+                        elif source_path.suffix in {".yaml", ".yml"}:
+                            source = yaml.safe_load(
+                                source_path.read_text(encoding="utf-8")
+                            )
+                        else:
+                            raise ValueError("source is not structured YAML or JSON")
+                        repository_source_cache[repository_source] = (source, None)
+                    except (OSError, ValueError, yaml.YAMLError) as exc:
+                        repository_source_cache[repository_source] = (None, str(exc))
+                source, source_error = repository_source_cache[repository_source]
+                if source_error is not None:
+                    failures.append(
+                        f"{row_key}: {repository_source}: cannot inspect structured source "
+                        f"({source_error})"
+                    )
+                    continue
+                if not isinstance(source, dict):
+                    failures.append(f"{row_key}: {repository_source}: source root is not a mapping")
+                    continue
+                if (
+                    source.get("source_id") != reference.get("source_id")
+                    and not locus.get("value_ids")
+                ):
+                    failures.append(
+                        f"{row_key}: {repository_source}: source_id "
+                        f"{source.get('source_id')!r} does not match "
+                        f"{reference.get('source_id')!r}"
+                    )
+                    continue
+
+                locus_keys = (
+                    "observation_ids",
+                    "table_ids",
+                    "species_records",
+                    "value_ids",
+                )
+                unknown_locus_kinds = set(locus) - set(locus_keys) - {"status"}
+                if unknown_locus_kinds:
+                    failures.append(
+                        f"{row_key}: {repository_source}: unknown locator kind(s) "
+                        f"{sorted(unknown_locus_kinds)!r}"
+                    )
+                locator_values = [locus.get(key, []) for key in locus_keys]
+                if locus.get("status") != "known" or not any(locator_values):
+                    failures.append(
+                        f"{row_key}: {repository_source}: no structured observation, table, or species locus"
+                    )
+                    continue
+                if any(
+                    not isinstance(values, list)
+                    or not all(isinstance(value, str) and value for value in values)
+                    for values in locator_values
+                    if values
+                ):
+                    failures.append(
+                        f"{row_key}: {repository_source}: structured loci must be lists of identifiers"
+                    )
+                    continue
+
+                if repository_source not in repository_source_index_cache:
+                    repository_source_index_cache[repository_source] = (
+                        source_species_records(source, repository_source),
+                        source_table_ids(source, repository_source),
+                        source_value_ids(source),
+                        source_observation_id_counts(source),
+                    )
+                records, tables, values, observation_id_counts = (
+                    repository_source_index_cache[repository_source]
+                )
+                row_locus_found = False
+                for observation_id in locus.get("observation_ids", []):
+                    observation_count = observation_id_counts.get(observation_id, 0)
+                    if observation_count != 1:
+                        failures.append(
+                            f"{row_key}: {repository_source}: observation id "
+                            f"{observation_id!r} occurs {observation_count} times; "
+                            "expected exactly once"
+                        )
+                        continue
+                    matching_observations = [
+                        observation
+                        for record in records.values()
+                        for found_id, observation in record["observations"].items()
+                        if found_id == observation_id
+                    ]
+                    if not matching_observations:
+                        failures.append(
+                            f"{row_key}: {repository_source}: observation {observation_id!r} "
+                            "is absent or belongs to a different species"
+                        )
+                    for observation in matching_observations:
+                        if not observation["identity_consistent"]:
+                            failures.append(
+                                f"{row_key}: {repository_source}: observation "
+                                f"{observation_id!r} has {observation['identity_error']}"
+                            )
+                            continue
+                        if identity_matches_any(
+                            next(iter(observation["identities"]), None), locus_species
+                        ):
+                            row_locus_found = True
+                        else:
+                            failures.append(
+                                f"{row_key}: {repository_source}: observation "
+                                f"{observation_id!r} is absent or belongs to a different species"
+                            )
+                        if is_thermochemical_reference and is_thermochemical_observation(
+                            observation,
+                            repository_source,
+                        ):
+                            reference_thermochemical_record_found = True
+                            base_reference_evidence_found.update(
+                                neutral_gas_identities_matching(
+                                    observation["identities"],
+                                    base_reference_evidence_required,
+                                )
+                            )
+                            row_gas_locus_found |= any(
+                                identity[1] == 0
+                                and identity[2] == "g"
+                                and identity_matches_any(identity, vapor_species)
+                                for identity in observation["identities"]
+                            )
+                for table_id in locus.get("table_ids", []):
+                    table_species = tables.get(table_id)
+                    if table_species is None:
+                        failures.append(
+                            f"{row_key}: {repository_source}: table {table_id!r} is absent "
+                            "from the structured source"
+                        )
+                    else:
+                        table_matches_row = identity_matches_any(
+                            next(iter(table_species["identities"]), None),
+                            locus_species,
+                        )
+                        if not table_species["identity_consistent"]:
+                            failures.append(
+                                f"{row_key}: {repository_source}: table {table_id!r} "
+                                "has chemically inconsistent species identities "
+                                f"({table_species['identity_error']})"
+                            )
+                        elif not table_matches_row:
+                            if table_species["charge"] not in (None, 0, "0"):
+                                failures.append(
+                                    f"{row_key}: {repository_source}: table {table_id!r} "
+                                    f"is charged (charge={table_species['charge']!r}) and "
+                                    "cannot match the neutral row species"
+                                )
+                            else:
+                                failures.append(
+                                    f"{row_key}: {repository_source}: table {table_id!r} "
+                                    "belongs to neither the row species nor its parent oxide"
+                                )
+                        else:
+                            row_locus_found = True
+                        if is_thermochemical_reference and table_species["thermochemical"]:
+                            reference_thermochemical_record_found = True
+                            base_reference_evidence_found.update(
+                                neutral_gas_identities_matching(
+                                    table_species["identities"],
+                                    base_reference_evidence_required,
+                                )
+                            )
+                            row_gas_locus_found |= (
+                                table_matches_row
+                                and any(
+                                    identity[1] == 0
+                                    and identity[2] == "g"
+                                    and identity_matches_any(identity, vapor_species)
+                                    for identity in table_species["identities"]
+                                )
+                            )
+                for species_record in locus.get("species_records", []):
+                    record = records.get(species_record)
+                    matching_records = (
+                        [(species_record, record)]
+                        if record is not None
+                        and record["identity_consistent"]
+                        and identity_matches_any(
+                            next(iter(record["identities"]), None), locus_species
+                        )
+                        else []
+                    )
+                    if not matching_records:
+                        failures.append(
+                            f"{row_key}: {repository_source}: species record "
+                            f"{species_record!r} is absent or unrelated"
+                        )
+                    else:
+                        row_locus_found = True
+                        for _record_name, record in matching_records:
+                            for observation in record["observations"].values():
+                                if (
+                                    observation["identity_consistent"]
+                                    and identity_matches_any(
+                                        next(iter(observation["identities"]), None),
+                                        locus_species,
+                                    )
+                                    and is_thermochemical_reference
+                                    and is_thermochemical_observation(
+                                        observation,
+                                        repository_source,
+                                    )
+                                ):
+                                    reference_thermochemical_record_found = True
+                                    base_reference_evidence_found.update(
+                                        neutral_gas_identities_matching(
+                                            observation["identities"],
+                                            base_reference_evidence_required,
+                                        )
+                                    )
+                                    row_gas_locus_found |= any(
+                                        identity[1] == 0
+                                        and identity[2] == "g"
+                                        and identity_matches_any(identity, vapor_species)
+                                        for identity in observation["identities"]
+                                    )
+                for value_id in locus.get("value_ids", []):
+                    mapped_species = value_id_species.get(
+                        (repository_source, value_id)
+                    )
+                    value_record = values.get(value_id)
+                    if mapped_species is None:
+                        failures.append(
+                            f"{row_key}: {repository_source}: value id {value_id!r} "
+                            "has no declared neutral species identity"
+                        )
+                    elif value_record is None or not identity_matches_any(
+                        canonical_species(mapped_species), locus_species
+                    ):
+                        failures.append(
+                            f"{row_key}: {repository_source}: value id {value_id!r} "
+                            "is absent or belongs to a different species"
+                        )
+                    elif value_record.get("chosen", {}).get("ref") != reference.get(
+                        "source_id"
+                    ):
+                        failures.append(
+                            f"{row_key}: {repository_source}: value id {value_id!r} "
+                            "does not select the cited source"
+                        )
+                    else:
+                        row_locus_found = True
+                if (
+                    is_thermochemical_reference
+                    and not reference_thermochemical_record_found
+                ):
+                    failures.append(
+                        f"{row_key}: {repository_source}: evidence_kind "
+                        "thermochemical_table has no structured thermochemical record"
+                    )
+                if not row_locus_found:
+                    failures.append(
+                        f"{row_key}: {repository_source}: locus has no record for the row species, "
+                        "its parent oxide, or a referenced context species"
+                    )
+            for identity, formula in base_reference_evidence_required.items():
+                if identity not in base_reference_evidence_found:
+                    failures.append(
+                        f"{row_key}: base vapor formula {formula!r} is not backed by a cited "
+                        "structured neutral gas-phase thermochemical record"
+                    )
+            if not row_gas_locus_found:
+                if thermochemical_reference_found:
+                    failures.append(
+                        f"{family_id}/{species_id}: cited thermochemical set has no "
+                        f"neutral gas-phase observation for vapor species [{species_id!r}]"
+                    )
+                else:
+                    failures.append(
+                        f"{family_id}/{species_id}: cited disclosure has no qualifying "
+                        "neutral thermochemical gas evidence"
+                    )
+
+    assert not failures, "cited disclosure loci lack structured source support:\n" + "\n".join(
+        f"- {failure}" for failure in failures
+    )
+
+
+def test_cited_disclosure_loci_match_structured_repository_records() -> None:
+    _assert_cited_disclosure_loci_match_structured_repository_records()
+
+
+def test_cited_disclosure_binds_exact_vapor_species_across_cited_set(monkeypatch) -> None:
+    original_yaml = _yaml
+    metal_rows = (
+        ("metals_mg_family", "Mg", "Mg-010", "Mg-005"),
+        ("metals_ca_family", "Ca", "Ca-029", "Ca-006"),
+    )
+
+    def yaml_with_mutated_citations(wrong_species, wrong_gas_table):
+        def mutate(name):
+            payload = original_yaml(name)
+            if name != "vapor_pressures.yaml":
+                return payload
+
+            for family_id, species_id, oxide_table, metal_table in metal_rows:
+                table_ids = (
+                    [wrong_gas_table]
+                    if species_id == wrong_species
+                    else [oxide_table, metal_table]
+                )
+                citation = payload["families"][family_id]["physical_properties"][
+                    "species"
+                ][species_id]["provenance_disclosure"]["source_citation"]
+                citation["status"] = "cited"
+                citation["references"] = [
+                    {
+                        "source_id": "nist-janaf-4th",
+                        "evidence_kind": "thermochemical_table",
+                        "citation": f"Chase (1998), NIST-JANAF table {table_id}.",
+                        "repository_source": (
+                            "data/literature/compilations/janaf/tables/"
+                            f"{table_id}.yaml"
+                        ),
+                        "locus": {"status": "known", "table_ids": [table_id]},
+                    }
+                    for table_id in table_ids
+                ]
+
+            naf_citation = payload["families"]["foulant_vapor_naf_family"][
+                "physical_properties"
+            ]["species"]["NaF"]["provenance_disclosure"]["source_citation"]
+            naf_citation["references"][0]["locus"]["observation_ids"] = [
+                "cea_NaF(L)_gibbs"
+            ]
+            return payload
+
+        return mutate
+
+    for wrong_species, wrong_table, accepted_species in (
+        ("Mg", "Mg-011", "Ca"),
+        ("Ca", "Ca-030", "Mg"),
+    ):
+        monkeypatch.setattr(
+            sys.modules[__name__],
+            "_yaml",
+            yaml_with_mutated_citations(wrong_species, wrong_table),
+        )
+        with pytest.raises(AssertionError) as exc_info:
+            _assert_cited_disclosure_loci_match_structured_repository_records(
+                {
+                    ("metals_mg_family", "Mg"),
+                    ("metals_ca_family", "Ca"),
+                    ("foulant_vapor_naf_family", "NaF"),
+                }
+            )
+        message = str(exc_info.value)
+        assert f"metals_{wrong_species.lower()}_family/{wrong_species}:" in message
+        assert "foulant_vapor_naf_family/NaF:" in message
+        assert f"metals_{accepted_species.lower()}_family/{accepted_species}:" not in message
+        assert message.count(
+            "no neutral gas-phase observation for vapor species"
+        ) >= 2
+        assert f"table {wrong_table!r} is absent" not in message
+        assert "observation 'cea_NaF(L)_gibbs' is absent" not in message
+        assert (
+            "foulant_vapor_naf_family/NaF: cited thermochemical set has no "
+            "neutral gas-phase observation for vapor species ['NaF']"
+        ) in message
+
+
+@pytest.mark.parametrize(
+    ("family_id", "species_id", "table_id"),
+    (
+        ("metals_mg_family", "Mg", "Mg-006"),
+        ("metals_na_family", "Na", "Na-006"),
+        ("metals_na_family", "Na", "Na-007"),
+        ("metals_si_family", "Si", "Si-006"),
+    ),
+)
+def test_cited_disclosure_rejects_charged_gas_tables(
+    monkeypatch, family_id: str, species_id: str, table_id: str
+) -> None:
+    original_yaml = _yaml
+
+    def yaml_with_charged_table(name):
+        payload = original_yaml(name)
+        if name != "vapor_pressures.yaml":
+            return payload
+
+        citation = payload["families"][family_id]["physical_properties"][
+            "species"
+        ][species_id]["provenance_disclosure"]["source_citation"]
+        citation["status"] = "cited"
+        citation["references"] = [
+            {
+                "source_id": "nist-janaf-4th",
+                "evidence_kind": "thermochemical_table",
+                "citation": f"Chase (1998), NIST-JANAF table {table_id}.",
+                "repository_source": (
+                    "data/literature/compilations/janaf/tables/"
+                    f"{table_id}.yaml"
+                ),
+                "locus": {"status": "known", "table_ids": [table_id]},
+            }
+        ]
+        return payload
+
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_charged_table)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {(family_id, species_id)}
+        )
+
+    message = str(exc_info.value)
+    row_key = f"{family_id}/{species_id}"
+    assert f"{row_key}: data/literature/compilations/janaf/tables/{table_id}.yaml" in message
+    assert f"table {table_id!r} is charged" in message
+    assert "cannot match the neutral row species" in message
+    assert (
+        f"{row_key}: cited thermochemical set has no neutral gas-phase observation"
+    ) in message
+
+
+def test_cited_disclosure_excludes_precursor_gas_from_composed_vapor_identity(
+    monkeypatch,
+) -> None:
+    original_yaml = _yaml
+
+    def yaml_with_precursor_gas(name):
+        payload = original_yaml(name)
+        if name != "vapor_pressures.yaml":
+            return payload
+
+        citation = payload["families"]["oxide_vapors_mg2_cluster_family"][
+            "physical_properties"
+        ]["species"]["Mg2"]["provenance_disclosure"]["source_citation"]
+        citation["status"] = "cited"
+        citation["references"] = [
+            {
+                "source_id": "nasa-cea-thermo",
+                "evidence_kind": "thermochemical_table",
+                "citation": "NASA CEA Mg(g) thermochemical record.",
+                "repository_source": "data/literature/extracts/nasa-cea-thermo.yaml",
+                "locus": {"status": "known", "observation_ids": ["cea_Mg_gibbs"]},
+            }
+        ]
+        return payload
+
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_precursor_gas)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {("oxide_vapors_mg2_cluster_family", "Mg2")}
+        )
+
+    message = str(exc_info.value)
+    assert (
+        "oxide_vapors_mg2_cluster_family/Mg2: cited thermochemical set has no "
+        "neutral gas-phase observation for vapor species ['Mg2']"
+    ) in message
+
+
+def test_cited_disclosure_rejects_misnamed_record_with_mgo_observation(
+    monkeypatch,
+) -> None:
+    original_yaml = _yaml
+    original_read_text = Path.read_text
+    source_path = (
+        DATA_DIR / "literature/extracts/nasa-cea-thermo.yaml"
+    ).resolve()
+
+    def yaml_with_mgo_locus_for_mg(name):
+        payload = original_yaml(name)
+        if name != "vapor_pressures.yaml":
+            return payload
+
+        citation = payload["families"]["metals_mg_family"]["physical_properties"][
+            "species"
+        ]["Mg"]["provenance_disclosure"]["source_citation"]
+        citation["status"] = "cited"
+        citation["references"] = [
+            {
+                "source_id": "nasa-cea-thermo",
+                "evidence_kind": "thermochemical_table",
+                "citation": "NASA CEA MgO(g) thermochemical record.",
+                "repository_source": "data/literature/extracts/nasa-cea-thermo.yaml",
+                "locus": {"status": "known", "observation_ids": ["cea_MgO_gibbs"]},
+            }
+        ]
+        return payload
+
+    def read_text_with_misnamed_record(path, *args, **kwargs):
+        text = original_read_text(path, *args, **kwargs)
+        if path.resolve() == source_path:
+            source = yaml.safe_load(text)
+            source["species"]["Mg"] = source["species"].pop("MgO")
+            return yaml.safe_dump(source, sort_keys=False)
+        return text
+
+    monkeypatch.setattr(Path, "read_text", read_text_with_misnamed_record)
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_mgo_locus_for_mg)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {("metals_mg_family", "Mg")}
+        )
+
+    message = str(exc_info.value)
+    assert "metals_mg_family/Mg: cited thermochemical set has no neutral gas-phase" in message
+    assert "vapor species ['Mg']" in message
+
+
+def test_cited_disclosure_accepts_hill_equivalent_phosphorus_aliases(
+    monkeypatch,
+) -> None:
+    original_yaml = _yaml
+    phosphorus_alias_rows = (
+        ("phosphorus_PO_family", "PO", "janaf_PO_298_anchors"),
+        ("phosphorus_PO2_family", "PO2", "janaf_PO2_298_anchors"),
+        ("phosphorus_P4O6_family", "P4O6", "janaf_P4O6_298_anchors"),
+    )
+
+    def yaml_with_janaf_alias_loci(name):
+        payload = original_yaml(name)
+        if name != "vapor_pressures.yaml":
+            return payload
+
+        for family_id, species_id, observation_id in phosphorus_alias_rows:
+            citation = payload["families"][family_id]["physical_properties"][
+                "species"
+            ][species_id]["provenance_disclosure"]["source_citation"]
+            citation["status"] = "cited"
+            citation["references"] = [
+                {
+                    "source_id": "janaf-4th",
+                    "evidence_kind": "thermochemical_table",
+                    "citation": "JANAF observation with a chemically identical formula label.",
+                    "repository_source": "data/literature/extracts/janaf-4th.yaml",
+                    "locus": {
+                        "status": "known",
+                        "observation_ids": [observation_id],
+                    },
+                }
+            ]
+        return payload
+
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_janaf_alias_loci)
+    _assert_cited_disclosure_loci_match_structured_repository_records(
+        {
+            ("phosphorus_PO_family", "PO"),
+            ("phosphorus_PO2_family", "PO2"),
+            ("phosphorus_P4O6_family", "P4O6"),
+        }
+    )
+
+
+def test_cited_disclosure_rejects_inconsistent_slash_formula_aliases(
+    monkeypatch,
+) -> None:
+    original_yaml = _yaml
+    original_read_text = Path.read_text
+    source_path = (DATA_DIR / "literature/extracts/nasa-cea-thermo.yaml").resolve()
+
+    def yaml_with_mg_locus(name):
+        payload = original_yaml(name)
+        if name != "vapor_pressures.yaml":
+            return payload
+
+        citation = payload["families"]["metals_mg_family"]["physical_properties"][
+            "species"
+        ]["Mg"]["provenance_disclosure"]["source_citation"]
+        citation["status"] = "cited"
+        citation["references"] = [
+            {
+                "source_id": "nasa-cea-thermo",
+                "evidence_kind": "thermochemical_table",
+                "citation": "NASA CEA Mg(g) thermochemical record.",
+                "repository_source": "data/literature/extracts/nasa-cea-thermo.yaml",
+                "locus": {"status": "known", "observation_ids": ["cea_Mg_gibbs"]},
+            }
+        ]
+        return payload
+
+    def read_text_with_inconsistent_aliases(path, *args, **kwargs):
+        text = original_read_text(path, *args, **kwargs)
+        if path.resolve() == source_path:
+            source = yaml.safe_load(text)
+            observation = next(
+                item
+                for item in source["species"]["Mg"]["observations"]
+                if item["observation_id"] == "cea_Mg_gibbs"
+            )
+            observation["values"]["formula"] = "MgO / Mg"
+            return yaml.safe_dump(source, sort_keys=False)
+        return text
+
+    monkeypatch.setattr(Path, "read_text", read_text_with_inconsistent_aliases)
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_mg_locus)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {("metals_mg_family", "Mg")}
+        )
+
+    assert (
+        "metals_mg_family/Mg: data/literature/extracts/nasa-cea-thermo.yaml: "
+        "observation 'cea_Mg_gibbs' has chemically inconsistent formula aliases"
+    ) in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    (
+        "case",
+        "family_id",
+        "species_id",
+        "source_id",
+        "repository_source",
+        "locus_kind",
+        "locus_id",
+        "label",
+        "expected_error",
+    ),
+    (
+        (
+            "charged_alias",
+            "metals_mg_family",
+            "Mg",
+            "nasa-cea-thermo",
+            "data/literature/extracts/nasa-cea-thermo.yaml",
+            "observation_ids",
+            "cea_Mg_gibbs",
+            "Mg+(g) / Mg",
+            "inconsistent",
+        ),
+        (
+            "parenthesized_charge_alias",
+            "metals_mg_family",
+            "Mg",
+            "nasa-cea-thermo",
+            "data/literature/extracts/nasa-cea-thermo.yaml",
+            "observation_ids",
+            "cea_Mg_gibbs",
+            "Mg(+) / Mg",
+            "malformed species label",
+        ),
+        (
+            "space_before_phase",
+            "metals_mg_family",
+            "Mg",
+            "nasa-cea-thermo",
+            "data/literature/extracts/nasa-cea-thermo.yaml",
+            "observation_ids",
+            "cea_Mg_gibbs",
+            "Mg+ (g) / Mg",
+            "malformed species label",
+        ),
+        (
+            "braced_charge_alias",
+            "metals_mg_family",
+            "Mg",
+            "nasa-cea-thermo",
+            "data/literature/extracts/nasa-cea-thermo.yaml",
+            "observation_ids",
+            "cea_Mg_gibbs",
+            "Mg{+}(g) / Mg",
+            "malformed species label",
+        ),
+        (
+            "phase_alias",
+            "metals_mg_family",
+            "Mg",
+            "nasa-cea-thermo",
+            "data/literature/extracts/nasa-cea-thermo.yaml",
+            "observation_ids",
+            "cea_Mg_gibbs",
+            "Mg(l) / Mg(g)",
+            "conflicting phase fields",
+        ),
+        (
+            "record_alias",
+            "phosphorus_PO_family",
+            "PO",
+            "janaf-4th",
+            "data/literature/extracts/janaf-4th.yaml",
+            "observation_ids",
+            "janaf_PO_298_anchors",
+            None,
+            "inconsistent",
+        ),
+        (
+            "normalized_formula",
+            "metals_mg_family",
+            "Mg",
+            "nist-janaf-4th",
+            "data/literature/compilations/janaf/tables/Mg-011.yaml",
+            "table_ids",
+            "Mg-011",
+            None,
+            "inconsistent",
+        ),
+        (
+            "malformed_published_formula",
+            "metals_mg_family",
+            "Mg",
+            "nist-janaf-4th",
+            "data/literature/compilations/janaf/tables/Mg-011.yaml",
+            "table_ids",
+            "Mg-011",
+            None,
+            "malformed species label",
+        ),
+        (
+            "empty_alias",
+            "metals_mg_family",
+            "Mg",
+            "nasa-cea-thermo",
+            "data/literature/extracts/nasa-cea-thermo.yaml",
+            "observation_ids",
+            "cea_Mg_gibbs",
+            " / ",
+            "empty formula alias",
+        ),
+        (
+            "unknown_formula_token",
+            "metals_mg_family",
+            "Mg",
+            "nasa-cea-thermo",
+            "data/literature/extracts/nasa-cea-thermo.yaml",
+            "observation_ids",
+            "cea_Mg_gibbs",
+            "Mg_unknown / Mg",
+            "malformed species label",
+        ),
+        (
+            "conflicting_charge_fields",
+            "metals_mg_family",
+            "Mg",
+            "nasa-cea-thermo",
+            "data/literature/extracts/nasa-cea-thermo.yaml",
+            "observation_ids",
+            "cea_Mg_gibbs",
+            None,
+            "conflicting charge fields",
+        ),
+        (
+            "conflicting_phase_fields",
+            "metals_mg_family",
+            "Mg",
+            "nasa-cea-thermo",
+            "data/literature/extracts/nasa-cea-thermo.yaml",
+            "observation_ids",
+            "cea_Mg_gibbs",
+            None,
+            "conflicting phase fields",
+        ),
+        (
+            "cea_formula_mismatch",
+            "metals_mg_family",
+            "Mg",
+            "nasa-cea-thermo",
+            "data/literature/extracts/nasa-cea-thermo.yaml",
+            "observation_ids",
+            "cea_AL_gibbs",
+            "Mg",
+            "cea name does not canonically match values.formula",
+        ),
+        (
+            "cea_name_missing_under_mg_key",
+            "metals_mg_family",
+            "Mg",
+            "nasa-cea-thermo",
+            "data/literature/extracts/nasa-cea-thermo.yaml",
+            "observation_ids",
+            "cea_AL_gibbs",
+            "Mg",
+            "missing required cea values.cea_name",
+        ),
+        (
+            "charged_record_key",
+            "metals_mg_family",
+            "Mg",
+            "nasa-cea-thermo",
+            "data/literature/extracts/nasa-cea-thermo.yaml",
+            "observation_ids",
+            "cea_Mg_gibbs",
+            None,
+            "inconsistent",
+        ),
+        (
+            "malformed_record_key",
+            "metals_mg_family",
+            "Mg",
+            "nasa-cea-thermo",
+            "data/literature/extracts/nasa-cea-thermo.yaml",
+            "observation_ids",
+            "cea_Mg_gibbs",
+            None,
+            "malformed species label",
+        ),
+    ),
+)
+def test_cited_disclosure_rejects_noncanonical_species_identities(
+    monkeypatch,
+    case,
+    family_id,
+    species_id,
+    source_id,
+    repository_source,
+    locus_kind,
+    locus_id,
+    label,
+    expected_error,
+) -> None:
+    original_yaml = _yaml
+    original_read_text = Path.read_text
+    source_path = (Path(__file__).resolve().parents[1] / repository_source).resolve()
+
+    def yaml_with_mutated_citation(name):
+        payload = original_yaml(name)
+        if name != "vapor_pressures.yaml":
+            return payload
+
+        citation = payload["families"][family_id]["physical_properties"][
+            "species"
+        ][species_id]["provenance_disclosure"]["source_citation"]
+        citation["status"] = "cited"
+        citation["references"] = [
+            {
+                "source_id": source_id,
+                "evidence_kind": "thermochemical_table",
+                "citation": f"Structured thermochemical locus {locus_id}.",
+                "repository_source": repository_source,
+                "locus": {"status": "known", locus_kind: [locus_id]},
+            }
+        ]
+        return payload
+
+    def read_text_with_mutated_identity(path, *args, **kwargs):
+        text = original_read_text(path, *args, **kwargs)
+        if path.resolve() != source_path:
+            return text
+
+        source = yaml.safe_load(text)
+        if case == "record_alias":
+            source["species"]["PO / Mg"] = source["species"].pop("PO")
+        elif case == "normalized_formula":
+            source["table"]["index_entry"]["formula_normalised"] = "Mg"
+        elif case == "malformed_published_formula":
+            source["table"]["index_entry"]["formula_as_published"] = "Mg{+}(g)"
+        elif case in {"charged_record_key", "malformed_record_key"}:
+            record_name = "Mg+2" if case == "charged_record_key" else "Mg{+}"
+            source["species"][record_name] = source["species"].pop("Mg")
+        elif case == "conflicting_charge_fields":
+            observation = next(
+                item
+                for item in source["species"]["Mg"]["observations"]
+                if item["observation_id"] == locus_id
+            )
+            source["species"]["Mg"]["charge"] = 1
+            observation["charge"] = 2
+            observation["values"]["charge"] = 0
+        elif case == "conflicting_phase_fields":
+            observation = next(
+                item
+                for item in source["species"]["Mg"]["observations"]
+                if item["observation_id"] == locus_id
+            )
+            source["species"]["Mg"]["phase"] = "gas"
+            observation["phase"] = "liquid"
+            observation["values"]["phase"] = "solid"
+        elif case == "cea_formula_mismatch":
+            observation = next(
+                item
+                for item in source["species"]["AL"]["observations"]
+                if item["observation_id"] == locus_id
+            )
+            observation["values"]["formula"] = label
+        elif case == "cea_name_missing_under_mg_key":
+            source["species"]["Mg"] = source["species"].pop("AL")
+            observation = next(
+                item
+                for item in source["species"]["Mg"]["observations"]
+                if item["observation_id"] == locus_id
+            )
+            observation["values"]["formula"] = label
+            observation["values"].pop("cea_name")
+        else:
+            observation = next(
+                item
+                for item in source["species"]["Mg"]["observations"]
+                if item["observation_id"] == locus_id
+            )
+            observation["values"]["formula"] = label
+        return yaml.safe_dump(source, sort_keys=False)
+
+    monkeypatch.setattr(Path, "read_text", read_text_with_mutated_identity)
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_mutated_citation)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {(family_id, species_id)}
+        )
+
+    assert expected_error in str(exc_info.value).lower()
+
+
+@pytest.mark.parametrize(
+    ("cea_name", "formula", "accepted", "expected_error"),
+    (
+        ("CO", "CO", True, None),
+        ("NAU", "CO", False, "ambiguous cea species name"),
+        (
+            "SIO",
+            "SiO",
+            False,
+            "cea name does not canonically match values.formula",
+        ),
+    ),
+)
+def test_cea_uppercase_names_use_conventional_case_and_reject_ambiguity(
+    monkeypatch, cea_name, formula, accepted, expected_error
+) -> None:
+    """Prefer parses with fewer two-letter symbols; reject ties and mismatches."""
+    original_yaml = _yaml
+    original_read_text = Path.read_text
+    repository_source = "data/literature/extracts/nasa-cea-thermo.yaml"
+    source_path = (DATA_DIR / "literature/extracts/nasa-cea-thermo.yaml").resolve()
+    row = "volatile_carbon_oxide_CO_family"
+
+    def yaml_with_co_citation(name):
+        payload = original_yaml(name)
+        if name == "vapor_pressures.yaml":
+            citation = payload["families"][row]["physical_properties"]["species"][
+                "CO"
+            ]["provenance_disclosure"]["source_citation"]
+            citation["status"] = "cited"
+            citation["references"] = [
+                {
+                    "source_id": "nasa-cea-thermo",
+                    "evidence_kind": "thermochemical_table",
+                    "citation": "NASA CEA CO coefficient record.",
+                    "repository_source": repository_source,
+                    "locus": {
+                        "status": "known",
+                        "observation_ids": ["cea_CO_gibbs"],
+                    },
+                }
+            ]
+        return payload
+
+    def read_text_with_cea_name(path, *args, **kwargs):
+        text = original_read_text(path, *args, **kwargs)
+        if path.resolve() != source_path or accepted:
+            return text
+        source = yaml.safe_load(text)
+        record = source["species"].pop("CO")
+        observation = record["observations"][0]
+        observation["locator"]["record"] = cea_name
+        observation["values"]["cea_name"] = cea_name
+        observation["values"]["formula"] = formula
+        source["species"][cea_name] = record
+        return yaml.safe_dump(source, sort_keys=False)
+
+    monkeypatch.setattr(Path, "read_text", read_text_with_cea_name)
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_co_citation)
+    if accepted:
+        _assert_cited_disclosure_loci_match_structured_repository_records({
+            (row, "CO")
+        })
+    else:
+        with pytest.raises(AssertionError) as exc_info:
+            _assert_cited_disclosure_loci_match_structured_repository_records(
+                {(row, "CO")}
+            )
+        assert expected_error in str(exc_info.value).lower()
+
+
+@pytest.mark.parametrize(
+    ("row_key", "formula", "expected_error"),
+    (
+        ("Na", "Al", "catalog row key and formula have inconsistent species identities"),
+        ("Na{+}(g)", "Na", "malformed species label"),
+    ),
+)
+def test_cited_disclosure_rejects_unparseable_or_inconsistent_row_identity(
+    monkeypatch, row_key, formula, expected_error
+) -> None:
+    original_yaml = _yaml
+    family_id = "metals_na_family"
+
+    def yaml_with_mutated_row(name):
+        payload = original_yaml(name)
+        if name == "vapor_pressures.yaml":
+            species_rows = payload["families"][family_id]["physical_properties"][
+                "species"
+            ]
+            mutated = species_rows.pop("Na")
+            mutated["formula"] = formula
+            species_rows[row_key] = mutated
+        return payload
+
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_mutated_row)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {(family_id, row_key)}
+        )
+    assert expected_error in str(exc_info.value).lower()
+
+
+@pytest.mark.parametrize(
+    ("case", "values"),
+    (
+        (
+            "uncertainty_only",
+            {"formula": "Mg", "T_K": 1300.0, "gibbs_uncertainty": 1.0},
+        ),
+        (
+            "page_only_segment",
+            {
+                "formula": "Mg",
+                "evaluator_family": "nasa_cea_9",
+                "quantity": "gibbs_energy_function_polynomial_segments",
+                "segments": [
+                    {"T_min_K": 300.0, "T_max_K": 1000.0, "page": 2}
+                ],
+            },
+        ),
+        (
+            "single_coefficient",
+            {
+                "formula": "Mg",
+                "evaluator_family": "nasa_cea_9",
+                "segments": [
+                    {
+                        "T_min_K": 300.0,
+                        "T_max_K": 1000.0,
+                        "a_coefficients": [2.5],
+                    }
+                ],
+            },
+        ),
+        (
+            "nan_quantity",
+            {"formula": "Mg", "T_K": 1300.0, "delta_fG": float("nan")},
+        ),
+        (
+            "infinite_quantity",
+            {"formula": "Mg", "T_K": 1300.0, "delta_fG": float("inf")},
+        ),
+        (
+            "lowercase_g_only",
+            {"formula": "Mg", "T_K": 1300.0, "g": 0.0},
+        ),
+        (
+            "cea_anchor_at_1300_k",
+            {"formula": "Mg", "T_K": 1300.0, "delta_fG_298_kJ_mol": 0.0},
+        ),
+        (
+            "unordered_cea_range",
+            {
+                "formula": "Mg",
+                "evaluator_family": "nasa_cea_9",
+                "segments": [
+                    {
+                        "T_min_K": 1300.0,
+                        "T_max_K": 1000.0,
+                        "a_coefficients": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0],
+                        "b1": 8.0,
+                        "b2": 9.0,
+                    }
+                ],
+            },
+        ),
+    ),
+)
+def test_cited_disclosure_rejects_nonfinite_or_unsupported_thermochemical_data(
+    monkeypatch, case, values
+) -> None:
+    original_yaml = _yaml
+    original_read_text = Path.read_text
+    source_path = (DATA_DIR / "literature/extracts/nasa-cea-thermo.yaml").resolve()
+
+    def yaml_with_mg_citation(name):
+        payload = original_yaml(name)
+        if name == "vapor_pressures.yaml":
+            citation = payload["families"]["metals_mg_family"]["physical_properties"][
+                "species"
+            ]["Mg"]["provenance_disclosure"]["source_citation"]
+            citation["status"] = "cited"
+            citation["references"] = [
+                {
+                    "source_id": "nasa-cea-thermo",
+                    "evidence_kind": "thermochemical_table",
+                    "citation": f"NASA CEA Mg thermochemical mutation: {case}.",
+                    "repository_source": (
+                        "data/literature/extracts/nasa-cea-thermo.yaml"
+                    ),
+                    "locus": {
+                        "status": "known",
+                        "observation_ids": ["cea_Mg_gibbs"],
+                    },
+                }
+            ]
+        return payload
+
+    def read_text_with_bad_thermochemical_values(path, *args, **kwargs):
+        text = original_read_text(path, *args, **kwargs)
+        if path.resolve() == source_path:
+            source = yaml.safe_load(text)
+            observation = next(
+                item
+                for item in source["species"]["Mg"]["observations"]
+                if item["observation_id"] == "cea_Mg_gibbs"
+            )
+            observation["values"] = values
+            return yaml.safe_dump(source, sort_keys=False)
+        return text
+
+    monkeypatch.setattr(Path, "read_text", read_text_with_bad_thermochemical_values)
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_mg_citation)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {("metals_mg_family", "Mg")}
+        )
+
+    assert (
+        "data/literature/extracts/nasa-cea-thermo.yaml: evidence_kind "
+        "thermochemical_table has no structured "
+        "thermochemical record"
+    ) in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    ("temperature", "formula", "has_index_entry", "accepted", "expected_error"),
+    (
+        (298.15, "Mg", True, True, None),
+        (1300.0, "Mg", True, False, "has no structured thermochemical record"),
+        (298.15, "Al", True, False, "chemically inconsistent species identities"),
+        (
+            298.15,
+            "Mg(g)",
+            False,
+            False,
+            "missing required JANAF table index identity",
+        ),
+    ),
+)
+def test_cited_disclosure_limits_298_k_anchor_to_janaf_298_k(
+    monkeypatch, temperature, formula, has_index_entry, accepted, expected_error
+) -> None:
+    original_yaml = _yaml
+    original_read_text = Path.read_text
+    repository_source = (
+        "data/literature/compilations/janaf/tables/Mg-005.yaml"
+    )
+    source_path = (DATA_DIR / repository_source.removeprefix("data/")).resolve()
+
+    def yaml_with_janaf_anchor_citation(name):
+        payload = original_yaml(name)
+        if name == "vapor_pressures.yaml":
+            citation = payload["families"]["metals_mg_family"]["physical_properties"][
+                "species"
+            ]["Mg"]["provenance_disclosure"]["source_citation"]
+            citation["status"] = "cited"
+            citation["references"] = [
+                {
+                    "source_id": "nist-janaf-4th",
+                    "evidence_kind": "thermochemical_table",
+                    "citation": "Chase (1998), NIST-JANAF table Mg-005.",
+                    "repository_source": repository_source,
+                    "locus": {"status": "known", "table_ids": ["Mg-005"]},
+                }
+            ]
+        return payload
+
+    def read_text_with_janaf_anchor(path, *args, **kwargs):
+        text = original_read_text(path, *args, **kwargs)
+        if path.resolve() == source_path:
+            source = yaml.safe_load(text)
+            source["table"]["values"] = {
+                "formula": formula,
+                "T_K": temperature,
+                "delta_fG_298_kJ_mol": 0.0,
+            }
+            if not has_index_entry:
+                source["table"].pop("index_entry")
+            return yaml.safe_dump(source, sort_keys=False)
+        return text
+
+    monkeypatch.setattr(Path, "read_text", read_text_with_janaf_anchor)
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_janaf_anchor_citation)
+    if accepted:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {("metals_mg_family", "Mg")}
+        )
+    else:
+        with pytest.raises(AssertionError) as exc_info:
+            _assert_cited_disclosure_loci_match_structured_repository_records(
+                {("metals_mg_family", "Mg")}
+            )
+        assert expected_error in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    ("base_vapor_formula", "accepted", "expected_error"),
+    (
+        ("SiO", True, None),
+        ("SiO{+}(g)", False, "malformed species label"),
+        (
+            "Mg",
+            False,
+            "is absent from the selected gas-exchange reaction",
+        ),
+        (
+            "Xe",
+            False,
+            "has no matching catalog row or selected gas-exchange reaction species",
+        ),
+        (
+            "Ne",
+            False,
+            "has no matching catalog row or selected gas-exchange reaction species",
+        ),
+    ),
+)
+def test_cited_disclosure_validates_base_vapor_reference_identity(
+    monkeypatch, base_vapor_formula, accepted, expected_error
+) -> None:
+    original_yaml = _yaml
+    family_id = "metals_si_family"
+    species_id = "Si"
+
+    def yaml_with_mutated_base_reference(name):
+        payload = original_yaml(name)
+        if name == "vapor_pressures.yaml":
+            row = payload["families"][family_id]["physical_properties"]["species"][
+                species_id
+            ]
+            row["pressure_models"][0]["base_vapor_formula"] = base_vapor_formula
+            if base_vapor_formula == "Xe":
+                row["pressure_models"][0]["species_thermo"]["Xe"] = {
+                    "extract_ref": {
+                        "source_id": "nasa-cea-thermo",
+                        "observation_id": "cea_Xe_gibbs",
+                    }
+                }
+                for reference in row["provenance_disclosure"]["source_citation"][
+                    "references"
+                ]:
+                    if reference.get("repository_source") == (
+                        "data/literature/extracts/nasa-cea-thermo.yaml"
+                    ):
+                        reference["locus"]["observation_ids"].append(
+                            "cea_Xe_gibbs"
+                        )
+        return payload
+
+    monkeypatch.setattr(
+        sys.modules[__name__], "_yaml", yaml_with_mutated_base_reference
+    )
+    if accepted:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {(family_id, species_id)}
+        )
+    else:
+        with pytest.raises(AssertionError) as exc_info:
+            _assert_cited_disclosure_loci_match_structured_repository_records(
+                {(family_id, species_id)}
+            )
+        assert expected_error in str(exc_info.value)
+
+
+def test_cited_disclosure_accepts_in_row_base_vapor_thermochemistry() -> None:
+    _assert_cited_disclosure_loci_match_structured_repository_records(
+        {("oxide_vapors_nio_family", "NiO_gas")}
+    )
+
+
+def test_cited_disclosure_requires_thermochemistry_for_in_row_base_vapor(
+    monkeypatch,
+) -> None:
+    original_yaml = _yaml
+    family_id = "oxide_vapors_nio_family"
+    species_id = "NiO_gas"
+
+    def yaml_without_ni_base_locus(name):
+        payload = original_yaml(name)
+        if name == "vapor_pressures.yaml":
+            references = payload["families"][family_id]["physical_properties"][
+                "species"
+            ][species_id]["provenance_disclosure"]["source_citation"]["references"]
+            for reference in references:
+                if reference.get("repository_source") == (
+                    "data/literature/extracts/nasa-cea-thermo.yaml"
+                ):
+                    observation_ids = reference["locus"]["observation_ids"]
+                    reference["locus"]["observation_ids"] = [
+                        observation_id
+                        for observation_id in observation_ids
+                        if observation_id != "cea_Ni_gibbs"
+                    ]
+        return payload
+
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_without_ni_base_locus)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {(family_id, species_id)}
+        )
+    assert "base vapor formula 'Ni' is not backed by a cited structured" in str(
+        exc_info.value
+    )
+
+
+def test_cited_disclosure_rejects_duplicate_observation_id(monkeypatch) -> None:
+    original_read_text = Path.read_text
+    source_path = (DATA_DIR / "literature/extracts/nasa-cea-thermo.yaml").resolve()
+
+    def read_text_with_duplicate_ni_observation(path, *args, **kwargs):
+        text = original_read_text(path, *args, **kwargs)
+        if path.resolve() != source_path:
+            return text
+        source = yaml.safe_load(text)
+        ni_observations = source["species"]["Ni"]["observations"]
+        duplicate = next(
+            observation
+            for observation in ni_observations
+            if observation["observation_id"] == "cea_Ni_gibbs"
+        )
+        duplicate = yaml.safe_load(yaml.safe_dump(duplicate))
+        duplicate["values"]["formula"] = "Al"
+        ni_observations.insert(0, duplicate)
+        return yaml.safe_dump(source, sort_keys=False)
+
+    monkeypatch.setattr(Path, "read_text", read_text_with_duplicate_ni_observation)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {("oxide_vapors_nio_family", "NiO_gas")}
+        )
+    assert (
+        "observation id 'cea_Ni_gibbs' occurs 2 times; expected exactly once"
+        in str(exc_info.value)
+    )
+
+
+def test_cited_disclosure_rejects_condensed_only_lamoreaux_na_support(
+    monkeypatch,
+) -> None:
+    original_yaml = _yaml
+
+    def yaml_with_condensed_na_locus(name):
+        payload = original_yaml(name)
+        if name != "vapor_pressures.yaml":
+            return payload
+
+        citation = payload["families"]["metals_na_family"]["physical_properties"][
+            "species"
+        ]["Na"]["provenance_disclosure"]["source_citation"]
+        citation["references"][0]["locus"] = {
+            "status": "known",
+            "observation_ids": ["LH84_Na2O_s_GEF_segments"],
+        }
+        return payload
+
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_condensed_na_locus)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {("metals_na_family", "Na")}
+        )
+
+    message = str(exc_info.value)
+    assert (
+        "metals_na_family/Na: cited thermochemical set has no neutral gas-phase "
+        "observation for vapor species ['Na']"
+    ) in message
+
+
+def test_cited_disclosure_rejects_fe_context_and_sidecar_as_fit_evidence(
+    monkeypatch,
+) -> None:
+    original_yaml = _yaml
+
+    def yaml_with_fe_marked_cited(name):
+        payload = original_yaml(name)
+        if name == "vapor_pressures.yaml":
+            payload["families"]["metals_fe_family"]["physical_properties"][
+                "species"
+            ]["Fe"]["provenance_disclosure"]["source_citation"]["status"] = "cited"
+        return payload
+
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_fe_marked_cited)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {("metals_fe_family", "Fe")}
+        )
+
+    assert (
+        "metals_fe_family/Fe: cited disclosure has no qualifying "
+        "neutral thermochemical gas evidence"
+    ) in str(exc_info.value)
+
+
+def test_alO_validation_anchor_without_cea_does_not_support_a_citation(
+    monkeypatch,
+) -> None:
+    original_yaml = _yaml
+
+    def yaml_with_only_alo_measurement(name):
+        payload = original_yaml(name)
+        if name != "vapor_pressures.yaml":
+            return payload
+
+        citation = payload["families"]["oxide_vapors_alo_family"][
+            "physical_properties"
+        ]["species"]["AlO"]["provenance_disclosure"]["source_citation"]
+        measurement = next(
+            reference
+            for reference in citation["references"]
+            if reference["source_id"] == "kems-022-demaria-1971"
+        )
+        measurement["evidence_kind"] = "external_validation_anchor"
+        citation["status"] = "cited"
+        citation["references"] = [measurement]
+        return payload
+
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_only_alo_measurement)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {("oxide_vapors_alo_family", "AlO")}
+        )
+
+    message = str(exc_info.value)
+    assert (
+        "oxide_vapors_alo_family/AlO: cited disclosure has no qualifying "
+        "neutral thermochemical gas evidence"
+    ) in message
+
+
+def test_na2cl2_association_citation_is_partial_without_gas_support(
+    monkeypatch,
+) -> None:
+    original_yaml = _yaml
+    payload = _yaml("vapor_pressures.yaml")
+    citation = payload["families"]["halide_association_Na2Cl2_family"][
+        "physical_properties"
+    ]["species"]["Na2Cl2"]["provenance_disclosure"]["source_citation"]
+    assert citation["status"] == "partial"
+    assert [reference["evidence_kind"] for reference in citation["references"]] == [
+        "thermochemical_table",
+        "context",
+    ]
+    assert citation["references"][0]["role"] == "association_equilibrium_constant"
+    assert citation["references"][1]["role"] == "total_pressure_base"
+    assert citation["references"][1]["locus"]["observation_ids"] == [
+        "NaCl_normal_boiling_point"
+    ]
+    assert "not the full total-pressure Antoine fit" in citation["unresolved"]["reason"]
+
+    def yaml_with_na2cl2_cited(name):
+        payload = original_yaml(name)
+        if name == "vapor_pressures.yaml":
+            payload["families"]["halide_association_Na2Cl2_family"][
+                "physical_properties"
+            ]["species"]["Na2Cl2"]["provenance_disclosure"]["source_citation"][
+                "status"
+            ] = "cited"
+        return payload
+
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_na2cl2_cited)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {("halide_association_Na2Cl2_family", "Na2Cl2")}
+        )
+
+    message = str(exc_info.value)
+    assert (
+        "halide_association_Na2Cl2_family/Na2Cl2: cited thermochemical set has no "
+        "neutral gas-phase observation for vapor species ['Na2Cl2']"
+    ) in message
+    assert "anchor_Na2Cl2_dimer_partial' is absent" not in message
+    assert "NaCl_normal_boiling_point' is absent" not in message
+
+
+def test_empty_gibbs_stub_does_not_support_cited_gas_pressure(monkeypatch) -> None:
+    original_yaml = _yaml
+    original_read_text = Path.read_text
+    source_path = (DATA_DIR / "literature/extracts/datz-1961-na2cl2.yaml").resolve()
+
+    def yaml_with_na2cl2_cited(name):
+        payload = original_yaml(name)
+        if name == "vapor_pressures.yaml":
+            payload["families"]["halide_association_Na2Cl2_family"][
+                "physical_properties"
+            ]["species"]["Na2Cl2"]["provenance_disclosure"]["source_citation"][
+                "status"
+            ] = "cited"
+        return payload
+
+    def read_text_with_empty_gibbs_stub(path, *args, **kwargs):
+        text = original_read_text(path, *args, **kwargs)
+        if path.resolve() == source_path:
+            source = yaml.safe_load(text)
+            observation = source["species"]["Na2Cl2"]["observations"][0]
+            observation["phase"] = "gas"
+            observation["values"] = {}
+            return yaml.safe_dump(source, sort_keys=False)
+        return text
+
+    monkeypatch.setattr(Path, "read_text", read_text_with_empty_gibbs_stub)
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_na2cl2_cited)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {("halide_association_Na2Cl2_family", "Na2Cl2")}
+        )
+
+    message = str(exc_info.value)
+    assert (
+        "halide_association_Na2Cl2_family/Na2Cl2: "
+        "data/literature/extracts/datz-1961-na2cl2.yaml: evidence_kind "
+        "thermochemical_table has no structured thermochemical record"
+    ) in message
+    assert (
+        "halide_association_Na2Cl2_family/Na2Cl2: cited thermochemical set has no "
+        "neutral gas-phase observation for vapor species ['Na2Cl2']"
+    ) in message
+
+
+def test_cited_disclosure_resolves_value_loci_and_rejects_unknown_locator_kind(
+    monkeypatch,
+) -> None:
+    original_yaml = _yaml
+
+    def yaml_with_value_and_unknown_loci(name):
+        payload = original_yaml(name)
+        if name != "vapor_pressures.yaml":
+            return payload
+
+        fe_citation = payload["families"]["metals_fe_family"]["physical_properties"][
+            "species"
+        ]["Fe"]["provenance_disclosure"]["source_citation"]
+        fe_citation["status"] = "cited"
+        ref012 = fe_citation["references"][1]
+        ref012["locus"] = {
+            "status": "known",
+            "value_ids": ["Fe_pure_antoine"],
+            "unrecognized_ids": ["Fe_pure_antoine"],
+        }
+        return payload
+
+    monkeypatch.setattr(
+        sys.modules[__name__], "_yaml", yaml_with_value_and_unknown_loci
+    )
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {("metals_fe_family", "Fe")}
+        )
+
+    message = str(exc_info.value)
+    assert "unknown locator kind(s) ['unrecognized_ids']" in message
+    assert "value id 'Fe_pure_antoine' is absent or belongs to a different species" not in message
+    assert "metals_fe_family/Fe: locus has no record" not in message
+
+
+def test_cited_disclosure_rejects_charged_value_id_for_neutral_fe(monkeypatch) -> None:
+    original_yaml = _yaml
+    original_read_text = Path.read_text
+    source_path = (Path(__file__).resolve().parents[1] / "docs/chemistry-provenance.yaml").resolve()
+
+    def yaml_with_charged_value_id(name):
+        payload = original_yaml(name)
+        if name == "vapor_pressures.yaml":
+            citation = payload["families"]["metals_fe_family"]["physical_properties"][
+                "species"
+            ]["Fe"]["provenance_disclosure"]["source_citation"]
+            citation["status"] = "cited"
+            citation["references"][1]["locus"] = {
+                "status": "known",
+                "value_ids": ["Fe+_pure_antoine"],
+            }
+        return payload
+
+    def read_text_with_charged_value_id(path, *args, **kwargs):
+        text = original_read_text(path, *args, **kwargs)
+        if path.resolve() == source_path:
+            source = yaml.safe_load(text)
+            value = next(
+                item for item in source["values"] if item["id"] == "Fe_pure_antoine"
+            )
+            value["id"] = "Fe+_pure_antoine"
+            return yaml.safe_dump(source, sort_keys=False)
+        return text
+
+    monkeypatch.setattr(Path, "read_text", read_text_with_charged_value_id)
+    monkeypatch.setattr(sys.modules[__name__], "_yaml", yaml_with_charged_value_id)
+    with pytest.raises(AssertionError) as exc_info:
+        _assert_cited_disclosure_loci_match_structured_repository_records(
+            {("metals_fe_family", "Fe")}
+        )
+
+    assert "value id 'Fe+_pure_antoine' has no declared neutral species identity" in str(
+        exc_info.value
+    )
+
+
+def test_shipped_vapor_catalog_has_no_private_review_references() -> None:
+    import re
+
+    catalog_text = (DATA_DIR / "vapor_pressures.yaml").read_text(encoding="utf-8")
+    assert re.search(r"\bt-\d+\b", catalog_text) is None
+    assert re.search(r"\bb-\d+\b", catalog_text) is None
+    assert re.search(r"\bd-\d+\b", catalog_text) is None
+    assert re.search(
+        r"(?i)\b[A-Za-z0-9_.-]*draft[A-Za-z0-9_.-]*\.(?:yaml|yml|json|md)\b",
+        catalog_text,
+    ) is None
+    assert "docs-private" not in catalog_text
+
+
+def test_chunk4_provenance_metadata_report_rows() -> None:
+    """Print the per-live-row audit table and verify repository citations."""
+    import re
+
+    root = Path(__file__).resolve().parents[1]
+    parent_raw = _git_show_catalog_at_revision(root, "ea3a00eb55")
+    assert parent_raw is not None, "chunk-4 parent catalog must be available"
+    parent_payload = yaml.safe_load(parent_raw)
+    candidate_payload = _yaml("vapor_pressures.yaml")
+    candidate_catalog = compile_vapour_rail_catalog(
+        candidate_payload,
+        emit_u0_request_rules=False,
+    )
+
+    def row_map(payload, catalog):
+        rows = {}
+        for family_id, family in payload["families"].items():
+            if not isinstance(family, dict):
+                continue
+            physical = family.get("physical_properties")
+            species_rows = physical.get("species") if isinstance(physical, dict) else None
+            if not isinstance(species_rows, dict):
+                continue
+            for species_id, row in species_rows.items():
+                species = catalog.species.get(species_id)
+                if (
+                    isinstance(row, dict)
+                    and species is not None
+                    and species.evaluator is not None
+                ):
+                    rows[(family_id, species_id)] = row
+        return rows
+
+    def private_reference_changes(before, after, prefix=""):
+        if isinstance(before, dict) and isinstance(after, dict):
+            changes = []
+            for key in before.keys() & after.keys():
+                path = f"{prefix}.{key}" if prefix else str(key)
+                changes.extend(private_reference_changes(before[key], after[key], path))
+            return changes
+        if isinstance(before, list) and isinstance(after, list):
+            changes = []
+            for index, (old, new) in enumerate(zip(before, after)):
+                changes.extend(
+                    private_reference_changes(old, new, f"{prefix}[{index}]")
+                )
+            return changes
+        if isinstance(before, str) and isinstance(after, str) and before != after:
+            if ("docs-private" in before or re.search(r"\bt-\d+\b", before)) and (
+                "docs-private" not in after and re.search(r"\bt-\d+\b", after) is None
+            ):
+                return [(prefix, before, after)]
+        return []
+
+    before_rows = row_map(parent_payload, candidate_catalog)
+    after_rows = row_map(candidate_payload, candidate_catalog)
+    assert before_rows.keys() == after_rows.keys()
+    print("| row | field changed | before → after | source |")
+    print("| --- | --- | --- | --- |")
+    for row_key in sorted(after_rows):
+        family_id, species_id = row_key
+        before = before_rows[row_key]
+        after = after_rows[row_key]
+        disclosure = after.get("provenance_disclosure")
+        assert isinstance(disclosure, dict), f"{family_id}/{species_id}: disclosure missing"
+        for key in (
+            "source_citation",
+            "fit_kind",
+            "temperature_domain",
+            "extrapolation",
+            "empirical_or_derived",
+        ):
+            assert key in disclosure, f"{family_id}/{species_id}: {key} missing"
+
+        citation = disclosure["source_citation"]
+        citation_status = citation.get("status")
+        references = citation.get("references", [])
+        if citation_status in {"cited", "partial"}:
+            assert references, f"{family_id}/{species_id}: citation references missing"
+            sources = []
+            for reference in references:
+                repository_source = reference.get("repository_source")
+                assert isinstance(repository_source, str)
+                sources.append(
+                    f"{reference.get('source_id', 'source')} [{repository_source}]"
+                )
+        else:
+            unresolved = citation.get("unresolved", {})
+            assert citation_status == "unknown" and unresolved.get("status") == "unknown"
+            assert unresolved.get("reason"), (
+                f"{family_id}/{species_id}: unknown citation needs a typed reason"
+            )
+            sources = [f"typed unknown: {unresolved['reason']}"]
+
+        fit = disclosure["fit_kind"]
+        domain = disclosure["temperature_domain"]
+        extrapolation = disclosure["extrapolation"]
+        origin = disclosure["empirical_or_derived"]
+        after_text = (
+            f"citation={citation_status}; fit={fit.get('status')}:{fit.get('value', fit.get('reason'))}; "
+            f"model T={domain.get('model_valid_K')}; source T={domain.get('source_fit_K')}; "
+            f"extrapolation={extrapolation.get('compiled_policy')} "
+            f"({extrapolation.get('compiled_policy_origin')}); "
+            f"status={origin.get('status')}:{origin.get('value', origin.get('reason'))}"
+        )
+        cleanup = private_reference_changes(before, after)
+        fields = "provenance_disclosure"
+        before_text = "absent"
+        if cleanup:
+            fields += "; prior review-reference text"
+            before_text += "; " + "; ".join(
+                f"{path}={old}" for path, old, _new in cleanup
+            )
+            after_text += "; " + "; ".join(
+                f"{path}={new}" for path, _old, new in cleanup
+            )
+        print(
+            f"| {family_id}/{species_id} | {fields} | {before_text} → {after_text} | "
+            f"{'; '.join(sources)} |"
+        )
+    assert len(after_rows) == sum(
+        species.evaluator is not None for species in candidate_catalog.species.values()
+    )
+
+
 def test_t609_cross_revision_additivity_evidence_is_reproducible() -> None:
     root = Path(__file__).resolve().parents[1]
     require_git_history(
