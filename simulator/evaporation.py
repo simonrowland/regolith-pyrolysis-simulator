@@ -839,7 +839,9 @@ def remember_evaluated_transport_pO2(host: Any, pressure_bar: Any) -> None:
 
     d-401. The activity-1 ceiling needs the oxygen potential the hour's
     flux evaluation used. Live refresh and equilibrium-cache consumption
-    are the writers; both pass ``pressure_vapour_evaluation_consumed``.
+    pass ``pressure_vapour_evaluation_consumed``. Non-capacity closure
+    redispatches also record a response's consumed operand unless they use
+    an explicit observation trial; those trials leave the live stamp alone.
     The live refresh records absence on entry, so a sub-400 K or frozen
     hour that did not dispatch keeps that absence, and overwrites it
     when the dispatch consumed a pressure. Cache consumption writes the
@@ -4810,6 +4812,14 @@ class EvaporationMixin:
                     iteration_transport_pO2 = _positive_transport_pO2_bar(
                         consumed_transport_pO2
                     )
+                    if (
+                        provider_result is not None
+                        and not capacity_solve
+                        and 'observation_pO2_bar' not in dispatch_kwargs
+                    ):
+                        remember_evaluated_transport_pO2(
+                            self, iteration_transport_pO2
+                        )
                     fresh_evaluation_id = next_evaluation_id
                     next_evaluation_id += 1
                     evaluation_diagnostic = dict(fresh_diagnostic)
@@ -5460,10 +5470,6 @@ class EvaporationMixin:
                 closure_transport_pO2_bar if closure_price_supplied else None
             )
             self._vapour_closure_transport_pO2_recorded = True
-            if closure_price_supplied and len(closure_evaluation_ids) <= 1:
-                remember_evaluated_transport_pO2(
-                    self, closure_transport_pO2_bar
-                )
         published_pressures = dict(
             closed_pressures if langmuir_surface is not None else {}
         )
