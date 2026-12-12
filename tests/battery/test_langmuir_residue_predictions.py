@@ -23,6 +23,7 @@ import pytest
 from simulator.battery.enums import Authority, Engine, NoticeKind, Quantity, Rail
 from simulator.battery.migrate import Migrator, wt_pct_to_mole_fraction
 from simulator.battery.score import (
+    FLAGGED_STRATUM_INPUT_OMITTED,
     FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND,
     ScoreContext,
     _starting_oxide_weights,
@@ -255,9 +256,16 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
     zhang_by_engine = _by_engine(residuals, ZHANG_SIO2)
     zhang_openimcc = zhang_by_engine[Engine.OPENIMCC.value]
     zhang_analytical = zhang_by_engine[Engine.INTERNAL_ANALYTICAL.value]
-    assert zhang_openimcc.numeric is None
-    assert zhang_openimcc.refusal.detail["reason"] == "imcc_component_outside_domain"
-    assert "Rb2O" in str(zhang_openimcc.refusal.detail["detail"])
+    assert zhang_openimcc.numeric is not None
+    assert any(
+        notice.kind is NoticeKind.INPUT_OMITTED
+        and "unsupported_component_omitted:" in notice.reason
+        and "Rb2O" in notice.reason
+        for notice in zhang_openimcc.notices
+    )
+    assert FLAGGED_STRATUM_INPUT_OMITTED in flagged_strata(
+        zhang_openimcc.notices
+    )
     assert zhang_analytical.numeric is not None
     assert any(
         notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
