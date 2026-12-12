@@ -415,7 +415,6 @@ def _context_pressures(value):
 
 def test_richter_h2_pressure_note_does_not_demote_its_point(tmp_path) -> None:
     result = _migrate_real_extract(tmp_path, "kems-037-richter-2002.yaml")
-    assert result.observations == {}
     assert result.experiments
     for experiment in result.experiments.values():
         pressure = experiment.pressure_environment.total_pressure_Pa

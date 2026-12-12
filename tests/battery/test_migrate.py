@@ -10376,10 +10376,29 @@ def test_j01_store_census_series_numeric_matches_declared_field(
     # Table 1 oxide cells. Its 325th printed oxide cell is <0.01 Na2O and remains
     # typed-refused. The count moved because these data became visible, not
     # because a check was relaxed; mismatches stay 0.
-    # Provisional: fam13/Floss adds 225 Cohen and 623 Floss residue cells to
-    # b268r2's 8112. The base Su & Zhang retyped cells remain excluded from the
-    # numeric census; controller confirms totals with scratch regen + j01.
-    assert census.get("residue_component_composition") == 8960
+    # Regeneration 39852377ed adds six source-backed residue extracts over the
+    # 22f1 store: Cohen +42, Richter +72, Nagahara +18, Ulyanov–Yakovlev +159,
+    # Yakovlev–Kosolapov +17, and Yakovlev–Parfenova +85 (= +393). The source
+    # census still excludes retyped Su & Zhang cells; mismatches remain zero.
+    assert census.get("residue_component_composition") == 9353
+    assert per_source.get("cohen-2004-open-system-chondrule-melting", {}).get(
+        "residue_component_composition"
+    ) == 42
+    assert per_source.get("kems-037-richter-2002", {}).get(
+        "residue_component_composition"
+    ) == 72
+    assert per_source.get("nagahara-1996-mgo-sio2-isothermal-evaporation", {}).get(
+        "residue_component_composition"
+    ) == 18
+    assert per_source.get("ulyanov-yakovlev-1981-basalt-isothermal-vacuum", {}).get(
+        "residue_component_composition"
+    ) == 159
+    assert per_source.get(
+        "yakovlev-kosolapov-1972-basalt-fractional-vaporization", {}
+    ).get("residue_component_composition") == 17
+    assert per_source.get(
+        "yakovlev-parfenova-1980-impactite-melt-vaporization", {}
+    ).get("residue_component_composition") == 85
     assert per_source.get("su-zhang-2023-lunar-orange-glass-na-k-cu-degassing") == {
         "residue_component_composition": 3435
     }
@@ -21460,7 +21479,11 @@ def test_residue_series_oxide_columns_are_migrated_or_documented() -> None:
         QUANTITY_SOURCE_FIELDS[Quantity.RESIDUE_COMPONENT_COMPOSITION]
     )
     non_component_reasons = {
-        "VF_wt_pct": "vaporized mass fraction, not a residue oxide component"
+        "VF_wt_pct": "vaporized mass fraction, not a residue oxide component",
+        "starting_loss_on_ignition_wt_pct": (
+            "starting-material loss on ignition is not a per-residue oxide "
+            "component or a run's vaporized mass fraction"
+        ),
     }
     suffixes = ("_wt_pct", "_mol_pct", "_mole_pct", "_mol_percent")
 

@@ -22,6 +22,53 @@ SOURCES = (
     "kang-2007-sio2-activity-cas-low-silica",
 )
 
+# Gibson & Hubbard (1972), physical p. 3 / published p. 2005, Table 2:
+# the 14163 1050°C residue row prints four elapsed-time abundances each for K
+# and Na. These eight source-backed cells were absent from the frozen green
+# fixture and are the only declared migration additions in this comparison.
+DECLARED_ADDITIONS = {
+    (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:"
+        "row=k-row;-14163-1050°c-1-hr-column:h=34c4efde55c8"
+    ): ("K", "3027"),
+    (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:"
+        "row=k-row;-14163-1050°c-6-hr-column:h=81519eb34100"
+    ): ("K", "1437"),
+    (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:"
+        "row=k-row;-14163-1050°c-72-hr-column:h=e3f7f29a803e"
+    ): ("K", "88"),
+    (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:"
+        "row=k-row;-14163-1050°c-instantaneous-column:h=7047cdc5252f"
+    ): ("K", "4220"),
+    (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:"
+        "row=na-row;-14163-1050°c-1-hr-column:h=d9dff86ca9e7"
+    ): ("Na", "4110"),
+    (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:"
+        "row=na-row;-14163-1050°c-6-hr-column:h=54036fe26dbb"
+    ): ("Na", "3140"),
+    (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:"
+        "row=na-row;-14163-1050°c-72-hr-column:h=adfaebed4d71"
+    ): ("Na", "1730"),
+    (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:"
+        "row=na-row;-14163-1050°c-instantaneous-column:h=9cfce0d35cb5"
+    ): ("Na", "4660"),
+}
+
 
 def _dec(value: object) -> str | None:
     if value is None:
@@ -256,7 +303,33 @@ def test_printed_residue_migrations_match_green_0418c0fd9(tmp_path: Path) -> Non
     tip = migrate_sources(tmp_path / "tip")
     green_fixture = json.loads(GREEN_FIXTURE.read_text(encoding="utf-8"))
     report = diff_payloads(tip, green_fixture["sources"])
-    assert report["real_total"] == 0, report.get("first") or report
+    assert report["real_total"] == len(DECLARED_ADDITIONS), (
+        report.get("first") or report
+    )
+    assert report["identity_composition_changes_total"] == 0, report
+    assert report["decimal_text_only_total"] == 0, report
+    assert all(
+        source_report["only_green"] == []
+        for source_report in report.values()
+        if isinstance(source_report, dict)
+    )
+    assert report["kems-024-gibson-hubbard-1972"]["only_tip"] == sorted(
+        DECLARED_ADDITIONS
+    )
+    actual_additions = {
+        str(row["id"]): (
+            str(row["species"]),
+            str(row["value"]["point"]),
+            str(row["quantity"]),
+            str(row["admission"]),
+        )
+        for row in tip["kems-024-gibson-hubbard-1972"]
+        if str(row["id"]) in DECLARED_ADDITIONS
+    }
+    assert actual_additions == {
+        obs_id: (species, value, "residue_component_composition", "admitted")
+        for obs_id, (species, value) in DECLARED_ADDITIONS.items()
+    }
     composition_changes = {
         source_id: source_report["identity_composition_changes"]
         for source_id, source_report in report.items()

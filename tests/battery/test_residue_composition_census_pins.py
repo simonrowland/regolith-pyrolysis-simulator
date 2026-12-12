@@ -14,8 +14,11 @@ from simulator.battery.score import (
 def test_census_true_engine_gap_keeps_the_typed_quantity_gate() -> None:
     source_id = "floss-1998-corundum-hibonite-evaporation-residues"
     context = load_score_context(sources=(source_id,))
+    # The regen canonicalized source_path in uncertainty and fO2 locator
+    # metadata from corpus/raw/... to raw/...; the row hash changes while the
+    # measured 0.47 wt% value and its table locator stay the same.
     row = context.observations[
-        f"{source_id}::floss_1998_p005_t03_r03_c04_mh_7_al2o3::T=2373.15:row=$al_2o_3$:h=172c2235e5b8"
+        f"{source_id}::floss_1998_p005_t03_r03_c04_mh_7_al2o3::T=2373.15:row=$al_2o_3$:h=172b85449321"
     ]
 
     assert quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION

@@ -63,7 +63,12 @@ def _point_pressure(located) -> tuple[Decimal, bool]:
     return Decimal(value.point), value.approximate is True
 
 
-def _score_builtin(result, rail: Rail | None, source: str):
+def _score_builtin(
+    result,
+    rail: Rail | None,
+    source: str,
+    engine: Engine = Engine.INTERNAL_ANALYTICAL,
+):
     context = ScoreContext(
         works=result.works,
         experiments=result.experiments,
@@ -72,7 +77,7 @@ def _score_builtin(result, rail: Rail | None, source: str):
     )
     rows, _candidates = score_store(
         context,
-        engines=(Engine.INTERNAL_ANALYTICAL,),
+        engines=(engine,),
         rail=rail,
     )
     reasons = Counter(
@@ -131,9 +136,20 @@ def test_uy_pressure_range_token_conversion_and_series_locator() -> None:
     rows, reasons = _score_builtin(
         result, Rail.RESIDUE_COMPOSITION, "UY"
     )
-    assert rows
-    assert "sample_mass_not_stated" in reasons
+    # Pin updated for the loss-indexed route: OpenIMCC predicts all 159 UY
+    # rows; IA independently refuses them on its pressure-law exponent gate.
+    assert len(rows) == 159
+    assert reasons == {"residue_pressure_law_exponent_mismatch": 159}
     assert "total_pressure_not_stated" not in reasons
+    openimcc_rows, openimcc_reasons = _score_builtin(
+        result,
+        Rail.RESIDUE_COMPOSITION,
+        "UY OpenIMCC",
+        engine=Engine.OPENIMCC,
+    )
+    assert len(openimcc_rows) == 159
+    assert sum(row.numeric is not None for row in openimcc_rows) == 159
+    assert openimcc_reasons == {}
 
 
 def test_experiment_pressure_ranges_have_structured_total_pressure() -> None:

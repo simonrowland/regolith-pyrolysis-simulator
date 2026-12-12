@@ -276,7 +276,7 @@ def test_mass_loss_atmosphere_current_default_and_notice_are_pinned() -> None:
     assert pressure_notice.reason == body
 
 
-def test_mass_loss_atmosphere_consumers_follow_the_named_constant(monkeypatch) -> None:
+def test_mass_loss_atmosphere_owner_and_notice_translation(monkeypatch) -> None:
     from decimal import Decimal
     from types import SimpleNamespace
 
@@ -298,7 +298,9 @@ def test_mass_loss_atmosphere_consumers_follow_the_named_constant(monkeypatch) -
     )
 
     monkeypatch.setattr(score_module, "ATM_PA_DECIMAL", alternate_atmosphere)
-    body = f"source total pressure is unstated; default={alternate_atmosphere} Pa"
+    # Notice text is owned by residue's typed assumption; the score translator
+    # must pass it through even when its own ambient constant differs.
+    body = "source total pressure is unstated; default=101325 Pa"
     notices = score_module._langmuir_preset_notices(
         Quantity.MASS_LOSS_FRACTION,
         (f"mass_loss_total_pressure_assumption: {body}",),

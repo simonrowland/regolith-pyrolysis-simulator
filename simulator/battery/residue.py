@@ -35,10 +35,10 @@ from simulator.source_ids import (
 )
 from simulator.chemistry.kernel.capabilities import ChemistryIntent
 from simulator.physical_constants import (
+    ATM_PA_DECIMAL,
     CELSIUS_TO_KELVIN_OFFSET,
     GAS_CONSTANT,
     PA_PER_BAR,
-    STANDARD_ATMOSPHERE_PA,
     _SECONDS_PER_MINUTE,
 )
 from simulator.chemistry.kernel.dto import IntentRequest, ProviderAccountView
@@ -4537,7 +4537,7 @@ def _unstated_residue_pressure(
     )
     basis = _pressure_default_basis(experiment, observation)
     if printed is not None and row is None:
-        pressure = float(STANDARD_ATMOSPHERE_PA)
+        pressure = float(ATM_PA_DECIMAL)
         flag = (
             "pressure_regime_unmapped: "
             f"regime={printed}; predicted={pressure:.0f} Pa; "
@@ -4556,7 +4556,7 @@ def _unstated_residue_pressure(
         )
         return pressure, flag
     if row is not None and row.klass == "flowing-gas":
-        pressure = float(STANDARD_ATMOSPHERE_PA)
+        pressure = float(ATM_PA_DECIMAL)
         gas = row.gas or "unspecified"
         flag = (
             "pressure_default_applied: reason=total_pressure_not_stated; "
@@ -4568,9 +4568,9 @@ def _unstated_residue_pressure(
         )
         return pressure, flag
     if row is not None and row.klass == "ambient-atmosphere":
-        pressure = float(STANDARD_ATMOSPHERE_PA)
+        pressure = float(ATM_PA_DECIMAL)
         flag = (
-            "pressure_default_applied: mass_loss_total_pressure_assumption: "
+            "mass_loss_total_pressure_assumption: "
             "source total pressure is unstated; "
             f"default={pressure:.0f} Pa (1 atm); "
             f"experiment_regime={printed}; "
@@ -4595,9 +4595,9 @@ def _unstated_residue_pressure(
             "stated_default_total_pressure: default=1e-6 bar"
         )
         return pressure, flag
-    pressure = float(STANDARD_ATMOSPHERE_PA)
+    pressure = float(ATM_PA_DECIMAL)
     flag = (
-        "pressure_default_applied: mass_loss_total_pressure_assumption: "
+        "mass_loss_total_pressure_assumption: "
         "source total pressure is unstated; "
         f"default={pressure:.0f} Pa (1 atm); "
         "basis=printed purge gas or DP-010 ambient-air condition; "

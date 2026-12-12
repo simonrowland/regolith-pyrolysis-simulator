@@ -444,7 +444,56 @@ def test_richter02_type_b_melt_phase_is_canonical(tmp_path: Path) -> None:
 def test_richter02_table1_flux_and_alpha_values_keep_conditions(tmp_path: Path) -> None:
     result = _migrate_real_extract(tmp_path, "kems-037-richter-2002.yaml")
     assert result.validation.hard_issues == ()
-    assert result.observations == {}
+    table1_residues = [
+        row
+        for row in result.observations.values()
+        if row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and row.locator is not None
+        and row.locator.table == "1"
+    ]
+    # Pin updated: extract commit e1a3ceb736 added the Table 1 residue series
+    # (18 runs × four printed oxides). This is source data, not a pressure or
+    # H2-routing change in the loss-indexed scorer.
+    assert len(table1_residues) == 72
+    assert {
+        species: sum(row.identity.species.formula == species for row in table1_residues)
+        for species in ("MgO", "SiO2", "CaO", "Al2O3")
+    } == {"MgO": 18, "SiO2": 18, "CaO": 18, "Al2O3": 18}
+    for row in table1_residues:
+        assert row.identity.temperature_K is not None
+        assert row.identity.temperature_K.is_value
+        conditions = row.point_conditions or {}
+        temperature = conditions["temperature_K"]
+        assert temperature.state.is_value
+        assert temperature.state.value == row.identity.temperature_K.value
+        assert temperature.locator is not None
+        assert all(condition.locator is not None for condition in conditions.values())
+    b1133_rows = [
+        row
+        for row in table1_residues
+        if row.locator.record == "B-113-3"
+    ]
+    assert {
+        row.identity.species.formula: row.value.point for row in b1133_rows
+    } == {
+        "MgO": Decimal("11.33"),
+        "SiO2": Decimal("40.84"),
+        "CaO": Decimal("25.29"),
+        "Al2O3": Decimal("22.54"),
+    }
+    assert len(b1133_rows) == 4
+    b1133 = next(row for row in b1133_rows if row.identity.species.formula == "MgO")
+    assert b1133.locator.page == 5
+    assert b1133.locator.published_page == 525
+    assert b1133.locator.record == "B-113-3"
+    assert b1133.point_conditions["temperature_K"].state.value == Decimal("1673.15")
+    assert b1133.point_conditions["time_min"].state.value == Decimal("150")
+    assert (
+        b1133.point_conditions["total_pressure_Pa"].state.value.point
+        == Decimal("100000")
+    )
+    assert b1133.point_conditions["atmosphere"].state.value == "H2 + CO2"
     gamma_context = _context_data_row(
         result,
         "kems-037-richter-2002",

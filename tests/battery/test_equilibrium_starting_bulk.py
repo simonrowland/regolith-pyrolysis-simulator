@@ -421,7 +421,7 @@ def test_unknown_quantity_does_not_infer_identity_composition_from_assay_map() -
     assert assay.identity.composition is None
 
 
-def test_ivanova_scalar_starting_description_is_a_typed_refusal() -> None:
+def test_ivanova_table_starting_composition_is_source_backed() -> None:
     from simulator.battery.migrate import Migrator
 
     extract = REPO / "data/literature/extracts/ivanova-2018-spinel-rich-cai-evaporation.yaml"
@@ -438,9 +438,26 @@ def test_ivanova_scalar_starting_description_is_a_typed_refusal() -> None:
     starting = (ivanova.point_conditions or {}).get("starting_composition")
 
     assert starting is not None
-    assert starting.state.is_unknown
-    assert "not a component map" in (starting.state.reason or "")
+    # Pin updated: Table 1, physical p. 1, 5aN-3 at 0 min prints this exact
+    # four-oxide starting composition; the former refusal treated its map as prose.
+    assert starting.state.is_value
+    assert starting.state.value == {
+        "MgO": Decimal("16.02"),
+        "Al2O3": Decimal("37.72"),
+        "SiO2": Decimal("33.71"),
+        "CaO": Decimal("12.56"),
+    }
     assert starting.locator is not None
+    assert starting.locator.page == 1
+    assert starting.locator.table == "1"
+    assert starting.locator.record == "5aN-3"
+    assert starting.locator.source_sha256 == (
+        "8a0f1ed3c4073a5d4e28813a4abf40136be29cba7a8dc6c7fe5e7d2ad763ca4f"
+    )
+    assert starting.locator.note == (
+        "Table 1 identifies the measured 5aN-3 (0 min) row as the starting "
+        "composition; values are wt% as printed."
+    )
 
 
 def test_wang_2001_residue_keeps_the_starting_charge_contextual() -> None:
