@@ -4543,7 +4543,7 @@ def _unstated_residue_pressure(
             f"regime={printed}; predicted={pressure:.0f} Pa; "
             "reason=experiment regime has no pressure-class row; "
             f"quote={basis}; "
-            "stated_default_total_pressure: default=101325 Pa"
+            + _stated_default_total_pressure_flag(pressure)
         )
         return pressure, flag
     if row is not None and row.klass == "vacuum":
@@ -4564,7 +4564,7 @@ def _unstated_residue_pressure(
             f"experiment_regime={printed}; "
             "basis=printed flowing gas with no stated pressure is ~1 atm "
             f"of {gas}; quote={basis}; "
-            "stated_default_total_pressure: default=101325 Pa"
+            + _stated_default_total_pressure_flag(pressure)
         )
         return pressure, flag
     if row is not None and row.klass == "ambient-atmosphere":
@@ -4576,7 +4576,7 @@ def _unstated_residue_pressure(
             f"experiment_regime={printed}; "
             "basis=printed ambient-atmosphere regime; "
             f"quote={basis}; "
-            "stated_default_total_pressure: default=101325 Pa"
+            + _stated_default_total_pressure_flag(pressure)
         )
         return pressure, flag
 
@@ -4602,9 +4602,15 @@ def _unstated_residue_pressure(
         f"default={pressure:.0f} Pa (1 atm); "
         "basis=printed purge gas or DP-010 ambient-air condition; "
         f"quote={basis}; "
-        "stated_default_total_pressure: default=101325 Pa"
+        + _stated_default_total_pressure_flag(pressure)
     )
     return pressure, flag
+
+
+def _stated_default_total_pressure_flag(pressure_pa: float) -> str:
+    """Name the pressure actually used, keeping the typed flag on the owner path."""
+
+    return f"stated_default_total_pressure: default={pressure_pa:.0f} Pa"
 
 
 def _mass_loss_method_for_prediction(

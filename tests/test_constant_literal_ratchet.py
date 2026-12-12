@@ -255,13 +255,15 @@ def test_mass_loss_atmosphere_current_default_and_notice_are_pinned() -> None:
     )
     assert decision is not None
     assert decision.total_pressure_Pa == 101325.0
-    assert decision.pressure_assumption == (
-        "mass_loss_total_pressure_assumption: source total pressure is unstated; "
-        "default=101325 Pa (1 atm); basis=printed purge gas or "
-        "DP-010 ambient-air condition"
+    prefix = "mass_loss_total_pressure_assumption: "
+    assert decision.pressure_assumption is not None
+    assert decision.pressure_assumption.startswith(prefix)
+    assert "default=101325 Pa (1 atm)" in decision.pressure_assumption
+    assert "DP-010 ambient-air condition" in decision.pressure_assumption
+    assert decision.pressure_assumption.endswith(
+        "stated_default_total_pressure: default=101325 Pa"
     )
-
-    body = "source total pressure is unstated; default=101325 Pa"
+    body = decision.pressure_assumption.removeprefix(prefix)
     notices = score_module._langmuir_preset_notices(
         Quantity.MASS_LOSS_FRACTION,
         (f"mass_loss_total_pressure_assumption: {body}",),
@@ -291,16 +293,18 @@ def test_mass_loss_atmosphere_owner_and_notice_translation(monkeypatch) -> None:
     )
     assert decision is not None
     assert decision.total_pressure_Pa == float(alternate_atmosphere)
-    assert decision.pressure_assumption == (
-        "mass_loss_total_pressure_assumption: source total pressure is unstated; "
-        f"default={alternate_atmosphere} Pa (1 atm); basis=printed purge gas or "
-        "DP-010 ambient-air condition"
+    prefix = "mass_loss_total_pressure_assumption: "
+    assert decision.pressure_assumption is not None
+    assert f"default={alternate_atmosphere} Pa (1 atm)" in decision.pressure_assumption
+    assert "DP-010 ambient-air condition" in decision.pressure_assumption
+    assert decision.pressure_assumption.endswith(
+        f"stated_default_total_pressure: default={alternate_atmosphere} Pa"
     )
 
     monkeypatch.setattr(score_module, "ATM_PA_DECIMAL", alternate_atmosphere)
     # Notice text is owned by residue's typed assumption; the score translator
     # must pass it through even when its own ambient constant differs.
-    body = "source total pressure is unstated; default=101325 Pa"
+    body = decision.pressure_assumption.removeprefix(prefix)
     notices = score_module._langmuir_preset_notices(
         Quantity.MASS_LOSS_FRACTION,
         (f"mass_loss_total_pressure_assumption: {body}",),

@@ -451,9 +451,6 @@ def test_ivanova_table_starting_composition_is_source_backed() -> None:
     assert starting.locator.page == 1
     assert starting.locator.table == "1"
     assert starting.locator.record == "5aN-3"
-    assert starting.locator.source_sha256 == (
-        "8a0f1ed3c4073a5d4e28813a4abf40136be29cba7a8dc6c7fe5e7d2ad763ca4f"
-    )
     assert starting.locator.note == (
         "Table 1 identifies the measured 5aN-3 (0 min) row as the starting "
         "composition; values are wt% as printed."

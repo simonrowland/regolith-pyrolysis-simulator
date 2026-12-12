@@ -472,7 +472,7 @@ def test_richter02_table1_flux_and_alpha_values_keep_conditions(tmp_path: Path) 
     b1133_rows = [
         row
         for row in table1_residues
-        if row.locator.record == "B-113-3"
+        if row.locator.note is not None and "row=B-113-3" in row.locator.note
     ]
     assert {
         row.identity.species.formula: row.value.point for row in b1133_rows
@@ -486,13 +486,14 @@ def test_richter02_table1_flux_and_alpha_values_keep_conditions(tmp_path: Path) 
     b1133 = next(row for row in b1133_rows if row.identity.species.formula == "MgO")
     assert b1133.locator.page == 5
     assert b1133.locator.published_page == 525
-    assert b1133.locator.record == "B-113-3"
+    assert b1133.locator.note is not None
+    assert "row=B-113-3" in b1133.locator.note
     assert b1133.point_conditions["temperature_K"].state.value == Decimal("1673.15")
     assert b1133.point_conditions["time_min"].state.value == Decimal("150")
     assert (
-        b1133.point_conditions["total_pressure_Pa"].state.value.point
-        == Decimal("100000")
+        b1133.point_conditions["total_pressure_bar"].state.value == Decimal("1")
     )
+    assert b1133.point_conditions["total_pressure_bar"].locator is not None
     assert b1133.point_conditions["atmosphere"].state.value == "H2 + CO2"
     gamma_context = _context_data_row(
         result,

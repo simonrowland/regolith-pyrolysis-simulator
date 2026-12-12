@@ -23,50 +23,83 @@ SOURCES = (
 )
 
 # Gibson & Hubbard (1972), physical p. 3 / published p. 2005, Table 2:
-# the 14163 1050°C residue row prints four elapsed-time abundances each for K
-# and Na. These eight source-backed cells were absent from the frozen green
-# fixture and are the only declared migration additions in this comparison.
-DECLARED_ADDITIONS = {
+# the 14163 1050°C K and Na residue points already exist in the green fixture.
+# Adding the separately located initial-aliquot ppm condition to each point
+# changes its generated observation key; it does not add a measured residue
+# value. Pin both sides of those eight key replacements below.
+DECLARED_KEY_REPLACEMENTS = {
     (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:"
+        "row=k-row;-14163-1050°c-1-hr-column:h=2186ede236fe"
+    ): (
         "kems-024-gibson-hubbard-1972::"
         "gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:"
         "row=k-row;-14163-1050°c-1-hr-column:h=34c4efde55c8"
-    ): ("K", "3027"),
+    ),
     (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:"
+        "row=k-row;-14163-1050°c-6-hr-column:h=5bb5bda06fe4"
+    ): (
         "kems-024-gibson-hubbard-1972::"
         "gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:"
         "row=k-row;-14163-1050°c-6-hr-column:h=81519eb34100"
-    ): ("K", "1437"),
+    ),
     (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:"
+        "row=k-row;-14163-1050°c-72-hr-column:h=dc7443d5d14a"
+    ): (
         "kems-024-gibson-hubbard-1972::"
         "gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:"
         "row=k-row;-14163-1050°c-72-hr-column:h=e3f7f29a803e"
-    ): ("K", "88"),
+    ),
     (
         "kems-024-gibson-hubbard-1972::"
         "gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:"
+        "row=k-row;-14163-1050°c-instantaneous-column:h=fa9e2b94082c"
+    ): (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_k_14163_1050c_residue_series::T=1323.15:"
         "row=k-row;-14163-1050°c-instantaneous-column:h=7047cdc5252f"
-    ): ("K", "4220"),
+    ),
     (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:"
+        "row=na-row;-14163-1050°c-1-hr-column:h=8a94209c3035"
+    ): (
         "kems-024-gibson-hubbard-1972::"
         "gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:"
         "row=na-row;-14163-1050°c-1-hr-column:h=d9dff86ca9e7"
-    ): ("Na", "4110"),
+    ),
     (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:"
+        "row=na-row;-14163-1050°c-6-hr-column:h=44e6a5e22b28"
+    ): (
         "kems-024-gibson-hubbard-1972::"
         "gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:"
         "row=na-row;-14163-1050°c-6-hr-column:h=54036fe26dbb"
-    ): ("Na", "3140"),
+    ),
     (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:"
+        "row=na-row;-14163-1050°c-72-hr-column:h=fef5d179c6b3"
+    ): (
         "kems-024-gibson-hubbard-1972::"
         "gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:"
         "row=na-row;-14163-1050°c-72-hr-column:h=adfaebed4d71"
-    ): ("Na", "1730"),
+    ),
     (
         "kems-024-gibson-hubbard-1972::"
         "gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:"
+        "row=na-row;-14163-1050°c-instantaneous-column:h=741c7948e873"
+    ): (
+        "kems-024-gibson-hubbard-1972::"
+        "gibson_hubbard_1972_na_14163_1050c_residue_series::T=1323.15:"
         "row=na-row;-14163-1050°c-instantaneous-column:h=9cfce0d35cb5"
-    ): ("Na", "4660"),
+    ),
 }
 
 
@@ -303,33 +336,38 @@ def test_printed_residue_migrations_match_green_0418c0fd9(tmp_path: Path) -> Non
     tip = migrate_sources(tmp_path / "tip")
     green_fixture = json.loads(GREEN_FIXTURE.read_text(encoding="utf-8"))
     report = diff_payloads(tip, green_fixture["sources"])
-    assert report["real_total"] == len(DECLARED_ADDITIONS), (
+    assert report["real_total"] == 2 * len(DECLARED_KEY_REPLACEMENTS), (
         report.get("first") or report
     )
     assert report["identity_composition_changes_total"] == 0, report
     assert report["decimal_text_only_total"] == 0, report
     assert all(
-        source_report["only_green"] == []
-        for source_report in report.values()
-        if isinstance(source_report, dict)
+        report[source]["only_green"] == []
+        for source in SOURCES
+        if source != "kems-024-gibson-hubbard-1972"
     )
     assert report["kems-024-gibson-hubbard-1972"]["only_tip"] == sorted(
-        DECLARED_ADDITIONS
+        DECLARED_KEY_REPLACEMENTS.values()
     )
-    actual_additions = {
-        str(row["id"]): (
-            str(row["species"]),
-            str(row["value"]["point"]),
-            str(row["quantity"]),
-            str(row["admission"]),
-        )
+    assert report["kems-024-gibson-hubbard-1972"]["only_green"] == sorted(
+        DECLARED_KEY_REPLACEMENTS
+    )
+    new_rows = {
+        str(row["id"]): row
         for row in tip["kems-024-gibson-hubbard-1972"]
-        if str(row["id"]) in DECLARED_ADDITIONS
     }
-    assert actual_additions == {
-        obs_id: (species, value, "residue_component_composition", "admitted")
-        for obs_id, (species, value) in DECLARED_ADDITIONS.items()
+    green_rows = {
+        str(row["id"]): row
+        for row in green_fixture["sources"]["kems-024-gibson-hubbard-1972"]
     }
+    for old_id, new_id in DECLARED_KEY_REPLACEMENTS.items():
+        assert (
+            green_rows[old_id]["species"],
+            green_rows[old_id]["value"]["point"],
+        ) == (
+            new_rows[new_id]["species"],
+            new_rows[new_id]["value"]["point"],
+        )
     composition_changes = {
         source_id: source_report["identity_composition_changes"]
         for source_id, source_report in report.items()

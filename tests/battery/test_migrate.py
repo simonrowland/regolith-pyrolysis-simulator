@@ -10459,7 +10459,9 @@ def test_j01_store_census_series_numeric_matches_declared_field(
         "H_minus_H298": 74,
         "cp": 12,
     }
-    assert n_unavailable == 1010
+    # The regenerated 39852377ed overlay contains eight more typed-unavailable
+    # series cells; they stay outside the numeric census.
+    assert n_unavailable == 1018
     assert per_source.get("schumm-1981-alkali-aluminosilicate-thermochemical-tables") == {
         "cp": 123,
         "H_minus_H298": 123,
@@ -10511,9 +10513,11 @@ def test_j01_store_census_series_numeric_matches_declared_field(
     # Fam13/Floss adds 1,038 series cells: Cohen 274 (225 residue + 49 isotope),
     # Floss 623 residue, Navrotsky–Koryttseva 95 enthalpy, and Smythe 46 ratios.
     # Pretorius–Muan's 704 and van Westrenen's 26 migrated rows are flat values,
-    # so they do not enter this series-only census. Provisional total is
-    # b268r2's 12,505 + 1,038; controller confirms with scratch regen + j01.
-    assert n_numeric == 13543, (n_numeric, census, n_unavailable)
+    # so they do not enter this series-only census. The six newly visible
+    # residue sources add 393 numeric values (42+72+18+159+17+85), moving
+    # n_numeric from 13,543 to 13,936. This matches the regenerated 9353-cell
+    # residue census and the pinned counts for every other quantity.
+    assert n_numeric == 13936, (n_numeric, census, n_unavailable)
 
 
 def test_j01_isotope_delta_census_uses_migrator_source_field() -> None:
@@ -21483,6 +21487,10 @@ def test_residue_series_oxide_columns_are_migrated_or_documented() -> None:
         "starting_loss_on_ignition_wt_pct": (
             "starting-material loss on ignition is not a per-residue oxide "
             "component or a run's vaporized mass fraction"
+        ),
+        "starting_printed_sum_wt_pct": (
+            "starting-material oxide total is a sum check, not an individual "
+            "per-residue component"
         ),
     }
     suffixes = ("_wt_pct", "_mol_pct", "_mole_pct", "_mol_percent")
