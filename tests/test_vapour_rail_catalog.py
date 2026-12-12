@@ -759,6 +759,16 @@ def test_t622_cross_revision_additivity_evidence_is_reproducible() -> None:
         proof_spec.loader.exec_module(proof)
     finally:
         sys.path.remove(scripts_path)
+    candidate_payload = yaml.safe_load(
+        T622_LANDING_CATALOG_FIXTURE.read_text(encoding="utf-8")
+    )
+    candidate_catalog = compile_vapour_rail_catalog(
+        candidate_payload,
+        emit_u0_request_rules=False,
+        bound_effective_fits=bound_effective_fit_evidence(
+            _yaml("vapor_pressures.yaml")
+        ),
+    )
     assert (
         f"PASS: {equivalence['compiled_species_compared']} pre-existing species, "
         f"{equivalence['evaluation_cases_compared']} exact grid cases"
@@ -842,16 +852,17 @@ def test_t622_cross_revision_additivity_evidence_is_reproducible() -> None:
             "simulator.vapour_rail.shomate.ShomateDomainError",
         }
         reason = case["baseline_error_args"][0]
-        band_match = re.search(
-            r"outside domain \[([^,]+), ([^\]]+)\] K", reason
-        )
-        assert band_match is not None
+        assert re.search(r"outside domain \[([^,]+), ([^\]]+)\] K", reason)
         notice = case["candidate_domain_notice"]
         assert notice["reason"] == reason
         assert notice["authority_level"] == "extrapolated"
+        candidate_evaluator = candidate_catalog.species[case["key"][0]].evaluator
+        assert candidate_evaluator is not None
+        # The baseline reason names the component thermo polynomial's table
+        # support; the candidate continuation notice reports the compiled
+        # pressure evaluator's narrower valid domain used as its tangent edge.
         assert notice["certified_band"]["temperature_K"] == [
-            float(band_match.group(1)).hex(),
-            float(band_match.group(2)).hex(),
+            float(bound).hex() for bound in candidate_evaluator.valid_temperature_K
         ]
         assert notice["continuation"] == "reciprocal_T_tangent"
         continuation = case["continuation"]

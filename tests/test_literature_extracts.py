@@ -5907,11 +5907,12 @@ def test_aithala_locators_resolve_to_their_pdf_asset():
 # so uncovered observations stay 52258 and uncovered extracts stay 644.
 # The new pins are unattested. This extract's unattested count goes from 3
 # to 88, and the sample ceiling rises from 3794 to 3879.
-# controller ruling R106zf-3 (predict-and-flag: new rows carry their flags):
-# green recount: 52,258; these 52 car-new rows bring the total to 52,310. The
-# merged-tree census has 24 more uncovered observations: 52,334 total.
-# The previous 52,292 ceiling already included 34 of these warnings. The
-# comparison against green found no new warnings on green rows.
+# controller ruling R106zzz3-1: green recount at d89649a90c is 52,282;
+# between ea3a00eb55 and d89649a90c, the extract
+# saini-2023-sulfur-vanadium-borosilicate-structure adds 29 newly uncovered
+# rows and removes 5. Green's unchanged 52,292 ceiling admits that recount,
+# and 0 green rows gain warnings. The 52 car-new rows are unchanged, so
+# 52,282 + 52 = 52,334.
 # rankin-wright-1915-ajs-cao-al2o3-sio2: species.CaO.observations[
 #   rankin_wright_1915_tB_r1_invariant, rankin_wright_1915_tB_r2_invariant,
 #   rankin_wright_1915_tB_r3_invariant, rankin_wright_1915_tB_r4_invariant,
