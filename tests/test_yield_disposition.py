@@ -32,6 +32,24 @@ def _sim(ledger: AtomLedger) -> SimpleNamespace:
     return SimpleNamespace(atom_ledger=ledger)
 
 
+def _campaign_move_mol(
+    ledger: AtomLedger,
+    name: str,
+    debit_account: str,
+    credit_account: str,
+    species_mol: dict[str, float],
+    campaign: str,
+) -> None:
+    debit = ledger.debit_mol(debit_account, species_mol, source=name)
+    credit = ledger.credit_mol(
+        credit_account,
+        species_mol,
+        source=name,
+        meta={"campaign": campaign},
+    )
+    ledger.apply(LedgerTransition(name, (debit,), (credit,)))
+
+
 def _row(payload: dict, element: str) -> dict:
     return next(
         row
@@ -687,30 +705,34 @@ def test_offsetting_origins_remain_typed_without_account_inference() -> None:
     assert payload["reagent_cycle"]["closure_residual_fraction"] == pytest.approx(0.0)
 
 
-def test_condensation_pool_uses_current_campaign_scope_without_history_replay() -> None:
+def test_condensation_pool_campaign_shares_split_captured_product() -> None:
     ledger = AtomLedger()
-    ledger.load_external(
+    ledger.load_external_mol(
         "process.raw_feedstock",
-        {"Na": 1.0},
+        {"Na": 0.5},
         source="feedstock",
         material_origin="feedstock",
     )
     sim = _sim(ledger)
-    ledger.move(
+    _campaign_move_mol(
+        ledger,
         "cleanup_capture",
         "process.raw_feedstock",
         "process.condensation_train",
-        {"Na": 0.4},
+        {"Na": 0.1},
+        "C0",
     )
     capture_ledger_snapshot(
         sim,
         SimpleNamespace(hour=0, campaign="C0", campaign_hour=0),
     )
-    ledger.move(
+    _campaign_move_mol(
+        ledger,
         "main_capture",
         "process.raw_feedstock",
         "process.condensation_train",
-        {"Na": 0.6},
+        {"Na": 0.4},
+        "C2A",
     )
     capture_ledger_snapshot(
         sim,
@@ -720,8 +742,11 @@ def test_condensation_pool_uses_current_campaign_scope_without_history_replay() 
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
 
     fractions = _row(payload, "Na")["destination_fractions"]
-    assert "cleanup_volatile_product" not in fractions
-    assert fractions["product_condensed"] == pytest.approx(1.0)
+    assert fractions["cleanup_volatile_product"] == pytest.approx(0.2)
+    assert fractions["product_condensed"] == pytest.approx(0.8)
+    atoms = _row(payload, "Na")["destination_mol_atoms"]
+    assert atoms["cleanup_volatile_product"] == pytest.approx(0.1)
+    assert atoms["product_condensed"] == pytest.approx(0.4)
 
 
 def test_yield_report_attributes_tiny_refill_to_capturing_campaign() -> None:
@@ -729,13 +754,21 @@ def test_yield_report_attributes_tiny_refill_to_capturing_campaign() -> None:
     account = "process.condensation_train"
     sim = _sim(ledger)
     ledger.load_external_mol(
-        account, {"Na": 0.1}, source="cleanup capture", material_origin="feedstock"
+        "process.raw_feedstock",
+        {"Na": 0.5},
+        source="feedstock Na",
+        material_origin="feedstock",
+    )
+    _campaign_move_mol(
+        ledger, "cleanup_capture", "process.raw_feedstock", account,
+        {"Na": 0.1}, "C0",
     )
     capture_ledger_snapshot(
         sim, SimpleNamespace(hour=0, campaign="C0", campaign_hour=0)
     )
-    ledger.load_external_mol(
-        account, {"Na": 0.4}, source="main capture", material_origin="feedstock"
+    _campaign_move_mol(
+        ledger, "main_capture", "process.raw_feedstock", account,
+        {"Na": 0.4}, "C2A",
     )
     capture_ledger_snapshot(
         sim, SimpleNamespace(hour=1, campaign="C2A", campaign_hour=0)
@@ -763,18 +796,21 @@ def test_yield_report_attributes_tiny_refill_to_capturing_campaign() -> None:
         sim, SimpleNamespace(hour=3, campaign="C2A", campaign_hour=2)
     )
     ledger.load_external_mol(
-        account,
+        "process.raw_feedstock",
         {"Na": 1.0e-16},
-        source="cleanup refill",
+        source="feedstock Na refill",
         material_origin="feedstock",
     )
+    _campaign_move_mol(
+        ledger, "cleanup_refill", "process.raw_feedstock", account,
+        {"Na": 1.0e-16}, "C0",
+    )
     capture_ledger_snapshot(
-        sim, SimpleNamespace(hour=4, campaign="C0", campaign_hour=0)
+        sim, SimpleNamespace(hour=4, campaign="C5", campaign_hour=0)
     )
 
-    # The ledger's physical stock and share book are authoritative. The last
-    # snapshot is the cleanup capture, so the 1e-16 mol refill is attributed
-    # to its capturing campaign without replaying previous pool events.
+    # The ledger's physical stock and campaign share book are authoritative.
+    # The idle C5 snapshot cannot relabel the 1e-16 mol C0 refill.
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
     na_row = _row(payload, "Na")
     # The fraction table denominator is all 0.5 mol of feedstock Na across
@@ -796,28 +832,32 @@ def test_condensation_campaign_pool_withdrawal_uses_input_ratio(
     element: str,
 ) -> None:
     ledger = AtomLedger()
-    ledger.load_external(
+    ledger.load_external_mol(
         "process.raw_feedstock",
         {element: 2.0},
         source="feedstock",
         material_origin="feedstock",
     )
     sim = _sim(ledger)
-    ledger.move(
+    _campaign_move_mol(
+        ledger,
         "cleanup_capture",
         "process.raw_feedstock",
         "process.condensation_train",
         {element: 1.0},
+        "C0",
     )
     capture_ledger_snapshot(
         sim,
         SimpleNamespace(hour=0, campaign="C0", campaign_hour=0),
     )
-    ledger.move(
+    _campaign_move_mol(
+        ledger,
         "main_capture",
         "process.raw_feedstock",
         "process.condensation_train",
         {element: 1.0},
+        "C2A",
     )
     capture_ledger_snapshot(
         sim,
@@ -827,7 +867,11 @@ def test_condensation_campaign_pool_withdrawal_uses_input_ratio(
         "shared_pool_withdrawal",
         "process.condensation_train",
         "terminal.offgas",
-        {element: 0.5},
+        {
+            element: 0.5
+            * resolve_species_formula(element, ledger.registry)
+            .molar_mass_kg_per_mol()
+        },
     )
     capture_ledger_snapshot(
         sim,
@@ -837,8 +881,8 @@ def test_condensation_campaign_pool_withdrawal_uses_input_ratio(
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
 
     fractions = _row(payload, element)["destination_fractions"]
-    assert fractions.get("cleanup_volatile_product", 0.0) == 0.0
-    assert fractions["product_condensed"] == pytest.approx(0.75)
+    assert fractions["cleanup_volatile_product"] == pytest.approx(0.375)
+    assert fractions["product_condensed"] == pytest.approx(0.375)
     assert fractions["offgas_vented"] == pytest.approx(0.25)
     assert _row(payload, element)["attribution_method"] == "tracked"
     assert {
@@ -913,17 +957,19 @@ def test_condensation_dust_edge_uses_tracked_share_book() -> None:
 
 def test_condensation_campaign_uses_live_species_share_book_when_snapshot_origins_absent() -> None:
     ledger = AtomLedger()
-    ledger.load_external(
+    ledger.load_external_mol(
         "process.raw_feedstock",
         {"Na": 1.0},
         source="feedstock",
         material_origin="feedstock",
     )
-    ledger.move(
+    _campaign_move_mol(
+        ledger,
         "cleanup_capture",
         "process.raw_feedstock",
         "process.condensation_train",
         {"Na": 1.0},
+        "C0",
     )
     sim = _sim(ledger)
     capture_ledger_snapshot(
@@ -959,22 +1005,25 @@ def test_condensation_campaign_origin_uses_live_species_share_book() -> None:
         material_origin="reagent",
     )
     sim = _sim(ledger)
-    na_mass = resolve_species_formula("Na").molar_mass_kg_per_mol()
-    ledger.move(
+    _campaign_move_mol(
+        ledger,
         "cleanup_capture",
         "process.raw_feedstock",
         "process.condensation_train",
-        {"Na": 0.4 * na_mass},
+        {"Na": 0.4},
+        "C0",
     )
     capture_ledger_snapshot(
         sim,
         SimpleNamespace(hour=0, campaign="C0", campaign_hour=0),
     )
-    ledger.move(
+    _campaign_move_mol(
+        ledger,
         "main_capture",
         "process.raw_feedstock",
         "process.condensation_train",
-        {"Na": 0.6 * na_mass},
+        {"Na": 0.6},
+        "C2A",
     )
     capture_ledger_snapshot(
         sim,
@@ -983,58 +1032,70 @@ def test_condensation_campaign_origin_uses_live_species_share_book() -> None:
 
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
 
-    # Premise: campaign is a report label while this is one live tracked Na
-    # pool. The last snapshot is C2A, so the full 1 mol stock is in the main
-    # product scope; its feedstock origin remains the ledger's 0.4 share.
-    # Units are mol Na atoms. Limit: the ledger has no campaign share vector.
+    # Premise: campaign and origin are independent share dimensions. The pool
+    # keeps 0.4 mol of C0 feedstock and 0.6 mol of C2A reagent; units are mol
+    # Na atoms. A later snapshot cannot relabel either captured portion.
     rows = [
         row for row in payload["terminal_species_streams"]
         if row["account"] == "process.condensation_train"
     ]
     assert {row["destination"]: row["terminal_mol"] for row in rows} == {
-        "product_condensed": pytest.approx(1.0),
+        "cleanup_volatile_product": pytest.approx(0.4),
+        "product_condensed": pytest.approx(0.6),
     }
     assert {row["attribution_method"] for row in rows} == {"tracked"}
     assert _row(payload, "Na")["destination_fractions"][
+        "cleanup_volatile_product"
+    ] == pytest.approx(0.4)
+    assert _row(payload, "Na")["destination_fractions"][
         "product_condensed"
-    ] == pytest.approx(1.0)
+    ] == pytest.approx(0.6)
     destination_feedstock_atoms = _row(payload, "Na")["destination_mol_atoms"]
-    assert destination_feedstock_atoms["product_condensed"] == pytest.approx(
+    assert destination_feedstock_atoms["cleanup_volatile_product"] == pytest.approx(
         0.4, rel=0.0, abs=1.0e-15
     )
+    assert destination_feedstock_atoms.get("product_condensed", 0.0) == 0.0
     assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
 
 
 def test_same_interval_pool_input_and_withdrawal_use_gross_counters() -> None:
     ledger = AtomLedger()
-    ledger.load_external(
+    ledger.load_external_mol(
         "process.raw_feedstock",
         {"Na": 3.0},
         source="feedstock",
         material_origin="feedstock",
     )
     sim = _sim(ledger)
-    ledger.move(
+    _campaign_move_mol(
+        ledger,
         "cleanup_capture",
         "process.raw_feedstock",
         "process.condensation_train",
         {"Na": 2.0},
+        "C0",
     )
     capture_ledger_snapshot(
         sim,
         SimpleNamespace(hour=0, campaign="C0", campaign_hour=0),
     )
-    ledger.move(
+    _campaign_move_mol(
+        ledger,
         "main_capture",
         "process.raw_feedstock",
         "process.condensation_train",
         {"Na": 1.0},
+        "C2A",
     )
     ledger.move(
         "same_interval_withdrawal",
         "process.condensation_train",
         "terminal.offgas",
-        {"Na": 0.6},
+        {
+            "Na": 0.6
+            * resolve_species_formula("Na", ledger.registry)
+            .molar_mass_kg_per_mol()
+        },
     )
     capture_ledger_snapshot(
         sim,
@@ -1044,26 +1105,30 @@ def test_same_interval_pool_input_and_withdrawal_use_gross_counters() -> None:
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
 
     fractions = _row(payload, "Na")["destination_fractions"]
-    assert fractions.get("cleanup_volatile_product", 0.0) == 0.0
-    assert fractions["product_condensed"] == pytest.approx(0.8)
+    # The 0.6 mol debit leaves the 2:1 campaign shares unchanged in the
+    # remaining 2.4 mol pool: 1.6 cleanup and 0.8 main-sequence Na.
+    assert fractions["cleanup_volatile_product"] == pytest.approx(1.6 / 3.0)
+    assert fractions["product_condensed"] == pytest.approx(0.8 / 3.0)
     assert fractions["offgas_vented"] == pytest.approx(0.6 / 3.0)
     assert _row(payload, "Na")["attribution_method"] == "tracked"
 
 
 def test_same_interval_withdrawal_before_input_preserves_event_order() -> None:
     ledger = AtomLedger()
-    ledger.load_external(
+    ledger.load_external_mol(
         "process.raw_feedstock",
         {"Na": 3.0},
         source="feedstock",
         material_origin="feedstock",
     )
     sim = _sim(ledger)
-    ledger.move(
+    _campaign_move_mol(
+        ledger,
         "cleanup_capture",
         "process.raw_feedstock",
         "process.condensation_train",
         {"Na": 2.0},
+        "C0",
     )
     capture_ledger_snapshot(
         sim,
@@ -1073,13 +1138,19 @@ def test_same_interval_withdrawal_before_input_preserves_event_order() -> None:
         "same_interval_withdrawal",
         "process.condensation_train",
         "terminal.offgas",
-        {"Na": 0.6},
+        {
+            "Na": 0.6
+            * resolve_species_formula("Na", ledger.registry)
+            .molar_mass_kg_per_mol()
+        },
     )
-    ledger.move(
+    _campaign_move_mol(
+        ledger,
         "main_capture",
         "process.raw_feedstock",
         "process.condensation_train",
         {"Na": 1.0},
+        "C2A",
     )
     capture_ledger_snapshot(
         sim,
@@ -1089,8 +1160,8 @@ def test_same_interval_withdrawal_before_input_preserves_event_order() -> None:
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
 
     fractions = _row(payload, "Na")["destination_fractions"]
-    assert fractions.get("cleanup_volatile_product", 0.0) == 0.0
-    assert fractions["product_condensed"] == pytest.approx(0.8)
+    assert fractions["cleanup_volatile_product"] == pytest.approx(1.4 / 3.0)
+    assert fractions["product_condensed"] == pytest.approx(1.0 / 3.0)
     assert fractions["offgas_vented"] == pytest.approx(0.6 / 3.0)
     assert _row(payload, "Na")["attribution_method"] == "tracked"
 

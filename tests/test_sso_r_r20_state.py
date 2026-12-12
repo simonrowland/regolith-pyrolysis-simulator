@@ -2254,9 +2254,11 @@ def test_o2_bubbler_external_passthrough_not_terminal_product_o2() -> None:
     assert sim.atom_ledger.kg_by_account(
         "terminal.oxygen_melt_offgas_stored"
     )["O2"] == pytest.approx(passthrough_kg)
-    assert sim.atom_ledger.kg_by_account(
-        "terminal.oxygen_melt_offgas_stored"
-    ).get("O2", 0.0) == pytest.approx(0.0)
+    assert sim.atom_ledger.mol_by_account(
+        "terminal.oxygen_melt_offgas_vented_to_vacuum"
+    ).get("O2", 0.0) == pytest.approx(
+        bleed_result.diagnostic["o2_vented_mol"]
+    )
     assert sim.product_ledger().get("O2", 0.0) == pytest.approx(0.0)
     assert sim._o2_bubbler_external_o2_overhead_mol() == pytest.approx(0.0)
 
@@ -2307,9 +2309,11 @@ def test_carrier_inlet_o2_bleed_is_external_offgas_not_product(monkeypatch) -> N
         rel=0.0,
         abs=1.0e-15,
     )
-    assert sim.atom_ledger.kg_by_account(
-        "terminal.oxygen_melt_offgas_stored"
-    ).get("O2", 0.0) == pytest.approx(0.0, rel=0.0, abs=1.0e-15)
+    assert sim.atom_ledger.mol_by_account(
+        "terminal.oxygen_melt_offgas_vented_to_vacuum"
+    ).get("O2", 0.0) == pytest.approx(
+        result.diagnostic["o2_vented_mol"], rel=0.0, abs=1.0e-14
+    )
     assert sim.product_ledger().get("O2", 0.0) == pytest.approx(
         0.0, rel=0.0, abs=1.0e-15
     )
@@ -2413,12 +2417,18 @@ def test_mixed_origin_bleed_credits_keep_o2_and_sio_source_lots(monkeypatch) -> 
         if lot.account == "terminal.oxygen_melt_offgas_stored"
         and "O2" in lot.species_kg
     )
+    total_o2_mol = inlet_o2_mol + coproduct_o2_mol
+    reagent_o2_share = inlet_o2_mol / total_o2_mol
+    feedstock_o2_share = coproduct_o2_mol / total_o2_mol
+    stored_o2_mol = stored_o2.species_moles_for(
+        sim.species_formula_registry
+    )["O2"]
     assert stored_o2.origin_atom_moles["reagent"]["O"] == pytest.approx(
-        2.0 * inlet_o2_mol, rel=0.0, abs=1.0e-14
+        2.0 * stored_o2_mol * reagent_o2_share, rel=0.0, abs=1.0e-14
     )
-    assert stored_o2.origin_atom_moles.get("feedstock", {}).get(
-        "O", 0.0
-    ) == pytest.approx(0.0, rel=0.0, abs=1.0e-14)
+    assert stored_o2.origin_atom_moles["feedstock"]["O"] == pytest.approx(
+        2.0 * stored_o2_mol * feedstock_o2_share, rel=0.0, abs=1.0e-14
+    )
     melt_o2_credit_lots = [
         lot
         for lot in transition.credits
@@ -2433,11 +2443,11 @@ def test_mixed_origin_bleed_credits_keep_o2_and_sio_source_lots(monkeypatch) -> 
     for lot in melt_o2_credit_lots:
         o2_mol = lot.species_moles_for(sim.species_formula_registry)["O2"]
         assert lot.origin_atom_moles["feedstock"]["O"] == pytest.approx(
-            2.0 * o2_mol, rel=0.0, abs=1.0e-14
+            2.0 * o2_mol * feedstock_o2_share, rel=0.0, abs=1.0e-14
         )
-        assert lot.origin_atom_moles.get("reagent", {}).get(
-            "O", 0.0
-        ) == pytest.approx(0.0, rel=0.0, abs=1.0e-14)
+        assert lot.origin_atom_moles["reagent"]["O"] == pytest.approx(
+            2.0 * o2_mol * reagent_o2_share, rel=0.0, abs=1.0e-14
+        )
     assert math.fsum(
         lot.origin_atom_moles.get("feedstock", {}).get("O", 0.0)
         for lot in melt_o2_credit_lots
@@ -2447,7 +2457,9 @@ def test_mixed_origin_bleed_credits_keep_o2_and_sio_source_lots(monkeypatch) -> 
     assert math.fsum(
         lot.origin_atom_moles.get("reagent", {}).get("O", 0.0)
         for lot in melt_o2_credit_lots
-    ) == pytest.approx(0.0, rel=0.0, abs=1.0e-14)
+    ) == pytest.approx(
+        2.0 * inlet_o2_mol, rel=0.0, abs=1.0e-14
+    )
     sio_offgas = next(
         lot
         for lot in transition.credits
@@ -2495,6 +2507,37 @@ def test_mixed_origin_bleed_credits_keep_o2_and_sio_source_lots(monkeypatch) -> 
         rel=0.0,
         abs=1.0e-15,
     )
+
+
+def test_mixed_origin_ca_vapor_bleed_maps_identity_to_terminal_offgas() -> None:
+    sim = _make_sim()
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas",
+        {"Ca": 0.8},
+        source="feedstock Ca vapor",
+        material_origin="feedstock",
+    )
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas",
+        {"Ca": 0.2},
+        source="reagent Ca vapor",
+        material_origin="reagent",
+    )
+
+    result = sim._dispatch_overhead_bleed(force_drain_all=True)
+
+    assert result.transition is not None
+    ca_credit = next(
+        lot
+        for lot in sim.atom_ledger.transitions[-1].credits
+        if lot.account == "terminal.offgas" and "Ca" in lot.species_kg
+    )
+    # Identity routing preserves the well-mixed 80/20 Ca share; amounts are
+    # mol Ca, which is also mol Ca atoms because the formula is monatomic.
+    ca_mol = ca_credit.species_moles_for(sim.species_formula_registry)["Ca"]
+    assert ca_mol == pytest.approx(1.0)
+    assert ca_credit.origin_atom_moles["feedstock"]["Ca"] == pytest.approx(0.8)
+    assert ca_credit.origin_atom_moles["reagent"]["Ca"] == pytest.approx(0.2)
 
 
 def test_mixed_origin_o2_keeps_external_share_through_partial_reservoir_exchange() -> None:

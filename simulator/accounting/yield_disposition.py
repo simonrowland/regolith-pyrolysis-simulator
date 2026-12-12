@@ -605,9 +605,9 @@ def _terminal_portions(
         if account == _CONDENSATION_ACCOUNT:
             condensation = _condensation_portions(
                 species_mol,
-                snapshots,
                 registry,
                 ledger._species_origin_shares.get(_CONDENSATION_ACCOUNT, {}),
+                ledger._campaign_shares.get(_CONDENSATION_ACCOUNT, {}),
             )
             for portion in condensation:
                 portions.append(portion)
@@ -732,69 +732,94 @@ def _account_portions(
 
 def _condensation_portions(
     terminal_species: Mapping[str, float],
-    snapshots: tuple[Mapping[str, Any], ...],
     registry: Mapping[str, Any],
     species_origin_shares: Mapping[str, Mapping[str, Mapping[str, float]]],
+    campaign_shares: Mapping[str, Mapping[str, float]],
 ) -> list[_Portion]:
     if not terminal_species:
         return []
-    # Campaign scope is a report label, not a separately tracked pool. Use
-    # only the current snapshot's campaign for the live stock; replaying old
-    # inputs and withdrawals creates a second rounded book and can assign a
-    # later refill to a campaign whose physical stock has already been drained.
-    current_campaign = (
-        _campaign_name(snapshots[-1].get("campaign")) if snapshots else ""
-    )
-    cleanup_campaign = current_campaign in _CLEANUP_CAMPAIGNS
-    destination = (
-        "cleanup_volatile_product" if cleanup_campaign else "product_condensed"
-    )
-    campaign_scope = "C0/C0B" if cleanup_campaign else "main_sequence"
-    by_origin: dict[str, defaultdict[str, float]] = {
-        "feedstock": defaultdict(float),
-        "reagent": defaultdict(float),
-        "unresolved": defaultdict(float),
+    species_by_scope: dict[str, defaultdict[str, float]] = {
+        "C0/C0B": defaultdict(float),
+        "main_sequence": defaultdict(float),
+    }
+    origins_by_scope: dict[
+        str, dict[str, defaultdict[str, float]]
+    ] = {
+        scope: {
+            origin: defaultdict(float)
+            for origin in ("feedstock", "reagent", "unresolved")
+        }
+        for scope in species_by_scope
     }
     for species, species_mol in terminal_species.items():
+        species = str(species)
         formula = resolve_species_formula(species, registry)
-        for element, coefficient in formula.elements.items():
-            physical_atoms = float(species_mol) * float(coefficient)
-            shares = species_origin_shares.get(str(element), {}).get(str(species))
-            if not shares:
-                raise OriginUnresolvedError(
-                    "condensation species has no origin share vector: "
-                    f"{species}.{element}"
+        by_campaign = campaign_shares.get(species)
+        if not by_campaign:
+            raise OriginUnresolvedError(
+                f"condensation species has no campaign share vector: {species}"
+            )
+        for campaign, raw_campaign_share in by_campaign.items():
+            campaign_share = float(raw_campaign_share)
+            if campaign_share <= 0.0:
+                continue
+            scope = (
+                "C0/C0B"
+                if str(campaign) in _CLEANUP_CAMPAIGNS
+                else "main_sequence"
+            )
+            attributed_species_mol = float(species_mol) * campaign_share
+            species_by_scope[scope][species] += attributed_species_mol
+            for element, coefficient in formula.elements.items():
+                shares = species_origin_shares.get(str(element), {}).get(
+                    str(species)
                 )
-            for origin in by_origin:
-                by_origin[origin][str(element)] += physical_atoms * float(
-                    shares.get(origin, 0.0)
-                )
-    feedstock = dict(by_origin["feedstock"])
-    reagent = dict(by_origin["reagent"])
-    unresolved = dict(by_origin["unresolved"])
-    _assert_origin_split_closes(
-        "condensation live share book",
-        terminal_species,
-        feedstock,
-        reagent,
-        unresolved,
-        registry,
-    )
-    return [
-        _Portion(
-            account=_CONDENSATION_ACCOUNT,
-            destination=destination,
-            species_mol=terminal_species,
-            feedstock_atoms=feedstock,
-            reagent_atoms=reagent,
-            origin_unattributed_atoms=unresolved,
-            attribution_method_by_element={
-                element: "tracked"
-                for element in set(feedstock) | set(reagent)
-            },
-            campaign_scope=campaign_scope,
+                if not shares:
+                    raise OriginUnresolvedError(
+                        "condensation species has no origin share vector: "
+                        f"{species}.{element}"
+                    )
+                physical_atoms = attributed_species_mol * float(coefficient)
+                for origin in origins_by_scope[scope]:
+                    origins_by_scope[scope][origin][str(element)] += (
+                        physical_atoms * float(shares.get(origin, 0.0))
+                    )
+
+    portions = []
+    for scope, species_mol in species_by_scope.items():
+        if not species_mol:
+            continue
+        feedstock = dict(origins_by_scope[scope]["feedstock"])
+        reagent = dict(origins_by_scope[scope]["reagent"])
+        unresolved = dict(origins_by_scope[scope]["unresolved"])
+        _assert_origin_split_closes(
+            f"condensation {scope} share book",
+            species_mol,
+            feedstock,
+            reagent,
+            unresolved,
+            registry,
         )
-    ]
+        portions.append(
+            _Portion(
+                account=_CONDENSATION_ACCOUNT,
+                destination=(
+                    "cleanup_volatile_product"
+                    if scope == "C0/C0B"
+                    else "product_condensed"
+                ),
+                species_mol=dict(species_mol),
+                feedstock_atoms=feedstock,
+                reagent_atoms=reagent,
+                origin_unattributed_atoms=unresolved,
+                attribution_method_by_element={
+                    element: "tracked"
+                    for element in set(feedstock) | set(reagent)
+                },
+                campaign_scope=scope,
+            )
+        )
+    return portions
 
 
 def _assert_origin_split_closes(

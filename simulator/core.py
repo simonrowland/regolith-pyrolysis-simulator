@@ -3003,6 +3003,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         """
         kernel = self._require_chem_kernel()
         transition_meta = dict(transition_meta or {})
+        if "process.condensation_train" in proposal.credits:
+            campaign = getattr(self.melt.campaign, "name", str(self.melt.campaign))
+            if campaign:
+                transition_meta.setdefault("campaign", str(campaign))
         origin_credit_sources = (
             diagnostic.get("_origin_credit_sources")
             if isinstance(diagnostic, Mapping)

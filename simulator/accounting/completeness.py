@@ -1948,17 +1948,24 @@ def _process_unspent_additive_reagent_kg(element: str, queries: Any) -> float:
         values.get(total_key, 0.0),
         total_key,
     )
+    if total_unspent_kg <= 0.0:
+        return 0.0
     ledger = getattr(queries, "ledger", None)
-    reservoir_kg = 0.0
-    if ledger is not None:
-        reservoir_balance_kg = _finite_number(
-            ledger.kg_by_account(f"reservoir.reagent.{element}").get(
-                element, 0.0
-            ),
-            f"reservoir.reagent.{element}",
-        )
-        reservoir_kg = max(0.0, reservoir_balance_kg)
-    return max(0.0, total_unspent_kg - reservoir_kg)
+    reagent_mol = _share_book_element_mol(
+        element,
+        queries,
+        accounts=("process.reagent_inventory",),
+        species=(element,),
+        origins=("reagent",),
+    )
+    molar_mass_kg = resolve_species_formula(
+        element, getattr(ledger, "registry", {})
+    ).molar_mass_kg_per_mol()
+    # Premise: process.reagent_inventory can contain recovered feedstock and
+    # additive reagent together. Its live reagent share gives the process
+    # additive directly in mol atoms; convert that amount to kg without
+    # subtracting the separate reservoir balance.
+    return reagent_mol * molar_mass_kg
 
 
 def _contract_target_equivalent_mol(
@@ -2032,48 +2039,48 @@ def _target_yield_denominator_element_mol(
     gross_mol = _target_relevant_element_mol(element, initial_cleaned_melt_kg)
     if gross_mol <= _EPS:
         return 0.0
-    excluded_mol = _initial_denominator_non_feedstock_reagent_element_mol(
+    denominator_mol = _initial_denominator_feedstock_element_mol(
         element,
-        initial_cleaned_melt_kg,
         queries,
         gross_mol,
     )
-    if math.isinf(excluded_mol):
+    if math.isinf(denominator_mol):
         raise CompletionContractBlocked(
             f"unclean additive/reagent provenance for {element}: "
             "denominator reagent surface is not finite"
         )
-    return max(0.0, gross_mol - min(gross_mol, excluded_mol))
+    return max(0.0, denominator_mol)
 
 
-def _initial_denominator_non_feedstock_reagent_element_mol(
+def _initial_denominator_feedstock_element_mol(
     element: str,
-    initial_cleaned_melt_kg: Mapping[str, Any],
     queries: Any,
     gross_denominator_mol: float,
 ) -> float:
-    tagged_mol = _strict_non_feedstock_reagent_element_mol(
-        element,
-        queries,
-        accounts=(_TARGET_YIELD_DENOMINATOR_ACCOUNT,),
-        gross_product_target_equiv_mol=gross_denominator_mol,
-    )
-    if tagged_mol > _EPS:
-        return tagged_mol
-    direct_initial_mol = _species_mol(
-        element,
-        initial_cleaned_melt_kg.get(element, 0.0),
-    )
-    if direct_initial_mol <= _EPS:
+    if gross_denominator_mol <= 0.0:
         return 0.0
-    credit_mol = _species_mol(
-        element,
-        _credit_line_reagent_kg(element, queries),
+    ledger = getattr(queries, "ledger", None)
+    if ledger is None:
+        raise CompletionContractBlocked("origin share ledger is unavailable")
+    share_vector = getattr(ledger, "_origin_shares", {}).get(
+        _TARGET_YIELD_DENOMINATOR_ACCOUNT, {}
+    ).get(element)
+    if not share_vector:
+        if _target_element_has_reagent_signal(element, queries):
+            raise CompletionContractBlocked(
+                f"unclean additive/reagent provenance for {element}: "
+                "initial melt origin share is unavailable"
+            )
+        return gross_denominator_mol
+    non_reagent_share = math.fsum(
+        float(share_vector.get(origin, 0.0))
+        for origin in ("feedstock", "unresolved")
     )
-    additive_mol = _external_unspent_additive_reagent_element_mol(element, queries)
-    if math.isinf(credit_mol) or math.isinf(additive_mol):
-        return math.inf
-    return min(direct_initial_mol, credit_mol + additive_mol)
+    # Premise: the initial physical element amount defines the denominator,
+    # while the cleaned-melt share vector identifies which part is not
+    # reagent. Algebra applies that stored share directly to the initial mol
+    # amount; no reagent amount is inferred by subtraction.
+    return gross_denominator_mol * non_reagent_share
 
 
 def _strict_non_feedstock_reagent_element_mol(

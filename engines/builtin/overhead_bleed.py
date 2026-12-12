@@ -453,9 +453,13 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
                 "melt_o2_vented_mol": melt_o2_vented_mol,
                 "external_o2_holdup_mol": external_o2_holdup_mol,
                 "external_o2_bled_mol": external_o2_bled_mol,
-                "external_o2_vented_mol": external_o2_bled_mol,
+                "external_o2_vented_mol": (
+                    physical_o2_relieved_mol * external_o2_share
+                ),
                 "external_o2_vented_kg": (
-                    external_o2_bled_mol * molar_mass.get(OXYGEN_SPECIES, 0.0)
+                    physical_o2_relieved_mol
+                    * external_o2_share
+                    * molar_mass.get(OXYGEN_SPECIES, 0.0)
                 ),
                 "p_ref_Pa": controls.get("p_ref_Pa"),
                 **(
