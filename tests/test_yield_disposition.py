@@ -999,7 +999,7 @@ def test_condensation_campaign_origin_uses_live_species_share_book() -> None:
         material_origin="feedstock",
     )
     ledger.load_external_mol(
-        "process.raw_feedstock",
+        "process.reagent_inventory",
         {"Na": 0.6},
         source="main reagent Na",
         material_origin="reagent",
@@ -1020,7 +1020,7 @@ def test_condensation_campaign_origin_uses_live_species_share_book() -> None:
     _campaign_move_mol(
         ledger,
         "main_capture",
-        "process.raw_feedstock",
+        "process.reagent_inventory",
         "process.condensation_train",
         {"Na": 0.6},
         "C2A",
@@ -1032,9 +1032,9 @@ def test_condensation_campaign_origin_uses_live_species_share_book() -> None:
 
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
 
-    # Premise: campaign and origin are independent share dimensions. The pool
-    # keeps 0.4 mol of C0 feedstock and 0.6 mol of C2A reagent; units are mol
-    # Na atoms. A later snapshot cannot relabel either captured portion.
+    # Premise: campaign and origin are joint shares. C0 captures 0.4 mol of
+    # pure feedstock Na and C2A captures 0.6 mol of pure reagent Na; units are
+    # mol Na atoms. A later snapshot cannot relabel either captured portion.
     rows = [
         row for row in payload["terminal_species_streams"]
         if row["account"] == "process.condensation_train"

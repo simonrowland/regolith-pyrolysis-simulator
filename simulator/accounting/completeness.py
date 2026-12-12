@@ -1791,6 +1791,7 @@ def _share_book_element_mol(
         if species is not None else None
     )
     total = 0.0
+    marginal = getattr(ledger, "_species_origin_share_marginal", None)
     for account in selected:
         elements = account_mol.get(account, {})
         account_shares = getattr(ledger, "_origin_shares", {}).get(
@@ -1814,7 +1815,11 @@ def _share_book_element_mol(
             elif ledger._is_authorized_reagent_credit(account, species_name):
                 share_vector = {"reagent": 1.0}
             else:
-                share_vector = per_species_shares.get(species_name)
+                share_vector = (
+                    marginal(account, element, species_name)
+                    if callable(marginal)
+                    else per_species_shares.get(species_name)
+                )
                 if not share_vector:
                     raise CompletionContractBlocked(
                         "origin share missing for completeness projection: "
@@ -1939,17 +1944,6 @@ def _reagent_mapping_species_kg(
 
 
 def _process_unspent_additive_reagent_kg(element: str, queries: Any) -> float:
-    helper = getattr(queries, "unspent_additive_reagents_kg", None)
-    if not callable(helper):
-        return 0.0
-    values = helper()
-    total_key = f"unspent_{element}_reagent"
-    total_unspent_kg = _non_negative_number(
-        values.get(total_key, 0.0),
-        total_key,
-    )
-    if total_unspent_kg <= 0.0:
-        return 0.0
     ledger = getattr(queries, "ledger", None)
     reagent_mol = _share_book_element_mol(
         element,
@@ -2062,25 +2056,22 @@ def _initial_denominator_feedstock_element_mol(
     ledger = getattr(queries, "ledger", None)
     if ledger is None:
         raise CompletionContractBlocked("origin share ledger is unavailable")
-    share_vector = getattr(ledger, "_origin_shares", {}).get(
-        _TARGET_YIELD_DENOMINATOR_ACCOUNT, {}
+    recorded = getattr(
+        ledger,
+        "_initial_cleaned_melt_non_reagent_element_moles",
+        {},
     ).get(element)
-    if not share_vector:
+    if recorded is None:
         if _target_element_has_reagent_signal(element, queries):
             raise CompletionContractBlocked(
                 f"unclean additive/reagent provenance for {element}: "
-                "initial melt origin share is unavailable"
+                "initial melt load record is unavailable"
             )
         return gross_denominator_mol
-    non_reagent_share = math.fsum(
-        float(share_vector.get(origin, 0.0))
-        for origin in ("feedstock", "unresolved")
-    )
-    # Premise: the initial physical element amount defines the denominator,
-    # while the cleaned-melt share vector identifies which part is not
-    # reagent. Algebra applies that stored share directly to the initial mol
-    # amount; no reagent amount is inferred by subtraction.
-    return gross_denominator_mol * non_reagent_share
+    # Premise: the denominator means material loaded into the initial cleaned
+    # melt. The ledger records that non-reagent amount at load time, so later
+    # reagent credits cannot dilute the initial basis through the live share.
+    return max(0.0, float(recorded))
 
 
 def _strict_non_feedstock_reagent_element_mol(

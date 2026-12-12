@@ -66,6 +66,7 @@ _ACCOUNT_ORIGIN_SHARE_BOOK_ACCOUNTS = frozenset({
     "process.cleaned_melt",
     "reservoir.fo2_buffer",
 })
+_CONDENSATION_ACCOUNT = "process.condensation_train"
 
 
 TERMINAL_ACCOUNT_ALLOWED_SPECIES = {
@@ -342,12 +343,15 @@ class AtomLedger:
         # Well-mixed pool composition is the state; atom amounts are always
         # projected from the physical stock. Shape is account -> element ->
         # origin for melt/buffer and account -> element -> species -> origin
-        # for every other account. The unresolved bucket shares the vector.
+        # for every other account. Condensation vectors use (origin, campaign)
+        # cells so both readouts come from one joint composition.
         self._origin_shares: dict[str, dict[str, dict[str, float]]] = {}
         self._species_origin_shares: dict[
-            str, dict[str, dict[str, dict[str, float]]]
+            str, dict[str, dict[str, dict[Any, float]]]
         ] = {}
-        self._campaign_shares: dict[str, dict[str, dict[str, float]]] = {}
+        self._initial_cleaned_melt_non_reagent_element_moles: dict[
+            str, float
+        ] = {}
         self._origin_attribution_methods: dict[str, dict[str, str]] = {}
         self._external_origin_atom_moles: dict[str, dict[str, float]] = {
             origin: {} for origin in sorted(MATERIAL_ORIGINS, key=str)
@@ -395,6 +399,10 @@ class AtomLedger:
                 ordinary_species,
                 self.registry,
             )
+            if account_name == "process.cleaned_melt":
+                self._initial_cleaned_melt_non_reagent_element_moles.update(
+                    ordinary_atoms
+                )
             for species, amount in species_mol.items():
                 species_name = str(species)
                 if not self._is_authorized_reagent_credit(
@@ -425,14 +433,12 @@ class AtomLedger:
                             self._species_origin_shares.setdefault(
                                 account_name, {}
                             ).setdefault(str(element), {})[str(species)] = {
-                                "unresolved": 1.0
+                                (
+                                    ("unresolved", "main_sequence")
+                                    if account_name == _CONDENSATION_ACCOUNT
+                                    else "unresolved"
+                                ): 1.0
                             }
-            if account_name == "process.condensation_train":
-                self._campaign_shares[account_name] = {
-                    str(species): {"main_sequence": 1.0}
-                    for species, amount in ordinary_species.items()
-                    if float(amount) > 0.0
-                }
         self.assert_balanced()
 
     @property
@@ -453,6 +459,35 @@ class AtomLedger:
             totals[lot.material_origin] += lot.total_mass_kg(self.registry)
         return totals
 
+    def _species_origin_share_marginal(
+        self,
+        account: str,
+        element: str,
+        species: str,
+        *,
+        share_book: Mapping[
+            str, Mapping[str, Mapping[str, Mapping[Any, float]]]
+        ] | None = None,
+    ) -> dict[str, float]:
+        book = self._species_origin_shares if share_book is None else share_book
+        stored = (
+            book.get(str(account), {})
+            .get(str(element), {})
+            .get(str(species), {})
+        )
+        if str(account) != _CONDENSATION_ACCOUNT:
+            return {str(origin): float(share) for origin, share in stored.items()}
+        marginal: defaultdict[str, float] = defaultdict(float)
+        for cell, share in stored.items():
+            if not isinstance(cell, tuple) or len(cell) != 2:
+                raise OriginUnresolvedError(
+                    "condensation share vector is missing its origin/campaign cell: "
+                    f"{account}.{species}.{element}"
+                )
+            origin, _campaign = cell
+            marginal[str(origin)] += float(share)
+        return dict(marginal)
+
     def origin_atom_moles_by_account(
         self,
     ) -> dict[str, dict[str, dict[str, float]]]:
@@ -468,7 +503,9 @@ class AtomLedger:
                         float(self._balances.get(account, {}).get(species, 0.0)),
                         element,
                     )
-                    for origin, share in shares.items():
+                    for origin, share in self._species_origin_share_marginal(
+                        account, element, species
+                    ).items():
                         amount = stock * float(share)
                         if amount <= 0.0:
                             continue
@@ -524,7 +561,11 @@ class AtomLedger:
                         float(self._balances.get(account, {}).get(species, 0.0)),
                         element,
                     )
-                    * float(shares.get("unresolved", 0.0))
+                    * float(
+                        self._species_origin_share_marginal(
+                            account, element, species
+                        ).get("unresolved", 0.0)
+                    )
                     for species, shares in species_shares.items()
                 )
                 if unresolved > 0.0:
@@ -732,7 +773,7 @@ class AtomLedger:
         self._movement_scale_kg = movement_scale
         self._external_loads.append(lot)
         self._credit_origin_lot(lot, balances_before=balances_before)
-        self._merge_campaign_credit(lot, balances_before, self._campaign_shares)
+        self._record_initial_cleaned_melt_load(lot)
         self._record_gross_lot("inputs", lot)
         _merge_element_amounts(
             self._external_origin_atom_moles[origin],
@@ -775,13 +816,25 @@ class AtomLedger:
         self._movement_scale_kg = movement_scale
         self._external_loads.append(lot)
         self._credit_origin_lot(lot, balances_before=balances_before)
-        self._merge_campaign_credit(lot, balances_before, self._campaign_shares)
+        self._record_initial_cleaned_melt_load(lot)
         self._record_gross_lot("inputs", lot)
         _merge_element_amounts(
             self._external_origin_atom_moles[origin],
             atoms,
         )
         return lot
+
+    def _record_initial_cleaned_melt_load(self, lot: MaterialLot) -> None:
+        if (
+            str(lot.account) != "process.cleaned_melt"
+            or self._transitions
+            or str(lot.material_origin) != "feedstock"
+        ):
+            return
+        _merge_element_amounts(
+            self._initial_cleaned_melt_non_reagent_element_moles,
+            lot.atom_moles_for(self.registry),
+        )
 
     def transfer(
         self,
@@ -827,14 +880,12 @@ class AtomLedger:
             projected_origin_shares,
             projected_species_origin_shares,
         ) = self._project_origin_transition(transition)
-        projected_campaign_shares = self._project_campaign_transition(transition)
         _prune_zero_origin_share_vectors(
             projected,
             projected_origin_shares,
             projected_species_origin_shares,
             self.registry,
         )
-        self._prune_zero_campaign_shares(projected, projected_campaign_shares)
         check_origin_invariant = os.environ.get("REGOLITH_ORIGIN_INVARIANT") == "1"
         if check_origin_invariant:
             _assert_origin_share_invariant(
@@ -863,7 +914,6 @@ class AtomLedger:
         self._external_origin_atom_moles = projected_external_origin_atoms
         self._origin_shares = projected_origin_shares
         self._species_origin_shares = projected_species_origin_shares
-        self._campaign_shares = projected_campaign_shares
         for lot in transition.debits:
             self._record_gross_lot("withdrawals", lot)
         for lot in transition.credits:
@@ -877,22 +927,35 @@ class AtomLedger:
         self,
         transition: LedgerTransition,
     ) -> LedgerTransition:
-        """Carry stored mol through a slightly overdrawn identity apply."""
-        if len(transition.debits) != 1 or len(transition.credits) != 1:
+        """Carry stored mol through a tolerance-sized identity full drain."""
+        if len(transition.debits) != 1 or not transition.credits:
             return transition
-        debit, credit = transition.debits[0], transition.credits[0]
+        debit = transition.debits[0]
         debit_mol = debit.species_moles_for(self.registry)
-        credit_mol = credit.species_moles_for(self.registry)
-        if set(debit_mol) != set(credit_mol) or any(
-            debit_mol[species] != credit_mol[species] for species in debit_mol
+        credit_lot_mol = [
+            lot.species_moles_for(self.registry) for lot in transition.credits
+        ]
+        credit_totals = {
+            species: math.fsum(
+                float(species_mol.get(species, 0.0))
+                for species_mol in credit_lot_mol
+            )
+            for species in debit_mol
+        }
+        if set(debit_mol) != {
+            species
+            for species_mol in credit_lot_mol
+            for species in species_mol
+        } or any(
+            not _origin_close_enough(float(debit_mol[species]), credit_totals[species])
+            for species in debit_mol
         ):
             return transition
 
         canonical = dict(debit_mol)
         canonicalized: set[str] = set()
         account = str(debit.account)
-        normal_account = not self.account_policy(account).allow_negative
-        for species, requested_mol in debit_mol.items():
+        for species in debit_mol:
             molar_mass = resolve_species_formula(
                 species, self.registry
             ).molar_mass_kg_per_mol()
@@ -903,31 +966,58 @@ class AtomLedger:
             relative_tolerance = self.balance_relative_tolerance * max(
                 abs(requested_kg), abs(stored_kg)
             )
-            normal_full_stock = (
-                normal_account
+            unauthorized_full_stock = (
+                not self._is_authorized_reagent_credit(account, species)
                 and stored_mol > 0.0
                 and 0.0 < excess_kg <= relative_tolerance
             )
-            if _is_full_stock_kg_request(requested_kg, stored_kg) or normal_full_stock:
+            if (
+                _is_full_stock_kg_request(requested_kg, stored_kg)
+                or unauthorized_full_stock
+            ):
                 canonical[species] = stored_mol
                 canonicalized.add(species)
         if not canonicalized:
             return transition
 
-        def replace_lot_moles(lot: MaterialLot) -> MaterialLot:
+        canonical_credits = [dict(species_mol) for species_mol in credit_lot_mol]
+        for species in canonicalized:
+            requested_total = credit_totals[species]
+            assigned: list[float] = []
+            present_lots = [
+                index
+                for index, species_mol in enumerate(credit_lot_mol)
+                if float(species_mol.get(species, 0.0)) > 0.0
+            ]
+            for position, index in enumerate(present_lots):
+                if position == len(present_lots) - 1:
+                    amount = canonical[species] - math.fsum(assigned)
+                else:
+                    amount = (
+                        canonical[species]
+                        * float(credit_lot_mol[index][species])
+                        / requested_total
+                    )
+                canonical_credits[index][species] = amount
+                assigned.append(amount)
+
+        def replace_lot_moles(
+            lot: MaterialLot,
+            species_mol: Mapping[str, float],
+        ) -> MaterialLot:
             species_kg = dict(lot.species_kg)
-            species_mol = lot.species_moles_for(self.registry)
             for species in canonicalized:
+                if species not in species_mol:
+                    continue
                 species_kg[species] = (
-                    canonical[species]
+                    float(species_mol[species])
                     * resolve_species_formula(
                         species, self.registry
                     ).molar_mass_kg_per_mol()
                 )
-                species_mol[species] = canonical[species]
             meta = dict(lot.meta)
             meta["amount_basis"] = "mol"
-            meta["species_mol"] = species_mol
+            meta["species_mol"] = dict(species_mol)
             return MaterialLot(
                 account=lot.account,
                 species_kg=species_kg,
@@ -940,79 +1030,13 @@ class AtomLedger:
 
         return LedgerTransition(
             name=transition.name,
-            debits=tuple(replace_lot_moles(lot) for lot in transition.debits),
-            credits=tuple(replace_lot_moles(lot) for lot in transition.credits),
+            debits=(replace_lot_moles(debit, canonical),),
+            credits=tuple(
+                replace_lot_moles(lot, species_mol)
+                for lot, species_mol in zip(transition.credits, canonical_credits)
+            ),
             reason=transition.reason,
         )
-
-    def _merge_campaign_credit(
-        self,
-        lot: MaterialLot,
-        balances_before: Mapping[str, Mapping[str, float]],
-        campaign_shares: dict[str, dict[str, dict[str, float]]],
-    ) -> None:
-        account = str(lot.account)
-        if account != "process.condensation_train":
-            return
-        raw_campaign = lot.meta.get("campaign")
-        campaign = str(raw_campaign or "main_sequence")
-        shares_by_species = campaign_shares.setdefault(account, {})
-        current = balances_before.get(account, {})
-        for species, amount in lot.species_moles_for(self.registry).items():
-            credit_stock = max(0.0, float(amount))
-            if credit_stock <= 0.0:
-                continue
-            existing_stock = max(0.0, float(current.get(species, 0.0)))
-            shares_by_species[species] = _merge_origin_share_vector(
-                shares_by_species.get(species, {}),
-                existing_stock,
-                {campaign: credit_stock},
-                credit_stock,
-            )
-            current = dict(current)
-            current[species] = existing_stock + credit_stock
-
-    def _project_campaign_transition(
-        self,
-        transition: LedgerTransition,
-    ) -> dict[str, dict[str, dict[str, float]]]:
-        campaign_shares = deepcopy(self._campaign_shares)
-        physical_before_credits = _copy_balances(self._balances)
-        for lot in transition.debits:
-            _apply_lot(
-                physical_before_credits,
-                lot,
-                sign=-1.0,
-                tolerance_kg=self.balance_tolerance_kg,
-                registry=self.registry,
-            )
-        for lot in transition.credits:
-            self._merge_campaign_credit(
-                lot,
-                physical_before_credits,
-                campaign_shares,
-            )
-            account = str(lot.account)
-            account_balance = physical_before_credits.setdefault(account, {})
-            for species, amount in lot.species_moles_for(self.registry).items():
-                account_balance[str(species)] = (
-                    float(account_balance.get(str(species), 0.0))
-                    + float(amount)
-                )
-        return campaign_shares
-
-    @staticmethod
-    def _prune_zero_campaign_shares(
-        balances: Mapping[str, Mapping[str, float]],
-        campaign_shares: dict[str, dict[str, dict[str, float]]],
-    ) -> None:
-        for account, species_shares in tuple(campaign_shares.items()):
-            account_balance = balances.get(account, {})
-            for species in tuple(species_shares):
-                if float(account_balance.get(species, 0.0)) == 0.0:
-                    species_shares.pop(species, None)
-            if not species_shares:
-                campaign_shares.pop(account, None)
 
     def _record_gross_lot(self, direction: str, lot: MaterialLot) -> None:
         flows = self._gross_account_flows[direction]
@@ -1104,24 +1128,25 @@ class AtomLedger:
                     self._balances.get(str(debit_account), {}).get(species, 0.0)
                 )
                 stored_kg = stored_mol * molar_mass
-                # Normal accounts cannot carry signed debt. Treat only a
-                # sub-gate excess over this identity move's stored stock as
-                # conversion roundoff and move the canonical mol stock; the
-                # matching credit uses that same closed amount. The relative
-                # comparison has no absolute floor, so it cannot authorize a
-                # material fractional overdraft on a tiny pool.
+                # An unauthorised species cannot carry signed debt, even when
+                # its reservoir account allows negative balances for other
+                # species. Treat only a sub-gate excess over stored stock as
+                # conversion roundoff; the relative comparison has no
+                # absolute floor.
                 identity_excess = requested_kg - stored_kg
                 identity_tolerance = self.balance_relative_tolerance * max(
                     abs(requested_kg), abs(stored_kg)
                 )
-                normal_full_stock = (
-                    not self.account_policy(debit_account).allow_negative
+                unauthorized_full_stock = (
+                    not self._is_authorized_reagent_credit(
+                        str(debit_account), str(species)
+                    )
                     and stored_mol > 0.0
                     and 0.0 < identity_excess <= identity_tolerance
                 )
                 if (
                     _is_full_stock_kg_request(requested_kg, stored_kg)
-                    or normal_full_stock
+                    or unauthorized_full_stock
                 ):
                     species_mol[str(species)] = stored_mol
                     canonical_full_stock_mol[str(species)] = stored_mol
@@ -1207,6 +1232,39 @@ class AtomLedger:
                 ] = "tracked"
             return
         current = balances_before.get(account, {})
+        if account == _CONDENSATION_ACCOUNT:
+            campaign = str(lot.meta.get("campaign") or "main_sequence")
+            for species, amount in lot.species_moles_for(self.registry).items():
+                for element in physical_atoms:
+                    atom_amount = self._species_element_moles(
+                        str(species), float(amount), str(element)
+                    )
+                    if atom_amount <= 0.0:
+                        continue
+                    prior_stock = max(
+                        0.0,
+                        self._species_element_moles(
+                            str(species),
+                            float(current.get(species, 0.0)),
+                            str(element),
+                        ),
+                    )
+                    shares_by_species = (
+                        self._species_origin_shares
+                        .setdefault(account, {})
+                        .setdefault(str(element), {})
+                    )
+                    shares_by_species[str(species)] = _merge_origin_share_vector(
+                        shares_by_species.get(str(species), {}),
+                        prior_stock,
+                        {(typed_origin, campaign): atom_amount},
+                        atom_amount,
+                    )
+            for element in physical_atoms:
+                self._origin_attribution_methods.setdefault(account, {})[
+                    str(element)
+                ] = "tracked"
+            return
         for species, amount in lot.species_moles_for(self.registry).items():
             if self._is_authorized_reagent_credit(account, species):
                 # The policy authorizes this species as a reagent line; its
@@ -1323,7 +1381,7 @@ class AtomLedger:
         dict[str, dict[str, str]],
         dict[str, dict[str, float]],
         dict[str, dict[str, dict[str, float]]],
-        dict[str, dict[str, dict[str, dict[str, float]]]],
+        dict[str, dict[str, dict[str, dict[Any, float]]]],
     ]:
         """Project this transition through the ledger's origin share books."""
         source_origin_shares = self._origin_shares
@@ -1577,10 +1635,23 @@ class AtomLedger:
                     },
                 )
             else:
-                species_share_book = species_origin_shares.setdefault(account, {})
                 for raw_element in physical_atoms:
                     element = str(raw_element)
-                    element_species_shares = species_share_book.setdefault(element, {})
+                    if account == _CONDENSATION_ACCOUNT:
+                        element_species_shares = {
+                            species: self._species_origin_share_marginal(
+                                account,
+                                element,
+                                species,
+                                share_book=species_origin_shares,
+                            )
+                            for species in species_atoms_by_element.get(element, {})
+                        }
+                    else:
+                        element_species_shares = (
+                            species_origin_shares.setdefault(account, {})
+                            .setdefault(element, {})
+                        )
                     by_origin, unresolved, origins_by_species = (
                         self._allocate_species_element_withdrawal(
                             lot, element, element_species_shares
@@ -1663,6 +1734,9 @@ class AtomLedger:
             unresolved_allocation: dict[str, float] = {}
             target_species_origins: dict[str, dict[str, dict[str, float]]] = {}
             target_species_unresolved: dict[str, dict[str, float]] = {}
+            target_species_origin_shares: dict[
+                str, dict[str, dict[str, float]]
+            ] = {}
             target_species_physical: dict[str, dict[str, float]] = {}
             source_by_species = lot.meta.get("origin_credit_sources", {})
             account_mapping = (
@@ -1700,25 +1774,34 @@ class AtomLedger:
                             and float(elements.get(element, 0.0)) > 0.0
                         ]
                         if identity_matching:
-                            available_identity_sources = [
-                                source
-                                for source in identity_matching
-                                if amount <= source[2]
-                                or _origin_close_enough(amount, source[2])
-                            ]
-                            if len(available_identity_sources) != 1:
+                            identity_source_total = math.fsum(
+                                source[2] for source in identity_matching
+                            )
+                            if amount > identity_source_total and not _origin_close_enough(
+                                amount, identity_source_total
+                            ):
                                 raise OriginUnresolvedError(
-                                    "identity credit has no unique same-species source: "
+                                    "identity credit exceeds same-species debits: "
                                     f"{account}.{species}.{element}"
                                 )
-                            source_account, source_species, _ = (
-                                available_identity_sources[0]
-                            )
-                            raw_sources = [{
-                                "account": source_account,
-                                "species": source_species,
-                                "mol_atoms": amount,
-                            }]
+                            raw_sources = []
+                            mapped_so_far = 0.0
+                            for index, (
+                                source_account,
+                                source_species,
+                                source_stock,
+                            ) in enumerate(identity_matching):
+                                source_atoms = (
+                                    amount - mapped_so_far
+                                    if index == len(identity_matching) - 1
+                                    else amount * source_stock / identity_source_total
+                                )
+                                mapped_so_far += source_atoms
+                                raw_sources.append({
+                                    "account": source_account,
+                                    "species": source_species,
+                                    "mol_atoms": source_atoms,
+                                })
                         else:
                             matching = [
                                 (source_account, source_species, float(elements[element]))
@@ -1744,6 +1827,7 @@ class AtomLedger:
 
                     origin_amounts: defaultdict[str, float] = defaultdict(float)
                     unresolved_amount = 0.0
+                    credit_share_numerators: defaultdict[str, list[float]] = defaultdict(list)
                     if raw_sources is not None:
                         if not isinstance(raw_sources, (list, tuple)) or not raw_sources:
                             raise OriginUnresolvedError(
@@ -1811,9 +1895,14 @@ class AtomLedger:
                             ):
                                 source_share_vector = {"reagent": 1.0}
                             else:
-                                source_share_vector = source_species_origin_shares.get(
-                                    source_account, {}
-                                ).get(element, {}).get(source_species)
+                                source_share_vector = (
+                                    self._species_origin_share_marginal(
+                                        source_account,
+                                        element,
+                                        source_species,
+                                        share_book=source_species_origin_shares,
+                                    )
+                                )
                             if not source_share_vector:
                                 raise OriginUnresolvedError(
                                     "origin credit source has no stored share vector: "
@@ -1849,14 +1938,21 @@ class AtomLedger:
                                         f"available={source_origin_stock!r}"
                                     )
                                 origin_amounts[origin] += source_atoms
+                                credit_share_numerators[origin].append(source_atoms)
                             else:
                                 # Carry the source's stored composition into
                                 # this credit; do not reconstruct shares from
                                 # rounded origin amounts and physical stock.
                                 for origin, origin_share in source_share_vector.items():
                                     if origin == "unresolved":
+                                        credit_share_numerators[origin].append(
+                                            source_atoms * float(origin_share)
+                                        )
                                         continue
                                     origin_amount = source_atoms * float(origin_share)
+                                    credit_share_numerators[origin].append(
+                                        origin_amount
+                                    )
                                     origin_amounts[origin] += origin_amount
                                     mapped_key = (
                                         source_account, source_species, element,
@@ -1873,6 +1969,17 @@ class AtomLedger:
                                 f"{account}.{species}.{element}: "
                                 f"mapped={mapped_total!r}, credit={amount!r} mol-atoms"
                             )
+                        target_species_origin_shares.setdefault(element, {})[
+                            species
+                        ] = _merge_origin_share_vector(
+                            {},
+                            0.0,
+                            {
+                                origin: math.fsum(values)
+                                for origin, values in credit_share_numerators.items()
+                            },
+                            mapped_total,
+                        )
                     else:
                         live = {
                             origin: math.fsum(
@@ -1889,9 +1996,16 @@ class AtomLedger:
                                 f"{account}.{species}.{element}"
                             )
                         if live:
-                            origin_amounts[next(iter(live))] = amount
+                            origin = next(iter(live))
+                            origin_amounts[origin] = amount
+                            target_species_origin_shares.setdefault(element, {})[
+                                species
+                            ] = {origin: 1.0}
                         elif unresolved_source > 0.0:
                             unresolved_amount = amount
+                            target_species_origin_shares.setdefault(element, {})[
+                                species
+                            ] = {"unresolved": 1.0}
                         else:
                             raise OriginUnresolvedError(
                                 "credit has no tracked source atoms: "
@@ -1997,12 +2111,27 @@ class AtomLedger:
                                 str(element)
                             ] = "tracked"
                             continue
-                        credit_vector = dict(
-                            target_species_origins.get(element, {}).get(species, {})
-                        )
-                        credit_vector["unresolved"] = float(
-                            target_species_unresolved.get(element, {}).get(species, 0.0)
-                        )
+                        if account == _CONDENSATION_ACCOUNT:
+                            campaign = str(
+                                lot.meta.get("campaign") or "main_sequence"
+                            )
+                            credit_origin_shares = target_species_origin_shares.get(
+                                element, {}
+                            ).get(species, {})
+                            credit_vector = {
+                                (origin, campaign): (
+                                    float(credit_stock) * float(share)
+                                )
+                                for origin, share in credit_origin_shares.items()
+                                if float(share) > 0.0
+                            }
+                        else:
+                            credit_vector = dict(
+                                target_species_origins.get(element, {}).get(species, {})
+                            )
+                            credit_vector["unresolved"] = float(
+                                target_species_unresolved.get(element, {}).get(species, 0.0)
+                            )
                         key = (account, species, element)
                         prior_stock = float(species_share_stock.get(key, 0.0))
                         target_by_species[species] = _merge_origin_share_vector(
@@ -2570,27 +2699,19 @@ class AtomLedger:
                         f"insufficient available {species!r} in normal account {account!r}: "
                         f"balance would be {kg:.12g} kg"
                     )
-                if kg >= -tolerance_kg:
-                    continue
                 limit = policy.credit_limit_kg_by_species.get(species)
                 if limit is None:
-                    # b-284: NOT an overdraw. The two OverdraftErrors either side
-                    # of this one describe a draw that exceeded a KNOWN bound;
-                    # this one says no bound was ever configured, so there is
-                    # nothing to exceed. Raising it in the overdraw family made
-                    # the optimizer classify a configuration gap as
-                    # inventory_overdraw and prune the candidate as physically
-                    # infeasible -- hiding the gap instead of reporting it.
-                    #
-                    # Reachable by default, not a corner: AccountPolicy.reservoir()
-                    # defaults credit_limit_kg_by_species to {}, so ANY reservoir
-                    # built without explicit per-species limits lands here on its
-                    # first negative draw.
+                    # This is a missing configuration bound, not an
+                    # overdraft against a configured limit. Keep the error
+                    # distinct so optimizer callers do not classify the
+                    # configuration gap as physical infeasibility.
                     raise AccountCreditPolicyError(
                         f"reservoir account {account!r} has no credit limit "
                         f"for {species!r}; configure a credit limit for this "
                         f"species or use a normal account"
                     )
+                if kg >= -tolerance_kg:
+                    continue
                 if kg < -limit - tolerance_kg:
                     raise OverdraftError(
                         f"reservoir account {account!r} exceeded {species!r} credit: "
@@ -2903,11 +3024,11 @@ def _merge_element_amounts(
 
 
 def _merge_origin_share_vector(
-    existing: Mapping[str, float],
+    existing: Mapping[Any, float],
     existing_stock: float,
-    credit: Mapping[str, float],
+    credit: Mapping[Any, float],
     credit_stock: float,
-) -> dict[str, float]:
+) -> dict[Any, float]:
     """Merge a credit into a pool's stored composition, not its stock.
 
     Premise: `existing` labels the physical stock immediately before a credit.
@@ -2943,7 +3064,7 @@ def _merge_origin_share_vector(
 def _prune_zero_origin_share_vectors(
     balances: Mapping[str, Mapping[str, float]],
     account_shares: dict[str, dict[str, dict[str, float]]],
-    species_shares: dict[str, dict[str, dict[str, dict[str, float]]]],
+    species_shares: dict[str, dict[str, dict[str, dict[Any, float]]]],
     registry: Mapping[str, Any],
 ) -> None:
     for account in tuple(account_shares):
@@ -2976,7 +3097,7 @@ def _assert_origin_share_invariant(
     balances: Mapping[str, Mapping[str, float]],
     account_shares: Mapping[str, Mapping[str, Mapping[str, float]]],
     species_shares: Mapping[
-        str, Mapping[str, Mapping[str, Mapping[str, float]]]
+        str, Mapping[str, Mapping[str, Mapping[Any, float]]]
     ],
     registry: Mapping[str, Any],
 ) -> None:

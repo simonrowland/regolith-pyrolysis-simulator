@@ -2489,13 +2489,11 @@ def test_mixed_origin_bleed_credits_keep_o2_and_sio_source_lots(monkeypatch) -> 
         2.0 * coproduct_o2_mol, rel=0.0, abs=1.0e-14
     )
     terminal_partition = sim._oxygen_terminal_partition_kg()
-    # Premise: terminal accounting separates feed oxygen from the commanded
-    # inlet. Algebra: 0.05 mol external + 0.20 mol evolved O2 gives total
-    # 0.25*32 g in the partition, with the external share in its own key.
-    # Units are kg O2; the test routes evolved gas to storage, so melt vent is
-    # zero. Limit: this partition tracks terminal O2 only, not SiO offgas.
+    # Premise: origin is a readout over the physical destination. Both O2
+    # origins were stored in the melt-offgas account, so none is attributed to
+    # the external vent. Units are kg O2; SiO remains outside this partition.
     assert terminal_partition["external_bubbler_vented"] == pytest.approx(
-        inlet_o2_mol * OXYGEN_MOLAR_MASS_KG_PER_MOL,
+        0.0,
         rel=0.0,
         abs=1.0e-15,
     )

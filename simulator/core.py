@@ -6710,36 +6710,24 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self,
         bleed_result: IntentResult | None,
     ) -> None:
-        pending_kg = max(
-            0.0,
-            float(
-                getattr(
-                    self,
-                    '_o2_bubbler_overhead_passthrough_pending_kg',
-                    0.0,
-                )
-                or 0.0
-            ),
-        )
-        if pending_kg <= 0.0 or bleed_result is None:
+        if bleed_result is None:
             return
         diagnostic = dict(bleed_result.diagnostic or {})
-        vented_kg = max(0.0, float(diagnostic.get('o2_vented_kg', 0.0) or 0.0))
         external_vented_kg = max(
             0.0,
             float(diagnostic.get('external_o2_vented_kg', 0.0) or 0.0),
         )
-        if external_vented_kg > 0.0:
-            vented_kg = external_vented_kg
-        attributed = min(pending_kg, vented_kg)
-        self._o2_bubbler_vented_kg = attributed
+        self._o2_bubbler_vented_kg = external_vented_kg
         self._o2_bubbler_vented_cumulative_kg = (
             float(getattr(self, '_o2_bubbler_vented_cumulative_kg', 0.0) or 0.0)
-            + attributed
+            + external_vented_kg
         )
-        self._o2_bubbler_overhead_passthrough_pending_kg = max(
-            0.0,
-            pending_kg - float(diagnostic.get('bled_o2_kg', 0.0) or 0.0),
+        # The post-commit transition observer refreshes the external share from
+        # the live overhead species book. Keep pending telemetry on that stock,
+        # not on its pre-commit cached estimate.
+        self._o2_bubbler_overhead_passthrough_pending_kg = (
+            self._o2_bubbler_external_o2_overhead_mol()
+            * OXYGEN_MOLAR_MASS_KG_PER_MOL
         )
 
     def _reset_redox_source_diagnostics_for_hour(self) -> None:
@@ -7429,9 +7417,53 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 controls['p_total_bar'] = sum(
                     capacity_result.partial_pressures_Pa.values()
                 ) / PA_PER_BAR
+        transition_count_before = len(self.atom_ledger.transitions)
         result = self._dispatch_and_commit(
             ChemistryIntent.OVERHEAD_BLEED,
             control_inputs=controls,
+        )
+        committed = (
+            self.atom_ledger.transitions[-1]
+            if len(self.atom_ledger.transitions) > transition_count_before
+            else None
+        )
+        vented_lots = [
+            lot
+            for lot in (() if committed is None else committed.credits)
+            if lot.account == OXYGEN_MELT_OFFGAS_VENTED_ACCOUNT
+            and OXYGEN_SPECIES in lot.species_kg
+        ]
+        vented_o2_mol = math.fsum(
+            lot.species_moles_for(
+                self.species_formula_registry
+            ).get(OXYGEN_SPECIES, 0.0)
+            for lot in vented_lots
+        )
+        reagent_o_atoms = math.fsum(
+            float(lot.origin_atom_moles.get('reagent', {}).get('O', 0.0))
+            for lot in vented_lots
+        )
+        external_vented_mol = reagent_o_atoms / 2.0
+        diagnostic = dict(result.diagnostic or {})
+        diagnostic.update({
+            'o2_vented_mol': vented_o2_mol,
+            'o2_vented_kg': (
+                vented_o2_mol * OXYGEN_MOLAR_MASS_KG_PER_MOL
+            ),
+            'o2_relieved_mol': vented_o2_mol,
+            'melt_o2_vented_mol': vented_o2_mol,
+            'external_o2_vented_mol': external_vented_mol,
+            'external_o2_vented_kg': (
+                external_vented_mol * OXYGEN_MOLAR_MASS_KG_PER_MOL
+            ),
+        })
+        result = IntentResult(
+            intent=result.intent,
+            status=result.status,
+            transition=result.transition,
+            control_audit=result.control_audit,
+            diagnostic=diagnostic,
+            warnings=result.warnings,
         )
         if (result.diagnostic or {}).get('bled_o2_mol', 0.0) > 0.0:
             for stage in self.train.stages:
@@ -15746,13 +15778,31 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             | set(self._activated_additive_reagents)
         )
         unspent: Dict[str, float] = {}
+        process_origins = self.atom_ledger.origin_atom_moles_by_account().get(
+            'process.reagent_inventory', {}
+        )
         for reagent in sorted(reagents):
-            kg = (
-                self.atom_ledger.project_account_kg(
-                    f'reservoir.reagent.{reagent}').get(reagent, 0.0)
-                + self.atom_ledger.project_account_kg(
-                    'process.reagent_inventory').get(reagent, 0.0)
+            reservoir_kg = max(
+                0.0,
+                float(
+                    self.atom_ledger.project_account_kg(
+                        f'reservoir.reagent.{reagent}'
+                    ).get(reagent, 0.0)
+                ),
             )
+            process_reagent_mol = max(
+                0.0,
+                float(
+                    process_origins.get(reagent, {}).get('reagent', 0.0)
+                ),
+            )
+            process_reagent_kg = (
+                process_reagent_mol
+                * resolve_species_formula(
+                    reagent, self.species_formula_registry
+                ).molar_mass_kg_per_mol()
+            )
+            kg = reservoir_kg + process_reagent_kg
             if kg > 1e-9:
                 unspent[f'unspent_{reagent}_reagent'] = kg
         return unspent

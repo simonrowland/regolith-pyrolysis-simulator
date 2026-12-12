@@ -607,7 +607,6 @@ def _terminal_portions(
                 species_mol,
                 registry,
                 ledger._species_origin_shares.get(_CONDENSATION_ACCOUNT, {}),
-                ledger._campaign_shares.get(_CONDENSATION_ACCOUNT, {}),
             )
             for portion in condensation:
                 portions.append(portion)
@@ -733,8 +732,9 @@ def _account_portions(
 def _condensation_portions(
     terminal_species: Mapping[str, float],
     registry: Mapping[str, Any],
-    species_origin_shares: Mapping[str, Mapping[str, Mapping[str, float]]],
-    campaign_shares: Mapping[str, Mapping[str, float]],
+    joint_shares: Mapping[
+        str, Mapping[str, Mapping[str, Mapping[tuple[str, str], float]]]
+    ],
 ) -> list[_Portion]:
     if not terminal_species:
         return []
@@ -754,36 +754,60 @@ def _condensation_portions(
     for species, species_mol in terminal_species.items():
         species = str(species)
         formula = resolve_species_formula(species, registry)
-        by_campaign = campaign_shares.get(species)
-        if not by_campaign:
-            raise OriginUnresolvedError(
-                f"condensation species has no campaign share vector: {species}"
-            )
-        for campaign, raw_campaign_share in by_campaign.items():
-            campaign_share = float(raw_campaign_share)
-            if campaign_share <= 0.0:
-                continue
-            scope = (
-                "C0/C0B"
-                if str(campaign) in _CLEANUP_CAMPAIGNS
-                else "main_sequence"
-            )
-            attributed_species_mol = float(species_mol) * campaign_share
-            species_by_scope[scope][species] += attributed_species_mol
-            for element, coefficient in formula.elements.items():
-                shares = species_origin_shares.get(str(element), {}).get(
-                    str(species)
+        species_campaign_shares: dict[str, float] | None = None
+        for element, coefficient in formula.elements.items():
+            cells = joint_shares.get(str(element), {}).get(str(species))
+            if not cells:
+                raise OriginUnresolvedError(
+                    "condensation species has no joint origin/campaign share vector: "
+                    f"{species}.{element}"
                 )
-                if not shares:
+            campaign_parts: defaultdict[str, list[float]] = defaultdict(list)
+            for cell, raw_share in cells.items():
+                if not isinstance(cell, tuple) or len(cell) != 2:
                     raise OriginUnresolvedError(
-                        "condensation species has no origin share vector: "
+                        "condensation share vector is missing its origin/campaign cell: "
                         f"{species}.{element}"
                     )
-                physical_atoms = attributed_species_mol * float(coefficient)
-                for origin in origins_by_scope[scope]:
-                    origins_by_scope[scope][origin][str(element)] += (
-                        physical_atoms * float(shares.get(origin, 0.0))
-                    )
+                origin, campaign = (str(cell[0]), str(cell[1]))
+                share = float(raw_share)
+                if share <= 0.0:
+                    continue
+                campaign_parts[campaign].append(share)
+                scope = (
+                    "C0/C0B"
+                    if campaign in _CLEANUP_CAMPAIGNS
+                    else "main_sequence"
+                )
+                physical_atoms = float(species_mol) * float(coefficient) * share
+                origins_by_scope[scope][origin][str(element)] += physical_atoms
+            campaign_shares = {
+                campaign: math.fsum(shares)
+                for campaign, shares in campaign_parts.items()
+            }
+            if species_campaign_shares is None:
+                species_campaign_shares = campaign_shares
+            else:
+                for campaign, share in campaign_shares.items():
+                    if not math.isclose(
+                        share,
+                        species_campaign_shares.get(campaign, 0.0),
+                        rel_tol=1.0e-12,
+                        abs_tol=0.0,
+                    ):
+                        raise OriginUnresolvedError(
+                            "condensation campaign marginal differs by element: "
+                            f"{species}.{element}.{campaign}"
+                        )
+        for campaign, campaign_share in (species_campaign_shares or {}).items():
+            scope = (
+                "C0/C0B"
+                if campaign in _CLEANUP_CAMPAIGNS
+                else "main_sequence"
+            )
+            species_by_scope[scope][species] += (
+                float(species_mol) * campaign_share
+            )
 
     portions = []
     for scope, species_mol in species_by_scope.items():
