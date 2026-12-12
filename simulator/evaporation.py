@@ -4815,22 +4815,6 @@ class EvaporationMixin:
                     evaluation_diagnostic['vapor_pressures_Pa'] = dict(
                         fresh_pressures
                     )
-                    publishable_diagnostic = (
-                        _complete_publishable_vapor_pressure_diagnostic(
-                            provider_result,
-                            evaluation_diagnostic,
-                            requested_candidates,
-                        )
-                    )
-                    if publishable_diagnostic is None:
-                        fresh_pressures = {}
-                        fresh_evaluation_id = None
-                    else:
-                        fresh_diagnostic = publishable_diagnostic
-                        fresh_pressures = publishable_diagnostic[
-                            'vapor_pressures_Pa'
-                        ]
-                        evaluation_diagnostic = publishable_diagnostic
                     response_sources = evaluation_diagnostic.get(
                         'vapor_pressures_source'
                     )
@@ -4842,18 +4826,17 @@ class EvaporationMixin:
                         evaluation_diagnostic['vapor_pressures_source'] = dict(
                             response_sources
                         )
-                    if fresh_evaluation_id is not None:
-                        provider_evaluations[fresh_evaluation_id] = (
-                            evaluation_diagnostic,
-                            getattr(provider_result, 'warnings', ()) or (),
-                            consumed_transport_pO2,
-                            str(
-                                getattr(provider_result, 'status', None)
-                                or evaluation_diagnostic.get('status')
-                                or ''
-                            ).lower(),
-                            provider_result,
-                        )
+                    provider_evaluations[fresh_evaluation_id] = (
+                        evaluation_diagnostic,
+                        getattr(provider_result, 'warnings', ()) or (),
+                        consumed_transport_pO2,
+                        str(
+                            getattr(provider_result, 'status', None)
+                            or evaluation_diagnostic.get('status')
+                            or ''
+                        ).lower(),
+                        provider_result,
+                    )
             if zero_trial_o2_observation:
                 # A zero observation is not sent to the provider. Re-evaluate
                 # peers without that unsupported operand, and let the current
