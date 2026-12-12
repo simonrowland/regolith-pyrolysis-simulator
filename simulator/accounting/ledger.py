@@ -828,13 +828,46 @@ class AtomLedger:
         if (
             str(lot.account) != "process.cleaned_melt"
             or self._transitions
-            or str(lot.material_origin) != "feedstock"
         ):
             return
-        _merge_element_amounts(
-            self._initial_cleaned_melt_non_reagent_element_moles,
-            lot.atom_moles_for(self.registry),
+        atoms = lot.atom_moles_for(self.registry)
+        for element, amount in atoms.items():
+            self._initial_cleaned_melt_non_reagent_element_moles.setdefault(
+                str(element), 0.0
+            )
+            if str(lot.material_origin) != "reagent":
+                self._initial_cleaned_melt_non_reagent_element_moles[
+                    str(element)
+                ] += float(amount)
+
+    def _record_initial_cleaned_melt_denominator(self) -> None:
+        """Capture non-reagent cleaned-melt atoms after the initial Stage 0."""
+        account = "process.cleaned_melt"
+        physical = _element_atom_moles_from_species_mol(
+            self._balances.get(account, {}),
+            self.registry,
         )
+        for reagent_account, species_mol in self._balances.items():
+            for species, amount in species_mol.items():
+                if not self._is_authorized_reagent_credit(
+                    str(reagent_account), str(species)
+                ):
+                    continue
+                for element in resolve_species_formula(
+                    str(species), self.registry
+                ).elements:
+                    physical.setdefault(str(element), 0.0)
+        typed = self.origin_atom_moles_by_account().get(account, {})
+        unresolved = self.unresolved_origin_atom_moles_by_account().get(
+            account, {}
+        )
+        self._initial_cleaned_melt_non_reagent_element_moles = {
+            element: math.fsum((
+                float(typed.get(element, {}).get("feedstock", 0.0)),
+                float(unresolved.get(element, 0.0)),
+            ))
+            for element in physical
+        }
 
     def transfer(
         self,
@@ -982,24 +1015,17 @@ class AtomLedger:
 
         canonical_credits = [dict(species_mol) for species_mol in credit_lot_mol]
         for species in canonicalized:
-            requested_total = credit_totals[species]
-            assigned: list[float] = []
             present_lots = [
                 index
                 for index, species_mol in enumerate(credit_lot_mol)
                 if float(species_mol.get(species, 0.0)) > 0.0
             ]
-            for position, index in enumerate(present_lots):
-                if position == len(present_lots) - 1:
-                    amount = canonical[species] - math.fsum(assigned)
-                else:
-                    amount = (
-                        canonical[species]
-                        * float(credit_lot_mol[index][species])
-                        / requested_total
-                    )
+            amounts = _scaled_parts_with_largest_residual(
+                canonical[species],
+                [float(credit_lot_mol[index][species]) for index in present_lots],
+            )
+            for index, amount in zip(present_lots, amounts):
                 canonical_credits[index][species] = amount
-                assigned.append(amount)
 
         def replace_lot_moles(
             lot: MaterialLot,
@@ -1785,18 +1811,18 @@ class AtomLedger:
                                     f"{account}.{species}.{element}"
                                 )
                             raw_sources = []
-                            mapped_so_far = 0.0
-                            for index, (
+                            source_amounts = _scaled_parts_with_largest_residual(
+                                amount,
+                                [source[2] for source in identity_matching],
+                            )
+                            for (
                                 source_account,
                                 source_species,
-                                source_stock,
-                            ) in enumerate(identity_matching):
-                                source_atoms = (
-                                    amount - mapped_so_far
-                                    if index == len(identity_matching) - 1
-                                    else amount * source_stock / identity_source_total
-                                )
-                                mapped_so_far += source_atoms
+                                _source_stock,
+                            ), source_atoms in zip(
+                                identity_matching,
+                                source_amounts,
+                            ):
                                 raw_sources.append({
                                     "account": source_account,
                                     "species": source_species,
@@ -3021,6 +3047,35 @@ def _merge_element_amounts(
         destination[str(element)] = (
             float(destination.get(str(element), 0.0)) + float(amount)
         )
+
+
+def _scaled_parts_with_largest_residual(
+    total: float,
+    weights: list[float],
+) -> list[float]:
+    """Scale each positive weight independently, closing only on the largest.
+
+    Premise: the weights partition one amount and each positive route must
+    remain represented. Algebra: each initial part is ``total * normalized``
+    with ``normalized = weight / fsum(weights)``; any floating closure residue
+    is added to the largest part. Units are the units of ``total``. Limit:
+    callers pass positive weights and a positive total.
+    """
+    weight_total = math.fsum(weights)
+    parts = [float(total) * (float(weight) / weight_total) for weight in weights]
+    if not parts:
+        return parts
+    if any(weight > 0.0 and part == 0.0 for weight, part in zip(weights, parts)):
+        raise OriginUnresolvedError(
+            "positive allocation part is below the representable amount"
+        )
+    largest = max(range(len(parts)), key=lambda index: parts[index])
+    parts[largest] += float(total) - math.fsum(parts)
+    if parts[largest] <= 0.0:
+        raise OriginUnresolvedError(
+            "allocation closure would erase the largest positive part"
+        )
+    return parts
 
 
 def _merge_origin_share_vector(

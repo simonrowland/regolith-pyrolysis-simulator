@@ -137,7 +137,7 @@ class BuiltinMetalPhaseStratificationProvider(ChemistryProvider):
                     raise ValueError(
                         f"prior_pool_mol[{species!r}] must be finite and non-negative"
                     )
-                old_total = old_bottom + old_float
+                old_total = math.fsum((old_bottom, old_float))
                 if current <= 0.0 or old_total <= 0.0:
                     continue
                 # Premise: legacy physics temporarily sees pooled metal in one
@@ -156,7 +156,7 @@ class BuiltinMetalPhaseStratificationProvider(ChemistryProvider):
                 if carry_float > 0.0:
                     floating[species] = carry_float
                     carried_mol["float_layer"][species] = carry_float
-                remaining = current - carry_bottom - carry_float
+                remaining = max(0.0, current - old_total)
                 if remaining > 1e-15:
                     staging[species] = remaining
                 else:

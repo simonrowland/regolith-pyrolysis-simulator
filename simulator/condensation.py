@@ -11265,18 +11265,30 @@ def _allocate_total_by_weights(
         for name, weight in weights.items()
         if float(weight) > 0.0
     ]
-    weight_total = sum(weight for _, weight in positive)
+    weight_total = math.fsum(weight for _, weight in positive)
     if weight_total <= 0.0:
         return {}
-    allocated: Dict[str, float] = {}
-    running = 0.0
-    for name, weight in positive[:-1]:
-        value = float(total) * weight / weight_total
-        allocated[name] = value
-        running += value
-    last_name = positive[-1][0]
-    allocated[last_name] = max(0.0, float(total) - running)
-    return allocated
+    amounts = [
+        float(total) * (weight / weight_total)
+        for _, weight in positive
+    ]
+    if any(
+        weight > 0.0 and amount == 0.0
+        for (_name, weight), amount in zip(positive, amounts)
+    ):
+        raise ValueError(
+            "positive wall-segment allocation is below the representable amount"
+        )
+    largest = max(range(len(amounts)), key=lambda index: amounts[index])
+    amounts[largest] += float(total) - math.fsum(amounts)
+    if amounts[largest] <= 0.0:
+        raise ValueError(
+            "wall-segment closure would erase the largest positive allocation"
+        )
+    return {
+        name: amount
+        for (name, _weight), amount in zip(positive, amounts)
+    }
 
 
 

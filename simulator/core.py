@@ -7439,11 +7439,24 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             ).get(OXYGEN_SPECIES, 0.0)
             for lot in vented_lots
         )
-        reagent_o_atoms = math.fsum(
-            float(lot.origin_atom_moles.get('reagent', {}).get('O', 0.0))
-            for lot in vented_lots
+
+        def reagent_o2_mol(lots: Sequence[Any]) -> float:
+            return math.fsum(
+                float(lot.origin_atom_moles.get('reagent', {}).get('O', 0.0))
+                for lot in lots
+            ) / 2.0
+
+        external_vented_mol = reagent_o2_mol(vented_lots)
+        stored_lots = [
+            lot
+            for lot in (() if committed is None else committed.credits)
+            if lot.account == OXYGEN_MELT_OFFGAS_ACCOUNT
+            and OXYGEN_SPECIES in lot.species_kg
+        ]
+        external_bled_mol = (
+            external_vented_mol
+            if vented_lots else reagent_o2_mol(stored_lots)
         )
-        external_vented_mol = reagent_o_atoms / 2.0
         diagnostic = dict(result.diagnostic or {})
         diagnostic.update({
             'o2_vented_mol': vented_o2_mol,
@@ -7452,6 +7465,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             ),
             'o2_relieved_mol': vented_o2_mol,
             'melt_o2_vented_mol': vented_o2_mol,
+            'external_o2_bled_mol': external_bled_mol,
+            'external_o2_holdup_mol': external_bled_mol,
             'external_o2_vented_mol': external_vented_mol,
             'external_o2_vented_kg': (
                 external_vented_mol * OXYGEN_MOLAR_MASS_KG_PER_MOL
@@ -9259,6 +9274,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # otherwise records an 'unavailable' result so the builtin Stage
         # 0 bucketing remains authoritative.
         self._run_stage0_sulfsat_gate()
+        # Stage 0 can credit feedstock into the initial melt, so capture its
+        # denominator only after all load-time transitions have committed.
+        self.atom_ledger._record_initial_cleaned_melt_denominator()
 
     def _load_ledger_account(
         self, account: str, species_kg: Mapping[str, float], *, source: str
@@ -15778,8 +15796,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             | set(self._activated_additive_reagents)
         )
         unspent: Dict[str, float] = {}
-        process_origins = self.atom_ledger.origin_atom_moles_by_account().get(
-            'process.reagent_inventory', {}
+        process_account = 'process.reagent_inventory'
+        process_mol = self.atom_ledger.mol_by_account().get(
+            process_account, {}
         )
         for reagent in sorted(reagents):
             reservoir_kg = max(
@@ -15792,8 +15811,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
             process_reagent_mol = max(
                 0.0,
-                float(
-                    process_origins.get(reagent, {}).get('reagent', 0.0)
+                float(process_mol.get(reagent, 0.0))
+                * float(
+                    self.atom_ledger._species_origin_share_marginal(
+                        process_account,
+                        reagent,
+                        reagent,
+                    ).get('reagent', 0.0)
                 ),
             )
             process_reagent_kg = (

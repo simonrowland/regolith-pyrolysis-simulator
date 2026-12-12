@@ -105,6 +105,29 @@ from simulator.state import (
 )
 
 
+def _scale_partition_with_largest_residual(
+    total: float,
+    weights: Iterable[float],
+) -> list[float]:
+    values = [float(weight) for weight in weights]
+    weight_total = math.fsum(values)
+    if float(total) <= 0.0 or weight_total <= 0.0:
+        return [0.0 for _ in values]
+    parts = [float(total) * (weight / weight_total) for weight in values]
+    if any(weight > 0.0 and part == 0.0 for weight, part in zip(values, parts)):
+        raise OriginUnresolvedError(
+            "positive condensation allocation is below the representable amount"
+        )
+    if parts:
+        largest = max(range(len(parts)), key=lambda index: parts[index])
+        parts[largest] += float(total) - math.fsum(parts)
+        if parts[largest] <= 0.0:
+            raise OriginUnresolvedError(
+                "condensation closure would erase the largest positive part"
+            )
+    return parts
+
+
 class BuiltinCondensationRouteProvider(ChemistryProvider):
     """Authoritative ``CONDENSATION_ROUTE`` provider.
 
@@ -490,79 +513,77 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                                 for leg, original_extent, products
                                 in original_leg_stoichiometry
                             )
-                        # Premise: leg scaling can make a one-ULP target gap
-                        # unrepresentable in the largest product bucket.
-                        # Algebra tries each leg as the closure bucket, then
-                        # accepts only a residual within the ledger's
-                        # conservation tolerance (1e-12 relative). Units are
-                        # mol product.
-                        # Limit: this absorbs floating representation only;
-                        # material mismatches still refuse below.
-                        closure_candidates = sorted(
+                        # Each leg keeps its independently scaled product.
+                        # Any floating closure residue is placed on the leg
+                        # with the largest product contribution; trace legs
+                        # retain their positive amounts. Units are mol.
+                        product_rows = [
                             (
-                                row for row in original_leg_stoichiometry
-                                if float(row[2].get(raw_product, 0.0)) > 0.0
-                            ),
-                            key=lambda row: float(
-                                row[0].get("vapour_mol") or 0.0
-                            ),
-                            reverse=True,
-                        )
-                        selected_product = None
-                        for candidate_leg, _, _ in closure_candidates:
-                            other_product_terms = [
+                                leg,
                                 float(
                                     dict(leg.get("products_mol") or {}).get(
                                         product, 0.0
                                     )
-                                )
-                                for leg, _, _ in original_leg_stoichiometry
-                                if leg is not candidate_leg
-                            ]
-                            closed_product = expected_total - math.fsum(
-                                other_product_terms
+                                ),
                             )
-                            committed_product_total = math.fsum((
-                                *other_product_terms,
-                                closed_product,
-                            ))
-                            if committed_product_total != expected_total:
-                                direction = (
-                                    math.inf
-                                    if committed_product_total < expected_total
-                                    else 0.0
-                                )
-                                adjacent = math.nextafter(
-                                    closed_product, direction
-                                )
-                                adjacent_total = math.fsum((
-                                    *other_product_terms,
-                                    adjacent,
-                                ))
-                                if adjacent_total == expected_total:
-                                    closed_product = adjacent
-                                    committed_product_total = adjacent_total
-                            if closed_product < 0.0:
-                                continue
-                            if math.isclose(
-                                committed_product_total,
-                                expected_total,
-                                rel_tol=1.0e-12,
-                                abs_tol=0.0,
-                            ):
-                                selected_product = (
-                                    candidate_leg,
-                                    closed_product,
-                                )
-                                break
-                        if selected_product is None:
+                            for leg, _, _ in original_leg_stoichiometry
+                        ]
+                        if any(
+                            float(original[2].get(raw_product, 0.0)) > 0.0
+                            and scaled[1] == 0.0
+                            for original, scaled in zip(
+                                original_leg_stoichiometry, product_rows
+                            )
+                        ):
+                            raise OriginUnresolvedError(
+                                "positive product leg became unrepresentable"
+                            )
+                        independently_scaled_total = math.fsum(
+                            product_mol for _, product_mol in product_rows
+                        )
+                        largest_index = max(
+                            range(len(product_rows)),
+                            key=lambda index: product_rows[index][1],
+                        )
+                        selected_leg, largest_product = product_rows[largest_index]
+                        closed_product = largest_product + (
+                            expected_total - independently_scaled_total
+                        )
+                        if largest_product > 0.0 and closed_product <= 0.0:
+                            raise OriginUnresolvedError(
+                                "product closure would erase a positive leg"
+                            )
+                        committed_terms = [
+                            product_mol
+                            for index, (_leg, product_mol) in enumerate(product_rows)
+                            if index != largest_index
+                        ]
+                        committed_product_total = math.fsum((
+                            *committed_terms,
+                            closed_product,
+                        ))
+                        if committed_product_total != expected_total:
+                            direction = (
+                                math.inf
+                                if committed_product_total < expected_total
+                                else 0.0
+                            )
+                            adjacent = math.nextafter(closed_product, direction)
+                            if math.fsum((*committed_terms, adjacent)) == expected_total:
+                                closed_product = adjacent
+                                committed_product_total = expected_total
+                        if not math.isclose(
+                            committed_product_total,
+                            expected_total,
+                            rel_tol=1.0e-12,
+                            abs_tol=0.0,
+                        ):
                             raise OriginUnresolvedError(
                                 "booked condensation product exceeds ledger "
                                 "conservation tolerance: "
                                 f"target={expected_total!r}, "
-                                f"legs={closure_candidates!r}"
+                                f"legs={product_rows!r}"
                             )
-                        selected_leg, closed_product = selected_product
                         selected_products = dict(
                             selected_leg.get("products_mol") or {}
                         )
@@ -1131,24 +1152,18 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             total_mol = math.fsum(mol for _account, mol in rows)
             if total_mol <= 0.0 or product_mol <= 0.0:
                 return {}
-            # Premise: account rows partition this same product from one
-            # baffle reaction. Algebra: each row receives product_mol times
-            # its account mol divided by the total account mol; shares sum to
-            # product_mol. Units are mol product; the ratio is dimensionless.
-            # Limit: only baffle lots participate here; wall lots are mapped
-            # independently from their own reaction rows below.
-            remaining_mol = float(product_mol)
-            shares: dict[str, float] = {}
-            for index, (account, account_mol) in enumerate(rows):
-                share = (
-                    remaining_mol
-                    if index == len(rows) - 1
-                    else float(product_mol) * account_mol / total_mol
-                )
-                if share > 0.0:
-                    shares[account] = share
-                    remaining_mol -= share
-            return shares
+            # Premise: account rows partition this baffle product. Each
+            # amount is scaled independently; closure ulps go to the largest
+            # account contribution, preserving any positive trace account.
+            shares = _scale_partition_with_largest_residual(
+                float(product_mol),
+                [account_mol for _account, account_mol in rows],
+            )
+            return {
+                account: share
+                for (account, _account_mol), share in zip(rows, shares)
+                if share > 0.0
+            }
 
         if reactive_mol > 0.0 and stage3_oxide:
             stage3_oxide_product_mol_by_account = split_baffle_product_by_account(
@@ -2532,15 +2547,16 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         fraction_total = math.fsum(float(value) for value in fractions.values())
         if fraction_total <= 0.0:
             return {}
-        credited: dict[str, float] = {}
-        running_mol = 0.0
         items = list(fractions.items())
-        for account, fraction in items[:-1]:
-            account_mol = wall_deposit_mol * (float(fraction) / fraction_total)
-            credited[account] = account_mol
-            running_mol += account_mol
-        credited[items[-1][0]] = max(0.0, wall_deposit_mol - running_mol)
-        return credited
+        amounts = _scale_partition_with_largest_residual(
+            wall_deposit_mol,
+            [float(fraction) for _account, fraction in items],
+        )
+        return {
+            account: amount
+            for (account, _fraction), amount in zip(items, amounts)
+            if amount > 0.0
+        }
 
     @staticmethod
     def _species_kg_by_account(

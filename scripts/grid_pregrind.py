@@ -453,7 +453,10 @@ def expand_composition_axes(
                 composition[oxide] = float(major.get(oxide, 0.0)) * scale
             composition["Cr2O3"] = cr_level
             composition.update(fixed_trace)
-            composition["SiO2"] += 100.0 - sum(composition.values())
+            largest_oxide = max(composition, key=composition.get)
+            composition[largest_oxide] += 100.0 - math.fsum(
+                composition.values()
+            )
             key = canonical_json(composition)
             if key not in seen:
                 seen.add(key)

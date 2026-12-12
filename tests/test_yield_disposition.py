@@ -1046,10 +1046,10 @@ def test_condensation_campaign_origin_uses_live_species_share_book() -> None:
     assert {row["attribution_method"] for row in rows} == {"tracked"}
     assert _row(payload, "Na")["destination_fractions"][
         "cleanup_volatile_product"
-    ] == pytest.approx(0.4)
+    ] == pytest.approx(1.0)
     assert _row(payload, "Na")["destination_fractions"][
         "product_condensed"
-    ] == pytest.approx(0.6)
+    ] == pytest.approx(0.0)
     destination_feedstock_atoms = _row(payload, "Na")["destination_mol_atoms"]
     assert destination_feedstock_atoms["cleanup_volatile_product"] == pytest.approx(
         0.4, rel=0.0, abs=1.0e-15
