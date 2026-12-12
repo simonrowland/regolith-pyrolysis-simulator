@@ -113,7 +113,12 @@ def _scale_partition_with_largest_residual(
     weight_total = math.fsum(values)
     if float(total) <= 0.0 or weight_total <= 0.0:
         return [0.0 for _ in values]
-    parts = [float(total) * (weight / weight_total) for weight in values]
+    parts = []
+    for weight in values:
+        part = float(total) * (weight / weight_total)
+        if weight > 0.0 and part == 0.0:
+            part = (float(total) * weight) / weight_total
+        parts.append(part)
     if any(weight > 0.0 and part == 0.0 for weight, part in zip(values, parts)):
         raise OriginUnresolvedError(
             "positive condensation allocation is below the representable amount"

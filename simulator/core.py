@@ -7457,6 +7457,22 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             external_vented_mol
             if vented_lots else reagent_o2_mol(stored_lots)
         )
+        overhead_o2_mol = float(
+            self.atom_ledger.physical_mol_by_account(
+                'process.overhead_gas'
+            ).get(OXYGEN_SPECIES, 0.0)
+        )
+        overhead_reagent_o2_share = float(
+            self.atom_ledger._species_origin_share_marginal(
+                'process.overhead_gas',
+                'O',
+                OXYGEN_SPECIES,
+            ).get('reagent', 0.0)
+        )
+        external_holdup_mol = max(
+            0.0,
+            overhead_o2_mol * overhead_reagent_o2_share,
+        )
         diagnostic = dict(result.diagnostic or {})
         diagnostic.update({
             'o2_vented_mol': vented_o2_mol,
@@ -7466,7 +7482,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             'o2_relieved_mol': vented_o2_mol,
             'melt_o2_vented_mol': vented_o2_mol,
             'external_o2_bled_mol': external_bled_mol,
-            'external_o2_holdup_mol': external_bled_mol,
+            'external_o2_holdup_mol': external_holdup_mol,
             'external_o2_vented_mol': external_vented_mol,
             'external_o2_vented_kg': (
                 external_vented_mol * OXYGEN_MOLAR_MASS_KG_PER_MOL

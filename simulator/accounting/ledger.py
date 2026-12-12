@@ -961,10 +961,24 @@ class AtomLedger:
         transition: LedgerTransition,
     ) -> LedgerTransition:
         """Carry stored mol through a tolerance-sized identity full drain."""
-        if len(transition.debits) != 1 or not transition.credits:
+        if not transition.debits or not transition.credits:
             return transition
-        debit = transition.debits[0]
-        debit_mol = debit.species_moles_for(self.registry)
+        debit_lot_mol = [
+            lot.species_moles_for(self.registry)
+            for lot in transition.debits
+        ]
+        debit_species = {
+            species
+            for species_mol in debit_lot_mol
+            for species in species_mol
+        }
+        debit_totals = {
+            species: math.fsum(
+                float(species_mol.get(species, 0.0))
+                for species_mol in debit_lot_mol
+            )
+            for species in debit_species
+        }
         credit_lot_mol = [
             lot.species_moles_for(self.registry) for lot in transition.credits
         ]
@@ -973,26 +987,39 @@ class AtomLedger:
                 float(species_mol.get(species, 0.0))
                 for species_mol in credit_lot_mol
             )
-            for species in debit_mol
+            for species in debit_species
         }
-        if set(debit_mol) != {
+        if debit_species != {
             species
             for species_mol in credit_lot_mol
             for species in species_mol
         } or any(
-            not _origin_close_enough(float(debit_mol[species]), credit_totals[species])
-            for species in debit_mol
+            not _origin_close_enough(debit_totals[species], credit_totals[species])
+            for species in debit_species
         ):
             return transition
 
-        canonical = dict(debit_mol)
+        canonical_debits = [dict(species_mol) for species_mol in debit_lot_mol]
         canonicalized: set[str] = set()
-        account = str(debit.account)
-        for species in debit_mol:
+        debit_indices_by_account_species: dict[tuple[str, str], list[int]] = {}
+        for index, (lot, species_mol) in enumerate(
+            zip(transition.debits, debit_lot_mol)
+        ):
+            for species in species_mol:
+                debit_indices_by_account_species.setdefault(
+                    (str(lot.account), species), []
+                ).append(index)
+
+        for (account, species), debit_indices in (
+            debit_indices_by_account_species.items()
+        ):
             molar_mass = resolve_species_formula(
                 species, self.registry
             ).molar_mass_kg_per_mol()
-            requested_kg = float(debit.species_kg[species])
+            requested_kg = math.fsum(
+                float(transition.debits[index].species_kg[species])
+                for index in debit_indices
+            )
             stored_mol = float(self._balances.get(account, {}).get(species, 0.0))
             stored_kg = stored_mol * molar_mass
             excess_kg = requested_kg - stored_kg
@@ -1008,11 +1035,26 @@ class AtomLedger:
                 _is_full_stock_kg_request(requested_kg, stored_kg)
                 or unauthorized_full_stock
             ):
-                canonical[species] = stored_mol
+                debit_parts = _scaled_parts_with_largest_residual(
+                    stored_mol,
+                    [
+                        float(debit_lot_mol[index][species])
+                        for index in debit_indices
+                    ],
+                )
+                for index, amount in zip(debit_indices, debit_parts):
+                    canonical_debits[index][species] = amount
                 canonicalized.add(species)
         if not canonicalized:
             return transition
 
+        canonical = {
+            species: math.fsum(
+                float(species_mol.get(species, 0.0))
+                for species_mol in canonical_debits
+            )
+            for species in canonicalized
+        }
         canonical_credits = [dict(species_mol) for species_mol in credit_lot_mol]
         for species in canonicalized:
             present_lots = [
@@ -1056,7 +1098,12 @@ class AtomLedger:
 
         return LedgerTransition(
             name=transition.name,
-            debits=(replace_lot_moles(debit, canonical),),
+            debits=tuple(
+                replace_lot_moles(lot, species_mol)
+                for lot, species_mol in zip(
+                    transition.debits, canonical_debits
+                )
+            ),
             credits=tuple(
                 replace_lot_moles(lot, species_mol)
                 for lot, species_mol in zip(transition.credits, canonical_credits)
@@ -3056,13 +3103,21 @@ def _scaled_parts_with_largest_residual(
     """Scale each positive weight independently, closing only on the largest.
 
     Premise: the weights partition one amount and each positive route must
-    remain represented. Algebra: each initial part is ``total * normalized``
-    with ``normalized = weight / fsum(weights)``; any floating closure residue
-    is added to the largest part. Units are the units of ``total``. Limit:
+    remain represented. Algebra: scale each part by its normalized weight;
+    if that product underflows, compute ``(total * weight) / fsum(weights)``.
+    Closure residue advances by ULPs on the largest part until the fsum is
+    exact or passes the target. Units are the units of ``total``. Limit:
     callers pass positive weights and a positive total.
     """
     weight_total = math.fsum(weights)
-    parts = [float(total) * (float(weight) / weight_total) for weight in weights]
+    total = float(total)
+    parts = []
+    for raw_weight in weights:
+        weight = float(raw_weight)
+        part = total * (weight / weight_total)
+        if weight > 0.0 and part == 0.0:
+            part = (total * weight) / weight_total
+        parts.append(part)
     if not parts:
         return parts
     if any(weight > 0.0 and part == 0.0 for weight, part in zip(weights, parts)):
@@ -3070,11 +3125,35 @@ def _scaled_parts_with_largest_residual(
             "positive allocation part is below the representable amount"
         )
     largest = max(range(len(parts)), key=lambda index: parts[index])
-    parts[largest] += float(total) - math.fsum(parts)
+    parts[largest] += total - math.fsum(parts)
     if parts[largest] <= 0.0:
         raise OriginUnresolvedError(
             "allocation closure would erase the largest positive part"
         )
+    closed_total = math.fsum(parts)
+    while closed_total != total:
+        direction = math.inf if closed_total < total else -math.inf
+        candidate = math.nextafter(parts[largest], direction)
+        if candidate <= 0.0 or not math.isfinite(candidate):
+            break
+        candidate_total = math.fsum((
+            *parts[:largest],
+            candidate,
+            *parts[largest + 1 :],
+        ))
+        if candidate_total == total:
+            parts[largest] = candidate
+            break
+        crossed = (
+            closed_total < total < candidate_total
+            or candidate_total < total < closed_total
+        )
+        if crossed:
+            if abs(candidate_total - total) < abs(closed_total - total):
+                parts[largest] = candidate
+            break
+        parts[largest] = candidate
+        closed_total = candidate_total
     return parts
 
 
