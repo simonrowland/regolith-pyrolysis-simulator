@@ -10285,7 +10285,7 @@ def _stored_observation(relative: str, observation_id: str):
     raise AssertionError(f"{observation_id} is not in {relative}")
 
 
-def _series_cell_at(observation, temperature: Decimal):
+def _routed_series_cell_at(observation, temperature: Decimal):
     for cell in _iter_compilation_series_cells(
         observation, observation.observation_id
     ):
@@ -10386,8 +10386,8 @@ def _assert_fe006_glass_side_is_not_the_liquid_polynomial() -> None:
         "compilations-janaf/janaf-Fe.yaml",
         "nist-janaf-4th:Fe-006:H_minus_H298:phase-window:whole",
     )
-    cp_cell = _series_cell_at(cp, Decimal("1000"))
-    enthalpy_cell = _series_cell_at(enthalpy, Decimal("1000"))
+    cp_cell = _routed_series_cell_at(cp, Decimal("1000"))
+    enthalpy_cell = _routed_series_cell_at(enthalpy, Decimal("1000"))
     assert cp_cell.value.point == Decimal("41.355")
     assert enthalpy_cell.value.point == Decimal("23.291")
     _assert_glass_side_window(cp_cell, Decimal("1000"))
@@ -10406,7 +10406,7 @@ def _assert_fe006_glass_side_is_not_the_liquid_polynomial() -> None:
         "compilations-janaf/janaf-Fe.yaml",
         "nist-janaf-4th:Fe-019:cp:phase-window:whole",
     )
-    feo_cell = _series_cell_at(feo, Decimal("298.15"))
+    feo_cell = _routed_series_cell_at(feo, Decimal("298.15"))
     assert feo_cell.value.point == Decimal("48.116")
     _assert_glass_side_window(feo_cell, Decimal("298.15"))
     experiment = F.tabulation_experiment(experiment_id=cp.experiment_id)
@@ -10461,7 +10461,7 @@ def _assert_fe006_liquid_side_keeps_nasa() -> None:
         "compilations-janaf/janaf-Fe.yaml",
         "nist-janaf-4th:Fe-006:cp:phase-window:whole",
     )
-    cell = _series_cell_at(observation, Decimal("1300"))
+    cell = _routed_series_cell_at(observation, Decimal("1300"))
     assert cell.value.point == Decimal("46.024")
     window = _source_phase_window(
         cell.identity,
@@ -10514,7 +10514,7 @@ def test_ellingham_attempt_keeps_glass_side_without_source_table_id(
         "compilations-janaf/janaf-Fe.yaml",
         "nist-janaf-4th:Fe-006:cp:phase-window:whole",
     )
-    cell = _series_cell_at(observation, Decimal("1000"))
+    cell = _routed_series_cell_at(observation, Decimal("1000"))
     seen: dict[str, object] = {}
     original = compilation_tier._resolve_symbol
 
@@ -10554,7 +10554,7 @@ def _assert_fe001_wustite_is_a_visible_refusal() -> None:
         "compilations-janaf/janaf-Fe.yaml",
         "nist-janaf-4th:Fe-001:cp:phase-window:whole",
     )
-    cell = _series_cell_at(observation, Decimal("1100"))
+    cell = _routed_series_cell_at(observation, Decimal("1100"))
     routed = _routed_production_engines(cell)
     assert not routed
     # The store experiment is not the factory default. Without it, scoring
@@ -10608,7 +10608,7 @@ def _assert_unrouted_carrier_is_a_decliner() -> None:
         "compilations-janaf/janaf-Fe.yaml",
         "nist-janaf-4th:Fe-001:cp:phase-window:whole",
     )
-    cell = _series_cell_at(observation, Decimal("1100"))
+    cell = _routed_series_cell_at(observation, Decimal("1100"))
     engines = (Engine.ALPHAMELTS, Engine.NASA_CEA_9, Engine.THERMOENGINE)
     experiment = F.tabulation_experiment(experiment_id=observation.experiment_id)
     residuals, _candidates = score_store(
@@ -10699,5 +10699,5 @@ def test_compilation_sources_keep_engines_routed_before_phase_prefilter(
     """
 
     observation = _stored_observation(relative, observation_id)
-    cell = _series_cell_at(observation, temperature)
+    cell = _routed_series_cell_at(observation, temperature)
     _assert_engines_at_least(cell, expected)
