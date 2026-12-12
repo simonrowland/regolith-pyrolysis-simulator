@@ -235,6 +235,22 @@ def _engine_thermo_quantities(engine: Engine) -> frozenset[Quantity]:
     return _ENGINE_THERMO_QUANTITIES.get(engine, frozenset())
 
 
+class _UnroutedEngines(tuple):
+    """Empty thermochemistry route that still names each decline.
+
+    A plain empty tuple is a different case (internal consistency, or a
+    quantity this router does not own). Scoring emits one typed refusal
+    only for this object, so an eligible cell cannot vanish.
+    """
+
+    declines: tuple[str, ...]
+
+    def __new__(cls, declines: tuple[str, ...] = ()) -> _UnroutedEngines:
+        result = super().__new__(cls, ())
+        result.declines = declines
+        return result
+
+
 def _compilation_engines_for_pair(
     engines: Sequence[Engine],
     identity: Identity,
@@ -264,6 +280,7 @@ def _compilation_engines_for_pair(
     species = identity.species
     phase = phase_token(species) if species is not None else None
     routed: list[Engine] = []
+    declines: list[str] = []
     for engine in engines:
         if quantity not in _engine_thermo_quantities(engine):
             continue
@@ -288,6 +305,8 @@ def _compilation_engines_for_pair(
                 "pure-phase-symbol-unmapped",
             }:
                 routed.append(engine)
+            else:
+                declines.append(f"{engine.value}:{resolution.reason}")
             continue
         if engine is Engine.NASA_CEA_9:
             temperature = _state_value(identity.temperature_K)
@@ -319,11 +338,15 @@ def _compilation_engines_for_pair(
                 "nasa-cea-phase-not-covered",
             }:
                 routed.append(engine)
+            else:
+                declines.append(f"{engine.value}:{resolution.reason}")
             continue
         if engine is Engine.VAPOROCK:
             if phase is not None:
                 if _vaporock_gas_phase_capability(identity) is not False:
                     routed.append(engine)
+                else:
+                    declines.append(f"{engine.value}:engine-thermo-does-not-emit")
                 continue
             temperature = _state_value(identity.temperature_K)
             resolution = _resolve_symbol(
@@ -337,6 +360,8 @@ def _compilation_engines_for_pair(
             )
             if resolution.phase is Phase.G or resolution.phase is None:
                 routed.append(engine)
+            else:
+                declines.append(f"{engine.value}:{resolution.reason}")
             continue
         if engine is Engine.INTERNAL_ANALYTICAL and quantity in _ENGINE_ELLINGHAM_QUANTITIES:
             temperature = _state_value(identity.temperature_K)
@@ -347,15 +372,19 @@ def _compilation_engines_for_pair(
                     as_decimal(temperature),
                     origin="compilation-routing",
                 )
-                if attempt.refusal_detail.get("reason") in {
+                reason = attempt.refusal_detail.get("reason")
+                if reason in {
                     "engine-thermo-does-not-emit",
                     "ellingham-phase-or-polymorph-not-in-fit",
                 }:
+                    declines.append(f"{engine.value}:{reason}")
                     continue
         # Internal Analytical's fusion evaluator remains the capability
         # owner; only its declared fusion quantities are routed here.
         routed.append(engine)
-    return tuple(routed)
+    if routed:
+        return tuple(routed)
+    return _UnroutedEngines(tuple(declines))
 
 
 def _compilation_engines_for_scoring(
@@ -365,7 +394,13 @@ def _compilation_engines_for_scoring(
     *,
     production_scoring: bool,
 ) -> tuple[Engine, ...]:
-    """Apply production compilation filtering before building residuals."""
+    """Apply production compilation filtering before building residuals.
+
+    Phase-assemblage rows are not filtered here. ``_predict_phase_row`` records
+    ``ENGINE_DOES_NOT_REPORT_PHASE_COMPOSITION`` for an engine that cannot
+    report an assemblage. Dropping those engines emitted no residual and no
+    refusal.
+    """
 
     if not production_scoring:
         return tuple(engines)
@@ -375,7 +410,7 @@ def _compilation_engines_for_scoring(
         isinstance(observation.identity, Identity)
         and quantity_token(observation.identity) in _PHASE_ASSEMBLAGE_QUANTITIES
     ):
-        return _compilation_engines_for_pair(engines, observation.identity)
+        return tuple(engines)
     if not (
         is_compilation_evidence(observation)
         or is_compilation_source(observation.source_id, origin)
@@ -396,6 +431,27 @@ def _compilation_engines_for_scoring(
             else None
         ),
     )
+
+
+def _unrouted_compilation_prediction(
+    observation: Observation,
+    engine: Engine,
+    declines: tuple[str, ...],
+):
+    """One typed refusal when no thermo engine can be called for this cell."""
+
+    identity = observation.identity
+    quantity = quantity_token(identity) if isinstance(identity, Identity) else None
+    if quantity is None:
+        raise ValueError("unrouted compilation cell has no quantity")
+    attempt = _refuse(
+        RefusalReason.UNSUPPORTED,
+        "compilation-thermo-unrouted",
+        quantity=quantity,
+        origin=observation.observation_id,
+        extra={"declines": list(declines)},
+    )
+    return _prediction_from_attempt(engine, observation, attempt)
 
 
 class _SelectedResiduals(tuple):

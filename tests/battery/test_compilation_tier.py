@@ -1880,7 +1880,7 @@ def test_compilation_thermo_routes_by_phase_and_engine_quantity_capability() -> 
     )
 
 
-def _assert_measured_phase_rows_skip_non_assemblage_engines(
+def _assert_measured_phase_rows_refuse_non_assemblage_engines(
     quantity: Quantity,
 ) -> None:
     from simulator.battery.score import score_store
@@ -1888,7 +1888,7 @@ def _assert_measured_phase_rows_skip_non_assemblage_engines(
     observation = F.observation(
         f"measured-phase-routing-{quantity.value}",
         "exp-1",
-        _na2o_liquid(quantity),
+        replace(_na2o_liquid(quantity), subtype=State.of("wt_percent")),
         Decimal("50"),
         evidence=EvidenceClass.MEASURED_DIRECT,
         source_id=f"measured-phase-routing-{quantity.value}",
@@ -1897,9 +1897,19 @@ def _assert_measured_phase_rows_skip_non_assemblage_engines(
         _context(observation),
         engines=(Engine.VAPOROCK, Engine.INTERNAL_ANALYTICAL),
     )
-    assert not any(
-        row.reference == observation.observation_id for row in residuals
-    ), "production scoring retained non-assemblage phase engines"
+    matched = [
+        row for row in residuals if row.reference == observation.observation_id
+    ]
+    assert matched, "production scoring dropped non-assemblage phase engines"
+    assert {
+        (row.candidate_request.engine, row.refusal.reason) for row in matched
+    } == {
+        (Engine.VAPOROCK, RefusalReason.ENGINE_DOES_NOT_REPORT_PHASE_COMPOSITION),
+        (
+            Engine.INTERNAL_ANALYTICAL,
+            RefusalReason.ENGINE_DOES_NOT_REPORT_PHASE_COMPOSITION,
+        ),
+    }
 
 
 @pytest.mark.parametrize(
@@ -1907,16 +1917,16 @@ def _assert_measured_phase_rows_skip_non_assemblage_engines(
     (Quantity.EQUILIBRIUM_PHASE_COMPOSITION, Quantity.DISTRIBUTION_RATIO),
     ids=("phase-composition", "distribution-ratio"),
 )
-def test_measured_phase_rows_route_only_to_assemblage_engines(
+def test_measured_phase_rows_attempt_every_requested_engine(
     quantity: Quantity,
 ) -> None:
     from simulator.battery.compilation_tier import _compilation_engines_for_scoring
-    from simulator.battery.score import MELTS_ENGINES, SCORE_ENGINE_SET
+    from simulator.battery.score import SCORE_ENGINE_SET
 
     observation = F.observation(
         f"measured-phase-routing-candidate-{quantity.value}",
         "exp-1",
-        _na2o_liquid(quantity),
+        replace(_na2o_liquid(quantity), subtype=State.of("wt_percent")),
         Decimal("50"),
         evidence=EvidenceClass.MEASURED_DIRECT,
         source_id=f"measured-phase-routing-candidate-{quantity.value}",
@@ -1926,7 +1936,7 @@ def test_measured_phase_rows_route_only_to_assemblage_engines(
         observation,
         None,
         production_scoring=True,
-    ) == tuple(engine for engine in SCORE_ENGINE_SET if engine in MELTS_ENGINES)
+    ) == tuple(SCORE_ENGINE_SET)
 
 
 @pytest.mark.parametrize(
@@ -1938,21 +1948,26 @@ def test_measured_phase_routing_mutation_reaches_production_consumer(
     quantity: Quantity, monkeypatch
 ) -> None:
     import simulator.battery.compilation_tier as compilation_tier
+    from simulator.battery.score import MELTS_ENGINES
 
-    _assert_measured_phase_rows_skip_non_assemblage_engines(quantity)
+    _assert_measured_phase_rows_refuse_non_assemblage_engines(quantity)
+
+    def melts_only(engines, _observation, _origin, *, production_scoring):
+        if not production_scoring:
+            return tuple(engines)
+        return tuple(engine for engine in engines if engine in MELTS_ENGINES)
+
     with monkeypatch.context() as mutation:
         mutation.setattr(
             compilation_tier,
             "_compilation_engines_for_scoring",
-            lambda engines, _observation, _origin, *, production_scoring: tuple(
-                engines
-            ),
+            melts_only,
         )
         with pytest.raises(
             AssertionError,
-            match="production scoring retained non-assemblage phase engines",
+            match="production scoring dropped non-assemblage phase engines",
         ):
-            _assert_measured_phase_rows_skip_non_assemblage_engines(quantity)
+            _assert_measured_phase_rows_refuse_non_assemblage_engines(quantity)
 
 
 @pytest.mark.parametrize(
@@ -2280,9 +2295,15 @@ def test_unrouted_summary_uses_filtered_population_for_all_report_paths(
         assert "| nasa_cea_9 | cp | cr |" not in report
 
 
-def test_unrouted_summary_keeps_selected_zero_residual_across_report_paths(
+def test_unrouted_thermochemistry_refusal_stays_in_the_census(
     tmp_path: Path,
 ) -> None:
+    """A selected thermo cell with no callable engine is a typed refusal.
+
+    The unrouted-pair census still lists the skipped engine. The cell is
+    not absent from both the numeric and refusal outputs.
+    """
+
     import simulator.battery.score as score_module
 
     experiment = F.tabulation_experiment()
@@ -2300,7 +2321,14 @@ def test_unrouted_summary_keeps_selected_zero_residual_across_report_paths(
     residuals, _candidates, _strata = score_module._score_store_with_decisions(
         context, engines=engines
     )
-    assert not residuals
+    assert len(residuals) == 1
+    assert residuals[0].reference == observation.observation_id
+    assert residuals[0].numeric is None
+    assert residuals[0].refusal is not None
+    assert (
+        residuals[0].refusal.detail.get("reason")
+        == "compilation-thermo-unrouted"
+    )
     assert residuals.selected == {observation.observation_id}
     direct_report = score_module.render_score_report(
         residuals, context=context, engines=engines
@@ -2311,7 +2339,7 @@ def test_unrouted_summary_keeps_selected_zero_residual_across_report_paths(
         context, residuals_path, engines=engines
     )
     partial_path = residuals_path.with_name(residuals_path.name + ".partial")
-    assert residual_count == 0
+    assert residual_count == 1
     assert metadata.selected_reference_ids == {observation.observation_id}
     streamed_report = score_module._render_score_report_from_payloads_legacy(
         score_module._ResidualJsonlRows(partial_path, metadata=metadata),

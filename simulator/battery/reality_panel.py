@@ -382,12 +382,19 @@ def _is_count_only_panel_row(row: Any) -> bool:
 def _normalized_identity_values(value: str) -> tuple[str, ...]:
     """Return catalog lookup forms for one row, pin, or alias identity."""
 
+    from simulator.battery.compilation_tier import parent_observation_id
+
     if "::" not in value and ":T=" not in value and not value.startswith(
         "engine:"
     ):
+        # A series cell id is ``parent#t<T>v<value>``. The catalog stores the
+        # parent. Leaving the parent out makes the reference unresolvable and
+        # the residual writer drops the row.
+        parent = parent_observation_id(value)
+        if parent != value:
+            return (value, parent)
         return (value,)
 
-    from simulator.battery.compilation_tier import parent_observation_id
     from simulator.battery.pins import _pin_reference_identities
 
     normalized: list[str] = []

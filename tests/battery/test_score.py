@@ -17208,13 +17208,16 @@ def test_streamed_scoring_is_byte_identical_to_legacy_fixture(
     )
     assert compilation["band_width_dex"] is None
     scale_stratum = next(
-        (stratum
+        stratum
         for row in summary["records"]
         for stratum in row.get("decision_strata", [])
-        if stratum["quantity"] == Quantity.S.value),
-        None,
+        if stratum["quantity"] == Quantity.S.value
     )
-    assert scale_stratum is None
+    # Internal Analytical does not emit S. Those two fixture rows used to
+    # vanish. The empty route now reaches compile; this stub returns the
+    # authored no-band rows.
+    assert scale_stratum["n"] == 2
+    assert scale_stratum["no_band_count"] == 2
 
     old_report = score_mod.render_score_report(
         legacy_residuals,

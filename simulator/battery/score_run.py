@@ -406,9 +406,12 @@ def _score_store_with_decisions(
     source_band_reasons = prepared.source_band_reasons
     kems_partial_pressure_band = prepared.kems_partial_pressure_band
     from simulator.battery.compilation_tier import (
-        _SelectedResiduals, _compilation_engines_for_scoring,
+        _SelectedResiduals,
+        _UnroutedEngines,
+        _compilation_engines_for_scoring,
         _is_compilation_thermo_reference,
         _iter_compilation_series_cells,
+        _unrouted_compilation_prediction,
         is_compilation_evidence,
     )
     from simulator.battery.validate import _bound_work_inputs
@@ -509,12 +512,31 @@ def _score_store_with_decisions(
                     ):
                         derived_band = kems_partial_pressure_band
                         derived_band_reason = None
-                    for engine in _compilation_engines_for_scoring(
+                    routed_engines = _compilation_engines_for_scoring(
                         engine_set,
                         point,
                         point_origin,
                         production_scoring=predict is None,
-                    ):
+                    )
+                    unrouted_prediction = None
+                    if isinstance(routed_engines, _UnroutedEngines):
+                        # No engine can be called. One carrier refusal keeps
+                        # the cell in the ledger. Declined engines on a
+                        # non-empty route stay in the unrouted summary.
+                        if (
+                            engine_set
+                            and isinstance(point.identity, Identity)
+                            and quantity is not None
+                        ):
+                            unrouted_prediction = _unrouted_compilation_prediction(
+                                point,
+                                engine_set[0],
+                                routed_engines.declines,
+                            )
+                            routed_engines = (engine_set[0],)
+                        else:
+                            routed_engines = ()
+                    for engine in routed_engines:
                         prediction = None
                         scoring_predict = (
                             partial(
@@ -660,6 +682,8 @@ def _score_store_with_decisions(
                                 engine,
                                 residue_prediction_cache,
                             )
+                        if unrouted_prediction is not None:
+                            prediction = unrouted_prediction
                         intrinsic_redox_activity = _has_intrinsic_redox_activity(
                             engine, point
                         )
