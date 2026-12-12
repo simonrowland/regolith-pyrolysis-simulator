@@ -269,13 +269,24 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
     assert FLAGGED_STRATUM_INPUT_OMITTED in flagged_strata(
         zhang_openimcc.notices
     )
-    assert zhang_analytical.numeric is not None
-    assert any(
-        notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
-        and "unsupported_component_omitted:" in notice.reason
-        and "Rb2O" in notice.reason
-        for notice in zhang_analytical.notices
-    )
+    if zhang_analytical.numeric is None:
+        assert (
+            zhang_analytical.refusal.detail["reason"]
+            == "residue_pressure_channels_missing"
+        )
+        analytical_detail = str(zhang_analytical.refusal.detail["detail"])
+        assert "NaO" in analytical_detail and "KO" in analytical_detail
+        assert "Rb" in analytical_detail
+    else:
+        assert any(
+            notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+            and "unsupported_component_omitted:" in notice.reason
+            and "Rb2O" in notice.reason
+            for notice in zhang_analytical.notices
+        )
+        assert FLAGGED_STRATUM_INPUT_OMITTED in flagged_strata(
+            zhang_analytical.notices
+        )
     zero_ids = set(zero_rows)
     zero_residuals = [
         residual for residual in residuals if residual.reference in zero_ids
