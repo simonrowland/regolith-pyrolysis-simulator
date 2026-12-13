@@ -190,10 +190,12 @@ def _visible_record_count(path: Path) -> int:
 
     from simulator.battery.score import is_store_stamp_payload
 
-    partial = path.with_name(path.name + ".partial")
+    # The stream writer leaves a .partial file. write_residuals_jsonl writes
+    # the final path and does not leave a partial.
+    ledger = path if path.is_file() else path.with_name(path.name + ".partial")
     body = 0
     withheld = 0
-    for line in partial.read_text(encoding="utf-8").splitlines():
+    for line in ledger.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         payload = json.loads(line)
@@ -748,7 +750,7 @@ def _emit_recovery(source_id: str, arm: str, counts: dict[str, int]) -> None:
 
 @pytest.mark.parametrize("source_id", _RECOVERY_SOURCES)
 def test_recovery_routing_is_never_silent(
-    source_id: str, green_compilation_tier, monkeypatch
+    source_id: str, green_compilation_tier, monkeypatch, capsys
 ) -> None:
     import simulator.battery.score as score
 
@@ -761,16 +763,18 @@ def test_recovery_routing_is_never_silent(
         is not _compilation_engines_for_scoring
     )
     token = _RECOVERY_PATH_TOKENS.get(source_id, source_id)
-    observations = {
-        observation_id: observation
-        for observation_id, observation in _load_migrated_observations(
-            REPO_ROOT, (token,)
-        ).items()
-        if observation.source_id == source_id
-    }
+    observations = _load_migrated_observations(REPO_ROOT, (token,))
+    if source_id in _RECOVERY_PATH_TOKENS:
+        # The path token is wider than the source id. Keep that source only.
+        observations = {
+            observation_id: observation
+            for observation_id, observation in observations.items()
+            if observation.source_id == source_id
+        }
+    origins = _origins_for((token,))
     origins = {
         observation_id: origin
-        for observation_id, origin in _origins_for((token,)).items()
+        for observation_id, origin in origins.items()
         if observation_id in observations
     }
     assert observations, f"{source_id} loaded no observations"
@@ -782,8 +786,10 @@ def test_recovery_routing_is_never_silent(
     tip = _recovery_counts(
         _compilation_engines_for_scoring, observations, origins
     )
-    _emit_recovery(source_id, _GREEN_ROUTING, base)
-    _emit_recovery(source_id, "tip", tip)
+    # fd capture swallows sys.__stdout__. disabled() is the stream the receipt keeps.
+    with capsys.disabled():
+        _emit_recovery(source_id, _GREEN_ROUTING, base)
+        _emit_recovery(source_id, "tip", tip)
     assert base["cells"] == tip["cells"]
     assert tip["silent"] == 0
     assert tip["silent_observations"] == 0
