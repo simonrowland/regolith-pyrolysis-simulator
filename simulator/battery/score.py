@@ -2878,6 +2878,7 @@ def _has_mass_loss_assumption_notice(
             and reason.startswith((
                 "mass_loss_method_assumption:",
                 "mass_loss_schedule_assumption:",
+                "hydrogen_reduction_not_modelled:",
             ))
         ):
             return True
@@ -22417,6 +22418,9 @@ def _langmuir_preset_notices(
                 f"{flag.removeprefix('mass_loss_alpha_assumed_unity:')}; "
                 "not measured and not taken from a derived coefficient table"
             )
+        elif flag.startswith("mass_loss_method_assumption:"):
+            kind = NoticeKind.FALLBACK
+            reason = flag
         else:
             extension = residue_extension_notice_fields(flag)
             if extension is not None:
@@ -22712,6 +22716,7 @@ def _langmuir_residue_prediction(
             )
             from simulator.battery.residue import (
                 IsolatedOpenImccWorkerError,
+                _mass_loss_initial_inventory_mol,
                 _mass_loss_method_for_prediction,
                 predict_mass_loss_fraction,
             )
@@ -22880,6 +22885,16 @@ def _langmuir_residue_prediction(
                             endpoint_decision,
                             congruent_vacuum_preset=congruent_vacuum_preset,
                         )
+                        endpoint_initial_inventory_mol, _remainder_flag = (
+                            _mass_loss_initial_inventory_mol(
+                                {
+                                    str(name): float(amount)
+                                    for name, amount in weights.items()
+                                },
+                                float(endpoint_mass),
+                                observation=scoring_row,
+                            )
+                        )
                         endpoint_results.append(
                             {
                                 "composition_wt_pct": dict(
@@ -22888,15 +22903,7 @@ def _langmuir_residue_prediction(
                                 "final_inventory_mol": dict(
                                     endpoint_result.final_inventory_mol or {}
                                 ),
-                                "initial_inventory_mol": (
-                                    _mass_loss_initial_inventory_mol(
-                                        {
-                                            str(name): float(amount)
-                                            for name, amount in weights.items()
-                                        },
-                                        float(endpoint_mass),
-                                    )
-                                ),
+                                "initial_inventory_mol": endpoint_initial_inventory_mol,
                                 "mass_kg": float(endpoint_mass),
                                 "area_m2": float(endpoint_area),
                                 "duration_s": (
@@ -22993,15 +23000,22 @@ def _langmuir_residue_prediction(
                 if resolved_mass.flag and resolved_mass.flag not in flag_list:
                     flag_list.append(resolved_mass.flag)
 
+                initial_inventory_mol, _remainder_flag = (
+                    _mass_loss_initial_inventory_mol(
+                        {
+                            str(name): float(amount)
+                            for name, amount in weights.items()
+                        },
+                        float(mass_kg),
+                        observation=scoring_row,
+                    )
+                )
                 cached = {
                     "composition_wt_pct": dict(result.composition_wt_pct or {}),
                     "final_inventory_mol": dict(result.final_inventory_mol or {}),
                     "range_endpoints": tuple(endpoint_results),
                     "range_axes": range_axes,
-                    "initial_inventory_mol": _mass_loss_initial_inventory_mol(
-                        {str(name): float(amount) for name, amount in weights.items()},
-                        float(mass_kg),
-                    ),
+                    "initial_inventory_mol": initial_inventory_mol,
                     "flags": tuple(flag_list),
                     "printed_method": printed_method,
                     "geometry_default": geometry_default,

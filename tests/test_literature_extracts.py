@@ -5991,7 +5991,11 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #     Yakovlev-Kosolapov 32, Yakovlev-Parfenova 289, and Yu 550.
 #   = 17869 total (15859 + 2010), with no removed baseline keys. The Morizane/Park
 #   controller locator tip changed no source-blind keys.
-_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 17869
+# 2026-12-12 Toguri Fig. 3: 63 fidelity pins reference its landed corpus CSV.
+# The standard remote route has no corpus mount, so those pins add 63
+# source-blind locators here; the corpus-mounted controller receipt must open
+# and verify them. 17869 + 63 = 17932.
+_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 17932
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.

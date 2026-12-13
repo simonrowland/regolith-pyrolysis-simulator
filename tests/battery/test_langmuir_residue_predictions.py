@@ -23,6 +23,7 @@ import pytest
 from simulator.battery.enums import Authority, Engine, NoticeKind, Quantity, Rail
 from simulator.battery.migrate import Migrator, wt_pct_to_mole_fraction
 from simulator.battery.score import (
+    FLAGGED_STRATUM_INPUT_OMITTED,
     FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND,
     ScoreContext,
     _starting_oxide_weights,
@@ -255,17 +256,37 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
     zhang_by_engine = _by_engine(residuals, ZHANG_SIO2)
     zhang_openimcc = zhang_by_engine[Engine.OPENIMCC.value]
     zhang_analytical = zhang_by_engine[Engine.INTERNAL_ANALYTICAL.value]
-    assert zhang_openimcc.numeric is None
-    assert zhang_openimcc.refusal.detail["reason"] == "imcc_component_outside_domain"
-    assert "Rb2O" in str(zhang_openimcc.refusal.detail["detail"])
-    assert zhang_analytical.numeric is None
-    assert (
-        zhang_analytical.refusal.detail["reason"]
-        == "residue_pressure_channels_missing"
+    assert zhang_openimcc.numeric is not None
+    assert any(
+        notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+        and "unsupported_component_omitted:" in notice.reason
+        and "Rb2O" in notice.reason
+        for notice in zhang_openimcc.notices
+    ), tuple(
+        (notice.kind.value, notice.reason)
+        for notice in zhang_openimcc.notices
     )
-    zhang_detail = str(zhang_analytical.refusal.detail["detail"])
-    assert "NaO" in zhang_detail and "KO" in zhang_detail
-    assert "Rb" in zhang_detail
+    assert FLAGGED_STRATUM_INPUT_OMITTED in flagged_strata(
+        zhang_openimcc.notices
+    )
+    if zhang_analytical.numeric is None:
+        assert (
+            zhang_analytical.refusal.detail["reason"]
+            == "residue_pressure_channels_missing"
+        )
+        analytical_detail = str(zhang_analytical.refusal.detail["detail"])
+        assert "NaO" in analytical_detail and "KO" in analytical_detail
+        assert "Rb" in analytical_detail
+    else:
+        assert any(
+            notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+            and "unsupported_component_omitted:" in notice.reason
+            and "Rb2O" in notice.reason
+            for notice in zhang_analytical.notices
+        )
+        assert FLAGGED_STRATUM_INPUT_OMITTED in flagged_strata(
+            zhang_analytical.notices
+        )
     zero_ids = set(zero_rows)
     zero_residuals = [
         residual for residual in residuals if residual.reference in zero_ids
@@ -921,7 +942,7 @@ def test_retention_mapping_uses_printed_basis_and_mutation_kills_flip(
     sample_token = score_module._residue_sample_token(reference)
     assert sample_token is not None
     mass_kg = score_module._resolved_mass_kg(reference, sample_token).amount
-    initial = residue._mass_loss_initial_inventory_mol(
+    initial, _remainder_assumption = residue._mass_loss_initial_inventory_mol(
         {str(name): float(amount) for name, amount in weights.items()},
         float(mass_kg),
     )
@@ -1305,7 +1326,16 @@ def test_missing_alkali_channels_stay_refusals(
             pressures["K"] = 1.0
         return SimpleNamespace(vapor_pressures_Pa=pressures, diagnostics={})
 
-    monkeypatch.setattr(binary_pot_battery, "_new_internal_analytical_core", lambda: object())
+    analytical_core = SimpleNamespace(
+        species_formula_registry=dict.fromkeys(
+            ("SiO2", "Na2O", "K2O", "Rb2O", "ZrO2")
+        )
+    )
+    monkeypatch.setattr(
+        binary_pot_battery,
+        "_new_internal_analytical_core",
+        lambda: analytical_core,
+    )
     monkeypatch.setattr(
         binary_pot_battery, "internal_analytical_residue_vapor_pressure", vapor
     )

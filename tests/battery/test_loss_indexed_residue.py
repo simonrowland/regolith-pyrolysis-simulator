@@ -241,16 +241,6 @@ def test_isothermal_loss_series_shares_one_trajectory(monkeypatch):
     )
     _stub_fe_o2_engine(monkeypatch)
 
-    per_row = {
-        reference.observation_id: predict_knudsen_residue_composition(
-            "internal-analytical",
-            reference,
-            experiment,
-            (reference, loss),
-        )
-        for reference, loss in zip(references, losses)
-    }
-
     solver_calls = []
     real_solve_ivp = scipy.integrate.solve_ivp
 
@@ -269,6 +259,21 @@ def test_isothermal_loss_series_shares_one_trajectory(monkeypatch):
     monkeypatch.setattr(
         residue, "integrate_knudsen_residue_inventory", count_integrations
     )
+
+    per_row = {
+        reference.observation_id: predict_knudsen_residue_composition(
+            "internal-analytical",
+            reference,
+            experiment,
+            (reference, loss),
+        )
+        for reference, loss in zip(references, losses)
+    }
+    assert len(integrations) == 3
+    assert len(solver_calls) == 3
+
+    integrations.clear()
+    solver_calls.clear()
     trajectory_cache = {}
     shared = {
         reference.observation_id: predict_knudsen_residue_composition(

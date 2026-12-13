@@ -46,6 +46,10 @@ from simulator.chemistry.kernel.dto import IntentRequest, ProviderAccountView
 
 _SECONDS_PER_HOUR = 3_600.0
 _OZAWA_FORSTERITE = "ozawa-2012-forsterite-vacuum-evaporation"
+_TACHIBANA_BALANCE_PRECISION_RELATION = (
+    "tachibana_2002_balance_precision_mass_loss_fraction_uncertainty"
+)
+_TACHIBANA_BALANCE_PRECISION_PARAMETER = "microbalance_precision_mg"
 _OXYGEN_CHANNELS = frozenset({"O", "O2"})
 _HASHIMOTO_PRIMARY_ALPHA_ARM = "alpha_common_unity_sensitivity"
 _HASHIMOTO_PRIMARY_GEOMETRY = "sphere_shrinking"
@@ -1912,16 +1916,36 @@ def _make_residue_pressure_model(
         omission_notices: list[Any] = []
         omission_records: dict[str, dict[str, Any]] = {}
         noticed_omissions: set[str] = set()
+        frozen_internal_omission_flag: list[str] = []
         def pressure_model(
             inventory: Mapping[str, float], log10_pO2_bar: float
         ) -> Mapping[str, float]:
+            from simulator.battery.composition import partition_engine_components
+
+            engine_inventory, omitted = partition_engine_components(
+                inventory,
+                engine_components=tuple(analytical_core.species_formula_registry),
+            )
+            if omitted:
+                if not frozen_internal_omission_flag:
+                    frozen_internal_omission_flag.append(
+                        _unsupported_component_omitted_flag(
+                            inventory, dict(omitted)
+                        )
+                    )
+                engine_flags.add(frozen_internal_omission_flag[0])
+            if not engine_inventory:
+                raise ResidueInventoryRefusal(
+                    "initial_composition_invalid",
+                    "no oxide inside the internal-analytical formula registry",
+                )
             try:
                 response = internal_analytical_residue_vapor_pressure(
                     core=analytical_core,
                     temperature_C=temperature_K - 273.15,
                     pressure_bar=total_pressure_Pa / PA_PER_BAR,
                     composition_kg=None,
-                    composition_mol=inventory,
+                    composition_mol=dict(engine_inventory),
                     fO2_log=log10_pO2_bar,
                     po2_request=Po2Request(
                         mode=PO2_COMMANDED,
@@ -4880,15 +4904,14 @@ def _mass_loss_method_for_prediction(
     ):
         # No stated pressure on a named flowing gas is ~1 atm of that gas.
         gas_text = regime_row.gas
+    hydrogen_ambient = str(gas_text or "").strip().casefold() in {
+        "h2", "hydrogen",
+    } or any(
+        getattr(component, "species", None) == "H2"
+        for component in sweep_components
+    )
     assumption = None
-    hydrogen_ambient = False
     if method is None:
-        hydrogen_ambient = str(gas_text or "").strip().casefold() in {
-            "h2", "hydrogen",
-        } or any(
-            getattr(component, "species", None) == "H2"
-            for component in sweep_components
-        )
         if capability_gate_only:
             return None
         method_value = MethodToken.LANGMUIR_FREE_EVAPORATION.value
@@ -4967,6 +4990,38 @@ def _mass_loss_method_for_prediction(
             "stated_default_total_pressure: geometric_mean of the printed interval"
         )
 
+    hydrogen_partial_pressure = getattr(sweep_gas, "partial_pressure_Pa", None)
+    hydrogen_pressure = None
+    hydrogen_pressure_text = "not_located"
+    if getattr(hydrogen_partial_pressure, "is_value", False):
+        raw_hydrogen_pressure = getattr(hydrogen_partial_pressure, "value", None)
+        try:
+            located_hydrogen_pressure = float(raw_hydrogen_pressure)
+        except (TypeError, ValueError, OverflowError):
+            pass
+        else:
+            if math.isfinite(located_hydrogen_pressure):
+                hydrogen_pressure = located_hydrogen_pressure
+                hydrogen_pressure_text = f"{raw_hydrogen_pressure} Pa"
+
+    hydrogen_pressure_as_total_flag = None
+    if hydrogen_ambient and total_pressure_Pa is None:
+        if hydrogen_pressure is not None and hydrogen_pressure > 0.0:
+            total_pressure_Pa = hydrogen_pressure
+            from simulator.battery.waypoints import _VACUUM_PRESSURE_THRESHOLD_PA
+
+            if total_pressure_Pa <= float(_VACUUM_PRESSURE_THRESHOLD_PA):
+                regime = "free_molecular"
+            hydrogen_pressure_as_total_flag = (
+                "mass_loss_method_assumption: "
+                "hydrogen_pressure_used_as_total_pressure; "
+                f"pH2={hydrogen_pressure:.17g} Pa; "
+                f"P_total={total_pressure_Pa:.17g} Pa; "
+                "basis=published_page=715, section=2.2, H2 flowed under "
+                "continuous evacuation with no other carrier gas printed; "
+                "separate total pressure unreported"
+            )
+
     def stated_pressure(
         flags: tuple[str, ...],
     ) -> tuple[float | None, str | None, tuple[str, ...]]:
@@ -4984,6 +5039,29 @@ def _mass_loss_method_for_prediction(
 
     def finish(**kwargs: object) -> _MassLossMethodDecision:
         flags = tuple(kwargs.pop("flags", ()) or ())
+        if hydrogen_pressure_as_total_flag is not None:
+            flags = (*flags, hydrogen_pressure_as_total_flag)
+        if hydrogen_ambient:
+            flags = (
+                *flags,
+                "mass_loss_method_assumption: "
+                "hydrogen_reduction_not_modelled: "
+                f"pH2={hydrogen_pressure_text}; authority=extrapolated; "
+                "evaporation-only model likely underpredicts F",
+            )
+        observation_provenance = getattr(observation, "provenance", None)
+        if (
+            isinstance(observation_provenance, Mapping)
+            and observation_provenance.get("reaction_class")
+            == "silicothermic_reduction"
+        ):
+            flags = (
+                *flags,
+                "mass_loss_method_assumption: "
+                "silicothermic_reduction_not_modelled: MgO + ferrosilicon "
+                "reduction is outside the oxide evaporation model; numeric "
+                "output uses the MgO-only evaporation extension",
+            )
         if range_flag is not None and range_flag not in flags:
             flags = (*flags, range_flag)
         return _MassLossMethodDecision(
@@ -5161,7 +5239,12 @@ def _mass_loss_method_for_prediction(
             buffered_fO2_log = math.log10(explicit_fO2_Pa / PA_PER_BAR)
     from simulator.environment import cover_gas_partial_pressures
 
-    if air_transport and source_pressure > 0.0 and buffered_fO2_log is None:
+    if (
+        air_transport
+        and not hydrogen_ambient
+        and source_pressure > 0.0
+        and buffered_fO2_log is None
+    ):
         pO2_Pa = cover_gas_partial_pressures("air", source_pressure)["O2"]
         buffered_fO2_log = math.log10(pO2_Pa / PA_PER_BAR)
         flags.append(
@@ -5221,7 +5304,11 @@ def _mass_loss_method_for_prediction(
         # The printed method had no vacuum adapter. Keep the flagged Langmuir
         # kinetic default (no gas film) but do not skip the fO2 block above
         # and do not put P_total on the species ceiling.
-        if buffered_fO2_log is None and source_pressure > 0.0:
+        if (
+            buffered_fO2_log is None
+            and source_pressure > 0.0
+            and not hydrogen_ambient
+        ):
             pO2_Pa = cover_gas_partial_pressures("air", source_pressure)["O2"]
             buffered_fO2_log = math.log10(pO2_Pa / PA_PER_BAR)
             flags.append(
@@ -5533,6 +5620,100 @@ def _predict_ozawa_forsterite(
     })
 
 
+def _mass_loss_fraction_uncertainty_from_independent_weighings(
+    mass_loss_fraction: float,
+    initial_mass_mg: float,
+    precision_mg: float,
+) -> float:
+    """Propagate independent before/after balance precision into F."""
+    if (
+        not all(math.isfinite(value) for value in (
+            mass_loss_fraction, initial_mass_mg, precision_mg
+        ))
+        or not 0.0 <= mass_loss_fraction <= 1.0
+        or initial_mass_mg <= 0.0
+        or precision_mg <= 0.0
+    ):
+        raise ResidueInventoryRefusal("bulk_mass_loss_uncertainty_invalid")
+    # Premise: F=(m0-m1)/m0 and m0, m1 are independent weighings with equal σ.
+    # The partials are ∂F/∂m1=-1/m0 and ∂F/∂m0=m1/m0²=(1-F)/m0, so
+    # σ_F=(σ/m0)*sqrt(1+(1-F)²). Unit check: σ and m0 are both mass, making
+    # σ_F dimensionless. At F=0 this limits to sqrt(2)*σ/m0.
+    precision_ratio = precision_mg / initial_mass_mg
+    return precision_ratio * math.sqrt(
+        1.0 + (1.0 - mass_loss_fraction) ** 2
+    )
+
+
+def _tachibana_mass_loss_fraction_uncertainty(
+    observation: object | None,
+    *,
+    sample_mass_kg: float,
+) -> tuple[float, str] | None:
+    uncertainty = getattr(observation, "uncertainty", None)
+    derivation = getattr(uncertainty, "derivation", None)
+    if getattr(derivation, "relation", None) != _TACHIBANA_BALANCE_PRECISION_RELATION:
+        return None
+
+    parameters = dict(getattr(derivation, "parameters", ()))
+    precision = parameters.get(_TACHIBANA_BALANCE_PRECISION_PARAMETER)
+    precision_state = getattr(precision, "state", None)
+    precision_value = (
+        getattr(precision_state, "value", None)
+        if getattr(precision_state, "is_value", False)
+        else None
+    )
+    precision_locator = getattr(precision, "locator", None)
+    conditions = getattr(observation, "point_conditions", None)
+    mass = conditions.get("sample_mass_g") if isinstance(conditions, Mapping) else None
+    mass_state = getattr(mass, "state", None)
+    initial_mass_g = (
+        getattr(mass_state, "value", None)
+        if getattr(mass_state, "is_value", False)
+        else None
+    )
+    value = getattr(observation, "value", None)
+    mass_loss_fraction = getattr(value, "point", None)
+    if (
+        precision_value is None
+        or precision_locator is None
+        or initial_mass_g is None
+        or getattr(mass, "locator", None) is None
+        or mass_loss_fraction is None
+    ):
+        raise ResidueInventoryRefusal(
+            "bulk_mass_loss_uncertainty_not_numeric",
+            "derived Tachibana precision requires located precision, W0, and F",
+        )
+
+    try:
+        precision_mg = float(precision_value)
+        initial_mass_mg = float(initial_mass_g) * 1000.0
+        row_mass_kg = float(initial_mass_g) / 1000.0
+        observed_fraction = float(mass_loss_fraction)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ResidueInventoryRefusal(
+            "bulk_mass_loss_uncertainty_not_numeric",
+            "derived Tachibana precision inputs are not numeric",
+        ) from exc
+    if not math.isclose(row_mass_kg, sample_mass_kg, rel_tol=1e-12, abs_tol=0.0):
+        raise ResidueInventoryRefusal(
+            "bulk_mass_loss_uncertainty_initial_mass_conflict",
+            "predictor mass differs from the located Table 3 W0",
+        )
+    sigma_F = _mass_loss_fraction_uncertainty_from_independent_weighings(
+        observed_fraction,
+        initial_mass_mg,
+        precision_mg,
+    )
+    flag = (
+        "mass_loss_uncertainty_derived_from_printed_instrument_precision: "
+        f"sigma_F={sigma_F:.12g} dimensionless; precision={precision_mg:g} mg; "
+        f"m0={initial_mass_mg:g} mg; locator={precision_locator!r}"
+    )
+    return sigma_F, flag
+
+
 def predict_mass_loss_fraction(
     engine: str,
     experiment: object,
@@ -5778,9 +5959,11 @@ def _predict_mass_loss_fraction_after_duration(
         )
         provenance["gas_film_length_assumption"] = gas_film_length_assumption
 
-    initial_inventory_mol = _mass_loss_initial_inventory_mol(
-        wt_pct, sample_mass_kg
+    initial_inventory_mol, remainder_assumption = _mass_loss_initial_inventory_mol(
+        wt_pct, sample_mass_kg, observation=observation
     )
+    if remainder_assumption is not None:
+        flags.add(remainder_assumption)
     ferric_fold_mass_loss_kg = 0.0
     if engine == "openimcc":
         from simulator.melt_backend import openimcc_bridge
@@ -5912,6 +6095,7 @@ def _predict_mass_loss_fraction_after_duration(
     # This path keeps those notices and retargets only the mass-loss quantity.
     omission_notices: list[Any] = []
     omission_records: dict[str, list[dict[str, Any]]] = {}
+    frozen_openimcc_projection_flag: list[str] = []
 
     def retain_omissions(pressure_model: object) -> None:
         from simulator.battery.enums import Quantity
@@ -6020,6 +6204,40 @@ def _predict_mass_loss_fraction_after_duration(
             caller="Mass-loss residue prediction",
             refused_components=refused_components,
         )
+        omission_source = pressure_model
+        if engine == "openimcc":
+            from simulator.battery.composition import partition_engine_components
+
+            parent_basis = tuple(sorted(_certified_openimcc_parent_oxides()))
+            spectator_basis = tuple(sorted(_NEGLIGIBLE_OPENIMCC_SPECTATORS))
+            base_pressure_model = pressure_model
+            omission_source = base_pressure_model
+
+            def pressure_model(
+                inventory: Mapping[str, float], log10_pO2_bar: float
+            ) -> Mapping[str, float]:
+                engine_inventory, excluded = (
+                    partition_engine_components(
+                        inventory,
+                        engine_components=parent_basis,
+                        retain_components=spectator_basis,
+                    )
+                )
+                excluded_positive = {
+                    str(name): float(amount)
+                    for name, amount in excluded
+                    if float(amount) > 0.0
+                }
+                if excluded_positive:
+                    if not frozen_openimcc_projection_flag:
+                        frozen_openimcc_projection_flag.append(
+                            _unsupported_component_omitted_flag(
+                                initial_inventory_mol, excluded_positive
+                            )
+                        )
+                    flags.add(frozen_openimcc_projection_flag[0])
+                return base_pressure_model(dict(engine_inventory), log10_pO2_bar)
+
         def measure(incoming, active_channels, area, duration):
             segment_unsourced = tuple(
                 channel.species for channel in active_channels
@@ -6084,7 +6302,7 @@ def _predict_mass_loss_fraction_after_duration(
                     assumed_alpha_loss_by_channel[species] += parent_loss.get(species, 0.0)
             return result.inventory_mol, math.fsum(parent_loss.values())
         finally:
-            retain_omissions(pressure_model)
+            retain_omissions(omission_source)
 
     # The unknown preheat is an upper rectangle only: do not debit it as a
     # measured trajectory. All its removal, not just unsourced channels, joins B.
@@ -6196,16 +6414,25 @@ def _predict_mass_loss_fraction_after_duration(
             not project_composition
             and getattr(getattr(uncertainty, "kind", None), "value", "none") != "none"
         ):
-            value = getattr(uncertainty, "value", None)
-            basis = getattr(uncertainty, "basis", None)
-            if value is None or isinstance(value, tuple):
-                raise ResidueInventoryRefusal("bulk_mass_loss_uncertainty_not_numeric")
-            if basis in {"absolute", "absolute_fraction_of_initial_mass"}:
-                uncertainty_kg = float(value) * sample_mass_kg
-            elif basis in {"relative", "fraction"}:
-                uncertainty_kg = float(value) * float(observation.value.point) * sample_mass_kg
+            tachibana_uncertainty = _tachibana_mass_loss_fraction_uncertainty(
+                observation,
+                sample_mass_kg=sample_mass_kg,
+            )
+            if tachibana_uncertainty is not None:
+                uncertainty_fraction, uncertainty_flag = tachibana_uncertainty
+                uncertainty_kg = uncertainty_fraction * sample_mass_kg
+                flags.add(uncertainty_flag)
             else:
-                raise ResidueInventoryRefusal("bulk_mass_loss_uncertainty_basis_not_stated")
+                value = getattr(uncertainty, "value", None)
+                basis = getattr(uncertainty, "basis", None)
+                if value is None or isinstance(value, tuple):
+                    raise ResidueInventoryRefusal("bulk_mass_loss_uncertainty_not_numeric")
+                if basis in {"absolute", "absolute_fraction_of_initial_mass"}:
+                    uncertainty_kg = float(value) * sample_mass_kg
+                elif basis in {"relative", "fraction"}:
+                    uncertainty_kg = float(value) * float(observation.value.point) * sample_mass_kg
+                else:
+                    raise ResidueInventoryRefusal("bulk_mass_loss_uncertainty_basis_not_stated")
             if not math.isfinite(uncertainty_kg) or uncertainty_kg <= 0.0:
                 raise ResidueInventoryRefusal("bulk_mass_loss_uncertainty_invalid")
         evidence = {
@@ -6346,9 +6573,12 @@ def _predict_mass_loss_fraction_after_duration(
 
 
 def _mass_loss_initial_inventory_mol(
-    wt_pct: Mapping[str, float], sample_mass_kg: float
-) -> dict[str, float]:
-    """Map the printed oxide charge to moles on the stated sample-mass basis."""
+    wt_pct: Mapping[str, float],
+    sample_mass_kg: float,
+    *,
+    observation: object | None = None,
+) -> tuple[dict[str, float], str | None]:
+    """Map printed charge wt% to moles without dropping known source remainder."""
     total_wt_pct = math.fsum(wt_pct.values())
     if (
         not math.isfinite(total_wt_pct)
@@ -6356,14 +6586,44 @@ def _mass_loss_initial_inventory_mol(
         or any(not math.isfinite(value) or value < 0.0 for value in wt_pct.values())
     ):
         raise ResidueInventoryRefusal("initial_composition_invalid")
+    normalization_wt_pct = total_wt_pct
+    remainder_assumption = None
+    if (
+        getattr(observation, "source_id", None)
+        == "toguri-1961-mgo-silicon-reduction"
+    ):
+        if set(wt_pct) != {"MgO", "Si"} or not math.isclose(
+            total_wt_pct, 99.406, rel_tol=0.0, abs_tol=1e-9
+        ):
+            raise ResidueInventoryRefusal(
+                "initial_composition_invalid",
+                "Toguri charge must retain MgO 82 wt% plus derived Si 17.406 wt%",
+            )
+        # The uncharacterized ferrosilicon balance is Fe-bearing. A pure-Fe
+        # sanity check at 1500 C gives p_Fe≈2e-5 atm versus p_Mg≈13 atm
+        # (about six orders lower), so its nonvolatility shifts loss by far
+        # less than the ±0.5 percentage-point digitizer read uncertainty.
+        remainder_mass_fraction = (100.0 - total_wt_pct) / 100.0
+        normalization_wt_pct = 100.0
+        remainder_assumption = (
+            "mass_loss_method_assumption: "
+            "uncharacterized_remainder_treated_nonvolatile; "
+            f"mass_fraction={remainder_mass_fraction:.5f}; "
+            "the remainder stays in the full printed-charge mass-loss denominator"
+        )
     # Premise: printed oxide mass percentages may miss 100 by source rounding.
-    # Normalize each amount w_i by Σw, then n_i=m0*(w_i/Σw)/M_i. The units are
-    # kg * 1 / (kg mol^-1) = mol; the R-11 regression checks Σ(n_i M_i)=m0.
-    return {
-        oxide: sample_mass_kg * (amount / total_wt_pct)
-        / _formula_terms(oxide)[1]
-        for oxide, amount in wt_pct.items()
-    }
+    # Normalize by Σw except for Toguri's explicit 0.594 wt% nonvolatile
+    # remainder, where the printed 100 wt% charge remains the denominator.
+    # The units are kg * 1 / (kg mol^-1) = mol; the R-11 regression checks
+    # Σ(n_i M_i)=m0 for the ordinary closed-charge path.
+    return (
+        {
+            oxide: sample_mass_kg * (amount / normalization_wt_pct)
+            / _formula_terms(oxide)[1]
+            for oxide, amount in wt_pct.items()
+        },
+        remainder_assumption,
+    )
 
 
 def _hashimoto_table_row(table: Any, key: str, temperature_K: float) -> Mapping[str, Any]:
