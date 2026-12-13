@@ -18,13 +18,16 @@ def scale_weighted_parts(
     weights: Iterable[float],
     *,
     moles_per_unit: float | None = 1.0,
+    forced_index: int | None = None,
 ) -> list[float]:
     """Allocate a total by weights, folding sub-atom parts into the largest.
 
     The product/quotient is evaluated with binary exponents so an intermediate
     ratio cannot underflow a representable part. Dimensioned callers pass the
     conversion from their output unit to mol; dimensionless share callers pass
-    ``None`` after physical parts have already been floored.
+    ``None`` after physical parts have already been floored. ``forced_index``
+    preserves a named origin at or above one atom and lets the same floor fold
+    a smaller amount into the largest weighted origin.
     """
     values = [float(weight) for weight in weights]
     total = float(total)
@@ -53,7 +56,16 @@ def scale_weighted_parts(
     # Pick the largest route by its input weight, which remains reliable when
     # several tiny scaled parts round to zero.
     largest = max(range(len(values)), key=lambda index: values[index])
-    if moles_per_unit is not None:
+    if forced_index is not None:
+        if not 0 <= forced_index < len(values):
+            raise ValueError("forced_index must identify one of the weighted parts")
+        if moles_per_unit is None:
+            raise ValueError("forced_index requires a physical mol unit")
+        atom_floor = ONE_ATOM_MOL / float(moles_per_unit)
+        retained_index = forced_index if total >= atom_floor else largest
+        parts = [0.0 for _ in values]
+        parts[retained_index] = total
+    elif moles_per_unit is not None:
         atom_floor = ONE_ATOM_MOL / float(moles_per_unit)
         folded = math.fsum(
             part

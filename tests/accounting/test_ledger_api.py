@@ -983,7 +983,7 @@ def test_species_book_flow_uses_committed_gross_from_that_species():
     "account",
     ["process.overhead_gas", "process.cleaned_melt", "reservoir.fo2_buffer"],
 )
-def test_tiny_identity_transfer_preserves_both_origin_shares(account):
+def test_tiny_identity_transfer_folds_subatom_origin_share(account):
     ledger = AtomLedger()
     if account == "reservoir.fo2_buffer":
         ledger.set_account_policy(account, AccountPolicy.reservoir(account))
@@ -999,16 +999,17 @@ def test_tiny_identity_transfer_preserves_both_origin_shares(account):
         (ledger.credit_mol("terminal.offgas", {"Na": 1.0e-180}),),
     )
 
-    # Premise: each origin supplies half of a 2e-180 mol Na pool. Algebra is
-    # debit × share = 1e-180 × 0.5 = 5e-181 mol-atoms for both debit and
-    # credit. Units are mol Na-atoms. Limit: the transfer is representable as
-    # a normal float; no absolute floor or amount-times-amount division enters.
+    # Premise: each origin supplies half of a 2e-180 mol Na pool, but each
+    # half is far below one atom. Rule 23 folds that sub-atom part into the
+    # largest origin (feedstock wins the equal-weight tie), so debit and
+    # credit each carry 1e-180 mol-atoms feedstock and zero reagent. Units are
+    # mol Na-atoms. Limit: the physical Na transfer remains 1e-180 mol.
     for lot in (transition.debits[0], transition.credits[0]):
         assert lot.origin_atom_moles["feedstock"]["Na"] == pytest.approx(
-            5.0e-181, rel=1.0e-15, abs=0.0
+            1.0e-180, rel=1.0e-15, abs=0.0
         )
-        assert lot.origin_atom_moles["reagent"]["Na"] == pytest.approx(
-            5.0e-181, rel=1.0e-15, abs=0.0
+        assert lot.origin_atom_moles.get("reagent", {}).get("Na", 0.0) == pytest.approx(
+            0.0, rel=0.0, abs=0.0
         )
 
 

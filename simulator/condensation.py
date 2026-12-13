@@ -4684,7 +4684,7 @@ class CondensationModel:
                 wall_deposit_account_fractions_by_species[species] = (
                     _wall_segment_account_fractions(
                         wall_deposit_by_segment_species, species, wall_hkl_kg,
-                        active_pipe_segments,
+                        active_pipe_segments, self.species_formula_registry,
                     )
                 )
             impurity_stage_keys = stage_route.get('impurity_stage_keys', ())
@@ -11260,11 +11260,16 @@ def _wall_segment_account_fractions(
     species: str,
     wall_deposit_kg: float,
     pipe_segments: list[PipeSegment],
+    species_formula_registry: Mapping[str, Any] | None = None,
 ) -> Dict[str, float]:
     if wall_deposit_kg <= 0.0:
         return {}
     segment_by_name = {segment.name: segment for segment in pipe_segments}
-    segment_mass_by_account: Dict[str, float] = {}
+    molar_mass = resolve_species_formula(
+        species, species_formula_registry
+    ).molar_mass_kg_per_mol()
+    wall_deposit_mol = wall_deposit_kg / molar_mass
+    segment_mol_by_account: Dict[str, float] = {}
     for segment_name, species_kg in wall_deposit_by_segment_species.items():
         segment_kg = float(species_kg.get(species, 0.0))
         if segment_kg <= 0.0:
@@ -11273,21 +11278,20 @@ def _wall_segment_account_fractions(
         if segment is None:
             continue
         account = segment.wall_deposit_account
-        segment_mass_by_account[account] = math.fsum((
-            float(segment_mass_by_account.get(account, 0.0)), segment_kg
+        segment_mol_by_account[account] = math.fsum((
+            float(segment_mol_by_account.get(account, 0.0)),
+            segment_kg / molar_mass,
         ))
-    items = list(segment_mass_by_account.items())
+    items = list(segment_mol_by_account.items())
     if not items:
         return {}
-    molar_mass = resolve_species_formula(species).molar_mass_kg_per_mol()
-    mass_parts = scale_weighted_parts(
-        wall_deposit_kg,
-        [mass for _account, mass in items],
-        moles_per_unit=1.0 / molar_mass,
+    mole_parts = scale_weighted_parts(
+        wall_deposit_mol,
+        [moles for _account, moles in items],
     )
     retained = [
-        (account, amount / wall_deposit_kg)
-        for (account, _mass), amount in zip(items, mass_parts)
+        (account, amount / wall_deposit_mol)
+        for (account, _moles), amount in zip(items, mole_parts)
         if amount > 0.0
     ]
     if not retained:

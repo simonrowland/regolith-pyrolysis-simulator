@@ -21,7 +21,6 @@ from simulator.accounting.exceptions import (
     UnbalancedTransitionError,
 )
 from simulator.accounting.allocation import (
-    ONE_ATOM_MOL,
     scale_weighted_parts,
 )
 from simulator.accounting.formulas import ATOMIC_WEIGHTS_G_PER_MOL, resolve_species_formula
@@ -1068,22 +1067,6 @@ class AtomLedger:
                         for index in debit_indices
                     ],
                 )
-                # Premise: _apply_lot subtracts debit lots sequentially from
-                # the canonical stock. Algebra: after independently scaling
-                # the parts, setting the final nonzero debit to the remaining
-                # physical stock makes that same projection land on exact
-                # zero; its fsum still closes to the stored amount.
-                last_nonzero = max(
-                    index
-                    for index, amount in enumerate(debit_parts)
-                    if amount > 0.0
-                )
-                physical_remaining = stored_mol
-                for index, amount in enumerate(debit_parts):
-                    if index == last_nonzero:
-                        debit_parts[index] = physical_remaining
-                        amount = physical_remaining
-                    physical_remaining -= amount
                 for index, amount in zip(debit_indices, debit_parts):
                     canonical_debits[index][species] = amount
                 canonicalized.add(species)
@@ -1936,11 +1919,12 @@ class AtomLedger:
                                 identity_matching,
                                 source_amounts,
                             ):
-                                raw_sources.append({
-                                    "account": source_account,
-                                    "species": source_species,
-                                    "mol_atoms": source_atoms,
-                                })
+                                if source_atoms > 0.0:
+                                    raw_sources.append({
+                                        "account": source_account,
+                                        "species": source_species,
+                                        "mol_atoms": source_atoms,
+                                    })
                         else:
                             matching = [
                                 (source_account, source_species, float(elements[element]))
@@ -2048,63 +2032,67 @@ class AtomLedger:
                                     f"{source_account}.{source_species}.{element}"
                                 )
                             if explicit_origin is not None:
-                                origin = str(explicit_origin)
-                                if origin not in MATERIAL_ORIGINS:
+                                explicit_origin = str(explicit_origin)
+                                if explicit_origin not in MATERIAL_ORIGINS:
                                     raise OriginUnresolvedError(
-                                        f"origin credit source has invalid origin {origin!r}"
+                                        "origin credit source has invalid origin "
+                                        f"{explicit_origin!r}"
                                     )
-                                if source_atoms < ONE_ATOM_MOL:
-                                    # A sub-atom source has no distinguishable
-                                    # origin label. Fold it into the largest
-                                    # origin share of this element's source.
-                                    origins = sorted(source_share_vector)
-                                    origin_parts = scale_weighted_parts(
-                                        source_atoms,
-                                        [
-                                            float(source_share_vector[key])
-                                            for key in origins
-                                        ],
-                                    )
-                                    origin = origins[max(
-                                        range(len(origins)),
-                                        key=lambda index: origin_parts[index],
-                                    )]
-                                    if origin == "unresolved":
-                                        unresolved_amount += source_atoms
-                                        credit_share_numerators[origin].append(
-                                            source_atoms
-                                        )
-                                    else:
-                                        origin_amounts[origin] += source_atoms
-                                        credit_share_numerators[origin].append(
-                                            source_atoms
-                                        )
-                                    continue
-                                source_origin_stock = float(
-                                    source_origins.get(origin, 0.0)
+                                origins = sorted(
+                                    set(source_share_vector) | {explicit_origin}
                                 )
-                                mapped_key = (
-                                    source_account, source_species, element, origin
+                                forced_index = origins.index(explicit_origin)
+                                origin_parts = scale_weighted_parts(
+                                    source_atoms,
+                                    [
+                                        float(source_share_vector.get(origin, 0.0))
+                                        for origin in origins
+                                    ],
+                                    forced_index=forced_index,
                                 )
-                                mapped_source_origin_atoms[mapped_key] += source_atoms
-                                if (
-                                    mapped_source_origin_atoms[mapped_key]
-                                    > source_origin_stock
-                                    and not _origin_close_enough(
-                                        mapped_source_origin_atoms[mapped_key],
-                                        source_origin_stock,
-                                    )
+                                for origin, origin_amount in zip(
+                                    origins, origin_parts
                                 ):
-                                    raise OriginUnresolvedError(
-                                        "origin credit mapping overuses source origin atoms: "
-                                        f"transition={transition.name!r}, "
-                                        f"credit={account}.{species}.{element}, "
-                                        f"source={source_account}.{source_species}.{element}"
-                                        f".{origin}, mapped={mapped_source_origin_atoms[mapped_key]!r}, "
-                                        f"available={source_origin_stock!r}"
+                                    if origin_amount <= 0.0:
+                                        continue
+                                    credit_share_numerators[origin].append(
+                                        origin_amount
                                     )
-                                origin_amounts[origin] += source_atoms
-                                credit_share_numerators[origin].append(source_atoms)
+                                    if origin == "unresolved":
+                                        unresolved_amount += origin_amount
+                                        continue
+                                    origin_amounts[origin] += origin_amount
+                                    if origin == explicit_origin:
+                                        source_origin_stock = float(
+                                            source_origins.get(origin, 0.0)
+                                        )
+                                        mapped_key = (
+                                            source_account,
+                                            source_species,
+                                            element,
+                                            origin,
+                                        )
+                                        mapped_source_origin_atoms[mapped_key] += (
+                                            origin_amount
+                                        )
+                                        if (
+                                            mapped_source_origin_atoms[mapped_key]
+                                            > source_origin_stock
+                                            and not _origin_close_enough(
+                                                mapped_source_origin_atoms[mapped_key],
+                                                source_origin_stock,
+                                            )
+                                        ):
+                                            raise OriginUnresolvedError(
+                                                "origin credit mapping overuses "
+                                                "source origin atoms: "
+                                                f"transition={transition.name!r}, "
+                                                f"credit={account}.{species}.{element}, "
+                                                f"source={source_account}.{source_species}.{element}"
+                                                f".{origin}, "
+                                                f"mapped={mapped_source_origin_atoms[mapped_key]!r}, "
+                                                f"available={source_origin_stock!r}"
+                                            )
                             else:
                                 # Carry the source's stored composition into
                                 # this credit; do not reconstruct shares from
@@ -2350,14 +2338,24 @@ class AtomLedger:
     def project(self, transition: LedgerTransition) -> dict[str, dict[str, float]]:
         self._assert_balances_finite()
         balances = _copy_balances(self._balances)
+        # A transition's same-account/same-species debit lots are one atomic
+        # withdrawal. fsum preserves the helper's largest-part closure instead
+        # of making the result depend on lot order at sub-ULP balances.
+        debit_parts: dict[tuple[str, str], list[float]] = {}
         for lot in transition.debits:
-            _apply_lot(
-                balances,
-                lot,
-                sign=-1.0,
-                tolerance_kg=self.balance_tolerance_kg,
-                registry=self.registry,
+            for species, mol in lot.species_moles_for(self.registry).items():
+                debit_parts.setdefault((lot.account, species), []).append(mol)
+        for (account, species), parts in debit_parts.items():
+            account_balances = balances.setdefault(account, {})
+            account_balances[species] = (
+                account_balances.get(species, 0.0) - math.fsum(parts)
             )
+        for account, account_balances in balances.items():
+            balances[account] = {
+                species: mol
+                for species, mol in sorted(account_balances.items())
+                if mol != 0.0
+            }
         for lot in transition.credits:
             _apply_lot(
                 balances,
