@@ -734,6 +734,7 @@ def _recovery_counts(scoring, observations, origins) -> dict[str, int]:
 
 def _emit_recovery(source_id: str, arm: str, counts: dict[str, int]) -> None:
     import sys
+    import warnings
 
     line = (
         "RECOVERY w1212b1410int"
@@ -746,6 +747,8 @@ def _emit_recovery(source_id: str, arm: str, counts: dict[str, int]) -> None:
     )
     sys.__stdout__.write(line + "\n")
     sys.__stdout__.flush()
+    # xdist does not forward a worker's disabled capture. The warning does.
+    warnings.warn(line, UserWarning, stacklevel=1)
 
 
 @pytest.mark.parametrize("source_id", _RECOVERY_SOURCES)
