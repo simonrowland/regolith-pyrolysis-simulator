@@ -449,17 +449,18 @@ def test_plain_empty_route_mutation_drops_the_pankratz_cell(
 
 
 def _panel_observation(source_id: str, observation_id: str):
-    from types import SimpleNamespace
+    from decimal import Decimal
 
-    evidence = SimpleNamespace(class_=SimpleNamespace(is_value=False, value=None))
-    return SimpleNamespace(
+    from tests.battery import factories
+
+    # Finalize reads identity.quantity. A namespace with identity None crashes
+    # there, which is not a withheld row.
+    return factories.observation(
+        observation_id,
+        f"{source_id}::experiment",
+        factories.psat_identity("SiO", T_K=Decimal("1800")),
+        Decimal("1"),
         source_id=source_id,
-        observation_id=observation_id,
-        experiment_id=f"{source_id}::experiment",
-        locator=None,
-        provenance=None,
-        evidence=evidence,
-        identity=None,
     )
 
 
@@ -630,6 +631,11 @@ def test_silent_withhold_mutation_emits_zero_records(
         _assert_writer_counts_withheld_rows(tmp_path, monkeypatch)
 
 
+# JANAF rows live under compilations-janaf/janaf-<element>.yaml. The
+# source id is not in that path, so the loader token is the path token.
+_RECOVERY_PATH_TOKENS = {
+    "nist-janaf-4th": "janaf",
+}
 _RECOVERY_SOURCES = (
     "nist-janaf-4th",
     "pankratz-1984-usbm-b677",
@@ -754,8 +760,19 @@ def test_recovery_routing_is_never_silent(
         green_compilation_tier._compilation_engines_for_scoring
         is not _compilation_engines_for_scoring
     )
-    observations = _load_migrated_observations(REPO_ROOT, (source_id,))
-    origins = _origins_for((source_id,))
+    token = _RECOVERY_PATH_TOKENS.get(source_id, source_id)
+    observations = {
+        observation_id: observation
+        for observation_id, observation in _load_migrated_observations(
+            REPO_ROOT, (token,)
+        ).items()
+        if observation.source_id == source_id
+    }
+    origins = {
+        observation_id: origin
+        for observation_id, origin in _origins_for((token,)).items()
+        if observation_id in observations
+    }
     assert observations, f"{source_id} loaded no observations"
     base = _recovery_counts(
         green_compilation_tier._compilation_engines_for_scoring,

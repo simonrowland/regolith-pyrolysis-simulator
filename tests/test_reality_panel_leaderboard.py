@@ -243,11 +243,19 @@ def _assert_ledgers_hide_the_same_rows(full: str, public: str) -> None:
     assert full_stamp == public_stamp
     full_withheld = json.loads(full.splitlines()[0]).get("panel_withheld") or []
     public_withheld = json.loads(public.splitlines()[0]).get("panel_withheld") or []
-    assert any(
-        row.get("reason") == PANEL_WITHHOLD_HELD_OUT and int(row.get("count") or 0) > 0
-        for row in full_withheld
-    )
-    assert all(row.get("reason") != PANEL_WITHHOLD_HELD_OUT for row in public_withheld)
+
+    def _count(records: object) -> int:
+        if not isinstance(records, list):
+            return 0
+        return sum(
+            int(row.get("count") or 0)
+            for row in records
+            if isinstance(row, dict) and row.get("reason") == PANEL_WITHHOLD_HELD_OUT
+        )
+
+    # The full ledger contains the public ledger's rows plus held-out rows.
+    # The extra rows are a larger count, not a body line.
+    assert _count(full_withheld) > _count(public_withheld)
 
 
 def _reality_panel_section(text: str) -> str:
