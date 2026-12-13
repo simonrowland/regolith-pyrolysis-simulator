@@ -1290,32 +1290,32 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
 
     deterministic_gate_payload(sim)
     # The first C0 step uses d-252's 1 mbar Ar cover and 200 C/h ramp. The
-    # publisher records a zero committed TiO flux; that does not prove the
-    # sign of the thermodynamic drive. Positive sub-floor rates use a separate
-    # typed bucket.
+    # diagnostic keeps the raw provider rate and coupled-leg withholding
+    # separate from the snapshot's committed flux.
     ceiling_flux_species = {"Ca", "CaO_gas", "TiO2_gas"}
     from tests.studio_pin_support import capacity_pin_values
 
     pins = capacity_pin_values(snapshot)
     flux_diagnostic = sim._last_evaporation_flux_diagnostic
-    zero_net_rates = flux_diagnostic.get("zero_net_evaporation_flux", {})
-    below_threshold = flux_diagnostic["below_threshold_evaporation_flux"]
-    below_rates = below_threshold.get("fluxes_kg_hr", {})
-    # Premise: a computed non-positive series rate is typed in zero_net, while
-    # a positive rate at/below the collection floor is typed below_threshold.
-    # Algebra: exactly one bucket may contain TiO, and either representation
-    # means no committed flux. Units are kg/h. Limit: the zero bucket does not
-    # establish the sign of the equilibrium drive; it records only the series
-    # rate after transport resistance.
-    assert ("TiO" in below_rates) != ("TiO" in zero_net_rates)
-    if "TiO" in below_rates:
-        ti_o_subfloor_kg_hr = float(below_rates["TiO"])
-        assert 0.0 < ti_o_subfloor_kg_hr <= float(
-            below_threshold["threshold_kg_hr"]
-        )
-    else:
-        assert float(zero_net_rates["TiO"]) == 0.0
-    assert "TiO" not in flux_diagnostic["evaporation_flux_kg_hr"]
+    raw_tio_kg_hr = float(
+        flux_diagnostic["evaporation_flux_kg_hr"]["TiO"]
+    )
+    coupled_floor = flux_diagnostic[
+        "coupled_stoichiometric_leg_floor"
+    ]["TiO"]
+    # The provider publishes its positive raw rate in evaporation_flux. C0's
+    # joint release cap then leaves a positive rate whose O2 coproduct is
+    # below the ledger's 1e-12 kg leg floor; production records that withheld
+    # rate in coupled_stoichiometric_leg_floor and commits no TiO transition.
+    # The snapshot is the committed debit projection, unlike the raw provider
+    # map. Units for all rates and legs are kg/h.
+    assert raw_tio_kg_hr > 0.0
+    assert float(coupled_floor["rate_kg_hr"]) > 0.0
+    oxygen_leg_kg = float(
+        coupled_floor["subfloor_legs_kg"]["oxygen_coproduct"]
+    )
+    assert 0.0 < oxygen_leg_kg <= _NONTRIVIAL_FLUX_KG_HR
+    assert "TiO" not in snapshot.evap_flux.species_kg_hr
     # Premise: 2dd36665f9 routes evaporation coproduct O2 into the same-hour
     # gas, changing surface pO2 and each oxide's P_eq. Algebra: the published
     # carrier law solves q=K(P_eq-p)=C(p-p_sink), hence
@@ -1814,6 +1814,7 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
         "process.overhead_gas"
     ).get("Al2O", 0.0)
     al2o_stage_visits = []
+    al2o_stage_collection_delta_kg = 0.0
     project_stage_collection = sim._project_condensed_stage_collection
 
     def record_al2o_stage_visits(
@@ -1825,6 +1826,7 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
         source_account="process.condensation_train",
         swing_alkali_cartridge=True,
     ):
+        nonlocal al2o_stage_collection_delta_kg
         if species == "Al2O":
             intended = route_result.condensed_for_species(species)
             assert intended > 1.0e-12
@@ -1833,11 +1835,28 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
             )
             assert float(reaction.get("uptake_mol", 0.0)) == 0.0
             scale = credited_condensed_kg / intended
+            product_kg_by_species = product_kg_by_species or {
+                species: credited_condensed_kg
+            }
+            assert "Al2O3" in product_kg_by_species
+            # Al2O vapour is published to stages as Al2O3 product. The
+            # collection floor applies after this product-mass scaling.
+            product_scale = float(
+                product_kg_by_species["Al2O3"]
+            ) / credited_condensed_kg
             for identity, species_kg in route_result.capture_kg_by_stage_identity.items():
                 visit_kg = float(species_kg.get(species, 0.0)) * scale
                 if visit_kg > 0.0:
-                    al2o_stage_visits.append((identity, visit_kg))
-        return project_stage_collection(
+                    al2o_stage_visits.append((
+                        identity,
+                        visit_kg,
+                        visit_kg * product_scale,
+                    ))
+            before_stage_product_kg = math.fsum(
+                float(stage.collected_kg.get("Al2O3", 0.0))
+                for stage in sim.train.stages
+            )
+        result = project_stage_collection(
             route_result,
             species,
             credited_condensed_kg,
@@ -1845,6 +1864,15 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
             source_account=source_account,
             swing_alkali_cartridge=swing_alkali_cartridge,
         )
+        if species == "Al2O":
+            after_stage_product_kg = math.fsum(
+                float(stage.collected_kg.get("Al2O3", 0.0))
+                for stage in sim.train.stages
+            )
+            al2o_stage_collection_delta_kg += (
+                after_stage_product_kg - before_stage_product_kg
+            )
+        return result
 
     sim._project_condensed_stage_collection = record_al2o_stage_visits
 
@@ -1889,11 +1917,11 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     assert na_collector["Mg"] > 0.0
     assert k_trap["K"] > 0.0
     offgas = sim.atom_ledger.project_account_kg("terminal.offgas")
-    # Premise: the C4 route records one Al2O product amount per stage visit,
-    # then the collector books only values strictly above 1e-12 kg. Algebra:
-    # scale each visit by committed train condensate / intended stage capture;
-    # the qualifying visit sum must equal the stage collection. Units are kg
-    # for each one-hour visit. Limit: below-floor visits remain in the ledger.
+    # Premise: the route records Al2O vapour per visit; stage collection
+    # publishes the corresponding Al2O3 product only above 1e-12 kg. Algebra:
+    # scale each visit by product kg / committed train Al2O kg, then sum the
+    # qualifying product visits. Units are kg per one-hour visit. Limit:
+    # below-floor visits remain in the ledger but not the stage projection.
     flux_diagnostic = getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
     raw_al2o = float(
         (flux_diagnostic.get("evaporation_flux_kg_hr") or {}).get("Al2O", 0.0)
@@ -1960,29 +1988,44 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
         for account, species_mol in sim.atom_ledger.mol_by_account().items()
         if account.startswith("process.wall_deposit")
     )
-    recorded_stage_kg = math.fsum(
-        float(stage.collected_kg.get("Al2O", 0.0))
-        for stage in sim.train.stages
-    )
+    recorded_stage_kg = al2o_stage_collection_delta_kg
     final_al2o_overhead_kg = sim.atom_ledger.kg_by_account(
         "process.overhead_gas"
     ).get("Al2O", 0.0)
     assert al2o_stage_visits
-    assert all(0.0 < visit_kg <= 1.0e-12 for _, visit_kg in al2o_stage_visits)
+    assert all(visit_kg > 0.0 for _, visit_kg, _ in al2o_stage_visits)
     expected_recorded_stage_kg = math.fsum(
-        visit_kg for _, visit_kg in al2o_stage_visits if visit_kg > 1.0e-12
+        product_visit_kg
+        for _, _, product_visit_kg in al2o_stage_visits
+        if product_visit_kg > 1.0e-12
     )
-    committed_train_kg = math.fsum(
-        float(lot.species_kg.get("Al2O", 0.0))
-        for lot in al2o_transition.credits
+    al2o_condensation_transition = next(
+        transition for transition in sim.atom_ledger.transitions
+        if transition.reason == "condense_Al2O"
+    )
+    committed_train_al2o3_kg = math.fsum(
+        float(lot.species_kg.get("Al2O3", 0.0))
+        for lot in al2o_condensation_transition.credits
         if lot.account == "process.condensation_train"
     )
     assert recorded_wall_kg == pytest.approx(
         route_wall, rel=1.0e-12, abs=1.0e-24
     )
     assert route_stage > 0.0
-    assert committed_train_kg == pytest.approx(
-        route_stage, rel=1.0e-12, abs=1.0e-24
+    al2o_mass_kg_mol = resolve_species_formula(
+        "Al2O", sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    al2o3_mass_kg_mol = resolve_species_formula(
+        "Al2O3", sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    # Condensation books Al2O + O2 -> Al2O3. Convert routed Al2O vapour mass
+    # to product mass with the formula molar-mass ratio before comparing the
+    # train credit or stage collection; those ledgers publish Al2O3.
+    al2o3_product_scale = al2o3_mass_kg_mol / al2o_mass_kg_mol
+    assert committed_train_al2o3_kg == pytest.approx(
+        route_stage * al2o3_product_scale,
+        rel=1.0e-12,
+        abs=1.0e-24,
     )
     assert recorded_stage_kg == pytest.approx(
         expected_recorded_stage_kg, rel=0.0, abs=1.0e-24

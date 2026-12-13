@@ -20,6 +20,10 @@ from simulator.accounting.exceptions import (
     OverdraftError,
     UnbalancedTransitionError,
 )
+from simulator.accounting.allocation import (
+    ONE_ATOM_MOL,
+    scale_weighted_parts,
+)
 from simulator.accounting.formulas import ATOMIC_WEIGHTS_G_PER_MOL, resolve_species_formula
 from simulator.accounting.lots import (
     MATERIAL_ORIGINS,
@@ -503,10 +507,15 @@ class AtomLedger:
                         float(self._balances.get(account, {}).get(species, 0.0)),
                         element,
                     )
-                    for origin, share in self._species_origin_share_marginal(
+                    shares = self._species_origin_share_marginal(
                         account, element, species
-                    ).items():
-                        amount = stock * float(share)
+                    )
+                    origins_ordered = sorted(shares)
+                    amounts = scale_weighted_parts(
+                        stock,
+                        [float(shares[origin]) for origin in origins_ordered],
+                    )
+                    for origin, amount in zip(origins_ordered, amounts):
                         if amount <= 0.0:
                             continue
                         if origin != "unresolved":
@@ -519,8 +528,12 @@ class AtomLedger:
             )
             for element, shares in elements.items():
                 stock = max(0.0, float(physical.get(element, 0.0)))
-                for origin, share in shares.items():
-                    amount = stock * float(share)
+                origins_ordered = sorted(shares)
+                amounts = scale_weighted_parts(
+                    stock,
+                    [float(shares[origin]) for origin in origins_ordered],
+                )
+                for origin, amount in zip(origins_ordered, amounts):
                     if amount <= 0.0:
                         continue
                     if origin != "unresolved":
@@ -555,19 +568,26 @@ class AtomLedger:
         result: dict[str, dict[str, float]] = {}
         for account, elements in self._species_origin_shares.items():
             for element, species_shares in elements.items():
-                unresolved = math.fsum(
-                    self._species_element_moles(
+                unresolved_parts: list[float] = []
+                for species in species_shares:
+                    stock = self._species_element_moles(
                         species,
                         float(self._balances.get(account, {}).get(species, 0.0)),
                         element,
                     )
-                    * float(
-                        self._species_origin_share_marginal(
-                            account, element, species
-                        ).get("unresolved", 0.0)
+                    shares = self._species_origin_share_marginal(
+                        account, element, species
                     )
-                    for species, shares in species_shares.items()
-                )
+                    origins_ordered = sorted(shares)
+                    amounts = scale_weighted_parts(
+                        stock,
+                        [float(shares[origin]) for origin in origins_ordered],
+                    )
+                    unresolved_parts.append(
+                        amounts[origins_ordered.index("unresolved")]
+                        if "unresolved" in origins_ordered else 0.0
+                    )
+                unresolved = math.fsum(unresolved_parts)
                 if unresolved > 0.0:
                     result.setdefault(account, {})[element] = unresolved
         for account, elements in self._origin_shares.items():
@@ -575,8 +595,14 @@ class AtomLedger:
                 self._balances.get(account, {}), self.registry
             )
             for element, shares in elements.items():
-                unresolved = max(0.0, float(physical.get(element, 0.0))) * float(
-                    shares.get("unresolved", 0.0)
+                origins_ordered = sorted(shares)
+                amounts = scale_weighted_parts(
+                    max(0.0, float(physical.get(element, 0.0))),
+                    [float(shares[origin]) for origin in origins_ordered],
+                )
+                unresolved = (
+                    amounts[origins_ordered.index("unresolved")]
+                    if "unresolved" in origins_ordered else 0.0
                 )
                 if unresolved > 0.0:
                     result.setdefault(account, {})[element] = unresolved
@@ -1035,13 +1061,29 @@ class AtomLedger:
                 _is_full_stock_kg_request(requested_kg, stored_kg)
                 or unauthorized_full_stock
             ):
-                debit_parts = _scaled_parts_with_largest_residual(
+                debit_parts = scale_weighted_parts(
                     stored_mol,
                     [
                         float(debit_lot_mol[index][species])
                         for index in debit_indices
                     ],
                 )
+                # Premise: _apply_lot subtracts debit lots sequentially from
+                # the canonical stock. Algebra: after independently scaling
+                # the parts, setting the final nonzero debit to the remaining
+                # physical stock makes that same projection land on exact
+                # zero; its fsum still closes to the stored amount.
+                last_nonzero = max(
+                    index
+                    for index, amount in enumerate(debit_parts)
+                    if amount > 0.0
+                )
+                physical_remaining = stored_mol
+                for index, amount in enumerate(debit_parts):
+                    if index == last_nonzero:
+                        debit_parts[index] = physical_remaining
+                        amount = physical_remaining
+                    physical_remaining -= amount
                 for index, amount in zip(debit_indices, debit_parts):
                     canonical_debits[index][species] = amount
                 canonicalized.add(species)
@@ -1062,7 +1104,7 @@ class AtomLedger:
                 for index, species_mol in enumerate(credit_lot_mol)
                 if float(species_mol.get(species, 0.0)) > 0.0
             ]
-            amounts = _scaled_parts_with_largest_residual(
+            amounts = scale_weighted_parts(
                 canonical[species],
                 [float(credit_lot_mol[index][species]) for index in present_lots],
             )
@@ -1430,12 +1472,17 @@ class AtomLedger:
                     f"account={lot.account!r}, species={species!r}, "
                     f"element={element!r}"
                 )
+            origins = sorted(MATERIAL_ORIGINS) + ["unresolved"]
+            origin_amounts = scale_weighted_parts(
+                demand,
+                [float(shares.get(origin, 0.0)) for origin in origins],
+            )
             species_debit = {
-                origin: demand * float(shares.get(origin, 0.0))
-                for origin in MATERIAL_ORIGINS
-                if float(shares.get(origin, 0.0)) > 0.0
+                origin: amount
+                for origin, amount in zip(origins, origin_amounts)
+                if origin != "unresolved" and amount > 0.0
             }
-            unresolved = demand * float(shares.get("unresolved", 0.0))
+            unresolved = origin_amounts[-1]
             debit_by_species[str(species)] = species_debit
             for origin, amount in species_debit.items():
                 origin_parts[origin].append(amount)
@@ -1528,14 +1575,18 @@ class AtomLedger:
                         element, 0.0
                     )
                     debit_species_physical_atoms[key][element] += float(physical)
-                # Account pools are mixed by element; distribute their origin
-                # debit over only the species physically in this debit lot.
-                # Multiplying by a dimensionless species fraction keeps tiny
-                # (e.g. 1e-180 mol) transfers representable.
+                # Account pools are mixed by element; distribute each origin
+                # debit over the species physically in this debit lot.
                 for origin, by_element in origin_atoms.items():
                     amount = float(by_element.get(element, 0.0))
-                    for species, physical in by_species.items():
-                        source_amount = amount * (float(physical) / total)
+                    species_names = list(by_species)
+                    source_amounts = scale_weighted_parts(
+                        amount,
+                        [float(by_species[species]) for species in species_names],
+                    )
+                    for species, source_amount in zip(
+                        species_names, source_amounts
+                    ):
                         if source_amount > 0.0:
                             key = (account, species)
                             per_element = debit_species_origin_atoms.setdefault(
@@ -1633,9 +1684,18 @@ class AtomLedger:
                         debit_species_physical_atoms.setdefault(key, {})[
                             element
                         ] = demand
-                        for origin in MATERIAL_ORIGINS:
-                            origin_amount = demand * float(shares.get(origin, 0.0))
-                            if origin_amount <= 0.0:
+                        origins = sorted(MATERIAL_ORIGINS) + ["unresolved"]
+                        origin_amounts = scale_weighted_parts(
+                            demand,
+                            [
+                                float(shares.get(origin, 0.0))
+                                for origin in origins
+                            ],
+                        )
+                        for origin, origin_amount in zip(
+                            origins, origin_amounts
+                        ):
+                            if origin == "unresolved" or origin_amount <= 0.0:
                                 continue
                             origin_allocation[origin][element] = (
                                 float(origin_allocation[origin].get(element, 0.0))
@@ -1645,9 +1705,7 @@ class AtomLedger:
                             debit_species_origin_atoms.setdefault(key, {}).setdefault(
                                 element, {}
                             )[origin] = origin_amount
-                        unresolved_amount = demand * float(
-                            shares.get("unresolved", 0.0)
-                        )
+                        unresolved_amount = origin_amounts[-1]
                         if unresolved_amount > 0.0:
                             unresolved_allocation[element] = (
                                 float(unresolved_allocation.get(element, 0.0))
@@ -1687,13 +1745,21 @@ class AtomLedger:
                             )
                         unresolved_allocation[element] = 0.0
                     else:
-                        for origin in MATERIAL_ORIGINS:
-                            origin_allocation[origin][element] = float(amount) * float(
-                                shares.get(origin, 0.0)
-                            )
-                        unresolved_allocation[element] = float(amount) * float(
-                            shares.get("unresolved", 0.0)
+                        origins = sorted(MATERIAL_ORIGINS) + ["unresolved"]
+                        origin_amounts = scale_weighted_parts(
+                            float(amount),
+                            [
+                                float(shares.get(origin, 0.0))
+                                for origin in origins
+                            ],
                         )
+                        for origin, origin_amount in zip(
+                            origins, origin_amounts
+                        ):
+                            if origin == "unresolved":
+                                unresolved_allocation[element] = origin_amount
+                            else:
+                                origin_allocation[origin][element] = origin_amount
                     methods[element] = "tracked"
                     origin_methods.setdefault(account, {})[element] = methods[element]
                 record_species_debit(
@@ -1858,7 +1924,7 @@ class AtomLedger:
                                     f"{account}.{species}.{element}"
                                 )
                             raw_sources = []
-                            source_amounts = _scaled_parts_with_largest_residual(
+                            source_amounts = scale_weighted_parts(
                                 amount,
                                 [source[2] for source in identity_matching],
                             )
@@ -1987,6 +2053,33 @@ class AtomLedger:
                                     raise OriginUnresolvedError(
                                         f"origin credit source has invalid origin {origin!r}"
                                     )
+                                if source_atoms < ONE_ATOM_MOL:
+                                    # A sub-atom source has no distinguishable
+                                    # origin label. Fold it into the largest
+                                    # origin share of this element's source.
+                                    origins = sorted(source_share_vector)
+                                    origin_parts = scale_weighted_parts(
+                                        source_atoms,
+                                        [
+                                            float(source_share_vector[key])
+                                            for key in origins
+                                        ],
+                                    )
+                                    origin = origins[max(
+                                        range(len(origins)),
+                                        key=lambda index: origin_parts[index],
+                                    )]
+                                    if origin == "unresolved":
+                                        unresolved_amount += source_atoms
+                                        credit_share_numerators[origin].append(
+                                            source_atoms
+                                        )
+                                    else:
+                                        origin_amounts[origin] += source_atoms
+                                        credit_share_numerators[origin].append(
+                                            source_atoms
+                                        )
+                                    continue
                                 source_origin_stock = float(
                                     source_origins.get(origin, 0.0)
                                 )
@@ -2016,26 +2109,33 @@ class AtomLedger:
                                 # Carry the source's stored composition into
                                 # this credit; do not reconstruct shares from
                                 # rounded origin amounts and physical stock.
-                                for origin, origin_share in source_share_vector.items():
-                                    if origin == "unresolved":
-                                        credit_share_numerators[origin].append(
-                                            source_atoms * float(origin_share)
-                                        )
-                                        continue
-                                    origin_amount = source_atoms * float(origin_share)
+                                origins = sorted(source_share_vector)
+                                origin_parts = scale_weighted_parts(
+                                    source_atoms,
+                                    [
+                                        float(source_share_vector[origin])
+                                        for origin in origins
+                                    ],
+                                )
+                                for origin, origin_amount in zip(
+                                    origins, origin_parts
+                                ):
                                     credit_share_numerators[origin].append(
                                         origin_amount
                                     )
+                                    if origin == "unresolved":
+                                        unresolved_amount += origin_amount
+                                        continue
                                     origin_amounts[origin] += origin_amount
                                     mapped_key = (
-                                        source_account, source_species, element,
+                                        source_account,
+                                        source_species,
+                                        element,
                                         str(origin),
                                     )
-                                    mapped_source_origin_atoms[mapped_key] += origin_amount
-                                unresolved_amount += (
-                                    source_atoms
-                                    * float(source_share_vector.get("unresolved", 0.0))
-                                )
+                                    mapped_source_origin_atoms[mapped_key] += (
+                                        origin_amount
+                                    )
                         if not _origin_close_enough(mapped_total, amount):
                             raise OriginUnresolvedError(
                                 "origin credit mapping does not cover credit atoms: "
@@ -2191,12 +2291,20 @@ class AtomLedger:
                             credit_origin_shares = target_species_origin_shares.get(
                                 element, {}
                             ).get(species, {})
+                            origins_ordered = sorted(credit_origin_shares)
+                            origin_amounts = scale_weighted_parts(
+                                float(credit_stock),
+                                [
+                                    float(credit_origin_shares[origin])
+                                    for origin in origins_ordered
+                                ],
+                            )
                             credit_vector = {
-                                (origin, campaign): (
-                                    float(credit_stock) * float(share)
+                                (origin, campaign): amount
+                                for origin, amount in zip(
+                                    origins_ordered, origin_amounts
                                 )
-                                for origin, share in credit_origin_shares.items()
-                                if float(share) > 0.0
+                                if amount > 0.0
                             }
                         else:
                             credit_vector = dict(
@@ -3094,67 +3202,6 @@ def _merge_element_amounts(
         destination[str(element)] = (
             float(destination.get(str(element), 0.0)) + float(amount)
         )
-
-
-def _scaled_parts_with_largest_residual(
-    total: float,
-    weights: list[float],
-) -> list[float]:
-    """Scale each positive weight independently, closing only on the largest.
-
-    Premise: the weights partition one amount and each positive route must
-    remain represented. Algebra: scale each part by its normalized weight;
-    if that product underflows, compute ``(total * weight) / fsum(weights)``.
-    Closure residue advances by ULPs on the largest part until the fsum is
-    exact or passes the target. Units are the units of ``total``. Limit:
-    callers pass positive weights and a positive total.
-    """
-    weight_total = math.fsum(weights)
-    total = float(total)
-    parts = []
-    for raw_weight in weights:
-        weight = float(raw_weight)
-        part = total * (weight / weight_total)
-        if weight > 0.0 and part == 0.0:
-            part = (total * weight) / weight_total
-        parts.append(part)
-    if not parts:
-        return parts
-    if any(weight > 0.0 and part == 0.0 for weight, part in zip(weights, parts)):
-        raise OriginUnresolvedError(
-            "positive allocation part is below the representable amount"
-        )
-    largest = max(range(len(parts)), key=lambda index: parts[index])
-    parts[largest] += total - math.fsum(parts)
-    if parts[largest] <= 0.0:
-        raise OriginUnresolvedError(
-            "allocation closure would erase the largest positive part"
-        )
-    closed_total = math.fsum(parts)
-    while closed_total != total:
-        direction = math.inf if closed_total < total else -math.inf
-        candidate = math.nextafter(parts[largest], direction)
-        if candidate <= 0.0 or not math.isfinite(candidate):
-            break
-        candidate_total = math.fsum((
-            *parts[:largest],
-            candidate,
-            *parts[largest + 1 :],
-        ))
-        if candidate_total == total:
-            parts[largest] = candidate
-            break
-        crossed = (
-            closed_total < total < candidate_total
-            or candidate_total < total < closed_total
-        )
-        if crossed:
-            if abs(candidate_total - total) < abs(closed_total - total):
-                parts[largest] = candidate
-            break
-        parts[largest] = candidate
-        closed_total = candidate_total
-    return parts
 
 
 def _merge_origin_share_vector(

@@ -1118,12 +1118,27 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                     applied_o2_mol = float(diagnostic["applied_o2_mol"])
                     unfunded_o2_mol = float(diagnostic["unfunded_o2_mol"])
                     committed_o2_debit_mol = 0.0
-                    if required_o2_mol > 0.0:
-                        transition_name = str(diagnostic["transition_name"])
+                    if required_o2_mol <= 0.0:
+                        continue
+                    if applied_o2_mol <= 0.0:
+                        # A refused positive demand has no committed transition
+                        # to match. Only allow it within the provider's
+                        # 1e-12 mol Fe2O3 resolution (= 5e-13 mol O2).
+                        assert str(diagnostic["status"]) == "refused"
+                        assert unfunded_o2_mol <= (
+                            0.5 * fe_redox_respeciation.NOOP_MOL
+                        )
+                        continue
+                    if applied_o2_mol > 0.0:
+                        # Production diagnostics name a transition only after
+                        # its proposal commits. Match that committed chemistry
+                        # transition from its published name and debit; a
+                        # refused, zero-applied diagnostic has no transition.
                         matching = [
                             transition
                             for transition in hour_transitions
-                            if transition.name == transition_name
+                            if transition.name
+                            == fe_redox_respeciation.TRANSITION_NAME
                             and math.isclose(
                                 math.fsum(
                                     _transition_account_species_mol(
@@ -1188,14 +1203,14 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
         required = row["required_o2_mol"]
         assert required > 0.0
         assert available + 1.0e-12 >= required
+        assert applied + unfunded == pytest.approx(
+            required, rel=1.0e-12, abs=1.0e-12
+        )
         assert applied == pytest.approx(required, rel=1.0e-12, abs=1.0e-12)
         assert row["committed_o2_debit_mol"] == pytest.approx(
             applied, rel=1.0e-12, abs=1.0e-12
         )
         assert unfunded == pytest.approx(0.0, rel=0.0, abs=1.0e-12)
-        assert applied + unfunded == pytest.approx(
-            required, rel=1.0e-12, abs=1.0e-12
-        )
     assert not c6_releases
     final_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)

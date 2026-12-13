@@ -141,6 +141,7 @@ from simulator.accounting.queries import (
     wall_deposit_candidate_kg as query_wall_deposit_candidate_kg,
     wall_deposit_candidates_by_segment_kg as query_wall_deposit_candidates_by_segment_kg,
 )
+from simulator.accounting.allocation import scale_weighted_parts
 from simulator.config import load_config_bundle
 from simulator.accounting.formulas import (
     resolve_catalog_species_formula,
@@ -11254,45 +11255,6 @@ def _stage_alpha_surface_key(stage: CondensationStage) -> str:
     return f'stage_{int(stage.stage_number)}'
 
 
-def _allocate_total_by_weights(
-    total: float,
-    weights: Mapping[str, float],
-) -> Dict[str, float]:
-    if total <= 0.0:
-        return {}
-    positive = [
-        (str(name), float(weight))
-        for name, weight in weights.items()
-        if float(weight) > 0.0
-    ]
-    weight_total = math.fsum(weight for _, weight in positive)
-    if weight_total <= 0.0:
-        return {}
-    amounts = [
-        float(total) * (weight / weight_total)
-        for _, weight in positive
-    ]
-    if any(
-        weight > 0.0 and amount == 0.0
-        for (_name, weight), amount in zip(positive, amounts)
-    ):
-        raise ValueError(
-            "positive wall-segment allocation is below the representable amount"
-        )
-    largest = max(range(len(amounts)), key=lambda index: amounts[index])
-    amounts[largest] += float(total) - math.fsum(amounts)
-    if amounts[largest] <= 0.0:
-        raise ValueError(
-            "wall-segment closure would erase the largest positive allocation"
-        )
-    return {
-        name: amount
-        for (name, _weight), amount in zip(positive, amounts)
-    }
-
-
-
-
 def _wall_segment_account_fractions(
     wall_deposit_by_segment_species: Mapping[str, Mapping[str, float]],
     species: str,
@@ -11302,7 +11264,7 @@ def _wall_segment_account_fractions(
     if wall_deposit_kg <= 0.0:
         return {}
     segment_by_name = {segment.name: segment for segment in pipe_segments}
-    fractions: Dict[str, float] = {}
+    segment_mass_by_account: Dict[str, float] = {}
     for segment_name, species_kg in wall_deposit_by_segment_species.items():
         segment_kg = float(species_kg.get(species, 0.0))
         if segment_kg <= 0.0:
@@ -11310,8 +11272,36 @@ def _wall_segment_account_fractions(
         segment = segment_by_name.get(segment_name)
         if segment is None:
             continue
-        fractions[segment.wall_deposit_account] = segment_kg / wall_deposit_kg
-    return _allocate_total_by_weights(1.0, fractions)
+        account = segment.wall_deposit_account
+        segment_mass_by_account[account] = math.fsum((
+            float(segment_mass_by_account.get(account, 0.0)), segment_kg
+        ))
+    items = list(segment_mass_by_account.items())
+    if not items:
+        return {}
+    molar_mass = resolve_species_formula(species).molar_mass_kg_per_mol()
+    mass_parts = scale_weighted_parts(
+        wall_deposit_kg,
+        [mass for _account, mass in items],
+        moles_per_unit=1.0 / molar_mass,
+    )
+    retained = [
+        (account, amount / wall_deposit_kg)
+        for (account, _mass), amount in zip(items, mass_parts)
+        if amount > 0.0
+    ]
+    if not retained:
+        return {}
+    fractions = scale_weighted_parts(
+        1.0,
+        [fraction for _account, fraction in retained],
+        moles_per_unit=None,
+    )
+    return {
+        account: fraction
+        for (account, _raw_fraction), fraction in zip(retained, fractions)
+        if fraction > 0.0
+    }
 
 
 def _segment_stage_number(stage_name: str) -> int | None:

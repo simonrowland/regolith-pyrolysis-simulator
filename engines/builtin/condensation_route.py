@@ -81,6 +81,7 @@ from engines.builtin._common import (
     reject_wrong_intent,
     unpack_controls,
 )
+from simulator.accounting.allocation import scale_weighted_parts
 from simulator.accounting.exceptions import OriginUnresolvedError
 from simulator.chemistry.kernel.capabilities import (
     CapabilityProfile,
@@ -103,34 +104,6 @@ from simulator.condensation import (
 from simulator.state import (
     declared_wall_deposit_accounts,
 )
-
-
-def _scale_partition_with_largest_residual(
-    total: float,
-    weights: Iterable[float],
-) -> list[float]:
-    values = [float(weight) for weight in weights]
-    weight_total = math.fsum(values)
-    if float(total) <= 0.0 or weight_total <= 0.0:
-        return [0.0 for _ in values]
-    parts = []
-    for weight in values:
-        part = float(total) * (weight / weight_total)
-        if weight > 0.0 and part == 0.0:
-            part = (float(total) * weight) / weight_total
-        parts.append(part)
-    if any(weight > 0.0 and part == 0.0 for weight, part in zip(values, parts)):
-        raise OriginUnresolvedError(
-            "positive condensation allocation is below the representable amount"
-        )
-    if parts:
-        largest = max(range(len(parts)), key=lambda index: parts[index])
-        parts[largest] += float(total) - math.fsum(parts)
-        if parts[largest] <= 0.0:
-            raise OriginUnresolvedError(
-                "condensation closure would erase the largest positive part"
-            )
-    return parts
 
 
 class BuiltinCondensationRouteProvider(ChemistryProvider):
@@ -1160,7 +1133,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             # Premise: account rows partition this baffle product. Each
             # amount is scaled independently; closure ulps go to the largest
             # account contribution, preserving any positive trace account.
-            shares = _scale_partition_with_largest_residual(
+            shares = scale_weighted_parts(
                 float(product_mol),
                 [account_mol for _account, account_mol in rows],
             )
@@ -2553,7 +2526,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         if fraction_total <= 0.0:
             return {}
         items = list(fractions.items())
-        amounts = _scale_partition_with_largest_residual(
+        amounts = scale_weighted_parts(
             wall_deposit_mol,
             [float(fraction) for _account, fraction in items],
         )
