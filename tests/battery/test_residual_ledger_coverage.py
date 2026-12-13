@@ -513,9 +513,10 @@ def _assert_writer_counts_withheld_rows(tmp_path: Path, monkeypatch) -> None:
             "candidate_request": {"engine": "internal-analytical"},
         }
 
-    held_row = payload(held_id, "held-key")
-    missing_row = payload(missing_id, "missing-key")
-    public_row = payload(public_id, "public-key")
+    # A key that is not a catalog identity marks the whole row unresolvable.
+    held_row = payload(held_id, held_id)
+    missing_row = payload(missing_id, missing_id)
+    public_row = payload(public_id, public_id)
     assert identity.resolver.source_class(held_row) == "held-out"
     assert identity.resolver.source_class(missing_row) == "unresolvable"
     assert identity.resolver.source_class(public_row) == "public"
@@ -590,9 +591,13 @@ def _assert_writer_counts_withheld_rows(tmp_path: Path, monkeypatch) -> None:
     write_residuals_jsonl = score_module.write_residuals_jsonl
     write_residuals_jsonl(
         (
-            factories.residual("held-key", held_id),
-            factories.residual("missing-key", missing_id),
-            factories.residual("public-key", public_id),
+            factories.residual(
+                held_id, held_id, experiment_id=held.experiment_id
+            ),
+            factories.residual(missing_id, missing_id),
+            factories.residual(
+                public_id, public_id, experiment_id=public.experiment_id
+            ),
         ),
         {},
         direct,
@@ -646,6 +651,7 @@ def green_compilation_tier(tmp_path_factory):
 
     import importlib.util
     import subprocess
+    import sys
 
     directory = tmp_path_factory.mktemp("d896-compilation-tier")
     path = directory / "compilation_tier_d896.py"
@@ -655,15 +661,19 @@ def green_compilation_tier(tmp_path_factory):
             cwd=REPO_ROOT,
         )
     )
-    spec = importlib.util.spec_from_file_location(
-        "compilation_tier_d896_w1212b1410int", path
-    )
+    module_name = "compilation_tier_d896_w1212b1410int"
+    spec = importlib.util.spec_from_file_location(module_name, path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
+    # Dataclass string annotations look up the class module. The lookup
+    # misses, and the class body raises, unless the module is registered
+    # before exec.
+    sys.modules[module_name] = module
     try:
         spec.loader.exec_module(module)
         yield module
     finally:
+        sys.modules.pop(module_name, None)
         path.unlink(missing_ok=True)
 
 
