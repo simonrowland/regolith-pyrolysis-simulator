@@ -245,8 +245,9 @@ def test_isothermal_loss_series_shares_one_trajectory(monkeypatch):
     real_solve_ivp = scipy.integrate.solve_ivp
 
     def count_solver_calls(*args, **kwargs):
-        solver_calls.append((args[1], args[2]))
-        return real_solve_ivp(*args, **kwargs)
+        result = real_solve_ivp(*args, **kwargs)
+        solver_calls.append(result.nfev)
+        return result
 
     monkeypatch.setattr(scipy.integrate, "solve_ivp", count_solver_calls)
     integrations = []
@@ -271,6 +272,7 @@ def test_isothermal_loss_series_shares_one_trajectory(monkeypatch):
     }
     assert len(integrations) == 3
     assert len(solver_calls) == 3
+    per_row_solver_work = sum(solver_calls)
 
     integrations.clear()
     solver_calls.clear()
@@ -287,26 +289,57 @@ def test_isothermal_loss_series_shares_one_trajectory(monkeypatch):
     }
 
     assert len(integrations) == 1
-    assert len(solver_calls) == 1
-    for observation_id, expected in per_row.items():
-        actual = shared[observation_id]
-        assert actual["composition_wt_pct"] == pytest.approx(
-            expected["composition_wt_pct"], rel=1e-7, abs=1e-9
+    assert len(solver_calls) == 3
+    assert sum(solver_calls) < per_row_solver_work
+    # Disable sharing while retaining every sibling and the same caller cache.
+    with monkeypatch.context() as mutation:
+        mutation.setattr(residue, "_isothermal_loss_series_targets", lambda *_: ())
+        integrations.clear()
+        for reference in references:
+            predict_knudsen_residue_composition(
+                "internal-analytical", reference, experiment, rows,
+                trajectory_cache=trajectory_cache,
+            )
+        assert len(integrations) == len(references)
+
+    def tight_solver(*args, **kwargs):
+        kwargs["rtol"] = 1e-12
+        kwargs["atol"] *= 1e-4
+        return real_solve_ivp(*args, **kwargs)
+
+    monkeypatch.setattr(scipy.integrate, "solve_ivp", tight_solver)
+    for reference in references:
+        expected = predict_knudsen_residue_composition(
+            "internal-analytical", reference, experiment, rows
         )
-        assert actual["final_inventory_mol"] == pytest.approx(
-            expected["final_inventory_mol"], rel=1e-7, abs=1e-12
-        )
-        actual_diagnostic = actual["linear_temperature_diagnostic"]
-        expected_diagnostic = expected["linear_temperature_diagnostic"]
-        assert actual_diagnostic.keys() == expected_diagnostic.keys()
-        assert actual_diagnostic["composition_wt_pct"] == pytest.approx(
-            expected_diagnostic["composition_wt_pct"], rel=1e-7, abs=1e-9
-        )
-        assert actual_diagnostic["difference_from_step_hold_wt_pct"] == pytest.approx(
-            expected_diagnostic["difference_from_step_hold_wt_pct"],
-            rel=1e-7,
-            abs=1e-9,
-        )
+        for predictions in (per_row, shared):
+            actual = predictions[reference.observation_id]
+            for key in ("composition_wt_pct", "final_inventory_mol"):
+                assert actual[key] == pytest.approx(expected[key], rel=1e-8, abs=1e-12)
+            diagnostic = actual["linear_temperature_diagnostic"]
+            assert diagnostic["composition_wt_pct"] == actual["composition_wt_pct"]
+            assert all(
+                delta == 0 for delta in diagnostic["difference_from_step_hold_wt_pct"].values()
+            )
+
+
+@pytest.mark.engine_cache_off
+def test_isothermal_trajectory_is_separate_at_another_pressure(monkeypatch):
+    _stub_fe_o2_engine(monkeypatch)
+    low, high, rows = _isothermal_rows()
+    experiment = _experiment(
+        State.unknown("method unprinted"), regime="vacuum_chamber_pyrolysis"
+    )
+    cache = {}
+    for pressure in ("0.01", "0.02"):
+        environment = replace(experiment.pressure_environment, **_pressure(pressure))
+        for reference in (low, high):
+            predict_knudsen_residue_composition(
+                "internal-analytical", reference,
+                replace(experiment, pressure_environment=environment), rows,
+                trajectory_cache=cache,
+            )
+    assert len(cache) == 2
 
 
 def test_quench_regime_is_not_a_vacuum_campaign():

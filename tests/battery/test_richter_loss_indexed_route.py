@@ -116,7 +116,9 @@ def _sentinel(
 def _stub_predictors(called: list[tuple[str, str]]):
     """Stubs whose parameters accept the production call, including cache=None."""
 
-    def knudsen(context, reference, engine, cache=None):
+    def knudsen(
+        context, reference, engine, cache=None, *, trajectory_cache=None
+    ):
         called.append(("knudsen", reference.observation_id))
         return _sentinel(
             reference, engine, f"{engine.value}:knudsen_residue_extent"

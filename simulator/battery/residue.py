@@ -1425,7 +1425,9 @@ def integrate_knudsen_residue_inventory(
     snapshots: dict[float, KnudsenResidueSnapshot] = {}
     xi = 0.0
     previous_endpoint, previous_temperature = 0.0, path[0][1]
-    absolute_tolerance = 1e-12 * math.fsum(inventory.values())
+    # Segmented captures carry error across stops. Keep their tighter tolerances
+    # until the tight per-row reference converges across the full UY series.
+    absolute_tolerance = (1e-13 if capture_targets else 1e-12) * math.fsum(inventory.values())
 
     def snapshot_from_state(amounts) -> KnudsenResidueSnapshot:
         snapshot_inventory = dict(zip(parents, amounts[:oxygen_index]))
@@ -1504,52 +1506,47 @@ def integrate_knudsen_residue_inventory(
             return ([-parent_draw[k] for k in parents] + [-oxygen_draw]
                     + [products[k] for k in gases])
 
-        while xi < stop:
-            event_indices = [i for i, k in enumerate(parents)
-                             if state[i] > 0.0 and any(term.source.parent_oxide == k for term in terms)]
-            if state[oxygen_index] > 0.0:
-                event_indices.append(oxygen_index)
-            events = []
-            for index in event_indices:
-                def exhausted(extent, amounts, index=index):
-                    return amounts[index]
-                exhausted.terminal = True
-                exhausted.direction = -1
-                events.append(exhausted)
-            solution = solve_ivp(
-                derivative, (xi, stop), state, method="DOP853", events=events,
-                rtol=1e-8, atol=absolute_tolerance,
-                dense_output=bool(capture_targets),
-            )
-            if not solution.success:
-                raise ResidueInventoryRefusal("knudsen_extent_nonconvergence", solution.message)
-            state = [float(v) for v in solution.y[:, -1]]
-            xi = float(solution.t[-1])
-            for index, hits in zip(event_indices, solution.t_events):
-                if len(hits):
-                    if index == oxygen_index and xi < stop:
-                        raise ResidueInventoryRefusal(
-                            "knudsen_near_saturation_oxygen_exhausted",
-                            "source-conditioned effusion requires more oxygen than the weighed charge contains",
-                        )
-                    state[index] = 0.0
-            if any(v < -absolute_tolerance for v in state):
-                raise ResidueInventoryRefusal("knudsen_inventory_negative")
-            state = [max(0.0, v) for v in state]
-            if capture_targets:
-                for capture_target in capture_targets:
-                    if capture_target in snapshots or capture_target < previous_endpoint:
-                        continue
-                    if capture_target > xi:
-                        continue
-                    if abs(capture_target - xi) <= 1e-15:
-                        amounts = state
-                    else:
-                        amounts = [
-                            max(0.0, float(value))
-                            for value in solution.sol(capture_target)
-                        ]
-                    snapshots[capture_target] = snapshot_from_state(amounts)
+        capture_stops = tuple(
+            capture_target
+            for capture_target in capture_targets
+            if xi < capture_target < stop
+        )
+        segment_stops = (*capture_stops, stop)
+        for segment_stop in segment_stops:
+            while xi < segment_stop:
+                event_indices = [i for i, k in enumerate(parents)
+                                 if state[i] > 0.0 and any(term.source.parent_oxide == k for term in terms)]
+                if state[oxygen_index] > 0.0:
+                    event_indices.append(oxygen_index)
+                events = []
+                for index in event_indices:
+                    def exhausted(extent, amounts, index=index):
+                        return amounts[index]
+                    exhausted.terminal = True
+                    exhausted.direction = -1
+                    events.append(exhausted)
+                solution = solve_ivp(
+                    derivative, (xi, segment_stop), state, method="DOP853", events=events,
+                    rtol=1e-9 if capture_targets else 1e-8,
+                    atol=absolute_tolerance,
+                )
+                if not solution.success:
+                    raise ResidueInventoryRefusal("knudsen_extent_nonconvergence", solution.message)
+                state = [float(v) for v in solution.y[:, -1]]
+                xi = float(solution.t[-1])
+                for index, hits in zip(event_indices, solution.t_events):
+                    if len(hits):
+                        if index == oxygen_index and xi < segment_stop:
+                            raise ResidueInventoryRefusal(
+                                "knudsen_near_saturation_oxygen_exhausted",
+                                "source-conditioned effusion requires more oxygen than the weighed charge contains",
+                            )
+                        state[index] = 0.0
+                if any(v < -absolute_tolerance for v in state):
+                    raise ResidueInventoryRefusal("knudsen_inventory_negative")
+                state = [max(0.0, v) for v in state]
+            if segment_stop in capture_targets:
+                snapshots[segment_stop] = snapshot_from_state(state)
         previous_endpoint, previous_temperature = endpoint, temperature
         if xi >= target:
             break
