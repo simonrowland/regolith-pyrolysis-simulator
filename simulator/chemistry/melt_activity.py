@@ -11,6 +11,7 @@ import math
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 from simulator.physical_constants import GAS_CONSTANT, J_PER_KJ, PA_PER_BAR
@@ -92,9 +93,12 @@ class MeltOxideActivityCoefficient:
         # Unit check: both the source endpoints and printed resolution are K.
         # Sanity: 1600 C + 273.15 = 1873.15 K, inside [1872.5, 1873.5] K;
         # 1874 K remains outside that band.
-        half_resolution = float(self.printed_resolution_K) / 2.0
         low, high = self.valid_range_K
-        return (float(low) - half_resolution, float(high) + half_resolution)
+        half_resolution = Decimal(str(self.printed_resolution_K)) / Decimal(2)
+        return (
+            float(Decimal(str(low)) - half_resolution),
+            float(Decimal(str(high)) + half_resolution),
+        )
 
 
 # provenance: gamma_alkali_melt_activity
@@ -360,13 +364,14 @@ class MeltOxideActivity:
         }
         if self.temperature_K is not None:
             payload["melt_oxide_activity_temperature_K"] = self.temperature_K
-            domain_authority = melt_oxide_gamma_domain_authority(
-                self.parent_oxide,
-                self.temperature_K,
-                gamma=self.gamma,
-            )
-            if domain_authority is not None:
-                payload["gamma_domain_authority"] = domain_authority
+            if self.activity_model == MELT_OXIDE_TABLE_GAMMA_MODEL:
+                domain_authority = melt_oxide_gamma_domain_authority(
+                    self.parent_oxide,
+                    self.temperature_K,
+                    gamma=self.gamma,
+                )
+                if domain_authority is not None:
+                    payload["gamma_domain_authority"] = domain_authority
         # b-133 P-carrier overlay: catalog + evaporation evidence keys.
         if self.parent_oxide == "P2O5":
             payload["melt_parent_oxide_activity"] = self.thermodynamic_parent_activity()
@@ -1253,7 +1258,9 @@ def _vapour_authority(
     )
     if coeff is None or coeff.valid_range_K is None:
         return "extrapolated", ideal
-    low, high = (float(coeff.valid_range_K[0]), float(coeff.valid_range_K[1]))
+    comparison_range = coeff.comparison_range_K
+    assert comparison_range is not None
+    low, high = comparison_range
     if low <= temperature_K <= high:
         return "bridge", ideal
     return "extrapolated", ideal

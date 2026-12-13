@@ -117,6 +117,7 @@ from simulator.chemistry.melt_activity import (  # noqa: E402
     ALPHAMELTS_CROSS_CHECK_STATUS,
     MELT_OXIDE_ACTIVITY_LIMITATION,
     MELT_OXIDE_ACTIVITY_TIER,
+    MELT_OXIDE_TABLE_GAMMA_MODEL,
     melt_oxide_activity,
     normalize_high_t_melt_activity,
     single_cation_mole_fractions,
@@ -1737,6 +1738,9 @@ def _gamma_domain_authority(
     oxide_activity: Any,
 ) -> dict[str, Any] | None:
     """Typed authority status for temperature-anchored gamma table rows."""
+
+    if oxide_activity.activity_model != MELT_OXIDE_TABLE_GAMMA_MODEL:
+        return None
 
     from simulator.chemistry.melt_activity import (
         melt_oxide_gamma_domain_authority,
