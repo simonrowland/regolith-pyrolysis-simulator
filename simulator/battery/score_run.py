@@ -448,6 +448,7 @@ def _score_store_with_decisions(
     residue_prediction_cache: dict[
         tuple[str, Engine, frozenset[str] | None], Mapping[str, object]
     ] = {}
+    loss_indexed_trajectory_cache: dict[tuple[object, ...], object] = {}
     try:
         with _bound_work_inputs(
             context.works,
@@ -654,7 +655,11 @@ def _score_store_with_decisions(
                             ).route != "not_loss_indexed"
                         ):
                             prediction = _knudsen_residue_prediction(
-                                context, point, engine, residue_prediction_cache,
+                                context,
+                                point,
+                                engine,
+                                residue_prediction_cache,
+                                trajectory_cache=loss_indexed_trajectory_cache,
                             )
                         if (
                             prediction is None

@@ -249,6 +249,14 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "carries_disclosure": True,
         "how": 'Per score-run residue prediction cache keyed by source, engine, and selected rows. Scorer readers accept stored disclosures before returning predictions.',
     },
+    'store:simulator/battery/score_run.py:loss_indexed_trajectory_cache': {
+        "path": 'simulator/battery/score_run.py',
+        "line": 451,
+        "kind": 'store',
+        "name": 'loss_indexed_trajectory_cache',
+        "carries_disclosure": True,
+        "how": 'Per score-run snapshots for a shared loss-indexed residue trajectory, keyed by engine, initial inventory, channels, pressure, temperature, oxygen potential, and loss coordinates. Residue-owner cache hits replay engine metadata, flags, omission notices, and ferric-fold notices.',
+    },
     'store:simulator/battery/score.py:residue_prediction_cache': {
         "path": 'simulator/battery/score.py',
         "line": 19827,
@@ -515,7 +523,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_e15_binding_log10_k': {
         "path": 'simulator/battery/score.py',
-        "line": 27136,
+        "line": 27139,
         "kind": 'lru',
         "name": '_e15_binding_log10_k',
         "carries_disclosure": False,
@@ -547,7 +555,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_literature_extract': {
         "path": 'simulator/battery/score.py',
-        "line": 20980,
+        "line": 20983,
         "kind": 'lru',
         "name": '_literature_extract',
         "carries_disclosure": False,
@@ -555,7 +563,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_printed_run_inputs': {
         "path": 'simulator/battery/score.py',
-        "line": 21093,
+        "line": 21096,
         "kind": 'lru',
         "name": '_printed_run_inputs',
         "carries_disclosure": False,
@@ -915,7 +923,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 7674,
+        "line": 7892,
         "kind": 'store',
         "name": 'pressure_cache',
         "carries_disclosure": True,
@@ -923,7 +931,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_state_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 1658,
+        "line": 1722,
         "kind": 'store',
         "name": 'pressure_state_cache',
         "carries_disclosure": True,
@@ -931,7 +939,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:_row_metadata_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 31905,
+        "line": 31908,
         "kind": 'store',
         "name": '_row_metadata_cache',
         "carries_disclosure": False,

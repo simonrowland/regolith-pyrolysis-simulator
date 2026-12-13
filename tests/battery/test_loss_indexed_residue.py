@@ -211,6 +211,99 @@ def test_vacuum_without_a_printed_loss_stays_on_the_time_clock():
     assert decision.route == "not_loss_indexed"
 
 
+@pytest.mark.engine_cache_off
+def test_isothermal_loss_series_shares_one_trajectory(monkeypatch):
+    import scipy.integrate
+    import simulator.battery.residue as residue
+
+    references = tuple(
+        _observation(
+            f"series-{index}",
+            Quantity.RESIDUE_COMPONENT_COMPOSITION,
+            "2000",
+            "40",
+        )
+        for index in range(3)
+    )
+    losses = tuple(
+        _observation(
+            f"{reference.observation_id}::mass_loss_fraction",
+            Quantity.MASS_LOSS_FRACTION,
+            "2000",
+            fraction,
+        )
+        for reference, fraction in zip(references, ("0.05", "0.10", "0.20"))
+    )
+    rows = (*references, *losses)
+    experiment = _experiment(
+        State.unknown("method unprinted"),
+        regime="vacuum_chamber_pyrolysis",
+    )
+    _stub_fe_o2_engine(monkeypatch)
+
+    per_row = {
+        reference.observation_id: predict_knudsen_residue_composition(
+            "internal-analytical",
+            reference,
+            experiment,
+            (reference, loss),
+        )
+        for reference, loss in zip(references, losses)
+    }
+
+    solver_calls = []
+    real_solve_ivp = scipy.integrate.solve_ivp
+
+    def count_solver_calls(*args, **kwargs):
+        solver_calls.append((args[1], args[2]))
+        return real_solve_ivp(*args, **kwargs)
+
+    monkeypatch.setattr(scipy.integrate, "solve_ivp", count_solver_calls)
+    integrations = []
+    real_integrator = residue.integrate_knudsen_residue_inventory
+
+    def count_integrations(*args, **kwargs):
+        integrations.append(float(kwargs["measured_mass_loss_fraction"]))
+        return real_integrator(*args, **kwargs)
+
+    monkeypatch.setattr(
+        residue, "integrate_knudsen_residue_inventory", count_integrations
+    )
+    trajectory_cache = {}
+    shared = {
+        reference.observation_id: predict_knudsen_residue_composition(
+            "internal-analytical",
+            reference,
+            experiment,
+            rows,
+            trajectory_cache=trajectory_cache,
+        )
+        for reference in references
+    }
+
+    assert len(integrations) == 1
+    assert len(solver_calls) == 1
+    for observation_id, expected in per_row.items():
+        actual = shared[observation_id]
+        assert actual["composition_wt_pct"] == pytest.approx(
+            expected["composition_wt_pct"], rel=1e-7, abs=1e-9
+        )
+        assert actual["final_inventory_mol"] == pytest.approx(
+            expected["final_inventory_mol"], rel=1e-7, abs=1e-12
+        )
+        actual_diagnostic = actual["linear_temperature_diagnostic"]
+        expected_diagnostic = expected["linear_temperature_diagnostic"]
+        assert actual_diagnostic.keys() == expected_diagnostic.keys()
+        assert actual_diagnostic["composition_wt_pct"] == pytest.approx(
+            expected_diagnostic["composition_wt_pct"], rel=1e-7, abs=1e-9
+        )
+        assert actual_diagnostic["difference_from_step_hold_wt_pct"] == pytest.approx(
+            expected_diagnostic["difference_from_step_hold_wt_pct"],
+            rel=1e-7,
+            abs=1e-9,
+        )
+
+
 def test_quench_regime_is_not_a_vacuum_campaign():
     low, _high, rows = _isothermal_rows()
     experiment = _experiment(

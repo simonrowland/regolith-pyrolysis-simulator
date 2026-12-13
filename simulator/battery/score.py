@@ -20266,6 +20266,8 @@ def _knudsen_residue_prediction(
     cache: dict[
         tuple[str, Engine, frozenset[str] | None], Mapping[str, object]
     ] | None = None,
+    *,
+    trajectory_cache: dict[tuple[object, ...], object] | None = None,
 ) -> EnginePrediction:
     """Translate the residue owner's extent result to the scoring contract."""
     quantity = quantity_token(reference.identity)
@@ -20305,6 +20307,7 @@ def _knudsen_residue_prediction(
                 engine.value, reference, experiment, context.observations.values(),
                 _bench_for_score(experiment, context.benches) if experiment is not None else None,
                 source_document=source_document,
+                trajectory_cache=trajectory_cache,
             )
             if cache is not None:
                 _residue_prediction_cache_entry(
