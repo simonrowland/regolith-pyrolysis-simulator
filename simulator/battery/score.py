@@ -329,12 +329,17 @@ from simulator.battery.composition import (
     chloride_component_symbol,
     composition_wt_pct,
     element_mass_fraction_redox,
+    element_wt_percent_of_oxide_phase,
     element_wt_percent_on_printed_analysis,
     elemental_charge_symbol,
     excluded_component_notice_reason,
     partition_engine_components,
     phase_ppm_mass_as_wt_percent,
     phase_printed_mole_amounts_to_wt_percent,
+)
+from simulator.feedstock_composition import (
+    _TOTAL_IRON_AS_FEO_KEYS,
+    feot_equivalent_wt_pct,
 )
 from simulator.battery.source_lineage import (
     ACTIVITY_ANCHORS, KRESS91, SOURCE_RELATION_SAME_INPUT_PENDING_LINEAGE,
@@ -13995,32 +14000,76 @@ def _printed_fo2_log10_bar(identity: Identity) -> float | None:
     return float(pa.log10() - PA_PER_BAR_DEC.log10())
 
 
+def _phase_names_for_role(names: Iterable[str], role: PhaseRole) -> list[str]:
+    exact = [name for name in names if name.casefold() == role.value]
+    if exact:
+        return exact
+    if role in {PhaseRole.MELT, PhaseRole.SLAG, PhaseRole.GLASS}:
+        return [name for name in names if name.casefold() in _LIQUID_PHASE_NAMES]
+    needles = ("metal", "alloy") if role is PhaseRole.METAL else ("matte", "sulfide")
+    return [
+        name
+        for name in names
+        if any(needle in name.casefold() for needle in needles)
+    ]
+
+
 def _select_phase_composition(
     result: EquilibriumResult, role: PhaseRole
 ) -> tuple[Mapping[str, float] | None, str | None]:
+    if (
+        getattr(result, "status", "ok") != "ok"
+        or getattr(result, "phase_assemblage_available", True) is False
+    ):
+        return None, "phase_assemblage_unavailable"
     comps = dict(result.phase_compositions or {})
-    exact = [name for name in comps if name.casefold() == role.value]
-    if len(exact) > 1:
+    matches = _phase_names_for_role(comps, role)
+    if len(matches) > 1:
         return None, "ambiguous_phase"
-    if len(exact) == 1:
-        return comps[exact[0]], None
+    if len(matches) == 1:
+        return comps[matches[0]], None
     if role in {PhaseRole.MELT, PhaseRole.SLAG, PhaseRole.GLASS}:
-        liquids = [name for name in comps if name.casefold() in _LIQUID_PHASE_NAMES]
-        if len(liquids) > 1:
-            return None, "ambiguous_phase"
-        if len(liquids) == 1:
-            return comps[liquids[0]], None
         liquid = dict(result.liquid_composition_wt_pct or {})
         if liquid:
             return liquid, None
-        return None, "phase_not_in_assemblage"
-    needles = ("metal", "alloy") if role is PhaseRole.METAL else ("matte", "sulfide")
-    hits = [name for name in comps if any(needle in name.casefold() for needle in needles)]
-    if len(hits) > 1:
-        return None, "ambiguous_phase"
-    if len(hits) == 1:
-        return comps[hits[0]], None
+    stable_phases = tuple(getattr(result, "phases_present", ()) or ())
+    if stable_phases and not _phase_names_for_role(stable_phases, role):
+        return None, "predicted_phase_absent"
     return None, "phase_not_in_assemblage"
+
+
+def _phase_selection_refusal_detail(
+    result: EquilibriumResult,
+    role: PhaseRole,
+    engine: Engine,
+    issue: str | None,
+) -> dict[str, object]:
+    detail: dict[str, object] = {
+        "reason": issue or "phase_not_in_assemblage",
+        "phase_role": role.value,
+        "engine": engine.value,
+    }
+    if issue == "phase_assemblage_unavailable":
+        status = getattr(result, "status", None)
+        if isinstance(status, str):
+            detail["engine_status"] = status
+        if getattr(result, "phase_assemblage_available", True) is False:
+            detail["phase_assemblage_available"] = False
+        diagnostics = getattr(result, "diagnostics", None)
+        backend_reason = (
+            diagnostics.get("backend_status_reason")
+            if isinstance(diagnostics, Mapping)
+            else None
+        )
+        if isinstance(backend_reason, str) and backend_reason:
+            detail["backend_status_reason"] = backend_reason
+    elif issue == "predicted_phase_absent":
+        detail["phase"] = role.value
+        detail["converged"] = True
+        detail["predicted_assemblage"] = sorted(
+            str(name) for name in (getattr(result, "phases_present", ()) or ())
+        )
+    return detail
 
 
 def _component_wt(
@@ -14030,6 +14079,15 @@ def _component_wt(
     oxide: bool,
     phase: str,
 ) -> tuple[float | None, tuple[str, ...]]:
+    total_iron_alias = oxide and formula.strip().casefold() in {
+        key.casefold() for key in _TOTAL_IRON_AS_FEO_KEYS
+    }
+    if total_iron_alias:
+        iron_components = ("FeO", "Fe2O3", *_TOTAL_IRON_AS_FEO_KEYS)
+        if not any(component in phase_map for component in iron_components):
+            return None, ()
+        return feot_equivalent_wt_pct(phase_map), ()
+
     matched, repair_notices = _match_reported_species_with_notices(
         formula,
         phase_map,
@@ -14037,9 +14095,16 @@ def _component_wt(
         notice_field="phase_compositions",
         notice_phase=phase,
     )
-    if matched is None:
-        return None, repair_notices
-    return matched[1], repair_notices
+    if matched is not None:
+        return matched[1], repair_notices
+    if oxide:
+        amount = element_wt_percent_of_oxide_phase(
+            phase_map,
+            canonical_element_symbol(formula),
+        )
+        if amount is not None:
+            return float(amount), repair_notices
+    return None, repair_notices
 
 
 def _subtype_text(identity: Identity) -> str | None:
@@ -14605,11 +14670,7 @@ def _predict_element_mass_fraction_phase(
     if phase_map is None:
         return refused(
             RefusalReason.UNSUPPORTED,
-            {
-                "reason": phase_issue or "phase_not_in_assemblage",
-                "phase_role": role.value,
-                "engine": engine.value,
-            },
+            _phase_selection_refusal_detail(result, role, engine, phase_issue),
             notices=notices,
         )
     charge_mass = decision.charge_mass_g_per_100g
@@ -15091,11 +15152,7 @@ def _predict_phase_row(
     if phase_map is None:
         return refused(
             RefusalReason.UNSUPPORTED,
-            {
-                "reason": phase_issue or "phase_not_in_assemblage",
-                "phase_role": role.value,
-                "engine": engine.value,
-            },
+            _phase_selection_refusal_detail(result, role, engine, phase_issue),
             notices=exclusion_notices,
         )
     # Capacity uses the solute weight percent, including an elemental label.
@@ -15131,11 +15188,12 @@ def _predict_phase_row(
         if counter_map is None:
             return refused(
                 RefusalReason.UNSUPPORTED,
-                {
-                    "reason": counter_issue or "phase_not_in_assemblage",
-                    "phase_role": counter.value,
-                    "engine": engine.value,
-                },
+                _phase_selection_refusal_detail(
+                    result,
+                    counter,
+                    engine,
+                    counter_issue,
+                ),
                 notices=notices,
             )
         counter_oxide = counter in {PhaseRole.MELT, PhaseRole.SLAG, PhaseRole.GLASS}
