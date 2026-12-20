@@ -4492,7 +4492,6 @@ class EvaporationMixin:
         }
         provider_evaluations: dict[int, tuple[Any, ...]] = {}
         next_evaluation_id = 1
-        closure_evaluation_ids: set[int] = set()
         closure_transport_pO2_bar = None
         closure_succeeded = False
         closure_evaluated = False
@@ -4925,6 +4924,17 @@ class EvaporationMixin:
                         evaluation_id_by_species[species] = (
                             fresh_evaluation_id
                         )
+                        if species in catalog_continuation_species:
+                            continued = flux_overlay_report['catalog_continuation_flux_species']
+                            if species in continued:
+                                continued.remove(species)
+                            sources = flux_overlay_report.setdefault(
+                                'selected_pressure_source_by_species', {}
+                            )
+                            if isinstance(response_sources, Mapping) and species in response_sources:
+                                sources[species] = response_sources[species]
+                            else:
+                                sources.pop(species, None)
                     unknown_absence_snapshot_species.discard(species)
                     continue
                 if (
@@ -5279,18 +5289,6 @@ class EvaporationMixin:
                 and species not in closure_failures
             }
             if active_after_proof == active_species:
-                closure_evaluation_ids = {
-                    evaluation_id_by_species[species]
-                    for species in current_publication
-                    if species in evaluation_id_by_species
-                }
-                closure_evaluation_ids.update(
-                    evaluation_id_by_species[species]
-                    for species, snapshot in snapshots.items()
-                    if _is_cap_proof_evaluation_for_closure(
-                        species, snapshot, evaluation_id_by_species
-                    )
-                )
                 closure_transport_pO2_bar = iteration_transport_pO2
                 closure_succeeded = True
                 initial_closure_outcome = (
@@ -5334,18 +5332,6 @@ class EvaporationMixin:
             ):
                 # An empty active set reached by cap-zero proofs is a closed
                 # result, just like an unchanged active set.
-                closure_evaluation_ids = {
-                    evaluation_id_by_species[species]
-                    for species in current_publication
-                    if species in evaluation_id_by_species
-                }
-                closure_evaluation_ids.update(
-                    evaluation_id_by_species[species]
-                    for species, snapshot in snapshots.items()
-                    if _is_cap_proof_evaluation_for_closure(
-                        species, snapshot, evaluation_id_by_species
-                    )
-                )
                 closure_transport_pO2_bar = iteration_transport_pO2
                 closure_succeeded = True
                 active_species = active_after_proof
@@ -5365,17 +5351,26 @@ class EvaporationMixin:
         if not capacity_solve and closure_succeeded:
             from simulator.core import _publish_vapor_pressure_kernel_result
 
+            cap_proofs = {
+                species for species, snapshot in snapshots.items()
+                if _is_cap_proof_evaluation_for_closure(
+                    species, snapshot, evaluation_id_by_species
+                )
+            }
+            # Catalog continuations have initial ID 0 but no provider evaluation.
+            closure_evaluation_ids = {
+                evaluation_id_by_species[species]
+                for species in current_publication.keys() | cap_proofs
+                if species in evaluation_id_by_species
+                and (evaluation_id_by_species[species] != 0
+                     or species not in catalog_continuation_species)
+            }
+
             def expected_publication_species() -> set[str]:
                 with compatibility_pressure_read_context('reporting_projection'):
                     published, _ = _finite_live_map(
                         getattr(equilibrium, 'vapor_pressures_Pa', None)
                     )
-                cap_proofs = {
-                    species for species, snapshot in snapshots.items()
-                    if _is_cap_proof_evaluation_for_closure(
-                        species, snapshot, evaluation_id_by_species
-                    )
-                }
                 retained = requested_candidates.intersection(published)
                 fresh_ids = closure_evaluation_ids - {0}
                 return retained | {

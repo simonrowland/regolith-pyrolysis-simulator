@@ -1642,6 +1642,7 @@ def test_interval_transport_without_closure_uses_only_recorded_refresh(
     (
         'mixed-ok',
         'catalog-continuation',
+        'catalog-replaced',
         'mixed-unavailable',
         'mixed-missing-map',
         'mixed-partial-ok',
@@ -1681,7 +1682,8 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
     if dropped:
         sim._last_vapor_pressure_diagnostic['pO2_bar'] = 0.001
         sim._evaluated_transport_pO2_bar = 0.001
-    if publication_case == 'catalog-continuation':
+    catalog_admitted = publication_case in {'catalog-continuation', 'catalog-replaced'}
+    if catalog_admitted:
         equilibrium.vapor_pressures_Pa.pop('Na')
         sim._last_vapor_pressure_diagnostic['vapor_pressures_Pa'] = dict(
             equilibrium.vapor_pressures_Pa
@@ -1710,7 +1712,10 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
     }
     if publication_case == 'single-evaluation':
         initial_prices = {name: initial_equilibrium_pressures[name] for name in species}
-    if publication_case == 'catalog-continuation':
+    if catalog_admitted:
+        overlay['selected_pressure_source_by_species'] = {
+            'Na': 'vapour_batch_catalog_continuation'
+        }
         overlay['catalog_continuation_flux_species'] = ['Na']
     for name in dropped:
         assert name in initial_equilibrium_pressures
@@ -1900,11 +1905,20 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         if notice.get('kind') == 'vapour_closure_prices_unpublished'
     ]
     if publication_case == 'catalog-continuation':
-        assert len(provider_calls) == 2  # Initial Na and fresh peers require final publication.
+        assert len(provider_calls) == 1
+        assert report['catalog_continuation_flux_species'] == ['Na']
+        assert equilibrium.vapor_pressures_source == {
+            'Fe': 'fresh-provider', 'SiO': 'fresh-provider'
+        }
         assert pressures['Na'] == 300.0
         assert equilibrium.vapor_pressures_Pa == {'Fe': 1200.0, 'SiO': 300.0}
         assert not notices
         return
+
+    if publication_case == 'catalog-replaced':
+        assert pressures['Na'] == 400.0
+        assert report['catalog_continuation_flux_species'] == []
+        assert report['selected_pressure_source_by_species']['Na'] == 'fresh-provider'
 
     if publication_case == 'single-evaluation':
         assert not notices
