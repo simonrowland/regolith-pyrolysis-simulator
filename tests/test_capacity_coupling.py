@@ -6865,7 +6865,9 @@ def test_zero_liquid_capacity_routes_interpolation_to_live_engine(monkeypatch):
 
     def record_live_solve(**kwargs):
         live_solves.append(dict(kwargs))
-        return real_live_solve(**kwargs)
+        live = real_live_solve(**kwargs)
+        live.liquid_fraction = 0.0
+        return live
 
     monkeypatch.setattr(sim, "_get_equilibrium", record_live_solve)
 
