@@ -1010,6 +1010,34 @@ def realize_log10_pressure_pa(log10_pressure: float) -> tuple[float, str | None]
     return pressure, None
 
 
+def _thermo_domain_extension_notice(
+    error: Exception, evaluator_band: tuple[float, float]
+) -> dict[str, Any]:
+    reason = str(error)
+    return {
+        "reason": reason,
+        "authority_level": "extrapolated",
+        "certified_band": {
+            "temperature_K": [float(evaluator_band[0]), float(evaluator_band[1])]
+        },
+        "continuation": "reciprocal_T_tangent",
+    }
+
+
+def _is_continuation_only_notice(notice: Mapping[str, Any]) -> bool:
+    return bool(notice) and set(notice) == {"continuation"}
+
+
+def _primary_temperature_notice(
+    notice: Mapping[str, Any],
+) -> Mapping[str, Any] | None:
+    """Select a real continuation notice, excluding its method-only marker."""
+
+    if not notice or _is_continuation_only_notice(notice):
+        return None
+    return dict(notice)
+
+
 @dataclass(frozen=True)
 class CompiledPressureEvaluator:
     """One immutable pressure path shared by evaporation and condensation.
@@ -1078,8 +1106,12 @@ class CompiledPressureEvaluator:
             log10_reference = self._out_of_domain_log10_continuation(
                 temperature_K, temperature_notice=temperature_notice,
             )
+            primary_temperature_notice = _primary_temperature_notice(
+                temperature_notice
+            )
         else:
             log10_reference = self.reference_model.log10_pressure(temperature_K)
+            primary_temperature_notice = None
 
         log10_pressure = log10_reference
         if self.activity_exponent:
@@ -1230,13 +1262,11 @@ class CompiledPressureEvaluator:
             ),
         )
         # Non-field attributes so t-622 dataclass canonicalization is unchanged.
-        # The collector is the only reader. The legacy extrapolation slot
-        # stays, including None, so an in-band evaluation keeps that
-        # attribute. A floor notice fills it only when the collected receipt
-        # did not carry one. Every other receipt notice, and every notice on
-        # the evaluator (a diagnostic admission that is the only one, or a
-        # future *_notice), is copied by the same scan. Pressure is unchanged.
+        # Keep green's primary notice order and publish collected disclosures
+        # through the shared owner below.
         from simulator.vapour_rail.instrumentation import (
+            explicit_singular_notice,
+            merge_public_notice,
             notice_attribute,
             public_carrier_notices,
         )
@@ -1252,19 +1282,13 @@ class CompiledPressureEvaluator:
             if isinstance(receipt, Mapping)
             else {}
         )
-        # The attribute stays one dict when the carrier has one notice.
-        # Publication lists are applied by the request/provider surfaces.
-        extrapolation_items = list(
-            receipt_notices.get("extrapolation_notice") or ()
-        )
-        if temperature_notice:
-            extrapolation_items.append(temperature_notice)
-        object.__setattr__(
-            evaluation,
+        o2_notice = explicit_singular_notice(
+            receipt,
             "extrapolation_notice",
-            notice_attribute(extrapolation_items)
-            if extrapolation_items
-            else _pO2_floor_inversion_notice(
+        )
+        floor_notice = None
+        if not o2_notice and not primary_temperature_notice:
+            floor_notice = _pO2_floor_inversion_notice(
                 species_id=self.species_id,
                 pressure_pa=pressure_pa,
                 pO2_exponent=self.pO2_exponent,
@@ -1273,37 +1297,70 @@ class CompiledPressureEvaluator:
                     pO2_bar=pO2_bar_raw,
                 ),
                 was_clamped=False,
-            ),
+            )
+        primary_notice = (
+            o2_notice or primary_temperature_notice or floor_notice
         )
-        # Receipt notices and evaluator notices share a key. Assigning the
-        # evaluator last used to drop a distinct notice on the oxygen receipt.
-        # Merge each key, then exact-dedupe. extrapolation_notice was set
-        # above (receipt items, or the floor notice) and is merged in too.
-        merged_notices: dict[str, list[Mapping[str, Any]]] = {}
-        for notice_key, items in receipt_notices.items():
-            if notice_key == "extrapolation_notice":
-                continue
-            merged_notices.setdefault(notice_key, []).extend(items)
-        for notice_key, items in public_carrier_notices(self).items():
-            merged_notices.setdefault(notice_key, []).extend(items)
-        extrapolation_items = list(merged_notices.pop("extrapolation_notice", ()))
-        if extrapolation_items:
-            existing = getattr(evaluation, "extrapolation_notice", None)
-            if isinstance(existing, Mapping):
-                existing_items: list[Mapping[str, Any]] = [existing]
-            elif isinstance(existing, (list, tuple)) and not isinstance(
-                existing, (str, bytes)
-            ):
-                existing_items = [
-                    item for item in existing if isinstance(item, Mapping)
-                ]
-            else:
-                existing_items = []
+
+        # Per zzj-R3, publish the plural only when it differs from the
+        # singular primary; receipt shape does not gate the collected notices.
+        extrapolation_items: list[Mapping[str, Any]] = []
+        if primary_notice:
+            extrapolation_items.append(primary_notice)
+        if (
+            primary_temperature_notice
+            and primary_temperature_notice != primary_notice
+        ):
+            extrapolation_items.append(primary_temperature_notice)
+        extrapolation_items.extend(
+            receipt_notices.get("extrapolation_notice") or ()
+        )
+        self_notices = public_carrier_notices(self)
+        extrapolation_items.extend(
+            self_notices.get("extrapolation_notice") or ()
+        )
+        if floor_notice:
+            extrapolation_items.append(floor_notice)
+        distinct_extrapolation = notice_attribute(extrapolation_items)
+        if isinstance(distinct_extrapolation, Mapping):
+            extrapolation_items = [dict(distinct_extrapolation)]
+        elif isinstance(distinct_extrapolation, list):
+            extrapolation_items = distinct_extrapolation
+        else:
+            extrapolation_items = []
+        extrapolation_publication: dict[str, Any] = {}
+        if isinstance(primary_notice, Mapping):
+            merge_public_notice(
+                extrapolation_publication,
+                "extrapolation_notice",
+                primary_notice,
+            )
+        for notice in extrapolation_items:
+            merge_public_notice(
+                extrapolation_publication,
+                "extrapolation_notices",
+                notice,
+            )
+        object.__setattr__(
+            evaluation,
+            "extrapolation_notice",
+            extrapolation_publication.get("extrapolation_notice"),
+        )
+        if "extrapolation_notices" in extrapolation_publication:
             object.__setattr__(
                 evaluation,
-                "extrapolation_notice",
-                notice_attribute([*existing_items, *extrapolation_items]),
+                "extrapolation_notices",
+                extrapolation_publication["extrapolation_notices"],
             )
+        # Receipt notices and evaluator notices share a key. Assigning the
+        # evaluator last used to drop a distinct notice on the oxygen receipt.
+        # Merge every other notice key from both carriers as well.
+        merged_notices: dict[str, list[Mapping[str, Any]]] = {}
+        for notice_source in (receipt_notices, self_notices):
+            for notice_key, items in notice_source.items():
+                if notice_key == "extrapolation_notice":
+                    continue
+                merged_notices.setdefault(notice_key, []).extend(items)
         for notice_key, items in merged_notices.items():
             object.__setattr__(evaluation, notice_key, notice_attribute(items))
         # Single registration site. A diagnostic admission registers from the
@@ -1410,6 +1467,11 @@ class CompiledPressureEvaluator:
             if out_of_range
             else self.reference_model.log10_pressure(temperature)
         )
+        primary_temperature_notice = (
+            _primary_temperature_notice(temperature_notice)
+            if out_of_range
+            else None
+        )
         reference_ln = float(reference_log10) * math.log(10.0)
         activity_term_ln = self.activity_exponent * float(activity.ln_value)
         oxygen_term_ln = 0.0
@@ -1466,17 +1528,17 @@ class CompiledPressureEvaluator:
         }
         from simulator.vapour_rail.instrumentation import (
             apply_public_carrier_notices,
-            merge_public_notice,
             public_carrier_notices,
         )
 
-        if temperature_notice:
-            merge_public_notice(
-                payload, "extrapolation_notice", temperature_notice
-            )
         # Shadow has no behavior authority and is not a second registration
-        # site. Notices on this typed payload are still a list.
-        if self.pO2_exponent and math.isfinite(ln_pressure):
+        # site. Keep green's selected notice and typed list shape.
+        receipt_notices = {}
+        receipt_extrapolation_notice = None
+        has_oxygen_evaluation = bool(
+            self.pO2_exponent and math.isfinite(ln_pressure)
+        )
+        if has_oxygen_evaluation:
             pressure_pa = math.exp(float(ln_pressure))
             receipt = o2_potential.observation_or_setpoint_receipt
             receipt_notices = (
@@ -1484,27 +1546,41 @@ class CompiledPressureEvaluator:
                 if isinstance(receipt, Mapping)
                 else {}
             )
-            extrapolation_items = receipt_notices.get("extrapolation_notice") or ()
-            if not extrapolation_items and not temperature_notice:
-                floor = _pO2_floor_inversion_notice(
-                    species_id=self.species_id,
-                    pressure_pa=pressure_pa,
-                    pO2_exponent=self.pO2_exponent,
-                    pO2_bar_used=oxygen,
-                    was_clamped=False,
-                )
-                if floor is not None:
-                    extrapolation_items = (floor,)
-            for item in extrapolation_items:
-                merge_public_notice(payload, "extrapolation_notice", item)
-            receipt_carrier = {
+            receipt_extrapolation_notice = (
+                receipt.get("extrapolation_notice")
+                if isinstance(receipt, Mapping)
+                else None
+            )
+        floor_notice = None
+        if has_oxygen_evaluation:
+            floor_notice = _pO2_floor_inversion_notice(
+                species_id=self.species_id,
+                pressure_pa=pressure_pa,
+                pO2_exponent=self.pO2_exponent,
+                pO2_bar_used=oxygen,
+                was_clamped=False,
+            )
+        # The reciprocal-tangent marker describes the continuation method;
+        # by itself it is not a temperature notice in green's shadow path.
+        primary_notice = receipt_extrapolation_notice
+        if not primary_notice:
+            primary_notice = primary_temperature_notice or floor_notice
+        self_notices = public_carrier_notices(self)
+        if isinstance(primary_notice, Mapping):
+            payload["extrapolation_notice"] = [dict(primary_notice)]
+        elif primary_notice:
+            payload["extrapolation_notice"] = [
+                dict(item) for item in primary_notice
+            ]
+
+        for carrier_notices in (receipt_notices, self_notices):
+            other_notices = {
                 key: list(items)
-                for key, items in receipt_notices.items()
+                for key, items in carrier_notices.items()
                 if key != "extrapolation_notice"
             }
-            if receipt_carrier:
-                apply_public_carrier_notices(payload, receipt_carrier)
-        apply_public_carrier_notices(payload, self)
+            if other_notices:
+                apply_public_carrier_notices(payload, other_notices)
         return MappingProxyType(payload)
 
     def _out_of_domain_log10_continuation(
@@ -1544,12 +1620,11 @@ class CompiledPressureEvaluator:
                 return float(self.reference_model.log10_pressure(temperature_K))
             except (NasaCeaDomainError, ShomateDomainError) as exc:
                 if temperature_notice is not None:
-                    temperature_notice.update({
-                        "reason": str(exc),
-                        "authority_level": "extrapolated",
-                        "certified_band": {"temperature_K": self.valid_temperature_K},
-                        "continuation": "reciprocal_T_tangent",
-                    })
+                    temperature_notice.update(
+                        _thermo_domain_extension_notice(
+                            exc, self.valid_temperature_K
+                        )
+                    )
                 return self._reciprocal_T_tangent_log10(temperature_K)
 
         mode = self._physical_oor_continuation_mode()
@@ -1563,10 +1638,20 @@ class CompiledPressureEvaluator:
             # thermo domain is also exceeded (e.g. CEA P-family floor 699 K).
             try:
                 return float(self.reference_model.log10_pressure(temperature_K))
-            except (NasaCeaDomainError, ShomateDomainError, CatalogCompileError):
+            except (NasaCeaDomainError, ShomateDomainError, CatalogCompileError) as exc:
+                if temperature_notice is not None and isinstance(
+                    exc, (NasaCeaDomainError, ShomateDomainError)
+                ):
+                    temperature_notice.update(
+                        _thermo_domain_extension_notice(
+                            exc, self.valid_temperature_K
+                        )
+                    )
                 return self._reciprocal_T_tangent_log10(temperature_K)
 
         # mode == "reciprocal_T_tangent"
+        if temperature_notice is not None:
+            temperature_notice["continuation"] = "reciprocal_T_tangent"
         return self._reciprocal_T_tangent_log10(temperature_K)
 
     def _physical_oor_continuation_mode(self) -> str:
@@ -2198,8 +2283,7 @@ def compile_vapour_rail_catalog(
     YAML load is separately memoized in ``load_u0_manifest``.
     """
 
-    if not isinstance(payload, Mapping):
-        raise CatalogCompileError("vapour catalog root must be a mapping")
+    payload = _mapping(payload, "vapour catalog root")
     if u0_manifest is not None and not isinstance(u0_manifest, Mapping):
         raise CatalogCompileError("u0_manifest must be a mapping when provided")
     fit_records = _normalize_bound_effective_fits(bound_effective_fits)
@@ -2526,8 +2610,7 @@ def vapor_pressure_legacy_view(
     (no per-call deepcopy) so owner-projected hot paths stay O(1).
     """
 
-    if not isinstance(payload, Mapping):
-        return {}
+    payload = _mapping(payload, "vapour catalog root")
     if payload.get("schema_version") == SCHEMA_VERSION and "families" in payload:
         # Payload content key (not full compile identity) keys this memo.
         # Owner may pass a precomputed key to skip the walk on warm hits.
@@ -4082,13 +4165,18 @@ def _compile_source_reaction_activity(
         if isinstance(reaction_id_raw, str) and reaction_id_raw.strip()
         else None
     )
-    if (
-        evaluator is not None
-        and evaluator.evaluator_family == "standard_reaction_term"
-        and "activity_exponent" not in model
+    activity_exponent_raw = model.get("activity_exponent")
+    activity_exponent_missing = (
+        "activity_exponent" not in model
+        or activity_exponent_raw is None
+        or activity_exponent_raw == ""
+    )
+    if evaluator is not None and activity_exponent_missing and (
+        evaluator.evaluator_family == "standard_reaction_term" or
+        model.get("activity_semantics") == "source_reaction_activity"
     ):
         raise CatalogCompileError(
-            f"{species_id}: standard_reaction_term requires explicit "
+            f"{species_id}: {evaluator.evaluator_family} requires explicit "
             "activity_exponent; implicit a=1 is forbidden"
         )
     activity_semantics = model.get("activity_semantics")

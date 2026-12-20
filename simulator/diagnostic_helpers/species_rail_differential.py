@@ -44,6 +44,17 @@ from simulator.physical_constants import (
     PA_PER_BAR,
     TABLE_SELF_CHECK_FINDING_DEX,
 )
+from simulator.battery.stable_ids import (
+    CHANNEL_CEA_VS_ELLINGHAM,
+    CHANNEL_ELLINGHAM,
+    CHANNEL_NASA_CEA,
+    CHANNEL_TABLE_SELF_CHECK,
+    CHANNEL_VAPOUR_RAIL_PSAT,
+    QUANTITY_DELTA_FG_KJ_MOL,
+    QUANTITY_DELTA_FG_KJ_PER_MOL_O2,
+    QUANTITY_LOG10_KF,
+    QUANTITY_LOG10_PSAT,
+)
 from simulator.diagnostic_helpers.gibbs_battery import (
     INDEPENDENT_AGREEMENT_BAND_KJ_MOL,
     LEDGER_PATH as GIBBS_PILOT_LEDGER_PATH,
@@ -96,11 +107,6 @@ REPORT_DIR = (
 )
 COMPILATION_JANAF = "janaf"
 COMPILATION_B689 = "pankratz-1987-usbm-b689"
-CHANNEL_NASA_CEA = "nasa_cea_9"
-CHANNEL_ELLINGHAM = "ellingham"
-CHANNEL_CEA_VS_ELLINGHAM = "nasa_cea_vs_ellingham"
-CHANNEL_VAPOUR_RAIL_PSAT = "vapour_rail_psat"
-QUANTITY_LOG10_PSAT = "log10_Psat_over_P0"
 # P_sat-channel finding classes (b-493). Cheap hypotheses first:
 # condensed_row_past_transition, antoine_extrapolated_beyond_fit; else
 # compilation_disagreement. Al/Si mismatches are the last of those.
@@ -1299,7 +1305,7 @@ def _compilation_comparison_key(
     record_id: str,
     T_K: float,
     channel: str,
-    quantity: str = "delta_fG_kJ_mol",
+    quantity: str = QUANTITY_DELTA_FG_KJ_MOL,
 ) -> str:
     t_label = f"{T_K:.2f}".rstrip("0").rstrip(".")
     record_id = record_id.removesuffix(f":T={t_label}")
@@ -1319,7 +1325,7 @@ def _refusal_score(
     cea_key: str | None = None,
     note: str = "",
     band: tuple[float, float] | None = None,
-    comparison_quantity: str = "delta_fG_kJ_mol",
+    comparison_quantity: str = QUANTITY_DELTA_FG_KJ_MOL,
 ) -> GibbsPointScore:
     skip = reason if reason.startswith(TYPED_REFUSAL_PREFIX) else (
         f"{TYPED_REFUSAL_PREFIX}{reason}"
@@ -1420,7 +1426,7 @@ def score_cea_point(point: KeyedTablePoint) -> GibbsPointScore:
         observation_id=point.record_id,
         species=point.formula,
         provenance_class=provenance,
-        comparison_quantity="delta_fG_kJ_mol",
+        comparison_quantity=QUANTITY_DELTA_FG_KJ_MOL,
         temperature_K=point.T_K,
         table_kJ_mol=float(point.delta_fG_kJ_mol),
         engine_kJ_mol=engine,
@@ -1498,7 +1504,7 @@ def score_ellingham_point(point: KeyedTablePoint) -> GibbsPointScore | None:
                 point.delta_fG_kJ_mol, point.formula
             ),
             band=(low, high),
-            comparison_quantity="delta_fG_kJ_per_mol_O2",
+            comparison_quantity=QUANTITY_DELTA_FG_KJ_PER_MOL_O2,
             note=f"{point.note}; {band_note}".strip("; "),
         )
     # Each metal key is one oxide reaction. Fe is 2 Fe + O2 → 2 FeO, not
@@ -1584,13 +1590,13 @@ def score_ellingham_point(point: KeyedTablePoint) -> GibbsPointScore | None:
     return GibbsPointScore(
         key=_compilation_comparison_key(
             point.compilation_id, point.record_id, point.T_K, CHANNEL_ELLINGHAM,
-            "delta_fG_kJ_per_mol_O2",
+            QUANTITY_DELTA_FG_KJ_PER_MOL_O2,
         ),
         source_id=point.compilation_id,
         observation_id=point.record_id,
         species=point.formula,
         provenance_class=provenance,
-        comparison_quantity="delta_fG_kJ_per_mol_O2",
+        comparison_quantity=QUANTITY_DELTA_FG_KJ_PER_MOL_O2,
         temperature_K=point.T_K,
         table_kJ_mol=table_per_o2,
         engine_kJ_mol=engine,
@@ -1666,13 +1672,13 @@ def score_channel_vs_channel(
             point.record_id,
             point.T_K,
             CHANNEL_CEA_VS_ELLINGHAM,
-            "delta_fG_kJ_per_mol_O2",
+            QUANTITY_DELTA_FG_KJ_PER_MOL_O2,
         ),
         source_id=point.compilation_id,
         observation_id=point.record_id,
         species=point.formula,
         provenance_class=provenance,
-        comparison_quantity="delta_fG_kJ_per_mol_O2",
+        comparison_quantity=QUANTITY_DELTA_FG_KJ_PER_MOL_O2,
         temperature_K=point.T_K,
         table_kJ_mol=cea_per_o2,
         engine_kJ_mol=ell_score.engine_kJ_mol,
@@ -1702,14 +1708,14 @@ def score_table_self_check(point: KeyedTablePoint) -> GibbsPointScore | None:
             point.compilation_id,
             point.record_id,
             point.T_K,
-            "table_self_check",
-            "log10_Kf",
+            CHANNEL_TABLE_SELF_CHECK,
+            QUANTITY_LOG10_KF,
         ),
         source_id=point.compilation_id,
         observation_id=point.record_id,
         species=point.formula,
         provenance_class=PROVENANCE_ENGINE_OWN_INPUT,
-        comparison_quantity="log10_Kf",
+        comparison_quantity=QUANTITY_LOG10_KF,
         temperature_K=point.T_K,
         table_kJ_mol=point.delta_fG_kJ_mol,
         engine_kJ_mol=None,
@@ -1722,7 +1728,7 @@ def score_table_self_check(point: KeyedTablePoint) -> GibbsPointScore | None:
             if status == "mismatch"
             else "table_self_check_ok"
         ),
-        engine_channel="table_self_check",
+        engine_channel=CHANNEL_TABLE_SELF_CHECK,
         cea_key=None,
         skip_reason=None,
         note=(
@@ -2157,7 +2163,7 @@ LEDGER_HEADER = {
     "companion_metric": "residual_log10K",
     "companion_metric_units": "dimensionless",
     "band_kind": "absolute_kJ_mol",
-    "comparison_quantity": "delta_fG_kJ_mol",
+    "comparison_quantity": QUANTITY_DELTA_FG_KJ_MOL,
     "never_widen": True,
     "pin_edit_policy": "mechanism-comment-required",
     "doctrine": (
@@ -2714,7 +2720,7 @@ def _elemental_reference_accounting() -> dict[str, Any]:
 def _self_check_failures(points: Sequence[ScoredRailPoint]) -> list[dict[str, Any]]:
     rows = []
     for point in points:
-        if point.score.engine_channel != "table_self_check":
+        if point.score.engine_channel != CHANNEL_TABLE_SELF_CHECK:
             continue
         if point.score.status != "mismatch":
             continue

@@ -20,6 +20,8 @@ from simulator.battery.enums import (
     Phase,
     QUANTITY_UNITS,
     Quantity,
+    ResidualExclusionKind,
+    ResidualStatus,
     ReferenceStateConvention,
     UncertaintyKind,
     ValueKind,
@@ -1077,9 +1079,10 @@ def test_condensed_element_frame_uses_production_predictions_or_typed_refusals(
         "shornikov-2008-mgo-aluminosilicate-melts": (
             42,
             {"shornikov_2008_mgo_aluminosilicate_melts_p002_t03_r15_c04"},
+            {"shornikov_2008_mgo_aluminosilicate_melts_p002_t03_r21_c06"},
             {
                 ("unsupported", "ellingham-phase-or-polymorph-not-in-fit"): 6,
-                ("unsupported", "engine-thermo-does-not-emit"): 23,
+                ("unsupported", "engine-thermo-does-not-emit"): 22,
                 ("identity_incomplete", "solid_liquid_reference_conversion_missing_input"): 10,
                 ("identity_mismatch", "identity-mismatch-element-reference-phase"): 1,
                 ("method_unknown", "method_unknown"): 1,
@@ -1087,6 +1090,7 @@ def test_condensed_element_frame_uses_production_predictions_or_typed_refusals(
         ),
         "shornikov-2011-cao-mgo-alumina-melts": (
             32,
+            set(),
             set(),
             {
                 ("unsupported", "ellingham-phase-or-polymorph-not-in-fit"): 7,
@@ -1097,23 +1101,25 @@ def test_condensed_element_frame_uses_production_predictions_or_typed_refusals(
         "shornikov-2019-ca-feo-vapor": (
             16,
             {"shornikov_2019_ca_feo_vapor_p003_t01_r05_c04"},
+            {"shornikov_2019_ca_feo_vapor_p003_t01_r11_c06"},
             {
                 ("identity_mismatch", "identity-mismatch-element-reference-phase"): 1,
                 ("unsupported", "ellingham-phase-or-polymorph-not-in-fit"): 3,
-                ("unsupported", "engine-thermo-does-not-emit"): 9,
+                ("unsupported", "engine-thermo-does-not-emit"): 8,
                 ("identity_incomplete", "solid_liquid_reference_conversion_missing_input"): 2,
             },
         ),
         SOURCE_ID: (
             20,
             {"shornikov_2019_mgo_titania_melts_p003_t02_r07_c04"},
+            {"shornikov_2019_mgo_titania_melts_p003_t02_r12_c06"},
             {
                 # d-338: reviewed constackfix commit 5b00f8521a adds the
                 # JANAF TiO2 O-043/O-044 pair (2130 K crossing), so the
                 # printed 2173 K TiO2 solid now refuses as above-melting.
                 ("identity_incomplete", "solid_liquid_reference_conversion_missing_input"): 3,
                 ("method_unknown", "method_unknown"): 1,
-                ("unsupported", "engine-thermo-does-not-emit"): 11,
+                ("unsupported", "engine-thermo-does-not-emit"): 10,
                 ("identity_mismatch", "identity-mismatch-element-reference-phase"): 1,
                 ("unsupported", "ellingham-phase-or-polymorph-not-in-fit"): 3,
             },
@@ -1121,10 +1127,11 @@ def test_condensed_element_frame_uses_production_predictions_or_typed_refusals(
         "shornikov-2020-mgo-feo-melts": (
             17,
             {"shornikov_2020_mgo_feo_melts_p002_t03_r06_c04"},
+            {"shornikov_2020_mgo_feo_melts_p002_t03_r11_c06"},
             {
                 ("identity_mismatch", "identity-mismatch-element-reference-phase"): 1,
                 ("unsupported", "ellingham-phase-or-polymorph-not-in-fit"): 3,
-                ("unsupported", "engine-thermo-does-not-emit"): 9,
+                ("unsupported", "engine-thermo-does-not-emit"): 8,
                 ("identity_incomplete", "solid_liquid_reference_conversion_missing_input"): 3,
             },
         ),
@@ -1140,6 +1147,7 @@ def test_condensed_element_frame_uses_production_predictions_or_typed_refusals(
         )
         row_count = 0
         numeric_ids = set()
+        excluded_ids = set()
         refusals = {}
         saw_omitted_mgo_formation_row = False
         for row in result.observations.values():
@@ -1177,6 +1185,17 @@ def test_condensed_element_frame_uses_production_predictions_or_typed_refusals(
                     for notice in residual.notices
                 )
                 continue
+            if residual.status is ResidualStatus.EXCLUDED:
+                assert residual.exclusion is not None, row.observation_id
+                assert (
+                    residual.exclusion.kind
+                    is ResidualExclusionKind.DEFINITIONAL_IDENTITY
+                )
+                assert residual.exclusion.reaction == "O2(g) -> O2(g)"
+                assert residual.numeric is None
+                assert residual.refusal is None
+                excluded_ids.add(row.observation_id.split("::")[-1])
+                continue
             assert residual.refusal is not None, row.observation_id
             key = (
                 residual.refusal.reason.value,
@@ -1184,11 +1203,17 @@ def test_condensed_element_frame_uses_production_predictions_or_typed_refusals(
             )
             refusals[key] = refusals.get(key, 0) + 1
 
-        expected_rows, expected_numeric_ids, expected_refusals = expected[source_id]
+        (
+            expected_rows,
+            expected_numeric_ids,
+            expected_excluded_ids,
+            expected_refusals,
+        ) = expected[source_id]
         if source_id == SOURCE_ID:
             assert saw_omitted_mgo_formation_row
         assert row_count == expected_rows, source_id
         assert numeric_ids == expected_numeric_ids, source_id
+        assert excluded_ids == expected_excluded_ids, source_id
         assert refusals == expected_refusals, source_id
 
 

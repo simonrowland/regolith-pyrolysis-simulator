@@ -19,6 +19,18 @@ extraction:
 review_status: draft
 corrections: []
 fidelity_samples:
+- path: species.P4O10.observations[kambayashi_1985_p4o10_sat_janaf_extrapolated].values.reservoir_as_printed
+  value: P4O10(s)
+  reviewed_by: w1204pureres
+  reviewed_on: '2026-12-04'
+  locator:
+    page: 7
+    published_page: 1917
+    pdf_page_index: 6
+    section: 4.3.3
+    note: The saturation pressure is defined as P4O10(g) in equilibrium with P4O10(s).
+    source_path: text/kems-057-kambayashi-1985/pdftotext-layout.txt
+    source_sha256: 49a3e1e748fabc0b7d09701c948299150e490c6c436d050d8f96a422fbc86855
 - path: species.P2O5.observations[kambayashi_1985_table5_feto_p2o5_ion_current_ratios].values.rows[0].I_P2_over_I_Fe_x1e2
   value: 0.66
   locator:
@@ -2751,6 +2763,11 @@ species:
       units: atm as published
       values:
         quantity: vapor_pressure
+        reservoir_formula: P4O10
+        reservoir:
+          formula: P4O10
+          phase: {tag: value, value: cr}
+        reservoir_as_printed: P4O10(s)
         method_class: model_derived
         model_or_data_source: JANAF Thermochemical Tables NSRDS-NBS (1971), Suppl. (1974); P4O10(s) standard
           free energy tabulated to 1500 K, extrapolated to 1643-1663 K

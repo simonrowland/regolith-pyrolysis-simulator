@@ -181,6 +181,37 @@ def test_hot_round_trip_keeps_consumer_field_contract(field, value) -> None:
 
 
 def test_hot_cell_version_record_is_interned_once(tmp_path, monkeypatch) -> None:
+    path = tmp_path / "versions.sqlite"
+    monkeypatch.setenv("REGOLITH_ENGINE_CACHE", str(path))
+    monkeypatch.setenv("REGOLITH_ENGINE_CACHE_BOX", "laptop")
+    version = json.dumps({"source": "antoine_fallback", "version": "record" * 100})
+    cell = EquilibrateCell(
+        pot_id="version", engine="internal-analytical", temperature_K=1700.0,
+        po2=Po2Request(mode="engine_default", po2_bar=None), status="ok",
+        refusal_reason=None, engine_status="ok", engine_reason=None,
+        melt_activities={}, gas_partial_pressures_Pa={}, liquid_fraction=1.0,
+        wall_s=0.0, cpu_s=0.0, hostname="test",
+        vapor_pressure_backend_status_reason=version,
+    )
+    legacy = cell.to_engine_cache_value()
+    legacy[11][3] = "fallback"
+    legacy_hot, _ = engine_cache.pack_hot(legacy)
+    for temperature in (1700.0, 1800.0):
+        engine_cache.cached_engine_call(
+            cell.engine, {"temperature_K": temperature}, cell.to_hot
+        )
+    with sqlite3.connect(path) as connection:
+        assert connection.execute("SELECT count(*) FROM provenance").fetchone()[0] == 1
+        rows = connection.execute("SELECT value,provenance_id FROM engine_outputs").fetchall()
+    assert len(rows) == 2
+    assert rows[0] == rows[1]
+    assert len(rows[0][0]) == len(legacy_hot) + 1
+    assert version.encode() not in rows[0][0]
+
+
+def test_hot_cell_version_record_with_disclosures_is_interned_once(
+    tmp_path, monkeypatch
+) -> None:
     from simulator.vapour_rail import run_disclosure
 
     path = tmp_path / "versions.sqlite"
@@ -195,6 +226,14 @@ def test_hot_cell_version_record_is_interned_once(tmp_path, monkeypatch) -> None
         wall_s=0.0, cpu_s=0.0, hostname="test",
         vapor_pressure_backend_status_reason=version,
     )
+    stored_hot = cell.to_hot().hot
+    wrapped_hot, _ = engine_cache.pack_hot(
+        {
+            "_engine_cache_value": stored_hot,
+            "law_disclosures": engine_cache.Provenance(None),
+        }
+    )
+    # Derive the bound from the same HOT value cached_engine_call stores.
     for temperature in (1700.0, 1800.0):
         engine_cache.cached_engine_call(
             cell.engine,
@@ -203,7 +242,10 @@ def test_hot_cell_version_record_is_interned_once(tmp_path, monkeypatch) -> None
             disclosure_runtime=run_disclosure,
         )
     with sqlite3.connect(path) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
+        # ee54a5e190 migrated this store to schema 4 when input species moved
+        # into the dedicated engine_output_species table.
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 4
+        # Both identical outputs share one interned provenance bundle.
         assert connection.execute("SELECT count(*) FROM provenance").fetchone()[0] == 1
         rows = connection.execute("SELECT value,provenance_id FROM engine_outputs").fetchall()
         restored = engine_cache.unpack_hot(
@@ -211,6 +253,7 @@ def test_hot_cell_version_record_is_interned_once(tmp_path, monkeypatch) -> None
         )
     assert len(rows) == 2
     assert rows[0] == rows[1]
+    assert len(rows[0][0]) == len(wrapped_hot)
     assert set(restored) == {"_engine_cache_value", "law_disclosures"}
     assert restored["law_disclosures"] is None
     assert restored["_engine_cache_value"] == cell.to_engine_cache_value()

@@ -24,5 +24,5 @@ def test_scored_hashimoto_residues_match_off_cold_warm_and_parallel_cache(
             "10.2343/geochemj.17.111::experiment::hashimoto-1983-run-19b2",
             "10.2343/geochemj.17.111::experiment::hashimoto-1983-run-20b2",
         ),
-        required_refusal_reason=None,
+        required_reason=None,
     )

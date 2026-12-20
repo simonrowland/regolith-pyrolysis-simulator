@@ -133,6 +133,7 @@ from engines.builtin._common import (
     composition_kg_from_account_view,
     diagnostic_control_audit,
     dispatch_reaction_family,
+    ferric_first_metal_suppressed_notice,
     reject_wrong_intent,
     unpack_controls,
 )
@@ -333,6 +334,7 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
         composition_mol = dict(
             request.account_view.accounts.get("process.cleaned_melt", {}) or {}
         )
+        cleaned_melt_mol = dict(composition_mol)
         for species, mol in (
             request.account_view.accounts.get(
                 SPENT_REDUCTANT_RESIDUE_ACCOUNT,
@@ -343,6 +345,15 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
             composition_mol[species] = composition_mol.get(species, 0.0) + mol
         composition_wt_pct = self._wt_pct_from_kg(composition_kg, total_kg)
         true_available_mol = self._true_available_mol_by_species(controls)
+        fe2o3_available_mol = max(
+            0.0,
+            float(cleaned_melt_mol.get("Fe2O3", 0.0) or 0.0),
+        )
+        if "Fe2O3" in true_available_mol:
+            fe2o3_available_mol = min(
+                fe2o3_available_mol,
+                true_available_mol["Fe2O3"],
+            )
 
         if reaction_family == REACTION_FAMILY_C3_K:
             result = self._dispatch_c3_k(
@@ -350,6 +361,7 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
                 composition_wt_pct,
                 total_kg,
                 true_available_mol,
+                fe2o3_available_mol,
                 request.temperature_C,
                 controls,
                 MOLAR_MASS,
@@ -364,6 +376,7 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
                 composition_wt_pct,
                 total_kg,
                 true_available_mol,
+                fe2o3_available_mol,
                 request.temperature_C,
                 controls,
                 MOLAR_MASS,
@@ -419,6 +432,7 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
         composition_wt_pct: Mapping[str, float],
         total_kg: float,
         true_available_mol: Mapping[str, float],
+        fe2o3_available_mol: float,
         temperature_C: float,
         controls: Mapping[str, Any],
         molar_mass: Mapping[str, float],
@@ -448,19 +462,69 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
 
         # For 2 K + FeO -> K2O + Fe, each kg of K2O consumes
         # r = M_FeO / M_K2O kg of FeO, changing melt mass by (1 - r) kg.
-        # Solving (current_K2O + x) / (total_melt + (1 - r) * x) = L
-        # gives x = (L * total_melt - current_K2O) / (1 - L * (1 - r));
-        # share the Na shuttle's mass-balance helper for this product cap.
-        K2O_max_kg = self._product_cap_kg_for_solubility(
-            total_kg=total_kg,
-            current_product_kg=composition_kg.get("K2O", 0.0),
-            removed_kg=0.0,
-            added_product_kg=0.0,
-            removed_kg_per_product_kg=(
-                molar_mass["FeO"] / molar_mass["K2O"]
-            ),
-            solubility_wt_pct=self.K2O_SOLUBILITY_WT_PCT,
-        )
+        # Ferric-first accounting adds 2 FeO per Fe2O3 before Fe0 reduction;
+        # its mass change per mol K2O is M_K2O + 2 M_FeO - M_Fe2O3.
+        # Keep the Fe2O3 = 0 branch in the old operation order so the
+        # established FeO-only result remains byte-identical.
+        if fe2o3_available_mol <= 0.0:
+            K2O_max_kg = self._product_cap_kg_for_solubility(
+                total_kg=total_kg,
+                current_product_kg=composition_kg.get("K2O", 0.0),
+                removed_kg=0.0,
+                added_product_kg=0.0,
+                removed_kg_per_product_kg=(
+                    molar_mass["FeO"] / molar_mass["K2O"]
+                ),
+                solubility_wt_pct=self.K2O_SOLUBILITY_WT_PCT,
+            )
+        else:
+            ferric_removed_per_product_kg = (
+                molar_mass["Fe2O3"] - 2.0 * molar_mass["FeO"]
+            ) / molar_mass["K2O"]
+            ferric_product_capacity_kg = self._product_cap_kg_for_solubility(
+                total_kg=total_kg,
+                current_product_kg=composition_kg.get("K2O", 0.0),
+                removed_kg=0.0,
+                added_product_kg=0.0,
+                removed_kg_per_product_kg=ferric_removed_per_product_kg,
+                solubility_wt_pct=self.K2O_SOLUBILITY_WT_PCT,
+            )
+            ferric_capacity_mol = min(
+                fe2o3_available_mol,
+                ferric_product_capacity_kg
+                / (molar_mass["K2O"] / 1000.0),
+            )
+            ferric_product_kg = (
+                ferric_capacity_mol * molar_mass["K2O"] / 1000.0
+            )
+            if ferric_capacity_mol < fe2o3_available_mol - 1e-12:
+                # Solubility headroom cannot finish the ferric inventory, so
+                # no later FeO-to-Fe product is available in this transition.
+                K2O_max_kg = ferric_product_kg
+            else:
+                melt_kg_after_ferric = (
+                    total_kg
+                    - ferric_capacity_mol
+                    * (molar_mass["Fe2O3"] - 2.0 * molar_mass["FeO"])
+                    / 1000.0
+                    + ferric_product_kg
+                )
+                product_kg_after_ferric = (
+                    composition_kg.get("K2O", 0.0) + ferric_product_kg
+                )
+                ferrous_product_capacity_kg = (
+                    self._product_cap_kg_for_solubility(
+                        total_kg=melt_kg_after_ferric,
+                        current_product_kg=product_kg_after_ferric,
+                        removed_kg=0.0,
+                        added_product_kg=0.0,
+                        removed_kg_per_product_kg=(
+                            molar_mass["FeO"] / molar_mass["K2O"]
+                        ),
+                        solubility_wt_pct=self.K2O_SOLUBILITY_WT_PCT,
+                    )
+                )
+                K2O_max_kg = ferric_product_kg + ferrous_product_capacity_kg
         # Convert K2O capacity to K capacity: 2K / K2O molar ratio.
         K_for_K2O_limit_kg = (
             K2O_max_kg * (2 * molar_mass["K"] / molar_mass["K2O"])
@@ -473,13 +537,22 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
             molar_mass,
         )
         FeO_available_kg = mol_FeO_available * molar_mass["FeO"] / 1000.0
-        # 1 kg K reduces (M_FeO / (2 * M_K)) kg FeO -- inverse of the
-        # 2K + FeO -> K2O + Fe stoichiometry.  Same expression as legacy.
-        K_for_FeO_kg = (
-            FeO_available_kg / (molar_mass["FeO"] / (2 * molar_mass["K"]))
-            if molar_mass["FeO"] > 0.0
-            else 0.0
-        )
+        if fe2o3_available_mol <= 0.0:
+            # Preserve the original FeO-only arithmetic exactly.
+            K_for_FeO_kg = (
+                FeO_available_kg
+                / (molar_mass["FeO"] / (2 * molar_mass["K"]))
+                if molar_mass["FeO"] > 0.0
+                else 0.0
+            )
+        else:
+            # One Fe2O3 formula unit consumes 2 K to become 2 FeO, then
+            # another 4 K if both FeO units are subsequently reduced to Fe.
+            K_for_FeO_kg = (
+                (6.0 * fe2o3_available_mol + 2.0 * mol_FeO_available)
+                * molar_mass["K"]
+                / 1000.0
+            )
 
         K_available_this_hr = K_available_kg * _time_integrated_inventory_fraction(
             1.0 / 3.0,
@@ -529,25 +602,53 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
         # IEEE-754 round-off on the same operand sequence the legacy
         # already pinned in the smoke run.
         mol_K = K_inject_kg / molar_mass["K"] * 1000.0
-        mol_FeO_reduced = min(mol_K / 2.0, mol_FeO_available)
-        mol_K_used = mol_FeO_reduced * 2.0
-        if mol_FeO_reduced <= 0.0:
+        # Reactions: 2 K + Fe2O3 -> K2O + 2 FeO, then
+        # 2 K + FeO -> K2O + Fe. Each extent is mol of formula units,
+        # so ferric reduction consumes 2 mol K and produces 2 mol FeO;
+        # only remaining K may reduce the original or newly produced FeO.
+        # Unit check: mol × g/mol ÷ 1000 = kg. Fe2O3 = 0 gives the
+        # existing FeO extent and exact debit/credit values.
+        mol_Fe2O3_reduced = min(mol_K / 2.0, fe2o3_available_mol)
+        mol_K_after_ferric = mol_K - 2.0 * mol_Fe2O3_reduced
+        mol_FeO_reduced = min(
+            mol_K_after_ferric / 2.0,
+            mol_FeO_available + 2.0 * mol_Fe2O3_reduced,
+        )
+        mol_K_used = 2.0 * (mol_Fe2O3_reduced + mol_FeO_reduced)
+        if mol_Fe2O3_reduced <= 0.0 and mol_FeO_reduced <= 0.0:
             return self._empty_result(
                 "c3_k_shuttle skipped: no FeO reducible after stoich cap",
                 control_audit=control_audit,
             )
 
-        # Reaction 2 K + FeO -> K2O + Fe.  Per mol:
-        # debits: 2 mol K (reagent_inventory) + 1 mol FeO (cleaned_melt).
-        # credits: 1 mol K2O (cleaned_melt) + 1 mol Fe (metal_phase).
+        # Net the FeO intermediate within this transition. If ferric
+        # reduction produces more FeO than the leftover K consumes, credit
+        # the residual FeO; otherwise debit only FeO from the initial melt.
+        mol_FeO_net_debit = max(
+            0.0, mol_FeO_reduced - 2.0 * mol_Fe2O3_reduced
+        )
+        mol_FeO_net_credit = max(
+            0.0, 2.0 * mol_Fe2O3_reduced - mol_FeO_reduced
+        )
         debits: dict[str, dict[str, float]] = {
             "process.reagent_inventory": {"K": mol_K_used},
-            "process.cleaned_melt": {"FeO": mol_FeO_reduced},
+            "process.cleaned_melt": {},
         }
+        if mol_Fe2O3_reduced > 0.0:
+            debits["process.cleaned_melt"]["Fe2O3"] = mol_Fe2O3_reduced
+        if mol_FeO_net_debit > 0.0:
+            debits["process.cleaned_melt"]["FeO"] = mol_FeO_net_debit
+        if not debits["process.cleaned_melt"]:
+            del debits["process.cleaned_melt"]
         credits: dict[str, dict[str, float]] = {
-            "process.cleaned_melt": {"K2O": mol_FeO_reduced},
-            "process.metal_phase": {"Fe": mol_FeO_reduced},
+            "process.cleaned_melt": {
+                "K2O": mol_Fe2O3_reduced + mol_FeO_reduced,
+            },
         }
+        if mol_FeO_reduced > 0.0:
+            credits["process.metal_phase"] = {"Fe": mol_FeO_reduced}
+        if mol_FeO_net_credit > 0.0:
+            credits["process.cleaned_melt"]["FeO"] = mol_FeO_net_credit
 
         # Diagnostic dict in kg-native form for legacy parity.  Convert
         # mol back to kg via (mol * M_gmol / 1000.0) -- same shape as
@@ -555,6 +656,9 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
         K_used_kg = mol_K_used * molar_mass["K"] / 1000.0
         FeO_removed_kg = mol_FeO_reduced * molar_mass["FeO"] / 1000.0
         Fe_produced_kg = mol_FeO_reduced * molar_mass["Fe"] / 1000.0
+        Fe2O3_reduced_kg = (
+            mol_Fe2O3_reduced * molar_mass["Fe2O3"] / 1000.0
+        )
 
         atom_proof = build_atom_balance_proof(
             debits, credits, registry, resolve_species_formula,
@@ -572,6 +676,29 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
             "metal_produced_kg": Fe_produced_kg,
             "metal_species": "Fe",
         }
+        if mol_Fe2O3_reduced > 0.0:
+            diagnostic["oxide_reduced_kg"] += Fe2O3_reduced_kg
+            diagnostic["per_oxide_reduced_kg"] = {
+                "FeO": FeO_removed_kg,
+                "Fe2O3": Fe2O3_reduced_kg,
+            }
+            diagnostic.update({
+                "ferric_oxide_reduced_mol": mol_Fe2O3_reduced,
+                "ferric_oxide_reduced_kg": Fe2O3_reduced_kg,
+                "ferrous_oxide_released_mol": 2.0 * mol_Fe2O3_reduced,
+            })
+        remaining_fe2o3_mol = max(
+            0.0, fe2o3_available_mol - mol_Fe2O3_reduced
+        )
+        legacy_fe_mol = min(mol_K / 2.0, mol_FeO_available)
+        if remaining_fe2o3_mol > 1e-12 and legacy_fe_mol > 0.0:
+            diagnostic["notices"] = [
+                ferric_first_metal_suppressed_notice(
+                    step="c3_k_shuttle",
+                    remaining_fe2o3_mol=remaining_fe2o3_mol,
+                    would_have_produced_fe_mol=legacy_fe_mol,
+                )
+            ]
         diagnostic.update(self._ellingham_fit_diagnostic(fit_extrapolations))
         return IntentResult(
             intent=ChemistryIntent.METALLOTHERMIC_STEP,
@@ -602,6 +729,7 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
         composition_wt_pct: Mapping[str, float],
         total_kg: float,
         true_available_mol: Mapping[str, float],
+        fe2o3_available_mol: float,
         temperature_C: float,
         controls: Mapping[str, Any],
         molar_mass: Mapping[str, float],
@@ -709,6 +837,7 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
         # Accumulators -- both reactions write into a single proposal.
         total_Na_used_mol = 0.0
         total_Na2O_added_mol = 0.0
+        total_Fe2O3_reduced_mol = 0.0
         total_FeO_removed_mol = 0.0
         total_Cr2O3_removed_mol = 0.0
         total_TiO2_removed_mol = 0.0
@@ -716,6 +845,8 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
         total_Cr_produced_mol = 0.0
         total_Ti_produced_mol = 0.0
         total_melt_oxide_removed_kg = 0.0
+        ferric_suppressed_fe_mol = 0.0
+        ferric_suppressed_remaining_mol = 0.0
         accepted_targets: list[str] = []
         refused_targets: dict[str, dict[str, Any]] = {}
         activity_audit = {
@@ -736,7 +867,10 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
 
         for target in target_priority:
             if target == "FeO":
-                if FeO_available_kg <= 0.01 or mol_Na <= 0.1:
+                if mol_Na <= 0.1 or (
+                    fe2o3_available_mol <= total_Fe2O3_reduced_mol
+                    and FeO_available_kg <= 0.01
+                ):
                     continue
                 margin = float(thermo_audit["margin"].get(target, 0.0))
                 if margin <= 0.0:
@@ -747,6 +881,96 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
                             TARGET_OXIDE_TO_METAL[target],
                         ),
                     }
+                    continue
+
+                # 2 Na + Fe2O3 -> Na2O + 2 FeO precedes
+                # 2 Na + FeO -> Na2O + Fe. On a mol basis, reduce as much
+                # Fe2O3 as this Na dose and Na2O solubility headroom allow,
+                # then use only the remaining Na for Fe0. The returned 2 FeO
+                # moles are available to the second reaction in this same
+                # transition. Unit check: mol × g/mol ÷ 1000 = kg. If
+                # Fe2O3 = 0, the old FeO path below is unchanged exactly.
+                if fe2o3_available_mol > total_Fe2O3_reduced_mol:
+                    ferric_na2o_cap_mol = (
+                        self._product_cap_kg_for_solubility(
+                            total_kg=total_kg,
+                            current_product_kg=Na2O_current_kg,
+                            removed_kg=total_melt_oxide_removed_kg,
+                            added_product_kg=(
+                                total_Na2O_added_mol
+                                * molar_mass["Na2O"]
+                                / 1000.0
+                            ),
+                            removed_kg_per_product_kg=(
+                                molar_mass["Fe2O3"]
+                                - 2.0 * molar_mass["FeO"]
+                            ) / molar_mass["Na2O"],
+                            solubility_wt_pct=self.NA2O_SOLUBILITY_WT_PCT,
+                        )
+                        / (molar_mass["Na2O"] / 1000.0)
+                    )
+                    na_before_ferric = mol_Na
+                    legacy_feo_cap_mol = (
+                        self._product_cap_kg_for_solubility(
+                            total_kg=total_kg,
+                            current_product_kg=Na2O_current_kg,
+                            removed_kg=total_melt_oxide_removed_kg,
+                            added_product_kg=(
+                                total_Na2O_added_mol
+                                * molar_mass["Na2O"]
+                                / 1000.0
+                            ),
+                            removed_kg_per_product_kg=(
+                                molar_mass["FeO"] / molar_mass["Na2O"]
+                            ),
+                            solubility_wt_pct=self.NA2O_SOLUBILITY_WT_PCT,
+                        )
+                        / (molar_mass["Na2O"] / 1000.0)
+                    )
+                    legacy_fe_possible_mol = min(
+                        na_before_ferric / 2.0,
+                        mol_FeO_available,
+                        legacy_feo_cap_mol,
+                    )
+                    ferric_extent_mol = min(
+                        na_before_ferric / 2.0,
+                        fe2o3_available_mol - total_Fe2O3_reduced_mol,
+                        ferric_na2o_cap_mol,
+                    )
+                    if ferric_extent_mol > 0.0:
+                        na_for_ferric_mol = 2.0 * ferric_extent_mol
+                        total_Na_used_mol += na_for_ferric_mol
+                        total_Na2O_added_mol += ferric_extent_mol
+                        total_Fe2O3_reduced_mol += ferric_extent_mol
+                        total_melt_oxide_removed_kg += (
+                            ferric_extent_mol
+                            * (
+                                molar_mass["Fe2O3"]
+                                - 2.0 * molar_mass["FeO"]
+                            )
+                            / 1000.0
+                        )
+                        mol_Na -= na_for_ferric_mol
+
+                    remaining_ferric_mol = max(
+                        0.0,
+                        fe2o3_available_mol - total_Fe2O3_reduced_mol,
+                    )
+                    if remaining_ferric_mol > 1e-12:
+                        if legacy_fe_possible_mol > 0.0:
+                            ferric_suppressed_fe_mol = legacy_fe_possible_mol
+                            ferric_suppressed_remaining_mol = (
+                                remaining_ferric_mol
+                            )
+                        # Do not make Fe0 from FeO while Fe2O3 remains. Other
+                        # explicitly selected oxides may still use remaining Na.
+                        continue
+
+                FeO_pool_mol = (
+                    mol_FeO_available + 2.0 * total_Fe2O3_reduced_mol
+                )
+                FeO_pool_kg = FeO_pool_mol * molar_mass["FeO"] / 1000.0
+                if FeO_pool_kg <= 0.01:
                     continue
 
                 na2o_cap_mol = self._product_cap_kg_for_solubility(
@@ -763,7 +987,7 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
                 ) / (molar_mass["Na2O"] / 1000.0)
                 mol_FeO_reduced = min(
                     mol_Na / 2.0,
-                    mol_FeO_available,
+                    FeO_pool_mol,
                     na2o_cap_mol,
                 )
                 if mol_FeO_reduced <= 0.0:
@@ -914,8 +1138,20 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
             "process.reagent_inventory": {"Na": total_Na_used_mol},
             "process.cleaned_melt": {},
         }
-        if total_FeO_removed_mol > 0.0:
-            debits["process.cleaned_melt"]["FeO"] = total_FeO_removed_mol
+        mol_FeO_net_debit = max(
+            0.0,
+            total_FeO_removed_mol - 2.0 * total_Fe2O3_reduced_mol,
+        )
+        mol_FeO_net_credit = max(
+            0.0,
+            2.0 * total_Fe2O3_reduced_mol - total_FeO_removed_mol,
+        )
+        if total_Fe2O3_reduced_mol > 0.0:
+            debits["process.cleaned_melt"]["Fe2O3"] = (
+                total_Fe2O3_reduced_mol
+            )
+        if mol_FeO_net_debit > 0.0:
+            debits["process.cleaned_melt"]["FeO"] = mol_FeO_net_debit
         if total_Cr2O3_removed_mol > 0.0:
             debits["process.cleaned_melt"]["Cr2O3"] = total_Cr2O3_removed_mol
         if total_TiO2_removed_mol > 0.0:
@@ -933,6 +1169,8 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
             },
             "process.metal_phase": {},
         }
+        if mol_FeO_net_credit > 0.0:
+            credits["process.cleaned_melt"]["FeO"] = mol_FeO_net_credit
         if total_Fe_produced_mol > 0.0:
             credits["process.metal_phase"]["Fe"] = total_Fe_produced_mol
         if total_Cr_produced_mol > 0.0:
@@ -959,6 +1197,9 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
         Fe_produced_kg = total_Fe_produced_mol * molar_mass["Fe"] / 1000.0
         Cr_produced_kg = total_Cr_produced_mol * molar_mass["Cr"] / 1000.0
         Ti_produced_kg = total_Ti_produced_mol * molar_mass["Ti"] / 1000.0
+        Fe2O3_reduced_kg = (
+            total_Fe2O3_reduced_mol * molar_mass["Fe2O3"] / 1000.0
+        )
 
         atom_proof = build_atom_balance_proof(
             debits, credits, registry, resolve_species_formula,
@@ -1011,6 +1252,26 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
                 * 100.0
             ),
         }
+        if total_Fe2O3_reduced_mol > 0.0:
+            diagnostic["oxide_reduced_kg"] += Fe2O3_reduced_kg
+            diagnostic["per_oxide_reduced_kg"]["Fe2O3"] = (
+                Fe2O3_reduced_kg
+            )
+            diagnostic.update({
+                "ferric_oxide_reduced_mol": total_Fe2O3_reduced_mol,
+                "ferric_oxide_reduced_kg": Fe2O3_reduced_kg,
+                "ferrous_oxide_released_mol": (
+                    2.0 * total_Fe2O3_reduced_mol
+                ),
+            })
+        if ferric_suppressed_fe_mol > 0.0:
+            diagnostic["notices"] = [
+                ferric_first_metal_suppressed_notice(
+                    step="c3_na_shuttle",
+                    remaining_fe2o3_mol=ferric_suppressed_remaining_mol,
+                    would_have_produced_fe_mol=ferric_suppressed_fe_mol,
+                )
+            ]
         diagnostic.update(activity_audit)
         diagnostic.update(self._ellingham_fit_diagnostic(fit_extrapolations))
         return IntentResult(

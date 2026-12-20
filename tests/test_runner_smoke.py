@@ -121,8 +121,12 @@ SCENARIO_FLUX_LEDGER_PINS = {
         # 9666fc129 plus the de32c69ca runner regen). The runner regen script
         # does not update these pins. Lunar full runs diverge between the
         # laptop and studio-3, so these digests are not a laptop re-run.
-        "flux_maps_sha256": "993481553b6d3b40ec02e96b71d2dab6da00fbfcefee6b941ad9317be3351b48",
-        "ledger_sha256": "cda1eea40d9d4db96977292d92cba28ca03885abd17616fd5a573d06d249f394",
+        # b-776: regenerated on Mac-Studio-256-3 at db85dfc36a over green
+        # 8dcfaf14dd; moves start at hour 18 (C3_NA), with unrecovered Fe
+        # 0.058 → 0 kg (ferric-first).
+        # regenerated again on Mac-Studio-256-3 at ff8e137536 over green 8d957d27e2.
+        "flux_maps_sha256": "9607147bf5cf45309e4d8e756736266ac31e357bbe4e48c94b02fe484afe82ae",
+        "ledger_sha256": "6bd6e017827cf6134774d3bf0e2038a07945ad2e4b6b35e75508c8351e064acc",
     },
     "mars_basalt_C2A_12h": {
         # d137p: ledger_sha256 is the studio-3 actual (pins2 log, tree
@@ -2564,10 +2568,9 @@ def test_runner_golden_fixture_matches(scenario, runner_golden_loader):
             allow_nan=False,
         ).encode("utf-8")
         assert canonical_hours == expected_hours
-        # The committed mars golden's per-hour summary. The condenser stack
-        # regenerated that fixture; this is its sha256, not a second run.
+        # 80b65970f9: STRUCTURAL only (law disclosures, carrier notices, projection-threshold/MAGEMin authority data); no existing numeric value changed.
         assert hashlib.sha256(canonical_hours).hexdigest() == (
-            "dc698b1407dd501052c9ca37b314cd670dcb49474fc084b5cdc3a3b4c612f8ba"
+            "dabbfc84da0358970c7626c22e404c0287bc4dae78ee8535e0e600490909da06"
         )
 
 

@@ -11,7 +11,10 @@ from simulator.account_ids import METAL_PHASE_ACCOUNTS
 from simulator.accounting.formulas import resolve_species_formula
 from simulator.condensation_routing import accepted_species_for_stage_number
 from simulator.core import PyrolysisSimulator
-from simulator.optimize.physics import GateMargin, PhysicsConstraintSet
+from simulator.optimize.physics import (
+    GateMargin,
+    PhysicsConstraintSet,
+)
 from simulator.optimize.recipe import RecipePatch, RecipeSchema
 from simulator.optimize.sso_r_owner_surface import (
     OWNER_CERTIFICATION_ASSERTION,
@@ -1104,6 +1107,9 @@ def _gate_margin_payload(margin: GateMargin) -> dict[str, Any]:
         "threshold": _threshold_payload(margin.threshold),
     }
     if margin.gate == "coating":
+        for key in ("sticking_alpha_authority", "coating_authority_flags"):
+            if key in margin.status_payload:
+                payload[key] = margin.status_payload[key]
         if "coating_verdict" in margin.status_payload:
             payload["coating_verdict"] = margin.status_payload["coating_verdict"]
         if "coating_unavailable_reason" in margin.status_payload:

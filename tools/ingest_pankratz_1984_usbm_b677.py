@@ -18,6 +18,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools.compilation_harvest_io import _serialize_access_status
 from tools.harvest_atct_compilation import feedstock_coverage
 from simulator.corpus_paths import regolith_corpus_root
 
@@ -107,6 +108,14 @@ HEADING_CORRECTIONS = {
         "printed_token": "VO",
         "page": 292,
         "image_quote": "VO(c) / Vanadium monoxide",
+        "reason": "Rendered page proves MinerU confused the printed O with zero.",
+    },
+    "table-1174": {
+        "field": "formula_as_published",
+        "raw_token": "Fe.9470 (c,l)",
+        "printed_token": "Fe.947O",
+        "page": 270,
+        "image_quote": "Fe.947O (c,l) / Iron oxide, wustite",
         "reason": "Rendered page proves MinerU confused the printed O with zero.",
     },
 }
@@ -927,7 +936,6 @@ def build_census(entries: list[dict]) -> dict:
 def update_access_status(pdf_sha: str, record_count: int) -> None:
     path = ROOT / "data/literature/compilations/access-status.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    data["updated"] = "2026-09-07"
     data["sources"]["pankratz_1984_usbm_b677"] = {
         "citation": "Pankratz, L. B., Stuve, J. M. and Gokcen, N. A., 1984, Thermodynamic Data for Mineral Technology, U.S. Bureau of Mines Bulletin 677, 360 pp.",
         "report_number": "USBM Bulletin 677",
@@ -942,7 +950,7 @@ def update_access_status(pdf_sha: str, record_count: int) -> None:
         "source_pdf_sha256": pdf_sha,
         "note": "Assessed thermodynamic reference tables; not measurements; never in the measured tier (emitted as refused compilation-tier records).",
     }
-    write_yaml(path, data)
+    path.write_text(_serialize_access_status(data), encoding="utf-8")
 
 
 def build_manifest(records: list[dict], entries: list[dict], pdf_sha: str) -> dict:

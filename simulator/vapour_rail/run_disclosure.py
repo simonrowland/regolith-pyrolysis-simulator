@@ -25,14 +25,17 @@ a measured row with empty authority.
 - A cache hit does not execute the law. It re-registers the disclosure stored
   with that computation. Counts from two computations add.
 - Disclosure is metadata on the cached row, not a cache-key dimension.
-- A row with no disclosure field is unknown. Callers treat that as a miss or
-  as unusable for ranking. Absence is never a measured "no flagged law".
-- ``accept_stored_memo`` is the only read of a disclosure-bearing cache.
-  The PT0 store, the persistent equilibrium row, an interpolated hit, the
-  optimizer result store, a journal replay, the freeze-gate memos, and a
-  residue pressure-cache row all re-register through it. A new reader that
-  calls ``reregister_cached_disclosures`` itself is a bug. The raw PT0 dict
-  is ``_entries``. ``replay_gate_curve`` leaves the accepted list on
+- A row with no disclosure field is unknown. Most callers treat that as a
+  miss or as unusable for ranking. Gate-curve memos preserve the curve hit and
+  report the unrecorded provenance in the redox diagnostic. Absence is never a
+  measured "no flagged law".
+- ``accept_stored_memo`` is the only read that re-registers a measured
+  disclosure-bearing cache. The PT0 store, the persistent equilibrium row,
+  an interpolated hit, the optimizer result store, a journal replay, the
+  freeze-gate memos, and a residue pressure-cache row use it. Gate memos wrap
+  it to keep an absent disclosure as an unrecorded curve hit. A new reader
+  that calls ``reregister_cached_disclosures`` itself is a bug. The raw PT0
+  dict is ``_entries``. ``replay_gate_curve`` leaves an accepted list on
   ``_accepted_hit_disclosures`` so the replay record stores that measurement
   without counting the same read twice.
 - A computation scope records only that computation, then adds its counts to
@@ -321,25 +324,37 @@ def _extrapolated_provenance(
     evaluation: Any,
     source_domain_state: Mapping[str, Any] | None = None,
 ) -> str:
-    """Thermal status and the domain reason, as one execution.
+    """Return stable provenance for one extrapolated evaluation.
 
-    A temperature continuation keeps ``out_of_range_conservative_continuation``.
-    An in-temperature oxygen or source-activity continuation keeps the notice
-    reason. Both domains on one evaluation stay one row: the thermal status,
-    then the reason.
+    A temperature band uses the thermal status; its detailed domain error
+    remains on the notice. Oxygen-band and mass-action-floor notices retain
+    their reason.
     """
 
     status = getattr(evaluation, "status", None)
     status_text = str(status).strip() if status else ""
-    notice = _domain_extrapolation_notice(evaluation) or (
-        _domain_extrapolation_notice(source_domain_state)
-    )
-    reason = ""
-    if isinstance(notice, Mapping):
-        reason = str(notice.get("reason") or "").strip()
-    if status_text and reason and reason not in status_text:
-        return f"{status_text}; {reason}"
-    return status_text or reason or "out_of_range"
+    from simulator.vapour_rail.instrumentation import public_carrier_notices
+
+    reasons = []
+    for carrier in (evaluation, source_domain_state):
+        for items in public_carrier_notices(carrier).values():
+            for notice in items:
+                if notice.get("authority_level") != "extrapolated":
+                    continue
+                reason = str(notice.get("reason") or "").strip()
+                band = notice.get("certified_band")
+                if (
+                    status_text == "out_of_range_conservative_continuation"
+                    and isinstance(band, Mapping)
+                    and "temperature_K" in band
+                ):
+                    continue
+                if reason and reason not in reasons:
+                    reasons.append(reason)
+    reason_text = "; ".join(reasons)
+    if status_text and reason_text:
+        return f"{status_text}; {reason_text}"
+    return status_text or reason_text or "out_of_range"
 
 
 def _provenance_text(notice: Mapping[str, Any]) -> str:
@@ -796,18 +811,69 @@ def accept_stored_memo(
 ) -> list[dict[str, Any]] | None:
     """Re-register one stored memo, or refuse it as unknown.
 
-    This is the only gate a freeze-gate memo return may use. The same-hour
-    held curve, the local slot, the shared slot, and the core liquidus
-    reader (its local cache and its curve memo) all call it. A hit is the
-    list it returns. ``None`` means the row never recorded a readable
-    disclosure: the caller misses and recomputes. A list, including ``[]``,
-    is a known measurement and has already been re-registered onto the
-    active run or ``owner``. Absence is never an empty disclosure.
+    A list, including ``[]``, is a known measurement and has already been
+    re-registered onto the active run or ``owner``. Absence is never an empty
+    disclosure. Gate memo readers use ``_accept_stored_gate_memo`` to preserve
+    a curve hit when its disclosure was not recorded.
     """
 
     if not stored_disclosures_known(record):
         return None
     return publish_stored_disclosures(record, owner=owner)
+
+
+def _accept_stored_gate_memo(
+    record: Mapping[str, Any] | None,
+    *,
+    owner: Any = None,
+) -> tuple[bool, list[dict[str, Any]] | None]:
+    """Accept a gate curve while distinguishing absent from malformed data.
+
+    Legacy gate memos without a disclosure field remain curve hits. Their
+    caller publishes the missing provenance in its diagnostic channel. A
+    measured list, including ``[]``, still passes through the normal
+    registration path; malformed present data remains a miss.
+    """
+
+    diagnostic = getattr(
+        owner,
+        "_last_melt_redox_liquidus_gate_diagnostic",
+        None,
+    )
+    if isinstance(diagnostic, Mapping) and (
+        "law_disclosure_provenance" in diagnostic
+    ):
+        updated = dict(diagnostic)
+        updated.pop("law_disclosure_provenance", None)
+        owner._last_melt_redox_liquidus_gate_diagnostic = updated
+    if isinstance(record, Mapping) and "law_disclosures" not in record:
+        _mark_gate_memo_disclosures_unrecorded(owner)
+        return True, None
+    published = accept_stored_memo(record, owner=owner)
+    return published is not None, published
+
+
+def _gate_memo_disclosures_unrecorded_marker() -> dict[str, str]:
+    return {
+        "kind": "law_disclosures_unrecorded",
+        "source": "gate_curve_memo",
+        "status": "unrecorded",
+    }
+
+
+def _mark_gate_memo_disclosures_unrecorded(owner: Any) -> None:
+    if owner is None:
+        return
+    diagnostic = getattr(
+        owner,
+        "_last_melt_redox_liquidus_gate_diagnostic",
+        None,
+    )
+    updated = dict(diagnostic) if isinstance(diagnostic, Mapping) else {}
+    updated["law_disclosure_provenance"] = (
+        _gate_memo_disclosures_unrecorded_marker()
+    )
+    owner._last_melt_redox_liquidus_gate_diagnostic = updated
 
 
 def owning_run_disclosures(owner: Any) -> tuple[dict[str, Any], ...]:

@@ -923,7 +923,8 @@ def test_trace_routes_sources_and_abundance_triples_resolve(trace_doc):
                 )
                 assert triple == sorted(triple)
 
-    assert route_count == 150
+    # Co's conditional rump route adds one alternative.
+    assert route_count == 151
     assert unresolved_count > 0
     assert (
         trace_doc["elements"]["Hg"]["abundance_by_feedstock_class"]["mars"][
@@ -984,7 +985,7 @@ def test_production_trace_lint_checks_nonzero_mapping_rows(
     assert result.ok, result.report_text()
     assert not result.skipped
     assert any(
-        "routed species checked: 70; route alternatives checked: 150; "
+        "routed species checked: 70; route alternatives checked: 151; "
         "static memberships checked: 69" in message
         for message in result.messages
     )

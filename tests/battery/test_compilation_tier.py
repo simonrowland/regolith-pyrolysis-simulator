@@ -8,6 +8,7 @@ log10 Kf = 0.092. The Ellingham segment at that temperature is
 from __future__ import annotations
 
 import functools
+import json
 import re
 import signal
 from dataclasses import replace
@@ -22,6 +23,7 @@ from simulator.battery.compilation_tier import (
     _parse_product,
     _iter_compilation_series_cells,
     compilation_family,
+    nasa9_fit_outcome,
     predict_thermo_attempt,
 )
 from simulator.battery.enums import (
@@ -42,11 +44,13 @@ from simulator.battery.enums import (
     QUANTITY_UNITS,
     RefusalReason,
     ResidualStatus,
+    residual_status_bucket,
     SourceRelation,
     UncertaintyKind,
     ValueKind,
 )
 from simulator.battery.identity import (
+    assumed_gas_entropy_standard_pressure_Pa,
     assumed_crystal_standard_pressure_Pa,
     bar_to_pa,
     identity_equal,
@@ -57,6 +61,8 @@ from simulator.battery.identity import (
 )
 from simulator.battery.records import (
     Composition,
+    Reaction,
+    ReactionTerm,
     SourceFile,
     SourceFiles,
     Species,
@@ -88,6 +94,44 @@ from tests.engine_availability import (
 _PRINTED_DFG = Decimal("-3.886")
 _PRINTED_LOGK = Decimal("0.092")
 _T = Decimal("2200")
+
+
+def test_nasa9_fit_outcome_refuses_missing_value_key() -> None:
+    row = {
+        "comparison_channel": "nasa9_fit:internal-analytical",
+        "quantity": Quantity.CP.value,
+        "status": ResidualStatus.MATCH.value,
+    }
+
+    assert "value" not in row
+    assert nasa9_fit_outcome(row) == (
+        ResidualStatus.REFUSED.value,
+        RefusalReason.NOT_PROBED.value,
+    )
+
+
+def _element_identity(
+    formula: str,
+    element: str,
+    phase: Phase,
+    quantity: Quantity,
+    temperature_K: Decimal,
+):
+    species = Species(formula, phase)
+    return replace(
+        F.o2_identity(temperature_K),
+        quantity=quantity,
+        species=species,
+        reaction=State.of(
+            Reaction(
+                (
+                    ReactionTerm(species, Fraction(1)),
+                    ReactionTerm(species, Fraction(-1)),
+                )
+            )
+        ),
+        formation_elements=State.of(((element, species),)),
+    )
 
 
 def _na2o_liquid(quantity: Quantity = Quantity.DELTA_FG):
@@ -379,6 +423,696 @@ def _context(*observations, works=None, experiments=None, origins=None):
         extract_review={obs.source_id or "": None for obs in observations},
         hostname="test",
     )
+
+
+@pytest.mark.parametrize(
+    ("formula", "element", "phase", "quantity", "temperature_K", "engine"),
+    [
+        (
+            "O2", "O", Phase.G, Quantity.DELTA_FG, Decimal("298.15"),
+            Engine.NASA_CEA_9,
+        ),
+        (
+            "W", "W", Phase.CR, Quantity.LOG10_KF, Decimal("298.15"),
+            Engine.INTERNAL_ANALYTICAL,
+        ),
+    ],
+    ids=("o2_g_delta_fg", "w_cr_log10_kf"),
+)
+def test_definitional_elemental_formation_is_a_typed_exclusion(
+    formula, element, phase, quantity, temperature_K, engine
+):
+    from simulator.battery.enums import ResidualExclusionKind
+
+    identity = _element_identity(
+        formula, element, phase, quantity, temperature_K
+    )
+    observation = F.observation(
+        f"defzero-{formula}-{quantity.value}", "exp-1", identity, Decimal(0)
+    )
+    attempt = predict_thermo_attempt(engine, observation)
+    assert attempt.exclusion is not None
+    assert attempt.exclusion.kind is ResidualExclusionKind.DEFINITIONAL_IDENTITY
+    assert attempt.exclusion.reaction == (
+        f"{formula}({phase.value}) -> {formula}({phase.value})"
+    )
+    assert "reference state" in attempt.exclusion.reason
+
+    residual, _ = compile_residual(
+        observation,
+        engine,
+        context=_context(observation),
+        comparison_ids=set(),
+    )
+    assert residual.status is ResidualStatus.EXCLUDED
+    assert residual.exclusion == attempt.exclusion
+    assert residual.numeric is None
+    assert residual.refusal is None
+    from simulator.battery.migrate import to_plain
+
+    payload = to_plain(residual)
+    assert isinstance(payload, dict)
+    assert payload["status"] == ResidualStatus.EXCLUDED.value
+    exclusion_payload = payload.get("exclusion")
+    assert isinstance(exclusion_payload, dict)
+    assert exclusion_payload["kind"] == "definitional-identity"
+    assert exclusion_payload["reaction"] == attempt.exclusion.reaction
+
+
+@pytest.mark.parametrize(
+    (
+        "formula",
+        "element",
+        "phase",
+        "temperature_K",
+        "element_reference",
+        "reference_coefficient",
+    ),
+    [
+        (
+            "Na", "Na", Phase.G, Decimal("1000"), Species("Na", Phase.L),
+            Fraction(-1),
+        ),
+        (
+            "O", "O", Phase.G, Decimal("298.15"), Species("O2", Phase.G),
+            Fraction(-1, 2),
+        ),
+    ],
+    ids=("na_g_below_boiling", "o_g_atom"),
+)
+def test_nonreference_elemental_phase_is_not_definitional(
+    formula,
+    element,
+    phase,
+    temperature_K,
+    element_reference,
+    reference_coefficient,
+):
+    identity = _element_identity(
+        formula, element, phase, Quantity.DELTA_FG, temperature_K
+    )
+    target = identity.species
+    identity = replace(
+        identity,
+        reaction=State.of(
+            Reaction(
+                (
+                    ReactionTerm(target, Fraction(1)),
+                    ReactionTerm(element_reference, reference_coefficient),
+                )
+            )
+        ),
+    )
+    observation = F.observation(
+        f"not-defzero-{formula}", "exp-1", identity, Decimal(0)
+    )
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
+    assert attempt.exclusion is None
+    assert attempt.value is not None
+    observation = replace(observation, value=Value.point_of(attempt.value))
+    residual, _ = compile_residual(
+        observation,
+        Engine.NASA_CEA_9,
+        context=_context(observation),
+        comparison_ids=set(),
+    )
+    assert residual.numeric is not None
+    assert residual.status is not ResidualStatus.EXCLUDED
+
+
+def test_same_element_reaction_with_different_phase_is_not_definitional():
+    identity = _element_identity(
+        "W", "W", Phase.CR, Quantity.DELTA_FG, Decimal("298.15")
+    )
+    target = identity.species
+    identity = replace(
+        identity,
+        reaction=State.of(
+            Reaction(
+                (
+                    ReactionTerm(target, Fraction(1)),
+                    ReactionTerm(Species("W", Phase.L), Fraction(-1)),
+                )
+            )
+        ),
+    )
+    observation = F.observation(
+        "w-cr-from-liquid-is-not-definitional",
+        "exp-1",
+        identity,
+        Decimal(0),
+    )
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
+    assert attempt.exclusion is None
+    assert attempt.value is not None
+
+
+def test_nonreference_crystal_allotrope_is_not_definitional():
+    """Ca-003 beta at 298.15 K is not the alpha reference species."""
+
+    from simulator.battery.compilation_tier import _reaction_label
+    from simulator.battery.enums import ResidualExclusionKind
+    from simulator.battery.generators.janaf import (
+        _element_reference_state,
+        _formation_basis_at_temperature,
+    )
+    from simulator.battery.migrate import make_species
+    from simulator.battery.records import polymorph_token
+
+    temperature = Decimal("298.15")
+    reference_state, _count, _locator, _note, _convention = (
+        _element_reference_state("Ca", temperature)[:5]
+    )
+    assert reference_state.is_value
+    reference = reference_state.value
+    assert polymorph_token(reference) is Polymorph.ALPHA
+    beta = make_species("Ca", State.of(Phase.CR), State.of(Polymorph.BETA))
+    basis = _formation_basis_at_temperature("Ca", beta, temperature)
+    assert basis.reaction.is_value
+    label = _reaction_label(basis.reaction.value)
+    assert label != "Ca(cr) -> Ca(cr)"
+    assert "Ca(cr,alpha)" in label
+    assert "Ca(cr,beta)" in label
+    identity = replace(
+        F.o2_identity(temperature),
+        quantity=Quantity.DELTA_FH,
+        species=beta,
+        reaction=basis.reaction,
+        formation_elements=basis.formation_elements,
+    )
+    observation = F.observation(
+        "ca-003-beta-298",
+        "exp-1",
+        identity,
+        Decimal("1.056"),
+    )
+    attempt = predict_thermo_attempt(Engine.INTERNAL_ANALYTICAL, observation)
+    assert attempt.exclusion is None
+
+    control = replace(
+        identity,
+        species=reference,
+        reaction=State.of(
+            Reaction(
+                (
+                    ReactionTerm(reference, Fraction(1)),
+                    ReactionTerm(reference, Fraction(-1)),
+                )
+            )
+        ),
+    )
+    control_observation = F.observation(
+        "ca-alpha-identity-298",
+        "exp-1",
+        control,
+        Decimal(0),
+    )
+    control_attempt = predict_thermo_attempt(
+        Engine.INTERNAL_ANALYTICAL, control_observation
+    )
+    assert control_attempt.exclusion is not None
+    assert (
+        control_attempt.exclusion.kind
+        is ResidualExclusionKind.DEFINITIONAL_IDENTITY
+    )
+    assert control_attempt.exclusion.reaction != "Ca(cr) -> Ca(cr)"
+    assert "Ca(cr,alpha)" in control_attempt.exclusion.reaction
+    assert "beta" not in control_attempt.exclusion.reaction
+
+
+_OBS_V2 = (
+    Path(__file__).resolve().parents[2] / "data" / "literature" / "observations-v2"
+)
+
+
+def _stored_point(relative, *, quantity, temperature, formula, point=None):
+    """One stored observation. The predicate then sees that identity unchanged."""
+
+    from simulator.battery.migrate import load_yaml, observation_from_plain
+
+    payload = load_yaml(_OBS_V2 / relative)
+    temperature_text = format(temperature, "f") if isinstance(temperature, Decimal) else str(temperature)
+    for item in payload["observations"]:
+        identity = item["identity"]
+        if identity["quantity"]["value"] != quantity:
+            continue
+        if identity["species"]["formula"] != formula:
+            continue
+        if str(identity["temperature_K"].get("value")) != temperature_text:
+            continue
+        if point is not None and str(item["value"].get("point")) != str(point):
+            continue
+        return observation_from_plain(item)
+    raise AssertionError(f"no stored point in {relative}")
+
+
+def _exclusion(observation):
+    from simulator.battery.compilation_tier import (
+        _definitional_identity_exclusion,
+        _explicit_reaction,
+    )
+
+    identity = observation.identity
+    return _definitional_identity_exclusion(
+        identity,
+        _explicit_reaction(identity),
+        identity.temperature_K.value,
+        source_id=observation.source_id,
+    )
+
+
+def test_canonical_allotrope_and_source_schedule_are_definitional():
+    """Reference-species identity, including a printed nonzero that resolves."""
+
+    from simulator.battery.compilation_tier import _point_is_definitional
+    from simulator.battery.enums import ResidualExclusionKind
+    from simulator.battery.generators.janaf import _element_reference_state
+    from simulator.battery.migrate import make_species
+    from simulator.battery.polymorph_dictionary import canonical_element_allotrope
+    from simulator.battery.records import polymorph_token
+
+    assert canonical_element_allotrope("B", "beta") == "beta_rhombohedral"
+    assert (
+        canonical_element_allotrope("B", "beta_rhombohedral") == "beta_rhombohedral"
+    )
+    assert canonical_element_allotrope("Ca", "beta") == "beta"
+    assert canonical_element_allotrope("P", "red_iv") == "red_iv"
+    assert canonical_element_allotrope("P", "red_v") == "red_v"
+    assert canonical_element_allotrope("P", "black") == "black"
+    assert canonical_element_allotrope("C", "graphite") == "graphite"
+    assert canonical_element_allotrope("C", "diamond") == "diamond"
+    assert canonical_element_allotrope("C", "graphite") != canonical_element_allotrope(
+        "C", "diamond"
+    )
+
+    def assert_definitional(observation, fragment):
+        exclusion = _exclusion(observation)
+        assert exclusion is not None
+        assert exclusion.kind is ResidualExclusionKind.DEFINITIONAL_IDENTITY
+        assert fragment in exclusion.reason
+        assert _point_is_definitional(
+            observation.identity, source_id=observation.source_id
+        )
+        attempt = predict_thermo_attempt(Engine.INTERNAL_ANALYTICAL, observation)
+        assert attempt.exclusion == exclusion
+        assert attempt.value is None
+        assert attempt.refusal_reason is None
+
+    sodium = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-ht-0031-sodium-reference-state.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="Na",
+        point="0",
+    )
+    assert polymorph_token(sodium.identity.species) is Polymorph.BCC
+    assert sodium.value.point == Decimal("0")
+    assert_definitional(sodium, "Na(cr,bcc)")
+
+    aluminum = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-298k-0003-aluminum.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="Al",
+        point="0",
+    )
+    assert polymorph_token(aluminum.identity.species) is None
+    assert_definitional(aluminum, "Al(cr)")
+
+    calcium = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-298k-0018-calcium.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="Ca",
+        point="0",
+    )
+    assert polymorph_token(calcium.identity.species) is None
+    assert_definitional(calcium, "Ca(cr,alpha)")
+
+    phosphorus = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-298k-0061-phosphorus.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="P",
+    )
+    assert polymorph_token(phosphorus.identity.species) is Polymorph.RED
+    assert phosphorus.value.point == Decimal("0")
+    assert_definitional(phosphorus, "P(cr,red)")
+    janaf_phosphorus = replace(phosphorus, source_id="nist-janaf-4th")
+    assert _exclusion(janaf_phosphorus) is None
+
+    reference_state, _count, _locator, _note, _convention = _element_reference_state(
+        "B", Decimal("298.15")
+    )[:5]
+    assert reference_state.is_value
+    beta = reference_state.value
+    assert polymorph_token(beta) is Polymorph.BETA
+    beta_rhombohedral = make_species(
+        "B", State.of(Phase.CR), State.of(Polymorph.BETA_RHOMBOHEDRAL)
+    )
+    boron = replace(
+        F.o2_identity(Decimal("298.15")),
+        quantity=Quantity.DELTA_FH,
+        species=beta_rhombohedral,
+        reaction=State.of(
+            Reaction(
+                (
+                    ReactionTerm(beta_rhombohedral, Fraction(1)),
+                    ReactionTerm(beta, Fraction(-1)),
+                )
+            )
+        ),
+        formation_elements=State.of((("B", beta),)),
+    )
+    for temperature in (
+        Decimal("100"),
+        Decimal("200"),
+        Decimal("250"),
+        Decimal("298.15"),
+        Decimal("300"),
+        Decimal("350"),
+        Decimal("400"),
+        Decimal("450"),
+        Decimal("500"),
+    ):
+        boron_at = replace(boron, temperature_K=State.of(temperature))
+        observation = F.observation(
+            "nist-janaf-4th:B-002:delta_fH",
+            "exp-1",
+            boron_at,
+            Decimal("0"),
+            source_id="nist-janaf-4th",
+        )
+        exclusion = _exclusion(observation)
+        assert exclusion is not None
+        assert exclusion.kind is ResidualExclusionKind.DEFINITIONAL_IDENTITY
+        assert "B(cr,beta_rhombohedral)" in exclusion.reason
+        assert "B(cr,beta)" in exclusion.reaction
+        assert "B(cr,beta_rhombohedral)" in exclusion.reaction
+    liquid_range = replace(boron, temperature_K=State.of(Decimal("2400")))
+    assert _exclusion(
+        F.observation(
+            "nist-janaf-4th:B-002:delta_fH:liquid-range",
+            "exp-1",
+            liquid_range,
+            Decimal("0"),
+            source_id="nist-janaf-4th",
+        )
+    ) is None
+
+    cobalt = _stored_point(
+        "compilations-robie-hemingway-fisher-1978-usgs-b1452/robie-hemingway-fisher-1978-usgs-b1452-0020.yaml",
+        quantity="log10_Kf",
+        temperature="700",
+        formula="Co",
+        point="0.0011",
+    )
+    assert cobalt.value.point == Decimal("0.0011")
+    assert polymorph_token(cobalt.identity.species) is Polymorph.REFERENCE
+    # JANAF Co-001 at 700 K is crystal alpha, below the transition row that
+    # brackets the upper series. The printed 0.0011 is not the input.
+    assert_definitional(cobalt, "Co(cr,alpha)")
+
+
+def test_unresolved_or_other_allotrope_stays_scored():
+    """A different allotrope stays scored. An unresolved lookup is not an exclusion."""
+
+    from simulator.battery.compilation_tier import _point_is_definitional
+    from simulator.battery.generators.janaf import (
+        _element_reference_state,
+        _formation_basis_at_temperature,
+    )
+    from simulator.battery.migrate import make_species
+    from simulator.battery.records import phase_token, polymorph_token
+
+    def assert_scored(observation):
+        assert _exclusion(observation) is None
+        assert not _point_is_definitional(
+            observation.identity, source_id=observation.source_id
+        )
+
+    diamond = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-298k-0017-diamond.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="C",
+        point="2.899512",
+    )
+    assert diamond.value.point == Decimal("2.899512")
+    assert "as_published='693'" in diamond.locator.note
+    assert polymorph_token(diamond.identity.species) is Polymorph.DIAMOND
+    carbon, _count, _locator, _note, _convention = _element_reference_state(
+        "C", Decimal("298.15")
+    )[:5]
+    assert carbon.is_value
+    assert phase_token(carbon.value) is Phase.CR
+    assert polymorph_token(carbon.value) is Polymorph.GRAPHITE
+    assert_scored(diamond)
+
+    graphite_product = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-298k-0016-graphite.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="C",
+        point="0",
+    )
+    assert polymorph_token(graphite_product.identity.species) is None
+    graphite_exclusion = _exclusion(graphite_product)
+    assert graphite_exclusion is not None
+    assert "C(cr,graphite)" in graphite_exclusion.reason
+    assert _point_is_definitional(
+        graphite_product.identity, source_id=graphite_product.source_id
+    )
+
+    carbon_reference = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-ht-0010-carbon-reference-state.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="C",
+        point="0",
+    )
+    assert polymorph_token(carbon_reference.identity.species) is Polymorph.REFERENCE
+    reference_exclusion = _exclusion(carbon_reference)
+    assert reference_exclusion is not None
+    assert "C(cr,graphite)" in reference_exclusion.reason
+    assert _point_is_definitional(
+        carbon_reference.identity, source_id=carbon_reference.source_id
+    )
+
+    bulletin_diamond = _stored_point(
+        "compilations-robie-hemingway-fisher-1978-usgs-b1452/robie-hemingway-fisher-1978-usgs-b1452-0015.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="C",
+        point="2.9",
+    )
+    assert bulletin_diamond.value.point == Decimal("2.9")
+    assert polymorph_token(bulletin_diamond.identity.species) is Polymorph.DIAMOND
+    assert_scored(bulletin_diamond)
+
+    from simulator.battery.migrate import _b677_element_reactant
+
+    bulletin = _b677_element_reactant("C", Decimal("298.15"))
+    assert bulletin is not None and bulletin.species is not None
+    assert polymorph_token(bulletin.species) is Polymorph.GRAPHITE
+    monoxide = _formation_basis_at_temperature(
+        "CO", Species("CO", Phase.G), Decimal("298.15")
+    )
+    assert monoxide.reaction.is_value
+    monoxide_carbon = next(
+        term.species
+        for term in monoxide.reaction.value.terms
+        if term.species.formula == "C"
+    )
+    assert polymorph_token(monoxide_carbon) is Polymorph.GRAPHITE
+
+    monoclinic = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-298k-0067-monoclinic-sulfur.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="S",
+        point="0.108784",
+    )
+    assert monoclinic.value.point == Decimal("0.108784")
+    assert polymorph_token(monoclinic.identity.species) is Polymorph.MONOCLINIC
+    assert_scored(monoclinic)
+
+    red_iv = make_species("P", State.of(Phase.CR), State.of(Polymorph.RED_IV))
+    basis = _formation_basis_at_temperature("P", red_iv, Decimal("298.15"))
+    assert basis.reaction.is_value
+    reactant = next(
+        term.species
+        for term in basis.reaction.value.terms
+        if term.coefficient < 0
+    )
+    assert polymorph_token(reactant) is Polymorph.BETA
+    p005 = F.observation(
+        "nist-janaf-4th:P-005",
+        "exp-1",
+        replace(
+            F.o2_identity(Decimal("298.15")),
+            quantity=Quantity.DELTA_FH,
+            species=red_iv,
+            reaction=basis.reaction,
+            formation_elements=basis.formation_elements,
+        ),
+        Decimal("-10.714"),
+        source_id="nist-janaf-4th",
+    )
+    assert p005.value.point == Decimal("-10.714")
+    assert_scored(p005)
+
+    disulfur = _stored_point(
+        "compilations-robie-hemingway-fisher-1978-usgs-b1452/robie-hemingway-fisher-1978-usgs-b1452-0068.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="S2",
+        point="79.453",
+    )
+    octa = _stored_point(
+        "compilations-robie-hemingway-fisher-1978-usgs-b1452/robie-hemingway-fisher-1978-usgs-b1452-0069.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="S8",
+        point="48.836",
+    )
+    assert disulfur.value.point == Decimal("79.453")
+    assert octa.value.point == Decimal("48.836")
+    assert phase_token(disulfur.identity.species) is Phase.G
+    assert phase_token(octa.identity.species) is Phase.G
+    assert_scored(disulfur)
+    assert_scored(octa)
+
+
+@pytest.mark.parametrize("quantity", (Quantity.CP, Quantity.S))
+def test_definitional_species_nonformation_thermo_remains_scored(quantity):
+    species = Species("O2", Phase.G)
+    legal = replace(_gas_thermo("O2", quantity, Decimal("298.15")), species=species)
+    # Cp and S permit reaction only as not_applicable. The formation gate
+    # still has to see the identity reaction; stripping it would skip the gate.
+    identity = replace(
+        legal,
+        reaction=State.of(
+            Reaction(
+                (
+                    ReactionTerm(species, Fraction(1)),
+                    ReactionTerm(species, Fraction(-1)),
+                )
+            )
+        ),
+    )
+    predicted = F.observation(
+        f"o2-{quantity.value}-298", "exp-1", identity, Decimal(0)
+    )
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, predicted)
+    assert attempt.exclusion is None
+    assert attempt.value is not None
+    observation = replace(
+        F.observation(f"o2-{quantity.value}-298-scored", "exp-1", legal, Decimal(0)),
+        value=Value.point_of(attempt.value),
+    )
+    residual, _ = compile_residual(
+        observation,
+        Engine.NASA_CEA_9,
+        context=_context(observation),
+        comparison_ids=set(),
+    )
+    assert residual.numeric is not None
+    assert residual.status is not ResidualStatus.EXCLUDED
+
+
+def test_definitional_count_is_out_of_per_rail_headline_denominator():
+    observation = F.observation(
+        "defzero-o2-headline",
+        "exp-1",
+        _element_identity(
+            "O2", "O", Phase.G, Quantity.DELTA_FG, Decimal("298.15")
+        ),
+        Decimal(0),
+    )
+    context = _context(observation)
+    residual, _ = compile_residual(
+        observation,
+        Engine.NASA_CEA_9,
+        context=context,
+        comparison_ids=set(),
+    )
+    matching = [
+        row
+        for row in headline_rows(
+            (residual,),
+            context=context,
+            tier="compilation",
+            engines=(Engine.NASA_CEA_9,),
+        )
+        if row["rail"] == residual.rail.value
+        and row["engine"] == Engine.NASA_CEA_9.value
+    ]
+    assert matching
+    assert sum(row["n_definitional"] for row in matching) == 1
+    assert sum(row["n_candidates"] for row in matching) == 0
+    assert sum(row["n_refused"] for row in matching) == 0
+    assert sum(row["n_scored"] for row in matching) == 0
+
+
+def test_residual_status_bucket_exhaustively_classifies_every_status():
+    from simulator.battery.score import _legacy_bucket, numeric_comparison_available
+
+    expected = {
+        ResidualStatus.MATCH: "numeric",
+        ResidualStatus.MISMATCH: "numeric",
+        ResidualStatus.NO_BAND: "numeric",
+        ResidualStatus.REFUSED: "refused",
+        ResidualStatus.EXCLUDED: "excluded",
+    }
+    assert set(expected) == set(ResidualStatus)
+    assert {
+        status: residual_status_bucket(status) for status in ResidualStatus
+    } == expected
+    assert not numeric_comparison_available(ResidualStatus.EXCLUDED)
+    assert _legacy_bucket(
+        {
+            "status": ResidualStatus.EXCLUDED.value,
+            "score_eligible": True,
+            "numeric": {"value": "0"},
+        }
+    ) == "excluded"
+
+
+def test_nasa9_fit_definitional_counts_are_not_refusals():
+    from simulator.battery.score_report_data import nasa9_fit_comparison_report_data
+
+    data = nasa9_fit_comparison_report_data(
+        (
+            {
+                "comparison_channel": "nasa9_fit:nasa-cea-9",
+                "quantity": Quantity.DELTA_FG.value,
+                "status": ResidualStatus.EXCLUDED.value,
+                "value": None,
+                "exclusion": {"kind": "definitional-identity"},
+            },
+            {
+                "comparison_channel": "nasa9_fit:nasa-cea-9",
+                "quantity": Quantity.DELTA_FG.value,
+                "status": ResidualStatus.REFUSED.value,
+                "value": None,
+                "refusal_reason": "unsupported",
+            },
+        )
+    )
+    assert data.counts == (("nasa-cea-9", "delta_fG", 2, 0, 1, 1),)
+    assert len(data.refusals) == 1
+
+
+def test_legacy_residual_serialization_omits_optional_exclusion():
+    from simulator.battery.migrate import to_plain
+
+    residual = F.residual(
+        "legacy-residual", "legacy-observation", status=ResidualStatus.MATCH
+    )
+    payload = to_plain(residual)
+    assert isinstance(payload, dict)
+    assert "exclusion" not in payload
 
 
 class _CpuTimerProbeBackend:
@@ -1114,7 +1848,7 @@ def test_compilation_thermo_routes_by_phase_and_engine_quantity_capability() -> 
     ) == (Engine.VAPOROCK, Engine.NASA_CEA_9)
     assert _compilation_engines_for_pair(
         SCORE_ENGINE_SET, crystal_cp
-    ) == (Engine.THERMOENGINE, Engine.MAGEMIN)
+    ) == (Engine.THERMOENGINE, Engine.MAGEMIN, Engine.NASA_CEA_9)
     assert _compilation_engines_for_pair(
         SCORE_ENGINE_SET, liquid_cp
     ) == (Engine.NASA_CEA_9,)
@@ -1144,6 +1878,300 @@ def test_compilation_thermo_routes_by_phase_and_engine_quantity_capability() -> 
     assert Engine.VAPOROCK not in _compilation_engines_for_pair(
         SCORE_ENGINE_SET, replace(gas_cp, quantity=Quantity.FE3_FE2_RATIO)
     )
+
+
+def _assert_measured_phase_rows_skip_non_assemblage_engines(
+    quantity: Quantity,
+) -> None:
+    from simulator.battery.score import score_store
+
+    observation = F.observation(
+        f"measured-phase-routing-{quantity.value}",
+        "exp-1",
+        _na2o_liquid(quantity),
+        Decimal("50"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id=f"measured-phase-routing-{quantity.value}",
+    )
+    residuals, _candidates = score_store(
+        _context(observation),
+        engines=(Engine.VAPOROCK, Engine.INTERNAL_ANALYTICAL),
+    )
+    assert not any(
+        row.reference == observation.observation_id for row in residuals
+    ), "production scoring retained non-assemblage phase engines"
+
+
+@pytest.mark.parametrize(
+    "quantity",
+    (Quantity.EQUILIBRIUM_PHASE_COMPOSITION, Quantity.DISTRIBUTION_RATIO),
+    ids=("phase-composition", "distribution-ratio"),
+)
+def test_measured_phase_rows_route_only_to_assemblage_engines(
+    quantity: Quantity,
+) -> None:
+    from simulator.battery.compilation_tier import _compilation_engines_for_scoring
+    from simulator.battery.score import MELTS_ENGINES, SCORE_ENGINE_SET
+
+    observation = F.observation(
+        f"measured-phase-routing-candidate-{quantity.value}",
+        "exp-1",
+        _na2o_liquid(quantity),
+        Decimal("50"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id=f"measured-phase-routing-candidate-{quantity.value}",
+    )
+    assert _compilation_engines_for_scoring(
+        SCORE_ENGINE_SET,
+        observation,
+        None,
+        production_scoring=True,
+    ) == tuple(engine for engine in SCORE_ENGINE_SET if engine in MELTS_ENGINES)
+
+
+@pytest.mark.parametrize(
+    "quantity",
+    (Quantity.EQUILIBRIUM_PHASE_COMPOSITION, Quantity.DISTRIBUTION_RATIO),
+    ids=("phase-composition", "distribution-ratio"),
+)
+def test_measured_phase_routing_mutation_reaches_production_consumer(
+    quantity: Quantity, monkeypatch
+) -> None:
+    import simulator.battery.compilation_tier as compilation_tier
+
+    _assert_measured_phase_rows_skip_non_assemblage_engines(quantity)
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            compilation_tier,
+            "_compilation_engines_for_scoring",
+            lambda engines, _observation, _origin, *, production_scoring: tuple(
+                engines
+            ),
+        )
+        with pytest.raises(
+            AssertionError,
+            match="production scoring retained non-assemblage phase engines",
+        ):
+            _assert_measured_phase_rows_skip_non_assemblage_engines(quantity)
+
+
+@pytest.mark.parametrize(
+    ("formula", "cea_formula", "cea_name"),
+    (
+        ("BClF2", "BF2Cl", "BF2CL"),
+        ("HS", "SH", "SH"),
+        ("AlF4−", "AlF4E", "ALF4-"),
+        ("(AlCl3)2", "Al2Cl6", "AL2CL6"),
+    ),
+    ids=("BClF2", "HS", "AlF4-anion", "AlCl3-dimer"),
+)
+def test_nasa9_composition_match_routes_and_survives_in_residual(
+    formula: str, cea_formula: str, cea_name: str
+) -> None:
+    from simulator.battery.compilation_tier import _compilation_engines_for_pair
+
+    experiment = F.tabulation_experiment()
+    identity = _gas_thermo(formula, Quantity.CP, Decimal("298.15"))
+    observation = F.observation(
+        f"nasa9-composition-{formula}",
+        experiment.experiment_id,
+        identity,
+        Decimal("1"),
+        evidence=EvidenceClass.COMPILATION_ASSESSED,
+        source_id="nist-janaf-4th",
+    )
+
+    assert Engine.NASA_CEA_9 in _compilation_engines_for_pair(
+        (Engine.NASA_CEA_9,), identity
+    )
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
+    assert attempt.value is not None, attempt.refusal_detail
+    composition_notice = next(
+        notice
+        for notice in attempt.notices
+        if notice.kind is NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION
+    )
+    assert formula in composition_notice.reason
+    assert f"CEA record='{cea_name}' ({cea_formula};" in composition_notice.reason
+    assert "candidates=[" in composition_notice.reason
+    assert "size=" in composition_notice.reason
+    if formula == "AlF4−":
+        assert "printed_string='AlF4−'" in composition_notice.reason
+
+    context = _context(
+        observation,
+        experiments={experiment.experiment_id: experiment},
+    )
+    from simulator.battery.score import score_store
+
+    residuals, _ = score_store(context, engines=(Engine.NASA_CEA_9,))
+    residual = next(
+        row for row in residuals if row.reference == observation.observation_id
+    )
+    assert residual.numeric is not None
+    assert any(
+        notice.kind is NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION
+        for notice in residual.notices
+    )
+    assert "nasa-cea-species-identity-inferred" in flagged_strata(
+        residual.notices
+    )
+    import simulator.battery.score as score_module
+
+    assert score_module._compilation_residuals(residuals, context) == []
+
+
+@pytest.mark.parametrize(
+    ("formula", "table_id", "notice_kind", "record_id"),
+    (
+        ("AlOH", None, NoticeKind.ISOMER_SELECTED_BY_FORMULA_ORDER, "NG-0048"),
+        ("FSSF", None, NoticeKind.ISOMER_SELECTED_BY_FORMULA_ORDER, "NG-0570"),
+        ("FNNF", None, NoticeKind.ISOMER_DEFAULT_GROUND_STATE, "NG-0871"),
+        ("FNNF", "F-079", NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION, "NG-0871"),
+        ("FNNF", "F-080", NoticeKind.ISOMER_MISMATCH, "NG-0871"),
+        ("HONO", "H-028", NoticeKind.ISOMER_MISMATCH, "NG-0661"),
+        ("HONO", "H-029", NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION, "NG-0661"),
+    ),
+    ids=(
+        "AlOH-formula-order",
+        "FSSF-formula-order",
+        "FNNF-ground-state",
+        "FNNF-cis",
+        "FNNF-trans",
+        "cis-HONO",
+        "trans-HONO",
+    ),
+)
+def test_nasa9_isomer_resolution_is_flagged_and_excluded_from_clean_compilation(
+    formula: str,
+    table_id: str | None,
+    notice_kind: NoticeKind,
+    record_id: str | None,
+) -> None:
+    from simulator.battery.compilation_tier import _compilation_engines_for_pair
+    from simulator.battery.records import Locator
+
+    experiment = F.tabulation_experiment()
+    identity = _gas_thermo(formula, Quantity.CP, Decimal("298.15"))
+    observation = F.observation(
+        f"nasa9-isomer-resolution-{formula}-{table_id or 'unlocated'}",
+        experiment.experiment_id,
+        identity,
+        Decimal("1"),
+        evidence=EvidenceClass.COMPILATION_ASSESSED,
+        source_id="nist-janaf-4th",
+    )
+    if table_id is not None:
+        observation = replace(
+            observation,
+            locator=Locator(table=table_id, record=table_id),
+        )
+    assert Engine.NASA_CEA_9 in _compilation_engines_for_pair(
+        (Engine.NASA_CEA_9,), identity
+    )
+    context = _context(
+        observation,
+        experiments={experiment.experiment_id: experiment},
+    )
+    from simulator.battery.score import score_store
+
+    residuals, _ = score_store(context, engines=(Engine.NASA_CEA_9,))
+    residual = next(
+        row for row in residuals if row.reference == observation.observation_id
+    )
+    assert residual.numeric is not None
+    notice = next(
+        notice for notice in residual.notices if notice.kind is notice_kind
+    )
+    assert "printed_string=" in notice.reason
+    assert "CEA record=" in notice.reason
+    assert "candidates=[" in notice.reason
+    assert "size=" in notice.reason
+    if record_id is not None:
+        assert record_id in notice.reason
+    if notice_kind is NoticeKind.ISOMER_MISMATCH:
+        assert "size=unsized" in notice.reason
+        assert "JANAF-printed ΔfH298 gap=" in notice.reason
+    assert "nasa-cea-species-identity-inferred" in flagged_strata(
+        residual.notices
+    )
+    import simulator.battery.score as score_module
+
+    assert score_module._compilation_residuals(residuals, context) == []
+
+
+@pytest.mark.parametrize(
+    ("formula", "known_charge", "record_id", "expected_size"),
+    (
+        ("HOOH", None, "NG-0679", None),
+        ("ClSSCl", None, "NG-1078", None),
+        ("HNNH", None, "NG-0873", None),
+        ("C2H2", 0, "NG-0347", "186588.368 J/mol"),
+        ("C2H4O", 0, "NG-0365", "113555.28 J/mol"),
+        ("C2N", 0, "NG-0376", "119681.913 J/mol"),
+        ("FO2", 0, "NG-0565", "353200.0 J/mol"),
+    ),
+    ids=(
+        "HOOH",
+        "ClSSCl",
+        "HNNH",
+        "C2H2-Hill",
+        "C2H4O-Hill",
+        "C2N-Hill",
+        "FO2-Hill",
+    ),
+)
+def test_nasa9_ground_state_default_is_flagged(
+    formula: str,
+    known_charge: int | None,
+    record_id: str,
+    expected_size: str | None,
+) -> None:
+    from simulator.battery.score import score_store
+
+    experiment = F.tabulation_experiment()
+    identity = _gas_thermo(formula, Quantity.CP, Decimal("298.15"))
+    if known_charge is not None:
+        identity = replace(
+            identity,
+            species=Species(
+                formula,
+                Phase.G,
+                charge=State.of(known_charge),
+            ),
+        )
+    observation = F.observation(
+        f"nasa9-ground-state-default-{formula}",
+        experiment.experiment_id,
+        identity,
+        Decimal("1"),
+        evidence=EvidenceClass.COMPILATION_ASSESSED,
+        source_id="nist-janaf-4th",
+    )
+    context = _context(
+        observation,
+        experiments={experiment.experiment_id: experiment},
+    )
+    residuals, _ = score_store(context, engines=(Engine.NASA_CEA_9,))
+    residual = next(
+        row for row in residuals if row.reference == observation.observation_id
+    )
+    assert residual.numeric is not None
+    notice = next(
+        notice
+        for notice in residual.notices
+        if notice.kind is NoticeKind.ISOMER_DEFAULT_GROUND_STATE
+    )
+    if expected_size is None:
+        assert "size=unsized" in notice.reason
+    else:
+        assert f"size={expected_size}" in notice.reason
+    assert "CEA record=" in notice.reason
+    assert "candidates=[" in notice.reason
+    assert record_id in notice.reason
+    import simulator.battery.score as score_module
+
+    assert score_module._compilation_residuals(residuals, context) == []
 
 
 def test_unrouted_summary_resolves_each_selected_cell_once(monkeypatch) -> None:
@@ -1412,13 +2440,17 @@ def test_compilation_routing_numeric_pin_detects_suppression_mutation(monkeypatc
     monkeypatch.setattr(
         compilation_tier,
         "_compilation_engines_for_pair",
-        lambda _engines, _identity: (),
+        lambda _engines, _identity, **_kwargs: (),
     )
     with pytest.raises(AssertionError, match="route-na2o-liquid-delta-fg"):
         _assert_compilation_routing_retains_numeric_residuals()
 
 
-def test_compilation_scoring_keeps_typed_refusal_for_unresolved_nasa_phase() -> None:
+def test_compilation_scoring_defaults_unresolved_nasa_phase_with_typed_flag() -> None:
+    from simulator.battery.compilation_tier import (
+        _nasa_cea_phase_alternatives,
+        _resolve_symbol,
+    )
     from simulator.battery.score import score_store
 
     experiment = F.tabulation_experiment()
@@ -1443,10 +2475,32 @@ def test_compilation_scoring_keeps_typed_refusal_for_unresolved_nasa_phase() -> 
     residual = next(
         row for row in residuals if row.reference == observation.observation_id
     )
-    assert residual.status is ResidualStatus.REFUSED
-    assert residual.refusal is not None
-    assert residual.refusal.reason is RefusalReason.UNSUPPORTED
-    assert residual.refusal.detail["reason"] == "nasa-cea-phase-not-covered"
+    assert residual.numeric is not None
+    phase_notice = next(
+        notice
+        for notice in residual.notices
+        if notice.kind is NoticeKind.STATED_DEFAULT
+    )
+    assert phase_notice.stated_default is not None
+    assert phase_notice.stated_default.axis == "phase"
+    assert phase_notice.stated_default.assumed_value == Phase.L.value
+    phase_resolution = _resolve_symbol(
+        Engine.NASA_CEA_9,
+        unknown_phase_identity,
+        origin=observation.observation_id,
+        temperature_K=Decimal("298.15"),
+        alternatives=_nasa_cea_phase_alternatives(
+            unknown_phase_identity.species, Decimal("298.15")
+        ),
+    )
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
+    assert phase_resolution.phase is Phase.L
+    assert phase_resolution.symbol == "NG-1523"
+    assert phase_notice.stated_default.basis == phase_resolution.basis
+    assert "NG-1523" in attempt.call_evidence
+    from simulator.battery.score import FLAGGED_STRATUM_STATED_DEFAULT
+
+    assert FLAGGED_STRATUM_STATED_DEFAULT in flagged_strata(residual.notices)
 
 
 def test_nasa9_delta_fh_residual_uses_glenn_fit_and_janaf_cell() -> None:
@@ -1830,7 +2884,9 @@ def test_compilation_comparison_sidecar_is_additive_and_streamed(tmp_path) -> No
         centre=Decimal("-481.399"),
         pin_band_value=Decimal("0.05"),
     )
-    legacy_pin_failures = pin_failures(residuals, (legacy_pin,))
+    legacy_pin_failures = pin_failures(
+        residuals, (legacy_pin,), observations=context.observations
+    )
     report_path.write_text(
         render_score_report(
             residuals,
@@ -1908,7 +2964,11 @@ def test_compilation_comparison_sidecar_is_additive_and_streamed(tmp_path) -> No
     )
     compared: list[dict[str, str]] = []
     failures = pin_failures(
-        [], pins, compilation_comparisons=rows, comparisons=compared
+        [],
+        pins,
+        compilation_comparisons=rows,
+        observations=context.observations,
+        comparisons=compared,
     )
     assert len(compared) == 2
     assert [row["within_pin_band"] for row in compared] == ["true", "false"]
@@ -2002,6 +3062,7 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
         [],
         pins,
         compilation_comparisons=iter_compilation_comparisons_jsonl(sidecar),
+        observations=context.observations,
         comparisons=comparisons,
     )
 
@@ -2017,7 +3078,12 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
     )
     target_alias = "janaf::Al-096:T=1100::nasa_cea_9::delta_fG_kJ_mol"
     target_pin = next(pin for pin in pins if target_alias in pin.aliases)
-    legacy_failure = pin_failures([], (target_pin,))
+    legacy_failure = pin_failures(
+        [], (target_pin,), observations=context.observations
+    )
+    assert len(legacy_failure) == 1
+    assert legacy_failure[0]["reason"] == "no_live_residual_for_reference"
+    assert legacy_failure[0]["key"] == target_pin.key
     legacy_report = render_score_report(
         [],
         context=context,
@@ -2025,12 +3091,7 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
         pin_failures=legacy_failure,
         root=root,
     )
-    legacy_row = next(
-        line
-        for line in legacy_report.splitlines()
-        if line.startswith(f"| `{target_pin.key}` |")
-    )
-    assert legacy_row.split("|")[2].strip() == "no_live_residual_for_reference"
+    assert f"| `{target_pin.key}` | no_live_residual_for_reference |" in legacy_report
     comparison_report = render_score_report(
         [],
         context=context,
@@ -2047,9 +3108,24 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
 def test_real_compilation_pin_score_report_reason_before_sidecar() -> None:
     from pathlib import Path
 
+    from simulator.battery.migrate import load_yaml, observation_from_plain
     from simulator.battery.pins import load_pins, pin_failures
 
     root = Path(__file__).resolve().parents[2]
+    document = load_yaml(
+        root
+        / "data"
+        / "literature"
+        / "observations-v2"
+        / "compilations-janaf"
+        / "janaf-Al.yaml"
+    )
+    raw_observation = next(
+        row
+        for row in document["observations"]
+        if row.get("locator", {}).get("record") == "Al-096"
+    )
+    context = _context(observation_from_plain(raw_observation))
     target_alias = "janaf::Al-096:T=1100::nasa_cea_9::delta_fG_kJ_mol"
     pin = next(
         record
@@ -2058,17 +3134,19 @@ def test_real_compilation_pin_score_report_reason_before_sidecar() -> None:
         ]
         if target_alias in record.aliases
     )
-    failures = pin_failures([], (pin,))
+    failures = pin_failures([], (pin,), observations=context.observations)
+    assert len(failures) == 1
+    assert failures[0]["reason"] == "no_live_residual_for_reference"
+    assert failures[0]["key"] == pin.key
     report = render_score_report(
         [],
-        context=_context(),
+        context=context,
         engines=(Engine.INTERNAL_ANALYTICAL,),
         pin_failures=failures,
         root=root,
     )
 
-    row = next(line for line in report.splitlines() if line.startswith(f"| `{pin.key}` |"))
-    assert row.split("|")[2].strip() == "no_live_residual_for_reference"
+    assert f"| `{pin.key}` | no_live_residual_for_reference |" in report
 
 
 def test_compilation_pin_checker_exit_and_counts(tmp_path, monkeypatch, capsys) -> None:
@@ -2090,6 +3168,14 @@ def test_compilation_pin_checker_exit_and_counts(tmp_path, monkeypatch, capsys) 
         checker,
         "load_pins",
         lambda _path: {"pin_band_records": (pin,)},
+    )
+    monkeypatch.setattr(
+        checker,
+        "_load_reality_panel_observation_index",
+        lambda root, sources=None: (
+            {key: {"observation_id": key, "source_id": "janaf"}},
+            {key: ("janaf",)},
+        ),
     )
     residuals = tmp_path / "residuals.jsonl"
     residuals.write_text("", encoding="utf-8")
@@ -3966,7 +5052,9 @@ def test_compilation_census_requires_identity_equal_before_pure_phase(monkeypatc
 
     monkeypatch.setattr(compilation_tier, "default_pure_phase", pure_phase)
     for engine in (Engine.THERMOENGINE, Engine.MAGEMIN):
-        assert compilation_tier._resolve_symbol(engine, identity)[0] is not None
+        resolved = compilation_tier._resolve_symbol(engine, identity)
+        symbol = resolved.symbol if hasattr(resolved, "symbol") else resolved[0]
+        assert symbol is not None
         result = compilation_tier.compilation_tier_census(
             _context(observation),
             engines=(engine,),
@@ -5005,8 +6093,8 @@ def test_b677_ideal_gas_enthalpy_scores_and_combined_phase_stays_refused(
     assert potassium_cell.value.point == Decimal("23.668888")
     refused = predict_thermo_attempt(Engine.VAPOROCK, potassium_cell)
     assert refused.value is None
-    assert refused.refusal_reason is RefusalReason.UNSUPPORTED
-    assert refused.refusal_detail["reason"] == "engine-thermo-does-not-emit"
+    assert refused.refusal_reason is RefusalReason.IDENTITY_MISMATCH
+    assert refused.refusal_detail["reason"] == "tabulated_table_basis_mismatch"
     assert _tabulated_gas_basis_matches(potassium_cell, "K", "K-005") is False
 
 
@@ -6404,6 +7492,26 @@ def test_unstated_crystal_pressure_scores_on_census_and_residual(monkeypatch) ->
     )
 
 
+def test_unstated_gas_entropy_pressure_compares_as_one_bar() -> None:
+    unknown = replace(
+        F.o2_identity(T_K=Decimal("298.15")),
+        quantity=Quantity.S,
+        reaction=State.not_applicable("not a formation quantity"),
+        formation_elements=State.not_applicable("not a formation quantity"),
+        standard_pressure_Pa=State.unknown("source does not state pressure"),
+    )
+    one_bar = replace(unknown, standard_pressure_Pa=State.of(bar_to_pa("1")))
+    two_bar = replace(unknown, standard_pressure_Pa=State.of(bar_to_pa("2")))
+
+    assert assumed_gas_entropy_standard_pressure_Pa(unknown) == bar_to_pa("1")
+    assert assumed_gas_entropy_standard_pressure_Pa(one_bar) is None
+    assert identity_equal(unknown, unknown).kind is IdentityEqualKind.EQUAL
+    assert identity_equal(unknown, one_bar).kind is IdentityEqualKind.EQUAL
+    mismatch = identity_equal(unknown, two_bar)
+    assert mismatch.kind is IdentityEqualKind.IDENTITY_MISMATCH
+    assert mismatch.fields == ("standard_pressure_Pa",)
+
+
 def test_liquid_glass_and_formation_unknown_pressure_stay_unknown() -> None:
     """Liquid and glass are condensed, and the engines still refuse them first."""
 
@@ -6710,7 +7818,7 @@ def test_compilation_tier_is_beside_measured_and_same_source_is_flagged() -> Non
         "out-of-band | n no band | n same-source |"
     ) in compilation_report
     assert (
-        f"`compilations-janaf` | `delta_fG` | 1 | 1 | 0 | "
+        f"`compilations-janaf` | `delta_fG` | 1 | 1 | 0 | 0 | "
         f"{abs(residual.numeric.value)}"
     ) in compilation_report
     summary = next(
@@ -6824,7 +7932,7 @@ def test_out_of_range_reaction_is_not_formation_gibbs() -> None:
     )
     census = report.split("## Refusal census", 1)[1].split("## Admission", 1)[0]
     assert "ellingham-formation-outside-segment" not in census
-    assert "| internal-analytical | 1 | 1 |" in report
+    assert "| internal-analytical | 1 | 0 | 1 | 0 |" in report
     beta = F.oxide_identity(
         "Na2O",
         Phase.CR,
@@ -8490,3 +9598,662 @@ def test_ambiguous_pure_phase_cases_stay_refused() -> None:
     )
     assert held.refusal_detail["reason"] == "pure-phase-call-required"
     assert held.refusal_detail["symbol"] == "Wo"
+
+
+def _t2074_unknown_phase_cp_observation(*, temperature_K=Decimal("1000")):
+    identity = _pure_phase_identity(Quantity.CP)
+    identity = replace(
+        identity,
+        temperature_K=State.of(temperature_K),
+        species=replace(
+            identity.species,
+            phase=State.unknown("source does not state phase"),
+            polymorph=State.of(Polymorph.PERICLASE),
+        ),
+    )
+    return F.observation(
+        "t2074-mgo-cp-phase-unknown",
+        "exp-1",
+        identity,
+        Decimal("40"),
+        source_id="nist-janaf-4th",
+    )
+
+
+def _assert_t2074_unknown_phase_cp_resolution(attempt):
+    assert attempt.value == Decimal("40")
+    assert attempt.call_evidence.startswith("pure-phase:")
+    assert any(
+        notice.kind is NoticeKind.STATED_DEFAULT
+        and "phase_unknown" in notice.reason
+        and "cr" in notice.reason
+        and notice.stated_default is not None
+        and notice.stated_default.axis == "phase"
+        and notice.stated_default.assumed_value == "cr"
+        and "source does not state phase" in notice.stated_default.original_reason
+        for notice in attempt.notices
+    )
+
+
+def test_t2074_unknown_phase_cp_defaults_to_engine_phase_and_flags_residual() -> None:
+    from simulator.battery import compilation_tier
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_STATED_DEFAULT,
+    )
+
+    observation = _t2074_unknown_phase_cp_observation()
+    calls = []
+
+    class _Props:
+        formula = "MgO"
+        Cp_J_K_mol = 40.0
+        H_J_mol = 0.0
+        S_J_K_mol = 30.0
+        absences = ()
+        warnings = ()
+
+    def pure_phase(engine, symbol, temperature_K, pressure_bar):
+        calls.append((engine, symbol, temperature_K, pressure_bar))
+        return _Props()
+
+    attempt = predict_thermo_attempt(
+        Engine.THERMOENGINE,
+        observation,
+        pure_phase=pure_phase,
+    )
+
+    _assert_t2074_unknown_phase_cp_resolution(attempt)
+    assert calls and calls[0][0] is Engine.THERMOENGINE
+
+    prediction = compilation_tier._prediction_from_attempt(
+        Engine.THERMOENGINE, observation, attempt
+    )
+    context = _context(observation)
+    residual, candidate = compile_residual(
+        observation,
+        Engine.THERMOENGINE,
+        context=context,
+        comparison_ids=set(),
+        predict=lambda _engine, _obs, **_kwargs: prediction,
+    )
+    assert candidate is not None
+    assert candidate.observation_id == residual.candidate
+    assert candidate.identity is not None and candidate.identity.species is not None
+    assert candidate.identity.species.phase == State.of(Phase.CR)
+    assert residual.numeric is not None
+    assert any(
+        notice.kind is NoticeKind.STATED_DEFAULT
+        for notice in residual.notices
+    )
+    assert (
+        FLAGGED_STRATUM_STATED_DEFAULT
+        in flagged_strata(residual.notices)
+    )
+    from simulator.battery.validate import validate_residual
+
+    issues = validate_residual(
+        residual,
+        {observation.observation_id: observation, candidate.observation_id: candidate},
+        context.experiments,
+        context.works,
+    )
+    assert issues == [], issues
+    from simulator.battery.migrate import _notice_from_plain, to_plain
+    from simulator.battery.score import residual_to_plain
+
+    residual_payload = residual_to_plain(residual)
+    stated_default_payload = next(
+        notice
+        for notice in residual_payload["notices"]
+        if notice["kind"] == NoticeKind.STATED_DEFAULT.value
+    )
+    assert to_plain(_notice_from_plain(stated_default_payload)) == stated_default_payload
+
+
+def test_t2074_legacy_residual_and_v21_observation_notice_round_trip(tmp_path) -> None:
+    from simulator.battery.migrate import (
+        _notice_from_plain,
+        observation_from_plain,
+        to_plain,
+    )
+    from simulator.battery.records import Notice
+    from simulator.battery.score import load_residuals_jsonl
+
+    legacy_row = {"residual_id": "legacy", "notices": []}
+    residual_path = tmp_path / "legacy-residual.jsonl"
+    residual_path.write_text(json.dumps(legacy_row) + "\n", encoding="utf-8")
+    assert load_residuals_jsonl(residual_path) == (legacy_row,)
+
+    observation = _t2074_unknown_phase_cp_observation()
+    legacy_notice = Notice(
+        kind=NoticeKind.STATED_DEFAULT_CONDENSED_PHASE,
+        affected_quantities=(Quantity.CP,),
+        reason="legacy melting-point phase default",
+        origin=observation.observation_id,
+    )
+    observation = replace(observation, notices=(legacy_notice,))
+    observation_payload = to_plain(observation)
+    decoded = observation_from_plain(observation_payload)
+    assert to_plain(decoded) == observation_payload
+    assert to_plain(_notice_from_plain(observation_payload["notices"][0])) == (
+        observation_payload["notices"][0]
+    )
+
+
+def _assert_t2074_nasa_condensed_allotrope_selections() -> None:
+    from simulator.battery import compilation_tier
+
+    for formula, temperature_K, expected_record_id in (
+        ("C", Decimal("1000"), "NG-2030"),
+        ("SiO2", Decimal("500"), "NG-1862"),
+    ):
+        identity = replace(
+            _gas_thermo(formula, Quantity.CP, temperature_K),
+            species=Species(formula, State.unknown("source phase unresolved")),
+        )
+        observation = replace(
+            F.observation(
+                f"t2074-{formula}-unknown-phase-cp",
+                "exp-1",
+                identity,
+                Decimal("0"),
+                source_id="t2074-no-phase-window",
+            ),
+            locator=None,
+        )
+        alternatives = compilation_tier._nasa_cea_phase_alternatives(
+            identity.species, temperature_K
+        )
+        decision = compilation_tier._resolve_symbol(
+            Engine.NASA_CEA_9,
+            identity,
+            temperature_K=temperature_K,
+            alternatives=alternatives,
+        )
+        assert decision.phase is Phase.CR
+        assert decision.defaulted is True
+        assert decision.symbol == expected_record_id, (
+            formula,
+            decision.symbol,
+            expected_record_id,
+        )
+        assert "no runner-up record at T" not in decision.basis
+
+        attempt = compilation_tier.predict_thermo_attempt(
+            Engine.NASA_CEA_9, observation
+        )
+        assert attempt.value is not None
+        assert expected_record_id in attempt.call_evidence
+        assert any(
+            notice.kind is NoticeKind.STATED_DEFAULT
+            and notice.stated_default is not None
+            and notice.stated_default.assumed_value == Phase.CR.value
+            for notice in attempt.notices
+        )
+
+
+def test_t2074_nasa_unknown_phase_compares_all_condensed_records() -> None:
+    _assert_t2074_nasa_condensed_allotrope_selections()
+
+
+def test_t2074_mutation_dropped_nasa_labels_breaks_unknown_phase_pins(
+    monkeypatch,
+) -> None:
+    from simulator.battery import compilation_tier
+
+    original_alternatives = compilation_tier._nasa_cea_phase_alternatives
+    by_id = compilation_tier._nasa_cea_9_record_index()[1]
+    old_phase_labels = {"g", "gas", "l", "liquid", "cr", "crystal", "s", "solid"}
+
+    def dropped_label_filter(species, temperature_K):
+        return tuple(
+            alternative
+            for alternative in original_alternatives(species, temperature_K)
+            if alternative.symbol in by_id
+            and str(by_id[alternative.symbol].get("phase", "")).strip().casefold()
+            in old_phase_labels
+        )
+
+    monkeypatch.setattr(
+        compilation_tier,
+        "_nasa_cea_phase_alternatives",
+        dropped_label_filter,
+    )
+    with pytest.raises(AssertionError):
+        _assert_t2074_nasa_condensed_allotrope_selections()
+
+
+def test_t2074_known_noncrystal_phase_keeps_honest_crystal_only_refusal() -> None:
+    identity = F.oxide_identity(
+        "MgO",
+        Phase.L,
+        T_K=Decimal("1000"),
+        per=PerBasis.MOL_SPECIES,
+        metal_formula="Mg",
+    )
+    observation = F.observation(
+        "t2074-mgo-cp-known-liquid",
+        "exp-1",
+        _pure_standard_identity(identity, Quantity.CP),
+        Decimal("40"),
+    )
+    calls = []
+
+    def pure_phase(*args):
+        calls.append(args)
+        raise AssertionError("a known liquid phase cannot use a crystal-only engine")
+
+    attempt = predict_thermo_attempt(
+        Engine.THERMOENGINE,
+        observation,
+        pure_phase=pure_phase,
+    )
+    assert calls == []
+    assert attempt.value is None
+    assert attempt.refusal_detail["reason"] == "pure-phase-is-crystal-only"
+
+
+def test_t2074_vaporock_source_phase_fact_prevents_gas_default() -> None:
+    transition_reason = (
+        'printed "GLASS <--> LIQUID" at 720.000 K; rows through that labelled '
+        "transition are the supercooled liquid / glass-transition region and "
+        "following rows are liquid; v2.1 species.phase has one phase axis and "
+        "cannot hold both, so this series is not stamped liquid"
+    )
+    identity = _gas_thermo("Al", Quantity.CP, Decimal("1000"))
+    identity = replace(
+        identity,
+        species=Species("Al", State.unknown(transition_reason)),
+    )
+    observation = F.observation(
+        "t2074-al-cp-transition-source-phase",
+        "exp-1",
+        identity,
+        Decimal("25"),
+        source_id="nist-janaf-4th",
+    )
+
+    attempt = predict_thermo_attempt(Engine.VAPOROCK, observation)
+
+    assert attempt.value is None
+    assert attempt.refusal_detail["reason"] == "engine-thermo-does-not-emit"
+    assert not any(
+        notice.kind is NoticeKind.STATED_DEFAULT for notice in attempt.notices
+    )
+
+
+def test_t2074_vaporock_non_janaf_locator_does_not_bind_janaf_phase_window() -> None:
+    from simulator.battery.records import Locator
+
+    identity = _gas_thermo("Al", Quantity.CP, Decimal("1000"))
+    identity = replace(
+        identity,
+        species=Species("Al", State.unknown("source phase unresolved")),
+    )
+    observation = F.observation(
+        "pankratz-1984-usbm-b677:table-0010:al-unknown-phase",
+        "exp-1",
+        identity,
+        Decimal("25"),
+        source_id="pankratz-1984-usbm-b677",
+    )
+    observation = replace(
+        observation,
+        locator=Locator(table="Al-003", record="Al-003"),
+    )
+
+    attempt = predict_thermo_attempt(Engine.VAPOROCK, observation)
+
+    assert attempt.value is not None
+    assert any(
+        notice.kind is NoticeKind.STATED_DEFAULT
+        and notice.stated_default is not None
+        and notice.stated_default.axis == "phase"
+        and notice.stated_default.assumed_value == Phase.G.value
+        for notice in attempt.notices
+    )
+
+
+def test_t2074_printed_transition_phase_precedes_engine_default() -> None:
+    from simulator.battery.compilation_tier import _resolve_symbol
+
+    transition_reason = (
+        'printed "GLASS <--> LIQUID" at 720.000 K; rows through that labelled '
+        "transition are the supercooled liquid / glass-transition region and "
+        "following rows are liquid; v2.1 species.phase has one phase axis and "
+        "cannot hold both, so this series is not stamped liquid"
+    )
+    identity = F.oxide_identity(
+        "Al",
+        Phase.CR,
+        T_K=Decimal("1000"),
+        per=PerBasis.MOL_SPECIES,
+        metal_formula="Al",
+    )
+    identity = _pure_standard_identity(identity, Quantity.CP)
+    identity = replace(
+        identity,
+        species=replace(
+            identity.species,
+            phase=State.unknown(transition_reason),
+            polymorph=State.not_applicable("not crystal"),
+        ),
+    )
+
+    decision = _resolve_symbol(Engine.THERMOENGINE, identity)
+
+    assert decision.phase is Phase.L
+    assert decision.defaulted is False
+    assert decision.reason == "pure-phase-is-crystal-only"
+
+
+def test_t2074_source_bound_phase_survives_stored_residual_validation() -> None:
+    from simulator.battery.compilation_tier import _prediction_from_attempt
+    from simulator.battery.migrate import observation_from_plain, to_plain
+    from simulator.battery.score import compile_residual
+    from simulator.battery.records import Locator
+    from simulator.battery.validate import validate_residual
+
+    transition_reason = (
+        'printed "GLASS <--> LIQUID" at 720.000 K; rows through that labelled '
+        "transition are the supercooled liquid / glass-transition region and "
+        "following rows are liquid; v2.1 species.phase has one phase axis and "
+        "cannot hold both, so this series is not stamped liquid"
+    )
+    temperature = Decimal("1000")
+    identity = _gas_thermo("Al", Quantity.CP, temperature)
+    identity = replace(
+        identity,
+        species=Species("Al", State.unknown(transition_reason)),
+    )
+    observation = F.observation(
+        "t2074-al-cp-source-bound-liquid",
+        "exp-1",
+        identity,
+        Decimal("25"),
+        source_id="nist-janaf-4th",
+    )
+    observation = replace(
+        observation,
+        locator=Locator(table="Al-003", record="Al-003"),
+    )
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
+    assert attempt.value is not None
+
+    prediction = _prediction_from_attempt(Engine.NASA_CEA_9, observation, attempt)
+    context = _context(observation)
+    residual, candidate = compile_residual(
+        observation,
+        Engine.NASA_CEA_9,
+        context=context,
+        comparison_ids=set(),
+        predict=lambda _engine, _obs, **_kwargs: prediction,
+    )
+    assert residual.numeric is not None
+    assert candidate is not None and candidate.identity is not None
+    candidate = observation_from_plain(to_plain(candidate))
+    assert candidate.identity is not None
+    assert candidate.identity.species is not None
+    phase_state = candidate.identity.species.phase
+    assert phase_state.is_value and phase_state.value is Phase.L
+    assert phase_state.reason is not None
+    assert phase_state.reason.startswith("source-phase-window:")
+    assert "locator=Al-003/Al-003" in phase_state.reason
+    assert not any(
+        notice.kind is NoticeKind.STATED_DEFAULT
+        for notice in residual.notices
+    )
+    issues = validate_residual(
+        residual,
+        {observation.observation_id: observation, candidate.observation_id: candidate},
+        context.experiments,
+        context.works,
+    )
+    assert issues == [], issues
+
+
+def test_t2074_source_phase_window_precedes_engine_default() -> None:
+    from simulator.battery.compilation_tier import (
+        _ThermoPhaseAlternative,
+        _resolve_symbol,
+    )
+
+    identity = _pure_standard_identity(
+        F.oxide_identity(
+            "Al",
+            Phase.CR,
+            T_K=Decimal("1000"),
+            per=PerBasis.MOL_SPECIES,
+            metal_formula="Al",
+        ),
+        Quantity.CP,
+    )
+    identity = replace(
+        identity,
+        species=replace(
+            identity.species,
+            phase=State.unknown("source does not state phase"),
+        ),
+    )
+
+    decision = _resolve_symbol(
+        Engine.THERMOENGINE,
+        identity,
+        origin="nist-janaf-4th:Al-003:cp:phase-window:whole",
+        source_table_id="Al-003",
+    )
+
+    assert decision.phase is Phase.L
+    assert decision.defaulted is False
+    assert decision.reason == "pure-phase-is-crystal-only"
+    unbound = _resolve_symbol(
+        Engine.NASA_CEA_9,
+        identity,
+        origin="nist-janaf-4th:Al-003:cp:phase-window:whole",
+        temperature_K=Decimal("1000"),
+    )
+    assert unbound.phase is None
+    assert unbound.reason == "phase_unknown"
+    tied_decision = _resolve_symbol(
+        Engine.NASA_CEA_9,
+        identity,
+        origin="nist-janaf-4th:Al-003:cp:phase-window:whole",
+        source_table_id="Al-003",
+        temperature_K=Decimal("1000"),
+        alternatives=(
+            _ThermoPhaseAlternative(
+                Phase.CR,
+                Decimal("0"),
+                "crystal",
+                entropy_J_mol_K=Decimal("20"),
+            ),
+            _ThermoPhaseAlternative(
+                Phase.L,
+                Decimal("0"),
+                "liquid",
+                entropy_J_mol_K=Decimal("40"),
+            ),
+        ),
+    )
+    assert tied_decision.phase is Phase.L
+    assert tied_decision.defaulted is False
+    assert tied_decision.reason == "source-phase-window"
+
+
+def test_t2074_exact_nasa_phase_tie_basis_tracks_lower_temperature_rule() -> None:
+    from simulator.battery.compilation_tier import (
+        _ThermoPhaseAlternative,
+        _resolve_symbol,
+    )
+
+    identity = replace(
+        _gas_thermo("Al", Quantity.CP, Decimal("1000")),
+        species=Species("Al", State.unknown("source does not state phase")),
+    )
+    decision = _resolve_symbol(
+        Engine.NASA_CEA_9,
+        identity,
+        temperature_K=Decimal("1000"),
+        alternatives=(
+            _ThermoPhaseAlternative(
+                Phase.CR,
+                Decimal("1000"),
+                "crystal",
+                entropy_J_mol_K=Decimal("20"),
+            ),
+            _ThermoPhaseAlternative(
+                Phase.L,
+                Decimal("1000"),
+                "liquid",
+                entropy_J_mol_K=Decimal("40"),
+            ),
+        ),
+    )
+
+    assert decision.phase is Phase.CR
+    assert decision.defaulted is True
+    assert decision.margin_G_J_mol == 0
+    assert decision.crossover_distance_K == 0
+    assert "exact G° tie" not in decision.basis
+
+    bounded_decision = _resolve_symbol(
+        Engine.NASA_CEA_9,
+        identity,
+        temperature_K=Decimal("1000"),
+        alternatives=(
+            _ThermoPhaseAlternative(
+                Phase.CR,
+                Decimal("1000"),
+                "crystal",
+                lower_temperature_K=Decimal("300"),
+                entropy_J_mol_K=Decimal("20"),
+            ),
+            _ThermoPhaseAlternative(
+                Phase.L,
+                Decimal("1000"),
+                "liquid",
+                lower_temperature_K=Decimal("933.61"),
+                entropy_J_mol_K=Decimal("20"),
+            ),
+        ),
+    )
+    assert bounded_decision.phase is Phase.CR
+    assert "exact G° tie" in bounded_decision.basis
+
+
+def test_t2074_nasa_stable_phase_flips_at_aluminum_boiling_transition() -> None:
+    from simulator.battery.compilation_tier import (
+        _nasa_cea_phase_alternatives,
+        _resolve_symbol,
+    )
+
+    def resolve(temperature_K):
+        identity = _gas_thermo("Al", Quantity.CP, temperature_K)
+        identity = replace(
+            identity,
+            species=Species("Al", State.unknown("source does not state phase")),
+        )
+        alternatives = _nasa_cea_phase_alternatives(
+            identity.species, temperature_K
+        )
+        return _resolve_symbol(
+            Engine.NASA_CEA_9,
+            identity,
+            temperature_K=temperature_K,
+            alternatives=alternatives,
+        )
+
+    low, high = Decimal("2500"), Decimal("5000")
+    assert resolve(low).phase is Phase.L
+    assert resolve(high).phase is Phase.G
+    for _ in range(60):
+        midpoint = (low + high) / 2
+        if resolve(midpoint).phase is Phase.G:
+            high = midpoint
+        else:
+            low = midpoint
+    transition_K = (low + high) / 2
+
+    farther = Decimal("10")
+    nearer = Decimal("1")
+    below_far = resolve(transition_K - farther)
+    above_far = resolve(transition_K + farther)
+    below_near = resolve(transition_K - nearer)
+    above_near = resolve(transition_K + nearer)
+
+    assert below_far.phase is Phase.L
+    assert above_far.phase is Phase.G
+    assert below_near.phase is Phase.L
+    assert above_near.phase is Phase.G
+    assert below_near.margin_G_J_mol > 0
+    assert above_near.margin_G_J_mol > 0
+    assert below_near.crossover_distance_K < below_far.crossover_distance_K
+    assert above_near.crossover_distance_K < above_far.crossover_distance_K
+    assert "dG=G°_runner_up-G°_selected=" in below_near.basis
+    assert "dT≈dG/|S°_runner_up-S°_selected|=" in below_near.basis
+
+
+def test_t2074_nasa_log10_kf_is_derived_from_delta_fg() -> None:
+    temperature = Decimal("1000")
+    identity = F.oxide_identity(
+        "MgO",
+        Phase.CR,
+        T_K=temperature,
+        metal_phase=Phase.CR,
+        metal_formula="Mg",
+        nu_metal=Fraction(1),
+        nu_o2=Fraction(1, 2),
+        per=PerBasis.MOL_SPECIES,
+        polymorph=Polymorph.PERICLASE.value,
+    )
+    delta_fg = F.observation(
+        "t2074-mgo-delta-fg",
+        "exp-1",
+        replace(identity, quantity=Quantity.DELTA_FG),
+        Decimal("0"),
+        source_id="nist-janaf-4th",
+    )
+    log10_kf = F.observation(
+        "t2074-mgo-log10-kf",
+        "exp-1",
+        replace(identity, quantity=Quantity.LOG10_KF),
+        Decimal("0"),
+        source_id="nist-janaf-4th",
+    )
+
+    gibbs_attempt = predict_thermo_attempt(Engine.NASA_CEA_9, delta_fg)
+    logk_attempt = predict_thermo_attempt(Engine.NASA_CEA_9, log10_kf)
+
+    assert gibbs_attempt.value is not None
+    assert logk_attempt.value == log10K_from_delta_fG_kJ_mol(
+        gibbs_attempt.value, temperature
+    )
+    assert logk_attempt.unit == QUANTITY_UNITS[Quantity.LOG10_KF]
+    assert "derived-log10Kf=-delta_fG/(R*T*ln(10))" in logk_attempt.call_evidence
+    assert "sanity[-100 kJ/mol,1000 K]=5.223" in logk_attempt.call_evidence
+    assert log10K_from_delta_fG_kJ_mol(
+        Decimal("-100"), Decimal("1000")
+    ).quantize(Decimal("0.001")) == Decimal("5.223")
+
+
+def test_t2074_ellingham_delta_fg_log10_kf_uses_shared_helper() -> None:
+    gibbs_observation = F.observation(
+        "t2074-na2o-delta-fg-golden",
+        "exp-1",
+        _na2o_liquid(Quantity.DELTA_FG),
+        _PRINTED_DFG,
+    )
+    logk_observation = F.observation(
+        "t2074-na2o-log10-kf-golden",
+        "exp-1",
+        _na2o_liquid(Quantity.LOG10_KF),
+        Decimal("0"),
+    )
+
+    gibbs = predict_thermo_attempt(Engine.INTERNAL_ANALYTICAL, gibbs_observation)
+    logk = predict_thermo_attempt(Engine.INTERNAL_ANALYTICAL, logk_observation)
+
+    assert gibbs.value is not None
+    assert logk.value == log10K_from_delta_fG_kJ_mol(
+        gibbs.value, Decimal("2200")
+    )

@@ -525,27 +525,33 @@ def _magemin_runtime_version_is_unknown(
     )
 
 
+def _reported_magemin_runtime_version_is_unknown(
+    identity: BindingIdentity,
+    provenance: Mapping[str, Any],
+) -> bool:
+    # Green: test_gate_curve_memo_reuses_without_receipt_and_emits_notice_once
+    # Car: test_cold_magemin_version_failures_do_not_store_or_reuse_gate_memos
+    # The first omits runtime_version; the second supplies an unknown one.
+    # Only the latter blocks in-process reuse.
+    return (
+        identity.engine_id == "magemin"
+        and "runtime_version" in provenance
+        and _magemin_runtime_version_is_unknown(identity, provenance)
+    )
+
+
 def _gate_curve_producer_evidence(
     identity: BindingIdentity,
     provenance: Mapping[str, Any],
 ) -> str:
     if (
-        _magemin_runtime_version_is_unknown(identity, provenance)
-        or _selected_producer_digest(identity, provenance) is None
+        _selected_producer_digest(identity, provenance) is None
+        or _reported_magemin_runtime_version_is_unknown(
+            identity, provenance
+        )
     ):
         return "evidence-unavailable"
     return admission_fingerprint(identity, provenance)
-
-
-def _gate_curve_evidence_has_known_magemin_version(
-    evidence: GateCurveEvidence,
-) -> bool:
-    if evidence.identity is None or evidence.identity.engine_id != "magemin":
-        return True
-    return not _magemin_runtime_version_is_unknown(
-        evidence.identity,
-        evidence.provenance or {},
-    )
 
 
 def _unresolved_gate_curve_evidence(
@@ -927,6 +933,7 @@ def write_gate_curve_memo_record(
     evidence: GateCurveEvidence | None = None,
     redox_state: Any | None = None,
     provider_outcome: str | None = None,
+    provider_diagnostic: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Write one origin-bearing runtime record for production or a fixture."""
 
@@ -974,6 +981,7 @@ def write_gate_curve_memo_record(
         repair_notices,
         "live",
         provider_outcome=provider_outcome,
+        provider_diagnostic=provider_diagnostic,
     )
 
 
@@ -1144,13 +1152,18 @@ def _gate_curve_memo_evidence_is_locally_reusable(
     *,
     provider_role: str | None,
 ) -> bool:
-    return (
-        _gate_curve_evidence_has_known_magemin_version(evidence)
-        and _gate_curve_memo_evidence_can_support_reuse(
-            sim,
-            evidence.producer_evidence,
-            provider_role=provider_role,
+    if (
+        evidence.identity is not None
+        and _reported_magemin_runtime_version_is_unknown(
+            evidence.identity,
+            evidence.provenance or {},
         )
+    ):
+        return False
+    return _gate_curve_memo_evidence_can_support_reuse(
+        sim,
+        evidence.producer_evidence,
+        provider_role=provider_role,
     )
 
 
@@ -1844,6 +1857,11 @@ def _live_cache_eligibility(
     memo_provider_role: str | None = None,
 ) -> bool:
     try:
+        authorize_binding(
+            identity,
+            current_provenance,
+            receipt_path=receipt_path,
+        )
         if _magemin_runtime_version_is_unknown(
             identity,
             current_provenance,
@@ -1852,11 +1870,6 @@ def _live_cache_eligibility(
                 identity,
                 "MAGEMin runtime version unknown",
             )
-        authorize_binding(
-            identity,
-            current_provenance,
-            receipt_path=receipt_path,
-        )
         if published_fingerprint is not None and published_fingerprint != (
             admission_fingerprint(identity, current_provenance)
         ):

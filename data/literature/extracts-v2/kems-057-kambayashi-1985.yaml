@@ -8090,8 +8090,19 @@ observations:
       tag: not_applicable
       reason: profile p_sat does not use reference_state
     reservoir:
-      tag: unknown
-      reason: no reservoir mapped from source
+      tag: value
+      value:
+        formula: P4O10
+        phase:
+          tag: value
+          value: cr
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: not_applicable
       reason: profile p_sat does not use composition
@@ -8262,8 +8273,19 @@ observations:
       tag: not_applicable
       reason: profile p_sat does not use reference_state
     reservoir:
-      tag: unknown
-      reason: no reservoir mapped from source
+      tag: value
+      value:
+        formula: P4O10
+        phase:
+          tag: value
+          value: cr
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: not_applicable
       reason: profile p_sat does not use composition
@@ -8434,8 +8456,19 @@ observations:
       tag: not_applicable
       reason: profile p_sat does not use reference_state
     reservoir:
-      tag: unknown
-      reason: no reservoir mapped from source
+      tag: value
+      value:
+        formula: P4O10
+        phase:
+          tag: value
+          value: cr
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: not_applicable
       reason: profile p_sat does not use composition
@@ -16548,8 +16581,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -16731,8 +16763,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -16914,8 +16945,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -17097,8 +17127,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -17280,8 +17309,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -17463,8 +17491,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -17646,8 +17673,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -17829,8 +17855,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -18012,8 +18037,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -18195,8 +18219,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -18378,8 +18401,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -18561,8 +18583,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -18744,8 +18765,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -18927,8 +18947,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -19110,8 +19129,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -19293,8 +19311,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -19476,8 +19493,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -19659,8 +19675,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -19842,8 +19857,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -20025,8 +20039,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -20208,8 +20221,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -20391,8 +20403,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -20574,8 +20585,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed
@@ -20757,8 +20767,7 @@ observations:
     kind: unavailable
     unavailable_reason: 'no mapped ion_intensity_ratio field selected; source fields: sample_no, composition_mol, point_conditions,
       T_C, composition_basis, P2O5_wt_percent, Total_Fe_wt_percent, FeO_wt_percent, Fe2O3_wt_percent, t_in_FetO, X_P2O5, I_P2_over_I_Fe_x1e2,
-      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5, orifice_diameter_mm_as_printed,
-      column_scales_as_printed'
+      I_PO_over_I_Fe_x10, I_PO2_over_I_Fe_x1e2, I_PO2_over_I_Fe_cubed_over_I_PO_over_I_Fe_x1e5'
     approximate: false
   uncertainty:
     kind: printed

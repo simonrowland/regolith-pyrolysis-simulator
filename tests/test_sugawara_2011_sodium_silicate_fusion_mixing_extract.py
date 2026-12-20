@@ -88,8 +88,7 @@ _EXPECTED_UNAVAILABLE_REASONS = {
         )
     },
     "sugawara_2011_t2_sio2_solid_heat_capacity_equation": (
-        "no mapped cp field selected; source fields: quantity, method_class, equation_as_printed, "
-        "formula_variable_as_printed, attribution, method_as_printed, temperature_as_printed"
+        "no mapped cp field selected; source fields: quantity, method_class, attribution"
     ),
 }
 

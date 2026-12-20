@@ -289,25 +289,29 @@ def merge_run_snapshot(
 
 def _distinct_public_notices(
     carriers: Sequence[Any],
-) -> dict[str, list[dict[str, Any]]]:
+) -> dict[str, Any]:
     """Every distinct notice across carriers, in encounter order.
 
     Filtering and exact-duplicate collapse belong to ``merge_public_notice``.
-    The sticking-authority record then stores that list through the authority
-    copier, which turns tuples into lists. The public helper keeps tuples.
+    Extrapolation keeps its primary dict and plural list; other notice keys
+    retain their list-valued collection.
     """
 
-    collected: dict[str, list[dict[str, Any]]] = {}
+    collected: dict[str, Any] = {}
     for carrier in carriers:
         if not isinstance(carrier, Mapping):
             continue
         for key, items in public_carrier_notices(carrier).items():
             for item in items:
                 merge_public_notice(collected, key, item)
-    return {
-        key: [_plain_authority_mapping(item) for item in items]
-        for key, items in collected.items()
-    }
+    extrapolation_notices = public_carrier_notices(collected).get(
+        "extrapolation_notice", ()
+    )
+    if extrapolation_notices:
+        # Green test_merge_equal_severity_carriers_preserves_source_extrapolation_notices pins singleton plurals.
+        collected.setdefault("extrapolation_notice", extrapolation_notices[0])
+        collected["extrapolation_notices"] = list(extrapolation_notices)
+    return _plain_authority_mapping(collected)
 
 
 def _merged_wall_deposit_sticking_authority(

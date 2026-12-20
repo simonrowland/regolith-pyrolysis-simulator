@@ -687,6 +687,106 @@ def test_berry_oneill_2004_table3_valence_fractions_and_render_pins():
     }
 
 
+def test_berry_author_excluded_point_flags_reach_migrated_rows():
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE,
+    )
+
+    result = _migrate_berry_cr()
+    document = yaml.safe_load(BERRY_CR.read_text(encoding="utf-8"))
+    source_rows = {
+        row["observation_id"]: row
+        for species in document["species"].values()
+        for row in species.get("observations", [])
+    }
+    by_local_id = {
+        row.observation_id.split("::", 1)[1].split("::", 1)[0]: row
+        for row in result.observations.values()
+        if row.observation_id.startswith("berry-oneill-2004-chromium-xanes::")
+    }
+    expected = {
+        "** samples containing Cr6+": 25,
+        "†† samples containing Cr-spinel": 8,
+    }
+    for marker, count in expected.items():
+        local_ids = {
+            observation_id
+            for observation_id, row in source_rows.items()
+            if any(
+                point.get("table3_flag") == marker
+                for point in row.get("values", {}).get("points", [])
+            )
+        }
+        assert len(local_ids) == count
+        migrated = [by_local_id[local_id] for local_id in local_ids]
+        reason = f"source_flagged_less_reliable: table3_flag={marker}"
+        assert all(
+            any(notice.reason == reason for notice in row.notices)
+            and FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE
+            in flagged_strata(row.notices)
+            for row in migrated
+        ), f"{marker} emitted point notices"
+
+    composition_gap_ids = {
+        observation_id
+        for observation_id, row in source_rows.items()
+        if any(
+            str(point.get("table3_flag", "")).startswith("‡‡")
+            for point in row.get("values", {}).get("points", [])
+        )
+    }
+    assert len(composition_gap_ids) == 2
+    assert all(
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE
+        not in flagged_strata(by_local_id[local_id].notices)
+        for local_id in composition_gap_ids
+    )
+
+
+def test_berry_point_flag_pin_detects_skipped_emission_notice(monkeypatch):
+    import simulator.battery.migrate as migration_module
+
+    original = migration_module._source_value_flag_notices
+
+    def skip_point_emission_notice(values, **kwargs):
+        if values.get("table3_flag"):
+            return ()
+        return original(values, **kwargs)
+
+    monkeypatch.setattr(
+        migration_module,
+        "_source_value_flag_notices",
+        skip_point_emission_notice,
+    )
+    with pytest.raises(AssertionError, match="Cr6\\+.*emitted point notices"):
+        test_berry_author_excluded_point_flags_reach_migrated_rows()
+
+
+def test_leister_post_quench_parent_flag_stays_off_emitted_rows():
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE,
+    )
+
+    migrator = Migrator(ROOT)
+    migrator._migrate_extract(
+        ROOT / "data/literature/extracts/leister-ehrt-2000-polyvalent-redox.yaml"
+    )
+    migrator.finalize()
+    rows = [
+        row
+        for row in migrator.result.observations.values()
+        if row.observation_id.startswith(
+            "leister-ehrt-2000-polyvalent-redox::"
+        )
+    ]
+    assert len(rows) == 14
+    assert all(
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE
+        not in flagged_strata(row.notices)
+        for row in rows
+    )
+
+
 def _candidate_oxide_composition(*components: tuple[str, str]) -> Composition:
     return Composition(
         basis="test_candidate_oxide_mass_percent",
@@ -1610,21 +1710,22 @@ def test_jayasuriya_2004_mossbauer_cells_and_conditions_migrate():
     )
 
 
-def test_valence_ratio_scores_redox_and_counts_each_engine_refusal():
-    result = _migrate_sossi_cr()
-    context = ScoreContext(
-        result.works,
-        result.experiments,
-        result.observations,
-        origins={key: SOSSI_CR.name for key in result.observations},
-        benches=result.benches,
+def _sossi_quoted_cr_rows(result):
+    return tuple(
+        row
+        for row in result.observations.values()
+        if "sossi_2018_pnas_cr2plus_fraction_quoted_berry" in row.observation_id
     )
 
-    residuals, _candidates = score_store(
-        context,
-        engines=SCORE_ENGINE_SET,
-        rail=Rail.REDOX,
-    )
+
+def _assert_sossi_cr_engine_refusals(residuals) -> None:
+    """OpenIMCC and internal-analytical both need a composition to be called.
+
+    The quoted Berry Cr2+/ΣCr rows map no oxide analysis. Internal-analytical
+    now enters the ideal-oxide path and stops at that gate. Engines that do
+    not model the couple stay unsupported. Cr still has no condensed JANAF
+    oxide; that refusal is reached only once a composition is present.
+    """
 
     assert len(residuals) == 2 * len(SCORE_ENGINE_SET)
     assert len({residual.reference for residual in residuals}) == 2
@@ -1639,8 +1740,83 @@ def test_valence_ratio_scores_redox_and_counts_each_engine_refusal():
         if residual.key.endswith(Engine.OPENIMCC.value):
             assert residual.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
             assert residual.refusal.detail["reason"] == "missing_input"
+        elif residual.key.endswith(Engine.INTERNAL_ANALYTICAL.value):
+            assert residual.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE, (
+                "a composition-less Cr row must refuse missing composition, "
+                "not an unsupported engine"
+            )
+            assert residual.refusal.detail["reason"] == "missing_input"
+            assert residual.refusal.detail["input"] == "composition"
         else:
             assert residual.refusal.reason is RefusalReason.UNSUPPORTED
+
+
+def test_valence_ratio_scores_redox_and_counts_each_engine_refusal():
+    result = _migrate_sossi_cr()
+    quoted = _sossi_quoted_cr_rows(result)
+    assert len(quoted) == 2
+    for row in quoted:
+        composition = row.identity.composition
+        assert composition is not None and composition.is_unknown
+        assert composition.reason == "no composition mapped from source"
+        assert "composition" not in (row.point_conditions or {})
+    context = ScoreContext(
+        result.works,
+        result.experiments,
+        result.observations,
+        origins={key: SOSSI_CR.name for key in result.observations},
+        benches=result.benches,
+    )
+
+    residuals, _candidates = score_store(
+        context,
+        engines=SCORE_ENGINE_SET,
+        rail=Rail.REDOX,
+    )
+    _assert_sossi_cr_engine_refusals(residuals)
+
+
+def test_blanket_unsupported_hides_the_sossi_missing_composition(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Restoring the pre-car non-Fe refusal must fail the composition gate."""
+
+    import simulator.battery.score as score
+
+    def blanket_unsupported(engine, observation, identity, channel, **_kwargs):
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=ExecutionState.UNSUPPORTED),
+            coefficient_sources=score.ENGINE_COEFFICIENT_SOURCES[engine],
+            lineage_complete=False,
+            refusal_reason=RefusalReason.UNSUPPORTED,
+            refusal_detail={
+                "reason": "non_fe_valence_not_fe3_fe2",
+                "species": "Cr",
+                "detail": "mutation restored the blanket unsupported refusal",
+            },
+            identity=identity,
+        )
+
+    monkeypatch.setattr(
+        score, "_predict_non_fe_oxide_valence", blanket_unsupported
+    )
+    result = _migrate_sossi_cr()
+    context = ScoreContext(
+        result.works,
+        result.experiments,
+        result.observations,
+        origins={key: SOSSI_CR.name for key in result.observations},
+        benches=result.benches,
+    )
+    residuals, _candidates = score_store(
+        context,
+        engines=SCORE_ENGINE_SET,
+        rail=Rail.REDOX,
+    )
+    with pytest.raises(AssertionError, match="missing composition"):
+        _assert_sossi_cr_engine_refusals(residuals)
 
 
 def test_glass_valence_rows_keep_quench_labels_on_counted_refusals():

@@ -300,6 +300,10 @@ def assert_strict_vapor_pt1_row(
 
     artifact_name = str(artifact)
     row_context = context or f"PT-1 strict corpus {artifact_name}:{key_hash or '<unknown>'}"
+    if not isinstance(payload, Mapping):
+        raise GrindSourceGateError(
+            f"{row_context}: payload must be a mapping"
+        )
     vapor_active = _pt1_row_requires_vapor_source_provenance(artifact_name, payload)
 
     vapor_selection = key.get("vapor_pressure_provider_selection")
@@ -440,7 +444,7 @@ def assert_strict_vapor_result_payload(
 
 def assert_strict_vapor_result_store(
     db_path: Path,
-    decode_result_payload: Callable[[Any, Any], tuple[Any, Any]],
+    decode_result_payload: Callable[[Any, Any], tuple[Any, Any]] | None = None,
     *,
     context: str | None = None,
     approved_sources: frozenset[str] = APPROVED_LIVE_VAPOR_SOURCES,
@@ -478,6 +482,11 @@ def assert_strict_vapor_result_store(
         rows = conn.execute(
             "SELECT cache_key, eval_spec, result_blob, notes FROM results"
         ).fetchall()
+
+    if decode_result_payload is None:
+        from simulator.optimize.results_store import _decode_result_payload
+
+        decode_result_payload = _decode_result_payload
 
     checked_rows = 0
     vapor_active_rows = 0
@@ -533,13 +542,41 @@ def _strict_vapor_pt1_store_summary(
     approved_sources: frozenset[str],
     strict_vapor_gate: bool,
 ) -> dict[str, int]:
+    from simulator.reduced_real_determinism import (
+        PT1PersistentStoreCorrupt,
+        _pt1_row_bytes,
+        _pt1_row_payload_bytes,
+        _pt1_classify_table_layout,
+        _pt1_table_columns,
+        _sha256,
+    )
+
+    try:
+        table_columns = set(
+            _pt1_table_columns(
+                conn,
+                _PT1_EQUILIBRIUM_TABLE,
+            )
+        )
+        _pt1_classify_table_layout(table_columns)
+    except PT1PersistentStoreCorrupt as exc:
+        raise GrindSourceGateError(
+            f"{context}: PT-1 stored schema is corrupt: {exc}"
+        ) from exc
+    checksum_columns = {"key_sha256", "payload_sha256"}
+    has_checksums = bool(checksum_columns & table_columns)
+    selected_columns = [
+        "key_hash",
+        "artifact",
+        "key_bytes",
+        "payload_bytes",
+    ]
+    selected_columns.extend(sorted(checksum_columns & table_columns))
     rows = conn.execute(
-        f"""
-        SELECT key_hash, artifact, key_bytes, payload_bytes
-        FROM {_PT1_EQUILIBRIUM_TABLE}
-        """
+        f"SELECT {', '.join(selected_columns)} "
+        f"FROM {_PT1_EQUILIBRIUM_TABLE}"
     ).fetchall()
-    if not strict_vapor_gate:
+    if not strict_vapor_gate and not has_checksums:
         return {
             "rows": len(rows),
             "vapor_active_rows": 0,
@@ -549,21 +586,79 @@ def _strict_vapor_pt1_store_summary(
 
     vapor_active_rows = 0
     source_reports = 0
-    for row in rows:
-        row_context = f"{context}:{row['key_hash']}"
-        key = _json_mapping(row["key_bytes"], f"{row_context}.key")
-        payload = _json_mapping(row["payload_bytes"], f"{row_context}.payload")
-        row_summary = assert_strict_vapor_pt1_row(
-            artifact=str(row["artifact"]),
-            key=key,
-            payload=payload,
-            key_hash=str(row["key_hash"]),
-            context=row_context,
-            approved_sources=approved_sources,
-        )
-        source_reports += int(row_summary["source_reports"])
-        if row_summary["vapor_active"]:
-            vapor_active_rows += 1
+    for stored_row in rows:
+        row = dict(stored_row)
+        row_context = f"{context}:{row.get('key_hash', '<missing>')}"
+        try:
+            if has_checksums:
+                try:
+                    row_hash = row.get("key_hash")
+                    if not isinstance(row_hash, str):
+                        raise PT1PersistentStoreCorrupt(
+                            "PT-1 row has an invalid key hash"
+                        )
+                    key_bytes = _pt1_row_bytes(
+                        row.get("key_bytes"), field="key", key_hash=row_hash
+                    )
+                    key_hash_from_bytes = _sha256(key_bytes)
+                    if key_hash_from_bytes != row_hash or (
+                        "key_sha256" in row
+                        and row["key_sha256"] != key_hash_from_bytes
+                    ):
+                        raise PT1PersistentStoreCorrupt(
+                            f"PT-1 row key hash mismatch: {row_hash}"
+                        )
+                    _pt1_row_payload_bytes(row, key_hash=row_hash)
+                except PT1PersistentStoreCorrupt as exc:
+                    raise GrindSourceGateError(
+                        f"{row_context}: PT-1 stored row is corrupt"
+                    ) from exc
+                row_summary = None
+                if strict_vapor_gate:
+                    key = _json_mapping(key_bytes, f"{row_context}.key")
+                    payload = _json_mapping(
+                        row["payload_bytes"], f"{row_context}.payload"
+                    )
+                    row_summary = assert_strict_vapor_pt1_row(
+                        artifact=str(row.get("artifact", "")),
+                        key=key,
+                        key_hash=row_hash,
+                        payload=payload,
+                        context=row_context,
+                        approved_sources=approved_sources,
+                    )
+            elif strict_vapor_gate:
+                key = _json_mapping(row.get("key_bytes"), f"{row_context}.key")
+                payload = _json_mapping(
+                    row.get("payload_bytes"), f"{row_context}.payload"
+                )
+                row_summary = assert_strict_vapor_pt1_row(
+                    artifact=str(row.get("artifact", "")),
+                    key=key,
+                    payload=payload,
+                    key_hash=str(row["key_hash"]),
+                    context=row_context,
+                    approved_sources=approved_sources,
+                )
+            else:
+                continue
+            if row_summary is not None:
+                source_reports += int(row_summary["source_reports"])
+                if row_summary["vapor_active"]:
+                    vapor_active_rows += 1
+        except GrindSourceGateError:
+            raise
+        except Exception as exc:
+            raise GrindSourceGateError(
+                f"{row_context}: PT-1 stored row is invalid"
+            ) from exc
+    if not strict_vapor_gate:
+        return {
+            "rows": len(rows),
+            "vapor_active_rows": 0,
+            "source_reports": 0,
+            "pt1_noop_rows": len(rows),
+        }
     return {
         "rows": len(rows),
         "vapor_active_rows": vapor_active_rows,
@@ -760,13 +855,13 @@ def _json_mapping(raw: Any, context: str) -> Mapping[str, Any]:
 def _json_value(raw: Any, context: str) -> Any:
     if raw is None:
         return None
-    if isinstance(raw, (dict, list)):
-        return raw
-    if isinstance(raw, (bytes, bytearray, memoryview)):
-        raw = bytes(raw).decode("utf-8")
     try:
+        if isinstance(raw, (dict, list)):
+            return raw
+        if isinstance(raw, (bytes, bytearray, memoryview)):
+            raw = bytes(raw).decode("utf-8")
         return json.loads(str(raw))
-    except json.JSONDecodeError as exc:
+    except (ValueError, UnicodeDecodeError, RecursionError) as exc:
         raise GrindSourceGateError(f"{context}: invalid JSON") from exc
 
 

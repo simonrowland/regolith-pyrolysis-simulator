@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 import math
 from pathlib import Path
+import re
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -37,6 +38,7 @@ from simulator.vapour_rail.catalog import (
     bound_effective_fit_evidence,
     compile_vapour_rail_catalog,
     validate_species_catalog,
+    vapor_pressure_legacy_view,
 )
 from simulator.vapour_rail.channels import CHANNEL_O2, is_dioxygen_formula
 from simulator.vapour_rail.activity import ActivityVerdictKind, SourceReactionActivity
@@ -503,6 +505,10 @@ def test_t609_cross_revision_additivity_evidence_is_reproducible() -> None:
         "c4a2213422eb30b6f2f38b68281d9662fc35926d"
     )
     assert evidence["method"]["compiler_common_mode"] is False
+    proof = _load_t609_proof()
+    assert evidence["method"]["bound_fit_evidence_revision"] == (
+        proof.EVIDENCE_REVISION
+    )
     assert evidence["species_delta"] == {
         "baseline_compiled_species": 227,
         "candidate_compiled_species": 229,
@@ -741,6 +747,28 @@ def test_t622_cross_revision_additivity_evidence_is_reproducible() -> None:
     )
     evidence = yaml.safe_load(evidence_path.read_text(encoding="utf-8"))
     equivalence = evidence["preexisting_equivalence"]
+    proof_path = root / "scripts" / "prove_t622_cross_revision_additivity.py"
+    proof_spec = importlib.util.spec_from_file_location(
+        "prove_t622_cross_revision_additivity", proof_path
+    )
+    assert proof_spec is not None and proof_spec.loader is not None
+    proof = importlib.util.module_from_spec(proof_spec)
+    scripts_path = str(root / "scripts")
+    sys.path.insert(0, scripts_path)
+    try:
+        proof_spec.loader.exec_module(proof)
+    finally:
+        sys.path.remove(scripts_path)
+    candidate_payload = yaml.safe_load(
+        T622_LANDING_CATALOG_FIXTURE.read_text(encoding="utf-8")
+    )
+    candidate_pressure_bands = {
+        species_id: species["pressure_models"][0]["valid_domain"]["temperature_K"]
+        for family in candidate_payload["families"].values()
+        for species_id, species in (
+            family.get("physical_properties", {}).get("species", {}).items()
+        )
+    }
     assert (
         f"PASS: {equivalence['compiled_species_compared']} pre-existing species, "
         f"{equivalence['evaluation_cases_compared']} exact grid cases"
@@ -751,6 +779,15 @@ def test_t622_cross_revision_additivity_evidence_is_reproducible() -> None:
         "97969c434cb679d149756cbfd119e40220763d7a"
     )
     assert evidence["method"]["compiler_common_mode"] is False
+    assert evidence["method"]["bound_fit_evidence_revision"] == (
+        proof.EVIDENCE_REVISION
+    )
+    assert evidence["method"]["bound_fit_evidence_revision_note"] == (
+        "This car commit introduced the Fe effective-pressure evidence."
+    )
+    assert "does NOT certify" in evidence["method"]["evidence_claim_scope"]
+    assert "refuses" in evidence["method"]["historic_candidate_own_revision_finding"]
+    assert "d-460 behavior change" in evidence["method"]["de1102b1d8_d460_behavior_change"]
     assert evidence["species_delta"] == {
         "baseline_compiled_species": 229,
         "candidate_compiled_species": 231,
@@ -758,13 +795,95 @@ def test_t622_cross_revision_additivity_evidence_is_reproducible() -> None:
         "removals": [],
     }
     assert equivalence["compiled_dataclasses_exact"] is True
-    assert equivalence["evaluation_results_and_exceptions_exact"] is True
+    assert equivalence["evaluation_results_and_exceptions_exact"] is False
+    assert equivalence["evaluation_results_and_exceptions_exact_except_class_a"] is True
+    assert equivalence["class_a_evaluation_difference_count"] == len(
+        proof.EXPECTED_CLASS_A_KEYS
+    )
+    assert equivalence["class_b_evaluation_difference_count"] == 0
     assert equivalence["baseline_compiled_dataclasses_sha256"] == equivalence[
         "candidate_compiled_dataclasses_sha256"
     ]
-    assert equivalence["baseline_evaluation_grid_sha256"] == equivalence[
+    assert equivalence["baseline_evaluation_grid_sha256"] != equivalence[
         "candidate_evaluation_grid_sha256"
     ]
+    assert equivalence[
+        "baseline_evaluation_grid_without_class_a_sha256"
+    ] == equivalence["candidate_evaluation_grid_without_class_a_sha256"]
+
+    class_a = evidence["class_a_evaluation_exceptions"]
+    expected_keys = [list(key) for key in proof.EXPECTED_CLASS_A_KEYS]
+    assert class_a["count"] == 240
+    assert class_a["count"] == len(expected_keys)
+    assert class_a["keys"] == expected_keys
+    assert class_a["by_species"] == {
+        "Al2": 8,
+        "Al2O": 12,
+        "Al2O2": 12,
+        "Al2O3_gas": 12,
+        "AlO": 4,
+        "AlO2": 12,
+        "Ca2": 8,
+        "CaO_gas": 4,
+        "CrO": 4,
+        "CrO2": 12,
+        "CrO3": 12,
+        "FeO_association_gas": 12,
+        "K2": 8,
+        "K2O_gas": 12,
+        "Mg2": 8,
+        "MgO_gas": 4,
+        "Na2": 8,
+        "Na2O_gas": 12,
+        "NiO_gas": 12,
+        "Si": 12,
+        "Si2": 12,
+        "Si3": 12,
+        "SiO2_gas": 12,
+        "TiO": 4,
+        "TiO2_gas": 12,
+    }
+    assert "signed local reciprocal-1/T slope" in class_a["conservative_direction"]
+    assert len(class_a["cases"]) == 240
+    for case in class_a["cases"]:
+        assert case["key"] in expected_keys
+        assert case["baseline_error_type"] in {
+            "simulator.vapour_rail.nasa_cea.NasaCeaDomainError",
+            "simulator.vapour_rail.shomate.ShomateDomainError",
+        }
+        reason = case["baseline_error_args"][0]
+        assert re.search(r"outside domain \[([^,]+), ([^\]]+)\] K", reason)
+        notice = case["candidate_domain_notice"]
+        assert notice["reason"] == reason
+        assert notice["authority_level"] == "extrapolated"
+        # For Al2, the baseline reason's [300, 6000] K band is the
+        # cea_AL2_gibbs segment coverage. The notice certifies the selected
+        # pressure model's declared valid_domain.temperature_K band
+        # [1400, 2273.15] K, which this assertion checks against the pinned
+        # catalog fixture. The reciprocal-T tangent is anchored at 6000 K
+        # after its boundary search starts at the declared upper edge.
+        assert notice["certified_band"]["temperature_K"] == [
+            float(bound).hex()
+            for bound in candidate_pressure_bands[case["key"][0]]
+        ]
+        assert notice["continuation"] == "reciprocal_T_tangent"
+        continuation = case["continuation"]
+        assert continuation["rule"] == "reciprocal_T_tangent"
+        assert continuation["continued_pressure_direction_from_boundary"] in {
+            "higher_pressure",
+            "lower_pressure",
+            "same_pressure",
+        }
+        candidate_pressure = case["candidate_evaluation"]["fields"]["pressure_pa"][
+            "__float_hex__"
+        ]
+        assert continuation["candidate_pressure_pa"] == candidate_pressure
+        assert math.isclose(
+            float.fromhex(continuation["expected_pressure_pa"]),
+            float.fromhex(candidate_pressure),
+            rel_tol=2e-13,
+            abs_tol=0.0,
+        )
 
 
 def test_require_git_history_skips_only_missing_history(
@@ -3179,6 +3298,185 @@ def test_public_surface_publishes_diagnostic_only_carrier_notice(surface: str) -
     _assert_published_diagnostic_notice(_published_diagnostic_notice(surface))
 
 
+def test_plural_o2_receipt_preserves_green_shadow_selection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.vapour_rail.activity import (
+        ActivityVerdictKind,
+        SourceReactionActivity,
+        StandardStateIdentity,
+    )
+    from tests.test_vapour_batch_request import _minimal_family, _u0_stub
+
+    catalog = compile_vapour_rail_catalog(
+        _minimal_family("K", validation_status="pending_validation"),
+        u0_manifest=_u0_stub("K"),
+    )
+    evaluator = catalog.species["K"].evaluator
+    assert evaluator is not None
+    notice = {
+        "reason": "plural-only oxygen receipt",
+        "authority_level": "extrapolated",
+        "certified_band": {"pO2_bar": [1.0e-30, 100.0]},
+    }
+    floor_notice = {
+        "reason": "explicit oxygen floor inversion",
+        "authority_level": "extrapolated",
+        "certified_band": {"pO2_bar": [1.0e-30, 100.0]},
+    }
+    original_o2_potential = vapour_rail_catalog.o2_potential_from_pO2_bar
+
+    def plural_only_o2_receipt(**kwargs):
+        potential = original_o2_potential(**kwargs)
+        object.__setattr__(
+            potential,
+            "observation_or_setpoint_receipt",
+            {
+                "extrapolation_notice": [notice],
+                "floor_inversion_notice": floor_notice,
+            },
+        )
+        return potential
+
+    monkeypatch.setattr(
+        vapour_rail_catalog,
+        "o2_potential_from_pO2_bar",
+        plural_only_o2_receipt,
+    )
+    scalar = evaluator.evaluate(
+        1500.0,
+        source_activity=0.25,
+        pO2_bar=1.0,
+    )
+    assert scalar.extrapolation_notice is None
+    assert notice in scalar.extrapolation_notices
+    assert scalar.floor_inversion_notice == floor_notice
+
+    standard = StandardStateIdentity(
+        convention="raoultian_pure_endmember",
+        phase="liquid",
+        reference_pressure_bar=1.0,
+        component_basis="raoultian_pure_endmember",
+    )
+    activity = SourceReactionActivity(
+        component_id="KO0.5",
+        value=0.25,
+        ln_value=math.log(0.25),
+        verdict=ActivityVerdictKind.STATUS_BEARING_VALUE,
+        bound_direction=None,
+        reason="plural-only-receipt-primary-regression",
+        standard_state=standard,
+        phase_assemblage_ref="test:liquid_melt",
+        chemical_potential_ref="test:mu",
+        state_fingerprint="state:plural-only-receipt",
+        solve_group_id=None,
+        provider="test",
+        authority=False,
+        target_standard_state=standard,
+    )
+    shadow = evaluator.evaluate_typed_shadow(
+        2200.0,
+        activity=activity,
+        pO2_bar=200.0,
+        expected_component_id="KO0.5",
+        expected_standard_state=standard,
+        expected_state_fingerprint="state:plural-only-receipt",
+    )
+    assert shadow["extrapolation_notice"] == [notice]
+    assert shadow["floor_inversion_notice"] == [floor_notice]
+    assert "extrapolation_notices" not in shadow
+
+    monkeypatch.setattr(
+        vapour_rail_catalog,
+        "o2_potential_from_pO2_bar",
+        original_o2_potential,
+    )
+    quiet_shadow = evaluator.evaluate_typed_shadow(
+        1500.0,
+        activity=activity,
+        pO2_bar=1.0,
+        expected_component_id="KO0.5",
+        expected_standard_state=standard,
+        expected_state_fingerprint="state:plural-only-receipt",
+    )
+    assert "extrapolation_notice" not in quiet_shadow
+    assert "extrapolation_notices" not in quiet_shadow
+
+
+@pytest.mark.parametrize(
+    ("antoine_c", "expected_mode"),
+    [
+        pytest.param(0.0, "direct", id="direct"),
+        pytest.param(10.0, "reciprocal_T_tangent", id="reciprocal_T_tangent"),
+    ],
+)
+def test_typed_shadow_uses_floor_primary_when_continuation_has_no_notice(
+    antoine_c: float,
+    expected_mode: str,
+) -> None:
+    from simulator.physical_constants import MELT_DISSOCIATION_PO2_MIN_BAR
+    from simulator.vapour_rail.activity import (
+        ActivityVerdictKind,
+        SourceReactionActivity,
+    )
+    from tests.test_vapour_batch_request import _minimal_family, _u0_stub
+
+    payload = _minimal_family("K")
+    model = payload["families"]["k_test_family"]["physical_properties"][
+        "species"
+    ]["K"]["pressure_models"][0]
+    model["reference_pressure_model"] = {
+        "evaluator_family": "antoine",
+        "coefficients": {"A": 10.0, "B": 10000.0, "C": antoine_c},
+    }
+    catalog = compile_vapour_rail_catalog(
+        payload,
+        u0_manifest=_u0_stub("K"),
+    )
+    species = catalog.species["K"]
+    evaluator = species.evaluator
+    declaration = species.source_reaction_activity
+    assert evaluator is not None
+    assert declaration is not None
+    assert evaluator.pO2_exponent < 0.0
+    assert 900.0 < evaluator.valid_temperature_K[0]
+    assert evaluator._physical_oor_continuation_mode() == expected_mode
+
+    standard = declaration.standard_state
+    activity = SourceReactionActivity(
+        component_id=declaration.component_id,
+        value=1.0,
+        ln_value=0.0,
+        verdict=ActivityVerdictKind.STATUS_BEARING_VALUE,
+        bound_direction=None,
+        reason="floor-primary-without-temperature-notice",
+        standard_state=standard,
+        phase_assemblage_ref="test:liquid_melt",
+        chemical_potential_ref="test:mu",
+        state_fingerprint="state:zze-floor-primary",
+        solve_group_id=None,
+        provider="test",
+        authority=False,
+        target_standard_state=standard,
+    )
+    shadow = evaluator.evaluate_typed_shadow(
+        900.0,
+        activity=activity,
+        pO2_bar=MELT_DISSOCIATION_PO2_MIN_BAR,
+        expected_component_id=declaration.component_id,
+        expected_standard_state=standard,
+        expected_state_fingerprint="state:zze-floor-primary",
+    )
+
+    primary = shadow["extrapolation_notice"]
+    assert len(primary) == 1
+    assert primary[0]["reason"] == (
+        "melt_dissociation_pO2_floor_inverted_through_mass_action"
+    )
+    assert primary[0]["pO2_bar_used"] == MELT_DISSOCIATION_PO2_MIN_BAR
+    assert "temperature_K" not in primary[0]
+
+
 @pytest.mark.parametrize(
     "carrier",
     ["Fe", "FeO_association_gas", "K"],
@@ -4045,6 +4343,8 @@ def test_activity_dependent_model_requires_explicit_activity_declaration() -> No
     "mutation,match",
     [
         ("missing_exponent", "implicit a=1 is forbidden"),
+        ("null_exponent", "implicit a=1 is forbidden"),
+        ("blank_exponent", "implicit a=1 is forbidden"),
         ("missing_semantics", "activity_semantics"),
         ("unknown_model", "unsupported by catalog channel evaluation"),
         ("wrong_component", "is not a selected-reaction reactant"),
@@ -4061,6 +4361,10 @@ def test_activity_contract_identity_mutations_fail_compile(
     activity_input = species["source_reactions"][0]["activity_input"]
     if mutation == "missing_exponent":
         model.pop("activity_exponent")
+    elif mutation == "null_exponent":
+        model["activity_exponent"] = None
+    elif mutation == "blank_exponent":
+        model["activity_exponent"] = ""
     elif mutation == "missing_semantics":
         model.pop("activity_semantics")
     elif mutation == "unknown_model":
@@ -4613,15 +4917,24 @@ def test_validated_row_rejects_junk_anchor_refs(anchor_refs) -> None:
     ('CrO', 199.), ('SiO2_gas', 199.), ('MnO_gas', 900.),
 ])
 def test_composite_constituent_domain_uses_flagged_continuation(species_id, temperature_K):
-    catalog = compile_vapour_rail_catalog(yaml.safe_load((DATA_DIR / 'vapor_pressures.yaml').read_text()))
+    catalog = compile_vapour_rail_catalog(
+        yaml.safe_load((DATA_DIR / "vapor_pressures.yaml").read_text())
+    )
     evaluator = catalog.species[species_id].evaluator
-    result = evaluator.evaluate(temperature_K, source_activity=1., pO2_bar=1.)
-    assert result.pressure_pa > 0.
+    result = evaluator.evaluate(temperature_K, source_activity=1.0, pO2_bar=1.0)
+    assert result.pressure_pa > 0.0
     assert result.out_of_range
     notice = result.extrapolation_notice
-    assert 'outside domain' in notice['reason']
-    assert notice['authority_level'] == 'extrapolated'
-    assert notice['certified_band']['temperature_K'] == evaluator.valid_temperature_K
+    assert "outside domain" in notice["reason"]
+    assert notice["authority_level"] == "extrapolated"
+    band = re.search(r"outside domain \[([^,]+), ([^\]]+)\] K", notice["reason"])
+    assert band is not None
+    # The constituent fit interval explains the refusal. Certification stays
+    # on the compiled pressure evaluator's declared band (d-270).
+    assert notice["certified_band"]["temperature_K"] == [
+        float(evaluator.valid_temperature_K[0]),
+        float(evaluator.valid_temperature_K[1]),
+    ]
 
 
 @pytest.mark.parametrize("species_id,expected_hex", [
@@ -4728,3 +5041,49 @@ def test_composite_continuation_still_refuses_missing_activity():
     catalog = compile_vapour_rail_catalog(yaml.safe_load((DATA_DIR / 'vapor_pressures.yaml').read_text()))
     with pytest.raises(CatalogCompileError, match='explicit source_activity'):
         catalog.species['CrO'].evaluator.evaluate(199., pO2_bar=1.)
+
+
+def test_legacy_view_refuses_non_mapping_payload_but_allows_empty_family():
+    with pytest.raises(CatalogCompileError, match="vapour catalog root must be a mapping"):
+        vapor_pressure_legacy_view(None)
+
+    payload = _reaction_fixture()
+    payload["families"]["potassium_test_family"]["physical_properties"][
+        "species"
+    ] = {}
+    catalog = compile_vapour_rail_catalog(payload, emit_u0_request_rules=False)
+    assert catalog.species == {}
+    assert isinstance(vapor_pressure_legacy_view(payload), dict)
+
+
+@pytest.mark.parametrize("evaluator_family", ["antoine", "tabulated_equilibrium"])
+@pytest.mark.parametrize(
+    "exponent_state",
+    ["missing", "null", "blank"],
+)
+def test_source_reaction_activity_family_requires_explicit_exponent(
+    evaluator_family: str, exponent_state: str
+) -> None:
+    payload = _reaction_fixture()
+    family = payload["families"]["potassium_test_family"]
+    model = family["physical_properties"]["species"]["K"]["pressure_models"][0]
+    model["evaluator_family"] = evaluator_family
+    model["fit_target"] = evaluator_family
+    model.pop("reference_pressure_model")
+    if exponent_state == "missing":
+        model.pop("activity_exponent")
+    else:
+        model["activity_exponent"] = None if exponent_state == "null" else ""
+    if evaluator_family == "antoine":
+        model["coefficients"] = {"A": 10.0, "B": 10000.0, "C": 0.0}
+    else:
+        model["points"] = [
+            {"temperature_K": 1000.0, "pressure_Pa": 1.0},
+            {"temperature_K": 1200.0, "pressure_Pa": 100.0},
+        ]
+    # Source-reaction semantics activates the generic exponent-bearing
+    # pressure path; omission must not route it through the exponent-zero path.
+    family["code_metadata"]["source_account"] = "process.stage0_volatile_feed"
+
+    with pytest.raises(CatalogCompileError, match="implicit a=1 is forbidden"):
+        compile_vapour_rail_catalog(payload, emit_u0_request_rules=False)

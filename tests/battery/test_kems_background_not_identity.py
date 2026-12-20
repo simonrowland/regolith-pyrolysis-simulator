@@ -603,6 +603,20 @@ def test_non_knudsen_vacuum_bound_and_knudsen_row_oxygen_controls() -> None:
     assert all(
         item.payload is not None and item.payload.get("fO2_log") == -9.0
         for item in applicable
+    ), tuple(
+        (
+            item.readiness.engine,
+            item.readiness.status,
+            item.readiness.gaps,
+            item.payload,
+        )
+        for item in applicable
+    )
+    assert all(
+        item.payload is not None
+        and item.payload.get("fO2_defaulted") is True
+        and "bound, not a measurement" in str(item.payload.get("fO2_notice"))
+        for item in applicable
     )
     magemin = next(item for item in melt if item.readiness.engine == "magemin")
     assert magemin.readiness.status is ReadinessStatus.NOT_APPLICABLE

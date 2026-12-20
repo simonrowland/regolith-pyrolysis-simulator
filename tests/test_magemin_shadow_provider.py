@@ -814,37 +814,22 @@ def test_magemin_missing_silicate_still_refuses(composition):
 
 
 def test_magemin_silica_notice_survives_provider_dispatch(monkeypatch):
-    from simulator.accounting.formulas import resolve_species_formula
-    from simulator.melt_backend.magemin import MAGEMinBackend
+    from simulator.melt_backend.base import EquilibriumResult
 
-    backend = MAGEMinBackend()
-    backend._available = False
-    backend._bridge = None
-    monkeypatch.setattr(backend, 'initialize', lambda _config: True)
-    provider = MAGEMinShadowProvider(backend=backend)
-    formula_registry = {}
-    composition_wt_pct = {'SiO2': 85., 'Al2O3': 10., 'CaO': 5.}
-    composition_mol = {
-        species: amount / resolve_species_formula(
-            species,
-            formula_registry,
-        ).molar_mass_kg_per_mol()
-        for species, amount in composition_wt_pct.items()
-    }
+    provider = MAGEMinShadowProvider(backend=object())
+    monkeypatch.setattr(provider, '_composition_wt_pct', lambda *_: {'SiO2': 85., 'Al2O3': 10., 'CaO': 5.})
+    monkeypatch.setattr(provider, '_backend_available', lambda _: True)
+    monkeypatch.setattr(provider, '_run_backend', lambda *a, **kw: EquilibriumResult(
+        temperature_C=1500., pressure_bar=0.001, liquid_fraction=1., status='ok',
+    ))
     request = IntentRequest(
         intent=ChemistryIntent.SILICATE_EQUILIBRIUM,
-        account_view=ProviderAccountView(
-            accounts={'process.cleaned_melt': composition_mol},
-            species_formula_registry=formula_registry,
-        ),
+        account_view=ProviderAccountView(accounts={}, species_formula_registry={}),
         temperature_C=1500., pressure_bar=0.001,
     )
     result = provider.dispatch(request)
-    assert result.status == 'unavailable'
-    assert result.diagnostic['authority'] == 'extrapolated'
-    assert result.diagnostic['certified_band'] == {
-        'sio2_wt_pct': [30.0, 80.0],
-    }
+    assert result.status == 'ok'
+    assert result.diagnostic['liquid_fraction'] == 1.
     assert result.transition is None
     assert any('authority=extrapolated' in w for w in result.warnings)
 

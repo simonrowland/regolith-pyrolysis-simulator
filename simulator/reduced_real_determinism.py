@@ -25,7 +25,15 @@ from enum import Enum
 from functools import lru_cache
 from pathlib import Path
 from types import UnionType
-from typing import Any, ClassVar, Union, get_args, get_origin, get_type_hints
+from typing import (
+    Any,
+    ClassVar,
+    Literal,
+    Union,
+    get_args,
+    get_origin,
+    get_type_hints,
+)
 
 from simulator.backend_names import (
     ANALYTICAL_BACKEND_CLASS_DISPLAY_NAME,
@@ -39,6 +47,8 @@ from simulator.config import (
     resolve_alphamelts_subprocess_model,
 )
 from simulator.grind_preflight import (
+    APPROVED_LIVE_VAPOR_SOURCES,
+    GrindSourceGateError,
     assert_strict_vapor_pt1_row,
 )
 from simulator.fe_redox import (
@@ -75,9 +85,21 @@ PT1_SUPPORTED_STORE_SCHEMA_VERSIONS = (
     PT1_LEGACY_STORE_SCHEMA_VERSION,
     PT1_STORE_SCHEMA_VERSION,
 )
+_PT1_ROW_KEY_MAX_NESTING = 1000
 PT1_EQUILIBRIUM_TABLE = "reduced_real_equilibrium_payloads"
 PT1_METADATA_TABLE = "reduced_real_metadata"
 PT1_READ_ONLY_BASE_ALIAS = "pt1_read_only_base"
+_PT1_SOURCE_REQUIRED_TEXT_FIELDS = (
+    "key_hash",
+    "artifact",
+    "store_schema_version",
+    "request_schema_version",
+    "key_sha256",
+    "payload_sha256",
+    "code_version",
+    "data_digests_json",
+    "created_at",
+)
 REPAIR_NOTICE_COLLECTOR_ATTRIBUTE = "_reduced_real_repair_notices"
 REPAIR_NOTICES_UNAVAILABLE_NOTICE = {
     "kind": "repair_notices_unavailable_for_legacy_row"
@@ -129,6 +151,10 @@ GATE_CURVE_IDENTITY_NOTICE_KEYS = tuple(
 GATE_CURVE_DOMAIN_KEYS = ('authority', 'certified_band')
 PT0_GATE_CURVE_CODEC_VERSION = 3
 PT1_EQUILIBRIUM_PAYLOAD_CODEC_VERSION = 2
+_PAYLOAD_CODEC_VERSION_BY_ARTIFACT = {
+    "freeze_gate_curve": PT0_GATE_CURVE_CODEC_VERSION,
+    "equilibrium_post_record": PT1_EQUILIBRIUM_PAYLOAD_CODEC_VERSION,
+}
 _EQUILIBRIUM_RESULT_FIELD_TYPES = get_type_hints(EquilibriumResult)
 _EQUILIBRIUM_RESULT_FIELDS_OMITTED_WHEN_NONE = frozenset(
     {"requested_fO2_log", "printed_fO2_echo_log"}
@@ -212,6 +238,76 @@ class _DecodedEquilibriumReplayPayload:
     vapor_pressure_diagnostic: dict[str, Any]
 
 
+@dataclasses.dataclass(frozen=True)
+class _AdmittedStoredRow:
+    entry: dict[str, Any]
+    decoded_payload: Any
+    stored_columns: dict[str, Any] | None = None
+    physics_ladder_values: dict[str, dict[str, float | str | None]] | None = None
+    stale_payload_codec: bool = False
+    strict_vapor_summary: dict[str, Any] | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class _PT1RowByteIntegrity:
+    key_bytes: bytes
+    payload: Any
+    payload_bytes: bytes | None
+
+
+@dataclasses.dataclass(frozen=True)
+class _PT1StructuralIntegrity:
+    row: dict[str, Any]
+    row_hash: str
+    artifact: str
+    store_schema_version: Any
+    current_layout: bool
+    payload_codec_version: Any
+    payload_codec_status: str
+    payload_codec_matches: bool
+    payload_codec_is_current: bool
+    byte_integrity: _PT1RowByteIntegrity
+    key: Mapping[str, Any]
+    repair_notices_json: str | None
+    law_disclosures: Any
+
+
+class _PT1StoredRow(dict[str, Any]):
+    """Carry physical SQLite columns alongside a projected PT-1 row."""
+
+    def __init__(
+        self,
+        row: Mapping[str, Any],
+        *,
+        table_columns: Iterable[str],
+    ) -> None:
+        super().__init__(row)
+        self.table_columns = frozenset(table_columns)
+
+
+@dataclasses.dataclass(frozen=True)
+class _PT1KeyIndexValidation:
+    key: Mapping[str, Any]
+    key_bytes: bytes
+    stored_bucket_bytes: bytes | None
+    stored_bucket_schema: Any
+    bucket_key: Mapping[str, Any]
+    bucket_bytes: bytes
+    bucket_hash: str
+    ladder_values: dict[str, dict[str, float | str | None]]
+
+
+@dataclasses.dataclass(frozen=True)
+class _PT1DerivedKeyIndexes:
+    key: Mapping[str, Any]
+    key_bytes: bytes
+    bucket_key: Mapping[str, Any]
+    bucket_bytes: bytes
+    bucket_hash: str
+    replay_scope_sha256: str
+    ladder_values: dict[str, dict[str, float | str | None]]
+
+
 _MAGEMIN_SHADOW_PROVIDER_ID = "magemin-shadow"
 _T_K_QUANTUM = 0.01
 _FO2_LOG_QUANTUM = 0.001
@@ -252,11 +348,233 @@ _SOURCE_MODULE_PATTERNS = (
 
 
 def _payload_codec_version(artifact: str) -> int | None:
-    if artifact == "freeze_gate_curve":
-        return PT0_GATE_CURVE_CODEC_VERSION
-    if artifact == "equilibrium_post_record":
-        return PT1_EQUILIBRIUM_PAYLOAD_CODEC_VERSION
-    return None
+    return _PAYLOAD_CODEC_VERSION_BY_ARTIFACT.get(artifact)
+
+
+def _pt1_store_schema_version_is_supported(
+    version: Any,
+) -> bool:
+    """Use the same PT-1 store schema gate in initialization and row reads."""
+
+    return version in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
+
+
+def _pt1_store_schema_metadata_version(metadata: sqlite3.Row | None) -> Any:
+    """Return a supported metadata version, allowing only an absent row."""
+
+    if metadata is None:
+        return None
+    version = metadata["value"]
+    if not _pt1_store_schema_version_is_supported(version):
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 persistent store schema version drift: "
+            f"{version} != {PT1_STORE_SCHEMA_VERSION}"
+        )
+    return version
+
+
+def _sqlite_readonly_uri(path: Path) -> str:
+    return f"{path.resolve().as_uri()}?mode=ro"
+
+
+def _vacuum_pt1_cache(connection: sqlite3.Connection) -> None:
+    connection.execute("VACUUM")
+
+
+def _prune_pt1_payload_codec_rows(
+    db_path: str | Path,
+    *,
+    apply: bool = False,
+) -> dict[str, Any]:
+    """Report or delete PT-1 rows with absent or older payload codec stamps."""
+
+    path = Path(db_path).expanduser()
+    if not path.is_file():
+        raise FileNotFoundError(str(path))
+
+    connection_path = str(path)
+    connect_options: dict[str, Any] = {}
+    if not apply:
+        connection_path = _sqlite_readonly_uri(path)
+        connect_options["uri"] = True
+    connection = sqlite3.connect(
+        connection_path,
+        timeout=DEFAULT_SHARD_BUSY_TIMEOUT_MS / 1000,
+        **connect_options,
+    )
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.execute("BEGIN IMMEDIATE" if apply else "BEGIN")
+
+        table_exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+            (PT1_EQUILIBRIUM_TABLE,),
+        ).fetchone()
+        if table_exists is None:
+            raise ValueError(f"not a PT-1 reduced-real cache: {path}")
+
+        columns = set(_pt1_table_columns(connection, PT1_EQUILIBRIUM_TABLE))
+        _pt1_require_table_layout(columns)
+        # The delete predicate below uses BINARY equality. Any UNIQUE or
+        # PRIMARY KEY constraint on this single key therefore admits at most
+        # one row for each value, regardless of its declared collation.
+        primary_key_columns = [
+            str(row[1])
+            for row in connection.execute(
+                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
+            )
+            if int(row[5]) > 0
+        ]
+        key_hash_is_unique = primary_key_columns == ["key_hash"]
+        if not key_hash_is_unique:
+            for index in connection.execute(
+                f"PRAGMA index_list({PT1_EQUILIBRIUM_TABLE})"
+            ):
+                if not int(index[2]) or (len(index) > 4 and int(index[4])):
+                    continue
+                index_name = str(index[1]).replace('"', '""')
+                indexed_columns = [
+                    row[2]
+                    for row in connection.execute(
+                        f'PRAGMA index_info("{index_name}")'
+                    )
+                ]
+                if indexed_columns == ["key_hash"]:
+                    key_hash_is_unique = True
+                    break
+        if not key_hash_is_unique:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 persistent store key_hash is not a primary key or unique"
+            )
+        null_key_hash = connection.execute(
+            f"SELECT 1 FROM {PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash IS NULL LIMIT 1"
+        ).fetchone()
+        if null_key_hash is not None:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 persistent store contains NULL key_hash"
+            )
+        metadata_table_exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+            (PT1_METADATA_TABLE,),
+        ).fetchone()
+        metadata = (
+            connection.execute(
+                f"SELECT value FROM {PT1_METADATA_TABLE} WHERE key = ?",
+                ("store_schema_version",),
+            ).fetchone()
+            if metadata_table_exists is not None
+            else None
+        )
+        _pt1_store_schema_metadata_version(metadata)
+        artifact_column_present = "artifact" in columns
+        if artifact_column_present and "store_schema_version" not in columns:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 persistent store is missing store_schema_version column"
+            )
+
+        artifacts = tuple(_PAYLOAD_CODEC_VERSION_BY_ARTIFACT)
+        rows_by_artifact = {artifact: 0 for artifact in artifacts}
+        matched_by_artifact = {artifact: 0 for artifact in artifacts}
+        deleted_by_artifact = {artifact: 0 for artifact in artifacts}
+        vacuum_error = None
+        if artifact_column_present:
+            artifact_parameters = ", ".join("?" for _ in artifacts)
+            for artifact, count in connection.execute(
+                f"SELECT artifact, count(*) FROM {PT1_EQUILIBRIUM_TABLE} "
+                f"WHERE artifact IN ({artifact_parameters}) GROUP BY artifact",
+                artifacts,
+            ):
+                rows_by_artifact[str(artifact)] = int(count)
+
+            codec_version_column = (
+                "payload_codec_version"
+                if "payload_codec_version" in columns
+                else "NULL"
+            )
+            candidate_rows = connection.execute(
+                f"SELECT key_hash, artifact, store_schema_version, "
+                f"{codec_version_column} "
+                f"FROM {PT1_EQUILIBRIUM_TABLE}"
+            ).fetchall()
+        else:
+            candidate_rows = []
+        stale_key_hashes_by_artifact = {artifact: [] for artifact in artifacts}
+        for (
+            key_hash,
+            artifact_value,
+            schema_version,
+            payload_codec_version,
+        ) in candidate_rows:
+            artifact = str(artifact_value)
+            if not _pt1_store_schema_version_is_supported(schema_version):
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 row store schema version drift: "
+                    f"{schema_version!r} != {PT1_STORE_SCHEMA_VERSION}"
+                )
+            codec_status, codec_error, _codec_matches = (
+                _pt1_classify_payload_codec_stamp(
+                    artifact_value,
+                    payload_codec_version,
+                )
+            )
+            _pt1_raise_for_payload_codec_error(
+                artifact_value,
+                payload_codec_version,
+                codec_status,
+                codec_error,
+                key_hash,
+            )
+            if codec_status == "stale" and artifact in stale_key_hashes_by_artifact:
+                stale_key_hashes_by_artifact[artifact].append(key_hash)
+
+        for artifact in artifacts:
+            stale_key_hashes = stale_key_hashes_by_artifact[artifact]
+            matched_by_artifact[artifact] = len(stale_key_hashes)
+            if apply and stale_key_hashes:
+                delete_cursor = connection.executemany(
+                    f"DELETE FROM {PT1_EQUILIBRIUM_TABLE} "
+                    "WHERE key_hash = ? COLLATE BINARY",
+                    [(key_hash,) for key_hash in stale_key_hashes],
+                )
+                # Cursor rowcount uses sqlite3_changes(), excluding trigger
+                # writes; executemany accumulates only direct deletions.
+                deleted = delete_cursor.rowcount
+                if deleted != matched_by_artifact[artifact]:
+                    raise PT1PersistentStoreCorrupt(
+                        "PT-1 prune delete count mismatch for "
+                        f"{artifact!r}: matched={matched_by_artifact[artifact]}, "
+                        f"deleted={deleted}"
+                    )
+                deleted_by_artifact[artifact] = deleted
+
+        if apply:
+            connection.commit()
+            try:
+                # The connection sees existing WAL/SHM sidecars; SQLite manages
+                # them through commit, VACUUM, and close. Always vacuum on
+                # apply so a retry can finish compaction after a prior failure.
+                _vacuum_pt1_cache(connection)
+            except sqlite3.Error as exc:
+                vacuum_error = f"{type(exc).__name__}: {exc}"
+        else:
+            connection.commit()
+    except BaseException:
+        if connection.in_transaction:
+            connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    return {
+        "apply": bool(apply),
+        "dry_run": not apply,
+        "rows_by_artifact": rows_by_artifact,
+        "matched_by_artifact": matched_by_artifact,
+        "deleted_by_artifact": deleted_by_artifact,
+        "vacuumed": bool(apply and vacuum_error is None),
+        "vacuum_error": vacuum_error,
+    }
 
 
 def _is_finite_cache_number(value: Any) -> bool:
@@ -268,37 +586,119 @@ def _is_finite_cache_number(value: Any) -> bool:
         return False
 
 
+def _gate_curve_identity_rejection(
+    curve: Mapping[str, Any],
+    keys: Sequence[Mapping[str, Any]],
+) -> str | None:
+    if not keys:
+        return None
+    identity_keys = keys
+    magemin_identities = []
+    for key in identity_keys:
+        if not isinstance(key, Mapping):
+            return "gate.key.type"
+        identity_key = key.get("freeze_gate_cache_key")
+        identity_is_required = (
+            getattr(identity_key, "magemin_domain_identity", None) is not None
+            or (
+                isinstance(identity_key, Mapping)
+                and identity_key.get("magemin_domain_identity") is not None
+            )
+            or (
+                isinstance(identity_key, (list, tuple))
+                and len(identity_key) == 9
+                and identity_key[7] is not None
+            )
+        )
+        try:
+            identity = _magemin_identity_from_replay_key(key)
+        except (OverflowError, TypeError, ValueError):
+            identity = None
+        if identity is None and identity_is_required:
+            return "gate.key.identity"
+        if identity is None:
+            continue
+        if identity.silica_verdict not in {"in_band", "extrapolated"}:
+            return "gate.key.silica_verdict"
+        magemin_identities.append(identity)
+    extrapolated_identities = [
+        identity
+        for identity in magemin_identities
+        if identity.silica_verdict == "extrapolated"
+    ]
+    if extrapolated_identities:
+        stored_or_query_identity = extrapolated_identities[0]
+        if (
+            len(identity_keys) > 1
+            and len(magemin_identities) != len(identity_keys)
+        ) or any(
+            not stored_or_query_identity.matches(identity)
+            for identity in magemin_identities
+        ):
+            return "gate.key.identity_mismatch"
+        certified_band = curve.get("certified_band")
+        silica_bounds = (
+            certified_band.get("sio2_wt_pct")
+            if isinstance(certified_band, Mapping)
+            else None
+        )
+        band_shape_valid = (
+            isinstance(silica_bounds, (list, tuple))
+            and not isinstance(silica_bounds, (str, bytes))
+            and len(silica_bounds) == 2
+            and all(_is_finite_cache_number(bound) for bound in silica_bounds)
+            and silica_bounds[0] < silica_bounds[1]
+            and curve.get("authority") == "extrapolated"
+        )
+        if stored_or_query_identity.certified_band is None:
+            return "gate.key.certified_band_mismatch"
+        if not band_shape_valid:
+            return "gate.key.certified_band_mismatch"
+        if (
+            tuple(float(bound) for bound in silica_bounds)
+            != stored_or_query_identity.certified_band
+        ):
+            return "gate.key.certified_band_mismatch"
+    return None
+
+
 def _admission_rejection(
     artifact: str,
     payload: Any,
     *,
-    payload_codec_version: int | None = None,
+    payload_codec_version: Any = None,
     keys: Sequence[Mapping[str, Any]] = (),
     interpolation_synthesized: bool = False,
 ) -> str | None:
-    expected_version = _payload_codec_version(artifact)
-    if expected_version is None:
+    codec_status, _codec_error, codec_matches = (
+        _pt1_classify_payload_codec_stamp(
+            artifact,
+            payload_codec_version,
+        )
+    )
+    if codec_status == "corrupt":
+        return "payload.codec_version"
+    if codec_matches and codec_status != "current":
         return None
-    if (
-        type(payload_codec_version) is not int
-        or payload_codec_version != expected_version
-    ):
+    if not codec_matches:
         return "payload.codec_version"
     if not isinstance(payload, Mapping):
         return "payload.type"
 
-    def has_finite_json_numbers(value: Any) -> bool:
+    def has_encodable_json_numbers(value: Any) -> bool:
         if isinstance(value, Mapping):
             return all(
-                isinstance(key, str) and has_finite_json_numbers(item)
+                isinstance(key, str) and has_encodable_json_numbers(item)
                 for key, item in value.items()
             )
         if isinstance(value, (list, tuple)):
-            return all(has_finite_json_numbers(item) for item in value)
+            return all(has_encodable_json_numbers(item) for item in value)
         if isinstance(value, bool) or value is None or isinstance(value, str):
             return True
-        if isinstance(value, (int, float)):
-            return _is_finite_cache_number(value)
+        if isinstance(value, int):
+            return True
+        if isinstance(value, float):
+            return math.isfinite(value)
         return False
 
     def valid_string_sequence(value: Any) -> bool:
@@ -414,28 +814,7 @@ def _admission_rejection(
                 return False
         return True
 
-    def has_provider_authority_shape(value: Any) -> bool:
-        return (
-            isinstance(value, Mapping)
-            and all(
-                field_name in value
-                for field_name in _PROVIDER_AUTHORITY_FIELDS
-            )
-            and isinstance(value["resolved_provider_id"], str)
-            and isinstance(value["resolved_role"], str)
-            and all(
-                value[field_name] is None or isinstance(value[field_name], str)
-                for field_name in (
-                    "authoritative_provider_id",
-                    "fallback_provider_id",
-                    "model",
-                    "mode",
-                )
-            )
-            and type(value["fallback_allowed"]) is bool
-        )
-
-    if not has_finite_json_numbers(payload):
+    if not has_encodable_json_numbers(payload):
         return "payload.json_number"
     if artifact == "freeze_gate_curve":
         if not keys:
@@ -443,85 +822,41 @@ def _admission_rejection(
         curve_payload = payload.get("curve")
         if not isinstance(curve_payload, Mapping):
             return "gate.curve.type"
-        try:
-            curve = _curve_from_payload(curve_payload)
-        except Exception as exc:
-            return f"gate.curve.decode:{type(exc).__name__}"
-        projected_notice = curve.get("composition_projected_notice")
+        projected_notice = curve_payload.get("composition_projected_notice")
         if (
-            "composition_projected_notice" in curve
+            "composition_projected_notice" in curve_payload
             and not valid_composition_projected_notice(projected_notice)
         ):
             return "gate.composition_projected_notice"
-        magemin_identities = []
-        for key in keys:
-            if not isinstance(key, Mapping):
-                return "gate.key.type"
-            identity_key = key.get("freeze_gate_cache_key")
-            identity_is_required = (
-                getattr(identity_key, "magemin_domain_identity", None) is not None
-                or (
-                    isinstance(identity_key, Mapping)
-                    and identity_key.get("magemin_domain_identity") is not None
-                )
-                or (
-                    isinstance(identity_key, (list, tuple))
-                    and len(identity_key) == 9
-                    and identity_key[7] is not None
-                )
-            )
-            try:
-                identity = _magemin_identity_from_replay_key(key)
-            except (OverflowError, TypeError, ValueError):
-                identity = None
-            if identity is None and identity_is_required:
-                return "gate.key.identity"
-            if identity is None:
-                continue
-            if identity.silica_verdict not in {"in_band", "extrapolated"}:
-                return "gate.key.silica_verdict"
-            magemin_identities.append(identity)
-        extrapolated_identities = [
-            identity
-            for identity in magemin_identities
-            if identity.silica_verdict == "extrapolated"
-        ]
-        if extrapolated_identities:
-            stored_or_query_identity = extrapolated_identities[0]
-            if (
-                len(keys) > 1
-                and len(magemin_identities) != len(keys)
-            ) or any(
-                not stored_or_query_identity.matches(identity)
-                for identity in magemin_identities
-            ):
-                return "gate.key.identity_mismatch"
-            certified_band = curve.get("certified_band")
-            silica_bounds = (
-                certified_band.get("sio2_wt_pct")
-                if isinstance(certified_band, Mapping)
-                else None
-            )
-            if (
-                not isinstance(silica_bounds, (list, tuple))
-                or isinstance(silica_bounds, (str, bytes))
-                or len(silica_bounds) != 2
-                or not all(
-                    _is_finite_cache_number(bound)
-                    for bound in silica_bounds
-                )
-                or silica_bounds[0] >= silica_bounds[1]
-                or stored_or_query_identity.certified_band is None
-                or curve.get("authority") != "extrapolated"
-                or tuple(float(bound) for bound in silica_bounds)
-                != stored_or_query_identity.certified_band
-            ):
-                return "gate.key.certified_band_mismatch"
+        identity_rejection = _gate_curve_identity_rejection(
+            curve_payload,
+            keys,
+        )
+        if identity_rejection is not None:
+            return identity_rejection
         return None
     if artifact == "equilibrium_post_record":
+        if not interpolation_synthesized and not isinstance(
+            payload.get("authority"), Mapping
+        ):
+            return "equilibrium.authority.type"
         equilibrium_result = payload.get("equilibrium_result")
+        if not isinstance(equilibrium_result, Mapping):
+            return "equilibrium.result.type"
+        # Replay and its consumers read these encoder-written fields, so a
+        # cached row must carry them instead of relying on dataclass defaults.
+        required_result_fields = {
+            "activity_coefficients",
+            "diagnostics",
+            "liquid_composition_wt_pct",
+            "phase_masses_kg",
+            "temperature_C",
+            "vapor_pressures_Pa",
+            "vapor_pressures_source",
+            "warnings",
+        }
         if interpolation_synthesized:
-            required_result_fields = set(
+            required_result_fields.update(
                 _INTERPOLATED_EQUILIBRIUM_REQUIRED_FIELDS
             )
             query_controls = (
@@ -534,61 +869,12 @@ def _admission_rejection(
                     required_result_fields.add("pressure_bar")
                 if query_controls.get("log_fO2") is not None:
                     required_result_fields.add("fO2_log")
-        else:
-            required_result_fields = {
-                field.name
-                for field in _equilibrium_result_payload_fields()
-                if field.name
-                not in _EQUILIBRIUM_RESULT_FIELDS_OMITTED_WHEN_NONE
-            }
-        if not isinstance(equilibrium_result, Mapping):
-            return "equilibrium.result.type"
-        missing_result_fields = required_result_fields.difference(
-            equilibrium_result
-        )
+        missing_result_fields = required_result_fields.difference(equilibrium_result)
         if missing_result_fields:
             return f"equilibrium.required_field:{sorted(missing_result_fields)[0]}"
         for field_name in _EQUILIBRIUM_REPLAY_SIDE_FIELDS:
             if field_name not in payload:
                 return f"equilibrium.required_field:{field_name}"
-        authority = payload.get("authority")
-        if not interpolation_synthesized:
-            if (
-                not isinstance(authority, Mapping)
-                or any(
-                    field_name not in authority
-                    for field_name in _EQUILIBRIUM_AUTHORITY_FIELDS
-                )
-                or any(
-                    not isinstance(authority.get(field_name), str)
-                    for field_name in (
-                        "schema",
-                        "evidence_class",
-                        "backend_family",
-                    )
-                )
-            ):
-                return "equilibrium.authority.shape"
-            backend_identity = authority.get("backend")
-            provider_identity = authority.get("provider")
-            vapor_pressure_identity = authority.get("vapor_pressure")
-            if (
-                not isinstance(backend_identity, Mapping)
-                or any(
-                    field_name not in backend_identity
-                    or not isinstance(backend_identity[field_name], str)
-                    for field_name in _BACKEND_AUTHORITY_FIELDS
-                )
-                or not has_provider_authority_shape(provider_identity)
-                or not has_provider_authority_shape(vapor_pressure_identity)
-            ):
-                return "equilibrium.authority.provider_shape"
-        elif "authority" in payload and not isinstance(authority, Mapping):
-            return "equilibrium.authority.type"
-        try:
-            decoded = _decode_equilibrium_replay_payload(payload)
-        except Exception as exc:
-            return f"equilibrium.decode:{type(exc).__name__}"
         diagnostics = equilibrium_result.get("diagnostics")
         feo_activity = (
             diagnostics.get("a_FeO_calphad")
@@ -597,9 +883,13 @@ def _admission_rejection(
         )
         if isinstance(feo_activity, Mapping) and "notices" in feo_activity:
             return "equilibrium.diagnostics.a_FeO_calphad.notices"
-        provenance_diagnostics = [decoded.vapor_pressure_diagnostic]
-        if isinstance(decoded.result.diagnostics, Mapping):
-            provenance_diagnostics.append(decoded.result.diagnostics)
+        provenance_diagnostics = []
+        for diagnostic in (
+            payload.get("last_vapor_pressure_diagnostic"),
+            diagnostics,
+        ):
+            if isinstance(diagnostic, Mapping):
+                provenance_diagnostics.append(diagnostic)
         string_fields = {
             "pressure_rail",
             "melt_oxide_component",
@@ -617,16 +907,12 @@ def _admission_rejection(
         }
 
         def valid_activity_standard_state(value: Any) -> bool:
-            if not isinstance(value, Mapping) or any(
-                field_name not in value
-                for field_name in (
-                    "reference_pressure_bar",
-                    "reference_temperature_K",
-                )
+            if not isinstance(value, Mapping) or (
+                "reference_pressure_bar" not in value
             ):
                 return False
             pressure = value["reference_pressure_bar"]
-            temperature = value["reference_temperature_K"]
+            temperature = value.get("reference_temperature_K")
             return _is_finite_cache_number(pressure) and (
                 temperature is None
                 or _is_finite_cache_number(temperature)
@@ -677,13 +963,6 @@ def _admission_rejection(
                 )
             ):
                 return "diagnostic.activities"
-            activity_standard_state_required = (
-                isinstance(activities, Mapping) and bool(activities)
-            )
-            if activity_standard_state_required and (
-                "activities_standard_state" not in diagnostic
-            ):
-                return "diagnostic.activities_standard_state.missing"
             if (
                 "activities_standard_state" in diagnostic
                 and not valid_activity_standard_state(
@@ -794,9 +1073,27 @@ def _decode_payload_for_admission(
     if expected_version is None:
         return payload
     if artifact == "freeze_gate_curve":
-        return _curve_from_payload(payload["curve"])
+        try:
+            return _curve_from_payload(payload["curve"])
+        except Exception:
+            return None
     if artifact == "equilibrium_post_record":
-        return _decode_equilibrium_replay_payload(payload)
+        try:
+            decoded = _decode_equilibrium_replay_payload(payload)
+        except Exception:
+            return None
+        if decoded is not None and not interpolation_synthesized and keys:
+            try:
+                validate_reduced_real_equilibrium_record_key(
+                    artifact,
+                    keys[0],
+                    payload,
+                )
+            except RuntimeError as exc:
+                # The caller decides whether a corrupt replay is a PT-0
+                # collision or a PT-1 persistent-store error.
+                raise PT0CacheCollision(str(exc)) from exc
+        return decoded
     return None
 
 
@@ -936,6 +1233,10 @@ class PT1PersistentStoreCorrupt(PT0CacheCollision):
     """Persistent PT-1 row failed verify-on-hit integrity checks."""
 
 
+class _PT1SourcePayloadInvalid(ValueError):
+    """A strict seed source has a checksum-valid non-mapping payload."""
+
+
 class _PT1CacheMergeCollision(RuntimeError):
     """Two current PT-1 rows share a key but disagree on row identity."""
 
@@ -962,6 +1263,36 @@ class PT0InvalidControls(RuntimeError):
 
 class PT0NonFinitePayload(ValueError):
     """PT-0 payload canonicalization received a non-finite value."""
+
+
+class UncacheableKey(ValueError):
+    """A replay key cannot be indexed at every physics-ladder rung."""
+
+    category = "invalid-input"
+
+    def __init__(self, rung_tag: str, field: str) -> None:
+        self.rung_tag = rung_tag
+        self.field = field
+        self.reason = (
+            f"physics ladder rung {rung_tag} has no finite distance for {field}"
+        )
+        super().__init__(self.reason)
+
+
+class UncacheablePayload(ValueError):
+    """A fresh cache payload cannot be replayed by the exact reader."""
+
+    category = "invalid-payload"
+
+    def __init__(self, artifact: str, key_hash: str) -> None:
+        self.reason = (
+            f"{artifact} payload is not replayable for cache key {key_hash}"
+        )
+        super().__init__(self.reason)
+
+
+class _ReducedRealAuthoritySchemaInvalid(RuntimeError):
+    """An invalid authority schema makes a stored row a loud replay error."""
 
 
 def _authoritative_melt_fO2_log(sim: Any) -> float:
@@ -1000,6 +1331,22 @@ def _melt_fO2_log_at_gate_key_reference_T(sim: Any, fO2_log: float) -> float:
 _FROM_COMPUTATION = object()
 
 
+@dataclasses.dataclass(frozen=True)
+class _UnknownLawDisclosures:
+    """Typed unknown that remains unknown when cache entries are copied."""
+
+
+@dataclasses.dataclass(frozen=True)
+class _PT1RawLawDisclosures:
+    """Preserve a projected sidecar's bytes and SQLite storage class."""
+
+    value: Any
+    sqlite_type: str | None
+
+
+_UNKNOWN_LAW_DISCLOSURES = _UnknownLawDisclosures()
+
+
 def _resolve_law_disclosures(
     value: Any,
 ) -> tuple[dict[str, Any], ...] | None:
@@ -1024,24 +1371,35 @@ def _resolve_law_disclosures(
 def _prefer_law_disclosures(
     existing: Any,
     incoming: Any,
-) -> tuple[dict[str, Any], ...] | None:
+) -> Any:
     """Keep a measured disclosure, including a measured empty tuple.
 
-    Unknown (None) yields to a measured incoming value. It never becomes [].
+    Absent (None) yields to a measured incoming value. A malformed sidecar on
+    either side keeps the merged result unknown; it never becomes measured [].
     """
 
-    from simulator.vapour_rail.run_disclosure import parse_stored_disclosure_field
-
-    if existing is not None:
-        measured = parse_stored_disclosure_field(existing, present=True)
-        if measured is not None:
-            return measured
-    if incoming is None:
-        return None
-    return parse_stored_disclosure_field(incoming, present=True)
+    existing_value = _law_disclosures_from_json(existing)
+    incoming_value = _law_disclosures_from_json(incoming)
+    if (
+        existing_value is not None
+        and not _disclosures_known({"law_disclosures": existing_value})
+    ) or (
+        incoming_value is not None
+        and not _disclosures_known({"law_disclosures": incoming_value})
+    ):
+        return _UNKNOWN_LAW_DISCLOSURES
+    if existing_value is not None:
+        return existing_value
+    return incoming_value
 
 
 def _law_disclosures_json(items: Any) -> str | None:
+    if items is not None and not _disclosures_known(
+        {"law_disclosures": items}
+    ):
+        # Keep unknown distinct from SQL NULL; the decoder maps JSON null back
+        # to this same typed unknown value.
+        return "null"
     measured = _prefer_law_disclosures(None, items)
     if measured is None:
         return None
@@ -1052,12 +1410,101 @@ def _law_disclosures_json(items: Any) -> str | None:
     )
 
 
-def _law_disclosures_from_json(raw: Any) -> tuple[dict[str, Any], ...] | None:
+def _decode_sidecar_json(
+    raw: str,
+    *,
+    field: str,
+    invalid_json_is_corrupt: bool,
+) -> Any:
+    try:
+        return json.loads(raw)
+    except (RecursionError, OverflowError, TypeError, ValueError) as exc:
+        if not invalid_json_is_corrupt:
+            return _UNKNOWN_LAW_DISCLOSURES
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 {field} is invalid JSON"
+        ) from exc
+
+
+def _law_disclosures_from_json(
+    raw: Any,
+    *,
+    invalid_json_is_corrupt: bool = False,
+) -> Any:
     from simulator.vapour_rail.run_disclosure import parse_stored_disclosure_field
 
+    if isinstance(raw, _PT1RawLawDisclosures):
+        raw = raw.value
+    if isinstance(raw, _UnknownLawDisclosures):
+        return _UNKNOWN_LAW_DISCLOSURES
     if raw is None:
         return None
-    return parse_stored_disclosure_field(raw, present=True)
+    if isinstance(raw, (bytes, bytearray, memoryview)):
+        try:
+            raw = bytes(raw).decode("utf-8")
+        except UnicodeDecodeError:
+            return _UNKNOWN_LAW_DISCLOSURES
+    if isinstance(raw, str):
+        raw = _decode_sidecar_json(
+            raw,
+            field="law_disclosures_json",
+            invalid_json_is_corrupt=invalid_json_is_corrupt,
+        )
+        if isinstance(raw, _UnknownLawDisclosures):
+            return _UNKNOWN_LAW_DISCLOSURES
+        if raw is None or isinstance(raw, str):
+            return _UNKNOWN_LAW_DISCLOSURES
+    try:
+        parsed = parse_stored_disclosure_field(raw, present=True)
+    except (TypeError, ValueError, OverflowError):
+        return _UNKNOWN_LAW_DISCLOSURES
+    return (
+        _UNKNOWN_LAW_DISCLOSURES
+        if parsed is None
+        else parsed
+    )
+
+
+def _law_disclosures_for_write(
+    existing_raw: Any,
+    incoming_raw: Any,
+    *,
+    purpose: Literal["merge", "recapture"],
+    payload_replaced: bool = False,
+) -> Any:
+    """Choose one PT1 disclosure value to persist without losing raw unknowns."""
+
+    existing = _law_disclosures_from_json(existing_raw)
+    incoming = _law_disclosures_from_json(incoming_raw)
+    existing_malformed = isinstance(existing, _UnknownLawDisclosures)
+    incoming_malformed = isinstance(incoming, _UnknownLawDisclosures)
+
+    if purpose == "recapture" and payload_replaced:
+        # R104-A: the sidecar describes the payload written beside it.
+        if incoming_malformed:
+            return incoming_raw
+        return _law_disclosures_json(incoming)
+    if existing_malformed:
+        return existing_raw
+    if purpose == "merge" and incoming_malformed:
+        return incoming_raw
+    if purpose == "recapture" and incoming_malformed and existing is None:
+        return incoming_raw
+
+    if purpose == "recapture":
+        selected = incoming if existing is None else existing
+    elif existing is None:
+        selected = incoming
+    elif incoming is None:
+        selected = existing
+    else:
+        selected = _prefer_law_disclosures(existing, incoming)
+
+    if selected is None:
+        return None
+    if isinstance(selected, _UnknownLawDisclosures):
+        raise AssertionError("malformed disclosures must keep their raw value")
+    return _law_disclosures_json(selected)
 
 
 def _disclosures_known(entry: Mapping[str, Any]) -> bool:
@@ -1069,6 +1516,8 @@ def _disclosures_known(entry: Mapping[str, Any]) -> bool:
 
     from simulator.vapour_rail.run_disclosure import stored_disclosures_known
 
+    if isinstance(entry.get("law_disclosures"), _UnknownLawDisclosures):
+        return False
     return stored_disclosures_known(entry)
 
 
@@ -1078,6 +1527,10 @@ def recorded_law_disclosures(record: Mapping[str, Any] | None) -> Any:
     if not isinstance(record, Mapping) or "law_disclosures" not in record:
         return None
     return record["law_disclosures"]
+
+
+def _stored_law_disclosure_field(value: Any) -> dict[str, Any]:
+    return {} if value is None else {"law_disclosures": value}
 
 
 class PT0DeterminismStore:
@@ -1318,6 +1771,10 @@ class PT0DeterminismStore:
             return
         intent = _equilibrium_payload_intent(sim)
         key = self._equilibrium_key(sim)
+        indexability_error = _ladder_indexability(key)
+        if indexability_error is not None:
+            self._mark_uncacheable_capture(sim, reason=indexability_error)
+            return
         expected_dependency_vector = record_dependency_vector(
             sim,
             intent,
@@ -1326,16 +1783,35 @@ class PT0DeterminismStore:
         if dependency_vector_from_replay_key(key) != expected_dependency_vector:
             self._mark_uncacheable_capture(sim)
             return
-        payload = canonical_replay_output_projection(
-            "equilibrium_post_record", sim, result
-        )
-        self._store(
-            "equilibrium_post_record",
-            key,
-            payload,
-            engine_version_provenance=_engine_version_provenance(sim, intent),
-            repair_notices=_repair_notices_for_capture(sim, repair_notices),
-        )
+        try:
+            payload = canonical_replay_output_projection(
+                "equilibrium_post_record", sim, result
+            )
+        except PT0NonFinitePayload:
+            indexability_error = _ladder_indexability(key)
+            if indexability_error is not None:
+                self._mark_uncacheable_capture(sim, reason=indexability_error)
+                return
+            key_hash = _sha256(canonical_json_bytes(key))
+            self._mark_uncacheable_capture(
+                sim,
+                reason=UncacheablePayload("equilibrium_post_record", key_hash),
+            )
+            return
+        readback_policy_miss = False
+        try:
+            readback_policy_miss = self._store(
+                "equilibrium_post_record",
+                key,
+                payload,
+                engine_version_provenance=_engine_version_provenance(sim, intent),
+                repair_notices=_repair_notices_for_capture(sim, repair_notices),
+            )
+        except (UncacheableKey, UncacheablePayload) as exc:
+            self._mark_uncacheable_capture(sim, reason=exc)
+            return
+        if readback_policy_miss:
+            self._record_capture_readback_policy_miss(sim)
         sim._last_reduced_real_cache_state = self.last_cache_state
 
     def cached_equilibrium(
@@ -1350,14 +1826,27 @@ class PT0DeterminismStore:
             self._mark_uncacheable_capture(sim)
             return None
         key = self._equilibrium_key(sim)
-        payload = self._lookup_optional(
-            "equilibrium_post_record",
-            key,
-            physics_bucket_key=canonical_physics_bucket_key_from_replay_key(key),
-            sim=sim,
-            return_decoded=True,
-            flux_consumer=flux_consumer,
-        )
+        if _pt1_exact_query_is_unindexable(key):
+            self.last_cache_state = None
+            return None
+        physics_bucket_key = None
+        try:
+            physics_bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+        except UncacheableKey:
+            # controls=None remains eligible for an exact-key integrity read.
+            pass
+        try:
+            payload = self._lookup_optional(
+                "equilibrium_post_record",
+                key,
+                physics_bucket_key=physics_bucket_key,
+                sim=sim,
+                return_decoded=True,
+                flux_consumer=flux_consumer,
+            )
+        except UncacheableKey:
+            self.last_cache_state = None
+            return None
         if payload is None:
             return None
         return self._equilibrium_from_payload(sim, payload)
@@ -1594,23 +2083,54 @@ class PT0DeterminismStore:
         ):
             self._mark_uncacheable_capture(sim)
             return
-        self._store(
-            "freeze_gate_curve",
-            key,
-            {"curve": _curve_payload(curve)},
-            engine_version_provenance=_engine_version_provenance(
-                sim,
-                ChemistryIntent.GATE_LIQUID_FRACTION,
-                provider_role=provider_role,
-            ),
-            repair_notices=_repair_notices_for_capture(sim, repair_notices),
-            law_disclosures=law_disclosures,
-        )
+        readback_policy_miss = False
+        try:
+            readback_policy_miss = self._store(
+                "freeze_gate_curve",
+                key,
+                {"curve": _curve_payload(curve)},
+                engine_version_provenance=_engine_version_provenance(
+                    sim,
+                    ChemistryIntent.GATE_LIQUID_FRACTION,
+                    provider_role=provider_role,
+                ),
+                repair_notices=_repair_notices_for_capture(sim, repair_notices),
+                law_disclosures=law_disclosures,
+            )
+        except (UncacheableKey, UncacheablePayload) as exc:
+            self._mark_uncacheable_capture(sim, reason=exc)
+            return
+        if readback_policy_miss:
+            self._record_capture_readback_policy_miss(sim)
         sim._last_reduced_real_cache_state = self.last_cache_state
 
-    def _mark_uncacheable_capture(self, sim: Any) -> None:
+    def _mark_uncacheable_capture(
+        self,
+        sim: Any,
+        *,
+        reason: UncacheableKey | UncacheablePayload | None = None,
+    ) -> None:
         self.last_cache_state = None
         sim._last_reduced_real_cache_state = None
+        if reason is not None:
+            record_repair_notice(
+                sim,
+                {
+                    "kind": "reduced_real_cache_write_skipped",
+                    "category": reason.category,
+                    "reason": reason.reason,
+                },
+            )
+
+    @staticmethod
+    def _record_capture_readback_policy_miss(sim: Any) -> None:
+        record_repair_notice(
+            sim,
+            {
+                "kind": "reduced_real_cache_capture_readback_miss",
+                "reason": "reader policy did not admit the stored row",
+            },
+        )
 
     def replay_gate_curve(
         self,
@@ -1642,8 +2162,168 @@ class PT0DeterminismStore:
             raise PT0CacheMiss(
                 "PT-0 cached replay miss: no admitted gate candidates"
             )
-        redox_state_kwargs = _non_absolute_redox_state_kwargs(redox_state)
         keys = tuple(
+            self._gate_curve_replay_keys(
+                sim,
+                fO2_log=fO2_log,
+                redox_state=redox_state,
+                roles=roles,
+            )
+        )
+        payload = self._lookup_first_available(
+            "freeze_gate_curve",
+            keys,
+            sim=sim,
+            return_decoded=True,
+        )
+        sim._last_reduced_real_cache_state = self.last_cache_state
+        try:
+            replay_hour = int(sim.melt.hour)
+        except (TypeError, ValueError, AttributeError):
+            replay_hour = None
+        if replay_hour is not None and isinstance(payload, Mapping):
+            sim._liquid_feo_resolved_curve_hour = replay_hour
+            sim._liquid_feo_resolved_curve = payload
+            domain_identity = getattr(
+                sim,
+                "_freeze_gate_current_magemin_domain_identity",
+                None,
+            )
+            sim._liquid_feo_resolved_curve_domain_identity = domain_identity
+            # Same-hour key checks must preserve a buffer descriptor carried
+            # by the replay key alongside its scalar fO2.
+            sim._liquid_feo_resolved_curve_redox_state = (
+                redox_state if domain_identity is not None else None
+            )
+            if domain_identity is not None and self.replay_sequence and isinstance(
+                self.replay_sequence[-1].get("key"), Mapping
+            ):
+                sim._liquid_feo_resolved_curve_replay_key = (
+                    canonical_json_bytes(self.replay_sequence[-1]["key"])
+                )
+            else:
+                sim._liquid_feo_resolved_curve_replay_key = None
+        return payload
+
+    def _gate_curve_replay_key_changed(
+        self,
+        sim: Any,
+        *,
+        fO2_log: float,
+        redox_state: RedoxState | None = None,
+    ) -> bool:
+        """Compare the retained gate pin with a key rebuilt by its owner."""
+
+        retained_key = getattr(
+            sim,
+            "_liquid_feo_resolved_curve_replay_key",
+            None,
+        )
+        if (
+            retained_key is None
+            or getattr(
+                sim,
+                "_freeze_gate_current_magemin_domain_identity",
+                None,
+            ) is None
+        ):
+            return False
+        candidates = self._gate_curve_replay_key_candidates_for_pin(
+            sim,
+            fO2_log=fO2_log,
+            redox_state=redox_state,
+        )
+        return not candidates or not any(
+            canonical_json_bytes(candidate) == retained_key
+            for candidate in candidates
+        )
+
+    def _refresh_gate_curve_replay_key(
+        self,
+        sim: Any,
+        *,
+        fO2_log: float,
+        redox_state: RedoxState | None = None,
+    ) -> None:
+        """Refresh a same-hour gate pin after its replacement is established."""
+
+        if getattr(
+            sim,
+            "_freeze_gate_current_magemin_domain_identity",
+            None,
+        ) is None:
+            sim._liquid_feo_resolved_curve_replay_key = None
+            sim._liquid_feo_resolved_curve_redox_state = None
+            return
+        candidates = self._gate_curve_replay_key_candidates_for_pin(
+            sim,
+            fO2_log=fO2_log,
+            redox_state=redox_state,
+        )
+        if not candidates:
+            sim._liquid_feo_resolved_curve_replay_key = None
+            sim._liquid_feo_resolved_curve_redox_state = None
+            return
+
+        sim._liquid_feo_resolved_curve_replay_key = canonical_json_bytes(
+            candidates[0]
+        )
+
+    def _gate_curve_replay_key_candidates_for_pin(
+        self,
+        sim: Any,
+        *,
+        fO2_log: float,
+        redox_state: RedoxState | None = None,
+    ) -> tuple[dict[str, Any], ...]:
+        curve = getattr(sim, "_liquid_feo_resolved_curve", None)
+        role = (
+            _gate_curve_provider_role(curve)
+            if isinstance(curve, Mapping)
+            else None
+        )
+        if role is not None:
+            roles = (role,)
+        elif (
+            hasattr(curve, "redox_state_identity")
+            or (
+                isinstance(curve, Mapping)
+                and str(curve.get("source", "")).startswith("kress91_")
+            )
+        ):
+            # Typed or serialized Kress floor fallbacks have no provider role
+            # of their own. Pin the controls under the same roles the replay
+            # owner would query so a later same-hour control change is seen.
+            roles = _gate_provider_roles_for_replay(sim)
+        else:
+            return ()
+        redox_state = redox_state or getattr(
+            curve,
+            "redox_state_identity",
+            getattr(sim, "_liquid_feo_resolved_curve_redox_state", None),
+        )
+        return self._gate_curve_replay_keys(
+            sim,
+            fO2_log=fO2_log,
+            redox_state=redox_state,
+            roles=roles,
+        )
+
+    def _gate_curve_replay_keys(
+        self,
+        sim: Any,
+        *,
+        fO2_log: float,
+        redox_state: RedoxState | None = None,
+        roles: Sequence[str] | None = None,
+    ) -> tuple[dict[str, Any], ...]:
+        from simulator.chemistry.kernel import ChemistryIntent
+
+        selected_roles = tuple(
+            roles if roles is not None else _gate_provider_roles_for_replay(sim)
+        )
+        redox_state_kwargs = _non_absolute_redox_state_kwargs(redox_state)
+        return tuple(
             canonical_replay_key(
                 sim,
                 artifact="freeze_gate_curve",
@@ -1654,16 +2334,8 @@ class PT0DeterminismStore:
                 control_quantization=self._control_quantization,
                 **redox_state_kwargs,
             )
-            for provider_role in roles
+            for provider_role in selected_roles
         )
-        payload = self._lookup_first_available(
-            "freeze_gate_curve",
-            keys,
-            sim=sim,
-            return_decoded=True,
-        )
-        sim._last_reduced_real_cache_state = self.last_cache_state
-        return payload
 
     def _cached_real_binding_eligible(
         self,
@@ -1798,18 +2470,98 @@ class PT0DeterminismStore:
         engine_version_provenance: str | None = None,
         repair_notices: Sequence[Mapping[str, Any]] = (),
         law_disclosures: Any = _FROM_COMPUTATION,
-    ) -> None:
+    ) -> bool:
         validate_reduced_real_equilibrium_record_key(artifact, key, payload)
+        indexability_error = _ladder_indexability(key)
+        if indexability_error is not None:
+            raise indexability_error
         incoming_disclosures = _resolve_law_disclosures(law_disclosures)
         key_bytes = canonical_json_bytes(key)
-        payload_bytes = canonical_json_bytes(payload)
-        payload_codec_version = _payload_codec_version(artifact)
-        repair_notices_json = encode_repair_notices_json(repair_notices)
         key_hash = _sha256(key_bytes)
+        payload_codec_version = _payload_codec_version(artifact)
+        if self.strict_vapor_gate:
+            assert_strict_vapor_pt1_row(
+                artifact=artifact,
+                key=key,
+                payload=payload,
+                key_hash=key_hash,
+            )
+        try:
+            decoded_payload = _decode_payload_for_admission(
+                artifact,
+                payload,
+                payload_codec_version=payload_codec_version,
+                keys=(key,),
+            )
+        except PT0CacheCollision as exc:
+            authority = payload.get("authority") if isinstance(payload, Mapping) else None
+            backend = authority.get("backend") if isinstance(authority, Mapping) else None
+            if (
+                artifact == "equilibrium_post_record"
+                and isinstance(authority, Mapping)
+                and authority.get("schema") == "reduced-real-authority-v1"
+                and isinstance(backend, Mapping)
+                and _is_internal_analytical_backend_key(backend)
+                and isinstance(exc.__cause__, RuntimeError)
+            ):
+                raise exc.__cause__
+            # R6 stores fresh payloads even when replay admission rejects
+            # their authority. Reads of the committed row remain loud.
+            decoded_payload = None
+        try:
+            payload_bytes = canonical_json_bytes(payload)
+        except (
+            TypeError,
+            ValueError,
+            OverflowError,
+            RecursionError,
+            UnicodeError,
+        ) as exc:
+            raise UncacheablePayload(artifact, key_hash) from exc
+        try:
+            repair_notices_json = encode_repair_notices_json(repair_notices)
+        except (TypeError, PT0NonFinitePayload) as exc:
+            raise UncacheablePayload(artifact, key_hash) from exc
         payload_hash = _sha256(payload_bytes)
         physics_bucket_key = canonical_physics_bucket_key_from_replay_key(key)
         physics_bucket_bytes = canonical_json_bytes(physics_bucket_key)
         physics_bucket_hash = _sha256(physics_bucket_bytes)
+        readback_policy_miss = decoded_payload is None
+        existing = self._entries.get(key_hash)
+        existing_decoded = None
+        if existing is not None:
+            existing_admission = _admit_stored_row(
+                existing,
+                store_kind="pt0",
+                artifact=artifact,
+                key=key,
+                key_bytes=key_bytes,
+                key_hash=key_hash,
+                scope="full",
+            )
+            if existing_admission is None:
+                existing = None
+            else:
+                existing = existing_admission.entry
+                existing_decoded = existing_admission.decoded_payload
+        stale_payload = existing is not None and existing_decoded is None
+        if existing is not None:
+            if not stale_payload and existing["payload_hash"] != payload_hash:
+                raise PT0CacheCollision(
+                    f"PT-0 {artifact} key collision with different payload: "
+                    f"{key_hash}"
+                )
+            try:
+                effective_notices_json = monotonic_repair_notices_json(
+                    existing.get("repair_notices_json"),
+                    repair_notices_json,
+                )
+            except Exception:
+                if not stale_payload:
+                    raise
+                effective_notices_json = repair_notices_json
+        else:
+            effective_notices_json = repair_notices_json
         self.capture_sequence.append(
             {
                 "artifact": artifact,
@@ -1818,29 +2570,6 @@ class PT0DeterminismStore:
                 "physics_bucket_hash": physics_bucket_hash,
             }
         )
-        existing = self._entries.get(key_hash)
-        existing_decoded = None
-        if existing is not None:
-            existing_decoded = self._verify_entry(
-                artifact,
-                key,
-                key_bytes,
-                key_hash,
-                existing,
-            )
-        stale_payload = existing is not None and existing_decoded is None
-        if existing is not None:
-            if not stale_payload and existing["payload_hash"] != payload_hash:
-                raise PT0CacheCollision(
-                    f"PT-0 {artifact} key collision with different payload: "
-                    f"{key_hash}"
-                )
-            effective_notices_json = monotonic_repair_notices_json(
-                existing.get("repair_notices_json"),
-                repair_notices_json,
-            )
-        else:
-            effective_notices_json = repair_notices_json
         if self.persistent_store is not None:
             self.persistent_store.put(
                 artifact=artifact,
@@ -1857,47 +2586,75 @@ class PT0DeterminismStore:
                 physics_bucket_hash=physics_bucket_hash,
                 law_disclosures=incoming_disclosures,
             )
-            persisted = self.persistent_store.get(
-                artifact=artifact,
-                key=key,
-                key_bytes=key_bytes,
-                key_hash=key_hash,
-            )
-            if persisted is None:
-                raise PT1PersistentStoreCorrupt(
-                    f"PT-1 capture disappeared after write: {key_hash}"
+            try:
+                persisted = self.persistent_store.get(
+                    artifact=artifact,
+                    key=key,
+                    key_bytes=key_bytes,
+                    key_hash=key_hash,
                 )
-            effective_notices_json = persisted["repair_notices_json"]
-            incoming_disclosures = _prefer_law_disclosures(
-                persisted.get("law_disclosures"),
-                incoming_disclosures,
-            )
+            except PT1PersistentStoreCorrupt as exc:
+                cause = exc.__cause__
+                if not isinstance(cause, PT0CacheCollision) or isinstance(
+                    cause, PT1PersistentStoreCorrupt
+                ):
+                    raise
+                persisted = None
+            if persisted is None:
+                self.last_cache_state = None
+                if existing is None or stale_payload:
+                    self._entries.pop(key_hash, None)
+                    if (
+                        self.physics_bucket_entries.get(physics_bucket_hash)
+                        == key_hash
+                    ):
+                        self.physics_bucket_entries.pop(physics_bucket_hash, None)
+                return True
+            else:
+                effective_notices_json = persisted["repair_notices_json"]
+                incoming_disclosures = _prefer_law_disclosures(
+                    persisted.get("law_disclosures"),
+                    incoming_disclosures,
+                )
         if existing is not None and not stale_payload:
             existing["repair_notices_json"] = effective_notices_json
-            existing["law_disclosures"] = _prefer_law_disclosures(
-                existing.get("law_disclosures"),
-                incoming_disclosures,
-            )
+            if incoming_disclosures is not None:
+                existing["law_disclosures"] = _prefer_law_disclosures(
+                    existing.get("law_disclosures"),
+                    incoming_disclosures,
+                )
+            self._entries[key_hash] = existing
             self.physics_bucket_entries.setdefault(physics_bucket_hash, key_hash)
-            return
-        self._entries[key_hash] = {
+            return readback_policy_miss
+        if decoded_payload is None and self.persistent_store is not None:
+            self._entries.pop(key_hash, None)
+            if self.physics_bucket_entries.get(physics_bucket_hash) == key_hash:
+                self.physics_bucket_entries.pop(physics_bucket_hash, None)
+            self.last_cache_state = None
+            return True
+        entry = {
             "artifact": artifact,
             "key": copy.deepcopy(dict(key)),
             "key_hash": key_hash,
             "key_bytes": key_bytes.decode("utf-8"),
-            "payload": copy.deepcopy(dict(payload)),
+            "payload": copy.deepcopy(payload),
             "payload_hash": payload_hash,
             "payload_codec_version": payload_codec_version,
             "repair_notices_json": effective_notices_json,
-            "law_disclosures": incoming_disclosures,
             "physics_bucket_key": copy.deepcopy(dict(physics_bucket_key)),
             "physics_bucket_hash": physics_bucket_hash,
-            "cache_state": "live_fill",
+            "cache_state": "live_fill" if decoded_payload is not None else None,
         }
+        entry.update(_stored_law_disclosure_field(incoming_disclosures))
+        self._entries[key_hash] = entry
         self.physics_bucket_entries.setdefault(physics_bucket_hash, key_hash)
+        if decoded_payload is None:
+            self.last_cache_state = None
+            return True
         self.live_fills += 1
         self.last_cache_state = "live_fill"
         self._record_cache_event(artifact, "live_fill")
+        return readback_policy_miss
 
     def _lookup(
         self,
@@ -1907,6 +2664,11 @@ class PT0DeterminismStore:
         sim: Any | None = None,
         return_decoded: bool = False,
     ) -> Any:
+        if _pt1_exact_query_is_unindexable(key):
+            self.last_cache_state = None
+            raise PT0CacheMiss(
+                f"PT-0 cached replay miss: unindexable query for {artifact}"
+            )
         return self._lookup_first_available(
             artifact,
             tuple(_compatible_replay_keys(key)),
@@ -1924,7 +2686,6 @@ class PT0DeterminismStore:
     ) -> Any:
         if not keys:
             raise PT0CacheMiss(f"PT-0 cached replay miss: no keys for {artifact}")
-
         checked: list[tuple[Mapping[str, Any], bytes, str]] = []
         for key in _expand_compatible_replay_keys(keys):
             key_bytes = canonical_json_bytes(key)
@@ -1945,7 +2706,14 @@ class PT0DeterminismStore:
             decoded = admission_decoded
             if decoded is None:
                 continue
-            if not _disclosures_known(entry):
+            unrecorded_gate_disclosure = (
+                artifact == "freeze_gate_curve"
+                and "law_disclosures" not in entry
+            )
+            if (
+                not _disclosures_known(entry)
+                and not unrecorded_gate_disclosure
+            ):
                 continue
             self.replay_sequence.append(
                 {
@@ -1974,6 +2742,22 @@ class PT0DeterminismStore:
             )
             if artifact == "freeze_gate_curve" and sim is not None:
                 sim._last_reduced_real_replay_notices = replay_notices
+            if artifact == "freeze_gate_curve":
+                from simulator.vapour_rail.run_disclosure import (
+                    _accept_stored_gate_memo,
+                )
+
+                accepted, published = _accept_stored_gate_memo(
+                    entry,
+                    owner=sim,
+                )
+                if not accepted:
+                    raise PT0CacheMiss(
+                        "PT-0 cached replay miss: gate disclosure is malformed"
+                    )
+                self._accepted_hit_disclosures = published
+                replay_payload = decoded if return_decoded else entry["payload"]
+                return copy.deepcopy(replay_payload)
             return self._accept_cached_hit(
                 entry,
                 owner=sim,
@@ -2008,6 +2792,9 @@ class PT0DeterminismStore:
         return_decoded: bool = False,
         flux_consumer: bool = False,
     ) -> Any | None:
+        if _pt1_exact_query_is_unindexable(key):
+            self.last_cache_state = None
+            return None
         tier_ceiling = str(
             getattr(self, "cache_tier_ceiling", "cached_interpolated")
         )
@@ -2022,14 +2809,21 @@ class PT0DeterminismStore:
                 return_decoded=True,
             )
             cache_state = "cached_exact"
-            candidate_physics_bucket_key = (
-                physics_bucket_key
-                if candidate_key == key and physics_bucket_key is not None
-                else canonical_physics_bucket_key_from_replay_key(candidate_key)
-            )
+            candidate_physics_bucket_key = None
             physics_bucket_hash: str | None = None
             physics_bucket_rung: str | None = None
             if entry is None and tier_ceiling != "cached_exact":
+                try:
+                    candidate_physics_bucket_key = (
+                        physics_bucket_key
+                        if candidate_key == key and physics_bucket_key is not None
+                        else canonical_physics_bucket_key_from_replay_key(
+                            candidate_key
+                        )
+                    )
+                except UncacheableKey:
+                    self.last_cache_state = None
+                    return None
                 bucket_hit = self._entry_for_physics_bucket(
                     artifact,
                     candidate_physics_bucket_key,
@@ -2108,6 +2902,7 @@ class PT0DeterminismStore:
                 if interpolated is not None:
                     return interpolated
         else:
+            self.last_cache_state = None
             return None
         replay_event = {
             "artifact": artifact,
@@ -2150,6 +2945,17 @@ class PT0DeterminismStore:
             decoded_payload=decoded if return_decoded else None,
         )
 
+    def _cache_pt1_entry_without_unvalidated_bucket_hash(
+        self,
+        key_hash: str,
+        entry: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        cached_entry = dict(entry)
+        # Ladder admission does not validate the ordinary bucket index.
+        cached_entry.pop("physics_bucket_hash", None)
+        self._entries[key_hash] = copy.deepcopy(cached_entry)
+        return cached_entry
+
     def _entry_for_key(
         self,
         artifact: str,
@@ -2175,9 +2981,23 @@ class PT0DeterminismStore:
             if entry is not None:
                 self._entries[key_hash] = copy.deepcopy(entry)
         if entry is not None and not checked_by_persistent_store:
-            decoded = self._verify_entry(artifact, key, key_bytes, key_hash, entry)
+            admitted = _admit_stored_row(
+                entry,
+                store_kind="pt0",
+                artifact=artifact,
+                key=key,
+                key_bytes=key_bytes,
+                key_hash=key_hash,
+                validate_interpolation_domain=True,
+                validate_physics_bucket_index=False,
+                strict_vapor_gate=self.strict_vapor_gate,
+                scope="full",
+            )
+            decoded = None if admitted is None else admitted.decoded_payload
             if decoded is None:
                 entry = None
+            else:
+                entry = admitted.entry
         return (entry, decoded) if return_decoded else entry
 
     def _entry_for_physics_bucket(
@@ -2192,64 +3012,56 @@ class PT0DeterminismStore:
         key_hash = self.physics_bucket_entries.get(physics_bucket_hash)
         entry = self._entries.get(key_hash) if key_hash is not None else None
         checked_hashes: set[str] = set()
-        if (
-            entry is not None
-            and entry.get("artifact") == artifact
-            and entry.get("physics_bucket_hash") == physics_bucket_hash
-        ):
+        if entry is not None:
+            entry = _pt0_stored_row_mapping(entry)
             checked_hashes.add(str(key_hash))
-            entry_key = entry.get("key")
-            if not isinstance(entry_key, Mapping):
-                raise PT0CacheCollision(
-                    f"PT-0 stored key is not a mapping for {artifact}: {key_hash}"
-                )
-            decoded = self._verify_entry(
-                artifact,
-                entry_key,
-                canonical_json_bytes(entry_key),
-                str(key_hash),
-                entry,
-                admission_keys=(
-                    (entry_key, query_key)
-                    if query_key is not None
-                    else (entry_key,)
-                ),
-            )
-            if decoded is not None:
-                return entry, decoded
-        elif entry is not None:
-            checked_hashes.add(str(key_hash))
-        entry = None
-        for candidate in self._entries.values():
             if (
-                candidate.get("artifact") == artifact
-                and candidate.get("physics_bucket_hash") == physics_bucket_hash
+                entry.get("artifact") == artifact
+                and entry.get("physics_bucket_hash") == physics_bucket_hash
             ):
-                candidate_hash = str(candidate.get("key_hash", ""))
-                if candidate_hash in checked_hashes:
-                    continue
-                checked_hashes.add(candidate_hash)
-                candidate_key = candidate.get("key")
-                if not isinstance(candidate_key, Mapping):
-                    raise PT0CacheCollision(
-                        f"PT-0 stored key is not a mapping for {artifact}: "
-                        f"{candidate_hash}"
-                    )
-                decoded = self._verify_entry(
-                    artifact,
-                    candidate_key,
-                    canonical_json_bytes(candidate_key),
-                    candidate_hash,
-                    candidate,
+                admitted = _admit_stored_row(
+                    entry,
+                    store_kind="pt0",
+                    artifact=artifact,
+                    key_hash=str(key_hash),
                     admission_keys=(
-                        (candidate_key, query_key)
-                        if query_key is not None
-                        else (candidate_key,)
+                        (query_key,) if query_key is not None else ()
                     ),
+                    physics_bucket_key=physics_bucket_key,
+                    physics_bucket_bytes=physics_bucket_bytes,
+                    physics_bucket_hash=physics_bucket_hash,
+                    validate_interpolation_domain=True,
+                    strict_vapor_gate=self.strict_vapor_gate,
+                    scope="full",
                 )
-                if decoded is not None:
-                    return candidate, decoded
-        if entry is None and self.persistent_store is not None:
+                if admitted is not None and admitted.decoded_payload is not None:
+                    return admitted.entry, admitted.decoded_payload
+        entry = None
+        for candidate_hash, candidate in self._entries.items():
+            if candidate_hash in checked_hashes:
+                continue
+            candidate = _pt0_stored_row_mapping(candidate)
+            if (
+                candidate.get("artifact") != artifact
+                or candidate.get("physics_bucket_hash") != physics_bucket_hash
+            ):
+                continue
+            admitted = _admit_stored_row(
+                candidate,
+                store_kind="pt0",
+                artifact=artifact,
+                key_hash=candidate_hash,
+                admission_keys=(query_key,) if query_key is not None else (),
+                physics_bucket_key=physics_bucket_key,
+                physics_bucket_bytes=physics_bucket_bytes,
+                physics_bucket_hash=physics_bucket_hash,
+                validate_interpolation_domain=True,
+                strict_vapor_gate=self.strict_vapor_gate,
+                scope="full",
+            )
+            if admitted is not None and admitted.decoded_payload is not None:
+                return admitted.entry, admitted.decoded_payload
+        if self.persistent_store is not None:
             bucket_hit = self.persistent_store._get_by_physics_bucket(
                 artifact=artifact,
                 physics_bucket_key=physics_bucket_key,
@@ -2285,8 +3097,8 @@ class PT0DeterminismStore:
 
         from simulator.vapour_rail.run_disclosure import accept_stored_memo
 
-        # One read gate. Unknown stays a miss. The list, including [], is the
-        # measurement a later record must store; it is not read from the dict.
+        # A measured list, including [], is re-registered here. Gate rows use
+        # their specialized owner so an absent field remains a curve hit.
         self._accepted_hit_disclosures = None
         published = accept_stored_memo(entry, owner=owner)
         if published is None:
@@ -2339,14 +3151,17 @@ class PT0DeterminismStore:
             replay_scope_for_interpolation,
         )
 
+        if _ladder_indexability(key) is not None:
+            return None
         if self.persistent_store is None:
             return None
         key_bytes = canonical_json_bytes(key)
         key_hash = _sha256(key_bytes)
-        candidates = self.persistent_store.list_interpolation_candidates(
+        candidates = self.persistent_store._list_interpolation_candidates(
             artifact=artifact,
             replay_scope_sha256=replay_scope_for_interpolation(key),
             exclude_key_hash=key_hash,
+            query_key=key,
         )
         for candidate in candidates:
             self._entries[str(candidate["key_hash"])] = copy.deepcopy(candidate)
@@ -2431,56 +3246,43 @@ class PT0DeterminismStore:
         )
         if entry is not None:
             entry, decoded = entry
-            self._entries[str(entry["key_hash"])] = copy.deepcopy(entry)
+            entry = self._cache_pt1_entry_without_unvalidated_bucket_hash(
+                str(entry["key_hash"]),
+                entry,
+            )
             return entry, decoded
         return None
 
     def _verify_entry(
         self,
         artifact: str,
-        key: Mapping[str, Any],
-        key_bytes: bytes,
+        key: Mapping[str, Any] | None,
+        key_bytes: bytes | None,
         key_hash: str,
         entry: Mapping[str, Any],
         *,
         admission_keys: Sequence[Mapping[str, Any]] | None = None,
+        physics_bucket_key: Mapping[str, Any] | None = None,
+        physics_bucket_bytes: bytes | None = None,
+        physics_bucket_hash: str | None = None,
     ) -> Any | None:
-        if entry.get("artifact") != artifact:
-            raise PT0CacheCollision(
-                f"PT-0 stored artifact mismatch for {artifact}: {key_hash}"
-            )
-        if entry.get("key_hash") not in {None, key_hash}:
-            raise PT0CacheCollision(
-                f"PT-0 stored key hash mismatch for {artifact}: {key_hash}"
-            )
-        stored_key_bytes = entry.get("key_bytes")
-        if isinstance(stored_key_bytes, str):
-            stored_key_bytes = stored_key_bytes.encode("utf-8")
-        if stored_key_bytes is None:
-            stored_key_bytes = canonical_json_bytes(entry["key"])
-        if stored_key_bytes != key_bytes or canonical_json_bytes(key) != key_bytes:
-            raise PT0CacheCollision(
-                f"PT-0 stored key bytes mismatch for {artifact}: {key_hash}"
-            )
-        payload_bytes = _payload_integrity_bytes(entry["payload"])
-        if entry.get("payload_hash") != _sha256(payload_bytes):
-            raise PT0CacheCollision(
-                f"PT-0 stored payload bytes mismatch for {artifact}: {key_hash}"
-            )
-        decoded = _decode_payload_for_admission(
-            artifact,
-            entry.get("payload"),
-            payload_codec_version=entry.get("payload_codec_version"),
-            keys=tuple(admission_keys) if admission_keys is not None else (key,),
+        admitted = _admit_stored_row(
+            entry,
+            store_kind="pt0",
+            artifact=artifact,
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+            admission_keys=admission_keys,
+            physics_bucket_key=physics_bucket_key,
+            physics_bucket_bytes=physics_bucket_bytes,
+            physics_bucket_hash=physics_bucket_hash,
+            validate_interpolation_domain=True,
+            validate_physics_bucket_index=physics_bucket_hash is not None,
+            strict_vapor_gate=self.strict_vapor_gate,
+            scope="full",
         )
-        if decoded is None:
-            return None
-        validate_reduced_real_equilibrium_record_key(
-            artifact,
-            key,
-            entry.get("payload"),
-        )
-        return decoded
+        return None if admitted is None else admitted.decoded_payload
 
     def _drift_fields_for_latest_replay(self) -> list[str]:
         index = len(self.replay_sequence) - 1
@@ -2508,30 +3310,1979 @@ def _paths_refer_to_same_file(left: Path, right: Path) -> bool:
 
 
 def _pt1_row_bytes(value: Any, *, field: str, key_hash: str) -> bytes:
-    try:
-        return _sqlite_bytes(value)
-    except (TypeError, ValueError, OverflowError) as exc:
+    if not isinstance(value, (bytes, bytearray, memoryview)):
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row contains invalid {field} bytes: {key_hash}"
-        ) from exc
+        )
+    return bytes(value)
 
 
-def _pt1_row_json(raw: bytes, *, field: str, key_hash: str) -> Any:
+def _pt1_row_payload_bytes(
+    row: Mapping[str, Any],
+    *,
+    key_hash: str,
+    require_checksums: bool = False,
+) -> bytes:
+    """Return stored payload bytes after checking required or carried checksums."""
+
     try:
-        return json.loads(raw.decode("utf-8"))
+        payload_bytes = _pt1_row_bytes(
+            row["payload_bytes"],
+            field="payload",
+            key_hash=key_hash,
+        )
+    except KeyError as exc:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row contains invalid payload bytes: {key_hash}"
+        ) from exc
+    if require_checksums and "payload_sha256" not in row:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row is missing payload_sha256: {key_hash}"
+        )
+    if "payload_sha256" in row:
+        stored_checksum = row["payload_sha256"]
+        expected_checksum = _sha256(payload_bytes)
+        if isinstance(stored_checksum, (bytes, bytearray, memoryview)):
+            checksum_matches = bytes(stored_checksum) == expected_checksum.encode(
+                "ascii"
+            )
+        else:
+            checksum_matches = stored_checksum == expected_checksum
+        if not checksum_matches:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 row payload hash mismatch (payload_sha256, stored payload bytes): "
+                f"{row.get('artifact', 'unknown')}: {key_hash}"
+            )
+    return payload_bytes
+
+
+def _pt1_row_json(
+    raw: bytes | bytearray | memoryview,
+    *,
+    field: str,
+    key_hash: str,
+) -> Any:
+    try:
+        raw_bytes = _pt1_row_bytes(raw, field=field, key_hash=key_hash)
+        return json.loads(raw_bytes.decode("utf-8"))
     except (ValueError, UnicodeDecodeError, RecursionError) as exc:
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row contains invalid {field} JSON bytes: {key_hash}"
         ) from exc
 
 
+def _pt1_row_payload_integrity(
+    row: Mapping[str, Any],
+    *,
+    key_hash: str,
+    validate_canonical_json: bool = True,
+    require_checksums: bool = False,
+) -> tuple[bytes, Any | None]:
+    """Verify carried payload bytes and checksum, then canonical JSON if promised."""
+
+    payload_bytes = _pt1_row_payload_bytes(
+        row,
+        key_hash=key_hash,
+        require_checksums=require_checksums,
+    )
+    if not validate_canonical_json:
+        return payload_bytes, None
+    payload_value = _pt1_row_json(
+        payload_bytes,
+        field="payload",
+        key_hash=key_hash,
+    )
+    if _payload_integrity_bytes(payload_value) != payload_bytes:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row non-canonical payload bytes: {key_hash}"
+        )
+    return payload_bytes, payload_value
+
+
+def _pt1_row_byte_integrity(
+    raw_row: Mapping[str, Any],
+    *,
+    require_checksums: bool | None = None,
+    opaque_payloads: bool,
+) -> _PT1RowByteIntegrity:
+    """Validate key bytes and payload bytes unless the owner marks them opaque."""
+
+    row = dict(raw_row)
+    row_hash = str(row.get("key_hash", ""))
+    row_artifact = str(row.get("artifact", "unknown"))
+    if require_checksums is None:
+        require_checksums = _pt1_store_schema_version_is_supported(
+            row.get("store_schema_version")
+        )
+
+    key_bytes = _pt1_row_bytes(
+        row.get("key_bytes"),
+        field="key",
+        key_hash=row_hash,
+    )
+    if require_checksums and "key_sha256" not in row:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row is missing key_sha256: {row_hash}"
+        )
+    if row.get("key_hash") != row_hash or (
+        "key_sha256" in row and row["key_sha256"] != row_hash
+    ):
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row key hash mismatch for {row_artifact}: {row_hash}"
+        )
+    if _sha256(key_bytes) != row_hash:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row key bytes hash mismatch for {row_artifact}: {row_hash}"
+        )
+    current_layout = _pt1_store_schema_version_is_supported(
+        row.get("store_schema_version")
+    )
+    if opaque_payloads:
+        # Rekey does not consume payloads for rows without the current codec
+        # stamp, even when their physical table has the current schema.
+        payload = None
+        payload_bytes = None
+    elif current_layout:
+        payload_bytes, payload = _pt1_row_payload_integrity(
+            row,
+            key_hash=row_hash,
+            require_checksums=require_checksums,
+        )
+    else:
+        payload_bytes, payload = _pt1_row_payload_integrity(
+            row,
+            key_hash=row_hash,
+            validate_canonical_json=False,
+        )
+    return _PT1RowByteIntegrity(
+        key_bytes=key_bytes,
+        payload=payload,
+        payload_bytes=payload_bytes,
+    )
+
+
 def _pt1_row_key(raw: bytes, *, key_hash: str) -> Mapping[str, Any]:
     value = _pt1_row_json(raw, field="key", key_hash=key_hash)
+    return _validate_pt1_row_key_shape(value, key_hash=key_hash)
+
+
+def _validate_pt1_row_key_shape(
+    value: Any,
+    *,
+    key_hash: str,
+) -> Mapping[str, Any]:
+    """Require a mapping key within the supported stored nesting depth."""
+
     if not isinstance(value, Mapping):
         raise PT1PersistentStoreCorrupt(
-            f"PT-1 row request key is not a mapping: {key_hash}"
+            f"PT-1 row request key is not an object (mapping): {key_hash}"
         )
+    pending = [(value, 1)]
+    while pending:
+        nested, depth = pending.pop()
+        if depth > _PT1_ROW_KEY_MAX_NESTING:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row request key nesting is too deep: {key_hash}"
+            )
+        if isinstance(nested, Mapping):
+            pending.extend((item, depth + 1) for item in nested.values())
+        elif isinstance(nested, list):
+            pending.extend((item, depth + 1) for item in nested)
     return value
+
+
+def _validate_pt1_row_key_canonical_bytes(
+    key: Mapping[str, Any],
+    key_bytes: bytes,
+    *,
+    key_hash: str,
+) -> None:
+    try:
+        canonical_key_bytes = canonical_json_bytes(key)
+    except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError) as exc:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row request key is not encodable: {key_hash}"
+        ) from exc
+    if canonical_key_bytes != key_bytes:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row non-canonical request bytes: {key_hash}"
+        )
+
+
+def _validate_pt1_key_indexes(
+    row: Mapping[str, Any],
+    *,
+    artifact: str | None = None,
+    key: Mapping[str, Any] | None = None,
+    key_bytes: bytes | None = None,
+    key_hash: str | None = None,
+    physics_bucket_key: Mapping[str, Any] | None = None,
+    physics_bucket_bytes: bytes | None = None,
+    physics_bucket_hash: str | None = None,
+    rung_tag: str | None = None,
+    rung_key: Mapping[str, Any] | None = None,
+    rung_hash: str | None = None,
+    expected_replay_scope_sha256: str | None = None,
+    check_key_dependencies: bool = True,
+    require_checksums: bool = False,
+    validate_interpolation_domain: bool = False,
+    require_indexable: bool = False,
+    validate_physics_bucket_index: bool = True,
+    validate_unselected_ladder_indexes: bool = True,
+    derived_indexes: _PT1DerivedKeyIndexes | None = None,
+    byte_integrity: _PT1RowByteIntegrity | None = None,
+    stored_key: Mapping[str, Any] | None = None,
+) -> _PT1KeyIndexValidation:
+    """Validate PT1 row key and the index fields selected by its caller."""
+
+    row_hash = str(row.get("key_hash", ""))
+    row_artifact = str(row.get("artifact", artifact or "unknown"))
+    if artifact is not None and row_artifact != artifact:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row artifact mismatch for {artifact}: {row_hash}"
+        )
+
+    stored_bucket_bytes = None
+    if validate_physics_bucket_index and row.get("physics_key_bytes") is not None:
+        normalized_bucket_bytes = _pt1_row_bytes(
+            row["physics_key_bytes"],
+            field="physics bucket key",
+            key_hash=row_hash,
+        )
+        stored_bucket_bytes = normalized_bucket_bytes
+
+    # The shared row admission checks byte integrity and decodes the stored key
+    # before these query-specific bucket and replay-scope checks.
+    if physics_bucket_hash is not None:
+        if row["physics_bucket_schema_version"] != PHYSICS_BUCKET_SCHEMA_VERSION:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 row physics bucket schema drift: "
+                f"{row['physics_bucket_schema_version']} != "
+                f"{PHYSICS_BUCKET_SCHEMA_VERSION}"
+            )
+        if row["physics_bucket_sha256"] != physics_bucket_hash:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row physics bucket hash mismatch: {physics_bucket_hash}"
+            )
+        if row["replay_scope_sha256"] != _replay_scope_hash(physics_bucket_key):
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row replay scope hash mismatch: {physics_bucket_hash}"
+            )
+        if stored_bucket_bytes is None:
+            _pt1_row_bytes(
+                row["physics_key_bytes"],
+                field="physics bucket key",
+                key_hash=row_hash,
+            )
+        if stored_bucket_bytes != physics_bucket_bytes:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row physics bucket bytes mismatch: {physics_bucket_hash}"
+            )
+    if rung_tag is not None:
+        assert rung_key is not None and rung_hash is not None
+        if row[_physics_ladder_hash_column(rung_tag)] != rung_hash:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row {rung_tag} physics bucket hash mismatch: {rung_hash}"
+            )
+        if row["replay_scope_sha256"] != _replay_scope_hash(rung_key):
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row {rung_tag} replay scope hash mismatch: {rung_hash}"
+            )
+    if expected_replay_scope_sha256 is not None and (
+        row["replay_scope_sha256"] != expected_replay_scope_sha256
+    ):
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row replay scope hash mismatch: {row_hash}"
+        )
+
+    if byte_integrity is None:
+        row_key_bytes = _pt1_row_bytes(
+            row["key_bytes"],
+            field="key",
+            key_hash=row_hash,
+        )
+        if require_checksums and "key_sha256" not in row:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row is missing key_sha256: {row_hash}"
+            )
+        if row["key_hash"] != row_hash or (
+            "key_sha256" in row and row["key_sha256"] != row_hash
+        ):
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row key hash mismatch for {row_artifact}: {row_hash}"
+            )
+        if _sha256(row_key_bytes) != row_hash:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row key bytes hash mismatch for {row_artifact}: {row_hash}"
+            )
+        row_key = _pt1_row_key(row_key_bytes, key_hash=row_hash)
+    else:
+        row_key_bytes = byte_integrity.key_bytes
+        assert stored_key is not None
+        row_key = stored_key
+    if key_hash is not None and row_hash != key_hash:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row key hash mismatch for {row_artifact}: {key_hash}"
+        )
+    if key_bytes is not None and row_key_bytes != key_bytes:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row canonical request bytes mismatch: {row_hash}"
+        )
+    if row.get("key_bytes") != row_key_bytes:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row key bytes changed while reading: {row_hash}"
+        )
+    _validate_pt1_row_key_canonical_bytes(
+        row_key,
+        row_key_bytes,
+        key_hash=row_hash,
+    )
+    if key is not None and row_key != _json_ready(key):
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row canonical request mismatch: {row_hash}"
+        )
+    if validate_interpolation_domain:
+        from simulator.reduced_real_cache_interpolation import (
+            interpolation_key_domain_violation,
+        )
+
+        domain_violation = interpolation_key_domain_violation(row_key)
+        if domain_violation is not None:
+            section = (
+                "composition"
+                if domain_violation == "composition_mol_fraction"
+                else "controls"
+            )
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 row invalid stored equilibrium replay key "
+                f"{section} ({domain_violation}): {row_hash}"
+            )
+    if check_key_dependencies:
+        _validate_pt1_equilibrium_key_dependency_fields(
+            row_artifact,
+            row_key,
+            row_hash=row_hash,
+        )
+    if derived_indexes is None:
+        derived_indexes = _derive_pt1_key_indexes(
+            row_key,
+            include_ladder_distances=False,
+        )
+    elif (
+        derived_indexes.key != row_key
+        or derived_indexes.key_bytes != row_key_bytes
+    ):
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 precomputed indexes do not match stored key: {row_hash}"
+        )
+    if require_indexable:
+        indexability_error = _ladder_indexability(
+            row_key if key is None else key,
+        )
+        if indexability_error is not None:
+            raise indexability_error
+
+    bucket_key = derived_indexes.bucket_key
+    bucket_bytes = derived_indexes.bucket_bytes
+    bucket_hash = derived_indexes.bucket_hash
+    stored_bucket_schema = (
+        row.get("physics_bucket_schema_version")
+        if validate_physics_bucket_index
+        else None
+    )
+    replay_scope_sha256 = derived_indexes.replay_scope_sha256
+    stored_bucket_hash = row.get("physics_bucket_sha256")
+    if (
+        validate_physics_bucket_index
+        and stored_bucket_hash is not None
+        and stored_bucket_hash != bucket_hash
+    ):
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row exact key does not reproduce physics bucket: {row_hash}"
+        )
+    if (
+        validate_physics_bucket_index
+        and "physics_key_bytes" in row
+        and stored_bucket_bytes is None
+        and stored_bucket_schema is not None
+    ):
+        _pt1_row_bytes(
+            row["physics_key_bytes"],
+            field="physics bucket key",
+            key_hash=row_hash,
+        )
+    if stored_bucket_bytes is not None and stored_bucket_bytes != bucket_bytes:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row exact key does not reproduce physics bucket: {row_hash}"
+        )
+    if stored_bucket_schema is not None:
+        if stored_bucket_schema != PHYSICS_BUCKET_SCHEMA_VERSION:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row exact key does not reproduce physics bucket: {row_hash}"
+            )
+        if (
+            "physics_bucket_sha256" in row
+            and row["physics_bucket_sha256"] != bucket_hash
+        ) or (
+            stored_bucket_bytes is not None
+            and stored_bucket_bytes != bucket_bytes
+        ):
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row exact key does not reproduce physics bucket: {row_hash}"
+            )
+    if (
+        validate_physics_bucket_index
+        and rung_tag is None
+        and "replay_scope_sha256" in row
+        and (
+            stored_bucket_schema is not None
+            or row.get("replay_scope_sha256") is not None
+        )
+        and row.get("replay_scope_sha256") != replay_scope_sha256
+    ):
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row exact key replay scope mismatch: {row_hash}"
+        )
+    if expected_replay_scope_sha256 is not None and (
+        expected_replay_scope_sha256 != replay_scope_sha256
+        or row.get("replay_scope_sha256") != expected_replay_scope_sha256
+    ):
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row exact key replay scope mismatch: {row_hash}"
+        )
+    if physics_bucket_hash is not None and (
+        bucket_hash != physics_bucket_hash or bucket_bytes != physics_bucket_bytes
+    ):
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row exact key does not reproduce physics bucket: {physics_bucket_hash}"
+        )
+
+    ladder_values = derived_indexes.ladder_values
+    if rung_tag is not None:
+        assert rung_key is not None and rung_hash is not None
+        derived_rung_key = canonical_physics_ladder_bucket_key_from_replay_key(
+            row_key,
+            rung_tag,
+        )
+        if (
+            derived_rung_key != _json_ready(rung_key)
+            or ladder_values[rung_tag]["sha256"] != rung_hash
+        ):
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row exact key does not reproduce {rung_tag} index: {rung_hash}"
+            )
+
+    rung_indexes_to_validate: list[tuple[str, str, Any]] = []
+    for stored_rung_tag, _sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS:
+        selected_rung = stored_rung_tag == rung_tag
+        if not selected_rung and not validate_unselected_ladder_indexes:
+            continue
+        hash_column = _physics_ladder_hash_column(stored_rung_tag)
+        distance_column = _physics_ladder_distance_column(stored_rung_tag)
+        if hash_column not in row and distance_column not in row:
+            continue
+        stored_rung_hash = row.get(hash_column)
+        stored_distance = row.get(distance_column)
+        if (
+            stored_bucket_schema is not None
+            and hash_column in row
+            and stored_rung_hash is None
+        ):
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row {stored_rung_tag} physics bucket hash is missing: {row_hash}"
+            )
+        if stored_rung_hash is not None and (
+            stored_rung_hash != ladder_values[stored_rung_tag]["sha256"]
+        ):
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row exact key does not reproduce {stored_rung_tag} hash: {row_hash}"
+            )
+        rung_indexes_to_validate.append(
+            (stored_rung_tag, distance_column, stored_distance)
+        )
+
+    stored_ladder_distances: dict[str, float] = {}
+    for stored_rung_tag, distance_column, stored_distance in rung_indexes_to_validate:
+        selected_rung = stored_rung_tag == rung_tag
+        if (
+            stored_bucket_schema is not None
+            and distance_column in row
+            and stored_distance is None
+        ):
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row {stored_rung_tag} distance is missing: {row_hash}"
+            )
+        if selected_rung and stored_distance is None:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row {stored_rung_tag} distance is invalid: {row_hash}"
+            )
+        if stored_distance is not None:
+            if isinstance(stored_distance, bool):
+                raise PT1PersistentStoreCorrupt(
+                    f"PT-1 row {stored_rung_tag} distance is invalid: {row_hash}"
+                )
+            try:
+                row_distance = float(stored_distance)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise PT1PersistentStoreCorrupt(
+                    f"PT-1 row {stored_rung_tag} distance is invalid: {row_hash}"
+                ) from exc
+            if math.isnan(row_distance) or row_distance < 0.0:
+                raise PT1PersistentStoreCorrupt(
+                    f"PT-1 row {stored_rung_tag} distance is invalid: {row_hash}"
+                )
+            stored_ladder_distances[stored_rung_tag] = row_distance
+
+    # Do not evaluate distance arithmetic until every stored key and index hash
+    # has been reproduced from the canonical stored key bytes above.
+    if any(values.get("distance") is None for values in ladder_values.values()):
+        ladder_values = _physics_ladder_values_from_replay_key(
+            row_key,
+            bucket_key=bucket_key,
+        )
+    for stored_rung_tag, row_distance in stored_ladder_distances.items():
+        derived_distance = float(ladder_values[stored_rung_tag]["distance"])
+        if row_distance != derived_distance:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row {stored_rung_tag} distance mismatch: {row_hash}"
+            )
+
+    return _PT1KeyIndexValidation(
+        key=row_key,
+        key_bytes=row_key_bytes,
+        stored_bucket_bytes=stored_bucket_bytes,
+        stored_bucket_schema=stored_bucket_schema,
+        bucket_key=bucket_key,
+        bucket_bytes=bucket_bytes,
+        bucket_hash=bucket_hash,
+        ladder_values=ladder_values,
+    )
+
+
+def _validate_pt1_equilibrium_key_dependency_fields(
+    artifact: str,
+    key: Mapping[str, Any],
+    *,
+    row_hash: str,
+) -> None:
+    if artifact != "equilibrium_post_record":
+        return
+    if (
+        not isinstance(key.get("namespace_id"), str)
+        or not key["namespace_id"]
+        or (
+            key.get("vapor_pressure_provider_selection") is not None
+            and not isinstance(
+                key.get("vapor_pressure_provider_selection"),
+                (str, Mapping),
+            )
+        )
+        or ("sulfur_side" in key and not isinstance(key["sulfur_side"], Mapping))
+        or ("model" in key and not isinstance(key["model"], Mapping))
+    ):
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 row invalid stored equilibrium replay key dependency "
+            f"fields: {row_hash}"
+        )
+
+
+def _pt0_stored_row_mapping(raw_row: Any) -> Mapping[str, Any]:
+    if not isinstance(raw_row, Mapping):
+        raise PT0CacheCollision(
+            "PT-0 stored row envelope must be a mapping"
+        )
+    return raw_row
+
+
+_PT1_PHYSICS_BUCKET_INDEX_COLUMNS = (
+    "physics_bucket_schema_version",
+    "physics_bucket_sha256",
+    "replay_scope_sha256",
+    "physics_key_bytes",
+)
+
+
+def _physics_ladder_sig_figs(rung_tag: str) -> float:
+    for candidate_tag, sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS:
+        if rung_tag == candidate_tag:
+            return float(sig_figs)
+    raise ValueError(f"unknown physics bucket precision rung: {rung_tag!r}")
+
+
+def _physics_ladder_coarsens_controls(rung_tag: str) -> bool:
+    return any(
+        rung_tag == candidate_tag
+        for candidate_tag, _sig_figs in PHYSICS_BUCKET_CONTROL_LADDER_RUNGS
+    )
+
+
+def _physics_ladder_hash_column(rung_tag: str) -> str:
+    _physics_ladder_sig_figs(rung_tag)
+    return f"physics_bucket_{rung_tag}_sha256"
+
+
+def _physics_ladder_distance_column(rung_tag: str) -> str:
+    _physics_ladder_sig_figs(rung_tag)
+    return f"physics_bucket_{rung_tag}_distance"
+
+
+def _pt1_physics_index_column_names() -> tuple[str, ...]:
+    return _PT1_PHYSICS_BUCKET_INDEX_COLUMNS + tuple(
+        column
+        for rung_tag, _sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS
+        for column in (
+            _physics_ladder_hash_column(rung_tag),
+            _physics_ladder_distance_column(rung_tag),
+        )
+    )
+
+
+_PT1_STORED_ROW_KEY_ADMISSION_COLUMNS = (
+    "key_hash",
+    "artifact",
+    "store_schema_version",
+    "key_sha256",
+    "key_bytes",
+    "payload_codec_version",
+    "engine_version",
+)
+_PT1_STORED_ROW_ADMISSION_COLUMNS = {
+    "key": _PT1_STORED_ROW_KEY_ADMISSION_COLUMNS,
+    "rekey": (
+        *_PT1_STORED_ROW_KEY_ADMISSION_COLUMNS,
+        "payload_bytes",
+        "payload_sha256",
+        "repair_notices_json",
+        "law_disclosures_json",
+    ),
+    "full": (
+        *_PT1_SOURCE_REQUIRED_TEXT_FIELDS,
+        "key_bytes",
+        "payload_bytes",
+        "payload_codec_version",
+        "corpus_version",
+        "engine_version",
+        "git_dirty",
+        "repair_notices_json",
+        "law_disclosures_json",
+        *_pt1_physics_index_column_names(),
+    ),
+}
+
+
+def _pt1_full_row_admission_columns(
+    *,
+    table_columns: Iterable[str] | None = None,
+    store_schema_version: Any = None,
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Return required and optional full-admission columns."""
+
+    columns = tuple(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
+    optional_columns: set[str] = set()
+    optional_columns.update(_pt1_physics_index_column_names())
+    if (
+        store_schema_version == PT1_LEGACY_STORE_SCHEMA_VERSION
+        or (
+            table_columns is not None
+            and _pt1_classify_table_layout(table_columns)
+            == "codec_stamped_without_repair_notices"
+        )
+    ):
+        optional_columns.add("repair_notices_json")
+    return (
+        tuple(column for column in columns if column not in optional_columns),
+        tuple(column for column in columns if column in optional_columns),
+    )
+
+# These are the required columns for each supported PT-1 layout. Extra columns
+# are allowed and preserved, as in green's rekey and migration paths.
+_PT1_LEGACY_PRE_REKEY_COLUMNS = frozenset(
+    {"key_hash", "key_sha256", "key_bytes", "engine_version"}
+)
+_PT1_LEGACY_KEY_ONLY_COLUMNS = (
+    _PT1_LEGACY_PRE_REKEY_COLUMNS | {"corpus_version"}
+)
+_PT1_LEGACY_REKEY_COLUMNS = frozenset(
+    {
+        "key_hash",
+        "artifact",
+        "store_schema_version",
+        "request_schema_version",
+        "key_sha256",
+        "payload_sha256",
+        "key_bytes",
+        "payload_bytes",
+        "code_version",
+        "engine_version",
+        "data_digests_json",
+        "created_at",
+        "git_dirty",
+    }
+)
+_PT1_FULL_ROW_REQUIRED_COLUMNS = frozenset(
+    _pt1_full_row_admission_columns()[0]
+)
+_PT1_NAMED_TABLE_LAYOUTS = {
+    "legacy_key_only_pre_rekey": _PT1_LEGACY_PRE_REKEY_COLUMNS,
+    "legacy_key_only": _PT1_LEGACY_KEY_ONLY_COLUMNS,
+    "legacy_key_only_h40_rekey": (
+        _PT1_LEGACY_KEY_ONLY_COLUMNS
+        | {
+            "store_schema_version",
+            "artifact",
+            "payload_bytes",
+        }
+    ),
+    "legacy_payload_without_codec_and_indexes": frozenset(
+        {
+            "key_hash",
+            "artifact",
+            "store_schema_version",
+            "request_schema_version",
+            "key_sha256",
+            "payload_sha256",
+            "key_bytes",
+            "payload_bytes",
+            "code_version",
+            "corpus_version",
+            "engine_version",
+            "data_digests_json",
+            "created_at",
+            "git_dirty",
+        }
+    ),
+    "legacy_rekey_pt1": _PT1_LEGACY_REKEY_COLUMNS,
+    "legacy_rekey_precodec_without_git_dirty": (
+        _PT1_FULL_ROW_REQUIRED_COLUMNS - {"git_dirty"}
+    ),
+    "legacy_pre_stamp": (
+        _PT1_FULL_ROW_REQUIRED_COLUMNS - {"payload_codec_version"}
+    ),
+    "codec_stamped_without_repair_notices": (
+        _PT1_FULL_ROW_REQUIRED_COLUMNS - {"repair_notices_json"}
+    ),
+    "current": _PT1_FULL_ROW_REQUIRED_COLUMNS,
+}
+_PT1_NAMED_TABLE_LAYOUT_FORBIDDEN_COLUMNS = {
+    "legacy_rekey_precodec_without_git_dirty": frozenset(
+        {"git_dirty"}
+    ),
+    "legacy_pre_stamp": frozenset({"payload_codec_version"}),
+    "codec_stamped_without_repair_notices": frozenset(
+        {"repair_notices_json"}
+    ),
+}
+
+_PT1_KNOWN_COLUMN_NAMES = frozenset(
+    column
+    for column_set in (
+        *_PT1_NAMED_TABLE_LAYOUTS.values(),
+        *_PT1_STORED_ROW_ADMISSION_COLUMNS.values(),
+    )
+    for column in column_set
+)
+
+
+def _pt1_require_canonical_column_names(columns: Iterable[str]) -> None:
+    noncanonical_columns = sorted(
+        column
+        for column in columns
+        if column not in _PT1_KNOWN_COLUMN_NAMES
+        and column.casefold() in _PT1_KNOWN_COLUMN_NAMES
+    )
+    if noncanonical_columns:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 persistent store has non-canonical column spelling: "
+            f"{', '.join(noncanonical_columns)}"
+        )
+
+
+def _pt1_classify_table_layout(columns: Iterable[str]) -> str | None:
+    signature = frozenset(columns)
+    _pt1_require_canonical_column_names(signature)
+    if (
+        "artifact" not in signature
+        and {
+            "payload_codec_version",
+            "store_schema_version",
+            "payload_bytes",
+            "payload_sha256",
+        }
+        & signature
+    ):
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 persistent store has an unrecognized equilibrium table layout"
+        )
+    matches = [
+        (name, required_columns)
+        for name, required_columns in _PT1_NAMED_TABLE_LAYOUTS.items()
+        if required_columns <= signature
+        and not (
+            _PT1_NAMED_TABLE_LAYOUT_FORBIDDEN_COLUMNS.get(name, frozenset())
+            & signature
+        )
+    ]
+    if not matches:
+        return None
+    if "payload_codec_version" in signature and not any(
+        "payload_codec_version" in required_columns
+        for _name, required_columns in matches
+    ):
+        return None
+    if "store_schema_version" in signature and not any(
+        "store_schema_version" in required_columns
+        for _name, required_columns in matches
+    ):
+        return None
+    return max(matches, key=lambda match: len(match[1]))[0]
+
+
+def _pt1_require_table_layout(columns: Iterable[str]) -> str:
+    layout = _pt1_classify_table_layout(columns)
+    if layout is None:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 persistent store has an unrecognized equilibrium table layout"
+        )
+    return layout
+
+
+def _pt1_classify_payload_codec_stamp(
+    artifact: Any,
+    payload_codec_version: Any,
+) -> tuple[str, str | None, bool]:
+    """Classify a PT-1 stamp and report current-codec match semantics."""
+
+    if not isinstance(artifact, str):
+        return "corrupt", "artifact", False
+    expected_version = _payload_codec_version(artifact)
+    matches = expected_version is None
+    if payload_codec_version is None:
+        return "stale", None, matches
+    if type(payload_codec_version) is not int:
+        return "corrupt", "type", False
+
+    if expected_version is None or payload_codec_version < 0:
+        return "corrupt", "unknown", False
+    if payload_codec_version > expected_version:
+        return "corrupt", "newer", matches
+    if payload_codec_version == expected_version:
+        return "current", None, True
+    return "stale", None, matches
+
+
+def _pt1_raise_for_payload_codec_error(
+    artifact: Any,
+    payload_codec_version: Any,
+    status: str,
+    error: str | None,
+    row_identifier: Any,
+) -> None:
+    """Raise the shared corruption error for a classified PT-1 row stamp."""
+
+    if status != "corrupt":
+        return
+    if error == "artifact":
+        message = (
+            "PT-1 row artifact identity is invalid: "
+            f"{artifact!r}: {row_identifier}"
+        )
+    elif error == "type":
+        message = (
+            "PT-1 cache source row invalid storage types: "
+            "fields=payload_codec_version"
+        )
+    elif error == "newer":
+        current_version = _payload_codec_version(artifact)
+        message = (
+            "PT-1 row payload codec stamp is newer than this checkout: "
+            f"{payload_codec_version} > {current_version}: {row_identifier}"
+        )
+    else:
+        message = (
+            "PT-1 row payload codec stamp is unknown: "
+            f"{payload_codec_version!r}: {row_identifier}"
+        )
+    raise PT1PersistentStoreCorrupt(message)
+
+
+_PT1_LAW_DISCLOSURES_SQLITE_TYPE_COLUMN = "_law_disclosures_json_sqlite_type"
+
+
+def _pt1_table_columns(conn: sqlite3.Connection, table: str) -> tuple[str, ...]:
+    if "." in table:
+        schema, table_name = table.split(".", 1)
+        table_info = conn.execute(f"PRAGMA {schema}.table_xinfo({table_name})")
+    else:
+        table_info = conn.execute(f"PRAGMA table_xinfo({table})")
+    columns: list[str] = []
+    for info in table_info:
+        name = str(info[1])
+        if int(info[6]) != 0:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 persistent store has hidden or generated column: "
+                f"{name}"
+            )
+        columns.append(name)
+    _pt1_require_canonical_column_names(columns)
+    return tuple(columns)
+
+
+def _pt1_missing_columns(
+    available_columns: Iterable[str],
+    required_columns: Iterable[str],
+) -> tuple[str, ...]:
+    available = set(available_columns)
+    return tuple(
+        column for column in required_columns if column not in available
+    )
+
+
+def _pt1_copyable_table_columns(
+    conn: sqlite3.Connection,
+    table: str,
+) -> list[str]:
+    columns = list(_pt1_table_columns(conn, table))
+    layout = _pt1_classify_table_layout(columns)
+    if layout is None or layout == "legacy_key_only_h40_rekey":
+        if "artifact" in columns:
+            missing_query_columns = _pt1_missing_columns(
+                columns,
+                ("key_hash",),
+            )
+            if missing_query_columns:
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 source table is missing query columns: "
+                    f"fields={','.join(missing_query_columns)}"
+                )
+        required_full_columns, _optional_full_columns = (
+            _pt1_full_row_admission_columns(
+                table_columns=columns,
+            )
+        )
+        missing_full_columns = _pt1_missing_columns(
+            columns,
+            required_full_columns,
+        )
+        if missing_full_columns:
+            if not set(columns) & _PT1_KNOWN_COLUMN_NAMES:
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 persistent store has an unrecognized equilibrium "
+                    "table layout"
+                )
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 source layout is missing full admission columns: "
+                f"fields={','.join(missing_full_columns)}"
+            )
+
+    missing_copy_columns = _pt1_missing_columns(
+        columns,
+        ("key_hash", "artifact", "payload_bytes"),
+    )
+    if missing_copy_columns:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 source layout is missing row-copy columns: "
+            f"fields={','.join(missing_copy_columns)}"
+        )
+    return columns
+
+
+def _pt1_sql_projection(
+    columns: Iterable[str],
+    *,
+    available_columns: Iterable[str] | None = None,
+) -> str:
+    available = None if available_columns is None else set(available_columns)
+    projected: list[str] = []
+    for column in columns:
+        if column == "law_disclosures_json":
+            if available is not None and column not in available:
+                projected.extend(
+                    (
+                        'NULL AS "law_disclosures_json"',
+                        f'NULL AS "{_PT1_LAW_DISCLOSURES_SQLITE_TYPE_COLUMN}"',
+                    )
+                )
+            else:
+                projected.extend(
+                    (
+                        'CASE WHEN typeof("law_disclosures_json") = \'text\' '
+                        'THEN CAST("law_disclosures_json" AS BLOB) '
+                        'ELSE "law_disclosures_json" END '
+                        'AS "law_disclosures_json"',
+                        'typeof("law_disclosures_json") '
+                        f'AS "{_PT1_LAW_DISCLOSURES_SQLITE_TYPE_COLUMN}"',
+                    )
+                )
+        elif available is not None and column not in available:
+            projected.append(f'NULL AS "{column}"')
+        else:
+            projected.append(f'"{column}"')
+    return ", ".join(projected)
+
+
+def _pt1_sql_value(column: str, value: Any) -> tuple[str, Any]:
+    if column != "law_disclosures_json" or not isinstance(
+        value, _PT1RawLawDisclosures
+    ):
+        return "?", value
+    if value.sqlite_type == "text" and value.value is not None:
+        raw_bytes = (
+            value.value.encode("utf-8")
+            if isinstance(value.value, str)
+            else bytes(value.value)
+        )
+        return "CAST(? AS TEXT)", sqlite3.Binary(raw_bytes)
+    if value.sqlite_type == "blob" and value.value is not None:
+        return "?", sqlite3.Binary(bytes(value.value))
+    return "?", value.value
+
+
+def _pt1_reader_projection(conn: sqlite3.Connection, table: str) -> str:
+    return _pt1_sql_projection(_pt1_table_columns(conn, table))
+
+
+def _validate_pt1_source_metadata(
+    row: Mapping[str, Any],
+    *,
+    current_layout: bool,
+) -> None:
+    provenance_mismatches: list[str] = []
+    if row.get("created_at") is not None:
+        try:
+            datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            provenance_mismatches.append("created_at")
+    elif current_layout and "created_at" in row:
+        provenance_mismatches.append("created_at")
+    if row.get("git_dirty") is not None and row["git_dirty"] not in (0, 1):
+        provenance_mismatches.append("git_dirty")
+    elif current_layout and "git_dirty" not in row:
+        provenance_mismatches.append("git_dirty")
+    if provenance_mismatches:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 cache source row canonical/provenance mismatch: "
+            f"fields={','.join(provenance_mismatches)}"
+        )
+
+
+def _validate_pt1_structural_integrity(
+    raw_row: Mapping[str, Any],
+    table_columns: Iterable[str] | None,
+    *,
+    scope: Literal["key", "full"],
+    key_only: bool,
+    validate_store_schema_version: bool,
+    allow_legacy_seed_store_schema_stamp: bool,
+) -> _PT1StructuralIntegrity:
+    """Validate row structure before any reader can classify or skip it.
+
+    Only a known physical column set can establish that a table column is
+    missing; synthetic row mappings have no table schema to validate.
+    """
+
+    row = dict(raw_row)
+    if _PT1_LAW_DISCLOSURES_SQLITE_TYPE_COLUMN in row:
+        row["law_disclosures_json"] = _PT1RawLawDisclosures(
+            row.get("law_disclosures_json"),
+            row.pop(_PT1_LAW_DISCLOSURES_SQLITE_TYPE_COLUMN),
+        )
+    columns = None if table_columns is None else set(table_columns)
+    artifact_column_present = (
+        "artifact" in columns if columns is not None else "artifact" in row
+    )
+    raw_key_hash = row.get("key_hash")
+    row_hash = str(raw_key_hash) if raw_key_hash is not None else "unknown"
+    row_artifact = row.get("artifact")
+    store_schema_version = row.get("store_schema_version")
+    payload_codec_version = row.get("payload_codec_version")
+
+    if not artifact_column_present and not key_only:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row is missing artifact: {row_hash}"
+        )
+
+    invalid_types: list[str] = []
+    if not isinstance(raw_key_hash, str):
+        invalid_types.append("key_hash")
+    if store_schema_version is not None and not isinstance(
+        store_schema_version, str
+    ):
+        invalid_types.append("store_schema_version")
+    for field in ("key_sha256", "payload_sha256"):
+        if row.get(field) is not None and not isinstance(row[field], str):
+            invalid_types.append(field)
+    if row.get("repair_notices_json") is not None and not isinstance(
+        row["repair_notices_json"], str
+    ):
+        invalid_types.append("repair_notices_json")
+    for field in ("corpus_version", "engine_version"):
+        if row.get(field) is not None and not isinstance(row[field], str):
+            invalid_types.append(field)
+    if row.get("git_dirty") is not None and type(row["git_dirty"]) is not int:
+        invalid_types.append("git_dirty")
+    if invalid_types:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 cache source row invalid storage types: "
+            f"fields={','.join(dict.fromkeys(invalid_types))}"
+        )
+
+    row_artifact = row_artifact if isinstance(row_artifact, str) else "unknown"
+    schema_is_current = _pt1_store_schema_version_is_supported(
+        store_schema_version
+    )
+    codec_artifact = row.get("artifact") if artifact_column_present else None
+    if artifact_column_present:
+        (
+            payload_codec_status,
+            payload_codec_error,
+            payload_codec_matches,
+        ) = _pt1_classify_payload_codec_stamp(
+            codec_artifact, payload_codec_version
+        )
+    else:
+        payload_codec_status, payload_codec_error, payload_codec_matches = (
+            "stale",
+            None,
+            True,
+        )
+    payload_codec_is_current = payload_codec_status == "current"
+    opaque_payloads = (
+        scope == "key" or (key_only and not artifact_column_present)
+    ) and not payload_codec_is_current
+    current_layout = schema_is_current
+    current_payload_layout = current_layout and not opaque_payloads
+    if payload_codec_is_current and columns is not None:
+        required_full_columns, _optional_full_columns = (
+            _pt1_full_row_admission_columns(
+                table_columns=columns,
+                store_schema_version=store_schema_version,
+            )
+        )
+        missing_full_columns = _pt1_missing_columns(
+            columns,
+            required_full_columns,
+        )
+        if missing_full_columns:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 current-codec row is missing full admission columns: "
+                f"fields={','.join(missing_full_columns)}: {row_hash}"
+            )
+
+    expected_text_fields = tuple(
+        field
+        for field in _PT1_SOURCE_REQUIRED_TEXT_FIELDS
+        if field != "payload_sha256"
+    )
+    for field in expected_text_fields:
+        if current_payload_layout and not isinstance(row.get(field), str):
+            invalid_types.append(field)
+        elif (
+            not current_layout
+            and field in row
+            and row[field] is not None
+            and not isinstance(row[field], str)
+        ):
+            invalid_types.append(field)
+    if current_payload_layout and type(row.get("git_dirty")) is not int:
+        invalid_types.append("git_dirty")
+    if invalid_types:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 cache source row invalid storage types: "
+            f"fields={','.join(dict.fromkeys(invalid_types))}"
+        )
+
+    byte_integrity = _pt1_row_byte_integrity(
+        row,
+        require_checksums=current_layout or payload_codec_is_current,
+        opaque_payloads=opaque_payloads,
+    )
+    row_key = _pt1_row_key(byte_integrity.key_bytes, key_hash=row_hash)
+    _validate_pt1_row_key_canonical_bytes(
+        row_key,
+        byte_integrity.key_bytes,
+        key_hash=row_hash,
+    )
+    if (
+        opaque_payloads
+        and columns is not None
+        and "engine_version" not in columns
+    ):
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 compact rekey row is missing engine_version: {row_hash}"
+        )
+
+    if store_schema_version is not None and not (
+        _pt1_store_schema_version_is_supported(store_schema_version)
+        or store_schema_version == "pt1"
+    ):
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 row store schema version drift: "
+            f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
+        )
+    legacy_seed_stamp = (
+        allow_legacy_seed_store_schema_stamp
+        and store_schema_version == "pt1"
+    )
+    if (
+        validate_store_schema_version
+        and not schema_is_current
+        and not legacy_seed_stamp
+    ):
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 row store schema version drift: "
+            f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
+        )
+
+    if (
+        artifact_column_present
+        and "artifact" in row
+        and "artifact" in row_key
+        and row_key["artifact"] != row_artifact
+    ):
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 cache source row canonical/provenance mismatch: "
+            "fields=artifact"
+        )
+
+    repair_notices_json = _row_repair_notices(row)
+    decode_repair_notices_json(repair_notices_json)
+    law_disclosures = _law_disclosures_from_json(
+        row.get("law_disclosures_json"),
+    )
+    _pt1_raise_for_payload_codec_error(
+        codec_artifact,
+        payload_codec_version,
+        payload_codec_status,
+        payload_codec_error,
+        row_hash,
+    )
+    return _PT1StructuralIntegrity(
+        row=row,
+        row_hash=row_hash,
+        artifact=row_artifact,
+        store_schema_version=store_schema_version,
+        current_layout=current_layout,
+        payload_codec_version=payload_codec_version,
+        payload_codec_status=payload_codec_status,
+        payload_codec_matches=payload_codec_matches,
+        payload_codec_is_current=payload_codec_is_current,
+        byte_integrity=byte_integrity,
+        key=row_key,
+        repair_notices_json=repair_notices_json,
+        law_disclosures=law_disclosures,
+    )
+
+
+def _admit_stored_row(
+    raw_row: Mapping[str, Any],
+    *,
+    store_kind: str,
+    artifact: str | None = None,
+    key: Mapping[str, Any] | None = None,
+    key_bytes: bytes | None = None,
+    key_hash: str | None = None,
+    admission_keys: Sequence[Mapping[str, Any]] | None = None,
+    expected_replay_scope_sha256: str | None = None,
+    physics_bucket_key: Mapping[str, Any] | None = None,
+    physics_bucket_bytes: bytes | None = None,
+    physics_bucket_hash: str | None = None,
+    rung_tag: str | None = None,
+    rung_key: Mapping[str, Any] | None = None,
+    rung_hash: str | None = None,
+    output_columns: Sequence[str] | None = None,
+    validate_store_schema_version: bool = False,
+    allow_legacy_seed_store_schema_stamp: bool = False,
+    strict_source_validation: bool = False,
+    validate_source_provenance: bool = False,
+    approved_sources: frozenset[str] = APPROVED_LIVE_VAPOR_SOURCES,
+    validate_interpolation_domain: bool = False,
+    validate_physics_bucket_index: bool = True,
+    validate_unselected_ladder_indexes: bool = True,
+    strict_vapor_gate: bool = False,
+    preserve_seed_policy_runtime_errors: bool = False,
+    key_only: bool = False,
+    table_columns: Iterable[str] | None = None,
+    scope: Literal["key", "full"] = "full",
+) -> _AdmittedStoredRow | None:
+    """Admit one row using source-import or ordinary-reader check order.
+
+    Key scope leaves payloads opaque unless the row carries its artifact's
+    exact current codec stamp. Full scope verifies carried payload bytes for
+    every layout. Source imports then enforce policy/provenance before codec
+    admission and preserve stale rows opaquely. Epoch seed migration may
+    explicitly accept the legacy ``pt1`` schema stamp while still rejecting
+    unknown stamps.
+    Ordinary readers check the codec, decode payload shape, and only then
+    evaluate strict-vapor policy on a replayable current-codec row.
+    Attached recapture may validate source provenance independently of the
+    store's strict-vapor setting. Direct cache seeding may preserve policy
+    RuntimeErrors to match its source-validation contract.
+    """
+
+    if store_kind not in {"pt0", "pt1"}:
+        raise ValueError(f"unknown reduced-real stored-row kind: {store_kind!r}")
+    validate_source_metadata = (
+        strict_source_validation or validate_source_provenance
+    )
+
+    if store_kind == "pt0":
+        raw_row = _pt0_stored_row_mapping(raw_row)
+        for required_field in ("key", "payload"):
+            if required_field not in raw_row:
+                raise PT0CacheCollision(
+                    f"PT-0 stored row envelope is missing {required_field}"
+                )
+        stored_artifact = raw_row.get("artifact")
+        codec_status, codec_error, codec_matches = (
+            _pt1_classify_payload_codec_stamp(
+                stored_artifact,
+                raw_row.get("payload_codec_version"),
+            )
+        )
+        codec_row_identifier = raw_row.get("key_hash")
+        if not isinstance(codec_row_identifier, str):
+            codec_row_identifier = key_hash if key_hash is not None else "unknown"
+        if codec_error == "artifact":
+            _pt1_raise_for_payload_codec_error(
+                stored_artifact,
+                raw_row.get("payload_codec_version"),
+                codec_status,
+                codec_error,
+                codec_row_identifier,
+            )
+        # Memory admission must validate the sidecar before a stale codec can
+        # turn the row into a replaceable miss. Keep this outside the memory
+        # row's corruption-to-miss handler below.
+        decode_repair_notices_json(raw_row.get("repair_notices_json"))
+        stored_law_disclosures = _law_disclosures_from_json(
+            raw_row.get("law_disclosures")
+        )
+        try:
+            stored_artifact = raw_row.get("artifact")
+            if artifact is not None and stored_artifact != artifact:
+                if physics_bucket_hash is not None:
+                    return None
+                raise PT0CacheCollision(
+                    f"PT-0 stored artifact mismatch for {artifact}: {key_hash}"
+                )
+            if physics_bucket_hash is not None and (
+                stored_artifact != artifact
+                or raw_row.get("physics_bucket_hash") != physics_bucket_hash
+            ):
+                return None
+            stored_key_hash = raw_row.get("key_hash")
+            if stored_key_hash is not None and key_hash is not None and (
+                stored_key_hash != key_hash
+            ):
+                raise PT0CacheCollision(
+                    f"PT-0 stored key hash mismatch for {artifact}: {key_hash}"
+                )
+            stored_key = raw_row["key"]
+            if not isinstance(stored_key, Mapping):
+                raise TypeError("stored key is not a mapping")
+            stored_key_bytes = raw_row.get("key_bytes")
+            if isinstance(stored_key_bytes, str):
+                stored_key_bytes = stored_key_bytes.encode("utf-8")
+            canonical_key_bytes = canonical_json_bytes(stored_key)
+            if stored_key_bytes is None:
+                stored_key_bytes = canonical_key_bytes
+            expected_key_bytes = (
+                canonical_json_bytes(key)
+                if key is not None
+                else canonical_key_bytes
+            )
+            if (
+                stored_key_bytes != canonical_key_bytes
+                or (
+                    key_bytes is not None
+                    and (
+                        key_bytes != canonical_key_bytes
+                        or expected_key_bytes != key_bytes
+                    )
+                )
+            ):
+                raise PT0CacheCollision(
+                    f"PT-0 stored key bytes mismatch for {artifact}: {key_hash}"
+                )
+            if (
+                physics_bucket_hash is not None
+                and not isinstance(stored_key_hash, str)
+            ) or (
+                stored_key_hash is not None
+                and (
+                    not isinstance(stored_key_hash, str)
+                    or _sha256(stored_key_bytes) != stored_key_hash
+                )
+            ):
+                raise PT0CacheCollision(
+                    f"PT-0 stored key bytes hash mismatch for {artifact}: {key_hash}"
+                )
+            payload = raw_row["payload"]
+            payload_bytes = _payload_integrity_bytes(payload)
+            if raw_row.get("payload_hash") != _sha256(payload_bytes):
+                raise PT0CacheCollision(
+                    f"PT-0 stored payload bytes mismatch for {artifact}: {key_hash}"
+                )
+            stored_bucket = None
+            stored_bucket_bytes = None
+            stored_bucket_hash = None
+            if validate_physics_bucket_index or physics_bucket_hash is not None:
+                stored_bucket = canonical_physics_bucket_key_from_replay_key(
+                    stored_key
+                )
+                stored_bucket_bytes = canonical_json_bytes(stored_bucket)
+                stored_bucket_hash = _sha256(stored_bucket_bytes)
+                if (
+                    validate_physics_bucket_index
+                    and raw_row.get("physics_bucket_hash") is not None
+                    and raw_row["physics_bucket_hash"] != stored_bucket_hash
+                ):
+                    raise PT0CacheCollision(
+                        "PT-0 stored physics bucket hash mismatch for "
+                        f"{artifact}: {key_hash}"
+                    )
+        except PT0CacheCollision:
+            raise
+        except Exception as exc:
+            # Only stored envelope and byte verification is translated here;
+            # payload shape and codec admission below retain miss semantics.
+            raise PT0CacheCollision(
+                "PT-0 row contains invalid stored fields: "
+                f"{artifact}:{key_hash}"
+            ) from exc
+
+        _pt1_raise_for_payload_codec_error(
+            stored_artifact,
+            raw_row.get("payload_codec_version"),
+            codec_status,
+            codec_error,
+            codec_row_identifier,
+        )
+        if validate_interpolation_domain:
+            from simulator.reduced_real_cache_interpolation import (
+                interpolation_key_domain_violation,
+            )
+
+            if interpolation_key_domain_violation(stored_key) is not None:
+                return None
+        if physics_bucket_hash is not None and (
+            stored_bucket != _json_ready(physics_bucket_key)
+            or stored_bucket_bytes != physics_bucket_bytes
+            or _sha256(stored_bucket_bytes) != physics_bucket_hash
+        ):
+            return None
+        if not codec_matches:
+            return _AdmittedStoredRow(
+                dict(raw_row), None, stale_payload_codec=True
+            )
+        decoded = _decode_payload_for_admission(
+            str(stored_artifact),
+            payload,
+            payload_codec_version=raw_row.get("payload_codec_version"),
+            keys=tuple(
+                [stored_key]
+                + [
+                    candidate
+                    for candidate in (admission_keys or ())
+                    if candidate != stored_key
+                ]
+            ),
+        )
+        if strict_vapor_gate and decoded is not None:
+            assert_strict_vapor_pt1_row(
+                artifact=str(stored_artifact),
+                key=stored_key,
+                key_hash=str(stored_key_hash or ""),
+                payload=payload,
+            )
+        return _AdmittedStoredRow(
+            {
+                **dict(raw_row),
+                **(
+                    {"law_disclosures": stored_law_disclosures}
+                    if "law_disclosures" in raw_row
+                    else {}
+                ),
+            },
+            decoded,
+        )
+
+    try:
+        stored_table_columns = table_columns
+        if stored_table_columns is None:
+            stored_table_columns = getattr(raw_row, "table_columns", None)
+        if stored_table_columns is None and isinstance(raw_row, sqlite3.Row):
+            stored_table_columns = raw_row.keys()
+        structural = _validate_pt1_structural_integrity(
+            raw_row,
+            stored_table_columns,
+            scope=scope,
+            key_only=key_only,
+            validate_store_schema_version=validate_store_schema_version,
+            allow_legacy_seed_store_schema_stamp=(
+                allow_legacy_seed_store_schema_stamp
+            ),
+        )
+        row = structural.row
+        physical_row_columns = set(row)
+        row_hash = structural.row_hash
+        row_artifact = structural.artifact
+        current_layout = structural.current_layout
+        payload_codec_version = structural.payload_codec_version
+        payload_codec_status = structural.payload_codec_status
+        payload_codec_matches = structural.payload_codec_matches
+        payload_codec_is_current = structural.payload_codec_is_current
+        key_scope = scope == "key" and not payload_codec_is_current
+        byte_integrity = structural.byte_integrity
+        row_key = structural.key
+        repair_notices_json = structural.repair_notices_json
+        law_disclosures = structural.law_disclosures
+        if key_scope:
+            return _AdmittedStoredRow(
+                {
+                    "artifact": row_artifact,
+                    "key": copy.deepcopy(dict(row_key)),
+                    "key_hash": row_hash,
+                    **_stored_law_disclosure_field(law_disclosures),
+                },
+                None,
+            )
+        row_payload_bytes = byte_integrity.payload_bytes
+        row_payload = byte_integrity.payload
+        if not current_layout or row_payload_bytes is None:
+            row_payload_bytes, row_payload = _pt1_row_payload_integrity(
+                row,
+                key_hash=row_hash,
+                require_checksums=current_layout,
+            )
+        try:
+            index_validation = _validate_pt1_key_indexes(
+                row,
+                artifact=artifact,
+                key=key,
+                key_bytes=key_bytes,
+                key_hash=key_hash,
+                physics_bucket_key=physics_bucket_key,
+                physics_bucket_bytes=physics_bucket_bytes,
+                physics_bucket_hash=physics_bucket_hash,
+                rung_tag=rung_tag,
+                rung_key=rung_key,
+                rung_hash=rung_hash,
+                expected_replay_scope_sha256=expected_replay_scope_sha256,
+                check_key_dependencies=current_layout and not strict_source_validation,
+                require_checksums=current_layout,
+                validate_interpolation_domain=(
+                    validate_interpolation_domain and not strict_source_validation
+                ),
+                validate_physics_bucket_index=validate_physics_bucket_index,
+                validate_unselected_ladder_indexes=validate_unselected_ladder_indexes,
+                byte_integrity=byte_integrity,
+                stored_key=row_key,
+            )
+        except UncacheableKey as exc:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row stored key cannot reproduce its indexes: {row_hash}"
+            ) from exc
+        row_key_bytes = index_validation.key_bytes
+        row_key = index_validation.key
+        stored_bucket_bytes = index_validation.stored_bucket_bytes
+        if stored_bucket_bytes is not None:
+            row["physics_key_bytes"] = stored_bucket_bytes
+        derived_bucket_key = index_validation.bucket_key
+        derived_bucket_bytes = index_validation.bucket_bytes
+        derived_bucket_hash = index_validation.bucket_hash
+        ladder_values = index_validation.ladder_values
+        nonfinite_requested_rung = False
+        if (
+            strict_source_validation
+            and output_columns is None
+            and not isinstance(row_payload, Mapping)
+        ):
+            raise _PT1SourcePayloadInvalid(
+                f"PT-1 cache source payload must be a mapping: {row_hash}"
+            )
+        if rung_tag is not None:
+            derived_selected_distance = float(ladder_values[rung_tag]["distance"])
+            nonfinite_requested_rung = not math.isfinite(
+                derived_selected_distance
+            )
+        if validate_source_metadata:
+            _validate_pt1_source_metadata(
+                row,
+                current_layout=current_layout,
+            )
+        # Copy paths consume normalized bytes and validated provenance values.
+        row["key_bytes"] = row_key_bytes
+        row["payload_bytes"] = row_payload_bytes
+        if key_only:
+            return _AdmittedStoredRow(
+                {
+                    "artifact": row_artifact,
+                    "key": copy.deepcopy(dict(row_key)),
+                    "key_hash": row_hash,
+                    **_stored_law_disclosure_field(law_disclosures),
+                },
+                None,
+            )
+
+        stored_columns = row
+        if output_columns is not None:
+            stored_columns = {
+                column: row[column] if column in physical_row_columns else None
+                for column in output_columns
+            }
+            # The copy target uses the current physical schema. Validate the
+            # source's physically present indexes above, then fill target
+            # indexes that the source layout did not carry.
+            stored_columns["store_schema_version"] = PT1_STORE_SCHEMA_VERSION
+            target_indexes = _pt1_physics_index_columns(
+                _PT1DerivedKeyIndexes(
+                    key=row_key,
+                    key_bytes=row_key_bytes,
+                    bucket_key=derived_bucket_key,
+                    bucket_bytes=derived_bucket_bytes,
+                    bucket_hash=derived_bucket_hash,
+                    replay_scope_sha256=_replay_scope_hash(derived_bucket_key),
+                    ladder_values=ladder_values,
+                )
+            )
+            for column, value in target_indexes.items():
+                if column in stored_columns:
+                    stored_columns[column] = value
+
+        strict_vapor_summary = None
+        if strict_source_validation and isinstance(row_payload, Mapping):
+            validate_reduced_real_equilibrium_record_key(
+                row_artifact,
+                row_key,
+                row_payload,
+            )
+            strict_vapor_summary = assert_strict_vapor_pt1_row(
+                artifact=row_artifact,
+                key=row_key,
+                key_hash=row_hash,
+                payload=row_payload,
+                context=f"PT-1 cache shard {row_artifact}:{row_hash}",
+                approved_sources=approved_sources,
+            )
+
+        if payload_codec_status == "stale" and not payload_codec_matches:
+            return _AdmittedStoredRow(
+                {
+                    "artifact": row_artifact,
+                    "key": copy.deepcopy(dict(row_key)),
+                    "key_hash": row_hash,
+                    "payload": (
+                        copy.deepcopy(dict(row_payload))
+                        if isinstance(row_payload, Mapping)
+                        else copy.deepcopy(row_payload)
+                    ),
+                    "repair_notices_json": repair_notices_json,
+                    **_stored_law_disclosure_field(law_disclosures),
+                },
+                None,
+                stored_columns=stored_columns,
+                stale_payload_codec=True,
+                strict_vapor_summary=strict_vapor_summary,
+            )
+
+        if (
+            strict_vapor_gate
+            and strict_source_validation
+            and not isinstance(row_payload, Mapping)
+        ):
+            raise GrindSourceGateError(
+                "PT-1 strict vapor policy cannot be evaluated for an "
+                f"unreplayable row: {row_artifact}:{row_hash}"
+            )
+
+        if strict_source_validation and validate_interpolation_domain:
+            from simulator.reduced_real_cache_interpolation import (
+                interpolation_key_domain_violation,
+            )
+
+            domain_violation = interpolation_key_domain_violation(row_key)
+            if domain_violation is not None:
+                section = (
+                    "composition"
+                    if domain_violation == "composition_mol_fraction"
+                    else "controls"
+                )
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 row invalid stored equilibrium replay key "
+                    f"{section} ({domain_violation}): {row_hash}"
+                )
+
+        if strict_source_validation and isinstance(row_payload, Mapping):
+            if current_layout:
+                _validate_pt1_equilibrium_key_dependency_fields(
+                    row_artifact,
+                    row_key,
+                    row_hash=row_hash,
+                )
+        entry = {
+            "artifact": row_artifact,
+            "key": copy.deepcopy(dict(row_key)),
+            "key_hash": row_hash,
+            "key_bytes": row_key_bytes.decode("utf-8"),
+            "payload": (
+                copy.deepcopy(dict(row_payload))
+                if isinstance(row_payload, Mapping)
+                else copy.deepcopy(row_payload)
+            ),
+            "payload_hash": row.get("payload_sha256"),
+            "payload_codec_version": payload_codec_version,
+            "repair_notices_json": repair_notices_json,
+            **_stored_law_disclosure_field(law_disclosures),
+            "cache_state": "live_fill",
+            "physics_bucket_key": derived_bucket_key,
+            "physics_bucket_bytes": derived_bucket_bytes,
+            "physics_bucket_hash": derived_bucket_hash,
+        }
+        if not isinstance(row_payload, Mapping):
+            return _AdmittedStoredRow(
+                entry,
+                None,
+                stored_columns,
+                ladder_values,
+                strict_vapor_summary=strict_vapor_summary,
+            )
+
+        decode_keys = [row_key]
+        if key is not None and _json_ready(key) != row_key:
+            decode_keys.append(_json_ready(key))
+        for admission_key in admission_keys or ():
+            normalized_key = _json_ready(admission_key)
+            if normalized_key not in decode_keys:
+                decode_keys.append(normalized_key)
+        decoded = _decode_payload_for_admission(
+            row_artifact,
+            row_payload,
+            payload_codec_version=payload_codec_version,
+            keys=tuple(decode_keys),
+        )
+        if nonfinite_requested_rung:
+            decoded = None
+        if (
+            strict_vapor_gate
+            and not strict_source_validation
+            and decoded is not None
+        ):
+            assert_strict_vapor_pt1_row(
+                artifact=row_artifact,
+                key=row_key,
+                key_hash=row_hash,
+                payload=row_payload,
+            )
+        return _AdmittedStoredRow(
+            entry,
+            decoded,
+            stored_columns,
+            ladder_values,
+            strict_vapor_summary=strict_vapor_summary,
+        )
+    except (
+        sqlite3.Error,
+        PT1PersistentStoreCorrupt,
+        GrindSourceGateError,
+        _PT1SourcePayloadInvalid,
+    ):
+        raise
+    except Exception as exc:
+        if preserve_seed_policy_runtime_errors and isinstance(exc, RuntimeError):
+            raise
+        row_hash = key_hash
+        try:
+            row_hash = str(raw_row.get("key_hash", row_hash))
+        except Exception:
+            pass
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row contains invalid stored fields: {row_hash}: {exc}"
+        ) from exc
+
+
+def _gate_row_for_write(raw_row: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate one final PT1 row's key and index integrity before writing."""
+
+    try:
+        row = dict(raw_row)
+    except Exception as exc:
+        raise UncacheableKey(
+            PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
+            "write_candidate_index",
+        ) from exc
+    expected_key = row.pop("_write_key", None)
+    input_bucket_key = row.pop("_write_physics_bucket_key", None)
+    input_bucket_bytes = row.pop("_write_physics_bucket_bytes", None)
+    input_bucket_hash = row.pop("_write_physics_bucket_hash", None)
+    rebuild_indexes = row.pop("_write_rebuild_indexes", False)
+    artifact = row.get("artifact")
+    artifact_name = artifact if isinstance(artifact, str) else "unknown"
+    row_columns = set(row)
+    try:
+        key_hash = str(row.get("key_hash", ""))
+    except Exception as exc:
+        raise UncacheableKey(
+            PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
+            "write_candidate_index",
+        ) from exc
+
+    codec_status, codec_error, codec_matches = (
+        _pt1_classify_payload_codec_stamp(
+            artifact,
+            row.get("payload_codec_version"),
+        )
+    )
+    _pt1_raise_for_payload_codec_error(
+        artifact,
+        row.get("payload_codec_version"),
+        codec_status,
+        codec_error,
+        key_hash,
+    )
+    legacy_layout = (
+        row.get("store_schema_version") != PT1_STORE_SCHEMA_VERSION
+        or not codec_matches
+    )
+
+    try:
+        if type(rebuild_indexes) is not bool:
+            raise TypeError("invalid PT1 write-gate options")
+        if not legacy_layout and not isinstance(artifact, str):
+            raise TypeError("PT1 write row artifact must be a string")
+
+        if (
+            row.get("payload_bytes") is not None
+            or row.get("payload_sha256") is not None
+        ):
+            try:
+                _pt1_row_payload_integrity(
+                    row,
+                    key_hash=key_hash,
+                    validate_canonical_json=not legacy_layout,
+                )
+                if not legacy_layout:
+                    validate_repair_notices_json(_row_repair_notices(row))
+            except Exception as exc:
+                raise UncacheablePayload(artifact_name, key_hash) from exc
+
+        if expected_key is not None:
+            if not isinstance(expected_key, Mapping):
+                raise TypeError("caller key must be a mapping")
+            stored_key = _json_ready(expected_key)
+        else:
+            stored_key_bytes = _pt1_row_bytes(
+                row.get("key_bytes"), field="key", key_hash=key_hash
+            )
+            stored_key = _pt1_row_key(stored_key_bytes, key_hash=key_hash)
+
+        if "artifact" in stored_key and stored_key["artifact"] != artifact:
+            raise UncacheableKey(
+                PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
+                "write_candidate_artifact",
+            )
+
+        derived_indexes = _derive_pt1_key_indexes(stored_key)
+        if any(
+            value is not None
+            for value in (
+                input_bucket_key,
+                input_bucket_bytes,
+                input_bucket_hash,
+            )
+        ):
+            if (
+                input_bucket_key is not None
+                and _json_ready(input_bucket_key) != derived_indexes.bucket_key
+            ):
+                raise UncacheableKey(
+                    PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
+                    "write_candidate_physics_bucket_key",
+                )
+            if input_bucket_bytes is not None:
+                try:
+                    supplied_bucket_bytes = _pt1_row_bytes(
+                        input_bucket_bytes,
+                        field="physics bucket key",
+                        key_hash=key_hash,
+                    )
+                except PT1PersistentStoreCorrupt as exc:
+                    raise UncacheableKey(
+                        PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
+                        "write_candidate_physics_bucket_bytes",
+                    ) from exc
+                if supplied_bucket_bytes != derived_indexes.bucket_bytes:
+                    raise UncacheableKey(
+                        PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
+                        "write_candidate_physics_bucket_bytes",
+                    )
+            if (
+                input_bucket_hash is not None
+                and input_bucket_hash != derived_indexes.bucket_hash
+            ):
+                raise UncacheableKey(
+                    PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
+                    "write_candidate_physics_bucket_hash",
+                )
+            input_bucket_key = derived_indexes.bucket_key
+            input_bucket_bytes = derived_indexes.bucket_bytes
+            input_bucket_hash = derived_indexes.bucket_hash
+
+        derive_indexes = False
+        if legacy_layout:
+            index_columns = set(_pt1_physics_index_column_names())
+            if rebuild_indexes and index_columns.intersection(row_columns):
+                derive_indexes = True
+                legacy_indexes = _pt1_physics_index_columns(derived_indexes)
+                for column in index_columns.intersection(row_columns):
+                    row[column] = legacy_indexes[column]
+        else:
+            rebuild_indexes = rebuild_indexes or (
+                row.get("store_schema_version") != PT1_STORE_SCHEMA_VERSION
+                or row.get("physics_bucket_schema_version") is None
+            )
+            derive_indexes = rebuild_indexes
+            if rebuild_indexes:
+                row["store_schema_version"] = PT1_STORE_SCHEMA_VERSION
+                row.update(_pt1_physics_index_columns(derived_indexes))
+
+        if input_bucket_bytes is not None:
+            try:
+                input_bucket_bytes = _pt1_row_bytes(
+                    input_bucket_bytes,
+                    field="physics bucket key",
+                    key_hash=key_hash,
+                )
+            except PT1PersistentStoreCorrupt as exc:
+                raise UncacheableKey(
+                    PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
+                    "write_candidate_physics_bucket_bytes",
+                ) from exc
+        _validate_pt1_key_indexes(
+            row,
+            artifact=artifact_name,
+            key=expected_key,
+            key_hash=key_hash,
+            physics_bucket_key=input_bucket_key,
+            physics_bucket_bytes=input_bucket_bytes,
+            physics_bucket_hash=input_bucket_hash,
+            expected_replay_scope_sha256=(
+                derived_indexes.replay_scope_sha256
+                if "replay_scope_sha256" in row
+                else None
+            ),
+            check_key_dependencies=not legacy_layout,
+            require_indexable=derive_indexes or not legacy_layout,
+            derived_indexes=derived_indexes,
+        )
+        return row
+    except (UncacheableKey, UncacheablePayload):
+        raise
+    except Exception as exc:
+        raise UncacheableKey(
+            PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
+            "write_candidate_index",
+        ) from exc
 
 
 class PT1PersistentEquilibriumStore:
@@ -2585,57 +5336,235 @@ class PT1PersistentEquilibriumStore:
         physics_bucket_hash: str | None = None,
         law_disclosures: Any = _FROM_COMPUTATION,
     ) -> None:
-        validate_reduced_real_equilibrium_record_key(artifact, key, payload)
+        if not isinstance(key, Mapping):
+            raise UncacheableKey(
+                PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
+                "write_candidate_key",
+            )
+        try:
+            canonical_json_bytes(key)
+        except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError) as exc:
+            raise UncacheableKey(
+                PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
+                "key",
+            ) from exc
+        try:
+            key_bytes = _pt1_row_bytes(
+                key_bytes,
+                field="key",
+                key_hash=key_hash,
+            )
+        except PT1PersistentStoreCorrupt as exc:
+            raise UncacheableKey(
+                PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
+                "write_candidate_key_bytes",
+            ) from exc
+        try:
+            payload_bytes = _pt1_row_bytes(
+                payload_bytes,
+                field="payload",
+                key_hash=key_hash,
+            )
+        except PT1PersistentStoreCorrupt as exc:
+            raise UncacheablePayload(artifact, key_hash) from exc
+        try:
+            stored_payload = json.loads(payload_bytes.decode("utf-8"))
+            if canonical_json_bytes(stored_payload) != payload_bytes:
+                raise ValueError("payload bytes are not strict canonical JSON")
+        except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError) as exc:
+            raise UncacheablePayload(artifact, key_hash) from exc
         payload_codec_version = _payload_codec_version(artifact)
-        validate_repair_notices_json(repair_notices_json)
+        incoming_disclosures = _resolve_law_disclosures(law_disclosures)
+        incoming_law_disclosures_json = _law_disclosures_json(
+            incoming_disclosures
+        )
+
+        insert_columns = (
+            "key_hash",
+            "artifact",
+            "store_schema_version",
+            "request_schema_version",
+            "key_sha256",
+            "payload_sha256",
+            "payload_codec_version",
+            "key_bytes",
+            "payload_bytes",
+            "code_version",
+            "corpus_version",
+            "engine_version",
+            "data_digests_json",
+            "repair_notices_json",
+            "physics_bucket_schema_version",
+            "physics_bucket_sha256",
+            "replay_scope_sha256",
+            "physics_key_bytes",
+            "physics_bucket_h40_sha256",
+            "physics_bucket_h40_distance",
+            "physics_bucket_h30_sha256",
+            "physics_bucket_h30_distance",
+            "physics_bucket_h40c_sha256",
+            "physics_bucket_h40c_distance",
+            "physics_bucket_h30c_sha256",
+            "physics_bucket_h30c_distance",
+            "created_at",
+            "git_dirty",
+        )
+        candidate_row: dict[str, Any] = dict(
+            zip(
+                insert_columns,
+                (
+                    key_hash,
+                    artifact,
+                    PT1_STORE_SCHEMA_VERSION,
+                    SCHEMA_VERSION,
+                    key_hash,
+                    payload_hash,
+                    payload_codec_version,
+                    sqlite3.Binary(key_bytes),
+                    sqlite3.Binary(payload_bytes),
+                    _code_version(),
+                    None,
+                    _none_or_str(engine_version_provenance),
+                    "{}",
+                    repair_notices_json,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    datetime.now(timezone.utc)
+                    .isoformat()
+                    .replace("+00:00", "Z"),
+                    self._epoch_git_dirty,
+                ),
+            )
+        )
+        candidate_row["law_disclosures_json"] = _law_disclosures_for_write(
+            None,
+            incoming_law_disclosures_json,
+            purpose="recapture",
+        )
+        candidate_row.update(
+            {
+                "_write_key": key,
+                "_write_physics_bucket_key": physics_bucket_key,
+                "_write_physics_bucket_bytes": physics_bucket_bytes,
+                "_write_physics_bucket_hash": physics_bucket_hash,
+                "_write_rebuild_indexes": True,
+            }
+        )
+        candidate_row = _gate_row_for_write(candidate_row)
         if self.strict_vapor_gate:
             assert_strict_vapor_pt1_row(
                 artifact=artifact,
                 key=key,
-                payload=payload,
+                payload=stored_payload,
                 key_hash=key_hash,
             )
-        if physics_bucket_key is None:
-            physics_bucket_key = canonical_physics_bucket_key_from_replay_key(key)
-        if physics_bucket_bytes is None:
-            physics_bucket_bytes = canonical_json_bytes(physics_bucket_key)
-        if physics_bucket_hash is None:
-            physics_bucket_hash = _sha256(physics_bucket_bytes)
-        ladder_values = _physics_ladder_values_from_replay_key(key)
-        incoming_disclosures = _resolve_law_disclosures(law_disclosures)
+        physics_bucket_bytes = bytes(candidate_row["physics_key_bytes"])
+        physics_bucket_hash = str(candidate_row["physics_bucket_sha256"])
+        physics_bucket_key = _pt1_row_json(
+            physics_bucket_bytes,
+            field="physics bucket key",
+            key_hash=key_hash,
+        )
+
         with self._connect() as conn:
             self._initialize(conn)
-            existing = self._fetch(conn, key_hash)
+            existing = conn.execute(
+                f"SELECT {_pt1_reader_projection(conn, PT1_EQUILIBRIUM_TABLE)} "
+                f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+            local_row_exists = existing is not None
+            if existing is None:
+                existing = next(
+                    self._fetch_candidates(
+                        conn,
+                        key_hash,
+                        include_source_indexes=True,
+                    ),
+                    None,
+                )
             insert_source = None
             effective_notices_json = repair_notices_json
+            existing_admission = None
+            existing_fields = None
+            payload_replaced = False
             if existing is not None:
-                entry, existing_decoded = self._entry_from_row(
+                existing_admission = _admit_stored_row(
                     existing,
+                    store_kind="pt1",
                     artifact=artifact,
                     key=key,
                     key_bytes=key_bytes,
                     key_hash=key_hash,
-                    return_decoded=True,
+                    validate_store_schema_version=True,
+                    scope="full",
                 )
-                stale_payload = existing_decoded is None
-                if not stale_payload and (
+            if existing is not None:
+                assert existing_admission is not None
+                entry = existing_admission.entry
+                existing_decoded = existing_admission.decoded_payload
+                existing_fields = existing_admission.stored_columns
+                assert existing_fields is not None
+                payload_replaced = (
+                    existing_admission.stale_payload_codec
+                    or existing_decoded is None
+                )
+                if not payload_replaced and (
                     entry["payload_hash"] != payload_hash
                     or canonical_json_bytes(entry["payload"]) != payload_bytes
                 ):
                     raise PT1PersistentStoreCorrupt(
-                        f"PT-1 payload collision for {artifact}: {key_hash}"
+                        "PT-1 payload conflict for identical cache key: "
+                        f"{artifact}: {key_hash}"
                     )
-                existing_notices_json = _row_repair_notices(existing)
+                existing_notices_json = entry["repair_notices_json"]
                 effective_notices_json = monotonic_repair_notices_json(
                     existing_notices_json,
                     repair_notices_json,
                 )
-                local_row = conn.execute(
-                    f"SELECT 1 FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
-                    (key_hash,),
-                ).fetchone()
-                if local_row is not None:
-                    if stale_payload:
+                if local_row_exists:
+                    disclosure_json = _law_disclosures_for_write(
+                        existing_fields.get("law_disclosures_json"),
+                        incoming_law_disclosures_json,
+                        purpose="recapture",
+                        payload_replaced=payload_replaced,
+                    )
+                    final_row = dict(existing_fields)
+                    if payload_replaced:
+                        final_row.update(
+                            {
+                                "payload_sha256": payload_hash,
+                                "payload_bytes": sqlite3.Binary(payload_bytes),
+                                "payload_codec_version": payload_codec_version,
+                            }
+                        )
+                    final_row["repair_notices_json"] = effective_notices_json
+                    final_row["law_disclosures_json"] = disclosure_json
+                    final_row.update(
+                        {
+                            "_write_key": key,
+                            "_write_physics_bucket_key": physics_bucket_key,
+                            "_write_physics_bucket_bytes": bytes(
+                                candidate_row["physics_key_bytes"]
+                            ),
+                            "_write_physics_bucket_hash": str(
+                                candidate_row["physics_bucket_sha256"]
+                            ),
+                            "_write_rebuild_indexes": True,
+                        }
+                    )
+                    final_row = _gate_row_for_write(final_row)
+                    if payload_replaced:
                         conn.execute(
                             f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
                             "SET payload_sha256 = ?, payload_bytes = ?, "
@@ -2659,182 +5588,114 @@ class PT1PersistentEquilibriumStore:
                         conn,
                         key_hash=key_hash,
                         physics_bucket_key=physics_bucket_key,
-                        physics_bucket_bytes=physics_bucket_bytes,
-                        physics_bucket_hash=physics_bucket_hash,
-                        ladder_values=ladder_values,
+                        physics_bucket_bytes=bytes(
+                            final_row["physics_key_bytes"]
+                        ),
+                        physics_bucket_hash=str(
+                            final_row["physics_bucket_sha256"]
+                        ),
+                        ladder_values={
+                            rung_tag: {
+                                "sha256": final_row[
+                                    _physics_ladder_hash_column(rung_tag)
+                                ],
+                                "distance": final_row[
+                                    _physics_ladder_distance_column(rung_tag)
+                                ],
+                            }
+                            for rung_tag, _sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS
+                        },
                     )
                     self._write_law_disclosures(
                         conn,
                         key_hash,
-                        incoming_disclosures
-                        if stale_payload
-                        else _prefer_law_disclosures(
-                            _law_disclosures_from_json(
-                                existing["law_disclosures_json"]
-                                if "law_disclosures_json" in existing.keys()
-                                else None
-                            ),
-                            incoming_disclosures,
-                        ),
+                        final_row.get("law_disclosures_json"),
                     )
                     return
-                if stale_payload:
+                if payload_replaced:
                     insert_source = None
                 elif effective_notices_json == existing_notices_json:
                     # A read-only row with no disclosure field is not a usable
                     # hit. Copy it locally once this computation measured one.
-                    base_disclosures = _law_disclosures_from_json(
-                        existing["law_disclosures_json"]
-                        if "law_disclosures_json" in existing.keys()
-                        else None
-                    )
-                    preferred = _prefer_law_disclosures(
-                        base_disclosures,
-                        incoming_disclosures,
-                    )
-                    if base_disclosures is not None or preferred is None:
+                    base_disclosures = entry.get("law_disclosures")
+                    if (
+                        base_disclosures is not None
+                        or incoming_disclosures is None
+                    ):
                         return
-                    insert_source = existing
+                    insert_source = existing_fields
                 else:
-                    insert_source = existing
+                    insert_source = existing_fields
             source = insert_source
-            source_key_bytes = (
-                _sqlite_bytes(source["key_bytes"]) if source is not None else key_bytes
+            if source is not None:
+                _admit_stored_row(
+                    existing,
+                    store_kind="pt1",
+                    artifact=artifact,
+                    key=key,
+                    key_bytes=key_bytes,
+                    key_hash=key_hash,
+                    strict_source_validation=self.strict_vapor_gate,
+                    validate_source_provenance=True,
+                    strict_vapor_gate=self.strict_vapor_gate,
+                    scope="full",
+                )
+                for field in (
+                    "request_schema_version",
+                    "code_version",
+                    "corpus_version",
+                    "engine_version",
+                    "data_digests_json",
+                    "created_at",
+                    "git_dirty",
+                ):
+                    candidate_row[field] = source[field]
+                candidate_row["key_bytes"] = source["key_bytes"]
+                candidate_row["payload_bytes"] = source["payload_bytes"]
+                candidate_row["payload_sha256"] = source["payload_sha256"]
+            candidate_row["repair_notices_json"] = effective_notices_json
+            existing_sidecar_raw = (
+                existing_fields.get("law_disclosures_json")
+                if existing_fields is not None
+                else None
             )
-            source_payload_bytes = (
-                _sqlite_bytes(source["payload_bytes"])
-                if source is not None
-                else payload_bytes
+            candidate_row["law_disclosures_json"] = _law_disclosures_for_write(
+                existing_sidecar_raw,
+                incoming_law_disclosures_json,
+                purpose="recapture",
+                payload_replaced=payload_replaced,
             )
-            source_payload_hash = (
-                str(source["payload_sha256"])
-                if source is not None
-                else payload_hash
-            )
-            source_request_schema = (
-                str(source["request_schema_version"])
-                if source is not None
-                else SCHEMA_VERSION
-            )
-            source_code_version = (
-                str(source["code_version"]) if source is not None else _code_version()
-            )
-            source_corpus_version = (
-                source["corpus_version"] if source is not None else None
-            )
-            source_engine_version = (
-                source["engine_version"]
-                if source is not None
-                else _none_or_str(engine_version_provenance)
-            )
-            source_data_digests_json = (
-                str(source["data_digests_json"]) if source is not None else "{}"
-            )
-            source_created_at = (
-                str(source["created_at"])
-                if source is not None
-                else datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-            )
-            source_git_dirty = (
-                int(source["git_dirty"])
-                if source is not None
-                else self._epoch_git_dirty
-            )
+            if source is not None:
+                candidate_row = _gate_row_for_write(candidate_row)
+            insert_values = tuple(candidate_row[column] for column in insert_columns)
+            columns_sql = ", ".join(insert_columns)
+            values_sql = ", ".join("?" for _ in insert_columns)
             conn.execute(
-                f"""
-                INSERT INTO {PT1_EQUILIBRIUM_TABLE} (
-                    key_hash,
-                    artifact,
-                    store_schema_version,
-                    request_schema_version,
-                    key_sha256,
-                    payload_sha256,
-                    payload_codec_version,
-                    key_bytes,
-                    payload_bytes,
-                    code_version,
-                    corpus_version,
-                    engine_version,
-                    data_digests_json,
-                    repair_notices_json,
-                    physics_bucket_schema_version,
-                    physics_bucket_sha256,
-                    replay_scope_sha256,
-                    physics_key_bytes,
-                    physics_bucket_h40_sha256,
-                    physics_bucket_h40_distance,
-                    physics_bucket_h30_sha256,
-                    physics_bucket_h30_distance,
-                    physics_bucket_h40c_sha256,
-                    physics_bucket_h40c_distance,
-                    physics_bucket_h30c_sha256,
-                    physics_bucket_h30c_distance,
-                    created_at,
-                    git_dirty
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    key_hash,
-                    artifact,
-                    PT1_STORE_SCHEMA_VERSION,
-                    source_request_schema,
-                    key_hash,
-                    source_payload_hash,
-                    payload_codec_version,
-                    sqlite3.Binary(source_key_bytes),
-                    sqlite3.Binary(source_payload_bytes),
-                    source_code_version,
-                    source_corpus_version,
-                    source_engine_version,
-                    source_data_digests_json,
-                    effective_notices_json,
-                    PHYSICS_BUCKET_SCHEMA_VERSION,
-                    physics_bucket_hash,
-                    _replay_scope_hash(physics_bucket_key),
-                    sqlite3.Binary(physics_bucket_bytes),
-                    ladder_values["h40"]["sha256"],
-                    ladder_values["h40"]["distance"],
-                    ladder_values["h30"]["sha256"],
-                    ladder_values["h30"]["distance"],
-                    ladder_values["h40c"]["sha256"],
-                    ladder_values["h40c"]["distance"],
-                    ladder_values["h30c"]["sha256"],
-                    ladder_values["h30c"]["distance"],
-                    source_created_at,
-                    source_git_dirty,
-                ),
+                f"INSERT INTO {PT1_EQUILIBRIUM_TABLE} ({columns_sql}) "
+                f"VALUES ({values_sql})",
+                insert_values,
             )
-            stored = None
-            if (
-                existing is not None
-                and not stale_payload
-                and "law_disclosures_json" in existing.keys()
-            ):
-                stored = existing["law_disclosures_json"]
             self._write_law_disclosures(
                 conn,
                 key_hash,
-                _prefer_law_disclosures(
-                    _law_disclosures_from_json(stored),
-                    incoming_disclosures,
-                ),
+                candidate_row.get("law_disclosures_json"),
             )
 
     def _write_law_disclosures(
         self,
         conn: sqlite3.Connection,
         key_hash: str,
-        disclosures: Any,
+        encoded: Any,
     ) -> None:
         if not self._table_has_column(
             conn, PT1_EQUILIBRIUM_TABLE, "law_disclosures_json"
         ):
             return
-        encoded = _law_disclosures_json(disclosures)
+        expression, value = _pt1_sql_value("law_disclosures_json", encoded)
         conn.execute(
             f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
-            "SET law_disclosures_json = ? WHERE key_hash = ?",
-            (encoded, key_hash),
+            f"SET law_disclosures_json = {expression} WHERE key_hash = ?",
+            (value, key_hash),
         )
 
     def get(
@@ -2861,6 +5722,8 @@ class PT1PersistentEquilibriumStore:
         key_bytes: bytes,
         key_hash: str,
     ) -> tuple[dict[str, Any], Any] | None:
+        if _pt1_exact_query_is_unindexable(key):
+            return None
         with self._connect() as conn:
             self._initialize(conn)
             for row in self._fetch_candidates(conn, key_hash):
@@ -2871,6 +5734,7 @@ class PT1PersistentEquilibriumStore:
                     key_bytes=key_bytes,
                     key_hash=key_hash,
                     return_decoded=True,
+                    strict_vapor_gate=self.strict_vapor_gate,
                 )
                 if decoded is None:
                     continue
@@ -2904,20 +5768,30 @@ class PT1PersistentEquilibriumStore:
         query_key: Mapping[str, Any] | None = None,
         return_decoded: bool = False,
     ) -> Any | None:
-        query = f"""
-            SELECT *
-            FROM {{table}}
-            WHERE artifact = ?
-              AND physics_bucket_schema_version = ?
-              AND physics_bucket_sha256 = ?
-              AND replay_scope_sha256 = ?
-            ORDER BY key_hash
-            """
-        params = (
-            artifact,
-            PHYSICS_BUCKET_SCHEMA_VERSION,
-            physics_bucket_hash,
-            _replay_scope_hash(physics_bucket_key),
+        if _ladder_indexability(
+            physics_bucket_key,
+            query_key=query_key,
+        ) is not None:
+            return None
+        bucket_fields = physics_bucket_key.get("physics_bucket")
+        if not isinstance(bucket_fields, Mapping):
+            return None
+        bucket_predicates = (
+            (
+                "physics_bucket_schema_version",
+                "physics_bucket_schema_version = ?",
+                PHYSICS_BUCKET_SCHEMA_VERSION,
+            ),
+            (
+                "physics_bucket_sha256",
+                "physics_bucket_sha256 = ?",
+                physics_bucket_hash,
+            ),
+            (
+                "replay_scope_sha256",
+                "replay_scope_sha256 = ?",
+                _replay_scope_hash(physics_bucket_key),
+            ),
         )
         with self._connect() as conn:
             self._initialize(conn)
@@ -2926,7 +5800,69 @@ class PT1PersistentEquilibriumStore:
             if read_only_table is not None:
                 tables.append(read_only_table)
             for table in tables:
-                rows = conn.execute(query.format(table=table), params)
+                table_columns = set(_pt1_table_columns(conn, table))
+                missing_identity = _pt1_missing_columns(
+                    table_columns,
+                    ("artifact", "key_hash"),
+                )
+                if missing_identity:
+                    raise PT1PersistentStoreCorrupt(
+                        "PT-1 bucket reader table is missing query columns: "
+                        f"fields={','.join(missing_identity)}: {table}"
+                    )
+                missing_indexes = _pt1_missing_columns(
+                    table_columns,
+                    (
+                        "physics_bucket_schema_version",
+                        "physics_bucket_sha256",
+                        "replay_scope_sha256",
+                        "physics_key_bytes",
+                    ),
+                )
+                where = ["artifact = ?"]
+                params: list[Any] = [artifact]
+                for column, predicate, value in bucket_predicates:
+                    if column in table_columns:
+                        where.append(predicate)
+                        params.append(value)
+                rows = conn.execute(
+                    f"SELECT {_pt1_reader_projection(conn, table)} "
+                    f"FROM {table} WHERE {' AND '.join(where)} "
+                    "ORDER BY key_hash",
+                    tuple(params),
+                )
+                if missing_indexes:
+                    for row in rows:
+                        admitted = _admit_stored_row(
+                            row,
+                            store_kind="pt1",
+                            artifact=artifact,
+                            admission_keys=(query_key,) if query_key is not None else (),
+                            validate_store_schema_version=True,
+                            validate_interpolation_domain=True,
+                            validate_physics_bucket_index=True,
+                            validate_unselected_ladder_indexes=False,
+                            strict_vapor_gate=self.strict_vapor_gate,
+                            scope="full",
+                        )
+                        assert admitted is not None
+                        if admitted.stale_payload_codec:
+                            continue
+                        entry = admitted.entry
+                        decoded = admitted.decoded_payload
+                        if (
+                            decoded is None
+                            or entry["physics_bucket_hash"] != physics_bucket_hash
+                            or entry["physics_bucket_key"]
+                            != _json_ready(physics_bucket_key)
+                            or _replay_scope_hash(entry["physics_bucket_key"])
+                            != _replay_scope_hash(physics_bucket_key)
+                        ):
+                            continue
+                        return (
+                            (entry, decoded) if return_decoded else entry
+                        )
+                    continue
                 for row in rows:
                     entry, decoded = self._entry_from_physics_bucket_row(
                         row,
@@ -2935,6 +5871,7 @@ class PT1PersistentEquilibriumStore:
                         physics_bucket_bytes=physics_bucket_bytes,
                         physics_bucket_hash=physics_bucket_hash,
                         query_key=query_key,
+                        strict_vapor_gate=self.strict_vapor_gate,
                     )
                     if decoded is not None:
                         return (entry, decoded) if return_decoded else entry
@@ -2961,8 +5898,10 @@ class PT1PersistentEquilibriumStore:
         exclude_key_hash: str | None = None,
         query_key: Mapping[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
+        if query_key is not None and _ladder_indexability(query_key) is not None:
+            return []
         query = f"""
-            SELECT *
+            SELECT {{columns}}
             FROM {{table}}
             WHERE artifact = ?
               AND replay_scope_sha256 = ?
@@ -2978,50 +5917,48 @@ class PT1PersistentEquilibriumStore:
             if read_only_table is not None:
                 tables.append(read_only_table)
             for table in tables:
-                rows = conn.execute(query.format(table=table), params)
+                table_columns = set(_pt1_table_columns(conn, table))
+                missing = _pt1_missing_columns(
+                    table_columns,
+                    ("artifact", "replay_scope_sha256", "key_hash"),
+                )
+                if missing:
+                    raise PT1PersistentStoreCorrupt(
+                        "PT-1 interpolation reader table is missing query columns: "
+                        f"fields={','.join(missing)}: {table}"
+                    )
+                rows = conn.execute(
+                    query.format(
+                        table=table,
+                        columns=_pt1_reader_projection(conn, table),
+                    ),
+                    params,
+                )
                 for row in rows:
                     row_hash = str(row["key_hash"])
-                    if exclude_key_hash is not None and row_hash == exclude_key_hash:
+                    if row_hash == exclude_key_hash or row_hash in seen_hashes:
                         continue
-                    if row_hash in seen_hashes:
-                        continue
-                    seen_hashes.add(row_hash)
-                    if row["replay_scope_sha256"] != replay_scope_sha256:
-                        raise PT1PersistentStoreCorrupt(
-                            f"PT-1 row replay scope hash mismatch: {row_hash}"
-                        )
-                    row_key_bytes = _pt1_row_bytes(
-                        row["key_bytes"],
-                        field="key",
-                        key_hash=row_hash,
-                    )
-                    row_key = _pt1_row_key(row_key_bytes, key_hash=row_hash)
-                    entry, decoded = self._entry_from_row(
+                    admitted = _admit_stored_row(
                         row,
+                        store_kind="pt1",
                         artifact=artifact,
-                        key=row_key,
-                        key_bytes=row_key_bytes,
-                        key_hash=row_hash,
-                        return_decoded=True,
                         expected_replay_scope_sha256=replay_scope_sha256,
-                        decoded_row_key=row_key,
-                        admission_keys=(
-                            (row_key, query_key)
-                            if query_key is not None
-                            else (row_key,)
-                        ),
+                        admission_keys=(query_key,) if query_key is not None else (),
+                        validate_store_schema_version=True,
+                        validate_interpolation_domain=True,
+                        validate_physics_bucket_index=False,
+                        validate_unselected_ladder_indexes=False,
+                        strict_vapor_gate=self.strict_vapor_gate,
+                        scope="full",
                     )
-                    if decoded is None and artifact != "equilibrium_post_record":
+                    assert admitted is not None
+                    seen_hashes.add(row_hash)
+                    if admitted.stale_payload_codec:
                         continue
-                    if artifact == "equilibrium_post_record":
-                        try:
-                            validate_reduced_real_equilibrium_record_key(
-                                artifact,
-                                row_key,
-                                entry["payload"],
-                            )
-                        except RuntimeError:
-                            continue
+                    entry = admitted.entry
+                    decoded = admitted.decoded_payload
+                    if decoded is None:
+                        continue
                     candidates.append(
                         {
                             "artifact": artifact,
@@ -3070,10 +6007,19 @@ class PT1PersistentEquilibriumStore:
         query_key: Mapping[str, Any] | None = None,
         return_decoded: bool = False,
     ) -> Any | None:
+        if _ladder_indexability(
+            rung_key,
+            rung_tag=rung_tag,
+            query_key=query_key,
+        ) is not None:
+            return None
+        rung_fields = rung_key.get("physics_bucket")
+        if not isinstance(rung_fields, Mapping):
+            return None
         hash_column = _physics_ladder_hash_column(rung_tag)
         distance_column = _physics_ladder_distance_column(rung_tag)
         query = f"""
-            SELECT *
+            SELECT {{columns}}
             FROM {{table}}
             WHERE artifact = ?
               AND replay_scope_sha256 = ?
@@ -3095,7 +6041,29 @@ class PT1PersistentEquilibriumStore:
             best_decoded: Any = None
             best_sort: tuple[float, str] | None = None
             for table in tables:
-                rows = conn.execute(query.format(table=table), params)
+                table_columns = set(_pt1_table_columns(conn, table))
+                missing = _pt1_missing_columns(
+                    table_columns,
+                    (
+                        "artifact",
+                        "replay_scope_sha256",
+                        hash_column,
+                        distance_column,
+                        "key_hash",
+                    ),
+                )
+                if missing:
+                    raise PT1PersistentStoreCorrupt(
+                        "PT-1 ladder reader table is missing query columns: "
+                        f"fields={','.join(missing)}: {table}"
+                    )
+                rows = conn.execute(
+                    query.format(
+                        table=table,
+                        columns=_pt1_reader_projection(conn, table),
+                    ),
+                    params,
+                )
                 for row in rows:
                     entry, decoded = self._entry_from_physics_ladder_bucket_row(
                         row,
@@ -3104,6 +6072,7 @@ class PT1PersistentEquilibriumStore:
                         rung_key=rung_key,
                         rung_hash=rung_hash,
                         query_key=query_key,
+                        strict_vapor_gate=self.strict_vapor_gate,
                     )
                     if decoded is None:
                         continue
@@ -3118,9 +6087,7 @@ class PT1PersistentEquilibriumStore:
                         )
                         if not bool(budget["accepted"]):
                             continue
-                    row_distance = float(
-                        row[_physics_ladder_distance_column(rung_tag)]
-                    )
+                    row_distance = float(row[distance_column])
                     sort_key = (row_distance, str(entry["key_hash"]))
                     if best_sort is None or sort_key < best_sort:
                         best_sort = sort_key
@@ -3129,6 +6096,35 @@ class PT1PersistentEquilibriumStore:
             if return_decoded and best_entry is not None:
                 return best_entry, best_decoded
             return best_entry
+
+    def _entry_from_physics_ladder_bucket_row(
+        self,
+        row: sqlite3.Row,
+        *,
+        artifact: str,
+        rung_tag: str,
+        rung_key: Mapping[str, Any],
+        rung_hash: str,
+        query_key: Mapping[str, Any] | None = None,
+        strict_vapor_gate: bool = False,
+    ) -> tuple[dict[str, Any], Any]:
+        admitted = _admit_stored_row(
+            row,
+            store_kind="pt1",
+            artifact=artifact,
+            admission_keys=(query_key,) if query_key is not None else (),
+            validate_store_schema_version=True,
+            rung_tag=rung_tag,
+            rung_key=rung_key,
+            rung_hash=rung_hash,
+            validate_interpolation_domain=True,
+            validate_physics_bucket_index=False,
+            validate_unselected_ladder_indexes=False,
+            strict_vapor_gate=strict_vapor_gate,
+            scope="full",
+        )
+        assert admitted is not None
+        return admitted.entry, admitted.decoded_payload
 
     def _connect(self) -> sqlite3.Connection:
         timeout_sec = self._shard_busy_timeout_ms / 1000.0
@@ -3160,15 +6156,11 @@ class PT1PersistentEquilibriumStore:
                 self.read_only_base_db_path,
             )
             return
-        uri = self._sqlite_readonly_uri(self.read_only_base_db_path)
+        uri = _sqlite_readonly_uri(self.read_only_base_db_path)
         conn.execute(
             f"ATTACH DATABASE ? AS {PT1_READ_ONLY_BASE_ALIAS}",
             (uri,),
         )
-
-    @staticmethod
-    def _sqlite_readonly_uri(path: Path) -> str:
-        return f"{path.resolve().as_uri()}?mode=ro"
 
     def _read_only_equilibrium_table(self, conn: sqlite3.Connection) -> str | None:
         alias = PT1_READ_ONLY_BASE_ALIAS
@@ -3224,32 +6216,48 @@ class PT1PersistentEquilibriumStore:
             """
         )
         self._ensure_physics_bucket_columns(conn)
-        conn.execute(
-            f"""
-            CREATE INDEX IF NOT EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_artifact
-            ON {PT1_EQUILIBRIUM_TABLE}(artifact)
-            """
-        )
-        conn.execute(
-            f"""
-            CREATE INDEX IF NOT EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_engine_version
-            ON {PT1_EQUILIBRIUM_TABLE}(engine_version)
-            """
-        )
-        conn.execute(
-            f"""
-            CREATE INDEX IF NOT EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_physics
-            ON {PT1_EQUILIBRIUM_TABLE}(
-                artifact,
-                physics_bucket_schema_version,
-                physics_bucket_sha256,
-                replay_scope_sha256
+        table_columns = set(_pt1_table_columns(conn, PT1_EQUILIBRIUM_TABLE))
+        if "artifact" in table_columns:
+            conn.execute(
+                f"""
+                CREATE INDEX IF NOT EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_artifact
+                ON {PT1_EQUILIBRIUM_TABLE}(artifact)
+                """
             )
-            """
-        )
+        if "engine_version" in table_columns:
+            conn.execute(
+                f"""
+                CREATE INDEX IF NOT EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_engine_version
+                ON {PT1_EQUILIBRIUM_TABLE}(engine_version)
+                """
+            )
+        if {
+            "artifact",
+            "physics_bucket_schema_version",
+            "physics_bucket_sha256",
+            "replay_scope_sha256",
+        } <= table_columns:
+            conn.execute(
+                f"""
+                CREATE INDEX IF NOT EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_physics
+                ON {PT1_EQUILIBRIUM_TABLE}(
+                    artifact,
+                    physics_bucket_schema_version,
+                    physics_bucket_sha256,
+                    replay_scope_sha256
+                )
+                """
+            )
         for rung_tag, _sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS:
             hash_column = _physics_ladder_hash_column(rung_tag)
             distance_column = _physics_ladder_distance_column(rung_tag)
+            if not {
+                "artifact",
+                "replay_scope_sha256",
+                hash_column,
+                distance_column,
+            } <= table_columns:
+                continue
             conn.execute(
                 f"""
                 CREATE INDEX IF NOT EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_{rung_tag}
@@ -3266,20 +6274,13 @@ class PT1PersistentEquilibriumStore:
             f"SELECT value FROM {PT1_METADATA_TABLE} WHERE key = ?",
             ("store_schema_version",),
         ).fetchone()
-        if (
-            metadata is not None
-            and metadata["value"] not in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
-        ):
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 persistent store schema version drift: "
-                f"{metadata['value']} != {PT1_STORE_SCHEMA_VERSION}"
-            )
+        metadata_version = _pt1_store_schema_metadata_version(metadata)
         conn.execute(
             f"UPDATE {PT1_EQUILIBRIUM_TABLE} SET store_schema_version = ? "
             "WHERE store_schema_version = ?",
             (PT1_STORE_SCHEMA_VERSION, PT1_LEGACY_STORE_SCHEMA_VERSION),
         )
-        if metadata is not None and metadata["value"] != PT1_STORE_SCHEMA_VERSION:
+        if metadata is not None and metadata_version != PT1_STORE_SCHEMA_VERSION:
             conn.execute(
                 f"UPDATE {PT1_METADATA_TABLE} SET value = ? WHERE key = ?",
                 (PT1_STORE_SCHEMA_VERSION, "store_schema_version"),
@@ -3293,10 +6294,7 @@ class PT1PersistentEquilibriumStore:
         )
 
     def _ensure_physics_bucket_columns(self, conn: sqlite3.Connection) -> None:
-        existing = {
-            str(row["name"])
-            for row in conn.execute(f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})")
-        }
+        existing = set(_pt1_table_columns(conn, PT1_EQUILIBRIUM_TABLE))
         columns = {
             "corpus_version": "TEXT",
             "payload_codec_version": "INTEGER",
@@ -3325,12 +6323,7 @@ class PT1PersistentEquilibriumStore:
                 except sqlite3.OperationalError as exc:
                     if f"duplicate column name: {name}" not in str(exc).casefold():
                         raise
-                    existing = {
-                        str(row["name"])
-                        for row in conn.execute(
-                            f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
-                        )
-                    }
+                    existing = set(_pt1_table_columns(conn, PT1_EQUILIBRIUM_TABLE))
                     if name not in existing:
                         raise
                 else:
@@ -3362,13 +6355,6 @@ class PT1PersistentEquilibriumStore:
                 physics_bucket_h30c_sha256 = ?,
                 physics_bucket_h30c_distance = ?
             WHERE key_hash = ?
-              AND (
-                  physics_bucket_sha256 IS NULL
-                  OR physics_bucket_h40_sha256 IS NULL
-                  OR physics_bucket_h30_sha256 IS NULL
-                  OR physics_bucket_h40c_sha256 IS NULL
-                  OR physics_bucket_h30c_sha256 IS NULL
-              )
             """,
             (
                 PHYSICS_BUCKET_SCHEMA_VERSION,
@@ -3391,61 +6377,57 @@ class PT1PersistentEquilibriumStore:
         self,
         conn: sqlite3.Connection,
         key_hash: str,
-    ) -> sqlite3.Row | None:
+    ) -> Mapping[str, Any] | None:
         return next(self._fetch_candidates(conn, key_hash), None)
 
     def _fetch_candidates(
         self,
         conn: sqlite3.Connection,
         key_hash: str,
-    ) -> Iterator[sqlite3.Row]:
+        *,
+        include_source_indexes: bool = False,
+    ) -> Iterator[Mapping[str, Any]]:
         tables = [PT1_EQUILIBRIUM_TABLE]
         read_only_table = self._read_only_equilibrium_table(conn)
         if read_only_table is not None:
             tables.append(read_only_table)
         for table in tables:
-            repair_column = (
-                "repair_notices_json"
-                if self._table_has_column(conn, table, "repair_notices_json")
-                else "NULL"
+            is_attached = "." in table
+            table_columns = set(_pt1_table_columns(conn, table))
+            if is_attached:
+                _pt1_classify_table_layout(table_columns)
+            missing = _pt1_missing_columns(table_columns, ("key_hash",))
+            if missing:
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 exact reader table is missing query columns: "
+                    f"fields={','.join(missing)}: {table}"
+                )
+            optional_index_columns = set(_pt1_physics_index_column_names())
+            columns = tuple(
+                column
+                for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
+                if column not in optional_index_columns
             )
-            law_column = (
-                "law_disclosures_json"
-                if self._table_has_column(conn, table, "law_disclosures_json")
-                else "NULL"
-            )
-            codec_version_column = (
-                "payload_codec_version"
-                if self._table_has_column(conn, table, "payload_codec_version")
-                else "NULL"
+            if include_source_indexes:
+                columns += tuple(
+                    column
+                    for column in _pt1_physics_index_column_names()
+                    if column in table_columns
+                )
+            selected_columns = _pt1_sql_projection(
+                columns,
+                available_columns=table_columns,
             )
             row = conn.execute(
                 f"""
-                SELECT
-                    key_hash,
-                    artifact,
-                    store_schema_version,
-                    request_schema_version,
-                    key_sha256,
-                    payload_sha256,
-                    {codec_version_column} AS payload_codec_version,
-                    key_bytes,
-                    payload_bytes,
-                    code_version,
-                    corpus_version,
-                    engine_version,
-                    data_digests_json,
-                    created_at,
-                    git_dirty,
-                    {repair_column} AS repair_notices_json,
-                    {law_column} AS law_disclosures_json
+                SELECT {selected_columns}
                 FROM {table}
                 WHERE key_hash = ?
                 """,
                 (key_hash,),
             ).fetchone()
             if row is not None:
-                yield row
+                yield _PT1StoredRow(row, table_columns=table_columns)
 
     @staticmethod
     def _table_has_column(
@@ -3453,354 +6435,108 @@ class PT1PersistentEquilibriumStore:
         table: str,
         column: str,
     ) -> bool:
-        if "." in table:
-            schema, table_name = table.split(".", 1)
-            rows = conn.execute(f"PRAGMA {schema}.table_info({table_name})")
-        else:
-            rows = conn.execute(f"PRAGMA table_info({table})")
-        return any(str(row["name"]) == column for row in rows)
+        return column in _pt1_table_columns(conn, table)
 
     def _entry_from_row(
         self,
-        row: sqlite3.Row,
+        row: sqlite3.Row | Mapping[str, Any],
         *,
         artifact: str,
-        key: Mapping[str, Any],
-        key_bytes: bytes,
-        key_hash: str,
+        key: Mapping[str, Any] | None = None,
+        key_bytes: bytes | None = None,
+        key_hash: str | None = None,
         return_decoded: bool = False,
         admission_keys: Sequence[Mapping[str, Any]] | None = None,
         expected_replay_scope_sha256: str | None = None,
-        decoded_row_key: Mapping[str, Any] | None = None,
+        strict_vapor_gate: bool = False,
     ) -> Any:
-        row_key_bytes = _pt1_row_bytes(
-            row["key_bytes"],
-            field="key",
+        admitted = _admit_stored_row(
+            row,
+            store_kind="pt1",
+            artifact=artifact,
+            key=key,
+            key_bytes=key_bytes,
             key_hash=key_hash,
+            admission_keys=admission_keys,
+            expected_replay_scope_sha256=expected_replay_scope_sha256,
+            validate_store_schema_version=True,
+            validate_interpolation_domain=True,
+            validate_physics_bucket_index=False,
+            validate_unselected_ladder_indexes=False,
+            strict_vapor_gate=strict_vapor_gate,
+            scope="full",
         )
-        row_payload_bytes = _pt1_row_bytes(
-            row["payload_bytes"],
-            field="payload",
-            key_hash=key_hash,
+        assert admitted is not None
+        entry = dict(admitted.entry)
+        entry.pop("physics_bucket_hash", None)
+        return (
+            (entry, admitted.decoded_payload)
+            if return_decoded
+            else entry
         )
-        payload_codec_version = (
-            row["payload_codec_version"]
-            if "payload_codec_version" in row.keys()
-            else None
-        )
-        if row["store_schema_version"] not in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS:
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 row store schema version drift: "
-                f"{row['store_schema_version']} != {PT1_STORE_SCHEMA_VERSION}"
-            )
-        if row["artifact"] != artifact:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row artifact mismatch for {artifact}: {key_hash}"
-            )
-        if row["key_hash"] != key_hash or row["key_sha256"] != key_hash:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row key hash mismatch for {artifact}: {key_hash}"
-            )
-        if _sha256(row_key_bytes) != key_hash:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row key bytes hash mismatch for {artifact}: {key_hash}"
-            )
-        if row_key_bytes != key_bytes:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row canonical request bytes mismatch: {key_hash}"
-            )
-        if _sha256(row_payload_bytes) != row["payload_sha256"]:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row payload bytes mismatch: {key_hash}"
-            )
-        row_key = (
-            decoded_row_key
-            if decoded_row_key is not None
-            else _pt1_row_key(row_key_bytes, key_hash=key_hash)
-        )
-        try:
-            canonical_key_bytes = canonical_json_bytes(row_key)
-        except (TypeError, ValueError, OverflowError, RecursionError) as exc:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row request key cannot be canonicalized: {key_hash}"
-            ) from exc
-        if canonical_key_bytes != row_key_bytes:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row non-canonical request bytes: {key_hash}"
-            )
-        if row_key != _json_ready(key):
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row canonical request mismatch: {key_hash}"
-            )
-        if expected_replay_scope_sha256 is not None:
-            try:
-                row_replay_scope = _replay_scope_hash(
-                    canonical_physics_bucket_key_from_replay_key(row_key)
-                )
-            except (
-                AttributeError,
-                KeyError,
-                TypeError,
-                ValueError,
-                OverflowError,
-                RecursionError,
-            ) as exc:
-                raise PT1PersistentStoreCorrupt(
-                    f"PT-1 row exact key replay scope is invalid: {key_hash}"
-                ) from exc
-            if row_replay_scope != expected_replay_scope_sha256:
-                raise PT1PersistentStoreCorrupt(
-                    f"PT-1 row exact key replay scope mismatch: {key_hash}"
-                )
-        row_payload = _pt1_row_json(
-            row_payload_bytes,
-            field="payload",
-            key_hash=key_hash,
-        )
-        try:
-            canonical_payload_bytes = _payload_integrity_bytes(row_payload)
-        except (TypeError, ValueError, OverflowError, RecursionError) as exc:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row payload cannot be canonicalized: {key_hash}"
-            ) from exc
-        if canonical_payload_bytes != row_payload_bytes:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row non-canonical payload bytes: {key_hash}"
-            )
-        admission = _decode_payload_for_admission(
-            artifact,
-            row_payload,
-            payload_codec_version=payload_codec_version,
-            keys=tuple(admission_keys) if admission_keys is not None else (key,),
-        )
-        if admission is None:
-            admitted_payload = copy.deepcopy(row_payload)
-        else:
-            validate_reduced_real_equilibrium_record_key(
-                artifact,
-                row_key,
-                row_payload,
-            )
-            admitted_payload = copy.deepcopy(dict(row_payload))
-        repair_notices_json = _row_repair_notices(row)
-        validate_repair_notices_json(repair_notices_json)
-        entry = {
-            "artifact": artifact,
-            "key": copy.deepcopy(dict(row_key)),
-            "key_hash": key_hash,
-            "key_bytes": row_key_bytes.decode("utf-8"),
-            "payload": admitted_payload,
-            "payload_hash": row["payload_sha256"],
-            "payload_codec_version": payload_codec_version,
-            "repair_notices_json": repair_notices_json,
-            "law_disclosures": _law_disclosures_from_json(
-                row["law_disclosures_json"]
-                if "law_disclosures_json" in row.keys()
-                else None
-            ),
-            "cache_state": "live_fill",
-        }
-        return (entry, admission) if return_decoded else entry
 
     def _entry_from_physics_bucket_row(
         self,
-        row: sqlite3.Row,
+        row: sqlite3.Row | Mapping[str, Any],
         *,
         artifact: str,
         physics_bucket_key: Mapping[str, Any],
         physics_bucket_bytes: bytes,
         physics_bucket_hash: str,
         query_key: Mapping[str, Any] | None = None,
+        strict_vapor_gate: bool = False,
     ) -> tuple[dict[str, Any], Any]:
-        row_physics_bytes = _pt1_row_bytes(
-            row["physics_key_bytes"],
-            field="physics bucket key",
-            key_hash=str(row["key_hash"]),
-        )
-        if row["physics_bucket_schema_version"] != PHYSICS_BUCKET_SCHEMA_VERSION:
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 row physics bucket schema drift: "
-                f"{row['physics_bucket_schema_version']} != "
-                f"{PHYSICS_BUCKET_SCHEMA_VERSION}"
-            )
-        if row["physics_bucket_sha256"] != physics_bucket_hash:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row physics bucket hash mismatch: {physics_bucket_hash}"
-            )
-        if row["replay_scope_sha256"] != _replay_scope_hash(physics_bucket_key):
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row replay scope hash mismatch: {physics_bucket_hash}"
-            )
-        if row_physics_bytes != physics_bucket_bytes:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row physics bucket bytes mismatch: {physics_bucket_hash}"
-            )
-        row_key_hash = str(row["key_hash"])
-        row_key_bytes = _pt1_row_bytes(
-            row["key_bytes"],
-            field="key",
-            key_hash=row_key_hash,
-        )
-        row_key = _pt1_row_key(row_key_bytes, key_hash=row_key_hash)
-        try:
-            exact_physics_key = canonical_physics_bucket_key_from_replay_key(
-                row_key
-            )
-            exact_physics_bytes = canonical_json_bytes(exact_physics_key)
-        except (
-            AttributeError,
-            KeyError,
-            TypeError,
-            ValueError,
-            OverflowError,
-            RecursionError,
-        ) as exc:
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 row exact key cannot reproduce physics bucket: "
-                f"{physics_bucket_hash}"
-            ) from exc
-        if (
-            exact_physics_bytes != physics_bucket_bytes
-            or _sha256(exact_physics_bytes) != physics_bucket_hash
-        ):
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 row exact key does not reproduce physics bucket: "
-                f"{physics_bucket_hash}"
-            )
-        entry, decoded = self._entry_from_row(
+        admitted = _admit_stored_row(
             row,
+            store_kind="pt1",
             artifact=artifact,
-            key=row_key,
-            key_bytes=row_key_bytes,
-            key_hash=str(row["key_hash"]),
-            return_decoded=True,
-            decoded_row_key=row_key,
-            admission_keys=(
-                (row_key, query_key)
-                if query_key is not None
-                else (row_key,)
-            ),
+            admission_keys=(query_key,) if query_key is not None else (),
+            physics_bucket_key=physics_bucket_key,
+            physics_bucket_bytes=physics_bucket_bytes,
+            physics_bucket_hash=physics_bucket_hash,
+            validate_store_schema_version=True,
+            validate_interpolation_domain=True,
+            validate_unselected_ladder_indexes=False,
+            strict_vapor_gate=strict_vapor_gate,
+            scope="full",
         )
-        return entry, decoded
+        assert admitted is not None
+        return admitted.entry, admitted.decoded_payload
 
-    def _entry_from_physics_ladder_bucket_row(
+
+class _PT1RowAdmissionRequest(dict[str, Any]):
+    """Carry copy-specific admission options through the one-argument hook."""
+
+    def __init__(
         self,
-        row: sqlite3.Row,
+        row: Mapping[str, Any],
         *,
-        artifact: str,
-        rung_tag: str,
-        rung_key: Mapping[str, Any],
-        rung_hash: str,
-        query_key: Mapping[str, Any] | None = None,
-    ) -> tuple[dict[str, Any], Any]:
-        row_hash = row[_physics_ladder_hash_column(rung_tag)]
-        if row_hash != rung_hash:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row {rung_tag} physics bucket hash mismatch: {rung_hash}"
-            )
-        if row["replay_scope_sha256"] != _replay_scope_hash(rung_key):
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row {rung_tag} replay scope hash mismatch: {rung_hash}"
-            )
-        row_distance = row[_physics_ladder_distance_column(rung_tag)]
-        if row_distance is None:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row {rung_tag} distance is missing: {rung_hash}"
-            )
-        try:
-            indexed_distance = float(row_distance)
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row {rung_tag} distance is invalid: {rung_hash}"
-            ) from exc
-        if not math.isfinite(indexed_distance):
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row {rung_tag} distance is invalid: {rung_hash}"
-            )
-        row_key_hash = str(row["key_hash"])
-        row_key_bytes = _pt1_row_bytes(
-            row["key_bytes"],
-            field="key",
-            key_hash=row_key_hash,
+        admission_options: Mapping[str, Any],
+        return_admission: bool = False,
+    ) -> None:
+        super().__init__(row)
+        self.admission_options = dict(admission_options)
+        self.return_admission = return_admission
+        self.table_columns = frozenset(
+            getattr(row, "table_columns", row.keys())
         )
-        row_key = _pt1_row_key(row_key_bytes, key_hash=row_key_hash)
-        try:
-            row_rung_key = canonical_physics_ladder_bucket_key_from_replay_key(
-                row_key,
-                rung_tag,
-            )
-            row_rung_hash = _sha256(canonical_json_bytes(row_rung_key))
-            expected_distance = physics_ladder_bucket_distance_from_replay_key(
-                row_key,
-                rung_tag,
-            )
-        except (
-            AttributeError,
-            KeyError,
-            TypeError,
-            ValueError,
-            OverflowError,
-            RecursionError,
-        ) as exc:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row exact key cannot reproduce {rung_tag} index: {rung_hash}"
-            ) from exc
-        if row_rung_hash != rung_hash:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row exact key does not reproduce {rung_tag} hash: {rung_hash}"
-            )
-        if indexed_distance != expected_distance:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row {rung_tag} distance mismatch: {rung_hash}"
-            )
-        entry, decoded = self._entry_from_row(
-            row,
-            artifact=artifact,
-            key=row_key,
-            key_bytes=row_key_bytes,
-            key_hash=str(row["key_hash"]),
-            return_decoded=True,
-            decoded_row_key=row_key,
-            admission_keys=(
-                (row_key, query_key)
-                if query_key is not None
-                else (row_key,)
-            ),
-        )
-        return entry, decoded
 
 
 def _pt1_row_admission(
     row: Mapping[str, Any],
-) -> bool:
-    """Return whether a stored PT-1 row passes current codec admission."""
+) -> bool | _AdmittedStoredRow:
+    """Keep the copy hook while returning the one admission result to its caller."""
 
-    try:
-        key_hash = str(row["key_hash"])
-        key_bytes = _sqlite_bytes(row["key_bytes"])
-        payload_bytes = _sqlite_bytes(row["payload_bytes"])
-        key = json.loads(key_bytes.decode("utf-8"))
-        payload = json.loads(payload_bytes.decode("utf-8"))
-        canonical_key_bytes = canonical_json_bytes(key)
-        canonical_payload_bytes = canonical_json_bytes(payload)
-    except (KeyError, TypeError, ValueError, UnicodeDecodeError, OverflowError):
-        return False
-    if (
-        not isinstance(key, Mapping)
-        or not isinstance(payload, Mapping)
-        or canonical_key_bytes != key_bytes
-        or canonical_payload_bytes != payload_bytes
-        or _sha256(key_bytes) != key_hash
-        or row["key_sha256"] != key_hash
-        or _sha256(payload_bytes) != row["payload_sha256"]
-    ):
-        return False
-    return _decode_payload_for_admission(
-        str(row["artifact"]),
-        payload,
-        payload_codec_version=row["payload_codec_version"],
-        keys=(key,),
-    ) is not None
+    options = (
+        row.admission_options
+        if isinstance(row, _PT1RowAdmissionRequest)
+        else {}
+    )
+    admitted = _admit_stored_row(row, store_kind="pt1", **options)
+    assert admitted is not None
+    if isinstance(row, _PT1RowAdmissionRequest) and row.return_admission:
+        return admitted
+    return admitted.decoded_payload is not None
 
 
 def _pt1_cache_merge_identity(
@@ -3820,12 +6556,12 @@ def _copy_pt1_equilibrium_rows(
     *,
     require_capture_epoch_match: bool,
     key_hashes: Iterable[str] | None = None,
+    strict_source_validation: bool = False,
 ) -> dict[str, Any]:
-    """Migrate the target, then atomically merge source rows by column name."""
+    """Validate source layouts before creating the target and merging rows."""
 
     target_path = Path(target_path).expanduser()
     target_resolved = target_path.resolve()
-    target_store = PT1PersistentEquilibriumStore(target_path)
     sources: list[Path] = []
     for source_path in source_paths:
         source_path = Path(source_path).expanduser()
@@ -3835,43 +6571,69 @@ def _copy_pt1_equilibrium_rows(
             raise FileNotFoundError(f"PT-1 cache source does not exist: {source_path}")
         sources.append(source_path)
 
-    selected_hashes = None if key_hashes is None else {str(item) for item in key_hashes}
-    with target_store._connect() as target_conn:
-        target_conn.execute("BEGIN IMMEDIATE")
-        target_columns = tuple(
-            str(row["name"])
-            for row in target_conn.execute(
-                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
-            )
-        )
-        original_target_rows = {
-            str(row["key_hash"]): dict(row)
-            for row in target_conn.execute(
-                f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE}"
-            )
-        }
-        planned_rows = dict(original_target_rows)
-        planned_admission = {
-            key_hash: _pt1_row_admission(row)
-            for key_hash, row in original_target_rows.items()
-        }
-        changed_rows: dict[str, dict[str, Any]] = {}
-        source_summaries: list[dict[str, Any]] = []
-
+    source_connections_by_path: dict[Path, sqlite3.Connection] = {}
+    try:
         for source_path in sources:
-            source_uri = f"{source_path.resolve().as_uri()}?mode=ro"
+            if source_path in source_connections_by_path:
+                continue
+            source_uri = _sqlite_readonly_uri(source_path)
             source_conn = sqlite3.connect(source_uri, uri=True)
+            source_connections_by_path[source_path] = source_conn
             source_conn.row_factory = sqlite3.Row
-            try:
-                source_columns = {
-                    str(row["name"])
-                    for row in source_conn.execute(
-                        f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
+            _pt1_copyable_table_columns(
+                source_conn,
+                PT1_EQUILIBRIUM_TABLE,
+            )
+
+        selected_hashes = (
+            None if key_hashes is None else {str(item) for item in key_hashes}
+        )
+        target_store = PT1PersistentEquilibriumStore(target_path)
+        with target_store._connect() as target_conn:
+            target_conn.execute("BEGIN IMMEDIATE")
+            target_columns = _pt1_table_columns(target_conn, PT1_EQUILIBRIUM_TABLE)
+            original_target_rows: dict[str, dict[str, Any]] = {}
+            original_target_admission: dict[str, _AdmittedStoredRow] = {}
+            for row in target_conn.execute(
+                f"SELECT {_pt1_reader_projection(target_conn, PT1_EQUILIBRIUM_TABLE)} "
+                f"FROM {PT1_EQUILIBRIUM_TABLE}"
+            ):
+                admitted = _pt1_row_admission(
+                    _PT1RowAdmissionRequest(
+                        row,
+                        admission_options={
+                            "validate_interpolation_domain": True,
+                            "scope": "full",
+                        },
+                        return_admission=True,
                     )
-                }
+                )
+                assert (
+                    isinstance(admitted, _AdmittedStoredRow)
+                    and admitted.stored_columns is not None
+                )
+                key_hash = str(admitted.entry["key_hash"])
+                original_target_rows[key_hash] = admitted.stored_columns
+                original_target_admission[key_hash] = admitted
+            planned_rows = dict(original_target_rows)
+            planned_admission = {
+                key_hash: admitted.decoded_payload is not None
+                for key_hash, admitted in original_target_admission.items()
+            }
+            changed_rows: dict[str, dict[str, Any]] = {}
+            source_summaries: list[dict[str, Any]] = []
+
+            for source_path in sources:
+                source_conn = source_connections_by_path[source_path]
+                source_columns = _pt1_table_columns(
+                    source_conn,
+                    PT1_EQUILIBRIUM_TABLE,
+                )
+                source_projection = _pt1_sql_projection(source_columns)
                 if selected_hashes is None:
                     source_rows = source_conn.execute(
-                        f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE}"
+                        f"SELECT {source_projection} "
+                        f"FROM {PT1_EQUILIBRIUM_TABLE}"
                     ).fetchall()
                 elif not selected_hashes:
                     source_rows = []
@@ -3883,110 +6645,198 @@ def _copy_pt1_equilibrium_rows(
                         placeholders = ",".join("?" for _ in batch)
                         source_rows.extend(
                             source_conn.execute(
-                                f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} "
+                                f"SELECT {source_projection} "
+                                f"FROM {PT1_EQUILIBRIUM_TABLE} "
                                 f"WHERE key_hash IN ({placeholders})",
                                 tuple(batch),
                             ).fetchall()
                         )
-            finally:
-                source_conn.close()
 
-            inserted = 0
-            replaced = 0
-            for source_row in source_rows:
-                key_hash = str(source_row["key_hash"])
-                incoming_row = {
-                    column: source_row[column] if column in source_columns else None
-                    for column in target_columns
-                }
-                incoming_row["store_schema_version"] = PT1_STORE_SCHEMA_VERSION
-                incoming_admitted = _pt1_row_admission(incoming_row)
-                existing_row = planned_rows.get(key_hash)
-                if existing_row is None:
-                    planned_rows[key_hash] = incoming_row
-                    planned_admission[key_hash] = incoming_admitted
-                    changed_rows[key_hash] = incoming_row
-                    inserted += 1
-                    continue
-
-                existing_admitted = planned_admission[key_hash]
-                if existing_admitted and incoming_admitted:
-                    if _pt1_cache_merge_identity(
-                        existing_row,
-                        require_capture_epoch_match=require_capture_epoch_match,
-                    ) != _pt1_cache_merge_identity(
-                        incoming_row,
-                        require_capture_epoch_match=require_capture_epoch_match,
-                    ):
-                        raise _PT1CacheMergeCollision(
-                            f"PT-1 cache collision while merging {key_hash}"
-                        )
-                    merged_row = dict(incoming_row)
-                    merged_row["repair_notices_json"] = monotonic_repair_notices_json(
-                        existing_row.get("repair_notices_json"),
-                        incoming_row.get("repair_notices_json"),
+                inserted = 0
+                replaced = 0
+                for source_row in source_rows:
+                    source_row_for_copy = dict(source_row)
+                    source_store_stamp = source_row_for_copy.get(
+                        "store_schema_version"
                     )
-                    merged_disclosures = _prefer_law_disclosures(
+                    if source_store_stamp == "pt1":
+                        source_row_for_copy["store_schema_version"] = (
+                            PT1_STORE_SCHEMA_VERSION
+                        )
+                    incoming_admission = _pt1_row_admission(
+                        _PT1RowAdmissionRequest(
+                            source_row_for_copy,
+                            admission_options={
+                                "output_columns": target_columns,
+                                "strict_source_validation": strict_source_validation,
+                                "strict_vapor_gate": strict_source_validation,
+                                "validate_interpolation_domain": True,
+                                "scope": "full",
+                                "validate_store_schema_version": (
+                                    source_store_stamp is not None
+                                ),
+                            },
+                            return_admission=True,
+                        )
+                    )
+                    assert (
+                        isinstance(incoming_admission, _AdmittedStoredRow)
+                        and incoming_admission.stored_columns is not None
+                    )
+                    incoming_row = incoming_admission.stored_columns
+                    key_hash = str(incoming_admission.entry["key_hash"])
+                    incoming_admitted = incoming_admission.decoded_payload is not None
+                    existing_row = planned_rows.get(key_hash)
+                    if existing_row is None:
+                        inserted_row = dict(incoming_row)
+                        if "law_disclosures_json" in incoming_row:
+                            inserted_row["law_disclosures_json"] = (
+                                _law_disclosures_for_write(
+                                    None,
+                                    incoming_row.get("law_disclosures_json"),
+                                    purpose="merge",
+                                )
+                            )
+                        planned_rows[key_hash] = inserted_row
+                        planned_admission[key_hash] = incoming_admitted
+                        changed_rows[key_hash] = inserted_row
+                        inserted += 1
+                        continue
+
+                    existing_admitted = planned_admission[key_hash]
+                    merged_law_disclosures = _law_disclosures_for_write(
                         existing_row.get("law_disclosures_json"),
                         incoming_row.get("law_disclosures_json"),
+                        purpose="merge",
                     )
-                    merged_row["law_disclosures_json"] = _law_disclosures_json(
-                        merged_disclosures
+                    has_law_disclosures = (
+                        "law_disclosures_json" in existing_row
+                        or "law_disclosures_json" in incoming_row
                     )
-                    planned_rows[key_hash] = merged_row
-                    planned_admission[key_hash] = True
-                    if merged_row != existing_row:
+
+                    if existing_admitted and incoming_admitted:
+                        existing_identity = _pt1_cache_merge_identity(
+                            existing_row,
+                            require_capture_epoch_match=require_capture_epoch_match,
+                        )
+                        incoming_identity = _pt1_cache_merge_identity(
+                            incoming_row,
+                            require_capture_epoch_match=require_capture_epoch_match,
+                        )
+                        if existing_identity != incoming_identity:
+                            raise _PT1CacheMergeCollision(
+                                f"PT-1 cache collision while merging {key_hash}"
+                            )
+
+                        merged_sidecars = dict(incoming_row)
+                        if has_law_disclosures:
+                            merged_sidecars["law_disclosures_json"] = (
+                                merged_law_disclosures
+                            )
+                        merged_sidecars["repair_notices_json"] = (
+                            monotonic_repair_notices_json(
+                                existing_row.get("repair_notices_json"),
+                                incoming_row.get("repair_notices_json"),
+                            )
+                        )
+                        merged_admission = _admit_stored_row(
+                            merged_sidecars,
+                            store_kind="pt1",
+                            validate_interpolation_domain=True,
+                            scope="full",
+                        )
+                        assert (
+                            merged_admission is not None
+                            and merged_admission.stored_columns is not None
+                        )
+                        merged_row = merged_admission.stored_columns
+                        planned_rows[key_hash] = merged_row
+                        planned_admission[key_hash] = True
+                        if merged_row != existing_row:
+                            changed_rows[key_hash] = merged_row
+                    elif existing_admitted:
+                        merged_row = dict(existing_row)
+                        if has_law_disclosures:
+                            merged_row["law_disclosures_json"] = (
+                                merged_law_disclosures
+                            )
+                        planned_rows[key_hash] = merged_row
+                        if merged_row != existing_row:
+                            changed_rows[key_hash] = merged_row
+                    else:
+                        merged_row = dict(incoming_row)
+                        if has_law_disclosures:
+                            merged_row["law_disclosures_json"] = (
+                                merged_law_disclosures
+                            )
+                        planned_rows[key_hash] = merged_row
+                        planned_admission[key_hash] = incoming_admitted
                         changed_rows[key_hash] = merged_row
-                elif existing_admitted:
-                    continue
-                else:
-                    planned_rows[key_hash] = incoming_row
-                    planned_admission[key_hash] = incoming_admitted
-                    changed_rows[key_hash] = incoming_row
+                        if key_hash in original_target_rows:
+                            replaced += 1
+
+                source_summaries.append(
+                    {
+                        "source": str(source_path),
+                        "rows": len(source_rows),
+                        "inserted_rows": inserted,
+                        "replaced_rows": replaced,
+                    }
+                )
+
+            if changed_rows:
+                quoted_columns = ", ".join(
+                    f'"{column}"' for column in target_columns
+                )
+                for key_hash, row in changed_rows.items():
+                    try:
+                        writable_row = _gate_row_for_write(row)
+                    except (UncacheableKey, UncacheablePayload) as exc:
+                        raise PT1PersistentStoreCorrupt(
+                            "PT-1 stored source row is not copyable after migration: "
+                            f"{key_hash}"
+                        ) from exc
+                    expressions: list[str] = []
+                    values: list[Any] = []
+                    for column in target_columns:
+                        expression, value = _pt1_sql_value(
+                            column,
+                            writable_row[column],
+                        )
+                        expressions.append(expression)
+                        values.append(value)
                     if key_hash in original_target_rows:
-                        replaced += 1
+                        assignments = ", ".join(
+                            f'"{column}" = {expression}'
+                            for column, expression in zip(
+                                target_columns,
+                                expressions,
+                            )
+                        )
+                        target_conn.execute(
+                            f"UPDATE {PT1_EQUILIBRIUM_TABLE} SET {assignments} "
+                            'WHERE "key_hash" = ?',
+                            (*values, key_hash),
+                        )
+                    else:
+                        target_conn.execute(
+                            f"INSERT INTO {PT1_EQUILIBRIUM_TABLE} "
+                            f"({quoted_columns}) VALUES ({', '.join(expressions)})",
+                            tuple(values),
+                        )
 
-            source_summaries.append(
-                {
-                    "source": str(source_path),
-                    "rows": len(source_rows),
-                    "inserted_rows": inserted,
-                    "replaced_rows": replaced,
-                }
-            )
-
-        if changed_rows:
-            quoted_columns = ", ".join(
-                f'"{column}"' for column in target_columns
-            )
-            placeholders = ", ".join("?" for _ in target_columns)
-            insert_statement = (
-                f"INSERT INTO {PT1_EQUILIBRIUM_TABLE} "
-                f"({quoted_columns}) VALUES ({placeholders})"
-            )
-            update_assignments = ", ".join(
-                f'"{column}" = ?' for column in target_columns
-            )
-            update_statement = (
-                f"UPDATE {PT1_EQUILIBRIUM_TABLE} SET {update_assignments} "
-                'WHERE "key_hash" = ?'
-            )
-            for key_hash, row in changed_rows.items():
-                values = tuple(row[column] for column in target_columns)
-                if key_hash in original_target_rows:
-                    target_conn.execute(update_statement, (*values, key_hash))
-                else:
-                    target_conn.execute(insert_statement, values)
-
-    return {
-        "sources": source_summaries,
-        "inserted_rows": sum(
-            int(summary["inserted_rows"]) for summary in source_summaries
-        ),
-        "replaced_rows": sum(
-            int(summary["replaced_rows"]) for summary in source_summaries
-        ),
-    }
+        return {
+            "sources": source_summaries,
+            "inserted_rows": sum(
+                int(summary["inserted_rows"]) for summary in source_summaries
+            ),
+            "replaced_rows": sum(
+                int(summary["replaced_rows"]) for summary in source_summaries
+            ),
+        }
+    finally:
+        for source_conn in source_connections_by_path.values():
+            source_conn.close()
 
 
 def _engine_result_namespace_id(
@@ -4431,18 +7281,42 @@ def gate_curve_provider_diagnostic_reasons(
 def gate_curve_provider_timeout_reason(
     diagnostic: Mapping[str, Any] | None,
 ) -> str | None:
-    return next(
+    timeout_reasons = {
+        "aggregate_budget_exceeded",
+        "mageminaggregatebudgetexceeded",
+    }
+
+    def is_timeout(reason: str) -> bool:
+        return "timeout" in reason or reason in timeout_reasons
+
+    direct = next(
         (
             reason
             for reason in gate_curve_provider_diagnostic_reasons(diagnostic)
-            if "timeout" in reason
-            or reason in {
-                "aggregate_budget_exceeded",
-                "mageminaggregatebudgetexceeded",
-            }
+            if is_timeout(reason)
         ),
         None,
     )
+    if direct is not None or not isinstance(diagnostic, Mapping):
+        return direct
+    step_down = diagnostic.get("gate_provider_step_down")
+    failed = step_down.get("failed_providers", ()) if isinstance(
+        step_down, Mapping
+    ) else ()
+    for attempt in failed:
+        if not isinstance(attempt, Mapping):
+            continue
+        attempt_reasons = [
+            *gate_curve_provider_diagnostic_reasons(attempt),
+            *gate_curve_provider_diagnostic_reasons(attempt.get("diagnostic")),
+        ]
+        match = next(
+            (reason for reason in attempt_reasons if is_timeout(reason)),
+            None,
+        )
+        if match is not None:
+            return match
+    return None
 
 
 def failed_provider_attempt_is_environment(attempt: Mapping[str, Any] | None) -> bool:
@@ -4639,11 +7513,10 @@ def _copy_stored_law_disclosures(raw: Any) -> Any:
 
 
 def _identity_gate_curve(curve: Mapping[str, Any]) -> dict[str, Any]:
-    """Shallow copy with environment keys removed.
+    """Shallow identity view with environment keys removed.
 
-    Those keys stay on the live curve of the hour that retried. Memo
-    records and identity compares use this view, so a later hit cannot
-    publish that hour's timeout. The input curve is not mutated.
+    Those keys stay on the live curve of the hour that retried. Identity
+    compares use this view, so a later hit cannot publish that hour's timeout.
     """
 
     return {
@@ -4653,6 +7526,11 @@ def _identity_gate_curve(curve: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _gate_curve_memo_value(curve: Mapping[str, Any]) -> dict[str, Any]:
+    """Memo curve matches the persisted curve; diagnostics live on the record."""
+    return _identity_gate_curve(curve)
+
+
 def gate_curve_memo_record(
     curve: Mapping[str, Any],
     origin: Mapping[str, Any] | None,
@@ -4660,25 +7538,30 @@ def gate_curve_memo_record(
     disposition: str,
     *,
     provider_outcome: GateCurveProviderOutcome | str | None = None,
+    provider_diagnostic: Mapping[str, Any] | None = None,
     law_disclosures: Any = _LAW_DISCLOSURES_OMITTED,
 ) -> dict[str, Any]:
     """Build the runtime record shared by the producer and core reader.
 
-    ``law_disclosures`` is omitted unless the caller measured one. A passed
-    list, including ``[]``, is that measurement and is stored with the
-    record. Leaving the field off is unknown, not a measured zero.
+    An explicitly supplied empty ``law_disclosures`` is a measured value and
+    stays distinct from an omitted field, which means the measurement is
+    unknown.
     """
 
     record = {
-        "curve": _identity_gate_curve(curve),
+        "curve": _gate_curve_memo_value(curve),
         "origin": dict(origin) if isinstance(origin, Mapping) else None,
         "repair_notices": [dict(notice) for notice in repair_notices or ()],
         "disposition": disposition,
     }
     if provider_outcome is not None:
         record["provider_outcome"] = GateCurveProviderOutcome(provider_outcome)
+    if isinstance(provider_diagnostic, Mapping):
+        record["provider_diagnostic"] = copy.deepcopy(dict(provider_diagnostic))
     if law_disclosures is not _LAW_DISCLOSURES_OMITTED:
-        record["law_disclosures"] = _copy_stored_law_disclosures(law_disclosures)
+        copied_disclosures = _copy_stored_law_disclosures(law_disclosures)
+        if copied_disclosures is not None:
+            record["law_disclosures"] = copied_disclosures
     return record
 
 
@@ -5044,7 +7927,7 @@ def canonical_physics_bucket_key(
     )
 
 
-def canonical_physics_bucket_key_from_replay_key(
+def _physics_bucket_controls_from_replay_key(
     key: Mapping[str, Any],
 ) -> dict[str, Any]:
     controls = key.get("controls", {})
@@ -5058,7 +7941,18 @@ def canonical_physics_bucket_key_from_replay_key(
         bucket_controls["log_fO2"] = controls.get("log_fO2")
     if _physics_bucket_consumes_pO2_bar(key):
         bucket_controls["pO2_bar"] = controls.get("pO2_bar")
+    return bucket_controls
 
+
+def canonical_physics_bucket_key_from_replay_key(
+    key: Mapping[str, Any],
+) -> dict[str, Any]:
+    indexability_error = _ladder_indexability(
+        key,
+    )
+    if indexability_error is not None:
+        raise indexability_error
+    bucket_controls = _physics_bucket_controls_from_replay_key(key)
     sulfur_input_ppm = _sulfur_input_ppm_from_replay_key(key)
     bucket_sulfur: dict[str, Any] = {"S_input_ppm": sulfur_input_ppm}
     stage0_inventory = _stage0_inventory_digest_from_replay_key(key)
@@ -5084,7 +7978,18 @@ def canonical_physics_ladder_bucket_key_from_replay_key(
     rung_tag: str,
 ) -> dict[str, Any]:
     sig_figs = _physics_ladder_sig_figs(rung_tag)
-    bucket = canonical_physics_bucket_key_from_replay_key(key)
+    return _canonical_physics_ladder_bucket_key(
+        canonical_physics_bucket_key_from_replay_key(key),
+        rung_tag,
+        sig_figs,
+    )
+
+
+def _canonical_physics_ladder_bucket_key(
+    bucket: Mapping[str, Any],
+    rung_tag: str,
+    sig_figs: float,
+) -> dict[str, Any]:
     physics_bucket = copy.deepcopy(dict(bucket["physics_bucket"]))
     controls = dict(physics_bucket.get("controls", {}) or {})
     controls["T_K"] = _sigfig_snap(controls.get("T_K"), sig_figs)
@@ -5124,52 +8029,116 @@ def physics_ladder_bucket_distance_from_replay_key(
     rung_tag: str,
 ) -> float:
     sig_figs = _physics_ladder_sig_figs(rung_tag)
+    try:
+        rung_key = canonical_physics_ladder_bucket_key_from_replay_key(
+            key,
+            rung_tag,
+        )
+    except UncacheableKey:
+        return math.inf
     exact_composition = {
         species: float(fraction)
         for species, fraction in _composition_items(
             key.get("composition_mol_fraction", [])
         )
     }
-    rung_key = canonical_physics_ladder_bucket_key_from_replay_key(key, rung_tag)
+    return _physics_ladder_bucket_distance_from_rung_key(
+        key,
+        rung_tag,
+        rung_key,
+        sig_figs=sig_figs,
+        exact_composition=exact_composition,
+    )
+
+
+def _physics_ladder_bucket_distance_from_rung_key(
+    key: Mapping[str, Any],
+    rung_tag: str,
+    rung_key: Mapping[str, Any],
+    *,
+    sig_figs: float,
+    exact_composition: Mapping[str, float],
+) -> float:
     rung_bucket = rung_key.get("physics_bucket", {})
     if not isinstance(rung_bucket, Mapping):
         rung_bucket = {}
+    snapped_composition_rows = rung_bucket.get("composition_mol_fraction", [])
+    if any(
+        (
+            component.get("mol_fraction")
+            if isinstance(component, Mapping)
+            else component[1]
+        )
+        is None
+        for component in snapped_composition_rows
+    ):
+        return math.inf
     snapped_composition = _composition_items(
-        rung_bucket.get("composition_mol_fraction", [])
+        snapped_composition_rows
     )
     distance = 0.0
     for species, snapped_fraction in snapped_composition:
+        if snapped_fraction is None:
+            return math.inf
         exact_fraction = exact_composition.get(species, 0.0)
-        distance += _normalized_sigfig_distance(
+        component_distance = _normalized_sigfig_distance(
             exact_fraction,
             float(snapped_fraction),
             sig_figs,
         )
+        if not math.isfinite(component_distance):
+            return math.inf
+        distance += component_distance
+        if not math.isfinite(distance):
+            return math.inf
     controls = key.get("controls", {})
     if not isinstance(controls, Mapping):
         controls = {}
     rung_controls = rung_bucket.get("controls", {})
     if not isinstance(rung_controls, Mapping):
         rung_controls = {}
-    distance += _normalized_sigfig_distance(
-        float(controls.get("T_K", 0.0) or 0.0),
-        float(rung_controls.get("T_K", 0.0) or 0.0),
-        sig_figs,
-    )
+    if "T_K" in controls:
+        exact_temperature = controls["T_K"]
+        if exact_temperature is not None:
+            snapped_temperature = rung_controls.get("T_K")
+            if snapped_temperature is None:
+                return math.inf
+            try:
+                temperature_distance = _normalized_sigfig_distance(
+                    float(exact_temperature),
+                    float(snapped_temperature),
+                    sig_figs,
+                )
+            except (OverflowError, TypeError, ValueError):
+                return math.inf
+            if not math.isfinite(temperature_distance):
+                return math.inf
+            distance += temperature_distance
     if _physics_ladder_coarsens_controls(rung_tag):
         for control_name in ("pressure_bar", "pO2_bar"):
             if control_name not in controls or control_name not in rung_controls:
                 continue
             exact_value = controls.get(control_name)
             snapped_value = rung_controls.get(control_name)
-            if exact_value is None or snapped_value is None:
+            if exact_value is None:
                 continue
-            distance += _normalized_sigfig_distance(
-                float(exact_value),
-                float(snapped_value),
-                sig_figs,
-            )
-    return float(round(distance, 15))
+            if snapped_value is None:
+                return math.inf
+            try:
+                control_distance = _normalized_sigfig_distance(
+                    float(exact_value),
+                    float(snapped_value),
+                    sig_figs,
+                )
+            except (OverflowError, TypeError, ValueError):
+                return math.inf
+            if not math.isfinite(control_distance):
+                return math.inf
+            distance += control_distance
+            if not math.isfinite(distance):
+                return math.inf
+    rounded_distance = float(round(distance, 15))
+    return rounded_distance if math.isfinite(rounded_distance) else math.inf
 
 
 def physics_control_rung_error_budget(
@@ -5247,7 +8216,7 @@ def validate_reduced_real_equilibrium_record_key(
             "row authority metadata"
         )
     if authority.get("schema") != "reduced-real-authority-v1":
-        raise RuntimeError(
+        raise _ReducedRealAuthoritySchemaInvalid(
             "PT-1 reduced-real equilibrium_post_record rows require "
             "reduced-real-authority-v1 metadata"
         )
@@ -5378,10 +8347,7 @@ def canonical_replay_output_projection(
     result: Any,
 ) -> dict[str, Any]:
     if artifact == "freeze_gate_curve":
-        curve_payload = _curve_payload(
-            result,
-            include_liquidus_floor=False,
-        )
+        curve_payload = _curve_payload(result)
         for domain_key in GATE_CURVE_DOMAIN_KEYS:
             curve_payload.pop(domain_key, None)
         return {"curve": curve_payload}
@@ -5765,22 +8731,28 @@ def decode_repair_notices_json(raw: str | None) -> list[dict[str, Any]] | None:
             "PT-1 repair_notices_json must be TEXT or NULL"
         )
     try:
-        notices = json.loads(raw)
-    except json.JSONDecodeError as exc:
+        notices = _decode_sidecar_json(
+            raw,
+            field="repair_notices_json",
+            invalid_json_is_corrupt=True,
+        )
+        if not isinstance(notices, list) or not all(
+            isinstance(notice, Mapping) for notice in notices
+        ):
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 repair_notices_json must contain a list of typed mappings"
+            )
+        if encode_repair_notices_json(notices) != raw:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 repair_notices_json is not canonical"
+            )
+        return [copy.deepcopy(dict(notice)) for notice in notices]
+    except PT1PersistentStoreCorrupt:
+        raise
+    except (ValueError, RecursionError, OverflowError) as exc:
         raise PT1PersistentStoreCorrupt(
             "PT-1 repair_notices_json is invalid JSON"
         ) from exc
-    if not isinstance(notices, list) or not all(
-        isinstance(notice, Mapping) for notice in notices
-    ):
-        raise PT1PersistentStoreCorrupt(
-            "PT-1 repair_notices_json must contain a list of typed mappings"
-        )
-    if encode_repair_notices_json(notices) != raw:
-        raise PT1PersistentStoreCorrupt(
-            "PT-1 repair_notices_json is not canonical"
-        )
-    return [copy.deepcopy(dict(notice)) for notice in notices]
 
 
 def validate_repair_notices_json(raw: str | None) -> str | None:
@@ -5821,7 +8793,7 @@ def record_repair_notice(sim: Any, notice: Mapping[str, Any]) -> None:
 def _repair_notices_for_capture(
     sim: Any,
     notices: Sequence[Mapping[str, Any]] | None,
-) -> list[dict[str, Any]]:
+) -> Sequence[Mapping[str, Any]]:
     source = (
         getattr(sim, REPAIR_NOTICE_COLLECTOR_ATTRIBUTE, ())
         if notices is None
@@ -5829,8 +8801,7 @@ def _repair_notices_for_capture(
     )
     if not isinstance(source, Sequence) or isinstance(source, (str, bytes)):
         raise TypeError("PT-1 repair notice collector must be a sequence")
-    encoded = encode_repair_notices_json(source)
-    return decode_repair_notices_json(encoded) or []
+    return source
 
 
 def _row_repair_notices(row: Mapping[str, Any] | sqlite3.Row) -> str | None:
@@ -5853,6 +8824,8 @@ def _emit_repair_notices(
 ) -> list[dict[str, Any]]:
     if sim is None:
         return []
+    if not isinstance(getattr(sim, REPAIR_NOTICE_COLLECTOR_ATTRIBUTE, None), list):
+        setattr(sim, REPAIR_NOTICE_COLLECTOR_ATTRIBUTE, [])
     collected: list[dict[str, Any]] = []
     seen: set[bytes] = set()
     legacy_history_unavailable = False
@@ -5880,16 +8853,8 @@ def _emit_repair_notices(
     return copy.deepcopy(collected)
 
 
-def _curve_payload(
-    curve: Mapping[str, Any],
-    *,
-    include_liquidus_floor: bool = True,
-) -> dict[str, Any]:
-    is_liquidus_floor = curve.get("is_liquidus_floor", False)
-    if type(is_liquidus_floor) is not bool:
-        raise PT0CacheCollision(
-            "PT-0 gate-curve floor marker must be bool"
-        )
+def _curve_payload(curve: Mapping[str, Any]) -> dict[str, Any]:
+    curve = _gate_curve_memo_value(curve)
     payload = {
         "source": str(curve.get("source", "")),
         "solidus_T_C": _json_ready(curve.get("solidus_T_C")),
@@ -5902,8 +8867,6 @@ def _curve_payload(
             for point in tuple(curve.get("path") or ())
         ],
     }
-    if include_liquidus_floor:
-        payload["is_liquidus_floor"] = is_liquidus_floor
     for notice_key in GATE_CURVE_IDENTITY_NOTICE_KEYS:
         notice = curve.get(notice_key)
         if isinstance(notice, Mapping):
@@ -5916,11 +8879,6 @@ def _curve_payload(
 
 
 def _curve_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
-    is_liquidus_floor = payload.get("is_liquidus_floor")
-    if not _curve_floor_marker_is_valid(payload, require_present=True):
-        raise PT0CacheMiss(
-            "PT-0 cached replay miss: gate-curve floor marker is missing or invalid"
-        )
     if not isinstance(payload.get("source"), str):
         raise TypeError("gate-curve source must be a string")
     path_payload = payload.get("path")
@@ -5958,8 +8916,33 @@ def _curve_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         "liquidus_T_C": float(liquidus),
         "path": tuple(path),
     }
-    if is_liquidus_floor:
-        curve["is_liquidus_floor"] = True
+    from simulator.evaporation import (
+        EvaporationMixin,
+        _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+    )
+
+    canonical_floor_curve = EvaporationMixin._kress91_floor_curve()
+    floor_T_C = canonical_floor_curve["solidus_T_C"]
+    floor_liquidus_T_C = canonical_floor_curve["liquidus_T_C"]
+    floor_shape = (
+        curve["solidus_T_C"] == floor_T_C
+        and curve["liquidus_T_C"] == floor_liquidus_T_C
+        and curve["path"] == canonical_floor_curve["path"]
+    )
+    floor_source = curve["source"] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+    if floor_source and not floor_shape:
+        raise TypeError("Kress floor source requires the calibration step shape")
+    if floor_source:
+        curve = canonical_floor_curve
+    if floor_shape and not floor_source:
+        step_down = payload.get("gate_provider_step_down")
+        if (
+            not isinstance(step_down, Mapping)
+            or step_down.get("magemin_sourced") is not True
+        ):
+            raise TypeError(
+                "floor-shaped MAGEMin curve requires a sourced provider record"
+            )
     for notice_key in GATE_CURVE_IDENTITY_NOTICE_KEYS:
         notice = payload.get(notice_key)
         if notice_key in payload:
@@ -6585,45 +9568,240 @@ def _replay_scope_hash(physics_bucket_key: Mapping[str, Any]) -> str:
 
 def _physics_ladder_values_from_replay_key(
     key: Mapping[str, Any],
-) -> dict[str, dict[str, float | str]]:
-    values: dict[str, dict[str, float | str]] = {}
-    for rung_tag, _sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS:
-        rung_key = canonical_physics_ladder_bucket_key_from_replay_key(
-            key,
+    *,
+    bucket_key: Mapping[str, Any] | None = None,
+    include_distances: bool = True,
+) -> dict[str, dict[str, float | str | None]]:
+    if bucket_key is None:
+        bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    exact_composition = (
+        {
+            species: float(fraction)
+            for species, fraction in _composition_items(
+                key.get("composition_mol_fraction", [])
+            )
+        }
+        if include_distances
+        else {}
+    )
+    values: dict[str, dict[str, float | str | None]] = {}
+    for rung_tag, sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS:
+        rung_key = _canonical_physics_ladder_bucket_key(
+            bucket_key,
             rung_tag,
+            sig_figs,
         )
         values[rung_tag] = {
             "sha256": _sha256(canonical_json_bytes(rung_key)),
-            "distance": physics_ladder_bucket_distance_from_replay_key(
-                key,
-                rung_tag,
+            "distance": (
+                _physics_ladder_bucket_distance_from_rung_key(
+                    key,
+                    rung_tag,
+                    rung_key,
+                    sig_figs=sig_figs,
+                    exact_composition=exact_composition,
+                )
+                if include_distances
+                else None
             ),
         }
     return values
 
 
-def _physics_ladder_sig_figs(rung_tag: str) -> float:
-    for candidate_tag, sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS:
-        if rung_tag == candidate_tag:
-            return float(sig_figs)
-    raise ValueError(f"unknown physics bucket precision rung: {rung_tag!r}")
-
-
-def _physics_ladder_coarsens_controls(rung_tag: str) -> bool:
-    return any(
-        rung_tag == candidate_tag
-        for candidate_tag, _sig_figs in PHYSICS_BUCKET_CONTROL_LADDER_RUNGS
+def _derive_pt1_key_indexes(
+    key: Mapping[str, Any],
+    *,
+    include_ladder_distances: bool = True,
+) -> _PT1DerivedKeyIndexes:
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    key_bytes = canonical_json_bytes(key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
+    bucket_hash = _sha256(bucket_bytes)
+    return _PT1DerivedKeyIndexes(
+        key=key,
+        key_bytes=key_bytes,
+        bucket_key=bucket_key,
+        bucket_bytes=bucket_bytes,
+        bucket_hash=bucket_hash,
+        replay_scope_sha256=_replay_scope_hash(bucket_key),
+        ladder_values=_physics_ladder_values_from_replay_key(
+            key,
+            bucket_key=bucket_key,
+            include_distances=include_ladder_distances,
+        ),
     )
 
 
-def _physics_ladder_hash_column(rung_tag: str) -> str:
-    _physics_ladder_sig_figs(rung_tag)
-    return f"physics_bucket_{rung_tag}_sha256"
+def _pt1_physics_index_columns(
+    indexes: _PT1DerivedKeyIndexes,
+) -> dict[str, Any]:
+    columns: dict[str, Any] = dict(
+        zip(
+            _PT1_PHYSICS_BUCKET_INDEX_COLUMNS,
+            (
+                PHYSICS_BUCKET_SCHEMA_VERSION,
+                indexes.bucket_hash,
+                indexes.replay_scope_sha256,
+                sqlite3.Binary(indexes.bucket_bytes),
+            ),
+        )
+    )
+    for rung_tag, values in indexes.ladder_values.items():
+        columns[_physics_ladder_hash_column(rung_tag)] = values["sha256"]
+        columns[_physics_ladder_distance_column(rung_tag)] = values[
+            "distance"
+        ]
+    return columns
 
 
-def _physics_ladder_distance_column(rung_tag: str) -> str:
-    _physics_ladder_sig_figs(rung_tag)
-    return f"physics_bucket_{rung_tag}_distance"
+def _replay_key_composition_shape(
+    key: Mapping[str, Any],
+) -> tuple[list[tuple[str, float]] | None, str | None]:
+    """Return normalized composition when it is finite and nonnegative."""
+
+    raw_composition = key.get("composition_mol_fraction", [])
+    if not isinstance(raw_composition, (list, tuple)):
+        return None, "composition_mol_fraction"
+    composition: list[tuple[str, float]] = []
+    for component in raw_composition:
+        if isinstance(component, Mapping):
+            species = component.get("species")
+            raw_fraction = component.get("mol_fraction")
+        elif isinstance(component, (list, tuple)) and len(component) == 2:
+            species, raw_fraction = component
+        else:
+            return None, "composition_mol_fraction"
+        if not isinstance(species, str) or not species or not is_declared_real_scalar(
+            raw_fraction
+        ):
+            return None, "composition_mol_fraction"
+        try:
+            fraction = float(raw_fraction)
+        except (OverflowError, TypeError, ValueError):
+            return None, "composition_mol_fraction"
+        if not math.isfinite(fraction) or fraction < 0.0:
+            return None, "composition_mol_fraction"
+        composition.append((species, fraction))
+    return composition, None
+
+
+def _replay_key_control_shape(
+    key: Mapping[str, Any],
+) -> tuple[dict[str, float] | None, str | None]:
+    """Return finite numeric controls with string names, or the bad field."""
+
+    raw_controls = key.get("controls", {})
+    if not isinstance(raw_controls, Mapping):
+        return None, "controls"
+    controls: dict[str, float] = {}
+    for name, value in raw_controls.items():
+        if not isinstance(name, str):
+            return None, "controls"
+        if value is None:
+            continue
+        if not is_declared_real_scalar(value):
+            return None, f"controls.{name}"
+        try:
+            number = float(value)
+        except (OverflowError, TypeError, ValueError):
+            return None, f"controls.{name}"
+        if not math.isfinite(number):
+            return None, f"controls.{name}"
+        controls[name] = number
+    return controls, None
+
+
+def _ladder_indexability(
+    key: Mapping[str, Any],
+    *,
+    rung_tag: str | None = None,
+    query_key: Mapping[str, Any] | None = None,
+) -> UncacheableKey | None:
+    first_rung = rung_tag or PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0]
+    try:
+        canonical_json_bytes(key)
+    except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError):
+        return UncacheableKey(first_rung, "key")
+
+    if query_key is not None:
+        source_indexability = _ladder_indexability(
+            query_key,
+        )
+        if source_indexability is not None:
+            return source_indexability
+
+    projected_bucket = key.get("physics_bucket")
+    if isinstance(projected_bucket, Mapping):
+        replay_scope = key.get("replay_scope")
+        projected_key = dict(projected_bucket)
+        if isinstance(replay_scope, Mapping):
+            if "vapor_pressure_provider_selection" in replay_scope:
+                projected_key["vapor_pressure_provider_selection"] = replay_scope[
+                    "vapor_pressure_provider_selection"
+                ]
+        projected_controls = projected_key.get("controls")
+        if not isinstance(projected_controls, Mapping):
+            projected_controls = {}
+        if (
+            query_key is None
+            and rung_tag is not None
+            and _physics_ladder_coarsens_controls(rung_tag)
+            and _physics_bucket_consumes_pO2_bar(projected_key)
+            and projected_controls.get("pO2_bar") is None
+        ):
+            return UncacheableKey(rung_tag, "controls.pO2_bar")
+        key = projected_key
+
+    composition, composition_error = _replay_key_composition_shape(key)
+    if composition_error is not None or composition is None:
+        return UncacheableKey(
+            first_rung,
+            composition_error or "composition_mol_fraction",
+        )
+
+    controls, controls_error = _replay_key_control_shape(key)
+    if controls_error is not None or controls is None:
+        return UncacheableKey(first_rung, controls_error or "controls")
+    projected_control_values = _physics_bucket_controls_from_replay_key(key)
+
+    projected_only = isinstance(projected_bucket, Mapping) and query_key is None
+    rungs = (
+        ((rung_tag, _physics_ladder_sig_figs(rung_tag)),)
+        if rung_tag is not None
+        else PHYSICS_BUCKET_ALL_LADDER_RUNGS
+    )
+    snap_rungs = (
+        PHYSICS_BUCKET_ALL_LADDER_RUNGS if projected_only else rungs
+    )
+    for current_rung, sig_figs in snap_rungs:
+        for species, fraction in composition:
+            if _sigfig_snap(fraction, sig_figs) is None:
+                return UncacheableKey(
+                    current_rung,
+                    f"composition_mol_fraction.{species}",
+                )
+        snapped_controls = {"T_K"}
+        if _physics_ladder_coarsens_controls(current_rung):
+            snapped_controls.update(("pressure_bar", "pO2_bar"))
+        for name, value in projected_control_values.items():
+            if (
+                value is not None
+                and name in snapped_controls
+                and _sigfig_snap(controls[name], sig_figs) is None
+            ):
+                return UncacheableKey(current_rung, f"controls.{name}")
+    return None
+
+
+def _pt1_exact_query_is_unindexable(key: Mapping[str, Any]) -> bool:
+    indexability_error = _ladder_indexability(key)
+    if indexability_error is None:
+        return False
+    # controls=None is canonical exact-key data. Keep reading a matching row
+    # so stored structural corruption still wins over query-domain rejection.
+    return not (
+        indexability_error.field == "controls" and key.get("controls") is None
+    )
 
 
 def _composition_items(value: Any) -> list[tuple[str, float]]:
@@ -6706,16 +9884,6 @@ def _none_or_str(value: Any) -> str | None:
     if value is None:
         return None
     return str(value)
-
-
-def _sqlite_bytes(value: Any) -> bytes:
-    if isinstance(value, bytes):
-        return value
-    if isinstance(value, memoryview):
-        return value.tobytes()
-    if isinstance(value, str):
-        return value.encode("utf-8")
-    return bytes(value)
 
 
 def _qualified_type(value: Any) -> str:
@@ -7085,15 +10253,26 @@ def _sigfig_snap(value: Any, sig_figs: float) -> float | None:
         return None
     if number == 0.0:
         return 0.0
-    quantum = _sigfig_quantum(number, sig_figs)
-    snapped = round(number / quantum) * quantum
+    try:
+        quantum = _sigfig_quantum(number, sig_figs)
+        if not math.isfinite(quantum) or quantum <= 0.0:
+            return None
+        snapped = round(number / quantum) * quantum
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return None
+    if not math.isfinite(snapped):
+        return None
     if snapped == 0.0:
         return 0.0
     digits = max(
         0,
         int(math.ceil(float(sig_figs) - math.floor(math.log10(abs(snapped))) - 1)),
     )
-    return round(snapped, digits)
+    try:
+        rounded = round(snapped, digits)
+    except (OverflowError, ValueError):
+        return None
+    return rounded if math.isfinite(rounded) else None
 
 
 def _normalized_sigfig_distance(
@@ -7101,11 +10280,24 @@ def _normalized_sigfig_distance(
     snapped_center: float,
     sig_figs: float,
 ) -> float:
-    quantum = _sigfig_quantum(exact_value if exact_value != 0.0 else snapped_center, sig_figs)
-    if quantum == 0.0:
-        return 0.0
-    delta = (float(exact_value) - float(snapped_center)) / quantum
-    return delta * delta
+    exact_number = float(exact_value)
+    snapped_number = float(snapped_center)
+    if not math.isfinite(exact_number) or not math.isfinite(snapped_number):
+        return math.inf
+    try:
+        quantum = _sigfig_quantum(
+            exact_number if exact_number != 0.0 else snapped_number,
+            sig_figs,
+        )
+    except (OverflowError, ValueError):
+        return math.inf
+    if not math.isfinite(quantum) or quantum <= 0.0:
+        return math.inf
+    delta = (exact_number - snapped_number) / quantum
+    if not math.isfinite(delta):
+        return math.inf
+    distance = delta * delta
+    return distance if math.isfinite(distance) else math.inf
 
 
 def _diff_top_fields(left: Mapping[str, Any], right: Mapping[str, Any]) -> list[str]:
@@ -7115,15 +10307,6 @@ def _diff_top_fields(left: Mapping[str, Any], right: Mapping[str, Any]) -> list[
         if _json_ready(left.get(key)) != _json_ready(right.get(key)):
             fields.append(str(key))
     return fields
-
-
-def _curve_floor_marker_is_valid(
-    payload: Mapping[str, Any],
-    *,
-    require_present: bool,
-) -> bool:
-    marker = payload.get("is_liquidus_floor")
-    return type(marker) is bool or (marker is None and not require_present)
 
 
 def _refresh_feo_qualification(

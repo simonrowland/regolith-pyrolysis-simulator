@@ -1642,7 +1642,8 @@ def _attach_pareto_source_notices(
             if not published:
                 continue
             if key == "extrapolation_notice":
-                entry["vapour_pressure_extrapolation_notice"] = published
+                entry["vapour_pressure_extrapolation_notice"] = published[0]
+                entry["vapour_pressure_extrapolation_notices"] = published
                 entry["authority_level"] = "extrapolated"
                 if entry.get("status") == "ok":
                     entry["status"] = "extrapolated"

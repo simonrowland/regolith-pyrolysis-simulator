@@ -1106,17 +1106,16 @@ def _b2131_formation_observation_serialization(tmp_path):
 
 
 def test_b2131_formation_gibbs_migration_serialization_is_pinned(tmp_path):
-    # The source generator keeps phase-window identities (including p274's
-    # two SrCO3 windows and p367's KAlSi3O8 window) where fallback IDs split
-    # differently. Against the old 928-row fallback: 864 generator IDs are
-    # added, 847 fallback IDs are removed, and the 81 shared IDs have no value
-    # changes. The new page-level rows are p069/p075/p085/p099/p102's two
-    # unavailable windows, p089/p115's one unavailable window, plus the
-    # restored p274/p367 formula rows; reference p005-05/p005-11/p006-05/
-    # p007-13 are typed unavailable. These are source-page grounded changes.
+    # Green's image-heading census has 945 formation-Gibbs observations and
+    # payload digest fa6fbc3d85f75701c778154161b1d0e81c32ba1fde32a1c37eb6d56a139ba89e.
+    # Five image-verified formula headings now identify five existing numeric
+    # formation_gibbs series as source compounds, adding five observations;
+    # the record edits add no numeric cell values. The helper hashes the
+    # sorted observations' canonical JSON, so their added formula identities
+    # (and generator notices) also change the payload digest below.
     assert _b2131_formation_observation_serialization(tmp_path) == (
-        945,
-        "13187d096dd3ffcc4079d147484c31edbfb8e432be9f2def01393a4cf1a2c2d7",
+        950,
+        "fae960004820b2c1ff835189c4fb0f14ebfa6ab53780992f03452f0b073b4891",
     )
 
 

@@ -286,11 +286,16 @@ def test_gate_order_steps_down_before_hold_or_floor(
 
 
 def test_identityless_magemin_held_curve_uses_kress_floor(
-    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data,
+    monkeypatch, request,
 ):
     from tests.chemistry.test_declared_liquid_fraction_provider import _sim
 
-    sim = _sim('magemin', vapor_pressure_data, feedstocks_data, setpoints_data)
+    sim = _sim(
+        'magemin',
+        request.getfixturevalue('vapor_pressure_data'),
+        request.getfixturevalue('feedstocks_data'),
+        request.getfixturevalue('setpoints_data'),
+    )
     sim._register_freeze_gate_liquid_fraction_providers()
     magemin, alpha = sim._chem_registry.gate_provider_order
 
@@ -653,6 +658,9 @@ def test_later_hour_memo_hit_omits_environment_retries(
     assert diagnostic['environment_retries']['disposition'] == 'environment'
     sim._melt_redox_gate_authority_this_tick = record
     sim._melt_redox_gate_authority_tick_hour = int(sim.melt.hour)
+    sim._melt_redox_gate_authority_tick_verdict_identity = (
+        sim._freeze_gate_current_magemin_domain_identity
+    )
     sim._freeze_gate_liquid_fraction_factor()
     assert sim._last_freeze_gate_diagnostic['environment_retries'][
         'disposition'

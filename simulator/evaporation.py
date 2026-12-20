@@ -7442,6 +7442,9 @@ class EvaporationMixin:
                     dict(value) if isinstance(value, Mapping) else value
                 )
         self._last_freeze_gate_diagnostic.update(regime_diagnostic)
+        self._stamp_kress_floor_diagnostic(
+            self._last_freeze_gate_diagnostic
+        )
         return factor
 
     def _stamp_kress_floor_diagnostic(
@@ -7450,11 +7453,20 @@ class EvaporationMixin:
     ) -> None:
         """Mark a Kress-floor fraction as extrapolated, not a measured liquidus.
 
-        Reads the curve notice. A measured curve, and the generic
-        liquidus-unavailable floor, are left unchanged.
+        The open-side curve knot stays internal; published floor bounds use
+        the calibration constant. A measured curve is left unchanged.
         """
         if diagnostic.get('source') != _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE:
             return
+        floor_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+        diagnostic['solidus_T_C'] = floor_T_C
+        diagnostic['liquidus_T_C'] = floor_T_C
+        path = diagnostic.get('path')
+        if isinstance(path, (list, tuple)):
+            diagnostic['path'] = [
+                (floor_T_C, float(point[1]))
+                for point in path
+            ]
         notice = diagnostic.get('composition_projected_notice')
         if not isinstance(notice, Mapping):
             return
@@ -7748,6 +7760,20 @@ class EvaporationMixin:
         annotated['temperature_band_source'] = below['source']
         return annotated
 
+    @staticmethod
+    def _kress91_floor_curve() -> dict[str, Any]:
+        solidus_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+        liquidus_T_C = solidus_T_C + _KRESS91_FLOOR_OPEN_SIDE_C
+        return {
+            'source': _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+            'solidus_T_C': solidus_T_C,
+            'liquidus_T_C': liquidus_T_C,
+            'path': (
+                (solidus_T_C, 0.0),
+                (liquidus_T_C, 1.0),
+            ),
+        }
+
     def _freeze_gate_kress_floor_curve(
         self,
         notice: Mapping[str, Any] | None,
@@ -7767,23 +7793,11 @@ class EvaporationMixin:
                 'kress91 liquid calibration floor unavailable: no cleaned melt'
             )
             return None
-        solidus_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
-        liquidus_T_C = solidus_T_C + _KRESS91_FLOOR_OPEN_SIDE_C
-        source = _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
-        curve = {
-            'source': source,
-            'solidus_T_C': solidus_T_C,
-            'liquidus_T_C': liquidus_T_C,
-            'is_liquidus_floor': True,
-            'path': (
-                (solidus_T_C, 0.0),
-                (liquidus_T_C, 1.0),
-            ),
-        }
+        curve = self._kress91_floor_curve()
         if notice is not None:
             curve['composition_projected_notice'] = (
                 self._invalid_projection_bounds_notice(
-                    notice, bounds_source=source,
+                    notice, bounds_source=curve['source'],
                 )
             )
         return curve
@@ -7849,11 +7863,28 @@ class EvaporationMixin:
         realized_provider = curve.get('gate_provider_step_down', {}).get(
             'realized_provider'
         )
+        uses_magemin_domain_identity = (
+            self._freeze_gate_curve_uses_magemin_domain_identity(curve)
+        )
         magemin_domain_identity = (
             getattr(self, '_freeze_gate_current_magemin_domain_identity', None)
-            if self._freeze_gate_curve_uses_magemin_domain_identity(curve)
+            if uses_magemin_domain_identity
             else None
         )
+        if (
+            uses_magemin_domain_identity and magemin_domain_identity is None
+        ):
+            from simulator.chemistry.kernel import ChemistryIntent
+
+            provider_inputs = self._silicate_provider_melt_inputs(
+                ChemistryIntent.GATE_LIQUID_FRACTION
+            )
+            if provider_inputs is not None:
+                magemin_domain_identity, _domain_reason = (
+                    self._freeze_gate_magemin_domain_identity_and_reason(
+                        provider_inputs
+                    )
+                )
         self._freeze_gate_last_good_curve = {
             'provider': self._liquid_fraction_provider,
             'realized_provider': realized_provider,
@@ -7882,7 +7913,7 @@ class EvaporationMixin:
             return True
         return (
             step_down.get('magemin_sourced') is True
-            or curve.get('is_liquidus_floor') is True
+            or curve.get('source') == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
         )
 
     def _hold_freeze_gate_provider_curve(
@@ -8070,7 +8101,7 @@ class EvaporationMixin:
             record_repair_notice,
         )
         from simulator.vapour_rail.run_disclosure import (
-            accept_stored_memo,
+            _accept_stored_gate_memo,
             bind_simulation_run,
             open_computation,
         )
@@ -8089,6 +8120,7 @@ class EvaporationMixin:
         self._reduced_real_uncacheable_reasons = []
         self._last_reduced_real_replay_notices = None
         self._freeze_gate_provider_outcome = None
+        self._freeze_gate_provider_diagnostic = None
         pressure_bar = float(self.melt.p_total_mbar) / 1000.0
         fO2_log = self._freeze_gate_liquidus_fO2_log(
             float(self._current_melt_redox_fO2_log())
@@ -8113,8 +8145,8 @@ class EvaporationMixin:
                 and magemin_domain_identity.reusable
             )
         )
-        # Classify MAGEMin before reading the held curve. A known held
-        # disclosure is replayed into this run; an unknown one is recomputed.
+        # Classify MAGEMin before reading the held curve. Known disclosures
+        # are replayed into this run; absent provenance keeps the curve hit.
         if magemin_domain_reason is None and magemin_identity_reusable:
             held = self._freeze_gate_held_curve_record
             if (
@@ -8139,16 +8171,42 @@ class EvaporationMixin:
                 )
             ):
                 held_record = held.get('record')
-                published = accept_stored_memo(held_record, owner=self)
-                if published is not None:
+                accepted, published = _accept_stored_gate_memo(
+                    held_record,
+                    owner=self,
+                )
+                if accepted:
                     record = copy.deepcopy(held_record)
-                    record['law_disclosures'] = published
+                    if published is not None:
+                        record['law_disclosures'] = published
+                    else:
+                        record.pop('law_disclosures', None)
+                        record['disposition'] = 'memo-hit'
                     return _gate_curve_live_publication(
                         record, held_record['curve']
                     )
                 self._freeze_gate_held_curve_record = None
         store_getter = getattr(self, '_pt0_store', None)
         store = store_getter() if callable(store_getter) else None
+        if (
+            store is not None
+            and getattr(store, 'replay_enabled', False)
+            and getattr(store, 'cached_real_miss_policy', None) != 'live-fill'
+            and (
+                magemin_domain_reason is not None
+                or not magemin_identity_reusable
+            )
+        ):
+            from simulator.reduced_real_determinism import PT0CacheMiss
+
+            reason = (
+                magemin_domain_reason
+                or 'MAGEMin domain identity is not reusable'
+            )
+            raise PT0CacheMiss(
+                'PT-0 cached replay miss: gate identity cannot be replayed: '
+                f'{reason}'
+            )
         from simulator.engine_binding_admission import (
             gate_curve_memo_reuse_eligible,
         )
@@ -8159,14 +8217,21 @@ class EvaporationMixin:
             and magemin_domain_reason is None
             and magemin_identity_reusable
         ):
+            from simulator.reduced_real_determinism import PT0CacheMiss
+
             # Same registry as the live solve. The store hit re-registers
             # into it before this returns.
-            with bind_simulation_run(self):
-                curve = store.replay_gate_curve(
-                    self,
-                    fO2_log=fO2_log,
-                    **redox_state_kwargs,
-                )
+            try:
+                with bind_simulation_run(self):
+                    curve = store.replay_gate_curve(
+                        self,
+                        fO2_log=fO2_log,
+                        **redox_state_kwargs,
+                    )
+            except PT0CacheMiss:
+                if getattr(store, 'cached_real_miss_policy', None) != 'live-fill':
+                    raise
+            else:
                 self._record_composition_projected_liquidus_notice_from_curve(curve)
                 replay_notices = getattr(
                     self, '_last_reduced_real_replay_notices', None
@@ -8213,8 +8278,11 @@ class EvaporationMixin:
             )
         ):
             with bind_simulation_run(self):
-                published = accept_stored_memo(cache, owner=self)
-                if published is not None:
+                accepted, published = _accept_stored_gate_memo(
+                    cache,
+                    owner=self,
+                )
+                if accepted:
                     curve = dict(cached_curve)
                     for notice in cached_notices:
                         record_repair_notice(self, notice)
@@ -8227,9 +8295,17 @@ class EvaporationMixin:
                         cached_notices,
                         'memo-hit',
                         provider_outcome=cache.get('provider_outcome'),
+                        provider_diagnostic=cache.get('provider_diagnostic'),
+                        **(
+                            {'law_disclosures': published}
+                            if published is not None
+                            else {}
+                        ),
                     )
-                    hit["law_disclosures"] = published
-                    if store is not None and getattr(store, 'capture_enabled', False):
+                    if (
+                        store is not None
+                        and getattr(store, 'capture_enabled', False)
+                    ):
                         if gate_curve_memo_is_cacheable(
                             self,
                             curve,
@@ -8288,8 +8364,11 @@ class EvaporationMixin:
                 )
             ):
                 with bind_simulation_run(self):
-                    published = accept_stored_memo(process_cached, owner=self)
-                    if published is not None:
+                    accepted, published = _accept_stored_gate_memo(
+                        process_cached,
+                        owner=self,
+                    )
+                    if accepted:
                         curve = shared_value
                         for notice in shared_notices:
                             record_repair_notice(self, notice)
@@ -8302,8 +8381,15 @@ class EvaporationMixin:
                             shared_notices,
                             'memo-hit',
                             provider_outcome=process_cached.get('provider_outcome'),
+                            provider_diagnostic=process_cached.get(
+                                'provider_diagnostic'
+                            ),
+                            **(
+                                {'law_disclosures': published}
+                                if published is not None
+                                else {}
+                            ),
                         )
-                        record["law_disclosures"] = published
                         self._freeze_gate_liquid_fraction_cache = {
                             **record,
                             'key': key,
@@ -8372,10 +8458,18 @@ class EvaporationMixin:
                         curve, (self._freeze_gate_last_good_curve or {}).get('origin'),
                         repair_notices, 'live',
                         provider_outcome=self._freeze_gate_provider_outcome,
+                        provider_diagnostic=getattr(
+                            self, '_freeze_gate_provider_diagnostic', None
+                        ),
                     )
-                    record["law_disclosures"] = [
+                    # The per-hour hold record preserves this hour's retry
+                    # diagnostic. Cross-hour curve memos still keep only the
+                    # identity curve without environment retries.
+                    record['curve'] = copy.deepcopy(curve)
+                    held_disclosures = [
                         dict(item) for item in gate_computation.snapshot()
                     ]
+                    record["law_disclosures"] = held_disclosures
                     # Holds and first-call floors are tick-local, never solved memos.
                     self._freeze_gate_held_curve_record = {
                         'hour': int(self.melt.hour),
@@ -8480,8 +8574,15 @@ class EvaporationMixin:
                     repair_notices,
                     evidence=evidence,
                     provider_outcome=self._freeze_gate_provider_outcome,
+                    provider_diagnostic=getattr(
+                        self, '_freeze_gate_provider_diagnostic', None
+                    ),
                     **redox_state_kwargs,
                 )
+                disclosures = [
+                    dict(item) for item in gate_computation.snapshot()
+                ]
+                record["law_disclosures"] = disclosures
                 origin = record['origin']
                 cache_eligible = cache_eligible and gate_curve_memo_reuse_eligible(
                     self,
@@ -8520,16 +8621,6 @@ class EvaporationMixin:
                 ):
                     self._freeze_gate_liquid_fraction_cache = previous_cache
                 self._freeze_gate_curve_in_progress = previous_in_progress
-            disclosures = [dict(item) for item in gate_computation.snapshot()]
-            record["law_disclosures"] = disclosures
-            if cache_committed:
-                cached_record = self._freeze_gate_liquid_fraction_cache
-                if isinstance(cached_record, dict):
-                    cached_record["law_disclosures"] = disclosures
-                if isinstance(shared_curve_cache, dict):
-                    shared_value = shared_curve_cache.get(key)
-                    if isinstance(shared_value, dict):
-                        shared_value["law_disclosures"] = disclosures
             if (
                 store is not None
                 and getattr(store, 'capture_enabled', False)
@@ -8710,7 +8801,9 @@ class EvaporationMixin:
                     refusal_reason=projection_reason or domain_reason,
                 )
             )
-        if domain_valid:
+        if projection_reason is not None:
+            domain_reason = projection_reason
+        elif domain_valid:
             domain_reason = None
         if not isinstance(identity, MAGEMinDomainIdentity):
             identity, _evaluated_silica = (
@@ -9125,21 +9218,38 @@ class EvaporationMixin:
         if abandoned_environment is not None:
             notices[ENVIRONMENT_RETRIES_KEY] = abandoned_environment
         step_down = diagnostic.get('gate_provider_step_down')
+        step_down_from_abandoned_dispatch = not isinstance(step_down, Mapping)
+        if step_down_from_abandoned_dispatch and isinstance(
+            abandoned_environment, Mapping,
+        ):
+            step_down = abandoned_environment.get('gate_provider_step_down')
         if isinstance(step_down, Mapping):
             # Preserve attempted-provider details while recording the provider
-            # selected by the final dispatch.
-            diagnostic['gate_provider_step_down'] = {
+            # selected by the final dispatch. An abandoned dispatch is a
+            # notice only, unless the retry's MAGEMin domain identity needs
+            # this qualification attached to the realized curve.
+            step_down_notice = {
                 **step_down,
                 'realized_provider': (
-                    fallback_provider if status == 'ok' else None
+                    (fallback_provider or self._liquid_fraction_provider)
+                    if status == 'ok' else None
                 ),
                 'magemin_sourced': (
                     diagnostic.get('magemin_sourced') is True
+                    or self._liquid_fraction_provider == 'magemin'
                 ),
             }
-            notices['gate_provider_step_down'] = diagnostic[
-                'gate_provider_step_down'
-            ]
+            if not step_down_from_abandoned_dispatch:
+                diagnostic['gate_provider_step_down'] = step_down_notice
+                notices['gate_provider_step_down'] = step_down_notice
+            elif (
+                magemin_domain_identity is not None
+                and magemin_domain_identity.silica_verdict == 'extrapolated'
+            ):
+                # Keep the abandoned timeout out of status classification for
+                # the successful retry, but retain its MAGEMin qualification
+                # on the realized curve.
+                notices['gate_provider_step_down'] = step_down_notice
         backend_diagnostic = diagnostic.get('backend_diagnostics') or {}
         if 'condensed_phase_reference_pressure_bar' not in backend_diagnostic:
             for attempt in (step_down or {}).get('failed_providers', ()):
@@ -9200,11 +9310,13 @@ class EvaporationMixin:
         ):
             failure = {
                 'provider': self._liquid_fraction_provider,
-                'reason': timeout_reason or 'liquid_fraction_provider_failed',
+                'reason': 'liquid_fraction_provider_failed',
                 'outcome': gate_curve_provider_outcome_token(status_outcome),
                 'provider_diagnostic': diagnostic,
                 'status': status,
                 'warnings': warnings,
+                **({'timeout_reason': timeout_reason}
+                   if timeout_reason is not None else {}),
                 **({
                     'backend_failure_disposition': 'environment',
                     'disposition': 'environment',
@@ -9325,32 +9437,32 @@ class EvaporationMixin:
             invalid_notice = getattr(
                 self, '_invalid_projected_liquidus_notice', None,
             )
-            if isinstance(invalid_notice, Mapping) and str(
-                invalid_notice.get('reason')
-            ).startswith('composition_projected_over_threshold:'):
-                held = self._hold_freeze_gate_provider_curve(
-                    {
-                        'provider': self._liquid_fraction_provider,
-                        'status': status,
-                        'outcome': gate_curve_provider_outcome_token(
-                            status_outcome
-                        ),
-                        'provider_diagnostic': {
-                            **diagnostic,
-                            'backend_status_reason': invalid_notice['reason'],
-                        },
-                    },
-                    redox_state=redox_state,
-                )
-                if held is not None:
+            refusal = {
+                'provider': self._liquid_fraction_provider,
+                'status': status,
+                'outcome': status_outcome.value,
+                'reason': (
+                    diagnostic.get('backend_status_reason')
+                    or diagnostic.get('reason')
+                    or status
+                ),
+                'provider_diagnostic': diagnostic,
+            }
+            held = self._hold_freeze_gate_provider_curve(
+                refusal,
+                redox_state=redox_state,
+            )
+            if held is not None:
+                if isinstance(invalid_notice, Mapping):
                     held['composition_projected_notice'] = (
                         self._invalid_projection_bounds_notice(
-                            invalid_notice, bounds_source=str(held['source']),
+                            invalid_notice,
+                            bounds_source=str(held['source']),
                         )
                     )
-                    if ENVIRONMENT_RETRIES_KEY in notices:
-                        held[ENVIRONMENT_RETRIES_KEY] = notices[ENVIRONMENT_RETRIES_KEY]
-                    return held
+                held.update(notices)
+                return held
+            projected_notice = None
             if _diagnostic_names_composition_projected(diagnostic):
                 if not any(
                     'composition_projected' in reason for reason in reasons
@@ -9358,18 +9470,34 @@ class EvaporationMixin:
                     reasons.append(
                         f'{source} composition_projected status={status}'
                     )
-                return None
-            curve = self._freeze_gate_kress_floor_curve(None, reasons)
+                if not isinstance(invalid_notice, Mapping):
+                    return None
+                # The projected bulk is not a certified liquidus input. Use
+                # the stated Kress floor and carry its dropped-component notice.
+                projected_notice = invalid_notice
+            curve = self._freeze_gate_kress_floor_curve(
+                projected_notice, reasons,
+            )
             if curve is not None:
                 from engines.magemin.domain import (
                     _SIO2_MIN_WT_PCT, _SIO2_MAX_WT_PCT,
                 )
 
+                self._freeze_gate_provider_diagnostic = diagnostic
                 curve['gate_provider_refusal'] = {
                     'provider': self._liquid_fraction_provider,
                     'status': status,
-                    'outcome': status_outcome.value,
-                    'reason': diagnostic.get('backend_status_reason'),
+                    'reason': (
+                        projected_notice['reason']
+                        if (
+                            isinstance(projected_notice, Mapping)
+                            and 'reason' in projected_notice
+                        )
+                        else (
+                            diagnostic.get('backend_status_reason')
+                            or diagnostic.get('reason')
+                        )
+                    ),
                     'qualification': 'out_of_domain_kress91_floor_prediction',
                     'authority': 'extrapolated',
                     'certified_band': {

@@ -1507,7 +1507,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-001.yaml
         record: Ga-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-001
@@ -1842,7 +1847,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-001
@@ -2056,7 +2066,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-001.yaml
         record: Ga-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-001
@@ -2391,7 +2406,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-001
@@ -2605,7 +2625,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-001.yaml
         record: Ga-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-001
@@ -2940,7 +2965,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-001
@@ -3782,7 +3812,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-002
@@ -4074,7 +4109,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-002
@@ -4368,7 +4408,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-002
@@ -5314,7 +5359,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-003.yaml
         record: Ga-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-003
@@ -5455,7 +5505,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-003
@@ -5936,7 +5991,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-003
@@ -6278,7 +6338,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-003.yaml
         record: Ga-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-003
@@ -6419,7 +6484,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-003
@@ -7686,7 +7756,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-004.yaml
         record: Ga-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-004
@@ -7839,7 +7914,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-004
@@ -8332,7 +8412,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-004
@@ -8674,7 +8759,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-004.yaml
         record: Ga-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-004
@@ -8827,7 +8917,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-004
@@ -10031,7 +10126,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-005.yaml
         record: Ga-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-005
@@ -10180,7 +10280,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-005
@@ -10582,7 +10687,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-005.yaml
         record: Ga-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-005
@@ -10731,7 +10841,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-005
@@ -11133,7 +11248,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-005.yaml
         record: Ga-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-005
@@ -11280,7 +11400,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-005
@@ -12381,7 +12506,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-006.yaml
         record: Ga-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-006
@@ -12522,7 +12652,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-006
@@ -12924,7 +13059,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-006.yaml
         record: Ga-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-006
@@ -13067,7 +13207,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-006
@@ -13469,7 +13614,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-006.yaml
         record: Ga-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-006
@@ -13610,7 +13760,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-006
@@ -14711,7 +14866,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-007.yaml
         record: Ga-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-007
@@ -14852,7 +15012,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-007
@@ -15254,7 +15419,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-007.yaml
         record: Ga-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-007
@@ -15397,7 +15567,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-007
@@ -15799,7 +15974,12 @@ observations:
           row 31 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Ga-007.yaml
         record: Ga-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ga; transition_K=2476.570; |T-Ttrans|=23.430 K; within 25 K
+    origin: Ga-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-007
@@ -15940,7 +16120,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ga; transition_K=302.920; |T-Ttrans|=2.920 K; within 25 K
+    origin: Ga-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Ga-007

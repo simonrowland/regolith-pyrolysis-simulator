@@ -720,7 +720,16 @@ def test_coating_diagnostic_default_output_is_byte_identical_to_golden() -> None
         # IA stateless: the 7 hour-16 certified-gamma certificates carry hour/window_K/composition_window_L1 = null (21 leaves);
         # the history-dependent cap-step seam notice is gone (1 notice); 2 keys reordered; 0 numeric leaves changed. Payload = runner C0 fixture bytes.
         # Recomputed with produce_coating_golden on the merged production tree.
-        "40d9f252b545ebbaac0a695359406133e02368cd06b0180a0de5b3ee8ead7698"
+        # t-220: green->car changes only per_hour_summary[*].mass_balance_pct:
+        # hours 1-3 move tiny->0.0, hours 4-24 move 0.0->tiny, where tiny is
+        # 1.1368683772161604e-14. These are ledger-closure rounding leaves;
+        # balance-neutral SHA256 stays 382facd8..., so all other coating
+        # output is fixed.
+        # b776 merge 2b4fd5b650's C0 digest was 240aa453... on both studios.
+        # The restack adds d-460/zzj-R3 law-disclosure and carrier-notice
+        # fields; the C0 runner fixture diff has no existing numeric moves, so
+        # this regenerated digest reflects the additional structural output.
+        "91ea3f7ab20523d9b7900ff7f6a9e29bfb8f2e58bd5e3dfff553650ae70738f9"
     )
 
 

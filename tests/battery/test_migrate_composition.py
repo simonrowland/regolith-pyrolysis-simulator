@@ -3698,7 +3698,7 @@ def test_m1_as_printed_fields_are_not_composition_or_closure_components(
     assert closure_only_diagnostics == []
 
 
-def test_gaillard_as_printed_water_echoes_keep_live_compositions() -> None:
+def test_gaillard_water_echoes_do_not_change_initial_charge_proxy() -> None:
     extract_path = (
         REPO_ROOT
         / "data/literature/extracts/gaillard-2003-hydrous-silicic-melt-activity.yaml"
@@ -3729,21 +3729,24 @@ def test_gaillard_as_printed_water_echoes_keep_live_compositions() -> None:
             row, diagnostics=diagnostics
         ) == {"H2O": water}
         assert diagnostics == []
-        source_map = migrate_module._printed_composition_source_map(row)
+        composition_condition = row["point_conditions"]["composition"]
+        source_map = migrate_module._printed_composition_source_map(
+            composition_condition
+        )
         assert source_map is not None
         oxide_total = sum(
             migrate_module._oxide_mass_percent_components(source_map).values(),
             Decimal("0"),
         )
         assert migrate_module._mass_percent_kept_total(
-            {}, closure_context=row
-        ) == oxide_total + water
+            {}, closure_context=composition_condition
+        ) == oxide_total
         converted, refusal = migrate_module._wt_percent_conversion_or_refusal(
             {
                 name: Decimal(str(amount))
                 for name, amount in source_map.items()
             },
-            closure_context=row,
+            closure_context=composition_condition,
             declared_component_map=source_map,
         )
         assert converted is not None
@@ -3758,16 +3761,25 @@ def test_gaillard_as_printed_water_echoes_keep_live_compositions() -> None:
         and observation.point_conditions is not None
         and "composition" in observation.point_conditions
     ]
-    assert len(compositions) == 24
-    assert all(composition.state.is_value for composition in compositions)
-    source_map = migrate_module._printed_composition_source_map(ditto_row)
+    value_compositions = [
+        composition for composition in compositions if composition.state.is_value
+    ]
+    assert len(value_compositions) == 96
+    assert all(
+        composition.state.value.proxy_flag == INITIAL_CHARGE_ONLY_PROXY_FLAG
+        for composition in value_compositions
+    )
+    composition_condition = ditto_row["point_conditions"]["composition"]
+    source_map = migrate_module._printed_composition_source_map(
+        composition_condition
+    )
     assert source_map is not None
     expected_composition, refusal = migrate_module._wt_percent_conversion_or_refusal(
         {
             name: Decimal(str(amount))
             for name, amount in source_map.items()
         },
-        closure_context=ditto_row,
+        closure_context=composition_condition,
         declared_component_map=source_map,
     )
     assert expected_composition is not None
@@ -3775,13 +3787,80 @@ def test_gaillard_as_printed_water_echoes_keep_live_compositions() -> None:
     assert any(
         composition.state.is_value
         and composition.state.value.as_map() == expected_composition.as_map()
-        for composition in compositions
+        and composition.state.value.proxy_flag == INITIAL_CHARGE_ONLY_PROXY_FLAG
+        for composition in value_compositions
     )
-    assert not any(
-        "_as_printed" in (composition.state.reason or "")
-        for composition in compositions
-        if not composition.state.is_value
+
+
+def _assert_gaillard_reasons_do_not_name_source_fields(result) -> None:
+    assert result is not None
+    assert result.observations
+
+    def reason_texts(value, *, under_reason=False):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                key_text = str(key).lower()
+                reason_field = (
+                    "reason" in key_text
+                    or key_text in {"why", "detail", "message"}
+                )
+                yield from reason_texts(
+                    child, under_reason=under_reason or reason_field
+                )
+        elif isinstance(value, (list, tuple)):
+            for child in value:
+                yield from reason_texts(child, under_reason=under_reason)
+        elif under_reason and isinstance(value, str):
+            yield value
+
+    reasons = list(reason_texts(migrate_module.to_plain(result)))
+    # An empty reason set is the expected current Gaillard state; any later
+    # refusal or diagnostic is still checked here.
+    offenders = [reason for reason in reasons if "_as_printed" in reason.lower()]
+    assert not offenders, offenders
+
+
+def test_gaillard_migration_reasons_do_not_name_as_printed_fields() -> None:
+    extract_path = (
+        REPO_ROOT
+        / "data/literature/extracts/gaillard-2003-hydrous-silicic-melt-activity.yaml"
     )
+    migrator = migrate_one_extract(REPO_ROOT, extract_path)
+    migrator.finalize()
+    assert migrator.result is not None
+    _assert_gaillard_reasons_do_not_name_source_fields(migrator.result)
+
+
+def test_gaillard_reason_guard_rejects_as_printed_mutation(monkeypatch) -> None:
+    extract_path = (
+        REPO_ROOT
+        / "data/literature/extracts/gaillard-2003-hydrous-silicic-melt-activity.yaml"
+    )
+    original = migrate_module._initial_charge_only_composition_proxy
+    injected = False
+
+    def add_source_field_reason(*args, **kwargs):
+        nonlocal injected
+        identity, conditions, notices = original(*args, **kwargs)
+        if notices and not injected:
+            notices = [
+                *notices,
+                replace(notices[0], reason="composition_as_printed"),
+            ]
+            injected = True
+        return identity, conditions, notices
+
+    monkeypatch.setattr(
+        migrate_module,
+        "_initial_charge_only_composition_proxy",
+        add_source_field_reason,
+    )
+    migrator = migrate_one_extract(REPO_ROOT, extract_path)
+    migrator.finalize()
+    assert migrator.result is not None and migrator.result.observations
+    assert injected
+    with pytest.raises(AssertionError, match="composition_as_printed"):
+        _assert_gaillard_reasons_do_not_name_source_fields(migrator.result)
 
 
 def test_refused_high_kept_total_has_no_projection_notice() -> None:
@@ -7340,6 +7419,9 @@ def test_migrate_lifts_markova_shaped_oxide_map(tmp_path: Path) -> None:
     )
     assert dict(ident.value.components) == dict(t0_expected.components)
     assert dict(ident.value.components)["SiO2"] > 0
+    # The T=0 row is the printed initial charge. Later residual measurements
+    # stay in point_conditions and never replace the run's input composition.
+    assert later.identity.composition == ident
     experiment = result.experiments[t0.experiment_id]
     assert experiment.sample.printed_composition is not None
     assert as_decimal(experiment.sample.printed_composition.state.value["SiO2"]) == as_decimal(
@@ -7359,6 +7441,33 @@ def test_migrate_lifts_markova_shaped_oxide_map(tmp_path: Path) -> None:
     )
     assert later_composition.state.is_value
     assert later_composition.state.value.components == later_expected.components
+
+
+def test_residue_map_does_not_fill_missing_input_composition(tmp_path: Path) -> None:
+    extract = _markova_vi_extract()
+    values = extract["species"]["SiO2"]["observations"][0]["values"]
+    initial = values["points"][0]
+    for oxide in ("SiO2", "Al2O3", "FeO", "MgO", "CaO"):
+        initial.pop(oxide)
+    values["quantity"] = "residue_component_composition"
+
+    result = migrate(_write_min_tree(tmp_path, extract), write=False)
+    point = next(
+        observation
+        for observation in result.observations.values()
+        if observation.observation_id.startswith(
+            "fixture-source::markova_1984_table2_residual_melt_VI_lherzolite::"
+        )
+        and observation.identity.quantity.is_value
+        and observation.identity.quantity.value
+        is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and observation.identity.temperature_K.is_value
+        and observation.identity.temperature_K.value == Decimal("2480.15")
+    )
+
+    assert point.identity.quantity.is_value
+    assert point.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    assert point.identity.composition is None or point.identity.composition.is_unknown
 
 
 def test_migrate_keeps_ilmenite_and_drops_sample_code(tmp_path: Path) -> None:
@@ -9726,3 +9835,130 @@ def test_ambiguous_mass_percent_initial_preserves_print_and_withholds_canonical(
     assert sample.printed_composition.state.value == raw["initial_composition"]["state"]["value"]
     assert sample.initial_composition is not None
     assert sample.initial_composition.state.is_unknown
+
+
+def test_iwahashi_table1_compositions_use_the_printed_mass_percent_basis(
+    monkeypatch,
+) -> None:
+    extract_path = (
+        REPO_ROOT
+        / "data/literature/extracts/iwahashi-2021-cr-oxide-solid-activities.yaml"
+    )
+    document = yaml.safe_load(extract_path.read_text(encoding="utf-8"))
+    conditions = [
+        row["point_conditions"]["composition"]
+        for species in document["species"].values()
+        for row in species.get("context", [])
+        if str(row.get("observation_id", "")).startswith(
+            "iwahashi_2021_cr_oxide_solid_activities_table1_row_"
+        )
+    ]
+    assert len(conditions) == 3
+
+    def assert_mass_percent_converted() -> None:
+        for condition in conditions:
+            printed = condition["state"]["value"]
+            assert printed["amount_basis"] == AmountBasis.MASS_PERCENT.value
+            source_map = migrate_module._printed_composition_source_map(condition)
+            assert source_map is not None
+            expected = wt_pct_to_mole_fraction(source_map)
+            actual = migrate_module._composition_located_from_plain(condition)
+            assert actual.state.is_value
+            assert isinstance(actual.state.value, Composition)
+            assert actual.state.value.amount_basis is expected.amount_basis
+            assert dict(actual.state.value.components) == dict(expected.components)
+
+    assert_mass_percent_converted()
+
+    original = migrate_module._composition_from_plain
+
+    def legacy_unknown_basis(payload, **kwargs):
+        if (
+            isinstance(payload, dict)
+            and payload.get("amount_basis") == AmountBasis.MASS_PERCENT.value
+        ):
+            payload = {**payload, "amount_basis": "wt_percent"}
+        return original(payload, **kwargs)
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            migrate_module, "_composition_from_plain", legacy_unknown_basis
+        )
+        with pytest.raises(AssertionError):
+            assert_mass_percent_converted()
+
+
+def test_mol_inventory_component_mapping_matches_pairs_and_rejects_legacy_unpack(
+    monkeypatch,
+) -> None:
+    components = {"NaBO2": "28.6", "B2O3": "57.1", "BaB2O4": "14.3"}
+    payload = {
+        "basis": "printed mole-percent composition, retained as relative molar inventory",
+        "amount_basis": AmountBasis.MOL_INVENTORY.value,
+        "components": components,
+    }
+    pairs_payload = {
+        **payload,
+        "components": list(components.items()),
+    }
+
+    def assert_mapping_matches_pairs() -> None:
+        mapped = migrate_module._composition_from_plain(payload)
+        paired = migrate_module._composition_from_plain(pairs_payload)
+        assert mapped == paired
+        assert mapped.amount_basis is AmountBasis.MOL_INVENTORY
+
+    assert_mapping_matches_pairs()
+
+    original = migrate_module._composition_from_plain
+
+    def legacy_pair_only(raw_payload, **kwargs):
+        raw_components = raw_payload.get("components")
+        if isinstance(raw_components, dict):
+            raw_payload = {**raw_payload, "components": tuple(raw_components)}
+        return original(raw_payload, **kwargs)
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(migrate_module, "_composition_from_plain", legacy_pair_only)
+        with pytest.raises(ValueError):
+            assert_mapping_matches_pairs()
+
+
+def test_lopatin_initial_compositions_are_flagged_for_all_186_points(
+    tmp_path, monkeypatch
+) -> None:
+    source = "lopatin-2023-na-barium-borate-kems.yaml"
+
+    def assert_proxy_points(result) -> None:
+        compositions = [
+            observation.point_conditions["composition"]
+            for observation in result.observations.values()
+            if observation.source_id == "lopatin-2023-na-barium-borate-kems"
+            and observation.point_conditions is not None
+            and "composition" in observation.point_conditions
+        ]
+        assert len(compositions) == 186
+        assert all(composition.state.is_value for composition in compositions)
+        assert all(
+            composition.state.value.proxy_flag == INITIAL_CHARGE_ONLY_PROXY_FLAG
+            for composition in compositions
+        )
+
+    result = _migrate_real_extract(tmp_path / "current", source)
+    assert_proxy_points(result)
+
+    original = migrate_module._initial_charge_only_composition_proxy
+
+    def legacy_ignored_role(*args, **kwargs):
+        kwargs["role"] = None
+        return original(*args, **kwargs)
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            migrate_module,
+            "_initial_charge_only_composition_proxy",
+            legacy_ignored_role,
+        )
+        result = _migrate_real_extract(tmp_path / "legacy-role", source)
+        with pytest.raises(AssertionError):
+            assert_proxy_points(result)

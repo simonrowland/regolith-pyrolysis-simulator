@@ -34,16 +34,6 @@ _ACCOUNT = {"FeO": 0.30, "MgO": 0.20, "SiO2": 0.50, "Na2O": 0.02}
 _T_K = 1700.0
 
 
-def _published_bodies(published: object) -> list[dict]:
-    """One extrapolation notice is a dict. Two or more are a list."""
-
-    if isinstance(published, dict):
-        return [published]
-    if isinstance(published, (list, tuple)):
-        return [item for item in published if isinstance(item, dict)]
-    return []
-
-
 def _yaml(name: str) -> dict:
     return yaml.safe_load((DATA_DIR / name).read_text())
 
@@ -100,13 +90,9 @@ def test_b984_sio_uses_actual_oxygen_beyond_evaluator_band(observation):
 
     for oxygen, answer in receipts.items():
         provenance = answer.diagnostic["vapor_pressure_numerator_provenance"]["SiO"]
-        published = provenance.get("extrapolation_notice")
+        notice = provenance.get("extrapolation_notice")
         if oxygen in (1e-31, 1000.0):
-            notice = next(
-                item
-                for item in _published_bodies(published)
-                if item["reason"] == "pO2_outside_evaluator_band"
-            )
+            assert notice["reason"] == "pO2_outside_evaluator_band"
             assert notice["pO2_bar_used"] == oxygen
             assert notice["certified_band"]["pO2_bar"] == (1e-30, 100.0)
             assert notice["was_clamped"] is False
@@ -116,7 +102,7 @@ def test_b984_sio_uses_actual_oxygen_beyond_evaluator_band(observation):
                 for warning in answer.warnings
             )
         else:
-            assert not published
+            assert notice is None
 
 
 def test_helper_flags_floor_and_skips_positive_exponent() -> None:
@@ -207,27 +193,9 @@ def test_provider_flags_floor_inversion_and_completes() -> None:
         assert notice["was_clamped"] is True
         assert pressures[species] == pytest.approx(notice["pressure_Pa"])
         assert pressures[species] > 0.0
-        # Real provider dispatch. The typed field is a list of records.
-        # A restored singleton dict makes this loop yield string keys.
-        published = provenance[species]["floor_inversion_notice"]
-        assert isinstance(published, list)
-        assert published == [notice]
-        for record in published:
-            assert isinstance(record, dict)
-            assert record["reason"] == MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
+        assert provenance[species]["floor_inversion_notice"] == notice
         assert MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON in sources[species]
         assert _is_noncertifying_vapor_extrapolation(species, sources[species])
-
-    for species, row in provenance.items():
-        for key, value in row.items():
-            if not str(key).endswith("_notice"):
-                continue
-            assert isinstance(value, list), (species, key)
-            assert value, (species, key)
-            assert all(isinstance(record, dict) for record in value), (
-                species,
-                key,
-            )
 
     assert pressures["Si"] >= CATALOG_PHYSICAL_PRESSURE_CEILING_PA
     assert any(
@@ -294,9 +262,7 @@ def test_floor_notice_reaches_carrier_extra_and_pareto() -> None:
     provenance = diagnostic["vapor_pressure_numerator_provenance"]["Si"]
     assert result.status == "ok"
     assert diagnostic["vapor_pressures_Pa"]["Si"] > 0.0
-    published_floor = provenance["extrapolation_notice"]
-    floor_bodies = _published_bodies(published_floor)
-    assert notice in floor_bodies
+    assert provenance["extrapolation_notice"] == notice
     assert notice["reason"] == MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
     assert notice["authority_level"] == "extrapolated"
     assert notice["certified_band"]["pO2_bar"] == (
@@ -304,16 +270,16 @@ def test_floor_notice_reaches_carrier_extra_and_pareto() -> None:
         MELT_DISSOCIATION_PO2_MAX_BAR,
     )
 
-    # The typed carrier stores the floor notice as a list, including when
-    # it is the only notice. Pareto publishes that list under its own field.
-    copied_floor = dict(
-        next(
-            item
-            for item in floor_bodies
-            if item["reason"] == MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
-        )
+    # Exact request.py copy: provenance extrapolation_notice (floor dual-write)
+    # lands on the public carrier extra that Pareto reads.
+    source_notice = provenance.get("extrapolation_notice")
+    evaluation_extra = {}
+    if source_notice is not None:
+        evaluation_extra["extrapolation_notice"] = dict(source_notice)
+    assert evaluation_extra["extrapolation_notice"]["reason"] == (
+        MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
     )
-    assert copied_floor["certified_band"]["pO2_bar"] == (
+    assert evaluation_extra["extrapolation_notice"]["certified_band"]["pO2_bar"] == (
         MELT_DISSOCIATION_PO2_MASS_ACTION_CERTIFIED_MIN_BAR,
         MELT_DISSOCIATION_PO2_MAX_BAR,
     )
@@ -345,12 +311,8 @@ def test_floor_notice_reaches_carrier_extra_and_pareto() -> None:
     assert isinstance(answer.pressure, PressureValue)
     assert answer.pressure.pa > 0.0
     assert answer.is_flux_active
-    carrier_notices = answer.extra["extrapolation_notice"]
-    carrier_notice = next(
-        item
-        for item in _published_bodies(carrier_notices)
-        if item["reason"] == MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
-    )
+    carrier_notice = answer.extra["extrapolation_notice"]
+    assert carrier_notice["reason"] == MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
     assert carrier_notice["authority_level"] == "extrapolated"
     assert carrier_notice["certified_band"]["pO2_bar"] == (
         MELT_DISSOCIATION_PO2_MASS_ACTION_CERTIFIED_MIN_BAR,
@@ -362,17 +324,12 @@ def test_floor_notice_reaches_carrier_extra_and_pareto() -> None:
         by_species,
         {
             "vapour_carrier_authority_by_species": {
-                "Si": {"extra": {"extrapolation_notice": carrier_notices}},
+                "Si": {"extra": {"extrapolation_notice": carrier_notice}},
             }
         },
     )
-    pareto_notices = by_species["Si"]["vapour_pressure_extrapolation_notice"]
-    assert isinstance(pareto_notices, list)
-    pareto = next(
-        item
-        for item in pareto_notices
-        if item["reason"] == MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
-    )
+    pareto = by_species["Si"]["vapour_pressure_extrapolation_notice"]
+    assert pareto["reason"] == MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
     assert tuple(pareto["certified_band"]["pO2_bar"]) == (
         MELT_DISSOCIATION_PO2_MASS_ACTION_CERTIFIED_MIN_BAR,
         MELT_DISSOCIATION_PO2_MAX_BAR,
@@ -427,6 +384,92 @@ def test_clean_in_band_timestep_publishes_without_floor_notice() -> None:
     assert answer.pressure.pa > 0.0
     assert answer.is_flux_active
     assert not (answer.extra or {}).get("extrapolation_notice")
+
+
+@pytest.mark.parametrize(
+    ("source_key", "preserve_as_extrapolation_list", "floor_mapping_primary"),
+    (
+        ("extrapolation_notice", True, False),
+        ("floor_inversion_notices", False, False),
+        ("mixed", False, True),
+    ),
+)
+def test_plural_source_notices_do_not_promote_an_extrapolation_primary(
+    source_key: str,
+    preserve_as_extrapolation_list: bool,
+    floor_mapping_primary: bool,
+) -> None:
+    from simulator.vapour_rail.batch import (
+        FLUX_ACTIVATION_EPOCH_PRE_RG,
+        FluxActivationContext,
+    )
+    from simulator.vapour_rail.request import VapourResolveState
+
+    provider = BuiltinVaporPressureProvider(_yaml("vapor_pressures.yaml"))
+    in_band = provider.dispatch(_request(pO2_bar=1e-9, intrinsic_fO2_log=-9.0))
+    floor = provider.dispatch(
+        _request(pO2_bar=1e-30, intrinsic_fO2_log=-400.0)
+    )
+    notice = floor.diagnostic["vapor_pressure_numerator_provenance"]["Si"][
+        "floor_inversion_notice"
+    ]
+    provenance = {
+        species: dict(row)
+        for species, row in in_band.diagnostic[
+            "vapor_pressure_numerator_provenance"
+        ].items()
+    }
+    si_provenance = dict(provenance["Si"])
+    si_provenance.pop("extrapolation_notice", None)
+    si_provenance.pop("floor_inversion_notice", None)
+    list_notice = {**notice, "reason": "plural-only receipt notice"}
+    if floor_mapping_primary:
+        si_provenance["extrapolation_notice"] = [list_notice]
+        si_provenance["floor_inversion_notice"] = notice
+    else:
+        si_provenance[source_key] = [
+            list_notice if preserve_as_extrapolation_list else notice
+        ]
+    provenance["Si"] = si_provenance
+
+    catalog = provider._vapour_rail_catalog
+    answer = catalog.resolve_batch(
+        {"process.cleaned_melt": dict(_ACCOUNT)},
+        VapourResolveState(
+            temperature_K=_T_K,
+            process_phase="pyrolysis",
+            total_pressure_Pa=0.1,
+            fO2_bar=in_band.diagnostic["pO2_bar"],
+            source_reaction_fO2_bar=in_band.diagnostic[
+                "source_reaction_fO2_bar"
+            ],
+            source_reaction_activities=in_band.diagnostic["activities"],
+            source_reaction_activity_provider=in_band.diagnostic[
+                "activities_provider"
+            ],
+            source_reaction_activity_evidence_refs={"Si": "b491-plural-source"},
+            source_reaction_activity_standard_states={
+                "Si": catalog.species[
+                    "Si"
+                ].source_reaction_activity.standard_state,
+            },
+            source_reaction_activity_provenance=provenance,
+        ),
+        flux_activation_context=FluxActivationContext(
+            epoch=FLUX_ACTIVATION_EPOCH_PRE_RG
+        ),
+    ).channel("Si")
+
+    if floor_mapping_primary:
+        assert answer.extra["extrapolation_notice"] == notice
+        assert answer.extra["extrapolation_notices"] == [notice, list_notice]
+    elif preserve_as_extrapolation_list:
+        assert "extrapolation_notice" not in answer.extra
+        assert answer.extra["extrapolation_notices"] == [list_notice]
+    else:
+        assert "extrapolation_notice" not in answer.extra
+        assert answer.extra["floor_inversion_notice"] == [notice]
+        assert "extrapolation_notices" not in answer.extra
 
 
 def test_early_floor_notice_survives_clean_timestep_wall_merge() -> None:
@@ -496,13 +539,10 @@ def test_early_floor_notice_survives_clean_timestep_wall_merge() -> None:
     extra = merged.wall_deposit_sticking_authority[
         "vapour_carrier_authority_by_species"
     ]["Si"]["extra"]
-    published_coating = extra["extrapolation_notice"]
-    assert isinstance(published_coating, (list, tuple))
-    coating_notice = published_coating[0]
-    assert coating_notice["reason"] == (
+    assert extra["extrapolation_notice"]["reason"] == (
         MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
     )
-    assert coating_notice["certified_band"]["pO2_bar"] == (
+    assert extra["extrapolation_notice"]["certified_band"]["pO2_bar"] == (
         MELT_DISSOCIATION_PO2_MASS_ACTION_CERTIFIED_MIN_BAR,
         MELT_DISSOCIATION_PO2_MAX_BAR,
     )
@@ -511,11 +551,9 @@ def test_early_floor_notice_survives_clean_timestep_wall_merge() -> None:
         by_species,
         merged.wall_deposit_sticking_authority,
     )
-    pareto_coating = by_species["Si"]["vapour_pressure_extrapolation_notice"]
-    assert isinstance(pareto_coating, list)
-    assert pareto_coating[0]["reason"] == (
-        MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
-    )
+    assert by_species["Si"]["vapour_pressure_extrapolation_notice"][
+        "reason"
+    ] == MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
 
 
 def test_lowest_catalog_body_floor_does_not_invert() -> None:

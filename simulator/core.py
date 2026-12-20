@@ -774,7 +774,6 @@ from simulator.chemistry.kernel import (
 )
 from simulator.physical_constants import (
     CELSIUS_TO_KELVIN_OFFSET,
-    MBAR_PER_BAR,
     PA_PER_BAR,
 )
 
@@ -1706,6 +1705,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         self._melt_redox_gate_authority_tick_hour: int | None = None
         self._melt_redox_gate_authority_tick_verdict_identity = None
+        self._liquid_feo_resolved_curve_replay_key: bytes | None = None
+        self._liquid_feo_resolved_curve_redox_state: RedoxState | None = None
         self._poisoned_hour: PoisonedHourState | None = None
         self._last_overhead_gas_equilibrium: Dict[str, Any] = {}
         self._last_vapor_pressure_diagnostic: Dict[str, Any] = {}
@@ -1757,6 +1758,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             str, Dict[str, float]
         ] = {}
         self._redox_source_terms_this_hr: Dict[str, float] = {}
+        self._redox_source_notices_this_hr: list[Dict[str, Any]] = []
         self._redox_source_context_this_hr: Dict[str, Any] = {}
         self._redox_source_delta_ln_this_hr = 0.0
         self._pt0_determinism_store: Any | None = None
@@ -2217,7 +2219,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._c7_product_report = {}
         self._c7_aluminothermic_applied = False
         self._c7_ca_shuttle_applied = False
-
     @staticmethod
     def _load_species_formula_registry() -> dict:
         catalog = Path(__file__).resolve().parents[1] / 'data' / 'species_catalog.yaml'
@@ -3387,6 +3388,16 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             account='process.cleaned_melt',
             species_filter=target_set,
         )
+        # kg / (kg/mol) gives native ledger mol, then half the oxygen atoms
+        # gives mol O2-equivalent. For 2 Na + Fe2O3 -> Na2O + 2 FeO,
+        # the Fe2O3 debit is 1.5 mol O2-equivalent and the FeO credit is
+        # 1.0, so one O atom leaves the iron-oxide inventory for Na2O and
+        # the source is -(1.5 - 1.0) = -0.5 mol O2 per mol Fe2O3.
+        # For full reduction, 6 Na + Fe2O3 -> 3 Na2O + 2 Fe, the FeO
+        # intermediate nets out and the Fe2O3 debit gives -1.5 mol O2.
+        # Na2O is deliberately outside this Fe-oxide inventory. With Fe2O3
+        # absent, the FeO-only calculation is exactly the prior -0.5 mol
+        # O2 per mol FeO result.
         o2_equiv_mol = -(debit_o2_equiv_mol - credit_o2_equiv_mol)
         if abs(o2_equiv_mol) <= OXYGEN_RESERVOIR_NOOP_MOL:
             return {}
@@ -5615,12 +5626,20 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'floor_T_C': KRESS91_LIQUID_CALIBRATION_MIN_T_C,
             }
         if isinstance(gate_authority, Mapping):
+            is_floor = (
+                gate_authority.get('source')
+                == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+            )
             return {
                 'kind': 'real',
                 'fallback_status': 'not_engaged',
                 'source': gate_authority.get('source', 'liquidus_solidus'),
                 'solidus_T_C': gate_authority.get('solidus_T_C'),
-                'liquidus_T_C': gate_authority.get('liquidus_T_C'),
+                'liquidus_T_C': (
+                    float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+                    if is_floor
+                    else gate_authority.get('liquidus_T_C')
+                ),
             }
         return {
             'kind': 'real',
@@ -5811,7 +5830,56 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._melt_redox_gate_authority_tick_hour = None
             self._melt_redox_gate_authority_tick_verdict_identity = None
             return False, None, False
+        # The validation-map runner marks its sampled row explicitly, allowing
+        # the identity owner to retain the first clear liquidus across that
+        # row's redox substeps. Standalone reads still require an exact verdict.
+        row_pin_active = (
+            getattr(
+                self,
+                '_melt_redox_gate_authority_row_pin_hour',
+                None,
+            )
+            == int(self.melt.hour)
+        )
+        current_verdict, _ = self._melt_redox_gate_current_pin_verdict()
+        pinned_verdict = getattr(
+            self,
+            '_melt_redox_gate_authority_tick_verdict_identity',
+            None,
+        )
+        row_pin_can_advance_verdict = (
+            row_pin_active
+            and current_verdict is not None
+            and current_verdict.permits_clear_row_pin_advance_from(
+                pinned_verdict
+            )
+        )
 
+        if isinstance(pinned_authority, _MeltRedoxLiquidusFloorFallback):
+            verdict_matches = self._melt_redox_gate_pin_verdicts_match(
+                current_verdict,
+                pinned_verdict,
+            )
+            redox_state_matches = redox_state_cache_identity_matches(
+                redox_state,
+                pinned_authority.redox_state_identity,
+            )
+            if (
+                verdict_matches or row_pin_can_advance_verdict
+            ) and redox_state_matches:
+                if row_pin_can_advance_verdict and not verdict_matches:
+                    self._melt_redox_gate_authority_tick_verdict_identity = (
+                        current_verdict
+                    )
+                return True, pinned_authority, False
+            # Preserve the floor fallback until its changed identity's
+            # replacement resolves; typed refusal must leave retries possible.
+            return False, None, True
+
+        verdict_matches = self._melt_redox_gate_pin_verdicts_match(
+            current_verdict,
+            pinned_verdict,
+        )
         if isinstance(pinned_authority, Mapping):
             from simulator.engine_binding_admission import (
                 gate_curve_memo_origin_matches,
@@ -5832,24 +5900,17 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 redox_state,
                 pinned_authority.redox_state_identity,
             )
-        current_verdict, _ = self._melt_redox_gate_current_pin_verdict()
-        pinned_verdict = getattr(
-            self,
-            '_melt_redox_gate_authority_tick_verdict_identity',
-            None,
-        )
-        verdict_matches = self._melt_redox_gate_pin_verdicts_match(
-            current_verdict,
-            pinned_verdict,
-        )
-        if verdict_matches and authority_is_reusable:
+        if (
+            verdict_matches or row_pin_can_advance_verdict
+        ) and authority_is_reusable:
+            if row_pin_can_advance_verdict and not verdict_matches:
+                self._melt_redox_gate_authority_tick_verdict_identity = (
+                    current_verdict
+                )
             return True, pinned_authority, False
 
-        self._melt_redox_gate_authority_this_tick = (
-            _RESOLVE_MELT_REDOX_GATE_AUTHORITY
-        )
-        self._melt_redox_gate_authority_tick_hour = None
-        self._melt_redox_gate_authority_tick_verdict_identity = None
+        # Do not discard a same-hour pin before its replacement succeeds. A
+        # typed refusal leaves it available to trigger another refresh.
         return False, None, True
 
     def _melt_redox_gate_verdict_matches_current(
@@ -5869,8 +5930,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
     ) -> _MeltRedoxGateAuthority:
         redox_state_kwargs = _non_absolute_redox_state_kwargs(redox_state)
         current_hour = int(self.melt.hour)
-        has_pin, pinned_authority, _ = self._melt_redox_gate_current_hour_pin(
-            **redox_state_kwargs,
+        has_pin, pinned_authority, pin_invalidated = (
+            self._melt_redox_gate_current_hour_pin(
+                **redox_state_kwargs,
+            )
         )
         if has_pin:
             if isinstance(pinned_authority, Mapping):
@@ -5879,6 +5942,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         authority = self._melt_redox_liquidus_gate_record(
             **redox_state_kwargs,
         )
+        if pin_invalidated and authority is not None:
+            # Resolution succeeded, so the stale authority no longer needs to
+            # survive as a retry trigger. A refusal exits above before this.
+            self._melt_redox_gate_authority_this_tick = (
+                _RESOLVE_MELT_REDOX_GATE_AUTHORITY
+            )
+            self._melt_redox_gate_authority_tick_hour = None
+            self._melt_redox_gate_authority_tick_verdict_identity = None
         if _melt_redox_gate_authority_is_pin_candidate(authority):
             verdict_identity, _ = (
                 self._melt_redox_gate_current_pin_verdict()
@@ -5888,7 +5959,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._melt_redox_gate_authority_tick_verdict_identity = (
                 verdict_identity
             )
-            return authority['curve']
         if (
             not isinstance(authority, Mapping)
             and authority is not None
@@ -5908,20 +5978,49 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._melt_redox_gate_authority_tick_verdict_identity = (
                 verdict_identity
             )
+        if isinstance(authority, _MeltRedoxLiquidusFloorFallback):
+            # Keep a typed Kress fallback as the current retained gate curve
+            # too, so a caller refreshing a changed PT-0 pin can update its
+            # key against this fallback's full same-hour identity.
+            self._liquid_feo_resolved_curve_hour = current_hour
+            self._liquid_feo_resolved_curve = authority
+            self._liquid_feo_resolved_curve_domain_identity = getattr(
+                self,
+                '_freeze_gate_current_magemin_domain_identity',
+                None,
+            )
+            self._liquid_feo_resolved_curve_redox_state = (
+                redox_state or authority.redox_state_identity
+            )
+            # The caller that detected a replay-key change refreshes the key
+            # after this replacement returns. Do not leave the old replay
+            # identity attached to the new fallback while it is being resolved.
+            self._liquid_feo_resolved_curve_replay_key = None
         if (
             isinstance(authority, Mapping)
             and isinstance(authority.get('curve'), Mapping)
         ):
-            # A curve that cannot be stored as a reusable hour pin still
-            # supplies the domain for FeO reads during this hour.
+            # Live authority is retained in the tick pin. Only replay and
+            # memo-hit records also populate the retained-hour fast path.
             curve = authority['curve']
-            self._liquid_feo_resolved_curve_hour = current_hour
+            is_floor_curve = (
+                curve.get('source')
+                == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+            )
+            self._liquid_feo_resolved_curve_hour = (
+                current_hour
+                if is_floor_curve or authority.get('disposition') != 'live'
+                else None
+            )
             self._liquid_feo_resolved_curve = curve
             self._liquid_feo_resolved_curve_domain_identity = getattr(
                 self,
                 '_freeze_gate_current_magemin_domain_identity',
                 None,
             )
+            self._liquid_feo_resolved_curve_redox_state = redox_state
+            if authority.get('disposition') != 'replay':
+                self._liquid_feo_resolved_curve_replay_key = None
             return curve
         return authority
 
@@ -6004,7 +6103,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             gate_curve_memo_is_cacheable,
             record_repair_notice,
         )
-        from simulator.vapour_rail.run_disclosure import accept_stored_memo
+        from simulator.vapour_rail.run_disclosure import (
+            _accept_stored_gate_memo,
+            _gate_memo_disclosures_unrecorded_marker,
+        )
 
         self._melt_redox_gate_runtime_curve = None
         self._melt_redox_gate_runtime_redox_state = None
@@ -6017,6 +6119,20 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             if isinstance(source, Mapping) and "law_disclosures" in source:
                 return {"law_disclosures": source.get("law_disclosures")}
             return {}
+
+        def _carried_provider_diagnostic(
+            source: Mapping[str, Any] | None,
+        ) -> dict[str, Any]:
+            diagnostic = (
+                source.get("provider_diagnostic")
+                if isinstance(source, Mapping)
+                else None
+            )
+            return (
+                {"provider_diagnostic": diagnostic}
+                if isinstance(diagnostic, Mapping)
+                else {}
+            )
 
         self._last_reduced_real_replay_notices = None
         pressure_bar = float(self.melt.p_total_mbar) / 1000.0
@@ -6050,6 +6166,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         curve = cache.get('curve') if isinstance(cache, dict) else None
         cache_notices = cache.get('repair_notices') if isinstance(cache, dict) else None
         record = None
+        unrecorded_law_disclosures = False
         cache_hit = bool(
             magemin_domain_reason is None
             and magemin_identity_reusable
@@ -6074,12 +6191,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         published_cache = None
         if cache_hit:
-            # Same miss-or-replay gate as the evaporation slots. No field
-            # is unknown, so this row is not a curve. A known field is
-            # re-registered onto this session before the curve is used.
-            published_cache = accept_stored_memo(cache, owner=self)
-            if published_cache is None:
+            accepted, published_cache = _accept_stored_gate_memo(
+                cache,
+                owner=self,
+            )
+            if not accepted:
                 cache_hit = False
+            else:
+                unrecorded_law_disclosures = published_cache is None
         if not cache_hit:
             curve = None
         else:
@@ -6089,7 +6208,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 cache_notices,
                 'memo-hit',
                 provider_outcome=cache.get('provider_outcome'),
-                law_disclosures=published_cache,
+                **_carried_provider_diagnostic(cache),
+                **(
+                    {'law_disclosures': published_cache}
+                    if published_cache is not None
+                    else {}
+                ),
             )
 
         memo = getattr(
@@ -6123,13 +6247,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     redox_state=redox_state,
                 )
             ):
-                published_memo = accept_stored_memo(
+                accepted, published_memo = _accept_stored_gate_memo(
                     memoized_record,
                     owner=self,
                 )
-                if published_memo is None:
+                if not accepted:
                     memo.pop(key, None)
                 else:
+                    unrecorded_law_disclosures = published_memo is None
                     record = gate_curve_memo_record(
                         memoized_record['curve'],
                         memoized_record.get('origin'),
@@ -6138,7 +6263,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         provider_outcome=memoized_record.get(
                             'provider_outcome'
                         ),
-                        law_disclosures=published_memo,
+                        **_carried_provider_diagnostic(memoized_record),
+                        **(
+                            {'law_disclosures': published_memo}
+                            if published_memo is not None
+                            else {}
+                        ),
                     )
                     curve = record['curve']
                     cache_notices = record['repair_notices']
@@ -6192,12 +6322,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             except EvaporationFluxRefusal:
                 raise
             except liquidus_provider_failures as exc:
-                # These are the declared liquidus-provider failures:
-                # ProviderUnavailableError, LiquidusSampleError, the typed
-                # ThermoEngine failures, and EngineWorkerTimeout. They retain
-                # their classified floor fallback. EvaporationFluxRefusal is
-                # a composition-projected refusal; MeltCompositionError,
-                # IntentResultStatusError, and programming errors propagate.
+                # Composition-projected refusals and programming errors
+                # propagate; only typed provider or engine failures use the
+                # floor fallback.
                 reason = str(exc)
                 liquidus_status = _liquidus_status_from_freeze_gate_exception(
                     exc
@@ -6208,6 +6335,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     liquidus_status=liquidus_status,
                     redox_state=redox_state,
                 )
+
+        if (
+            isinstance(record, Mapping)
+            and record.get('disposition') in {'memo-hit', 'replay'}
+            and 'law_disclosures' not in record
+        ):
+            unrecorded_law_disclosures = True
 
         try:
             normalized_curve = (
@@ -6256,6 +6390,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             record.get('repair_notices'),
             record.get('disposition', 'live'),
             provider_outcome=record.get('provider_outcome'),
+            **_carried_provider_diagnostic(record),
             **_carried_disclosures(record),
         )
         validated_cache = self._freeze_gate_liquid_fraction_cache
@@ -6310,6 +6445,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     provider_outcome=normalized_record.get(
                         'provider_outcome'
                     ),
+                    **_carried_provider_diagnostic(normalized_record),
                     **_carried_disclosures(normalized_record),
                 ),
                 'key': key,
@@ -6321,6 +6457,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 cache_notices,
                 normalized_record.get('disposition', 'live'),
                 provider_outcome=normalized_record.get('provider_outcome'),
+                **_carried_provider_diagnostic(normalized_record),
                 **_carried_disclosures(normalized_record),
             )
         self._record_composition_projected_liquidus_notice_from_curve(
@@ -6342,6 +6479,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 gate_diagnostic[domain_key] = (
                     dict(value) if isinstance(value, Mapping) else value
                 )
+        if unrecorded_law_disclosures:
+            gate_diagnostic['law_disclosure_provenance'] = (
+                _gate_memo_disclosures_unrecorded_marker()
+            )
         self._stamp_kress_floor_diagnostic(gate_diagnostic)
         self._last_melt_redox_liquidus_gate_diagnostic = gate_diagnostic
         runtime_curve = dict(normalized_curve)
@@ -6994,14 +7135,34 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._last_melt_regime_diagnostic = regime_diagnostic
         return regime != MeltRegime.FROZEN
 
+    def _liquid_feo_current_gate_redox_inputs(
+        self,
+    ) -> tuple[float, dict[str, RedoxState]]:
+        """Return the scalar control and retained buffer identity for this hour."""
+
+        fO2_log = self._freeze_gate_liquidus_fO2_log(
+            float(self._current_melt_redox_fO2_log())
+        )
+        try:
+            hour = int(self.melt.hour)
+        except (TypeError, ValueError, AttributeError):
+            hour = None
+        redox_state = (
+            getattr(self, '_liquid_feo_resolved_curve_redox_state', None)
+            if hour is not None
+            and getattr(self, '_liquid_feo_resolved_curve_hour', None) == hour
+            else None
+        )
+        return fO2_log, _non_absolute_redox_state_kwargs(redox_state)
+
     def liquid_feo_domain_at(self, temperature_K: float) -> LiquidFeODomain:
         """Liquid-state fact and MAGEMin identity for the FeO activity owner.
 
-        The silicate liquidus on the melt-redox gate curve is the bound. The
-        Kress91 calibration floor applies only when that curve is the floor
-        fallback and no silicate liquidus exists. This method does not evaluate
-        a liquid activity coefficient or start a liquidus solve. If the gate
-        has no established liquidus, the returned domain marks it unknown.
+        The silicate liquidus on the melt-redox gate curve is the bound. When
+        no usable curve exists, the Kress91 calibration floor is the stated
+        extrapolated default if the cleaned melt can use it. An enabled PT-0
+        live-fill replay may resolve the gate when no same-hour authority is
+        available; a strict replay reads only the captured curve.
         """
 
         if isinstance(temperature_K, bool):
@@ -7027,7 +7188,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             'unknown', 'unknown', None, 'liquidus_domain_identity_unavailable',
         )
         domain_identity = not_applicable_identity
-        submitted_bulk_passes = True
         if magemin_provider:
             try:
                 provider_inputs = self._silicate_provider_melt_inputs(
@@ -7042,10 +7202,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         provider_inputs,
                     )
                 )
-                submitted_bulk_passes = (
-                    domain_identity.reusable
-                    and domain_identity.projection_threshold_verdict == 'clear'
-                )
             except Exception as exc:
                 domain_identity = MAGEMinDomainIdentity(
                     'unknown',
@@ -7053,7 +7209,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     None,
                     f'liquidus_domain_identity_unavailable:{type(exc).__name__}',
                 )
-                submitted_bulk_passes = False
             if not isinstance(domain_identity, MAGEMinDomainIdentity):
                 domain_identity = unknown_identity
 
@@ -7064,6 +7219,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             solidus_T_C: float | None,
             source: str,
             liquidus_unknown: bool = False,
+            reason: str | None = None,
         ) -> LiquidFeODomain:
             return LiquidFeODomain(
                 below_liquidus=below_liquidus,
@@ -7073,6 +7229,20 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 source=source,
                 domain_identity=domain_identity,
                 liquidus_unknown=liquidus_unknown,
+                reason=reason,
+            )
+
+        def floor_or_unknown(
+            source: str,
+            *,
+            reason: str | None = None,
+        ) -> LiquidFeODomain:
+            return domain(
+                below_liquidus=True,
+                liquidus_T_C=None,
+                solidus_T_C=None,
+                source=source,
+                reason=reason,
             )
 
         # The step establishes the gate before these callers. Read the curve
@@ -7098,10 +7268,23 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             hour = int(self.melt.hour)
         except (TypeError, ValueError, AttributeError):
             hour = None
+        redox_inputs_reader = getattr(
+            self,
+            '_liquid_feo_current_gate_redox_inputs',
+            None,
+        )
+        if callable(redox_inputs_reader):
+            current_fO2_log, current_redox_state_kwargs = redox_inputs_reader()
+        else:
+            current_fO2_log = None
+            current_redox_state_kwargs = {}
 
         retained_identity_matches = True
         retained_identity_changed = False
+        replay_key_changed = False
+        retained_replay_key = None
         retained_identity = None
+        store = None
         if (
             hour is not None
             and retained_hour == hour
@@ -7113,11 +7296,37 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 '_liquid_feo_resolved_curve_domain_identity',
                 None,
             )
-            retained_identity_matches = (
-                submitted_bulk_passes
-                and domain_identity.matches(retained_identity)
+            if (
+                isinstance(domain_identity, MAGEMinDomainIdentity)
+                and isinstance(retained_identity, MAGEMinDomainIdentity)
+            ):
+                retained_identity_matches = domain_identity.matches(
+                    retained_identity
+                )
+            retained_replay_key = getattr(
+                self,
+                '_liquid_feo_resolved_curve_replay_key',
+                None,
             )
-            retained_identity_changed = not retained_identity_matches
+            if retained_replay_key is not None and domain_identity is not None:
+                store_getter = getattr(self, '_pt0_store', None)
+                store = store_getter() if callable(store_getter) else None
+                key_changed = getattr(
+                    store,
+                    '_gate_curve_replay_key_changed',
+                    None,
+                )
+                if callable(key_changed):
+                    replay_key_changed = key_changed(
+                        self,
+                        fO2_log=current_fO2_log,
+                        **current_redox_state_kwargs,
+                    )
+                else:
+                    replay_key_changed = True
+            retained_identity_changed = (
+                not retained_identity_matches or replay_key_changed
+            )
 
         mismatch_identity = None
         if retained_identity_changed:
@@ -7125,27 +7334,81 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             if not isinstance(mismatch_identity, MAGEMinDomainIdentity):
                 mismatch_identity = unknown_identity
             domain_identity = mismatch_identity
-            if submitted_bulk_passes:
-                # A retained replay belongs to the old evaluated bulk. Resolve
-                # authority through the same current-hour path as a fresh
-                # redox read so an extrapolated request gets its own flagged
-                # curve or typed floor fallback.
+            # A retained replay belongs to the old evaluated bulk. Resolve
+            # authority through the same current-hour path as a fresh redox
+            # read so the changed identity gets its own flagged curve or
+            # typed floor fallback, including outside the certified domain.
+            if replay_key_changed and retained_identity_matches:
+                previous_authority = getattr(
+                    self,
+                    '_melt_redox_gate_authority_this_tick',
+                    _RESOLVE_MELT_REDOX_GATE_AUTHORITY,
+                )
+                previous_authority_hour = getattr(
+                    self, '_melt_redox_gate_authority_tick_hour', None
+                )
+                previous_verdict_identity = getattr(
+                    self,
+                    '_melt_redox_gate_authority_tick_verdict_identity',
+                    None,
+                )
+                self._melt_redox_gate_authority_this_tick = (
+                    _RESOLVE_MELT_REDOX_GATE_AUTHORITY
+                )
+                self._melt_redox_gate_authority_tick_hour = None
+                self._melt_redox_gate_authority_tick_verdict_identity = None
                 try:
-                    curve = self._resolved_melt_redox_gate_authority()
-                except Exception:
+                    curve = (
+                        self._establish_melt_redox_gate_authority_for_current_hour(
+                            **current_redox_state_kwargs,
+                        )
+                    )
+                except EvaporationFluxRefusal:
+                    self._melt_redox_gate_authority_this_tick = (
+                        previous_authority
+                    )
+                    self._melt_redox_gate_authority_tick_hour = (
+                        previous_authority_hour
+                    )
+                    self._melt_redox_gate_authority_tick_verdict_identity = (
+                        previous_verdict_identity
+                    )
+                    raise
+                except ProviderUnavailableError:
                     curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
+                except Exception:
+                    self._melt_redox_gate_authority_this_tick = (
+                        previous_authority
+                    )
+                    self._melt_redox_gate_authority_tick_hour = (
+                        previous_authority_hour
+                    )
+                    self._melt_redox_gate_authority_tick_verdict_identity = (
+                        previous_verdict_identity
+                    )
+                    raise
+                if (
+                    curve is None
+                    or curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED
+                ):
+                    self._melt_redox_gate_authority_this_tick = (
+                        previous_authority
+                    )
+                    self._melt_redox_gate_authority_tick_hour = (
+                        previous_authority_hour
+                    )
+                    self._melt_redox_gate_authority_tick_verdict_identity = (
+                        previous_verdict_identity
+                    )
             else:
-                curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
-            # A second activity read in this hour must use the verdict just
-            # resolved above, including an unknown result. Otherwise a failed
-            # replay replacement repeats the same provider dispatch forever.
-            self._liquid_feo_resolved_curve_hour = hour
-            self._liquid_feo_resolved_curve = (
-                None
-                if curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED
-                else curve
-            )
-            self._liquid_feo_resolved_curve_domain_identity = domain_identity
+                try:
+                    curve = self._resolved_melt_redox_gate_authority(
+                        **current_redox_state_kwargs,
+                    )
+                except EvaporationFluxRefusal:
+                    raise
+                except ProviderUnavailableError:
+                    curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
         elif (
             hour is not None
             and retained_hour == hour
@@ -7158,91 +7421,184 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             or pinned_hour != hour
             or pinned is _RESOLVE_MELT_REDOX_GATE_AUTHORITY
         ):
-            curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
+            store_getter = getattr(self, '_pt0_store', None)
+            store = store_getter() if callable(store_getter) else None
+            replay_enabled = (
+                store is not None
+                and getattr(store, 'replay_enabled', False)
+            )
+            if hour is not None and replay_enabled:
+                # Establishing through the gate owner lets strict replay read
+                # a cold PT-0 hit and lets live-fill evaluate after a miss.
+                # A successful strict hit is retained for the next same-hour
+                # FeO read instead of repeating the lookup.
+                try:
+                    curve = (
+                        self._establish_melt_redox_gate_authority_for_current_hour(
+                            **current_redox_state_kwargs,
+                        )
+                    )
+                except EvaporationFluxRefusal:
+                    raise
+                except ProviderUnavailableError:
+                    curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
+            else:
+                curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
         else:
+            from simulator.reduced_real_determinism import PT0CacheMiss
+
             try:
-                curve = self._resolved_melt_redox_gate_authority(pinned)
-            except Exception:
+                curve = self._resolved_melt_redox_gate_authority(
+                    pinned,
+                    **current_redox_state_kwargs,
+                )
+            except PT0CacheMiss:
+                raise
+            except EvaporationFluxRefusal:
+                raise
+            except ProviderUnavailableError:
                 curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
 
-        if curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED:
-            return domain(
-                below_liquidus=None,
-                liquidus_T_C=None,
-                solidus_T_C=None,
-                source=(
-                    'none:liquidus_unknown_after_domain_identity_change'
-                    if retained_identity_changed
-                    else 'none:liquidus_gate_not_established'
-                ),
-                liquidus_unknown=True,
+        if (
+            curve is None
+            or curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED
+        ):
+            if store is None:
+                store_getter = getattr(self, '_pt0_store', None)
+                store = store_getter() if callable(store_getter) else None
+            if (
+                store is not None
+                and getattr(store, 'replay_enabled', False)
+                and getattr(store, 'cached_real_miss_policy', None)
+                != 'live-fill'
+            ):
+                replay_record = self._freeze_gate_curve_record(
+                    **current_redox_state_kwargs,
+                )
+                curve = (
+                    replay_record.get('curve')
+                    if isinstance(replay_record, Mapping)
+                    else replay_record
+                )
+        if (
+            retained_identity_changed
+            and curve is not None
+            and curve is not _LIQUID_FEO_GATE_NOT_ESTABLISHED
+        ):
+            # Retain only an established replacement. A strict replay miss
+            # above exits before the old identity can be overwritten.
+            self._liquid_feo_resolved_curve_hour = hour
+            self._liquid_feo_resolved_curve = curve
+            self._liquid_feo_resolved_curve_domain_identity = getattr(
+                self,
+                '_freeze_gate_current_magemin_domain_identity',
+                None,
             )
+            self._liquid_feo_resolved_curve_redox_state = (
+                current_redox_state_kwargs.get('redox_state')
+                or getattr(curve, 'redox_state_identity', None)
+            )
+            if store is None:
+                store_getter = getattr(self, '_pt0_store', None)
+                store = store_getter() if callable(store_getter) else None
+            key_refresher = getattr(
+                store,
+                '_refresh_gate_curve_replay_key',
+                None,
+            )
+            if callable(key_refresher):
+                key_refresher(
+                    self,
+                    fO2_log=current_fO2_log,
+                    **current_redox_state_kwargs,
+                )
+
+        reusable_extrapolated_magemin_identity = (
+            magemin_provider
+            and isinstance(domain_identity, MAGEMinDomainIdentity)
+            and domain_identity.extrapolated_with_clear_projection
+        )
+        if (
+            curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED
+            and reusable_extrapolated_magemin_identity
+        ):
+            curve = None
+        if curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED:
+            return None
         if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
-            floor_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
-            # The floor is a Kress91 activity bound, not a resolved silicate
-            # liquidus, so preserve the typed unknown-liquidus qualification.
+            floor_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
             return domain(
-                below_liquidus=None,
-                liquidus_T_C=floor_C,
-                solidus_T_C=floor_C,
+                below_liquidus=T_C <= floor_T_C,
+                liquidus_T_C=floor_T_C,
+                solidus_T_C=floor_T_C,
                 source=_KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
-                liquidus_unknown=True,
+                reason=curve.reason,
             )
         if curve is None:
-            return domain(
-                below_liquidus=None,
-                liquidus_T_C=None,
-                solidus_T_C=None,
-                source=(
-                    'none:liquidus_unknown_after_domain_identity_change'
-                    if mismatch_identity is not None
-                    else 'none:liquidus_gate_in_progress'
-                ),
-                liquidus_unknown=True,
+            if reusable_extrapolated_magemin_identity:
+                return domain(
+                    below_liquidus=None,
+                    liquidus_T_C=None,
+                    solidus_T_C=None,
+                    source='none:liquidus_gate_not_established',
+                )
+            return floor_or_unknown(
+                'none:liquidus_unknown_after_domain_identity_change'
+                if mismatch_identity is not None
+                else 'none:liquidus_gate_in_progress'
             )
         if isinstance(curve, Mapping) and "liquidus_T_C" not in curve:
             nested = curve.get("curve")
             if isinstance(nested, Mapping):
                 curve = nested
         if not isinstance(curve, Mapping) or curve.get("liquidus_T_C") is None:
-            return domain(
-                below_liquidus=None,
-                liquidus_T_C=None,
-                solidus_T_C=None,
-                source=(
-                    'none:liquidus_unknown_after_domain_identity_change'
-                    if mismatch_identity is not None
-                    else 'none:liquidus_unresolved'
-                ),
-                liquidus_unknown=True,
+            return floor_or_unknown(
+                'none:liquidus_unknown_after_domain_identity_change'
+                if mismatch_identity is not None
+                else 'none:liquidus_unresolved'
             )
 
+        is_floor = (
+            curve.get('source') == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+        )
         try:
-            liquidus_T_C = float(curve["liquidus_T_C"])
+            liquidus_T_C = (
+                float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+                if is_floor
+                else float(curve["liquidus_T_C"])
+            )
             raw_solidus = curve.get("solidus_T_C")
             solidus_T_C = None if raw_solidus is None else float(raw_solidus)
         except (TypeError, ValueError, OverflowError):
-            return domain(
-                below_liquidus=None,
-                liquidus_T_C=None,
-                solidus_T_C=None,
-                source='none:liquidus_unresolved',
-                liquidus_unknown=True,
-            )
+            return floor_or_unknown('none:liquidus_unresolved')
         source = str(curve.get("source") or "liquidus_solidus")
-        liquidus_unknown = curve.get('is_liquidus_floor') is True
+        refusal = curve.get('gate_provider_refusal') if is_floor else None
+        refusal_reason = (
+            refusal.get('reason')
+            if isinstance(refusal, Mapping)
+            else None
+        )
+        floor_reason = curve.get('reason') if is_floor else None
         if not self._freeze_gate_curve_uses_magemin_domain_identity(curve):
             domain_identity = not_applicable_identity
-        # Valid at and above the silicate liquidus. The Kress91 floor
-        # (max(liquidus, 1200 C)) is a redox-capacity gate, not this bound.
+        # Use a resolved silicate liquidus directly. A curve marked as the
+        # Kress91 calibration floor is the extrapolated fallback bound.
         return domain(
-            below_liquidus=(
-                None if liquidus_unknown else T_C < liquidus_T_C
-            ),
+            below_liquidus=T_C < liquidus_T_C,
             liquidus_T_C=liquidus_T_C,
             solidus_T_C=solidus_T_C,
-            source=source,
-            liquidus_unknown=liquidus_unknown,
+            source=(
+                _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+                if is_floor
+                else source
+            ),
+            reason=(
+                floor_reason
+                if isinstance(floor_reason, str)
+                else refusal_reason
+                if isinstance(refusal_reason, str)
+                else None
+            ),
         )
 
     def _re_reference_melt_fO2_to_temperature(
@@ -8120,6 +8476,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
     def _reset_redox_source_diagnostics_for_hour(self) -> None:
         self._redox_source_terms_this_hr = {}
+        self._redox_source_notices_this_hr = []
         self._redox_source_applied_terms_this_hr = {}
         self._redox_source_skipped_terms_this_hr = {}
         self._redox_source_skip_reasons_this_hr = {}
@@ -8618,13 +8975,20 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             }
 
         terms = _filtered_terms('_redox_source_terms_this_hr')
+        notices = [
+            dict(notice)
+            for notice in (
+                getattr(self, '_redox_source_notices_this_hr', []) or []
+            )
+            if isinstance(notice, Mapping)
+        ]
         respeciation_attempts = [
             dict(attempt)
             for attempt in (
                 getattr(self, '_fe_redox_respeciation_diagnostics_this_hr', []) or []
             )
         ]
-        if not terms and not respeciation_attempts:
+        if not terms and not respeciation_attempts and not notices:
             return {}
         applied_terms = _filtered_terms('_redox_source_applied_terms_this_hr')
         skipped_terms = _filtered_terms('_redox_source_skipped_terms_this_hr')
@@ -8653,7 +9017,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         refusal_context = dict(
             getattr(self, '_redox_source_refusal_context_this_hr', {}) or {}
         )
-        return {
+        breakdown = {
             'terms_mol_o2_equiv_by_label': terms,
             'applied_terms_mol_o2_equiv_by_label': applied_terms,
             'skipped_terms_mol_o2_equiv_by_label': skipped_terms,
@@ -8674,6 +9038,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             'source_hour': int(source_context.get('hour', 0)),
             'source_campaign_hour': int(source_context.get('campaign_hour', 0)),
         }
+        if notices:
+            breakdown['notices'] = notices
+        return breakdown
 
     def _apply_oxygen_reservoir_exchange(
         self,
@@ -11080,18 +11447,20 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._degraded_path_engagement = {}
         self._last_metal_phase_stratification_diagnostic = {}
         self._metal_phase_stratification_prior_pools_mol = {}
+        # load_batch sets melt.hour back to 0. A retained curve from the
+        # previous batch is keyed by that same hour, and the domain reads
+        # it ahead of the pin. Drop it with the pin. None is not a curve:
+        # a missing retain is "not established", not below-liquidus.
         self._melt_redox_gate_authority_this_tick = (
             _RESOLVE_MELT_REDOX_GATE_AUTHORITY
         )
         self._melt_redox_gate_authority_tick_hour = None
         self._melt_redox_gate_authority_tick_verdict_identity = None
-        # load_batch sets melt.hour back to 0. A retained curve from the
-        # previous batch is keyed by that same hour, and the domain reads
-        # it ahead of the pin. Drop it with the pin. None is not a curve:
-        # a missing retain is "not established", not below-liquidus.
         self._liquid_feo_resolved_curve_hour = None
         self._liquid_feo_resolved_curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
         self._liquid_feo_resolved_curve_domain_identity = None
+        self._liquid_feo_resolved_curve_replay_key = None
+        self._liquid_feo_resolved_curve_redox_state = None
         self._poisoned_hour = None
         label = str(feedstock.get('label', feedstock_key))
         oxidation_specs, oxidized_offgas_kg = (
@@ -14450,6 +14819,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 or 0.0
             ),
         )
+        fe2o3_mol = max(
+            0.0,
+            float(
+                self.atom_ledger.mol_by_account('process.cleaned_melt').get(
+                    'Fe2O3', 0.0
+                )
+                or 0.0
+            ),
+        )
         diagnostic: Dict[str, Any] = {
             'status': 'ok',
             'temperature_C': T_C,
@@ -14468,7 +14846,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             diagnostic['reason'] = 'below_ellingham_crossover_T'
             self._last_char_feo_reduction_diagnostic = diagnostic
             return diagnostic
-        if char_mol <= 1e-12 or feo_mol <= 1e-12:
+        if char_mol <= 1e-12 or (feo_mol <= 1e-12 and fe2o3_mol <= 1e-12):
             diagnostic['status'] = 'skipped'
             diagnostic['reason'] = 'no_char_or_feo'
             self._last_char_feo_reduction_diagnostic = diagnostic
@@ -14486,13 +14864,23 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         diagnostic.update({
             'extent_mol': extent,
             'fe_product_mol': extent,
-            'co_product_mol': extent,
+            'co_product_mol': float(
+                diag.get('co_product_mol', extent) or 0.0
+            ),
             'char_c_mol_after': self._solid_char_carbon_mol(),
             'provider_status': result.status,
             'kinetics': diag.get('kinetics'),
             'kinetics_justification': diag.get('kinetics_justification'),
         })
-        if extent > 1e-12:
+        for key in (
+            'ferric_extent_mol',
+            'ferrous_oxide_released_mol',
+            'remaining_fe2o3_mol',
+            'notices',
+        ):
+            if key in diag:
+                diagnostic[key] = diag[key]
+        if result.transition is not None:
             self._project_cleaned_melt_from_atom_ledger()
         self._last_char_feo_reduction_diagnostic = diagnostic
         return diagnostic
@@ -19540,11 +19928,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 ),
             })
         # Mass balance check
-        mass_in = self.record.batch_mass_kg + sum(
-            self.record.additives_kg.values()) + sum(
-            self.inventory.stage0_external_inputs_kg.values()) + float(
-            getattr(self, '_c7_al_credit_input_kg', 0.0) or 0.0) + float(
-            getattr(self, '_o2_bubbler_injected_cumulative_kg', 0.0) or 0.0)
+        mass_in = sum(
+            self.atom_ledger.external_load_mass_kg_by_origin().values()
+        )
         mass_out = self._flow_mass_out_kg()
         error_pct = 0.0
         error_category = ''

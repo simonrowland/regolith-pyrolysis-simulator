@@ -1491,7 +1491,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-001.yaml
         record: Mo-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-001
@@ -2040,7 +2045,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-001.yaml
         record: Mo-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-001
@@ -2589,7 +2599,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-001.yaml
         record: Mo-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-001
@@ -3816,7 +3831,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-002
@@ -4518,7 +4538,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-002
@@ -5666,7 +5691,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-003
@@ -6200,7 +6230,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-003
@@ -6732,7 +6767,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-003
@@ -8461,7 +8501,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-004.yaml
         record: Mo-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-004
@@ -9012,7 +9057,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-004.yaml
         record: Mo-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-004
@@ -9561,7 +9611,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-004.yaml
         record: Mo-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-004
@@ -10914,7 +10969,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-005.yaml
         record: Mo-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-005
@@ -11465,7 +11525,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-005.yaml
         record: Mo-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-005
@@ -12016,7 +12081,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-005.yaml
         record: Mo-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-005
@@ -13264,7 +13334,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-006.yaml
         record: Mo-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-006
@@ -13807,7 +13882,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-006.yaml
         record: Mo-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-006
@@ -14352,7 +14432,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-006.yaml
         record: Mo-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-006
@@ -15594,7 +15679,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-007.yaml
         record: Mo-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-007
@@ -16137,7 +16227,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-007.yaml
         record: Mo-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-007
@@ -16682,7 +16777,12 @@ observations:
           rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mo-007.yaml
         record: Mo-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-007
@@ -17955,6 +18055,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-008
@@ -18596,6 +18701,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-008
@@ -19237,6 +19347,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-008
@@ -20316,6 +20431,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-009
@@ -20718,6 +20838,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-009
@@ -21120,6 +21245,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-009
@@ -22262,6 +22392,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-010
@@ -22903,6 +23038,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-010
@@ -23544,6 +23684,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-010
@@ -32144,6 +32289,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-017
@@ -32785,6 +32935,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-017
@@ -33426,6 +33581,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-017
@@ -34471,7 +34631,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Mo-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-018
@@ -34667,7 +34832,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Mo-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-018
@@ -35015,7 +35185,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Mo-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-018
@@ -35211,7 +35386,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Mo-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-018
@@ -35559,7 +35739,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Mo-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-018
@@ -35755,7 +35940,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Mo-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-018
@@ -36536,7 +36726,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Mo-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-019
@@ -36730,7 +36925,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Mo-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-019
@@ -37072,7 +37272,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Mo-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-019
@@ -37266,7 +37471,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Mo-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-019
@@ -37608,7 +37818,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Mo-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-019
@@ -37802,7 +38017,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Mo-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-019
@@ -38757,7 +38977,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-020
@@ -38933,7 +39158,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Mo-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-020
@@ -39139,7 +39369,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Mo-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-020
@@ -39485,7 +39720,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-020
@@ -39661,7 +39901,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Mo-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-020
@@ -39865,7 +40110,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Mo-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-020
@@ -40211,7 +40461,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-020
@@ -40387,7 +40642,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Mo-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-020
@@ -40593,7 +40853,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Mo-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-020
@@ -41954,7 +42219,12 @@ observations:
           rows 33 and 56 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Mo-021.yaml
         record: Mo-021
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-021
@@ -42305,7 +42575,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Mo-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-021
@@ -42494,7 +42769,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Mo-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-021
@@ -42842,7 +43122,12 @@ observations:
           rows 33 and 56 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Mo-021.yaml
         record: Mo-021
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-021
@@ -43193,7 +43478,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Mo-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-021
@@ -43382,7 +43672,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Mo-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-021
@@ -43730,7 +44025,12 @@ observations:
           rows 33 and 56 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Mo-021.yaml
         record: Mo-021
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: Mo-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-021
@@ -44081,7 +44381,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Mo-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-021
@@ -44270,7 +44575,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Mo-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mo-021

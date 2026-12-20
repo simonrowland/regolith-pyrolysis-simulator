@@ -3071,6 +3071,7 @@ species:
         - iwahashi_2021_cr_oxide_solid_activities_eq14_log10_K13
       values:
         quantity: activity_coefficient
+        phase_label: metal
         method_class: measured_reduced
         admission_status: admitted
         gamma: '1.54'
@@ -4205,7 +4206,7 @@ species:
             tag: value
             value:
               basis: printed_mass_percent
-              amount_basis: wt_percent
+              amount_basis: mass_percent
               components:
               - - CaO
                 - '34.5'
@@ -4331,7 +4332,7 @@ species:
             tag: value
             value:
               basis: printed_mass_percent
-              amount_basis: wt_percent
+              amount_basis: mass_percent
               components:
               - - CaO
                 - '45.7'
@@ -4457,7 +4458,7 @@ species:
             tag: value
             value:
               basis: printed_mass_percent
-              amount_basis: wt_percent
+              amount_basis: mass_percent
               components:
               - - CaO
                 - '35.3'

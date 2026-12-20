@@ -1533,7 +1533,12 @@ observations:
           row 18 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Zn-001.yaml
         record: Zn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-001
@@ -1685,7 +1690,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-001.yaml
         record: Zn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-001
@@ -2082,7 +2092,12 @@ observations:
           row 18 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Zn-001.yaml
         record: Zn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-001
@@ -2234,7 +2249,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-001.yaml
         record: Zn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-001
@@ -2631,7 +2651,12 @@ observations:
           row 18 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Zn-001.yaml
         record: Zn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-001
@@ -2783,7 +2808,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-001.yaml
         record: Zn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-001
@@ -3661,7 +3691,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-002
@@ -4267,7 +4302,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-002
@@ -5116,7 +5156,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-003
@@ -5272,7 +5317,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-003
@@ -5576,7 +5626,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-003
@@ -6034,7 +6089,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-003
@@ -6190,7 +6250,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-003
@@ -7461,7 +7526,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-004.yaml
         record: Zn-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-004
@@ -7621,7 +7691,12 @@ observations:
           row 18 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Zn-004.yaml
         record: Zn-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-004
@@ -7936,7 +8011,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-004.yaml
         record: Zn-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-004
@@ -8409,7 +8489,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-004.yaml
         record: Zn-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-004
@@ -8569,7 +8654,12 @@ observations:
           row 18 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Zn-004.yaml
         record: Zn-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-004
@@ -9686,7 +9776,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-005.yaml
         record: Zn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-005
@@ -9926,7 +10021,12 @@ observations:
           row 18 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Zn-005.yaml
         record: Zn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-005
@@ -10237,7 +10337,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-005.yaml
         record: Zn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-005
@@ -10477,7 +10582,12 @@ observations:
           row 18 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Zn-005.yaml
         record: Zn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-005
@@ -10788,7 +10898,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-005.yaml
         record: Zn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-005
@@ -11028,7 +11143,12 @@ observations:
           row 18 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Zn-005.yaml
         record: Zn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-005
@@ -12036,7 +12156,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-006.yaml
         record: Zn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-006
@@ -12276,7 +12401,12 @@ observations:
           row 18 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Zn-006.yaml
         record: Zn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-006
@@ -12579,7 +12709,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-006.yaml
         record: Zn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-006
@@ -12819,7 +12954,12 @@ observations:
           row 18 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Zn-006.yaml
         record: Zn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-006
@@ -13124,7 +13264,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-006.yaml
         record: Zn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-006
@@ -13364,7 +13509,12 @@ observations:
           row 18 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Zn-006.yaml
         record: Zn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-006
@@ -14366,7 +14516,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-007.yaml
         record: Zn-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-007
@@ -14606,7 +14761,12 @@ observations:
           row 18 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Zn-007.yaml
         record: Zn-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-007
@@ -14909,7 +15069,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-007.yaml
         record: Zn-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-007
@@ -15149,7 +15314,12 @@ observations:
           row 18 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Zn-007.yaml
         record: Zn-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-007
@@ -15454,7 +15624,12 @@ observations:
           rows 11 and 18 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zn-007.yaml
         record: Zn-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: Zn-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-007
@@ -15694,7 +15869,12 @@ observations:
           row 18 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Zn-007.yaml
         record: Zn-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: Zn-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zn-007

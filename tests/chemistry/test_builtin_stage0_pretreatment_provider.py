@@ -39,6 +39,7 @@ Covers:
 
 from __future__ import annotations
 
+import json
 from unittest.mock import patch
 
 import pytest
@@ -46,10 +47,12 @@ import pytest
 from engines.builtin.stage0_pretreatment import (
     BuiltinStage0PretreatmentProvider,
     REACTION_FAMILY_BOUDOUARD,
+    REACTION_FAMILY_CHAR_FEO_REDUCTION,
     REACTION_FAMILY_COMPLETE_OXIDATION,
     REACTION_FAMILY_PERCHLORATE,
     REACTION_FAMILY_SULFATE_CARBON,
 )
+from engines.builtin._common import FERRIC_FIRST_METAL_SUPPRESSED_CODE
 from simulator.account_ids import (
     OXYGEN_CAPTURED_ACCOUNTS,
     OXYGEN_STAGE0_ACCOUNT,
@@ -93,6 +96,113 @@ def _dispatch_bound_proposal(kernel, proposal):
         )
     assert result.transition is not None
     return result.transition
+
+
+def test_char_reduction_consumes_ferric_iron_before_feo_to_fe(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    request = IntentRequest(
+        intent=ChemistryIntent.STAGE0_PRETREATMENT,
+        account_view=ProviderAccountView(
+            accounts={
+                "process.cleaned_melt": {"Fe2O3": 1.0, "FeO": 2.0},
+                "process.metal_phase": {},
+            },
+            species_formula_registry=sim.species_formula_registry,
+        ),
+        temperature_C=900.0,
+        pressure_bar=1.0,
+        control_inputs={
+            "reaction_family": REACTION_FAMILY_CHAR_FEO_REDUCTION,
+            "char_c_mol": 0.5,
+            "feo_mol": 2.0,
+        },
+    )
+
+    result = BuiltinStage0PretreatmentProvider().dispatch(request)
+
+    assert result.status == "ok"
+    assert result.transition is not None
+    assert result.transition.debits["process.cleaned_melt"] == {
+        "Fe2O3": 0.5,
+    }
+    assert result.transition.credits["process.cleaned_melt"] == {
+        "FeO": 1.0,
+    }
+    assert "process.metal_phase" not in result.transition.credits
+    assert result.transition.credits["terminal.offgas"]["CO"] == 0.5
+    assert _atom_check(
+        result.transition,
+        sim.species_formula_registry,
+        tol=1e-12,
+    ) == pytest.approx({"C": 0.0, "Fe": 0.0, "O": 0.0}, abs=1e-12)
+    notice = result.diagnostic["notices"][0]
+    assert notice["type"] == "typed_notice"
+    assert notice["code"] == FERRIC_FIRST_METAL_SUPPRESSED_CODE
+    assert notice["remaining_fe2o3_mol"] == 0.5
+
+
+def test_char_feo_reduction_without_ferric_matches_green_transition_bytes(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    request = IntentRequest(
+        intent=ChemistryIntent.STAGE0_PRETREATMENT,
+        account_view=ProviderAccountView(
+            accounts={
+                "process.cleaned_melt": {"FeO": 2.0},
+                "process.metal_phase": {},
+            },
+            species_formula_registry=sim.species_formula_registry,
+        ),
+        temperature_C=900.0,
+        pressure_bar=1.0,
+        control_inputs={
+            "reaction_family": REACTION_FAMILY_CHAR_FEO_REDUCTION,
+            "char_c_mol": 0.5,
+            "feo_mol": 2.0,
+        },
+    )
+
+    result = BuiltinStage0PretreatmentProvider().dispatch(request)
+
+    assert result.status == "ok"
+    assert result.transition is not None
+    transition_bytes = json.dumps(
+        {
+            "debits": {
+                account: dict(species_mol)
+                for account, species_mol in result.transition.debits.items()
+            },
+            "credits": {
+                account: dict(species_mol)
+                for account, species_mol in result.transition.credits.items()
+            },
+            "reason": result.transition.reason,
+            "atom_balance_proof": dict(
+                result.transition.atom_balance_proof
+            ),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert transition_bytes == (
+        b'{"atom_balance_proof":{},"credits":{"process.metal_phase":'
+        b'{"Fe":0.5},"terminal.offgas":{"CO":0.5}},"debits":'
+        b'{"process.cleaned_melt":{"FeO":0.5},"process.solid_char_carbon":'
+        b'{"C":0.5}},"reason":"char_feo_reduction"}'
+    )
 
 
 # ---------------------------------------------------------------------------

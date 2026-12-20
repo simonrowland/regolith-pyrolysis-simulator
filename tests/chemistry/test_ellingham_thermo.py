@@ -86,6 +86,26 @@ def test_mg_runtime_rail_switches_at_physical_boiling_boundary() -> None:
     ) == ELLINGHAM_METAL_PHASE_GAS
 
 
+def test_mg_boiling_bridge_is_continuous_and_predict_flagged() -> None:
+    assert _delta_g_jump_at_breakpoint(
+        "Mg",
+        MG_NORMAL_BOILING_POINT_K,
+    ) == pytest.approx(0.0, abs=1e-6)
+    assert ellingham_metal_phase_kind("Mg", 1364.0) == ELLINGHAM_METAL_PHASE_GAS
+    assert ellingham_delta_g_kj_per_mol_o2("Mg", 1364.0) == pytest.approx(
+        -901.176842975,
+        abs=1e-6,
+    )
+    assert ellingham_delta_g_kj_per_mol_o2("Mg", 1365.0) == pytest.approx(
+        -900.936147819,
+        abs=1e-6,
+    )
+    authority = ellingham_authority_limit(1364.0, species="Mg", consumer="test")
+    assert authority is not None
+    assert authority["authority_status"] == ELLINGHAM_RECONSTRUCTED_AUTHORITY_STATUS
+    assert authority[ELLINGHAM_RECONSTRUCTED_AUTHORITY_FLAG] is True
+
+
 @pytest.mark.parametrize("temperature_K", [float("nan"), float("inf"), float("-inf")])
 def test_non_finite_temperature_is_refused(temperature_K: float) -> None:
     with pytest.raises(ValueError, match="temperature_K must be finite"):

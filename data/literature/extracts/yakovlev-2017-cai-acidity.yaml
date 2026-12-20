@@ -60,11 +60,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -101,11 +109,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -142,11 +158,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -183,11 +207,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -224,11 +256,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -265,11 +305,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -306,11 +354,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -347,11 +403,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -389,11 +453,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -431,11 +503,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -473,11 +553,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -515,11 +603,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -557,11 +653,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -599,11 +703,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -641,11 +753,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -683,11 +803,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -725,11 +853,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -767,11 +903,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -809,11 +953,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -851,11 +1003,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -893,11 +1053,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -935,11 +1103,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -977,11 +1153,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -1019,11 +1203,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -2634,11 +2826,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -2675,11 +2875,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -2716,11 +2924,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -2757,11 +2973,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -2798,11 +3022,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -2839,11 +3071,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -2880,11 +3120,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -2921,11 +3169,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -2963,11 +3219,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3005,11 +3269,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3047,11 +3319,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3089,11 +3369,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3131,11 +3419,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3173,11 +3469,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3215,11 +3519,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0062'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 2.2 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0062'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 2.2 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3258,11 +3570,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3299,11 +3619,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3340,11 +3668,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3381,11 +3717,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0074'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 2.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0074'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 2.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3422,11 +3766,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3463,11 +3815,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3504,11 +3864,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3545,11 +3913,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3586,11 +3962,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3627,11 +4011,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3668,11 +4060,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3709,11 +4109,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3750,11 +4158,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3791,11 +4207,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3832,11 +4256,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3873,11 +4305,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3914,11 +4354,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3955,11 +4403,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -3996,11 +4452,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4039,11 +4503,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4080,11 +4552,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4121,11 +4601,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4162,11 +4650,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4203,11 +4699,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4244,11 +4748,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0039'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0039'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4285,11 +4797,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4326,11 +4846,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4367,11 +4895,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4408,11 +4944,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4449,11 +4993,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4490,11 +5042,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4531,11 +5091,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4572,11 +5140,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4613,11 +5189,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4654,11 +5238,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4695,11 +5287,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4739,11 +5339,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4781,11 +5389,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4823,11 +5439,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4865,11 +5489,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4907,11 +5539,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4949,11 +5589,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -4991,11 +5639,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -5033,11 +5689,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -5075,11 +5739,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only
@@ -5117,11 +5789,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.0032'
-        unit: log10 atm
-        basis: marker centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        kind: derived
+        verbatim:
+          value: '0.0032'
+          unit: log10 atm
+          basis: marker centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.0 px times the log-axis slope, combined with the tick residual.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       values:
         quantity: partial_pressure
         method_class: figure_only

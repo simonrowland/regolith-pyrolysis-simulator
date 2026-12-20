@@ -103,6 +103,10 @@ is unique. Filtered runs combine the species, rail, work, limit and engine restr
 the full scoring context and write labelled subset artifacts under `data/battery/subsets/`
 instead of replacing the published headline files. In particular, `--work` and `--rail` no longer
 refresh the published headline artifacts; run an unfiltered score to refresh those files.
+Scorer reality-panel aggregates are omitted on runs with row-selection filters
+(`--work`, `--rail`, `--species`, `--limit`, or `--measured-headline`) because changing the
+selected rows could expose a held-out result by differencing panels. Selecting engines alone
+does not suppress the panel.
 Hashimoto and Sossi source checks still see all 24 and 43 extracted runs, while residue integration
 runs only for experiments represented by selected references.
 
@@ -128,13 +132,28 @@ The rails are the `Rail` enum in `simulator/battery/enums.py`; `rail_for_quantit
 A quantity outside every rail, such as an ion-intensity ratio, is counted under a typed
 no-headline-rail reason rather than borrowed onto a neighbouring rail.
 
+### Pyrolysis yield capability gaps
+
+| Quantity | Required observable |
+|---|---|
+| `mass_loss_fraction` | Initial-mass-normalized integrated evaporation. Ozawa vacuum forsterite uses solid JANAF equilibrium and Richter CAI runs use the located thermal schedule. The residue trajectory includes the retained-mass complement. |
+| `mass_loss_fraction_vs_T` | A time-resolved thermal-analysis trajectory with the measured temperature ramp, atmosphere, and decomposition mechanism. Temperature alone does not determine accumulated loss. |
+| `yield_fraction` | A predictor for the named product and denominator. Retained residue, released volatile, and reduction-product yields require different projections. |
+| `o2_yield` | Integrated molecular oxygen delivered to the specified outlet on the printed charge basis. An equilibrium oxygen pressure is insufficient. |
+| `evolved_gas_yield` | Species-resolved release from the starting phases over the instrument schedule, normalized per initial kilogram. Priorities are hydrated phases and carbon-bearing reservoirs for Murchison, dehydration and sulfate decomposition for Mars SAM, and the source-specific release path for Robinot. Sulfur oxide reporting conventions also need a mapping from the detected gas mixture to the reported equivalent. |
+
+The Stage 0 sulfate diagnostic estimates equilibrium decomposition extent for
+a named anhydrous carrier. SAM's bulk sulfur abundance does not specify the
+reactive carrier inventory or its ramp-dependent release. The diagnostic
+cannot yet predict those species-resolved yields.
+
 ## Engines
 
 The scored set is `SCORE_ENGINE_SET` in `simulator/battery/score.py`:
 
 | Token | Engine | Composition it takes |
 |---|---|---|
-| `internal-analytical` | The simulator's built-in Ellingham/Antoine model | One homogeneous liquid |
+| `internal-analytical` | The simulator's empirical screening engine, using built-in Ellingham/Antoine models; it cannot certify yield or phase claims | One homogeneous liquid |
 | `openimcc` | [OpenIMCC](https://github.com/simonrowland/openimcc) associate melt-activity and gas model | One homogeneous liquid |
 | `vaporock` | VapoRock vapour–melt equilibrium | One homogeneous liquid |
 | `alphamelts` | alphaMELTS | Resolves the liquid from a bulk composition |
@@ -229,6 +248,19 @@ with n, n inside band, RMS dex, signed and absolute median dex, band width and R
 reports the candidate census, flagged strata, condition hulls, the compilation tier, the refusal
 census, admission, the notice backlog and pin failures. Dex statistics use dex residuals only.
 `score-summary.json` holds the headline in machine-readable form.
+Independent reality-panel residuals are removed before report builders, pin and status-diff
+checks, and summary writers. The report and scorer summary JSON include `reality_panels` only when
+independent rows are in scope. They read a digest-matching sidecar when available and otherwise
+include its typed omission marker. With no independent rows in scope, they add no panel field or
+section. Summary JSON keeps its existing v1 or v1.1 schema id and keys; the additive panel field
+uses the same exposure split and suppression rules as the leaderboard. Markdown renders an
+omission as `Panel omitted: <reason>.` Independent statistics with fewer than three contributing
+valid values are suppressed.
+If a scorer run applies a row-selection filter while independent rows are in scope, its panel is
+`{"omitted": "row_filter_active"}`; recovered or otherwise incomplete runs use
+`{"omitted": "partial_run"}`. Only complete, unfiltered runs publish independent aggregates.
+Selecting fewer than all score engines is a subset run and carries no panel content; selecting
+the full engine set does not by itself omit the panel.
 
 ## Hero charts
 
@@ -270,6 +302,13 @@ the scorer's residual ledger. It reads `.tgz` score archives and residual JSONL 
 runs the scorer or creates a second store. Flagged numeric predictions remain in the ranking and
 carry their notice kinds. Refused rows never rank and are counted in the output header.
 
+The scorer writes independent reality-panel aggregates to the sibling
+`reality-panels.json`, bound to the exact `residuals.jsonl` bytes. This repository has no score
+archive packer. An archive without a `data/battery/reality-panels.json` member carries no panel; if
+it contains independent rows, the leaderboard reports
+`{"panel_id":"reality-panel-v1","omitted":"partial_run"}`. The in-memory Python handoff below
+reads the sidecar explicitly and checks its ledger digest.
+
 By default, the leaderboard selects species that can be formed from the nonzero oxide components
 in the `lunar_mare_low_ti` feedstock. The `all` feedstock setting skips that species filter. Without
 a run report, temperature is not filtered unless you provide `--tmin-K`, `--tmax-K`, or both. The
@@ -305,8 +344,13 @@ python -m simulator.battery.leaderboard --archive scores.tgz --run hero-run.json
 ```
 
 Use `--format md`, `json`, or `csv`; `--out` writes the selected format to a file. Markdown file
-output also writes the same page as sibling JSON. `--limit` defaults to 10 and `--offset` defaults
-to 0. The output's `total` counts all ranked rows or groups before paging. Filters include
+output also writes the same page as sibling JSON. Independent reality-panel rows are excluded
+from ranked rows and row dumps; the panel is reported only as exposure-split aggregates. With
+`--format csv --out <name>.csv`, panel data is written to the sibling `<name>-reality-panels.csv`;
+CSV stdout contains only the ranked table. If a CSV `--out` run has no panel rows, it removes a
+stale sibling panel file. The existing ranked CSV columns and rows stay unchanged. `--limit`
+defaults to 10 and `--offset`
+defaults to 0. The output's `total` counts all ranked rows or groups before paging. Filters include
 `--engine` (repeat it to select multiple engines), `--rail`, `--species`, and `--unit`. CSV begins
 with a metadata comment containing `total`, `limit`, `offset`, and `refused_count` before its header.
 
@@ -320,12 +364,22 @@ from simulator.battery.leaderboard import leaderboard
 from simulator.battery.score import load_residuals_jsonl
 
 rows = load_residuals_jsonl(Path("data/battery/residuals.jsonl"))
-page = leaderboard(rows, engine="openimcc", level="row", order="best", limit=10)
+page = leaderboard(
+    rows,
+    reality_panel_path=Path("data/battery/reality-panels.json"),
+    engine="openimcc",
+    level="row",
+    order="best",
+    limit=10,
+)
 ```
 
 ### JSON schema: `battery-leaderboard.v1`
 
-JSON output is a stable, versioned interface. The top-level object has exactly these keys:
+JSON output is a stable, versioned interface. The top-level object has these required keys. When
+independent rows are in scope, it also has a `reality_panels` aggregate from a digest-matching
+sidecar, or an omission marker when the panel cannot be published. With no independent rows in
+scope, it has no `reality_panels` key:
 
 | Key | Meaning |
 |---|---|
@@ -335,6 +389,15 @@ JSON output is a stable, versioned interface. The top-level object has exactly t
 | `limit` | Maximum number of returned rows. |
 | `offset` | Number of ranked rows skipped before returning this page. |
 | `rows` | Page of row-level predictions or group summaries. |
+| `reality_panels` | Exposure-split aggregate report for `reality-panel-v1`; independent statistics with fewer than three contributing numeric rows carry `suppressed: n<3` and no values, or a typed omission marker when held-out rows exist but the sidecar is absent or invalid. |
+
+`reality_panels` contains the panel id, per-exposure-class counts and refusal counts by reason,
+and aggregate headline rows grouped by rail and engine. Independent-source rows never appear in
+those rows; statistics with fewer than three contributing numeric rows are suppressed. Markdown
+and the sibling JSON carry the same aggregates. JSON keeps the `battery-leaderboard.v1` schema id
+because this field is optional and additive.
+The persisted scorer sidecar records `ledger_sha256` for the exact sibling `residuals.jsonl` bytes;
+readers ignore it when the digest is missing or does not match.
 
 The `filters` object has these keys:
 
@@ -349,11 +412,12 @@ The `filters` object has these keys:
 | `unit` | Selected unit block, or `null` when unit blocks are ranked separately. |
 | `temperature_K` | `{min, max, source}` temperature bounds, or `null` if none are declared. |
 | `run_envelope` | Report-derived hero context, or `null` without `--run`; its keys are listed below. |
-| `refused_count` | Total refused rows in the input, counted before feedstock, engine, rail, species, unit, temperature, or run-envelope filters. All refusals are excluded from ranking; this is not a filter-specific count. Refusals have no unit and remain counted with `--unit`. |
+| `refused_count` | Refused non-independent rows in the input, counted before feedstock, engine, rail, species, unit, temperature, or run-envelope filters. Independent refusal counts appear only in `reality_panels`. This is not a filter-specific count. Refusals have no unit and remain counted with `--unit`. |
 | `rank_policy` | Text describing the within-unit ranking and unit-block order. |
 
-Markdown output lists input-wide refusal totals by engine and rail, using `unknown` for a
-blank rail. These buckets are printed regardless of active filters; they include known
+Markdown output lists input-wide refusal totals for non-independent rows by engine and rail,
+using `unknown` for a blank rail. Independent refusal reasons appear only in the panel aggregates.
+These buckets are printed regardless of active filters; they include known
 matches and non-matches and do not show counts matching the selected filters. For example,
 with five refusals and `--engine openimcc --rail vapour --species Fe`, the CLI prints:
 

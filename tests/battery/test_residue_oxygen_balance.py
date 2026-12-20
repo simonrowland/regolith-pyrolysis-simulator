@@ -569,8 +569,217 @@ def _assert_residue_atoms_close(
         )
 
 
+def _single_feo_trajectory(monkeypatch, requested_mol_s: float, duration_s: float):
+    import simulator.battery.residue as residue
+    from simulator.battery.residue import ResidueChannel
+
+    molar_mass_kg_mol = parse_formula("Fe").molar_mass_kg_per_mol()
+    # Premise: the provider boundary accepts kg/s while this analytic pin is mol/s.
+    # Algebra: mass rate = molar rate * molar mass. Units: mol/s * kg/mol = kg/s.
+    # Limiting case: zero molar rate produces zero mass rate.
+    requested_mass_kg_s = requested_mol_s * molar_mass_kg_mol
+    monkeypatch.setattr(
+        residue,
+        "_finite_step_fluxes",
+        lambda *_args, **_kwargs: {"Fe": requested_mass_kg_s},
+    )
+    return residue.integrate_residue_inventory(
+        {"FeO": 1.0},
+        (ResidueChannel("Fe", "Fe", "FeO", 1.0, COMMON_UNITY_SOURCE),),
+        lambda *_args: {"Fe": 1.0},
+        temperature_K=2073.15,
+        duration_s=duration_s,
+        area_evolution_m2=(1.0e-4,),
+        buffered_fO2_log=-5.0,
+    )
+
+
+@pytest.mark.parametrize(
+    ("requested_mol_s", "duration_s"),
+    ((0.02, 20.0), (5.0e-10, 20.0)),
+    ids=("finite-exponential", "small-loss-linear-limit"),
+)
+def test_residue_trajectory_matches_single_species_analytic_limit(
+    monkeypatch, requested_mol_s: float, duration_s: float
+) -> None:
+    result = _single_feo_trajectory(monkeypatch, requested_mol_s, duration_s)
+
+    # Premise: one constant-temperature interval uses the constant requested molar rate.
+    # Algebra: N_f/N0 = exp(-r*dt/N0). Units: (mol/s)*s/mol = dimensionless.
+    # Limiting case: r→0 gives fraction 1; for small r*dt/N0 it is 1-r*dt/N0.
+    expected_retained_fraction = math.exp(-requested_mol_s * duration_s)
+    point = result.trajectory[-1]
+    assert len(result.trajectory) == 1
+    assert point.elapsed_s == pytest.approx(duration_s)
+    assert point.temperature_K == pytest.approx(2073.15)
+    assert point.residue_mol["FeO"] == pytest.approx(expected_retained_fraction)
+    if requested_mol_s * duration_s < 1.0e-6:
+        assert point.residue_mol["FeO"] == pytest.approx(
+            1.0 - requested_mol_s * duration_s, abs=1.0e-15
+        )
+
+
+def test_endpoint_only_integrator_mutation_is_caught_by_trajectory_contract(
+    monkeypatch,
+) -> None:
+    """The scorer, not this test's own assert, reports a stripped trajectory."""
+    from decimal import Decimal
+    from types import SimpleNamespace
+
+    import simulator.battery.residue as residue
+    from simulator.battery import score
+    from simulator.battery.enums import (
+        Engine,
+        EvidenceClass,
+        ExecutionState,
+        Phase,
+        Quantity,
+    )
+    from simulator.battery.identity import Identity
+    from simulator.battery.records import Species
+    from simulator.battery.residue import (
+        ResidueChannel,
+        _hashimoto_integrate_geometry,
+    )
+
+    from . import factories as F
+
+    molar_mass_kg_mol = parse_formula("Fe").molar_mass_kg_per_mol()
+    monkeypatch.setattr(
+        residue,
+        "_finite_step_fluxes",
+        lambda *_args, **_kwargs: {"Fe": 0.02 * molar_mass_kg_mol},
+    )
+    geometry_kwargs = dict(
+        initial_inventory_mol={"FeO": 1.0},
+        channels=(ResidueChannel("Fe", "Fe", "FeO", 1.0, COMMON_UNITY_SOURCE),),
+        pressure_model=lambda *_args: {"Fe": 1.0},
+        temperature_K=2073.15,
+        duration_s=20.0,
+        steps=1,
+        geometry_policy_id="sphere_constant",
+        initial_area_m2=1.0e-4,
+        buffered_fO2_log=-5.0,
+    )
+    intact = _hashimoto_integrate_geometry(**geometry_kwargs)
+    assert intact.trajectory
+
+    source = score._HASHIMOTO_SOURCE_ID
+    experiment_id = f"{source}::experiment::endpoint-only"
+    experiment = F.tabulation_experiment(experiment_id=experiment_id)
+    reference = F.observation(
+        f"{source}::residue::endpoint-only",
+        experiment_id,
+        Identity(
+            Quantity.RESIDUE_COMPONENT_COMPOSITION,
+            Species("FeO", Phase.L),
+        ),
+        Decimal("1"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id=source,
+    )
+    context = score.ScoreContext(
+        works={},
+        experiments={experiment_id: experiment},
+        observations={reference.observation_id: reference},
+        hostname="test",
+    )
+    point = intact.trajectory[-1]
+
+    def cohort(_experiments, _catalog, **_kwargs):
+        trajectory = cohort.trajectory
+        row = dict(
+            experiment_id=experiment_id,
+            primary_geometry_policy_id="sphere_constant",
+            primary_oxide_wt_pct={"FeO": 100.0},
+            geometry_oxide_wt_pct={"sphere_constant": {"FeO": 100.0}},
+            sensitivity_band_wt_pct={"FeO": (0.0, 100.0)},
+            trajectory=trajectory,
+            provenance={
+                "duration_s": point.elapsed_s,
+                "temperature_K": point.temperature_K,
+                "integration": {},
+            },
+        )
+        return (
+            SimpleNamespace(alpha_arm="alpha_common_unity_sensitivity", **row),
+            SimpleNamespace(alpha_arm="alpha_runtime_catalog", **row),
+        )
+
+    cohort.trajectory = intact.trajectory
+    monkeypatch.setattr(residue, "_predict_hashimoto_residue_cohort", cohort)
+
+    def score_row():
+        return score._hashimoto_residue_prediction(
+            context,
+            reference,
+            Engine.INTERNAL_ANALYTICAL,
+            {},
+            test_experiment_ids=frozenset({experiment_id}),
+        )
+
+    produced = score_row()
+    assert produced.execution.state is ExecutionState.PRODUCED, produced.refusal_detail
+    assert produced.refusal_detail["scored_trajectory_point"]["elapsed_s"] == (
+        pytest.approx(point.elapsed_s)
+    )
+
+    original_integrator = residue.integrate_residue_inventory
+
+    def endpoint_only(*args, **kwargs):
+        return replace(original_integrator(*args, **kwargs), trajectory=())
+
+    monkeypatch.setattr(residue, "integrate_residue_inventory", endpoint_only)
+    stripped = _hashimoto_integrate_geometry(**geometry_kwargs)
+    cohort.trajectory = stripped.trajectory
+    caught = score_row()
+    assert caught.execution.state is ExecutionState.PRODUCED, caught.refusal_detail
+    assert caught.refusal_detail["trajectory_status"] == {
+        "state": "missing",
+        "reason": "residue_trajectory_missing",
+        "scope": "intermediate_points_only",
+    }
+    assert "scored_trajectory_point" not in caught.refusal_detail
+
+
+def test_hashimoto_geometry_accumulates_buffer_oxygen_across_steps(
+    monkeypatch,
+) -> None:
+    import simulator.battery.residue as residue
+    from simulator.battery.residue import ResidueChannel, _hashimoto_integrate_geometry
+
+    molar_mass_kg_mol = parse_formula("Fe").molar_mass_kg_per_mol()
+    monkeypatch.setattr(
+        residue,
+        "_finite_step_fluxes",
+        lambda *_args, **_kwargs: {"Fe": 0.02 * molar_mass_kg_mol},
+    )
+    result = _hashimoto_integrate_geometry(
+        {"FeO": 1.0},
+        (ResidueChannel("Fe", "Fe", "FeO", 1.0, COMMON_UNITY_SOURCE),),
+        lambda *_args: {"Fe": 1.0},
+        temperature_K=2073.15,
+        duration_s=20.0,
+        steps=2,
+        geometry_policy_id="sphere_constant",
+        initial_area_m2=1.0e-4,
+        buffered_fO2_log=-5.0,
+    )
+
+    assert len(result.trajectory) == 2
+    first, second = result.trajectory
+    # Constant Fe flux from FeO leaves oxygen in the reservoir. Two steps
+    # sum; the second point is not the inner step alone.
+    assert first.buffer_oxygen_exchange_mol < 0.0
+    assert second.buffer_oxygen_exchange_mol == pytest.approx(
+        2.0 * first.buffer_oxygen_exchange_mol, rel=0.05
+    )
+    assert result.atom_closure["O"] == pytest.approx(0.0, abs=1.0e-12)
+    assert result.atom_closure["Fe"] == pytest.approx(0.0, abs=1.0e-12)
+
+
 def test_residue_two_channel_hkl_and_parent_stoichiometric_anchors() -> None:
-    from simulator.battery.residue import integrate_residue_inventory
+    from simulator.battery.residue import _formula_terms, integrate_residue_inventory
 
     temperature_K = 2073.0
     duration_s = 100.0
@@ -608,6 +817,18 @@ def test_residue_two_channel_hkl_and_parent_stoichiometric_anchors() -> None:
         starting["FeO"] - expected_fe_mol, rel=1.0e-12
     )
     assert result.evaporated_mol["O2"] == pytest.approx(expected_fe_mol / 2.0, rel=1.0e-12)
+    initial_mass_kg = starting["FeO"] * _formula_terms("FeO")[1]
+    final_residue_mass_kg = math.fsum(
+        amount * _formula_terms(oxide)[1]
+        for oxide, amount in result.residue_mol.items()
+    )
+    evaporated_mass_kg = math.fsum(
+        amount * _formula_terms(gas)[1]
+        for gas, amount in result.evaporated_mol.items()
+    )
+    assert final_residue_mass_kg + evaporated_mass_kg == pytest.approx(
+        initial_mass_kg, rel=1.0e-12, abs=1.0e-18
+    )
     _assert_residue_atoms_close(
         starting, dict(result.residue_mol), dict(result.evaporated_mol)
     )

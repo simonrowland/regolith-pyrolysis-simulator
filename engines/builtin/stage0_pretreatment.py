@@ -143,6 +143,7 @@ from engines.builtin._common import (
     build_atom_balance_proof,
     diagnostic_control_audit,
     dispatch_reaction_family,
+    ferric_first_metal_suppressed_notice,
     reject_wrong_intent,
     unpack_controls,
 )
@@ -406,7 +407,11 @@ class BuiltinStage0PretreatmentProvider(ChemistryProvider):
             )
         if reaction_family == REACTION_FAMILY_CHAR_FEO_REDUCTION:
             return self._dispatch_char_feo_reduction(
-                controls, registry, resolve_species_formula, control_audit,
+                controls,
+                dict(request.account_view.accounts.get(CLEANED_MELT_ACCOUNT, {}) or {}),
+                registry,
+                resolve_species_formula,
+                control_audit,
             )
         if reaction_family == REACTION_FAMILY_ORGANIC_SOURCE_TERM:
             return self._dispatch_organic_source_term(
@@ -1631,44 +1636,60 @@ class BuiltinStage0PretreatmentProvider(ChemistryProvider):
     def _dispatch_char_feo_reduction(
         self,
         controls: Mapping[str, Any],
+        cleaned_melt_mol: Mapping[str, float],
         registry: Mapping[str, Any],
         resolve_species_formula,
         control_audit,
     ) -> IntentResult:
-        """Equilibrium-limited FeO + C -> Fe + CO at melt T.
+        """Ferric-first C reduction, followed by FeO + C -> Fe + CO.
 
         Premise: above ~700 C the C/CO Ellingham line is below Fe/FeO
         (REF-020 NIST-JANAF/Chase 1998), so the reaction is spontaneous
-        when both reactants are present. Choice: process-equilibrium-limited
-        one-step extent = min(FeO_mol, C_mol). This is an instantaneous-
-        equilibration modeling assumption at the one-hour process timestep,
-        avoiding an unsupported free rate constant; it is not a resolved
-        kinetic law. Algebra: 1:1 molar.
-        Unit check: mol Fe * 0.055845 kg/mol = kg Fe. Sanity: 958 mol
-        char (CI Sephton floor) yields at most 53.5 kg Fe when FeO is
-        in excess.
+        when both reactants are present. Ferric iron consumes carbon first:
+        Fe2O3 + C -> 2 FeO + CO; remaining carbon then follows
+        FeO + C -> Fe + CO. For f = min(C, Fe2O3), the latter extent is
+        m = min(C - f, FeO + 2f). Net the intermediate FeO in this one
+        transition: debit max(0, m - 2f) initial FeO and credit max(0, 2f - m).
+        The process-equilibrium-limited extent remains an instantaneous
+        one-hour assumption, not a resolved kinetic law. Unit check: each
+        extent is mol; mol Fe × 0.055845 kg/mol = kg Fe. Sanity: Fe2O3 = 0
+        gives f = 0 and m = min(C, FeO), today's result exactly.
         """
         char_mol = max(0.0, float(controls.get("char_c_mol") or 0.0))
         feo_mol = max(0.0, float(controls.get("feo_mol") or 0.0))
-        if char_mol <= 1e-12 or feo_mol <= 1e-12:
+        fe2o3_mol = max(
+            0.0,
+            float(cleaned_melt_mol.get("Fe2O3", 0.0) or 0.0),
+        )
+        if char_mol <= 1e-12 or (feo_mol <= 1e-12 and fe2o3_mol <= 1e-12):
             return self._empty_result(
-                "char_feo_reduction skipped: no char or FeO",
+                "char_feo_reduction skipped: no char or reducible iron oxide",
                 control_audit=control_audit,
             )
-        extent = min(char_mol, feo_mol)
-        if extent <= 1e-12:
-            return self._empty_result(
-                "char_feo_reduction skipped: zero extent",
-                control_audit=control_audit,
-            )
-        debits = {
-            SOLID_CHAR_CARBON_ACCOUNT: {CHAR_SPECIES: extent},
-            CLEANED_MELT_ACCOUNT: {"FeO": extent},
+        ferric_extent = min(char_mol, fe2o3_mol)
+        metal_extent = min(
+            char_mol - ferric_extent,
+            feo_mol + 2.0 * ferric_extent,
+        )
+        char_used = ferric_extent + metal_extent
+        feo_net_debit = max(0.0, metal_extent - 2.0 * ferric_extent)
+        feo_net_credit = max(0.0, 2.0 * ferric_extent - metal_extent)
+        debits: dict[str, dict[str, float]] = {
+            SOLID_CHAR_CARBON_ACCOUNT: {CHAR_SPECIES: char_used},
         }
-        credits = {
-            METAL_PHASE_ACCOUNT: {"Fe": extent},
-            OFFGAS_ACCOUNT: {"CO": extent},
-        }
+        cleaned_melt_debits: dict[str, float] = {}
+        if ferric_extent > 0.0:
+            cleaned_melt_debits["Fe2O3"] = ferric_extent
+        if feo_net_debit > 0.0:
+            cleaned_melt_debits["FeO"] = feo_net_debit
+        if cleaned_melt_debits:
+            debits[CLEANED_MELT_ACCOUNT] = cleaned_melt_debits
+        credits: dict[str, dict[str, float]] = {}
+        if metal_extent > 0.0:
+            credits[METAL_PHASE_ACCOUNT] = {"Fe": metal_extent}
+        credits[OFFGAS_ACCOUNT] = {"CO": char_used}
+        if feo_net_credit > 0.0:
+            credits[CLEANED_MELT_ACCOUNT] = {"FeO": feo_net_credit}
         atom_proof = build_atom_balance_proof(
             debits, credits, registry, resolve_species_formula,
         )
@@ -1678,25 +1699,43 @@ class BuiltinStage0PretreatmentProvider(ChemistryProvider):
             reason="char_feo_reduction",
             atom_balance_proof=atom_proof,
         )
+        diagnostic = {
+            "reaction_family": REACTION_FAMILY_CHAR_FEO_REDUCTION,
+            "char_c_mol": char_mol,
+            "feo_mol": feo_mol,
+            "extent_mol": metal_extent,
+            "fe_product_mol": metal_extent,
+            "co_product_mol": char_used,
+            "kinetics": "equilibrium_limited_min_reactants",
+            "kinetics_justification": (
+                "instantaneous process-equilibrium assumption at the "
+                "one-hour timestep; no sourced kinetic law or free "
+                "rate constant"
+            ),
+        }
+        remaining_fe2o3_mol = max(0.0, fe2o3_mol - ferric_extent)
+        if ferric_extent > 0.0:
+            diagnostic.update({
+                "fe2o3_mol": fe2o3_mol,
+                "ferric_extent_mol": ferric_extent,
+                "ferrous_oxide_released_mol": 2.0 * ferric_extent,
+                "remaining_fe2o3_mol": remaining_fe2o3_mol,
+            })
+        legacy_fe_mol = min(char_mol, feo_mol)
+        if remaining_fe2o3_mol > 1e-12 and legacy_fe_mol > 0.0:
+            diagnostic["notices"] = [
+                ferric_first_metal_suppressed_notice(
+                    step="char_feo_reduction",
+                    remaining_fe2o3_mol=remaining_fe2o3_mol,
+                    would_have_produced_fe_mol=legacy_fe_mol,
+                )
+            ]
         return IntentResult(
             intent=ChemistryIntent.STAGE0_PRETREATMENT,
             status="ok",
             transition=proposal,
             control_audit=control_audit,
-            diagnostic={
-                "reaction_family": REACTION_FAMILY_CHAR_FEO_REDUCTION,
-                "char_c_mol": char_mol,
-                "feo_mol": feo_mol,
-                "extent_mol": extent,
-                "fe_product_mol": extent,
-                "co_product_mol": extent,
-                "kinetics": "equilibrium_limited_min_reactants",
-                "kinetics_justification": (
-                    "instantaneous process-equilibrium assumption at the "
-                    "one-hour timestep; no sourced kinetic law or free "
-                    "rate constant"
-                ),
-            },
+            diagnostic=diagnostic,
         )
 
     def _dispatch_organic_source_term(

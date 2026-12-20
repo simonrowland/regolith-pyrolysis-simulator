@@ -54,13 +54,14 @@ from simulator.vapour_rail.batch import (
     FluxRefusal,
 )
 from simulator.vapour_rail.catalog import (
+    CompiledPressureEvaluator,
     OUT_OF_RANGE_STATUS,
     compile_vapour_rail_catalog,
 )
 from simulator.vapour_rail.request import (
     REFUSAL_ABSENT_SOURCE_ATOM,
-    REFUSAL_ACTIVITY_LOWER_BOUND_NOT_UPPER,
     REFUSAL_INAPPLICABLE_PREDICATE,
+    REFUSAL_MISSING_CHANNEL_CONTRACT,
     REFUSAL_MISSING_OUTCOME_STATE,
     REFUSAL_NO_COMPLETE_BUNDLE_SOURCE,
     REFUSAL_NO_ADMITTED_SOURCE,
@@ -81,10 +82,12 @@ from simulator.vapour_rail.request import (
 )
 from simulator.vapour_rail.instrumentation import (
     EffectivePressureSource,
+    VAPOUR_CARRIER_AUTHORITY_STATUS_BEARING,
     flux_pressures_from_batch,
     serialize_melt_activity_shadow,
     serialize_vapour_answer,
     serialize_vapour_batch,
+    vapour_carrier_authority_status,
 )
 from simulator.vapour_rail.u0_manifest import load_u0_manifest
 
@@ -1316,6 +1319,221 @@ def test_t568_typed_evaluator_refuses_wrong_target_and_claimed_authority(
     assert authority_result["refusal_code"] == "shadow_authority_violation"
 
 
+def test_typed_shadow_keeps_oxygen_receipt_as_primary_notice(monkeypatch) -> None:
+    payload = _minimal_family("K")
+    catalog = compile_vapour_rail_catalog(payload, u0_manifest=_u0_stub("K"))
+    evaluator = catalog._species["K"].evaluator
+    activity = SourceReactionActivity(
+        component_id="KO0.5",
+        value=0.25,
+        ln_value=math.log(0.25),
+        verdict=ActivityVerdictKind.STATUS_BEARING_VALUE,
+        bound_direction=None,
+        reason="typed_shadow_notice_precedence",
+        standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+        phase_assemblage_ref="test:liquid_melt",
+        chemical_potential_ref="test:mu",
+        state_fingerprint="state:test",
+        solve_group_id=None,
+        provider="test",
+        authority=False,
+        target_standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+    )
+    original_continuation = (
+        CompiledPressureEvaluator._out_of_domain_log10_continuation
+    )
+
+    def temperature_notice(self, temperature_K, *, temperature_notice=None):
+        assert temperature_notice is not None
+        temperature_notice["marker"] = "temperature-continuation"
+        return original_continuation(
+            self,
+            temperature_K,
+            temperature_notice=temperature_notice,
+        )
+
+    monkeypatch.setattr(
+        CompiledPressureEvaluator,
+        "_out_of_domain_log10_continuation",
+        temperature_notice,
+    )
+    result = evaluator.evaluate_typed_shadow(
+        2001.0,
+        activity=activity,
+        pO2_bar=1.0e-31,
+        expected_component_id="KO0.5",
+        expected_standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+        expected_state_fingerprint="state:test",
+    )
+
+    notices = result["extrapolation_notice"]
+    assert len(notices) == 1
+    assert notices[0]["reason"] == "pO2_outside_evaluator_band"
+    assert "extrapolation_notices" not in result
+
+
+def test_request_primary_uses_explicit_floor_notice_over_plural_source() -> None:
+    plural_notice = {"reason": "plural oxygen receipt"}
+    floor_notice = {"reason": "explicit oxygen floor inversion"}
+    state = VapourResolveState(
+        temperature_K=1500.0,
+        source_reaction_activity_provenance={
+            "K": {
+                "extrapolation_notice": [plural_notice],
+                "floor_inversion_notice": floor_notice,
+            },
+        },
+    )
+    result = refusal_closure(
+        requested=frozenset({"K"}),
+        rules=(_selector_rule("K"),),
+        ledger_snapshot={"process.cleaned_melt": {"P": 1.0}},
+        state=state,
+        catalog_species=_selector_catalog_species("K"),
+    )
+
+    extra = result.answers["K"].extra
+    assert extra["extrapolation_notice"] == floor_notice
+    assert floor_notice in extra["extrapolation_notices"]
+    assert plural_notice in extra["extrapolation_notices"]
+
+
+def test_floor_and_temperature_notice_precedence_matches_each_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The evaluator, shadow, and request path retain green's primary order."""
+    import simulator.vapour_rail.catalog as catalog_module
+
+    floor_notice = {"reason": "oxygen floor inversion"}
+    source_diagnostic_notice = {"reason": "source diagnostic admission"}
+    evaluator_diagnostic_notice = {"reason": "evaluator diagnostic admission"}
+    expected_temperature_notice = {
+        "reason": "temperature continuation",
+        "temperature_K": 2200.0,
+    }
+    original_o2_potential = catalog_module.o2_potential_from_pO2_bar
+    original_continuation = (
+        CompiledPressureEvaluator._out_of_domain_log10_continuation
+    )
+
+    def floor_only_receipt(**kwargs):
+        potential = original_o2_potential(**kwargs)
+        object.__setattr__(
+            potential,
+            "observation_or_setpoint_receipt",
+            {"floor_inversion_notice": floor_notice},
+        )
+        return potential
+
+    def temperature_continuation(
+        evaluator,
+        temperature_K,
+        *,
+        temperature_notice=None,
+    ):
+        result = original_continuation(
+            evaluator,
+            temperature_K,
+            temperature_notice=temperature_notice,
+        )
+        if temperature_notice is not None:
+            temperature_notice.update(expected_temperature_notice)
+        return result
+
+    monkeypatch.setattr(
+        catalog_module,
+        "o2_potential_from_pO2_bar",
+        floor_only_receipt,
+    )
+    monkeypatch.setattr(
+        CompiledPressureEvaluator,
+        "_out_of_domain_log10_continuation",
+        temperature_continuation,
+    )
+    catalog = compile_vapour_rail_catalog(
+        _minimal_family("K"),
+        u0_manifest=_u0_stub("K"),
+    )
+    evaluator = catalog.species["K"].evaluator
+    assert evaluator is not None
+    scalar = evaluator.evaluate(
+        2200.0,
+        source_activity=0.25,
+        pO2_bar=1.0,
+    )
+    activity = SourceReactionActivity(
+        component_id="KO0.5",
+        value=0.25,
+        ln_value=math.log(0.25),
+        verdict=ActivityVerdictKind.STATUS_BEARING_VALUE,
+        bound_direction=None,
+        reason="path-specific-notice-precedence",
+        standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+        phase_assemblage_ref="test:liquid_melt",
+        chemical_potential_ref="test:mu",
+        state_fingerprint="state:path-specific-notice-precedence",
+        solve_group_id=None,
+        provider="test",
+        authority=False,
+        target_standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+    )
+    shadow = evaluator.evaluate_typed_shadow(
+        2200.0,
+        activity=activity,
+        pO2_bar=1.0,
+        expected_component_id="KO0.5",
+        expected_standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+        expected_state_fingerprint="state:path-specific-notice-precedence",
+    )
+
+    request_species = _selector_catalog_species("K")
+    request_species["K"].evaluator.evaluate = lambda *_args, **_kwargs: (
+        SimpleNamespace(
+            pressure_pa=10.0,
+            out_of_range=True,
+            extrapolation_notice=expected_temperature_notice,
+            diagnostic_admission_notice=evaluator_diagnostic_notice,
+        )
+    )
+    request = refusal_closure(
+        requested=frozenset({"K"}),
+        rules=(_selector_rule("K"),),
+        ledger_snapshot={"process.cleaned_melt": {"P": 1.0}},
+        state=VapourResolveState(
+            temperature_K=2200.0,
+            source_reaction_activity_provenance={
+                "K": {
+                    "floor_inversion_notice": floor_notice,
+                    "diagnostic_admission_notice": source_diagnostic_notice,
+                },
+            },
+        ),
+        catalog_species=request_species,
+    )
+    request_primary = request.answers["K"].extra["extrapolation_notice"]
+
+    observed = (
+        ("main evaluator", scalar.extrapolation_notice["reason"]),
+        ("typed shadow", shadow["extrapolation_notice"][0]["reason"]),
+        ("request provenance", request_primary["reason"]),
+    )
+    expected = (
+        ("main evaluator", "temperature continuation"),
+        ("typed shadow", "temperature continuation"),
+        ("request provenance", "oxygen floor inversion"),
+    )
+    assert observed == expected
+    request_extra = request.answers["K"].extra
+    assert request_extra["extrapolation_notices"] == [
+        floor_notice,
+        expected_temperature_notice,
+    ]
+    assert request_extra["diagnostic_admission_notice"] == [
+        source_diagnostic_notice,
+        evaluator_diagnostic_notice,
+    ]
+
+
 def test_out_of_domain_k_at_1650c_is_flux_eligible_but_non_authoritative() -> None:
     """An OOD point answer keeps K flux-eligible without certifying its value."""
     payload = _minimal_family("K")
@@ -1566,23 +1784,37 @@ def test_missing_activity_default_records_missing_temperature_without_band() -> 
         ("Mn", "MnO", "MnO", 0.5, {"MnO": 0.60, "SiO2": 0.40}),
     ),
 )
-def test_gamma_above_unity_henrian_bound_is_not_a_pressure_upper_bound(
+@pytest.mark.parametrize(
+    ("alpha_status", "expected_flux_eligible"),
+    (
+        pytest.param(None, True, id="point-alpha"),
+        pytest.param(
+            "diagnostic_upper_bound", False, id="diagnostic-alpha"
+        ),
+    ),
+)
+def test_gamma_above_unity_henrian_bound_is_reported_as_flagged_lower_pressure(
     species_id: str,
     parent_oxide: str,
     component_id: str,
     o2_stoichiometry: float,
     inventory: dict[str, float],
+    alpha_status: str | None,
+    expected_flux_eligible: bool,
 ) -> None:
-    """b-122: gamma>1 makes a=X a lower bound. Do not label P(a=X) UpperBound.
+    """b-1393: gamma>1 makes P(a=X) a flagged lower-bound prediction.
 
     Sossi & Fegley 2018 Table 2 anchors are gamma_CrO1.5=31.1, gamma_TiO2=1.60,
     gamma_MnO=1.90. With a positive activity exponent, P(a=X) understates the
-    true pressure. Reporting that number as PressureUpperBound is the
-    non-conservative direction.
+    true pressure. Flux eligibility remains controlled by alpha authority.
     """
 
     payload = _minimal_family(species_id, parent_oxide=parent_oxide)
     family = payload["families"][f"{species_id.lower()}_test_family"]
+    if alpha_status is not None:
+        family["vaporisation_coefficients"]["evaporation_alpha"][
+            "status"
+        ] = alpha_status
     species = family["physical_properties"]["species"][species_id]
     reaction = species["source_reactions"][0]
     reaction["id"] = f"{component_id.lower()}_to_{species_id.lower()}"
@@ -1599,35 +1831,119 @@ def test_gamma_above_unity_henrian_bound_is_not_a_pressure_upper_bound(
     catalog = compile_vapour_rail_catalog(
         payload, u0_manifest=_u0_stub(species_id)
     )
+    batch = catalog.resolve_batch(
+        {"process.cleaned_melt": inventory},
+        VapourResolveState(
+            temperature_K=1800.0,
+            source_reaction_fO2_bar=1.0e-8,
+        ),
+        flux_activation_context=_pre_rg_activation_context(species_id),
+    )
+    answer = batch.channel(species_id)
+
+    activity = answer.source_reaction_activity
+    assert activity is not None
+    component_cations = 2.0 if parent_oxide == "Cr2O3" else 1.0
+    expected_mole_fraction = (
+        inventory[parent_oxide] * component_cations
+        / (inventory[parent_oxide] * component_cations + inventory["SiO2"])
+    )
+    assert activity.verdict is ActivityVerdictKind.LOWER_BOUND
+    assert activity.bound_direction is not None
+    assert activity.bound_direction.value == "lower"
+    assert activity.value == pytest.approx(expected_mole_fraction, rel=1e-14)
+    assert activity.derivation["gamma_property"] == "gamma>1"
+    assert activity.derivation["gamma_anchor"] > 1.0
+    # Independently evaluate the catalog at the composition-derived unity-
+    # gamma activity so the pressure assertion pins the Henrian magnitude.
+    evaluator = catalog.species[species_id].evaluator
+    assert evaluator is not None
+    expected_pressure = evaluator.evaluate(
+        1800.0,
+        source_activity=expected_mole_fraction,
+        pO2_bar=1.0e-8,
+    ).pressure_pa
+    assert not isinstance(answer.pressure, PressureUpperBound)
+    assert isinstance(answer.pressure, PressureValue)
+    assert answer.pressure.pa == pytest.approx(expected_pressure, rel=1e-12)
+    if expected_flux_eligible:
+        assert isinstance(answer.flux, FluxEligible)
+        assert answer.is_flux_active
+        assert "alpha_inventory_policy" not in answer.extra
+    else:
+        assert isinstance(answer.flux, FluxDiagnosticUpperBound)
+        assert not answer.is_flux_active
+        assert answer.extra["alpha_inventory_policy"] == (
+            "diagnostic_only_no_inventory_debit"
+        )
+    assert not answer.is_refused
+    rendered = serialize_vapour_answer(answer)
+    assert vapour_carrier_authority_status(
+        rendered, expected_species_id=species_id
+    ) == VAPOUR_CARRIER_AUTHORITY_STATUS_BEARING
+    assert rendered["pressure"]["kind"] == "value"
+    assert rendered["pressure"]["pa"] == pytest.approx(answer.pressure.pa)
+    assert rendered["source_reaction_activity"]["verdict"] == "LowerBound"
+    assert rendered["source_reaction_activity"]["bound_direction"] == "lower"
+    pressure_flag = rendered["extra"]["pressure_bound_flag"]
+    assert pressure_flag["direction"] == "lower"
+    assert pressure_flag["relationship"] == "true_value_gte_reported"
+    assert pressure_flag["activity_component_id"] == component_id
+    assert pressure_flag["authority"] is False
+    assert pressure_flag["authority_level"] == activity.evidence_tier
+    assert pressure_flag["certified_band_K"] == activity.derivation[
+        "coefficient_domain_K"
+    ]
+    assert pressure_flag["gamma_property"] == "gamma>1"
+    assert pressure_flag["alpha_authority_status"] == alpha_status
+    assert pressure_flag["gamma"] == pytest.approx(
+        activity.derivation["gamma_anchor"]
+    )
+    assert "Henrian" in pressure_flag["reason"]
+    assert "gamma>1" in pressure_flag["reason"]
+
+
+def test_real_cr_henrian_lower_bound_pressure_matches_unity_gamma_line() -> None:
+    payload = _yaml("vapor_pressures.yaml")
+    cr_row = next(
+        family["physical_properties"]["species"]["Cr"]
+        for family in payload["families"].values()
+        if "Cr" in family["physical_properties"]["species"]
+    )
+    cr_reaction = next(
+        reaction
+        for reaction in cr_row["source_reactions"]
+        if reaction["activity_input"]["component_id"] == "CrO1.5"
+    )
+    cr_reaction["activity_input"]["allow_henrian_upper_bound"] = True
+    catalog = compile_vapour_rail_catalog(
+        payload, u0_manifest=load_u0_manifest()
+    )
+    inventory = {"Cr2O3": 0.05, "SiO2": 0.95}
+    expected_mole_fraction = (0.05 * 2.0) / (0.05 * 2.0 + 0.95)
     answer = catalog.resolve_batch(
         {"process.cleaned_melt": inventory},
         VapourResolveState(
             temperature_K=1800.0,
             source_reaction_fO2_bar=1.0e-8,
         ),
-        flux_activation_context=_pre_rg_activation_context(),
-    ).channel(species_id)
+        flux_activation_context=_pre_rg_activation_context("Cr"),
+    ).channel("Cr")
 
     activity = answer.source_reaction_activity
     assert activity is not None
     assert activity.verdict is ActivityVerdictKind.LOWER_BOUND
     assert activity.bound_direction is not None
     assert activity.bound_direction.value == "lower"
-    assert activity.derivation["gamma_property"] == "gamma>1"
-    assert activity.derivation["gamma_anchor"] > 1.0
-    # The pressure channel must not publish that lower bound as an upper bound.
-    assert not isinstance(answer.pressure, PressureUpperBound)
-    assert not isinstance(answer.flux, FluxDiagnosticUpperBound)
-    assert isinstance(answer.pressure, PressureRefusal)
-    assert isinstance(answer.flux, FluxRefusal)
-    assert answer.pressure.code == REFUSAL_ACTIVITY_LOWER_BOUND_NOT_UPPER
-    assert answer.refusal_code == answer.pressure.code
-    assert not answer.is_flux_active
-    rendered = serialize_vapour_answer(answer)
-    assert rendered["pressure"]["kind"] == "refusal"
-    assert rendered["pressure"].get("pa") is None
-    assert rendered["source_reaction_activity"]["verdict"] == "LowerBound"
-    assert rendered["source_reaction_activity"]["bound_direction"] == "lower"
+    assert activity.value == pytest.approx(expected_mole_fraction, rel=1e-14)
+    assert activity.derivation["gamma_anchor"] == pytest.approx(31.1)
+    assert isinstance(answer.pressure, PressureValue)
+    assert answer.extra["pressure_bound_flag"]["direction"] == "lower"
+    # The rounded 11-significant-digit pin is checked at 1e-10 relative
+    # tolerance, allowing float evaluation and printed-value rounding only.
+    assert answer.pressure.pa == pytest.approx(
+        3.9886297589e-4, rel=1e-10
+    )
 
 
 def test_out_of_domain_gamma_status_stays_numeric_and_flux_driving() -> None:
@@ -4632,3 +4948,39 @@ def test_declared_domain_continuation_rejects_invalid_temperature(temperature):
     catalog = compile_vapour_rail_catalog(_yaml("vapor_pressures.yaml"))
     with pytest.raises(DomainPolicyError, match="finite and positive"):
         declared_domain_transition(catalog.species["MnO_gas"], temperature)
+
+
+@pytest.mark.parametrize(
+    "catalog_species",
+    [
+        pytest.param(None, id="missing"),
+        pytest.param("not-a-mapping", id="non-mapping"),
+    ],
+)
+def test_empty_catalog_is_not_an_empty_request_closure(catalog_species: Any):
+    state = VapourResolveState(temperature_K=1800.0)
+    with pytest.raises(
+        VapourRequestConstructionError,
+        match=REFUSAL_MISSING_CHANNEL_CONTRACT,
+    ):
+        refusal_closure(
+            requested=frozenset(),
+            rules=(),
+            ledger_snapshot={},
+            state=state,
+            catalog_species=catalog_species,
+        )
+
+
+def test_empty_catalog_mapping_returns_empty_request_closure():
+    state = VapourResolveState(temperature_K=1800.0)
+    closure = refusal_closure(
+        requested=frozenset(),
+        rules=(),
+        ledger_snapshot={},
+        state=state,
+        catalog_species={},
+    )
+
+    assert closure.answers == {}
+    assert closure.reached_fixed_point

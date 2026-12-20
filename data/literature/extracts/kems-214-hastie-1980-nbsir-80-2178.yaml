@@ -27,6 +27,18 @@ fidelity_samples:
     table: '3'
     row: '1'
     note: 600 dpi render checked against Table 3, row 1, Mg pressure cell.
+- path: species.MgOH.observations[hastie_1980_table3_MgOH_partial_pressure].values.reservoir_as_printed
+  value: MgO(s)
+  reviewed_by: w1204pureres
+  reviewed_on: '2026-12-04'
+  locator:
+    page: 94
+    pdf_page_index: 93
+    published_page: 8
+    section: '2.2.1 KMS Data for MgO + H2 System'
+    note: Reaction (4) names MgO(s) as the condensed reactant.
+    source_path: text/kems-214-hastie-1980-nbsir-80-2178/pdftotext-layout.txt
+    source_sha256: 479a573954e6f22c4f8330e0f6031c3368b61cd628bfccfefd13bcbbd036e0fa
 source_caveats:
 - locator:
     page: 97
@@ -1446,6 +1458,9 @@ species:
         method_as_printed: The MgOH+ pressure uses the KMS cross section and sensitivity factor in Table
           1; its cross section is estimated with 30 percent uncertainty.
         system_as_published: MgO(s) + H2 system; reaction (3)
+        reservoir_formula: MgO
+        reservoir: {formula: MgO, phase: {tag: value, value: cr}, polymorph: {tag: unknown, reason: polymorph_not_stated_in_paper}}
+        reservoir_as_printed: MgO(s)
         points:
         - T_K_as_printed: '2077'
           T_K: 2077
@@ -1976,6 +1991,9 @@ species:
         method_as_printed: The H2O+ pressure uses the KMS cross section and sensitivity factor in Table
           1; its cross section is estimated with 30 percent uncertainty.
         system_as_published: MgO(s) + H2 system; reaction (3)
+        reservoir_formula: MgO
+        reservoir: {formula: MgO, phase: {tag: value, value: cr}, polymorph: {tag: unknown, reason: polymorph_not_stated_in_paper}}
+        reservoir_as_printed: MgO(s)
         points:
         - T_K_as_printed: '2077'
           T_K: 2077

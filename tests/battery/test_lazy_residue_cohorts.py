@@ -180,7 +180,7 @@ def test_sossi_selected_experiments_match_full_rows_and_integrate_only_selected(
         element: source["species"][element]["observations"][0]["values"][
             "starting_measured_ppm"
         ]
-        for element in ("Mn", "Ti")
+        for element in residue._SOSSI_TRACE_PARENTS
     }
     starting_trace_by_experiment = {
         experiment_id: starting_trace for experiment_id in experiment_ids
@@ -321,6 +321,7 @@ def test_residue_cohort_caches_are_scoped_by_selected_experiments(
     monkeypatch.setattr(score, "openimcc_engine_identity_sources", lambda *_args: ())
 
     hashimoto_calls: list[frozenset[str] | None] = []
+    trajectory_available = True
 
     def hashimoto_cohort(
         experiments, _catalog, *, selected_experiment_ids=None, **_kwargs
@@ -331,26 +332,39 @@ def test_residue_cohort_caches_are_scoped_by_selected_experiments(
             if selected_experiment_ids is not None
             else {experiment["experiment_id"] for experiment in experiments}
         )
-        return tuple(
-            SimpleNamespace(
-                experiment_id=experiment_id,
-                alpha_arm=alpha_arm,
-                primary_geometry_policy_id="sphere_shrinking",
-                primary_oxide_wt_pct={"FeO": 1.0},
-                geometry_oxide_wt_pct={"sphere_shrinking": {"FeO": 1.0}},
-                sensitivity_band_wt_pct={"FeO": (1.0, 1.0)},
-                provenance={
-                    "code_revision": "test-revision",
-                    "integration": {},
-                    "law_disclosures": [],
-                },
-            )
-            for experiment_id in experiment_ids
+        rows = []
+        for experiment_id in experiment_ids:
             for alpha_arm in (
                 "alpha_common_unity_sensitivity",
                 "alpha_runtime_catalog",
-            )
-        )
+            ):
+                row = {
+                    "experiment_id": experiment_id,
+                    "alpha_arm": alpha_arm,
+                    "primary_geometry_policy_id": "sphere_shrinking",
+                    "primary_oxide_wt_pct": {"FeO": 1.0},
+                    "geometry_oxide_wt_pct": {"sphere_shrinking": {"FeO": 1.0}},
+                    "sensitivity_band_wt_pct": {"FeO": (1.0, 1.0)},
+                    "provenance": {
+                        "code_revision": "test-revision",
+                        "law_disclosures": [],
+                        "integration": {},
+                        "duration_s": 1.0,
+                        "temperature_K": 1973.15,
+                    },
+                }
+                if trajectory_available:
+                    row["trajectory"] = (
+                        residue.ResidueTrajectoryPoint(
+                            elapsed_s=1.0,
+                            temperature_K=1973.15,
+                            residue_mol={"FeO": 1.0},
+                            evaporated_mol={},
+                            buffer_oxygen_exchange_mol=0.0,
+                        ),
+                    )
+                rows.append(SimpleNamespace(**row))
+        return tuple(rows)
 
     monkeypatch.setattr(residue, "_predict_hashimoto_residue_cohort", hashimoto_cohort)
     hashimoto_cache = {}
@@ -372,6 +386,22 @@ def test_residue_cohort_caches_are_scoped_by_selected_experiments(
         frozenset({hashimoto_ids[0]}),
         frozenset({hashimoto_ids[1]}),
     ]
+
+    trajectory_available = False
+    endpoint_only = score._hashimoto_residue_prediction(
+        hashimoto_context,
+        hashimoto_observations[f"{hashimoto_source}::residue::run-00"],
+        Engine.INTERNAL_ANALYTICAL,
+        {},
+        selected_experiment_ids=frozenset({hashimoto_ids[0]}),
+    )
+    assert endpoint_only.execution.state is ExecutionState.PRODUCED
+    assert endpoint_only.value == Decimal("1.0")
+    assert endpoint_only.refusal_detail["trajectory_status"] == {
+        "state": "missing",
+        "reason": "residue_trajectory_missing",
+        "scope": "intermediate_points_only",
+    }
 
     sossi_calls: list[frozenset[str] | None] = []
 

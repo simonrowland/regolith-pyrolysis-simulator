@@ -18,6 +18,7 @@ import yaml
 from simulator.battery.enums import (
     QUANTITY_UNITS,
     Phase,
+    Polymorph,
     Quantity,
     ReferenceStateConvention,
 )
@@ -335,17 +336,172 @@ def test_formation_identity_uses_each_printed_element_reference_schedule() -> No
     assert absent_schedule.reaction.is_unknown
     assert absent_schedule.formation_elements.is_unknown
 
-    unnamed_schedule = generator._formation_basis_at_temperature(
+    graphite = generator._formation_basis_at_temperature(
         "C", Species("C", Phase.G), Decimal("298.15")
     )
-    assert unnamed_schedule.reaction.is_unknown
-    assert unnamed_schedule.formation_elements.is_unknown
+    assert graphite.reaction.is_value
+    assert graphite.formation_elements.is_value
+    carbon = next(
+        term.species
+        for term in graphite.reaction.value.terms
+        if term.coefficient < 0
+    )
+    assert carbon.formula == "C"
+    assert carbon.phase.value is Phase.CR
+    assert carbon.polymorph.value is Polymorph.GRAPHITE
+    assert graphite.convention_tables == ()
+    monoxide = generator._formation_basis_at_temperature(
+        "CO", Species("CO", Phase.G), Decimal("298.15")
+    )
+    assert monoxide.reaction.is_value
+    monoxide_carbon = next(
+        term.species
+        for term in monoxide.reaction.value.terms
+        if term.species.formula == "C"
+    )
+    assert monoxide_carbon.polymorph.value is Polymorph.GRAPHITE
 
     outside_printed_range = generator._formation_basis_at_temperature(
         "Al", Species("Al", Phase.G), Decimal("7000")
     )
     assert outside_printed_range.reaction.is_unknown
     assert outside_printed_range.formation_elements.is_unknown
+
+
+def test_carbon_reference_state_is_graphite() -> None:
+    """C-002 prints no transition. The crystal reference is graphite."""
+
+    reference = generator._element_reference_state("C", Decimal("298.15"))
+    assert reference.convention is False
+    assert reference.transition_temperatures_K == ()
+    assert reference.species.is_value
+    species = reference.species.value
+    assert species.formula == "C"
+    assert species.phase.value is Phase.CR
+    assert species.polymorph.is_value
+    assert species.polymorph.value is Polymorph.GRAPHITE
+    assert "C-002" in reference.note
+
+
+def test_crl_rows_take_the_phase_on_each_side_of_the_printed_transition() -> None:
+    """Al-004 is crystal below 933.450 K and liquid above it.
+
+    The printed boundary temperature is stored on both series. The transition
+    observation itself stays unknown: one phase axis cannot hold both sides.
+    """
+
+    boundary = Decimal("933.450")
+    generated = _generation("Al-004")
+    heat = _quantity_observations(generated, Quantity.CP)
+    assert len(heat) == 2
+    below = [
+        temperature
+        for observation in heat
+        if observation.identity.species.phase.value is Phase.CR
+        for temperature, _amount in (observation.value.series or ())
+    ]
+    above = [
+        temperature
+        for observation in heat
+        if observation.identity.species.phase.value is Phase.L
+        for temperature, _amount in (observation.value.series or ())
+    ]
+    assert below and above
+    assert all(temperature <= boundary for temperature in below)
+    assert all(temperature >= boundary for temperature in above)
+    assert any(temperature < boundary for temperature in below)
+    assert any(temperature > boundary for temperature in above)
+    assert boundary in below and boundary in above
+    transition = next(
+        observation
+        for observation in generated.observations
+        if quantity_token(observation.identity) is Quantity.TRANSITION_TEMPERATURE
+        and observation.value.point == boundary
+    )
+    assert transition.identity.species.phase.is_unknown
+
+
+def test_janaf_gas_reference_boiling_point_shifts_from_1_bar_to_1_atm() -> None:
+    """B677, B689 and B696 cite 1 atm. Gas-reference T is recomputed from 1 bar.
+
+    The shift is the Clausius-Clapeyron root in ``_gas_reference_temperature_K``.
+    Na moves by about +1.55 K and K by about +1.49 K. A 0.1–0.3 K band is the
+    shift of a much larger enthalpy (water is about 0.37 K); these elements
+    move farther because ΔH/RT is smaller. The crystal transition is not moved.
+    """
+
+    from simulator.battery.identity import atm_to_pa
+
+    one_atm = atm_to_pa(1)
+    printed = Decimal("1170.525")
+    exact = generator._element_reference_state("Na", printed)
+    assert exact.species.is_unknown
+    assert "exact" in exact.note
+    gas = generator._element_reference_state("Na", Decimal("1171"))
+    liquid = generator._element_reference_state("Na", Decimal("1171"), one_atm)
+    assert gas.species.value.phase.value is Phase.G
+    assert liquid.species.value.phase.value is Phase.L
+
+    bar = generator._element_reference_state("Na", Decimal("298.15"))
+    atm = generator._element_reference_state("Na", Decimal("298.15"), one_atm)
+    assert bar.transition_temperatures_K[0] == atm.transition_temperatures_K[0]
+    assert bar.transition_temperatures_K[0] == Decimal("370.980")
+    sodium_shift = atm.transition_temperatures_K[1] - bar.transition_temperatures_K[1]
+    # Clausius-Clapeyron shift δT ≈ R T_b² ln(P/P0) / ΔH, independent of
+    # _gas_reference_temperature_K. Printed Na ΔH is 97.022 kJ/mol.
+    from simulator.physical_constants import GAS_CONSTANT_DECIMAL
+
+    delta_h = Decimal("97022")
+    approx = (
+        GAS_CONSTANT_DECIMAL
+        * printed ** 2
+        * (one_atm / Decimal(100000)).ln()
+        / delta_h
+    )
+    assert Decimal("1.54") < approx < Decimal("1.56")
+    assert abs(sodium_shift - approx) < Decimal("0.01")
+    schedule = generator._element_reference_schedule("Na")
+    boiling = next(
+        boundary
+        for boundary in schedule.boundaries
+        if boundary.gas_reference and boundary.temperature == printed
+    )
+    assert boiling.enthalpy_J_per_mol == delta_h
+    assert atm.pressure_shift_refusals == ()
+
+    potassium_bar = generator._element_reference_state("K", Decimal("298.15"))
+    potassium_atm = generator._element_reference_state("K", Decimal("298.15"), one_atm)
+    potassium_shift = (
+        potassium_atm.transition_temperatures_K[1]
+        - potassium_bar.transition_temperatures_K[1]
+    )
+    assert potassium_bar.transition_temperatures_K[0] == potassium_atm.transition_temperatures_K[0]
+    assert Decimal("1") < potassium_shift < Decimal("2")
+
+
+def test_gas_reference_shift_refusal_keeps_the_printed_temperature() -> None:
+    """A missing ΔH does not silently look like a successful 1 atm root."""
+
+    from simulator.battery.identity import atm_to_pa
+
+    printed = Decimal("1170.525")
+    temperature, reason = generator._gas_reference_temperature_K(
+        printed, None, atm_to_pa(1)
+    )
+    assert temperature == printed
+    assert reason is not None
+    assert reason.startswith("gas_reference_pressure_shift_refused")
+    assert "enthalpy missing or non-positive" in reason
+    moved, clean = generator._gas_reference_temperature_K(
+        printed, Decimal("97022"), atm_to_pa(1)
+    )
+    assert clean is None
+    assert moved > printed
+    unchanged, at_bar = generator._gas_reference_temperature_K(
+        printed, None, Decimal(100000)
+    )
+    assert unchanged == printed
+    assert at_bar is None
 
 
 def test_reference_phase_convention_is_flagged_and_element_rows_are_zero() -> None:

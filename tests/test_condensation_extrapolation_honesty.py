@@ -482,13 +482,48 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
     document = run._build_output(execution)
     for row in document["per_hour_summary"]:
         if row["T_C"] == 2200.0:
-            melt_notices = row["vapour_batch_summary"]["metadata"]["extrapolation_notices_by_species"]["SiO"]
-            assert isinstance(melt_notices, list)
-            melt_notice = next(
-                item for item in melt_notices if item.get("temperature_K") == 2473.15
+            metadata = row["vapour_batch_summary"]["metadata"]
+            # d-495 pins the notice set; zzj-R3 keeps singleton disclosures
+            # under the per-species singular field and stacks only in plural.
+            sio_primary = metadata.get(
+                "extrapolation_notices_by_species", {}
+            ).get("SiO")
+            sio_carrier_notices = metadata.get(
+                "carrier_notices_by_species", {}
+            ).get("SiO", {})
+            sio_notices = (
+                [sio_primary] if isinstance(sio_primary, dict) else []
             )
-            assert melt_notice["authority_level"] == "extrapolated"
-            assert melt_notice["valid_range_K"] == [1400.0, 2273.15]
+            for notice in sio_carrier_notices.get(
+                "extrapolation_notices"
+            ) or ():
+                if notice not in sio_notices:
+                    sio_notices.append(notice)
+            # Pin the disclosure set, not its selected primary or ordering.
+            # The temperature miss and any high-pO2 input outside the
+            # evaluator band must remain visible.
+            notice_reasons = {notice.get("reason") for notice in sio_notices}
+            assert "oxide_vapor_pressure_out_of_validated_range" in notice_reasons
+            temperature_notice = next(
+                notice
+                for notice in sio_notices
+                if notice.get("reason")
+                == "oxide_vapor_pressure_out_of_validated_range"
+            )
+            assert temperature_notice["authority_level"] == "extrapolated"
+            assert temperature_notice["temperature_K"] == 2473.15
+            assert temperature_notice["valid_range_K"] == [1400.0, 2273.15]
+            reported_high_pO2 = [
+                notice
+                for notice in sio_notices
+                if float(notice.get("pO2_bar_used", 0.0) or 0.0) > 100.0
+            ]
+            if reported_high_pO2:
+                assert any(
+                    notice.get("reason") == "pO2_outside_evaluator_band"
+                    and float(notice.get("pO2_bar_used", 0.0) or 0.0) > 100.0
+                    for notice in sio_notices
+                )
         wall = row["vapour_batch_summary"]["metadata"]["wall_deposit_sticking_authority"]
         assert wall["authoritative_for_coating"] is False
         assert wall["wall_saturation_pressure_extrapolations_by_species"]["Mg"]
@@ -533,11 +568,7 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
     assert "wall_saturation_pressure_refusals" not in na_pareto
     assert na_pareto["wall_saturation_pressure_extrapolations"]
     assert pareto["Al2"]["status"] == "unavailable"
-    pareto_notices = pareto["SiO"]["vapour_pressure_extrapolation_notice"]
-    assert isinstance(pareto_notices, list)
-    assert any(
-        item.get("authority_level") == "extrapolated" for item in pareto_notices
-    )
+    assert pareto["SiO"]["vapour_pressure_extrapolation_notice"]["authority_level"] == "extrapolated"
     if hours == 24:
         assert pareto["SiO"]["evaporation_transport_notices"] == transport["SiO"]
         assert pareto["Si"]["evaporation_transport_notices"] == transport["Si"]

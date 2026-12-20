@@ -4,7 +4,10 @@ import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from simulator.melt_backend.magemin import MAGEMinDomainIdentity
 
 from simulator.environment import DEFAULT_VACUUM_FLOOR_BAR
 from simulator.feedstock_composition import (
@@ -1180,6 +1183,7 @@ class LiquidFeODomain:
     source: str
     domain_identity: "MAGEMinDomainIdentity"
     liquidus_unknown: bool = False
+    reason: str | None = None
 
     def __post_init__(self) -> None:
         from simulator.melt_backend.magemin import MAGEMinDomainIdentity
@@ -1194,6 +1198,8 @@ class LiquidFeODomain:
             )
         if not isinstance(self.liquidus_unknown, bool):
             raise TypeError("liquidus_unknown must be bool")
+        if self.reason is not None and not isinstance(self.reason, str):
+            raise TypeError("reason must be str or None")
         temperature_K = _finite_domain_float(self.temperature_K, "temperature_K")
         if temperature_K <= 0.0:
             raise ValueError("temperature_K must be positive")
@@ -1255,7 +1261,7 @@ def _with_liquid_model_below_liquidus_notice(
             "authority": "unknown",
         })
     if liquid_domain.below_liquidus is True:
-        notices.append({
+        below_notice = {
             "type": "typed_notice",
             "kind": LIQUID_MODEL_BELOW_LIQUIDUS_KIND,
             "temperature_K": liquid_domain.temperature_K,
@@ -1263,7 +1269,10 @@ def _with_liquid_model_below_liquidus_notice(
             "solidus_T_C": liquid_domain.solidus_T_C,
             "source": liquid_domain.source,
             "authority": "extrapolated",
-        })
+        }
+        if liquid_domain.reason is not None:
+            below_notice["reason"] = liquid_domain.reason
+        notices.append(below_notice)
     identity = liquid_domain.domain_identity
     if identity.projection_threshold_verdict == "not_applicable":
         if notices:

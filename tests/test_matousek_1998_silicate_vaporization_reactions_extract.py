@@ -1,14 +1,21 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from pathlib import Path
 
 import yaml
 
-from simulator.battery.enums import Quantity
+from simulator.battery.enums import Engine, NoticeKind, Quantity
 from simulator.battery.migrate import REPO_ROOT
+from simulator.battery.score import (
+    FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE,
+    _classify_flagged_notice_facts,
+    predict_with_engine,
+)
 from simulator.battery.validate import validate_corpus
 from simulator.yaml_cache import YAML12SafeLoader, yaml_mapping_source_issues
 from tests.battery.test_migrate import _migrate_real_extract
+from tests.battery.factories import migrate_one_extract
 
 
 EXTRACT_NAME = "matousek-1998-silicate-vaporization-reactions.yaml"
@@ -70,13 +77,22 @@ def test_tables_quotes_and_deferred_figures_migrate_cleanly(
         1327,
         1378,
     ]
-    assert [sample["value"] for sample in document["fidelity_samples"]] == [
+    assert all(
+        "phase" not in item["values"].get("reservoir", {})
+        for item in quoted_pressures
+    )
+    pressure_pins = [
+        sample
+        for sample in document["fidelity_samples"]
+        if sample.get("path", "").endswith("values.points[0].P")
+    ]
+    assert [sample["value"] for sample in pressure_pins] == [
         101.325,
         101.325,
     ]
     assert [
         sample["locator"]["pdf_page_index"]
-        for sample in document["fidelity_samples"]
+        for sample in pressure_pins
     ] == [2, 2]
 
     other_constants = by_id["matousek_1998_other_equilibrium_constants"]
@@ -167,12 +183,29 @@ def test_tables_quotes_and_deferred_figures_migrate_cleanly(
     ]
     assert [float(item.value.point) for item in migrated] == [101325.0, 101325.0]
     for observation in migrated:
+        facts = tuple(
+            (notice.kind.value, notice.reason, notice.band)
+            for notice in observation.notices
+        )
+        assert (
+            FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE
+            in _classify_flagged_notice_facts(facts)
+        )
         temperature = observation.point_conditions["temperature_K"]
         assert temperature.state.is_value
         assert temperature.locator is not None
         assert temperature.locator.page == 3
         assert temperature.locator.published_page == 76
         assert temperature.locator.pdf_page_index == 2
+        phase = observation.identity.reservoir.value.phase
+        assert phase.value.value == "l"
+        assert phase.reason.startswith(
+            "d-460 stated default: phase not printed; chose l as stable condensed phase at T"
+        )
+        assert any(
+            notice.kind is NoticeKind.STATED_DEFAULT_CONDENSED_PHASE
+            for notice in observation.notices
+        )
     validation = validate_corpus(
         result.works,
         result.experiments,
@@ -180,3 +213,76 @@ def test_tables_quotes_and_deferred_figures_migrate_cleanly(
         residuals=None,
     )
     assert validation.hard_issues == ()
+
+
+def test_pure_hydroxide_reservoir_migrates_and_removing_it_restores_refusal(
+    tmp_path: Path,
+) -> None:
+    document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    source_row = document["species"]["KOH"]["observations"][0]
+    assert source_row["values"]["reservoir_as_printed"] == "pure hydroxides"
+    pin = next(
+        sample
+        for sample in document["fidelity_samples"]
+        if sample.get("path", "").startswith("species.KOH.")
+        and sample.get("path", "").endswith("values.reservoir_as_printed")
+    )
+    assert pin["value"] == "pure hydroxides"
+
+    migrator = migrate_one_extract(REPO_ROOT, EXTRACT, index={}, aliases={})
+    migrator.finalize()
+    migrated = next(
+        row
+        for row in migrator.result.observations.values()
+        if row.observation_id.startswith(
+            f"{document['source_id']}::{source_row['observation_id']}"
+        )
+    )
+    assert migrated.identity.reservoir.is_value
+    assert migrated.identity.reservoir.value.formula == "KOH"
+    phase = migrated.identity.reservoir.value.phase
+    assert phase.value.value == "l"
+    assert phase.reason.startswith(
+        "d-460 stated default: phase not printed; chose l as stable condensed phase at T"
+    )
+    assert any(
+        notice.kind is NoticeKind.STATED_DEFAULT_CONDENSED_PHASE
+        and "melting_point_K=679.000 K" in notice.reason
+        for notice in migrated.notices
+    )
+    prediction = predict_with_engine(Engine.VAPOROCK, migrated)
+    assert prediction.refusal_detail.get("reason") != (
+        "composition_not_stated_pure_reservoir"
+    )
+
+    mutated = deepcopy(document)
+    mutated_row = mutated["species"]["KOH"]["observations"][0]
+    for field in ("reservoir_formula", "reservoir", "reservoir_as_printed"):
+        mutated_row["values"].pop(field)
+    mutated_row["values"].pop("pressure_label_as_printed")
+    mutated_row["values"].pop("gas_basis")
+    mutated["fidelity_samples"] = [
+        sample
+        for sample in mutated["fidelity_samples"]
+        if not sample.get("path", "").startswith("species.KOH.")
+        or not sample.get("path", "").endswith("values.reservoir_as_printed")
+    ]
+    root = tmp_path / "mutated"
+    path = root / "data/literature/extracts" / EXTRACT.name
+    path.parent.mkdir(parents=True)
+    path.write_text(yaml.safe_dump(mutated, sort_keys=False), encoding="utf-8")
+    mutated_migrator = migrate_one_extract(
+        root, path, index={document["source_id"]: dict(document["source"])}, aliases={}
+    )
+    mutated_migrator.finalize()
+    mutated_row = next(
+        row
+        for row in mutated_migrator.result.observations.values()
+        if row.observation_id.startswith(
+            f"{document['source_id']}::{source_row['observation_id']}"
+        )
+    )
+    prediction = predict_with_engine(Engine.VAPOROCK, mutated_row)
+    assert prediction.refusal_detail["reason"] == (
+        "composition_not_stated_pure_reservoir"
+    )

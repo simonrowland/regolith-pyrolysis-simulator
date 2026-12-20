@@ -27,6 +27,15 @@ FEO_ACTIVITY_IDS = tuple(
     f"borisov2004_t2_feo_row{row:02d}_activity_coefficient"
     for row in range(1, 7)
 )
+ANALYTICAL_REFERENCE_IDS = {
+    "borisov2004_text_mp3_session1",
+    "borisov2004_text_nist612_session1",
+    "borisov2004_text_mp3_session2",
+}
+REFERENCE_TEMPERATURE_UNKNOWN_REASON = (
+    "Not reported at PDF p. 3 (published p. 566), Accuracy and reproducibility: "
+    "temperature of the analytical reference measurement."
+)
 FEO_FIT_NOTE = (
     "Equation 6; fitted present-work relation. The slope is printed as "
     "−1.258 ± 0.019 (1σ) (PDF p. 5; published p. 568)."
@@ -273,6 +282,30 @@ def test_isolated_migration_preserves_species_conditions_and_activity_standards(
     assert len(migrated) == 57
     for observation_id in FEO_ACTIVITY_IDS:
         assert migrated[observation_id].uncertainty.kind is UncertaintyKind.NONE
+
+    glass_reference_ids = {
+        observation_id
+        for observation_id, (_container, source_row) in raw.items()
+        if source_row.get("phase") == "glass"
+    }
+    assert glass_reference_ids == ANALYTICAL_REFERENCE_IDS
+    for observation_id in ANALYTICAL_REFERENCE_IDS:
+        source_row = raw[observation_id][1]
+        temperature = source_row["point_conditions"]["temperature_K"]
+        assert temperature["state"]["tag"] == "unknown"
+        assert (
+            temperature["state"]["reason"]
+            == REFERENCE_TEMPERATURE_UNKNOWN_REASON
+        )
+        assert temperature["locator"]["page"] == 3
+        assert temperature["locator"]["published_page"] == 566
+        assert temperature["locator"]["section"] == "Accuracy and reproducibility"
+        assert migrated[observation_id].identity.temperature_K.is_unknown
+        assert (
+            migrated[observation_id]
+            .point_conditions["temperature_K"]
+            .state.is_unknown
+        )
 
     for observation_id, (container, source_row) in raw.items():
         observation = migrated[observation_id]

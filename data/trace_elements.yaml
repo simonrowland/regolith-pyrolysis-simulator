@@ -2083,7 +2083,7 @@ elements:
     atomic_number: 27
     family: siderophile
     reductant_class: already-native
-    reductant_note: Co largely already in Fe-metal/meteoritic metal; CoO easily reduced by Fe/Na/K.
+    reductant_note: Native/alloy Co is already metal; oxidic Co remains in process.cleaned_melt unless a modeled transition moves it.
     reductant_confidence: literature
     host_phases:
     - FeNi-metal
@@ -2102,14 +2102,18 @@ elements:
       onset_C: null
     routes:
     - plant_bin: ferroalloy-tap
-      fraction: 1.0
-      condition: null
-      status: estimated
+      fraction: null
+      condition: Native/alloy Co is already metal. Bare-element Co feedstock (including the six lunar feeds) is classified into the stage-0 metal-alloy bucket and booked at inventory build to terminal.drain_tap_material (elemental, product_tapped); it does not enter process.metal_phase.
+      status: conditional
+    - plant_bin: rump
+      fraction: null
+      condition: Oxidic Co (CoO) remains in process.cleaned_melt and the residue/rump unless a modeled transition moves it; no CoO reduction transition is modeled.
+      status: conditional
     flowsheet_membership:
       chip: Co
       plant_bin: ferroalloy-tap
       status: placed
-      reason: null
+      reason: Static membership represents native/alloy Co; oxidic Co follows the conditional rump route because no CoO reduction transition is modeled.
     c0_mode_outcomes: {}
     abundance_by_feedstock_class:
       lunar:

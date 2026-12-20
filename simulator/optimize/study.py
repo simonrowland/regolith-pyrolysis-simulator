@@ -1683,6 +1683,7 @@ class _StudyJournalWriter:
         self._tell_seq += 1
         cache_state = _cache_state_from_scored(source_scored)
         rung = _cache_rung_from_scored(source_scored)
+        scored_result = _scored_result_journal_payload(scored)
         self._write_event(
             {
                 "event_kind": "candidate_evaluated",
@@ -1702,8 +1703,9 @@ class _StudyJournalWriter:
                     else None
                 ),
                 "objectives": _serialize_objectives(scored.objectives),
+                "feasibility_margins": scored_result["feasibility_margins"],
                 "failing_gates": list(scored.failing_gates),
-                "scored_result": _scored_result_journal_payload(scored),
+                "scored_result": scored_result,
             },
             lock_already_held=True,
         )

@@ -568,18 +568,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ag
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ag
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -672,7 +678,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0006:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0006
+    note: page-0006; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Ag
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0006.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0006.json
   derivation:
@@ -712,18 +719,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ag
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ag
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -816,7 +829,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0006:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0006
+    note: page-0006; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Ag
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0006.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0006.json
   derivation:
@@ -854,20 +868,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ag
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ag
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -960,7 +980,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0006:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0006
+    note: page-0006; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Ag
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0006.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0006.json
 - observation_id: pankratz-1994-usbm-b696:page-0115
@@ -1455,18 +1476,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Bi
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Bi
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -1543,7 +1570,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0115:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0115
+    note: page-0115; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Bi
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0115.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0115.json
   derivation:
@@ -1583,18 +1611,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Bi
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Bi
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -1671,7 +1705,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0115:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0115
+    note: page-0115; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Bi
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0115.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0115.json
   derivation:
@@ -1709,20 +1744,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Bi
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Bi
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -1799,7 +1840,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0115:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0115
+    note: page-0115; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Bi
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0115.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0115.json
 - observation_id: pankratz-1994-usbm-b696:page-0191
@@ -2354,18 +2396,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Cd
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Cd
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -2462,7 +2510,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0191:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0191
+    note: page-0191; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Cd
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0191.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0191.json
   derivation:
@@ -2502,18 +2551,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Cd
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Cd
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -2610,7 +2665,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0191:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0191
+    note: page-0191; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Cd
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0191.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0191.json
   derivation:
@@ -2648,20 +2704,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Cd
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Cd
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -2758,7 +2820,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0191:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0191
+    note: page-0191; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Cd
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0191.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0191.json
 - observation_id: pankratz-1994-usbm-b696:page-0204
@@ -3313,18 +3376,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ce
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ce
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -3421,7 +3490,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0204:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0204
+    note: page-0204; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Ce
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0204.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0204.json
   derivation:
@@ -3461,18 +3531,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ce
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ce
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -3569,7 +3645,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0204:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0204
+    note: page-0204; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Ce
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0204.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0204.json
   derivation:
@@ -3607,20 +3684,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ce
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ce
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -3717,7 +3800,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0204:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0204
+    note: page-0204; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Ce
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0204.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0204.json
 - observation_id: pankratz-1994-usbm-b696:page-0273
@@ -4272,18 +4356,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Dy
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Dy
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -4380,7 +4470,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0273:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0273
+    note: page-0273; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Dy
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0273.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0273.json
   derivation:
@@ -4420,18 +4511,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Dy
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Dy
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -4528,7 +4625,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0273:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0273
+    note: page-0273; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Dy
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0273.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0273.json
   derivation:
@@ -4566,20 +4664,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Dy
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Dy
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -4676,7 +4780,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0273:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0273
+    note: page-0273; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Dy
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0273.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0273.json
 - observation_id: pankratz-1994-usbm-b696:page-0275
@@ -5219,18 +5324,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Er
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Er
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -5323,7 +5434,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0275:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0275
+    note: page-0275; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Er
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0275.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0275.json
   derivation:
@@ -5363,18 +5475,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Er
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Er
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -5467,7 +5585,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0275:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0275
+    note: page-0275; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Er
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0275.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0275.json
   derivation:
@@ -5505,20 +5624,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Er
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Er
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -5611,7 +5736,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0275:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0275
+    note: page-0275; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Er
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0275.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0275.json
 - observation_id: pankratz-1994-usbm-b696:page-0278
@@ -6160,18 +6286,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Eu
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Eu
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -6266,7 +6398,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0278:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0278
+    note: page-0278; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Eu
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0278.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0278.json
   derivation:
@@ -6306,18 +6439,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Eu
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Eu
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -6412,7 +6551,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0278:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0278
+    note: page-0278; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Eu
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0278.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0278.json
   derivation:
@@ -6450,20 +6590,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Eu
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Eu
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -6558,7 +6704,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0278:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0278
+    note: page-0278; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Eu
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0278.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0278.json
 - observation_id: pankratz-1994-usbm-b696:page-0319
@@ -7101,18 +7248,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -7205,7 +7358,7 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0319:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0319
+    note: page-0319; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0319.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0319.json
   derivation:
@@ -7245,18 +7398,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -7349,7 +7508,7 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0319:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0319
+    note: page-0319; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0319.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0319.json
   derivation:
@@ -7387,20 +7546,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -7493,7 +7658,7 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0319:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0319
+    note: page-0319; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0319.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0319.json
 - observation_id: pankratz-1994-usbm-b696:page-0327
@@ -8048,18 +8213,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Gd
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Gd
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -8156,7 +8327,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0327:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0327
+    note: page-0327; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Gd
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0327.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0327.json
   derivation:
@@ -8196,18 +8368,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Gd
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Gd
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -8304,7 +8482,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0327:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0327
+    note: page-0327; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Gd
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0327.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0327.json
   derivation:
@@ -8342,20 +8521,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Gd
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Gd
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -8452,7 +8637,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0327:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0327
+    note: page-0327; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Gd
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0327.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0327.json
 - observation_id: pankratz-1994-usbm-b696:page-0330
@@ -8995,18 +9181,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ge
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ge
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -9099,7 +9291,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0330:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0330
+    note: page-0330; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Ge
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0330.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0330.json
   derivation:
@@ -9139,18 +9332,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ge
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ge
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -9243,7 +9442,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0330:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0330
+    note: page-0330; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Ge
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0330.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0330.json
   derivation:
@@ -9281,20 +9481,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ge
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ge
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -9387,7 +9593,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0330:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0330
+    note: page-0330; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Ge
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0330.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0330.json
 - observation_id: pankratz-1994-usbm-b696:page-0352
@@ -9972,18 +10179,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -10090,7 +10303,7 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0352:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0352
+    note: page-0352; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0352.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0352.json
   derivation:
@@ -10130,18 +10343,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -10248,7 +10467,7 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0352:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0352
+    note: page-0352; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0352.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0352.json
   derivation:
@@ -10286,20 +10505,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -10406,7 +10631,7 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0352:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0352
+    note: page-0352; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0352.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0352.json
 - observation_id: pankratz-1994-usbm-b696:page-0356
@@ -10961,18 +11186,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ho
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ho
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -11069,7 +11300,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0356:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0356
+    note: page-0356; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Ho
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0356.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0356.json
   derivation:
@@ -11109,18 +11341,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ho
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ho
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -11217,7 +11455,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0356:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0356
+    note: page-0356; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Ho
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0356.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0356.json
   derivation:
@@ -11255,20 +11494,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ho
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Ho
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -11365,7 +11610,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0356:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0356
+    note: page-0356; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Ho
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0356.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0356.json
 - observation_id: pankratz-1994-usbm-b696:page-0360
@@ -11908,18 +12154,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element In
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element In
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -12012,7 +12264,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0360:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0360
+    note: page-0360; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element In
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0360.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0360.json
   derivation:
@@ -12052,18 +12305,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element In
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element In
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -12156,7 +12415,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0360:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0360
+    note: page-0360; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element In
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0360.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0360.json
   derivation:
@@ -12194,20 +12454,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element In
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element In
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -12300,7 +12566,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0360:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0360
+    note: page-0360; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element In
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0360.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0360.json
 - observation_id: pankratz-1994-usbm-b696:page-0410
@@ -12867,18 +13134,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element La
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element La
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -12979,7 +13252,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0410:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0410
+    note: page-0410; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element La
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0410.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0410.json
   derivation:
@@ -13019,18 +13293,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element La
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element La
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -13131,7 +13411,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0410:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0410
+    note: page-0410; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element La
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0410.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0410.json
   derivation:
@@ -13169,20 +13450,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element La
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element La
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -13283,7 +13570,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0410:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0410
+    note: page-0410; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element La
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0410.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0410.json
 - observation_id: pankratz-1994-usbm-b696:page-0455
@@ -13826,18 +14114,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Lu
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Lu
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -13930,7 +14224,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0455:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0455
+    note: page-0455; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Lu
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0455.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0455.json
   derivation:
@@ -13970,18 +14265,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Lu
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Lu
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -14074,7 +14375,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0455:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0455
+    note: page-0455; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Lu
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0455.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0455.json
   derivation:
@@ -14112,20 +14414,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Lu
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Lu
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -14218,7 +14526,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0455:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0455
+    note: page-0455; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Lu
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0455.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0455.json
 - observation_id: pankratz-1994-usbm-b696:page-0629
@@ -14773,18 +15082,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Nd
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Nd
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -14881,7 +15196,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0629:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0629
+    note: page-0629; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Nd
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0629.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0629.json
   derivation:
@@ -14921,18 +15237,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Nd
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Nd
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -15029,7 +15351,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0629:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0629
+    note: page-0629; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Nd
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0629.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0629.json
   derivation:
@@ -15067,20 +15390,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Nd
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Nd
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -15177,7 +15506,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0629:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0629
+    note: page-0629; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Nd
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0629.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0629.json
 - observation_id: pankratz-1994-usbm-b696:page-0705
@@ -15732,18 +16062,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Pr
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Pr
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -15840,7 +16176,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0705:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0705
+    note: page-0705; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Pr
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0705.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0705.json
   derivation:
@@ -15880,18 +16217,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Pr
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Pr
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -15988,7 +16331,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0705:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0705
+    note: page-0705; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Pr
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0705.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0705.json
   derivation:
@@ -16026,20 +16370,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Pr
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Pr
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -16136,7 +16486,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0705:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0705
+    note: page-0705; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Pr
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0705.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0705.json
 - observation_id: pankratz-1994-usbm-b696:page-0733
@@ -16691,18 +17042,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sc
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sc
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -16799,7 +17156,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0733:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0733
+    note: page-0733; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Sc
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0733.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0733.json
   derivation:
@@ -16839,18 +17197,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sc
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sc
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -16947,7 +17311,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0733:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0733
+    note: page-0733; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Sc
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0733.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0733.json
   derivation:
@@ -16985,20 +17350,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sc
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sc
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -17095,7 +17466,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0733:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0733
+    note: page-0733; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Sc
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0733.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0733.json
 - observation_id: pankratz-1994-usbm-b696:page-0769
@@ -17650,18 +18022,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sm
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sm
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -17758,7 +18136,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0769:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0769
+    note: page-0769; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Sm
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0769.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0769.json
   derivation:
@@ -17798,18 +18177,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sm
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sm
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -17906,7 +18291,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0769:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0769
+    note: page-0769; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Sm
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0769.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0769.json
   derivation:
@@ -17944,20 +18330,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sm
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sm
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -18054,7 +18446,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0769:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0769
+    note: page-0769; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Sm
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0769.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0769.json
 - observation_id: pankratz-1994-usbm-b696:page-0772
@@ -18597,18 +18990,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sn
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sn
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -18701,7 +19100,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0772:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0772
+    note: page-0772; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Sn
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0772.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0772.json
   derivation:
@@ -18741,18 +19141,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sn
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sn
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -18845,7 +19251,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0772:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0772
+    note: page-0772; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Sn
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0772.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0772.json
   derivation:
@@ -18883,20 +19290,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sn
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Sn
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -18989,7 +19402,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0772:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0772
+    note: page-0772; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Sn
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0772.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0772.json
 - observation_id: pankratz-1994-usbm-b696:page-0803
@@ -19544,18 +19958,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Tb
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Tb
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -19652,7 +20072,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0803:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0803
+    note: page-0803; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Tb
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0803.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0803.json
   derivation:
@@ -19692,18 +20113,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Tb
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Tb
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -19800,7 +20227,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0803:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0803
+    note: page-0803; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Tb
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0803.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0803.json
   derivation:
@@ -19838,20 +20266,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Tb
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Tb
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -19948,7 +20382,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0803:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0803
+    note: page-0803; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Tb
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0803.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0803.json
 - observation_id: pankratz-1994-usbm-b696:page-0804
@@ -20479,18 +20914,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Te
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Te
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -20579,7 +21020,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0804:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0804
+    note: page-0804; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Te
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0804.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0804.json
   derivation:
@@ -20619,18 +21061,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Te
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Te
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -20719,7 +21167,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0804:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0804
+    note: page-0804; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Te
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0804.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0804.json
   derivation:
@@ -20757,20 +21206,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Te
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Te
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -20859,7 +21314,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0804:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0804
+    note: page-0804; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Te
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0804.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0804.json
 - observation_id: pankratz-1994-usbm-b696:page-0837
@@ -21402,18 +21858,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Tm
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Tm
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -21506,7 +21968,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0837:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0837
+    note: page-0837; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Tm
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0837.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0837.json
   derivation:
@@ -21546,18 +22009,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Tm
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Tm
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -21650,7 +22119,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0837:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0837
+    note: page-0837; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Tm
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0837.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0837.json
   derivation:
@@ -21688,20 +22158,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Tm
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Tm
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -21794,7 +22270,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0837:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0837
+    note: page-0837; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Tm
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0837.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0837.json
 - observation_id: pankratz-1994-usbm-b696:page-0858
@@ -22361,18 +22838,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element U
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element U
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -22473,7 +22956,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0858:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0858
+    note: page-0858; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element U
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0858.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0858.json
   derivation:
@@ -22513,18 +22997,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element U
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element U
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -22625,7 +23115,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0858:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0858
+    note: page-0858; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element U
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0858.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0858.json
   derivation:
@@ -22663,20 +23154,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element U
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element U
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -22777,7 +23274,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0858:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0858
+    note: page-0858; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element U
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0858.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0858.json
 - observation_id: pankratz-1994-usbm-b696:page-0910
@@ -23332,18 +23830,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Y
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Y
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -23440,7 +23944,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0910:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0910
+    note: page-0910; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Y
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0910.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0910.json
   derivation:
@@ -23480,18 +23985,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Y
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Y
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -23588,7 +24099,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0910:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0910
+    note: page-0910; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Y
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0910.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0910.json
   derivation:
@@ -23626,20 +24138,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Y
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Y
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -23736,7 +24254,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0910:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0910
+    note: page-0910; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Y
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0910.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0910.json
 - observation_id: pankratz-1994-usbm-b696:page-0920
@@ -24309,18 +24828,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Yb
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Yb
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -24423,7 +24948,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0920:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0920
+    note: page-0920; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Yb
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0920.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0920.json
   derivation:
@@ -24463,18 +24989,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Yb
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Yb
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -24577,7 +25109,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0920:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0920
+    note: page-0920; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Yb
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0920.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0920.json
   derivation:
@@ -24615,20 +25148,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Yb
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: JANAF printed corpus has no unique (ref) table for element Yb
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -24731,7 +25270,8 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0920:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0920
+    note: page-0920; element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa; JANAF printed corpus
+      has no unique (ref) table for element Yb
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0920.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0920.json
 - observation_id: pankratz-1994-usbm-b696:page-0924
@@ -25286,18 +25826,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_g); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -25394,7 +25940,7 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0924:delta_fG
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0924
+    note: page-0924; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0924.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0924.json
   derivation:
@@ -25434,18 +25980,24 @@ observations:
     per:
       tag: value
       value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (delta_h); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -25542,7 +26094,7 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0924:delta_fH
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0924
+    note: page-0924; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0924.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0924.json
   derivation:
@@ -25580,20 +26132,26 @@ observations:
       tag: not_applicable
       reason: profile log10_Kf does not use subtype
     per:
-      tag: unknown
-      reason: no per mapped from source
+      tag: value
+      value: mol_species
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     temperature_K:
       tag: unknown
       reason: source prints a temperature grid (log_k); series coordinate, not a single identity temperature_K
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading and print a combined element phase with
+        no transition temperature. The standard pressure is 1 atm = 101325 Pa. The element phase at T is the Chase 1998 schedule
+        at that pressure.
     reaction:
       tag: unknown
-      reason: no reaction mapped from source
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: no formation_elements mapped from source
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile log10_Kf does not use reference_state
@@ -25690,6 +26248,6 @@ observations:
     origin: pankratz-1994-usbm-b696:page-0924:log10_Kf
   source_id: pankratz-1994-usbm-b696
   locator:
-    note: page-0924
+    note: page-0924; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1994-usbm-b696/records/page-0924.json
   read_from: compilation_record:data/literature/compilations/pankratz-1994-usbm-b696/records/page-0924.json

@@ -198,7 +198,7 @@ observations:
   value:
     kind: unavailable
     unavailable_reason: 'no mapped p_sat field selected; source fields: quantity, method_class, admission_status, semantics,
-      factsage_version, factsage_databases, factsage_method, composition_wt_pct, authors_verdict, demaria_overlay, T_axis_as_printed'
+      factsage_version, factsage_databases, factsage_method, composition_wt_pct, authors_verdict, demaria_overlay'
     approximate: false
   uncertainty:
     kind: none
@@ -493,7 +493,7 @@ observations:
   value:
     kind: unavailable
     unavailable_reason: 'no mapped p_sat field selected; source fields: quantity, method_class, admission_status, semantics,
-      proxy_systems_as_printed, proxy_system_mole_fractions, legend_as_printed'
+      proxy_system_mole_fractions'
     approximate: false
   uncertainty:
     kind: none
@@ -587,7 +587,7 @@ observations:
   value:
     kind: unavailable
     unavailable_reason: 'no mapped evaporation_rate field selected; source fields: quantity, method_class, admission_status,
-      semantics, traces_as_printed, construction, printed_1200C_rates_are_in_prose_not_this_figure'
+      semantics, construction, printed_1200C_rates_are_in_prose_not_this_figure'
     approximate: false
   uncertainty:
     kind: none

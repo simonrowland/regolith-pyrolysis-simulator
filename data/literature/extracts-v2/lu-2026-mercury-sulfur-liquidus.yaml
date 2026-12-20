@@ -89,7 +89,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.8; calibration=oneill_1988_ammin_73_eq11; T=2023.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.8; calibration=oneill_1988_ammin_73_eq11; T=2023.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0117178 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a01_1750c_10_s_in_glass
@@ -98,7 +98,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.8 calibration=oneill_1988_ammin_73_eq11 T_K=2023.15 P_bar=30000
-      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-12.881412951097559 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-12.881412951097559 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a01_1750c_10_s_in_glass
     band: '0.8065'
     authority: extrapolated
@@ -106,7 +106,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.8 calibration=oneill_1988_ammin_73_eq11 T_K=2023.15 P_bar=30000
-      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-12.881412951097559 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-12.881412951097559 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a01_1750c_10_s_in_glass
     band: '0.8065'
     authority: extrapolated
@@ -405,7 +405,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.8; calibration=oneill_1988_ammin_73_eq11; T=2048.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.8; calibration=oneill_1988_ammin_73_eq11; T=2048.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0147467 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a02_1775c_11_s_in_glass
@@ -414,7 +414,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.8 calibration=oneill_1988_ammin_73_eq11 T_K=2048.15 P_bar=30000
-      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-12.728548797425038 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-12.728548797425038 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a02_1775c_11_s_in_glass
     band: '0.7965'
     authority: extrapolated
@@ -422,7 +422,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.8 calibration=oneill_1988_ammin_73_eq11 T_K=2048.15 P_bar=30000
-      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-12.728548797425038 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-12.728548797425038 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a02_1775c_11_s_in_glass
     band: '0.7965'
     authority: extrapolated
@@ -721,7 +721,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.4; calibration=oneill_1988_ammin_73_eq11; T=1998.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.4; calibration=oneill_1988_ammin_73_eq11; T=1998.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.00874999 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a051_1725c_07_s_in_glass
@@ -730,7 +730,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.4 calibration=oneill_1988_ammin_73_eq11 T_K=1998.15 P_bar=30000
-      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-13.638239118590291 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-13.638239118590291 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a051_1725c_07_s_in_glass
     band: '0.8168'
     authority: extrapolated
@@ -738,7 +738,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.4 calibration=oneill_1988_ammin_73_eq11 T_K=1998.15 P_bar=30000
-      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-13.638239118590291 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-13.638239118590291 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a051_1725c_07_s_in_glass
     band: '0.8168'
     authority: extrapolated
@@ -1037,7 +1037,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.3; calibration=oneill_1988_ammin_73_eq11; T=2023.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.3; calibration=oneill_1988_ammin_73_eq11; T=2023.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0117178 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a052_1750c_08_s_in_glass
@@ -1046,7 +1046,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.3 calibration=oneill_1988_ammin_73_eq11 T_K=2023.15 P_bar=30000
-      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-13.381412951097559 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-13.381412951097559 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a052_1750c_08_s_in_glass
     band: '0.8065'
     authority: extrapolated
@@ -1054,7 +1054,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.3 calibration=oneill_1988_ammin_73_eq11 T_K=2023.15 P_bar=30000
-      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-13.381412951097559 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-13.381412951097559 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a052_1750c_08_s_in_glass
     band: '0.8065'
     authority: extrapolated
@@ -1353,7 +1353,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.2; calibration=oneill_1988_ammin_73_eq11; T=2048.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.2; calibration=oneill_1988_ammin_73_eq11; T=2048.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0147467 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a052_1775c_09_s_in_glass
@@ -1362,7 +1362,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.2 calibration=oneill_1988_ammin_73_eq11 T_K=2048.15 P_bar=30000
-      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-13.128548797425038 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-13.128548797425038 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a052_1775c_09_s_in_glass
     band: '0.7965'
     authority: extrapolated
@@ -1370,7 +1370,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.2 calibration=oneill_1988_ammin_73_eq11 T_K=2048.15 P_bar=30000
-      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-13.128548797425038 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-13.128548797425038 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a052_1775c_09_s_in_glass
     band: '0.7965'
     authority: extrapolated
@@ -1669,7 +1669,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.4; calibration=oneill_1988_ammin_73_eq11; T=1948.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.4; calibration=oneill_1988_ammin_73_eq11; T=1948.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.00301404 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a11_1675c_04_s_in_glass
@@ -1678,7 +1678,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.4 calibration=oneill_1988_ammin_73_eq11 T_K=1948.15 P_bar=30000
-      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-13.964394685062003 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-13.964394685062003 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a11_1675c_04_s_in_glass
     band: '0.8382'
     authority: extrapolated
@@ -1686,7 +1686,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.4 calibration=oneill_1988_ammin_73_eq11 T_K=1948.15 P_bar=30000
-      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-13.964394685062003 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-13.964394685062003 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a11_1675c_04_s_in_glass
     band: '0.8382'
     authority: extrapolated
@@ -1985,7 +1985,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.3; calibration=oneill_1988_ammin_73_eq11; T=1973.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.3; calibration=oneill_1988_ammin_73_eq11; T=1973.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.00584729 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a12_1700c_05_s_in_glass
@@ -1994,7 +1994,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.3 calibration=oneill_1988_ammin_73_eq11 T_K=1973.15 P_bar=30000
-      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-13.699179631457874 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-13.699179631457874 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a12_1700c_05_s_in_glass
     band: '0.8273'
     authority: extrapolated
@@ -2002,7 +2002,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.3 calibration=oneill_1988_ammin_73_eq11 T_K=1973.15 P_bar=30000
-      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-13.699179631457874 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-13.699179631457874 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a12_1700c_05_s_in_glass
     band: '0.8273'
     authority: extrapolated
@@ -2301,7 +2301,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.3; calibration=oneill_1988_ammin_73_eq11; T=1998.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.3; calibration=oneill_1988_ammin_73_eq11; T=1998.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.00874999 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a13_1725c_06_s_in_glass
@@ -2310,7 +2310,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.3 calibration=oneill_1988_ammin_73_eq11 T_K=1998.15 P_bar=30000
-      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-13.538239118590291 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-13.538239118590291 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a13_1725c_06_s_in_glass
     band: '0.8168'
     authority: extrapolated
@@ -2318,7 +2318,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.3 calibration=oneill_1988_ammin_73_eq11 T_K=1998.15 P_bar=30000
-      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-13.538239118590291 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-13.538239118590291 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a13_1725c_06_s_in_glass
     band: '0.8168'
     authority: extrapolated
@@ -2617,7 +2617,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.5; calibration=oneill_1988_ammin_73_eq11; T=1923.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.5; calibration=oneill_1988_ammin_73_eq11; T=1923.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.000254812 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a21_1650c_01_s_in_glass
@@ -2626,7 +2626,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.5 calibration=oneill_1988_ammin_73_eq11 T_K=1923.15 P_bar=30000
-      authority=extrapolated band_dex=0.8492 log10_fO2_bar=-13.234052851435649 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8492 log10_fO2_bar=-13.234052851435649 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a21_1650c_01_s_in_glass
     band: '0.8492'
     authority: extrapolated
@@ -2634,7 +2634,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.5 calibration=oneill_1988_ammin_73_eq11 T_K=1923.15 P_bar=30000
-      authority=extrapolated band_dex=0.8492 log10_fO2_bar=-13.234052851435649 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8492 log10_fO2_bar=-13.234052851435649 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a21_1650c_01_s_in_glass
     band: '0.8492'
     authority: extrapolated
@@ -2933,7 +2933,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.5; calibration=oneill_1988_ammin_73_eq11; T=1948.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.5; calibration=oneill_1988_ammin_73_eq11; T=1948.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.00301404 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a22_1675c_02_s_in_glass
@@ -2942,7 +2942,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.5 calibration=oneill_1988_ammin_73_eq11 T_K=1948.15 P_bar=30000
-      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-13.064394685062003 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-13.064394685062003 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a22_1675c_02_s_in_glass
     band: '0.8382'
     authority: extrapolated
@@ -2950,7 +2950,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.5 calibration=oneill_1988_ammin_73_eq11 T_K=1948.15 P_bar=30000
-      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-13.064394685062003 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-13.064394685062003 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a22_1675c_02_s_in_glass
     band: '0.8382'
     authority: extrapolated
@@ -3249,7 +3249,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.5; calibration=oneill_1988_ammin_73_eq11; T=1973.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.5; calibration=oneill_1988_ammin_73_eq11; T=1973.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.00584729 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a23_1700c_03_s_in_glass
@@ -3258,7 +3258,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.5 calibration=oneill_1988_ammin_73_eq11 T_K=1973.15 P_bar=30000
-      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-12.899179631457874 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-12.899179631457874 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a23_1700c_03_s_in_glass
     band: '0.8273'
     authority: extrapolated
@@ -3266,7 +3266,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.5 calibration=oneill_1988_ammin_73_eq11 T_K=1973.15 P_bar=30000
-      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-12.899179631457874 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-12.899179631457874 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_3gpa_a23_1700c_03_s_in_glass
     band: '0.8273'
     authority: extrapolated
@@ -4401,7 +4401,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.9; calibration=oneill_1988_ammin_73_eq11; T=2123.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.9; calibration=oneill_1988_ammin_73_eq11; T=2123.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0241628 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a01_1850c_21_s_in_glass
@@ -4410,7 +4410,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.9 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=50000
-      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-11.874215198455804 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-11.874215198455804 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a01_1850c_21_s_in_glass
     band: '1.2859'
     authority: extrapolated
@@ -4418,7 +4418,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.9 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=50000
-      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-11.874215198455804 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-11.874215198455804 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a01_1850c_21_s_in_glass
     band: '1.2859'
     authority: extrapolated
@@ -4717,7 +4717,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.7; calibration=oneill_1988_ammin_73_eq11; T=2148.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.7; calibration=oneill_1988_ammin_73_eq11; T=2148.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0274 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a02_1875c_22_s_in_glass
@@ -4726,7 +4726,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.7 calibration=oneill_1988_ammin_73_eq11 T_K=2148.15 P_bar=50000
-      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-11.541846693041916 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-11.541846693041916 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a02_1875c_22_s_in_glass
     band: '1.2707'
     authority: extrapolated
@@ -4734,7 +4734,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.7 calibration=oneill_1988_ammin_73_eq11 T_K=2148.15 P_bar=50000
-      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-11.541846693041916 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-11.541846693041916 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a02_1875c_22_s_in_glass
     band: '1.2707'
     authority: extrapolated
@@ -5033,7 +5033,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.7; calibration=oneill_1988_ammin_73_eq11; T=2173.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.7; calibration=oneill_1988_ammin_73_eq11; T=2173.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0306812 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a03_1900c_23_s_in_glass
@@ -5042,7 +5042,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.7 calibration=oneill_1988_ammin_73_eq11 T_K=2173.15 P_bar=50000
-      authority=extrapolated band_dex=1.256 log10_fO2_bar=-11.4126422584343 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.256 log10_fO2_bar=-11.4126422584343 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a03_1900c_23_s_in_glass
     band: '1.256'
     authority: extrapolated
@@ -5050,7 +5050,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.7 calibration=oneill_1988_ammin_73_eq11 T_K=2173.15 P_bar=50000
-      authority=extrapolated band_dex=1.256 log10_fO2_bar=-11.4126422584343 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.256 log10_fO2_bar=-11.4126422584343 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a03_1900c_23_s_in_glass
     band: '1.256'
     authority: extrapolated
@@ -5349,7 +5349,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.4; calibration=oneill_1988_ammin_73_eq11; T=2098.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.4; calibration=oneill_1988_ammin_73_eq11; T=2098.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0209727 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a051_1825c_18_s_in_glass
@@ -5358,7 +5358,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.4 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=50000
-      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-12.509862322437932 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-12.509862322437932 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a051_1825c_18_s_in_glass
     band: '1.3014'
     authority: extrapolated
@@ -5366,7 +5366,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.4 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=50000
-      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-12.509862322437932 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-12.509862322437932 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a051_1825c_18_s_in_glass
     band: '1.3014'
     authority: extrapolated
@@ -5665,7 +5665,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.4; calibration=oneill_1988_ammin_73_eq11; T=2123.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.4; calibration=oneill_1988_ammin_73_eq11; T=2123.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0241628 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a052_1850c_19_s_in_glass
@@ -5674,7 +5674,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.4 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=50000
-      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.374215198455804 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.374215198455804 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a052_1850c_19_s_in_glass
     band: '1.2859'
     authority: extrapolated
@@ -5682,7 +5682,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.4 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=50000
-      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.374215198455804 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.374215198455804 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a052_1850c_19_s_in_glass
     band: '1.2859'
     authority: extrapolated
@@ -5981,7 +5981,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.2; calibration=oneill_1988_ammin_73_eq11; T=2148.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.2; calibration=oneill_1988_ammin_73_eq11; T=2148.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0274 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a053_1875c_20_s_in_glass
@@ -5990,7 +5990,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.2 calibration=oneill_1988_ammin_73_eq11 T_K=2148.15 P_bar=50000
-      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-12.041846693041916 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-12.041846693041916 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a053_1875c_20_s_in_glass
     band: '1.2707'
     authority: extrapolated
@@ -5998,7 +5998,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.2 calibration=oneill_1988_ammin_73_eq11 T_K=2148.15 P_bar=50000
-      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-12.041846693041916 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-12.041846693041916 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a053_1875c_20_s_in_glass
     band: '1.2707'
     authority: extrapolated
@@ -6297,7 +6297,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.5; calibration=oneill_1988_ammin_73_eq11; T=2073.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.5; calibration=oneill_1988_ammin_73_eq11; T=2073.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0178329 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a11_1800c_15_s_in_glass
@@ -6306,7 +6306,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.5 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=50000
-      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-12.7489081729176705 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-12.7489081729176705 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a11_1800c_15_s_in_glass
     band: '1.3173'
     authority: extrapolated
@@ -6314,7 +6314,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.5 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=50000
-      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-12.7489081729176705 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-12.7489081729176705 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a11_1800c_15_s_in_glass
     band: '1.3173'
     authority: extrapolated
@@ -6613,7 +6613,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.3; calibration=oneill_1988_ammin_73_eq11; T=2098.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.3; calibration=oneill_1988_ammin_73_eq11; T=2098.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0209727 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a12_1825c_16_s_in_glass
@@ -6622,7 +6622,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.3 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=50000
-      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-12.409862322437932 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-12.409862322437932 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a12_1825c_16_s_in_glass
     band: '1.3014'
     authority: extrapolated
@@ -6630,7 +6630,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.3 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=50000
-      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-12.409862322437932 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-12.409862322437932 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a12_1825c_16_s_in_glass
     band: '1.3014'
     authority: extrapolated
@@ -6929,7 +6929,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.1; calibration=oneill_1988_ammin_73_eq11; T=2123.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.1; calibration=oneill_1988_ammin_73_eq11; T=2123.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0241628 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a13_1850c_17_s_in_glass
@@ -6938,7 +6938,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.1 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=50000
-      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.074215198455804 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.074215198455804 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a13_1850c_17_s_in_glass
     band: '1.2859'
     authority: extrapolated
@@ -6946,7 +6946,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.1 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=50000
-      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.074215198455804 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.074215198455804 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a13_1850c_17_s_in_glass
     band: '1.2859'
     authority: extrapolated
@@ -7245,7 +7245,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.7; calibration=oneill_1988_ammin_73_eq11; T=2048.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.7; calibration=oneill_1988_ammin_73_eq11; T=2048.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0147467 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a21_1775c_12_s_in_glass
@@ -7254,7 +7254,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.7 calibration=oneill_1988_ammin_73_eq11 T_K=2048.15 P_bar=50000
-      authority=extrapolated band_dex=1.3336 log10_fO2_bar=-12.091478758609522 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3336 log10_fO2_bar=-12.091478758609522 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a21_1775c_12_s_in_glass
     band: '1.3336'
     authority: extrapolated
@@ -7262,7 +7262,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.7 calibration=oneill_1988_ammin_73_eq11 T_K=2048.15 P_bar=50000
-      authority=extrapolated band_dex=1.3336 log10_fO2_bar=-12.091478758609522 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3336 log10_fO2_bar=-12.091478758609522 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a21_1775c_12_s_in_glass
     band: '1.3336'
     authority: extrapolated
@@ -7561,7 +7561,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.5; calibration=oneill_1988_ammin_73_eq11; T=2073.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.5; calibration=oneill_1988_ammin_73_eq11; T=2073.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0178329 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a22_1800c_13_s_in_glass
@@ -7570,7 +7570,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.5 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=50000
-      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-11.7489081729176705 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-11.7489081729176705 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a22_1800c_13_s_in_glass
     band: '1.3173'
     authority: extrapolated
@@ -7578,7 +7578,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.5 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=50000
-      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-11.7489081729176705 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-11.7489081729176705 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a22_1800c_13_s_in_glass
     band: '1.3173'
     authority: extrapolated
@@ -7877,7 +7877,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.6; calibration=oneill_1988_ammin_73_eq11; T=2098.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.6; calibration=oneill_1988_ammin_73_eq11; T=2098.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0209727 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a23_1825c_14_s_in_glass
@@ -7886,7 +7886,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.6 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=50000
-      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-11.709862322437932 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-11.709862322437932 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a23_1825c_14_s_in_glass
     band: '1.3014'
     authority: extrapolated
@@ -7894,7 +7894,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.6 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=50000
-      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-11.709862322437932 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-11.709862322437932 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer10_5gpa_a23_1825c_14_s_in_glass
     band: '1.3014'
     authority: extrapolated
@@ -9029,7 +9029,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.9; calibration=oneill_1988_ammin_73_eq11; T=2023.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.9; calibration=oneill_1988_ammin_73_eq11; T=2023.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0117178 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b01_1750c_36_s_in_glass
@@ -9038,7 +9038,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.9 calibration=oneill_1988_ammin_73_eq11 T_K=2023.15 P_bar=30000
-      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-12.981412951097559 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-12.981412951097559 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b01_1750c_36_s_in_glass
     band: '0.8065'
     authority: extrapolated
@@ -9046,7 +9046,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.9 calibration=oneill_1988_ammin_73_eq11 T_K=2023.15 P_bar=30000
-      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-12.981412951097559 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-12.981412951097559 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b01_1750c_36_s_in_glass
     band: '0.8065'
     authority: extrapolated
@@ -9345,7 +9345,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.7; calibration=oneill_1988_ammin_73_eq11; T=2048.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.7; calibration=oneill_1988_ammin_73_eq11; T=2048.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0147467 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b02_1775c_37_s_in_glass
@@ -9354,7 +9354,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.7 calibration=oneill_1988_ammin_73_eq11 T_K=2048.15 P_bar=30000
-      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-12.628548797425038 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-12.628548797425038 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b02_1775c_37_s_in_glass
     band: '0.7965'
     authority: extrapolated
@@ -9362,7 +9362,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.7 calibration=oneill_1988_ammin_73_eq11 T_K=2048.15 P_bar=30000
-      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-12.628548797425038 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-12.628548797425038 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b02_1775c_37_s_in_glass
     band: '0.7965'
     authority: extrapolated
@@ -9661,7 +9661,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.8; calibration=oneill_1988_ammin_73_eq11; T=2073.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.8; calibration=oneill_1988_ammin_73_eq11; T=2073.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0178329 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b03_1800c_38_s_in_glass
@@ -9670,7 +9670,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.8 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=30000
-      authority=extrapolated band_dex=0.7867 log10_fO2_bar=-12.579501714147201 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7867 log10_fO2_bar=-12.579501714147201 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b03_1800c_38_s_in_glass
     band: '0.7867'
     authority: extrapolated
@@ -9678,7 +9678,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.8 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=30000
-      authority=extrapolated band_dex=0.7867 log10_fO2_bar=-12.579501714147201 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7867 log10_fO2_bar=-12.579501714147201 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b03_1800c_38_s_in_glass
     band: '0.7867'
     authority: extrapolated
@@ -9977,7 +9977,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.1; calibration=oneill_1988_ammin_73_eq11; T=2098.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.1; calibration=oneill_1988_ammin_73_eq11; T=2098.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0209727 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b04_1825c_39_s_in_glass
@@ -9986,7 +9986,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.1 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=30000
-      authority=extrapolated band_dex=0.7772 log10_fO2_bar=-12.734133704369634 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7772 log10_fO2_bar=-12.734133704369634 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b04_1825c_39_s_in_glass
     band: '0.7772'
     authority: extrapolated
@@ -9994,7 +9994,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.1 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=30000
-      authority=extrapolated band_dex=0.7772 log10_fO2_bar=-12.734133704369634 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7772 log10_fO2_bar=-12.734133704369634 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b04_1825c_39_s_in_glass
     band: '0.7772'
     authority: extrapolated
@@ -10293,7 +10293,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.6; calibration=oneill_1988_ammin_73_eq11; T=1998.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.6; calibration=oneill_1988_ammin_73_eq11; T=1998.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.00874999 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b051_1725c_31_s_in_glass
@@ -10302,7 +10302,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.6 calibration=oneill_1988_ammin_73_eq11 T_K=1998.15 P_bar=30000
-      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-13.838239118590291 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-13.838239118590291 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b051_1725c_31_s_in_glass
     band: '0.8168'
     authority: extrapolated
@@ -10310,7 +10310,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.6 calibration=oneill_1988_ammin_73_eq11 T_K=1998.15 P_bar=30000
-      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-13.838239118590291 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-13.838239118590291 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b051_1725c_31_s_in_glass
     band: '0.8168'
     authority: extrapolated
@@ -10609,7 +10609,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.5; calibration=oneill_1988_ammin_73_eq11; T=2023.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.5; calibration=oneill_1988_ammin_73_eq11; T=2023.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0117178 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b052_1750c_32_s_in_glass
@@ -10618,7 +10618,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.5 calibration=oneill_1988_ammin_73_eq11 T_K=2023.15 P_bar=30000
-      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-13.581412951097559 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-13.581412951097559 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b052_1750c_32_s_in_glass
     band: '0.8065'
     authority: extrapolated
@@ -10626,7 +10626,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.5 calibration=oneill_1988_ammin_73_eq11 T_K=2023.15 P_bar=30000
-      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-13.581412951097559 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-13.581412951097559 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b052_1750c_32_s_in_glass
     band: '0.8065'
     authority: extrapolated
@@ -10925,7 +10925,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.4; calibration=oneill_1988_ammin_73_eq11; T=2048.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.4; calibration=oneill_1988_ammin_73_eq11; T=2048.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0147467 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b052_1775c_33_s_in_glass
@@ -10934,7 +10934,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.4 calibration=oneill_1988_ammin_73_eq11 T_K=2048.15 P_bar=30000
-      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-13.328548797425038 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-13.328548797425038 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b052_1775c_33_s_in_glass
     band: '0.7965'
     authority: extrapolated
@@ -10942,7 +10942,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.4 calibration=oneill_1988_ammin_73_eq11 T_K=2048.15 P_bar=30000
-      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-13.328548797425038 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7965 log10_fO2_bar=-13.328548797425038 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b052_1775c_33_s_in_glass
     band: '0.7965'
     authority: extrapolated
@@ -11241,7 +11241,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.3; calibration=oneill_1988_ammin_73_eq11; T=2073.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.3; calibration=oneill_1988_ammin_73_eq11; T=2073.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0178329 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b054_1800c_34_s_in_glass
@@ -11250,7 +11250,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.3 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=30000
-      authority=extrapolated band_dex=0.7867 log10_fO2_bar=-13.079501714147201 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7867 log10_fO2_bar=-13.079501714147201 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b054_1800c_34_s_in_glass
     band: '0.7867'
     authority: extrapolated
@@ -11258,7 +11258,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.3 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=30000
-      authority=extrapolated band_dex=0.7867 log10_fO2_bar=-13.079501714147201 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7867 log10_fO2_bar=-13.079501714147201 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b054_1800c_34_s_in_glass
     band: '0.7867'
     authority: extrapolated
@@ -11557,7 +11557,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.1; calibration=oneill_1988_ammin_73_eq11; T=2098.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.1; calibration=oneill_1988_ammin_73_eq11; T=2098.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0209727 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b055_1825c_35_s_in_glass
@@ -11566,7 +11566,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.1 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=30000
-      authority=extrapolated band_dex=0.7772 log10_fO2_bar=-12.734133704369634 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7772 log10_fO2_bar=-12.734133704369634 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b055_1825c_35_s_in_glass
     band: '0.7772'
     authority: extrapolated
@@ -11574,7 +11574,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.1 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=30000
-      authority=extrapolated band_dex=0.7772 log10_fO2_bar=-12.734133704369634 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7772 log10_fO2_bar=-12.734133704369634 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b055_1825c_35_s_in_glass
     band: '0.7772'
     authority: extrapolated
@@ -11873,7 +11873,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.6; calibration=oneill_1988_ammin_73_eq11; T=2123.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.6; calibration=oneill_1988_ammin_73_eq11; T=2123.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0241628 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b05_1850c_40_s_in_glass
@@ -11882,7 +11882,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.6 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=30000
-      authority=extrapolated band_dex=0.7678 log10_fO2_bar=-12.092313307397706 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7678 log10_fO2_bar=-12.092313307397706 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b05_1850c_40_s_in_glass
     band: '0.7678'
     authority: extrapolated
@@ -11890,7 +11890,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.6 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=30000
-      authority=extrapolated band_dex=0.7678 log10_fO2_bar=-12.092313307397706 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7678 log10_fO2_bar=-12.092313307397706 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b05_1850c_40_s_in_glass
     band: '0.7678'
     authority: extrapolated
@@ -12189,7 +12189,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.3; calibration=oneill_1988_ammin_73_eq11; T=2148.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.3; calibration=oneill_1988_ammin_73_eq11; T=2148.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0274 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b06_1875c_41_s_in_glass
@@ -12198,7 +12198,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.3 calibration=oneill_1988_ammin_73_eq11 T_K=2148.15 P_bar=30000
-      authority=extrapolated band_dex=0.7586 log10_fO2_bar=-11.6539152171207745 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7586 log10_fO2_bar=-11.6539152171207745 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b06_1875c_41_s_in_glass
     band: '0.7586'
     authority: extrapolated
@@ -12206,7 +12206,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.3 calibration=oneill_1988_ammin_73_eq11 T_K=2148.15 P_bar=30000
-      authority=extrapolated band_dex=0.7586 log10_fO2_bar=-11.6539152171207745 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7586 log10_fO2_bar=-11.6539152171207745 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b06_1875c_41_s_in_glass
     band: '0.7586'
     authority: extrapolated
@@ -12505,7 +12505,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.1; calibration=oneill_1988_ammin_73_eq11; T=2173.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.1; calibration=oneill_1988_ammin_73_eq11; T=2173.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0306812 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b07_1900c_42_s_in_glass
@@ -12514,7 +12514,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.1 calibration=oneill_1988_ammin_73_eq11 T_K=2173.15 P_bar=30000
-      authority=extrapolated band_dex=0.7498 log10_fO2_bar=-11.318819926795895 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7498 log10_fO2_bar=-11.318819926795895 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b07_1900c_42_s_in_glass
     band: '0.7498'
     authority: extrapolated
@@ -12522,7 +12522,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.1 calibration=oneill_1988_ammin_73_eq11 T_K=2173.15 P_bar=30000
-      authority=extrapolated band_dex=0.7498 log10_fO2_bar=-11.318819926795895 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.7498 log10_fO2_bar=-11.318819926795895 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b07_1900c_42_s_in_glass
     band: '0.7498'
     authority: extrapolated
@@ -12821,7 +12821,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.1; calibration=oneill_1988_ammin_73_eq11; T=1948.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.1; calibration=oneill_1988_ammin_73_eq11; T=1948.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.00301404 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b11_1675c_27_s_in_glass
@@ -12830,7 +12830,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.1 calibration=oneill_1988_ammin_73_eq11 T_K=1948.15 P_bar=30000
-      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-13.664394685062003 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-13.664394685062003 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b11_1675c_27_s_in_glass
     band: '0.8382'
     authority: extrapolated
@@ -12838,7 +12838,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.1 calibration=oneill_1988_ammin_73_eq11 T_K=1948.15 P_bar=30000
-      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-13.664394685062003 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-13.664394685062003 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b11_1675c_27_s_in_glass
     band: '0.8382'
     authority: extrapolated
@@ -13137,7 +13137,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.1; calibration=oneill_1988_ammin_73_eq11; T=1973.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.1; calibration=oneill_1988_ammin_73_eq11; T=1973.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.00584729 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b12_1700c_28_s_in_glass
@@ -13146,7 +13146,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.1 calibration=oneill_1988_ammin_73_eq11 T_K=1973.15 P_bar=30000
-      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-13.499179631457874 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-13.499179631457874 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b12_1700c_28_s_in_glass
     band: '0.8273'
     authority: extrapolated
@@ -13154,7 +13154,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.1 calibration=oneill_1988_ammin_73_eq11 T_K=1973.15 P_bar=30000
-      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-13.499179631457874 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-13.499179631457874 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b12_1700c_28_s_in_glass
     band: '0.8273'
     authority: extrapolated
@@ -13453,7 +13453,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.5; calibration=oneill_1988_ammin_73_eq11; T=1998.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.5; calibration=oneill_1988_ammin_73_eq11; T=1998.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.00874999 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b13_1725c_29_s_in_glass
@@ -13462,7 +13462,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.5 calibration=oneill_1988_ammin_73_eq11 T_K=1998.15 P_bar=30000
-      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-12.738239118590291 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-12.738239118590291 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b13_1725c_29_s_in_glass
     band: '0.8168'
     authority: extrapolated
@@ -13470,7 +13470,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.5 calibration=oneill_1988_ammin_73_eq11 T_K=1998.15 P_bar=30000
-      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-12.738239118590291 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8168 log10_fO2_bar=-12.738239118590291 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b13_1725c_29_s_in_glass
     band: '0.8168'
     authority: extrapolated
@@ -13769,7 +13769,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-5.8; calibration=oneill_1988_ammin_73_eq11; T=2023.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-5.8; calibration=oneill_1988_ammin_73_eq11; T=2023.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0117178 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b14_1750c_30_s_in_glass
@@ -13778,7 +13778,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-5.8 calibration=oneill_1988_ammin_73_eq11 T_K=2023.15 P_bar=30000
-      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-11.881412951097559 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-11.881412951097559 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b14_1750c_30_s_in_glass
     band: '0.8065'
     authority: extrapolated
@@ -13786,7 +13786,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-5.8 calibration=oneill_1988_ammin_73_eq11 T_K=2023.15 P_bar=30000
-      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-11.881412951097559 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8065 log10_fO2_bar=-11.881412951097559 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b14_1750c_30_s_in_glass
     band: '0.8065'
     authority: extrapolated
@@ -14085,7 +14085,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.5; calibration=oneill_1988_ammin_73_eq11; T=1923.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.5; calibration=oneill_1988_ammin_73_eq11; T=1923.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.000254812 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b21_1650c_24_s_in_glass
@@ -14094,7 +14094,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.5 calibration=oneill_1988_ammin_73_eq11 T_K=1923.15 P_bar=30000
-      authority=extrapolated band_dex=0.8492 log10_fO2_bar=-13.234052851435649 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8492 log10_fO2_bar=-13.234052851435649 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b21_1650c_24_s_in_glass
     band: '0.8492'
     authority: extrapolated
@@ -14102,7 +14102,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.5 calibration=oneill_1988_ammin_73_eq11 T_K=1923.15 P_bar=30000
-      authority=extrapolated band_dex=0.8492 log10_fO2_bar=-13.234052851435649 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8492 log10_fO2_bar=-13.234052851435649 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b21_1650c_24_s_in_glass
     band: '0.8492'
     authority: extrapolated
@@ -14401,7 +14401,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.2; calibration=oneill_1988_ammin_73_eq11; T=1948.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.2; calibration=oneill_1988_ammin_73_eq11; T=1948.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.00301404 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b22_1675c_25_s_in_glass
@@ -14410,7 +14410,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.2 calibration=oneill_1988_ammin_73_eq11 T_K=1948.15 P_bar=30000
-      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-12.764394685062003 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-12.764394685062003 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b22_1675c_25_s_in_glass
     band: '0.8382'
     authority: extrapolated
@@ -14418,7 +14418,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.2 calibration=oneill_1988_ammin_73_eq11 T_K=1948.15 P_bar=30000
-      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-12.764394685062003 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8382 log10_fO2_bar=-12.764394685062003 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b22_1675c_25_s_in_glass
     band: '0.8382'
     authority: extrapolated
@@ -14717,7 +14717,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.1; calibration=oneill_1988_ammin_73_eq11; T=1973.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.1; calibration=oneill_1988_ammin_73_eq11; T=1973.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.00584729 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=30000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b23_1700c_26_s_in_glass
@@ -14726,7 +14726,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.1 calibration=oneill_1988_ammin_73_eq11 T_K=1973.15 P_bar=30000
-      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-12.499179631457874 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-12.499179631457874 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b23_1700c_26_s_in_glass
     band: '0.8273'
     authority: extrapolated
@@ -14734,7 +14734,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.1 calibration=oneill_1988_ammin_73_eq11 T_K=1973.15 P_bar=30000
-      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-12.499179631457874 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=0.8273 log10_fO2_bar=-12.499179631457874 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_3gpa_b23_1700c_26_s_in_glass
     band: '0.8273'
     authority: extrapolated
@@ -15869,7 +15869,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.1; calibration=oneill_1988_ammin_73_eq11; T=2123.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.1; calibration=oneill_1988_ammin_73_eq11; T=2123.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0241628 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b01_1850c_56_s_in_glass
@@ -15878,7 +15878,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.1 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=50000
-      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.074215198455804 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.074215198455804 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b01_1850c_56_s_in_glass
     band: '1.2859'
     authority: extrapolated
@@ -15886,7 +15886,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.1 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=50000
-      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.074215198455804 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.074215198455804 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b01_1850c_56_s_in_glass
     band: '1.2859'
     authority: extrapolated
@@ -16185,7 +16185,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.9; calibration=oneill_1988_ammin_73_eq11; T=2148.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.9; calibration=oneill_1988_ammin_73_eq11; T=2148.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0274 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b02_1875c_57_s_in_glass
@@ -16194,7 +16194,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.9 calibration=oneill_1988_ammin_73_eq11 T_K=2148.15 P_bar=50000
-      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-11.741846693041916 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-11.741846693041916 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b02_1875c_57_s_in_glass
     band: '1.2707'
     authority: extrapolated
@@ -16202,7 +16202,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.9 calibration=oneill_1988_ammin_73_eq11 T_K=2148.15 P_bar=50000
-      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-11.741846693041916 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-11.741846693041916 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b02_1875c_57_s_in_glass
     band: '1.2707'
     authority: extrapolated
@@ -16501,7 +16501,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.7; calibration=oneill_1988_ammin_73_eq11; T=2173.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.7; calibration=oneill_1988_ammin_73_eq11; T=2173.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0306812 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b03_1900c_58_s_in_glass
@@ -16510,7 +16510,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.7 calibration=oneill_1988_ammin_73_eq11 T_K=2173.15 P_bar=50000
-      authority=extrapolated band_dex=1.256 log10_fO2_bar=-11.4126422584343 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.256 log10_fO2_bar=-11.4126422584343 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b03_1900c_58_s_in_glass
     band: '1.256'
     authority: extrapolated
@@ -16518,7 +16518,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.7 calibration=oneill_1988_ammin_73_eq11 T_K=2173.15 P_bar=50000
-      authority=extrapolated band_dex=1.256 log10_fO2_bar=-11.4126422584343 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.256 log10_fO2_bar=-11.4126422584343 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b03_1900c_58_s_in_glass
     band: '1.256'
     authority: extrapolated
@@ -16817,7 +16817,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.4; calibration=oneill_1988_ammin_73_eq11; T=2223.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.4; calibration=oneill_1988_ammin_73_eq11; T=2223.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0373645 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b04_1950c_59_s_in_glass
@@ -16826,7 +16826,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.4 calibration=oneill_1988_ammin_73_eq11 T_K=2223.15 P_bar=50000
-      authority=extrapolated band_dex=1.2274 log10_fO2_bar=-10.863293328971235 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2274 log10_fO2_bar=-10.863293328971235 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b04_1950c_59_s_in_glass
     band: '1.2274'
     authority: extrapolated
@@ -16834,7 +16834,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.4 calibration=oneill_1988_ammin_73_eq11 T_K=2223.15 P_bar=50000
-      authority=extrapolated band_dex=1.2274 log10_fO2_bar=-10.863293328971235 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2274 log10_fO2_bar=-10.863293328971235 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b04_1950c_59_s_in_glass
     band: '1.2274'
     authority: extrapolated
@@ -17133,7 +17133,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.5; calibration=oneill_1988_ammin_73_eq11; T=2098.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.5; calibration=oneill_1988_ammin_73_eq11; T=2098.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0209727 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b051_1825c_51_s_in_glass
@@ -17142,7 +17142,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.5 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=50000
-      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-12.609862322437932 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-12.609862322437932 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b051_1825c_51_s_in_glass
     band: '1.3014'
     authority: extrapolated
@@ -17150,7 +17150,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.5 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=50000
-      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-12.609862322437932 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-12.609862322437932 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b051_1825c_51_s_in_glass
     band: '1.3014'
     authority: extrapolated
@@ -17449,7 +17449,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.3; calibration=oneill_1988_ammin_73_eq11; T=2123.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.3; calibration=oneill_1988_ammin_73_eq11; T=2123.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0241628 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b052_1850c_52_s_in_glass
@@ -17458,7 +17458,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.3 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=50000
-      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.274215198455804 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.274215198455804 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b052_1850c_52_s_in_glass
     band: '1.2859'
     authority: extrapolated
@@ -17466,7 +17466,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.3 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=50000
-      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.274215198455804 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-12.274215198455804 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b052_1850c_52_s_in_glass
     band: '1.2859'
     authority: extrapolated
@@ -17765,7 +17765,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.2; calibration=oneill_1988_ammin_73_eq11; T=2148.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.2; calibration=oneill_1988_ammin_73_eq11; T=2148.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0274 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b053_1875c_53_s_in_glass
@@ -17774,7 +17774,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.2 calibration=oneill_1988_ammin_73_eq11 T_K=2148.15 P_bar=50000
-      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-12.041846693041916 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-12.041846693041916 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b053_1875c_53_s_in_glass
     band: '1.2707'
     authority: extrapolated
@@ -17782,7 +17782,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.2 calibration=oneill_1988_ammin_73_eq11 T_K=2148.15 P_bar=50000
-      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-12.041846693041916 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2707 log10_fO2_bar=-12.041846693041916 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b053_1875c_53_s_in_glass
     band: '1.2707'
     authority: extrapolated
@@ -18081,7 +18081,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.3; calibration=oneill_1988_ammin_73_eq11; T=2173.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.3; calibration=oneill_1988_ammin_73_eq11; T=2173.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0306812 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b054_1900c_54_s_in_glass
@@ -18090,7 +18090,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.3 calibration=oneill_1988_ammin_73_eq11 T_K=2173.15 P_bar=50000
-      authority=extrapolated band_dex=1.256 log10_fO2_bar=-12.0126422584343 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.256 log10_fO2_bar=-12.0126422584343 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b054_1900c_54_s_in_glass
     band: '1.256'
     authority: extrapolated
@@ -18098,7 +18098,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.3 calibration=oneill_1988_ammin_73_eq11 T_K=2173.15 P_bar=50000
-      authority=extrapolated band_dex=1.256 log10_fO2_bar=-12.0126422584343 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.256 log10_fO2_bar=-12.0126422584343 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b054_1900c_54_s_in_glass
     band: '1.256'
     authority: extrapolated
@@ -18397,7 +18397,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.1; calibration=oneill_1988_ammin_73_eq11; T=2198.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.1; calibration=oneill_1988_ammin_73_eq11; T=2198.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0340036 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b055_1925c_55_s_in_glass
@@ -18406,7 +18406,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.1 calibration=oneill_1988_ammin_73_eq11 T_K=2198.15 P_bar=50000
-      authority=extrapolated band_dex=1.2415 log10_fO2_bar=-11.686492589718899 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2415 log10_fO2_bar=-11.686492589718899 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b055_1925c_55_s_in_glass
     band: '1.2415'
     authority: extrapolated
@@ -18414,7 +18414,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.1 calibration=oneill_1988_ammin_73_eq11 T_K=2198.15 P_bar=50000
-      authority=extrapolated band_dex=1.2415 log10_fO2_bar=-11.686492589718899 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2415 log10_fO2_bar=-11.686492589718899 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b055_1925c_55_s_in_glass
     band: '1.2415'
     authority: extrapolated
@@ -18713,7 +18713,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.2; calibration=oneill_1988_ammin_73_eq11; T=2248.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.2; calibration=oneill_1988_ammin_73_eq11; T=2248.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0407613 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b05_1975c_60_s_in_glass
@@ -18722,7 +18722,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.2 calibration=oneill_1988_ammin_73_eq11 T_K=2248.15 P_bar=50000
-      authority=extrapolated band_dex=1.2136 log10_fO2_bar=-10.542944789185898 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2136 log10_fO2_bar=-10.542944789185898 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b05_1975c_60_s_in_glass
     band: '1.2136'
     authority: extrapolated
@@ -18730,7 +18730,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.2 calibration=oneill_1988_ammin_73_eq11 T_K=2248.15 P_bar=50000
-      authority=extrapolated band_dex=1.2136 log10_fO2_bar=-10.542944789185898 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2136 log10_fO2_bar=-10.542944789185898 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b05_1975c_60_s_in_glass
     band: '1.2136'
     authority: extrapolated
@@ -19029,7 +19029,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.4; calibration=oneill_1988_ammin_73_eq11; T=2273.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.4; calibration=oneill_1988_ammin_73_eq11; T=2273.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0441918 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b06_2000c_61_s_in_glass
@@ -19038,7 +19038,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.4 calibration=oneill_1988_ammin_73_eq11 T_K=2273.15 P_bar=50000
-      authority=extrapolated band_dex=1.2 log10_fO2_bar=-10.625351696467762 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2 log10_fO2_bar=-10.625351696467762 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b06_2000c_61_s_in_glass
     band: '1.2'
     authority: extrapolated
@@ -19046,7 +19046,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.4 calibration=oneill_1988_ammin_73_eq11 T_K=2273.15 P_bar=50000
-      authority=extrapolated band_dex=1.2 log10_fO2_bar=-10.625351696467762 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2 log10_fO2_bar=-10.625351696467762 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b06_2000c_61_s_in_glass
     band: '1.2'
     authority: extrapolated
@@ -19345,7 +19345,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-7.0; calibration=oneill_1988_ammin_73_eq11; T=2073.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-7.0; calibration=oneill_1988_ammin_73_eq11; T=2073.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0178329 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b11_1800c_47_s_in_glass
@@ -19354,7 +19354,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.0 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=50000
-      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-12.2489081729176705 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-12.2489081729176705 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b11_1800c_47_s_in_glass
     band: '1.3173'
     authority: extrapolated
@@ -19362,7 +19362,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-7.0 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=50000
-      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-12.2489081729176705 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-12.2489081729176705 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b11_1800c_47_s_in_glass
     band: '1.3173'
     authority: extrapolated
@@ -19661,7 +19661,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.7; calibration=oneill_1988_ammin_73_eq11; T=2098.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.7; calibration=oneill_1988_ammin_73_eq11; T=2098.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0209727 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b12_1825c_48_s_in_glass
@@ -19670,7 +19670,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.7 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=50000
-      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-11.809862322437932 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-11.809862322437932 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b12_1825c_48_s_in_glass
     band: '1.3014'
     authority: extrapolated
@@ -19678,7 +19678,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.7 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=50000
-      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-11.809862322437932 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-11.809862322437932 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b12_1825c_48_s_in_glass
     band: '1.3014'
     authority: extrapolated
@@ -19977,7 +19977,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.1; calibration=oneill_1988_ammin_73_eq11; T=2123.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.1; calibration=oneill_1988_ammin_73_eq11; T=2123.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0241628 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b13_1850c_49_s_in_glass
@@ -19986,7 +19986,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.1 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=50000
-      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-11.074215198455804 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-11.074215198455804 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b13_1850c_49_s_in_glass
     band: '1.2859'
     authority: extrapolated
@@ -19994,7 +19994,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.1 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=50000
-      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-11.074215198455804 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-11.074215198455804 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b13_1850c_49_s_in_glass
     band: '1.2859'
     authority: extrapolated
@@ -20293,7 +20293,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.3; calibration=oneill_1988_ammin_73_eq11; T=2143.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.3; calibration=oneill_1988_ammin_73_eq11; T=2143.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0267489 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b14_1870c_50_s_in_glass
@@ -20302,7 +20302,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.3 calibration=oneill_1988_ammin_73_eq11 T_K=2143.15 P_bar=50000
-      authority=extrapolated band_dex=1.2737 log10_fO2_bar=-11.168063680373521 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2737 log10_fO2_bar=-11.168063680373521 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b14_1870c_50_s_in_glass
     band: '1.2737'
     authority: extrapolated
@@ -20310,7 +20310,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.3 calibration=oneill_1988_ammin_73_eq11 T_K=2143.15 P_bar=50000
-      authority=extrapolated band_dex=1.2737 log10_fO2_bar=-11.168063680373521 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2737 log10_fO2_bar=-11.168063680373521 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b14_1870c_50_s_in_glass
     band: '1.2737'
     authority: extrapolated
@@ -20609,7 +20609,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.7; calibration=oneill_1988_ammin_73_eq11; T=2048.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.7; calibration=oneill_1988_ammin_73_eq11; T=2048.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0147467 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b21_1775c_43_s_in_glass
@@ -20618,7 +20618,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.7 calibration=oneill_1988_ammin_73_eq11 T_K=2048.15 P_bar=50000
-      authority=extrapolated band_dex=1.3336 log10_fO2_bar=-12.091478758609522 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3336 log10_fO2_bar=-12.091478758609522 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b21_1775c_43_s_in_glass
     band: '1.3336'
     authority: extrapolated
@@ -20626,7 +20626,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.7 calibration=oneill_1988_ammin_73_eq11 T_K=2048.15 P_bar=50000
-      authority=extrapolated band_dex=1.3336 log10_fO2_bar=-12.091478758609522 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3336 log10_fO2_bar=-12.091478758609522 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b21_1775c_43_s_in_glass
     band: '1.3336'
     authority: extrapolated
@@ -20925,7 +20925,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.2; calibration=oneill_1988_ammin_73_eq11; T=2073.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.2; calibration=oneill_1988_ammin_73_eq11; T=2073.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0178329 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b22_1800c_44_s_in_glass
@@ -20934,7 +20934,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.2 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=50000
-      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-11.4489081729176705 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-11.4489081729176705 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b22_1800c_44_s_in_glass
     band: '1.3173'
     authority: extrapolated
@@ -20942,7 +20942,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.2 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=50000
-      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-11.4489081729176705 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3173 log10_fO2_bar=-11.4489081729176705 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b22_1800c_44_s_in_glass
     band: '1.3173'
     authority: extrapolated
@@ -21241,7 +21241,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-5.9; calibration=oneill_1988_ammin_73_eq11; T=2098.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-5.9; calibration=oneill_1988_ammin_73_eq11; T=2098.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0209727 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b23_1825c_45_s_in_glass
@@ -21250,7 +21250,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-5.9 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=50000
-      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-11.009862322437932 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-11.009862322437932 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b23_1825c_45_s_in_glass
     band: '1.3014'
     authority: extrapolated
@@ -21258,7 +21258,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-5.9 calibration=oneill_1988_ammin_73_eq11 T_K=2098.15 P_bar=50000
-      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-11.009862322437932 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.3014 log10_fO2_bar=-11.009862322437932 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b23_1825c_45_s_in_glass
     band: '1.3014'
     authority: extrapolated
@@ -21557,7 +21557,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-6.2; calibration=oneill_1988_ammin_73_eq11; T=2123.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-6.2; calibration=oneill_1988_ammin_73_eq11; T=2123.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0241628 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=50000 bar; pressure correction=Frost 1991 molar-volume ΔV term; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b24_1850c_46_s_in_glass
@@ -21566,7 +21566,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.2 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=50000
-      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-11.174215198455804 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-11.174215198455804 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b24_1850c_46_s_in_glass
     band: '1.2859'
     authority: extrapolated
@@ -21574,7 +21574,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-6.2 calibration=oneill_1988_ammin_73_eq11 T_K=2123.15 P_bar=50000
-      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-11.174215198455804 provenance=primary_emf buffer_as_printed=fO2_delta_IW'
+      authority=extrapolated band_dex=1.2859 log10_fO2_bar=-11.174215198455804 provenance=primary_emf printed buffer=fO2_delta_IW'
     origin: lu-2026-mercury-sulfur-liquidus::lu26_mer20_5gpa_b24_1850c_46_s_in_glass
     band: '1.2859'
     authority: extrapolated

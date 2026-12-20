@@ -14,6 +14,12 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+import yaml
+
+
+def _serialize_access_status(access: dict[str, Any]) -> str:
+    return yaml.safe_dump(access, sort_keys=False, allow_unicode=True, width=120)
+
 
 def sha256_bytes(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()

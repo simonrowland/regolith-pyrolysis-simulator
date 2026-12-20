@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import re
+from concurrent.futures import wait
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
@@ -105,6 +106,12 @@ def _without_certified_counts(text: str) -> str:
             cells = [cell for index, cell in enumerate(cells) if index not in removed_columns]
         output.append("|".join(cells))
     return "".join(output)
+
+
+def _without_reality_panels(text: str) -> str:
+    payload = json.loads(text)
+    payload.pop("reality_panels", None)
+    return json.dumps(payload, sort_keys=True, ensure_ascii=False, indent=2) + "\n"
 
 
 def _expected_fixture_certified_counts() -> tuple[
@@ -467,6 +474,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -490,6 +498,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -513,6 +522,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -536,6 +546,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -559,6 +570,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -582,6 +594,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -605,6 +618,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -628,6 +642,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": "0.5",
       "n": 1,
       "n_candidates": 2,
+      "n_definitional": 0,
       "n_eligible_references": 2,
       "n_inside_band": 1,
       "n_match": 1,
@@ -651,6 +666,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -674,6 +690,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -697,6 +714,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -720,6 +738,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -743,6 +762,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -766,6 +786,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -789,6 +810,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -812,6 +834,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -835,6 +858,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -858,6 +882,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -956,17 +981,17 @@ Co-equal descriptive headline (A) over every priced residual, certified and flag
 
 Numeric measured rows stay visible. score_eligible and inside-band counts are reported separately. Compilation rows are not in this table.
 
-| rail | engine | population / source relation | n candidates | n refused | n scored | n score eligible | n inside band | RMS dex | median dex | median abs dex | band width dex | RMS/band | n no band | match rate |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| SiO_evolution | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| alkali_shuttle | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| melt_activity | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| pyrolysis_yield | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| redox | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| residue_composition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| thermochemistry | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| vapour | internal-analytical | — | 2 | 1 | 1 | 1 | 1 | 0.5 | 0.5 | 0.5 | 1 | 0.5 | 0 | 1.000 |
-| wall_deposition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| rail | engine | population / source relation | n candidates | n refused | n definitional | n scored | n score eligible | n inside band | RMS dex | median dex | median abs dex | band width dex | RMS/band | n no band | match rate |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| SiO_evolution | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| alkali_shuttle | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| melt_activity | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| pyrolysis_yield | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| redox | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| residue_composition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| thermochemistry | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| vapour | internal-analytical | — | 2 | 1 | 0 | 1 | 1 | 1 | 0.5 | 0.5 | 0.5 | 1 | 0.5 | 0 | 1.000 |
+| wall_deposition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
 
 ## Flagged strata
 
@@ -1001,13 +1026,13 @@ zero: |residual| ≤ ticket line.
 |---|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|
 | (none) | (none) | (none) | (none) | (none) | (none) | 0 | — | — | — | — | — | — | — | — | — | — | — | 0 | 0 | 0 | 0 |
 
-| engine | comparisons | refused | numeric | same-source | independent | match same-source | match independent |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| (none) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| engine | comparisons | definitional | refused | numeric | same-source | independent | match same-source | match independent |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| (none) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
-| compilation | quantity | reachable | predicted | refused | median abs residual | uncertainty |
-|---|---|---:|---:|---:|---:|---|
-| (none) |  | 0 | 0 | 0 | — |  |
+| compilation | quantity | reachable | predicted | definitional | refused | median abs residual | uncertainty |
+|---|---|---:|---:|---:|---:|---:|---|
+| (none) |  | 0 | 0 | 0 | 0 | — |  |
 
 
 ### Unrouted compilation engine pairs
@@ -1272,6 +1297,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1294,6 +1320,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1316,6 +1343,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1338,6 +1366,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1360,6 +1389,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1382,6 +1412,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1404,6 +1435,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1426,6 +1458,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": "0.5",
       "n": 1,
       "n_candidates": 2,
+      "n_definitional": 0,
       "n_inside_band": 1,
       "n_match": 1,
       "n_no_band": 0,
@@ -1448,6 +1481,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1470,6 +1504,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1492,6 +1527,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1514,6 +1550,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1536,6 +1573,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1558,6 +1596,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1580,6 +1619,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1602,6 +1642,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1624,6 +1665,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1646,6 +1688,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1714,17 +1757,17 @@ Co-equal descriptive headline (A) over every priced residual, certified and flag
 
 Numeric measured rows stay visible. score_eligible and inside-band counts are reported separately.
 
-| rail | engine | population / source relation | n candidates | n refused | n scored | n score eligible | n inside band | RMS dex | median dex | median abs dex | band width dex | RMS/band | n no band | match rate |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| SiO_evolution | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| alkali_shuttle | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| melt_activity | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| pyrolysis_yield | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| redox | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| residue_composition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| thermochemistry | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| vapour | internal-analytical | — | 2 | 1 | 1 | 1 | 1 | 0.5 | 0.5 | 0.5 | 1 | 0.5 | 0 | 1.000 |
-| wall_deposition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| rail | engine | population / source relation | n candidates | n refused | n definitional | n scored | n score eligible | n inside band | RMS dex | median dex | median abs dex | band width dex | RMS/band | n no band | match rate |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| SiO_evolution | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| alkali_shuttle | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| melt_activity | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| pyrolysis_yield | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| redox | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| residue_composition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| thermochemistry | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| vapour | internal-analytical | — | 2 | 1 | 0 | 1 | 1 | 1 | 0.5 | 0.5 | 0.5 | 1 | 0.5 | 0 | 1.000 |
+| wall_deposition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
 
 ## Flagged strata
 
@@ -1759,13 +1802,13 @@ zero: |residual| ≤ ticket line.
 |---|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|
 | (none) | (none) | (none) | (none) | (none) | (none) | 0 | — | — | — | — | — | — | — | — | — | — | — | 0 | 0 | 0 | 0 |
 
-| engine | comparisons | refused | numeric | same-source | independent | match same-source | match independent |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| (none) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| engine | comparisons | definitional | refused | numeric | same-source | independent | match same-source | match independent |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| (none) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
-| compilation | quantity | reachable | predicted | refused | median abs residual | uncertainty |
-|---|---|---:|---:|---:|---:|---|
-| (none) |  | 0 | 0 | 0 | — |  |
+| compilation | quantity | reachable | predicted | definitional | refused | median abs residual | uncertainty |
+|---|---|---:|---:|---:|---:|---:|---|
+| (none) |  | 0 | 0 | 0 | 0 | — |  |
 
 
 ## Refusal census
@@ -2123,10 +2166,12 @@ def test_direct_and_streamed_score_outputs_match_byte_pins(
         _assert_certified_counts_match_fixture(
             _summary_certified_counts(got[key]), expected_counts
         )
+        assert "reality_panels" not in json.loads(got[key])
     for key in ("direct_report", "streamed_report", "payload_report"):
         _assert_certified_counts_match_fixture(
             _report_certified_counts(got[key]), expected_counts
         )
+        assert "## Reality panel:" not in got[key]
     assert got["direct_jsonl"].encode("utf-8") == got["streamed_jsonl"].encode(
         "utf-8"
     )
@@ -2134,7 +2179,9 @@ def test_direct_and_streamed_score_outputs_match_byte_pins(
     assert got["direct_summary"].encode("utf-8") == got["streamed_summary"].encode(
         "utf-8"
     )
-    assert _without_certified_counts(got["direct_summary"]) == PIN_SUMMARY_JSON
+    assert _without_reality_panels(
+        _without_certified_counts(got["direct_summary"])
+    ) == PIN_SUMMARY_JSON
     assert got["direct_report"].encode("utf-8") == got["streamed_report"].encode(
         "utf-8"
     )
@@ -2153,6 +2200,241 @@ def test_direct_and_streamed_score_outputs_match_byte_pins(
         _without_certified_counts(got["direct_report"]).encode("utf-8")
         == _without_certified_counts(PIN_REPORT).encode("utf-8")
     )
+
+
+def test_streamed_report_preserves_typed_decimal_zero_in_pin_band(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    context, engine, fixture_residuals, fixture_candidates = _streaming_score_fixture()
+    original = fixture_residuals["fixture-measured-vapour"]
+    assert original.numeric is not None
+    assert original.numeric.decision_band is not None
+    residual = replace(
+        original,
+        numeric=replace(
+            original.numeric,
+            decision_band=replace(
+                original.numeric.decision_band, value=Decimal("0.30")
+            ),
+        ),
+    )
+    engines = (engine,)
+    root = score_mod.REPO_ROOT
+    monkeypatch.setattr(
+        score_mod, "derive_store_stamp", lambda _root=None: dict(FIXTURE_STORE_STAMP)
+    )
+    direct_jsonl = tmp_path / "decimal-band-direct.jsonl"
+    score_mod.write_residuals_jsonl(
+        (residual,), fixture_candidates, direct_jsonl, root=root
+    )
+    direct_summary = tmp_path / "decimal-band-direct-summary.json"
+    score_mod.write_headline_summary_json(
+        (residual,), direct_summary, context=context, engines=engines, root=root
+    )
+    direct_report = score_mod.render_score_report(
+        (residual,), context=context, engines=engines, root=root
+    )
+
+    streamed_path = tmp_path / "decimal-band-streamed.jsonl"
+    stream = score_mod._ResidualJsonlStream(
+        streamed_path,
+        root=root,
+        store_stamp=FIXTURE_STORE_STAMP,
+        observations=context.observations,
+        identity_index=context._reality_panel_identity_index,
+    )
+    try:
+        stream.append(
+            residual,
+            fixture_candidates.get(residual.candidate or ""),
+        )
+        stream.finalize(context=context, engines=engines)
+        assert stream.report_aggregate is not None
+        partial = streamed_path.with_name(streamed_path.name + ".partial")
+        streamed_summary = tmp_path / "decimal-band-streamed-summary.json"
+        score_mod._write_headline_summary_from_accumulator_json(
+            stream.report_aggregate,
+            streamed_summary,
+            store_stamp=FIXTURE_STORE_STAMP,
+        )
+        streamed_report = score_mod._render_score_report_from_payloads_legacy(
+            score_mod._ResidualJsonlRows(partial),
+            context=context,
+            engines=engines,
+            store_stamp=FIXTURE_STORE_STAMP,
+            _aggregate=stream.report_aggregate,
+        )
+        assert direct_jsonl.read_bytes() == partial.read_bytes()
+        assert direct_summary.read_bytes() == streamed_summary.read_bytes()
+        assert direct_report == streamed_report
+        assert "0.30" in streamed_summary.read_text(encoding="utf-8") or "0.30" in streamed_report
+    finally:
+        stream.close()
+
+
+def _green_decimal_band_residual_pin() -> bytes:
+    lines: list[str] = []
+    changed = False
+    for line in PIN_RESIDUAL_JSONL.splitlines():
+        payload = json.loads(line)
+        if payload.get("reference") == "fixture-measured-vapour":
+            decision_band = payload["numeric"]["decision_band"]
+            assert decision_band["value"] == "1"
+            # Residual JSONL uses the canonical Decimal text; reports retain
+            # the original typed token through the shard-order sidecar.
+            decision_band["value"] = "0.3"
+            line = json.dumps(
+                payload,
+                sort_keys=True,
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+            changed = True
+        lines.append(line)
+    assert changed
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def test_parallel_merge_and_recovery_preserve_green_decimal_band_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from simulator.battery import score_run
+
+    context, engine, fixture_residuals, fixture_candidates = _streaming_score_fixture()
+    original = fixture_residuals["fixture-measured-vapour"]
+    assert original.numeric is not None
+    assert original.numeric.decision_band is not None
+    fixture_residuals["fixture-measured-vapour"] = replace(
+        original,
+        numeric=replace(
+            original.numeric,
+            decision_band=replace(
+                original.numeric.decision_band, value=Decimal("0.30")
+            ),
+        ),
+    )
+    engines = (engine,)
+    root = score_mod.REPO_ROOT
+    monkeypatch.setattr(
+        score_mod, "derive_store_stamp", lambda _root=None: dict(FIXTURE_STORE_STAMP)
+    )
+    monkeypatch.setattr(
+        score_mod,
+        "_compile_residual_with_lineage",
+        lambda reference, _engine, **_kwargs: (
+            fixture_residuals[reference.observation_id],
+            fixture_candidates.get(
+                fixture_residuals[reference.observation_id].candidate or ""
+            ),
+        ),
+    )
+
+    def run_parallel(
+        path: Path, *, recover: bool
+    ) -> tuple[bytes, bytes, str, object]:
+        with monkeypatch.context() as scoped:
+            scoped.setattr(score_run, "_score_fork_blockers", lambda **_kwargs: ())
+            scoped.setattr(
+                score_mod,
+                "_partition_score_refs",
+                lambda refs, workers: (tuple(refs[::2]), tuple(refs[1::2])),
+            )
+
+            def run_inline(
+                tasks,
+                worker,
+                *,
+                max_workers,
+                initializer=None,
+                initargs=(),
+                worker_args=(),
+                wait_fn=wait,
+                mp_context=None,
+                max_inflight_per_worker=1,
+                timeout_seconds=None,
+                has_started=None,
+                before_submit=None,
+                handle_result=None,
+                handle_timeout=None,
+                handle_worker_error=None,
+                task_label=repr,
+                requeue_key=None,
+                executor_factory=None,
+                abort_executor=None,
+                is_unavailable=None,
+            ):
+                initializer(*initargs)
+                results = [worker(task, *worker_args) for task in tasks]
+                assert len(results) == 2
+                if recover:
+                    scoped.setattr(
+                        score_mod,
+                        "_score_store_with_decisions",
+                        lambda *_args, **_kwargs: ((), {}, []),
+                    )
+                    results[0] = replace(
+                        results[0], failure="RuntimeError: simulated shard recovery"
+                    )
+                return results
+
+            scoped.setattr(score_mod, "supervised_process_map", run_inline)
+            written, metadata = score_mod._score_store_to_jsonl(
+                context,
+                path,
+                root=root,
+                engines=engines,
+                workers=2,
+            )
+            assert written == 2
+            assert metadata.aggregate is not None
+            partial = path.with_name(path.name + ".partial")
+            summary = path.with_suffix(".summary.json")
+            score_mod._write_headline_summary_from_accumulator_json(
+                metadata.aggregate,
+                summary,
+                store_stamp=FIXTURE_STORE_STAMP,
+            )
+            report = score_mod._render_score_report_from_payloads_legacy(
+                score_mod._ResidualJsonlRows(partial, metadata=metadata),
+                context=context,
+                engines=engines,
+                store_stamp=FIXTURE_STORE_STAMP,
+                _aggregate=metadata.aggregate,
+            )
+            return (
+                partial.read_bytes(),
+                summary.read_bytes(),
+                report,
+                metadata.aggregate.reality_panel,
+            )
+
+    green_bytes = _green_decimal_band_residual_pin()
+    merged = run_parallel(tmp_path / "decimal-band-merged.jsonl", recover=False)
+    recovered = run_parallel(tmp_path / "decimal-band-recovered.jsonl", recover=True)
+
+    assert merged[0] == green_bytes
+    assert recovered[0] == green_bytes
+    merged_summary = json.loads(merged[1])
+    recovered_summary = json.loads(recovered[1])
+    assert "reality_panels" not in merged_summary
+    assert "reality_panels" not in recovered_summary
+    assert merged_summary == recovered_summary
+    assert merged[2] == recovered[2]
+    assert merged[3] is None
+    assert recovered[3] is None
+    assert '"band_width_dex": "0.3"' in merged[1].decode("utf-8")
+    assert '"band_width_dex": "0.30"' not in merged[1].decode("utf-8")
+    assert "0.3" in merged[2]
+    assert "0.30" not in merged[2]
+    assert score_run._parse_score_shard_order_record(["ref", 0, 0, 0]) == (
+        "ref",
+        0,
+        0,
+        0,
+    )
+    assert score_run._parse_score_shard_order_record(
+        ["ref", 0, 0, 0, "0.30", "0.30"]
+    ) is None
 
 
 def test_retained_nasa_liquid_thermo_rows_keep_numeric_output_and_bands(

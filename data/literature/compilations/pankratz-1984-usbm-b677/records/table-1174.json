@@ -2,16 +2,16 @@
   "schema_version": "pankratz_b677_native_table.v1",
   "record_id": "table-1174",
   "ordinal": 1174,
-  "formula_as_published": "Fe.9470",
+  "formula_as_published": "Fe.947O",
   "formula_heading_raw": "Fe.9470 (c,l)",
   "name_as_published": "Iron oxide, wustite",
   "name_heading_raw": "Iron oxide, wustite",
   "phase_as_published": "(c,l)",
   "formula_token": {
     "raw": "Fe.9470 (c,l)",
-    "value": "Fe.9470",
+    "value": "Fe.947O",
     "ocr_suspect": true,
-    "ocr_check": "raster_heading_region_token_disagreement"
+    "ocr_check": "image_proven_correction"
   },
   "name_token": {
     "raw": "Iron oxide, wustite",
@@ -944,12 +944,6 @@
   "ambiguities": [
     {
       "kind": "ocr_heading_unresolved",
-      "field": "formula_as_published",
-      "raw_token": "Fe.9470 (c,l)",
-      "reason": "Automated comparison with the rendered page heading region did not agree; no correction inferred."
-    },
-    {
-      "kind": "ocr_heading_unresolved",
       "field": "name_as_published",
       "raw_token": "Iron oxide, wustite",
       "reason": "Automated comparison with the rendered page heading region did not agree; no correction inferred."
@@ -996,5 +990,15 @@
       "reason": "Automated comparison with the rendered table-heading region did not agree; no correction inferred."
     }
   ],
-  "corrections": []
+  "corrections": [
+    {
+      "record_id": "table-1174",
+      "field": "formula_as_published",
+      "raw_token": "Fe.9470 (c,l)",
+      "printed_token": "Fe.947O",
+      "page": 270,
+      "image_quote": "Fe.947O (c,l) / Iron oxide, wustite",
+      "reason": "Rendered page proves MinerU confused the printed O with zero."
+    }
+  ]
 }

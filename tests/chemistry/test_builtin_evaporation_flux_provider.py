@@ -1357,6 +1357,71 @@ def _w3_result_with_controls(stir_control, **control_overrides):
     ))
 
 
+@pytest.mark.xdist_group("serial")
+def test_provider_kn_domain_uses_film_length_and_keeps_omitted_default(monkeypatch):
+    import simulator.condensation as condensation
+    import simulator.evaporation as evaporation
+    import simulator.transport_regime as transport_regime
+
+    domain_kn = []
+
+    def record_domain(**kwargs):
+        domain_kn.append(kwargs["knudsen_number"])
+        return None
+
+    monkeypatch.setattr(
+        evaporation, "viscous_p_bulk_out_of_domain_diagnostic", record_domain
+    )
+    monkeypatch.setattr(
+        transport_regime, "continuum_validity_refuses", lambda _payload: False
+    )
+
+    film = _w3_result_with_controls(
+        1.0,
+        overhead_pressure_pa=3.0,
+        gas_temperature_K=2023.15,
+        gas_film_length_m=0.001,
+    )
+    omitted = _w3_result_with_controls(
+        1.0,
+        overhead_pressure_pa=3.0,
+        gas_temperature_K=2023.15,
+    )
+    explicit_legacy_length = _w3_result_with_controls(
+        1.0,
+        overhead_pressure_pa=3.0,
+        gas_temperature_K=2023.15,
+        gas_film_length_m=0.12,
+    )
+
+    assert film.status == omitted.status == explicit_legacy_length.status == "ok"
+    assert len(domain_kn) == 3
+    film_kn, omitted_kn, explicit_legacy_kn = domain_kn
+    assert film_kn > omitted_kn
+    assert film_kn / omitted_kn == pytest.approx(120.0, rel=1e-12)
+    assert omitted_kn == pytest.approx(
+        condensation._knudsen_number(
+            3.0, 2023.15, 0.12, carrier_gas="N2"
+        )
+    )
+    assert explicit_legacy_kn == omitted_kn
+    # The recorded Kn, not a second formula, decides the class. Film length
+    # 0.001 m is free-molecular; the omitted default and the explicit 0.12 m
+    # length are transitional. A threshold move changes the named class.
+    assert transport_regime.classify_knudsen_regime(film_kn) is (
+        transport_regime.KnudsenRegime.FREE_MOLECULAR
+    )
+    assert transport_regime.classify_knudsen_regime(omitted_kn) is (
+        transport_regime.KnudsenRegime.TRANSITIONAL
+    )
+    assert transport_regime.classify_knudsen_regime(explicit_legacy_kn) is (
+        transport_regime.KnudsenRegime.TRANSITIONAL
+    )
+    assert omitted.diagnostic["evaporation_flux_kg_hr"] == (
+        explicit_legacy_length.diagnostic["evaporation_flux_kg_hr"]
+    )
+
+
 def _w3_dispatch_with_stir(stir_control) -> dict:
     """Dispatch with custom stir control and return series diagnostics."""
 

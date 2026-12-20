@@ -5,6 +5,7 @@ from importlib.util import find_spec
 from pathlib import Path
 import subprocess
 import sys
+from scripts._pytest_env import pytest_child_environment
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _SYNTHETIC_ROSTER = Path(__file__).with_name("fixtures") / "known_red_synthetic.toml"
@@ -51,7 +52,7 @@ def _run(
     return subprocess.run(
         command,
         cwd=project_root,
-        env={**os.environ, "PYTHONPATH": pythonpath},
+        env=pytest_child_environment({**os.environ, "PYTHONPATH": pythonpath}),
         capture_output=True,
         check=False,
         text=True,

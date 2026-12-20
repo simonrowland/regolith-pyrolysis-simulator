@@ -16,6 +16,7 @@ from typing import Any
 
 import yaml
 
+from tools.compilation_harvest_io import _serialize_access_status
 from simulator.reference_data.kelley_king_1961_usbm_b592_loader import (
     _formula_integrity_issues,
     _table6_line_wrap_groups,
@@ -1208,7 +1209,7 @@ def write_access_status(sidecar: dict[str, Any]) -> None:
         "harvested_record_count": EXPECTED_RECORDS,
         "note": "Assessed entropy and heat-capacity tables; reference input only, never measured or battery-scored.",
     }
-    write_yaml(path, status)
+    path.write_text(_serialize_access_status(status), encoding="utf-8")
 
 
 def build(workers: int) -> None:

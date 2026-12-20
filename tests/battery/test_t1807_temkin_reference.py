@@ -265,17 +265,20 @@ def test_temkin_rejection_arms_are_behavioral(migration, consumer: str) -> None:
             )
             is None
         )
-        # The shared ladder owns fO2 resolution now. A Temkin activity target
-        # cannot supply its own fO2 through the retired saturation shortcut.
-        assert (
-            resolve_row_fo2(
-                experiment,
-                None,
-                activity,
-                quantity=Quantity.ACTIVITY,
-            )
-            is None
+        # DP-010: without vacuum/Knudsen evidence, this non-vacuum row asserts
+        # the stated and flagged ambient-air default. The Temkin target still
+        # cannot supply fO2 through the retired saturation shortcut.
+        resolved = resolve_row_fo2(
+            experiment,
+            None,
+            activity,
+            quantity=Quantity.ACTIVITY,
         )
+        assert resolved is not None
+        assert resolved.route == "ambient_air_default"
+        assert resolved.defaulted is True
+        assert resolved.notice is not None
+        assert "default=ambient air at printed total pressure=100000 Pa" in resolved.notice
         return
     if consumer == "bench":
         assert _reference_matches(

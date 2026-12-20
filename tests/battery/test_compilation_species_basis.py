@@ -117,7 +117,10 @@ def test_pankratz_1987_gas_row_uses_mol_species(migrated_compilations):
     log_k = migrated_compilations["pankratz-1987-usbm-b689"][
         "pankratz-1987-usbm-b689:page-0003:log10_Kf"
     ]
-    assert log_k.identity.per is None or log_k.identity.per.is_unknown
+    assert log_k.identity.per.value is PerBasis.MOL_SPECIES
+    assert "1 atm" in log_k.identity.per.reason
+    # Ag has no unique JANAF (ref) table, so the stated default cannot name a phase.
+    assert log_k.identity.reaction.is_unknown
 
 
 def test_pankratz_1994_gas_row_uses_mol_species(migrated_compilations):

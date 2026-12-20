@@ -3,7 +3,9 @@
 Order: this validator, then validity gates (``run_validity_gates`` on
 each Residual's reference), then identity_equal, then metric/score
 policy (chunk 2). A failed gate requires Residual.status=refused, no
-numeric, score_eligible=false. Missing required identity axes become
+numeric, score_eligible=false. A definitional exclusion requires its typed
+payload and has neither numeric nor refusal data. Missing required identity
+axes become
 ``unknown`` for archival storage; they never equal another hole.
 
 Ambiguity resolutions:
@@ -15,11 +17,12 @@ Ambiguity resolutions:
   fallback notices require from/to; domain notices require band;
   projection notices require dropped; crystal species require polymorph
   (value or unknown, never guessed unspecified).
-- Residual: numeric iff match/mismatch/no_band; refusal iff refused; candidate
+- Residual: numeric iff match/mismatch/no_band; refusal iff refused; exclusion
+  iff excluded; candidate
   required when execution is produced; candidate_request required when no
   candidate; attempted_unavailable requires call_evidence.
-  ``score_eligible`` cannot be true when status is refused, admission is
-  not admitted, evidence is not measured_*, identity_equal is not
+  ``score_eligible`` cannot be true when status is refused or excluded,
+  admission is not admitted, evidence is not measured_*, identity_equal is not
   equal, or a vapour-equilibrium residual carries a blocking pressure
   qualification (floor_inversion / fallback / pressure_provenance_unknown
   on p_sat, p_partial, or p_reference). Independent scoring requires
@@ -56,6 +59,7 @@ from simulator.battery.enums import (
     EvidenceClass,
     ExecutionState,
     ExperimentKind,
+    FORMATION_QUANTITIES,
     FO2Channel,
     IdentityEqualKind,
     MEASURED_EVIDENCE,
@@ -65,6 +69,7 @@ from simulator.battery.enums import (
     QuotedTargetKind,
     Quantity,
     RefusalReason,
+    ResidualExclusionKind,
     ResidualStatus,
     SourceRelation,
     UncertaintyKind,
@@ -118,6 +123,7 @@ from simulator.battery.validity import (
     _partial_pressure_observations_by_experiment,
     run_validity_gates,
 )
+from simulator.battery.phase_resolution import identity_with_phase_decision
 from simulator.reference_data.janaf import formula_composition
 
 _PAREN_GROUP_RE = re.compile(r"\(([A-Za-z0-9]+)\)(\d*)")
@@ -2540,6 +2546,51 @@ def _validate_residual_with_indexes(
                     "refused forbids numeric",
                 )
             )
+    elif residual.status is ResidualStatus.EXCLUDED:
+        if residual.exclusion is None:
+            issues.append(
+                _issue(
+                    f"{path}.exclusion",
+                    RefusalReason.CONDITIONAL_FIELD,
+                    "excluded requires a typed exclusion",
+                )
+            )
+        elif residual.exclusion.kind is not ResidualExclusionKind.DEFINITIONAL_IDENTITY:
+            issues.append(
+                _issue(
+                    f"{path}.exclusion.kind",
+                    RefusalReason.CONDITIONAL_FIELD,
+                    "only definitional-identity exclusions are supported",
+                )
+            )
+        if residual.numeric is not None or residual.refusal is not None:
+            issues.append(
+                _issue(
+                    path,
+                    RefusalReason.CONDITIONAL_FIELD,
+                    "excluded forbids numeric and refusal payloads",
+                )
+            )
+        if residual.score_eligible:
+            issues.append(
+                _issue(
+                    f"{path}.score_eligible",
+                    RefusalReason.CONDITIONAL_FIELD,
+                    "excluded cannot be score eligible",
+                )
+            )
+        if (
+            reference is None
+            or not isinstance(reference.identity, Identity)
+            or quantity_token(reference.identity) not in FORMATION_QUANTITIES
+        ):
+            issues.append(
+                _issue(
+                    f"{path}.status",
+                    RefusalReason.CONDITIONAL_FIELD,
+                    "definitional-identity exclusions require a formation quantity",
+                )
+            )
     if residual.execution.state is ExecutionState.PRODUCED:
         if residual.candidate is None:
             issues.append(
@@ -2632,7 +2683,10 @@ def _validate_residual_with_indexes(
             and isinstance(reference.identity, Identity)
             and isinstance(candidate.identity, Identity)
         ):
-            equal = identity_equal(reference.identity, candidate.identity)
+            comparison_reference = identity_with_phase_decision(
+                reference.identity, candidate.identity, candidate.notices
+            )
+            equal = identity_equal(comparison_reference, candidate.identity)
             if equal.kind is not IdentityEqualKind.EQUAL:
                 reason = (
                     RefusalReason.IDENTITY_MISMATCH
@@ -2660,12 +2714,13 @@ def _validate_residual_with_indexes(
                     "score_eligible requires source_relation independent",
                 )
             )
-        if residual.status is ResidualStatus.REFUSED:
+        if residual.status in {ResidualStatus.REFUSED, ResidualStatus.EXCLUDED}:
             issues.append(
                 _issue(
                     f"{path}.score_eligible",
                     RefusalReason.CONDITIONAL_FIELD,
-                    "score_eligible cannot be true when status is refused",
+                    "score_eligible cannot be true when status is "
+                    f"{residual.status.value}",
                 )
             )
         if reference is not None:

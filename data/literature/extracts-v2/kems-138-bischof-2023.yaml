@@ -432,8 +432,18 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: Ga2O3
+        phase:
+          tag: value
+          value: cr
+        polymorph:
+          tag: value
+          value: beta
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -537,7 +547,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-138-bischof-2023::bischof_2023_psat_ga_1752k::T=1752.0:h=5b83e0c4c22e
+- observation_id: kems-138-bischof-2023::bischof_2023_psat_ga_1752k::T=1752.0:h=e386f28be06c
   experiment_id: 10.1016/j.calphad.2022.102507::experiment::ga2o3-series
   identity:
     quantity:
@@ -576,8 +586,18 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: Ga2O3
+        phase:
+          tag: value
+          value: cr
+        polymorph:
+          tag: value
+          value: beta
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -628,7 +648,7 @@ observations:
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-138-bischof-2023::bischof_2023_psat_ga_1752k::T=1752.0:h=5b83e0c4c22e
+    origin: kems-138-bischof-2023::bischof_2023_psat_ga_1752k::T=1752.0:h=e386f28be06c
   source_id: kems-138-bischof-2023
   locator:
     page: 8
@@ -668,10 +688,11 @@ observations:
     composition:
       state:
         tag: unknown
-        reason: exact composition is not published; sample purity is reported only as greater than 99.9 percent
+        reason: pure (>99.9%) Ga2O3
       locator:
-        page: 3
-        section: 2.1 Sample preparation
+        page: 2
+        published_page: 2
+        section: 2.1. Knudsen Effusion Mass Spectrometry (KEMS)
   derivation:
     relation: identity:Pa
     inputs:
@@ -720,8 +741,18 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: Ga2O3
+        phase:
+          tag: value
+          value: cr
+        polymorph:
+          tag: value
+          value: beta
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -864,8 +895,19 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: In2O3
+        phase:
+          tag: value
+          value: cr
+        polymorph:
+          tag: unknown
+          reason: source does not state the In2O3 polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -1008,8 +1050,19 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: In2O3
+        phase:
+          tag: value
+          value: cr
+        polymorph:
+          tag: unknown
+          reason: source does not state the In2O3 polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -1152,8 +1205,19 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: In2O3
+        phase:
+          tag: value
+          value: cr
+        polymorph:
+          tag: unknown
+          reason: source does not state the In2O3 polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -1649,8 +1713,19 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: In2O3
+        phase:
+          tag: value
+          value: cr
+        polymorph:
+          tag: unknown
+          reason: source does not state the In2O3 polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -1790,8 +1865,19 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: In2O3
+        phase:
+          tag: value
+          value: cr
+        polymorph:
+          tag: unknown
+          reason: source does not state the In2O3 polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -1931,8 +2017,19 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: In2O3
+        phase:
+          tag: value
+          value: cr
+        polymorph:
+          tag: unknown
+          reason: source does not state the In2O3 polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -2072,8 +2169,19 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: In2O3
+        phase:
+          tag: value
+          value: cr
+        polymorph:
+          tag: unknown
+          reason: source does not state the In2O3 polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source

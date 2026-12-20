@@ -176,13 +176,13 @@ species:
           method_class: figure_only
           evidence_class: figure_only
           pressure_species: Na(g)
-          melt_composition_as_printed: Na2O.3SiO2
+          melt_composition_as_printed: Na20.3Si02
           figure_read_method: Log-pressure axis read at printed 10^3/T and Celsius ticks
           points:
-            - {T_C: 1300, partial_pressure_pa: 0.52, point_conditions: {temperature_C: {state: {tag: value, value: 1300}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
-            - {T_C: 1250, partial_pressure_pa: 0.22, point_conditions: {temperature_C: {state: {tag: value, value: 1250}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
-            - {T_C: 1200, partial_pressure_pa: 0.096, point_conditions: {temperature_C: {state: {tag: value, value: 1200}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
-            - {T_C: 1150, partial_pressure_pa: 0.039, point_conditions: {temperature_C: {state: {tag: value, value: 1150}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
+            - {T_C: 1300, partial_pressure_pa: 0.52, point_conditions: {composition: {state: {tag: value, value: {basis: printed_formula_stoichiometry, amount_basis: mole_fraction, components: [[Na2O, '0.25'], [SiO2, '0.75']] }}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, section: Experimental method, note: 'Printed 1:3 oxide stoichiometry'}}, temperature_C: {state: {tag: value, value: 1300}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
+            - {T_C: 1250, partial_pressure_pa: 0.22, point_conditions: {composition: {state: {tag: value, value: {basis: printed_formula_stoichiometry, amount_basis: mole_fraction, components: [[Na2O, '0.25'], [SiO2, '0.75']] }}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, section: Experimental method, note: 'Printed 1:3 oxide stoichiometry'}}, temperature_C: {state: {tag: value, value: 1250}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
+            - {T_C: 1200, partial_pressure_pa: 0.096, point_conditions: {composition: {state: {tag: value, value: {basis: printed_formula_stoichiometry, amount_basis: mole_fraction, components: [[Na2O, '0.25'], [SiO2, '0.75']] }}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, section: Experimental method, note: 'Printed 1:3 oxide stoichiometry'}}, temperature_C: {state: {tag: value, value: 1200}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
+            - {T_C: 1150, partial_pressure_pa: 0.039, point_conditions: {composition: {state: {tag: value, value: {basis: printed_formula_stoichiometry, amount_basis: mole_fraction, components: [[Na2O, '0.25'], [SiO2, '0.75']] }}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, section: Experimental method, note: 'Printed 1:3 oxide stoichiometry'}}, temperature_C: {state: {tag: value, value: 1150}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
     context:
       - observation_id: kassis_1981_abstract_specific_vaporization_rate
         type: method
@@ -209,7 +209,7 @@ species:
           evidence_class: figure_only
           admission_status: admitted
           pressure_label_as_printed: total vapor pressure of the Na2O.3SiO2 system
-          melt_composition_as_printed: Na2O.3SiO2
+          melt_composition_as_printed: Na20.3Si02
           figure_read_method: Log-pressure axis read at printed 10^3/T and Celsius ticks
           points:
             - {T_C: 1300, pressure_Pa: 0.67, point_conditions: {temperature_C: {state: {tag: value, value: 1300}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
@@ -248,13 +248,14 @@ species:
           method_class: figure_only
           evidence_class: figure_only
           pressure_species: Rb(g)
-          melt_composition_as_printed: Rb2O.3SiO2
+          melt_composition_as_printed: Rb,0.3Si02
+          quote_as_printed: Na20.3Si02and Rb,0.3Si02 melts were
           figure_read_method: Log-pressure axis read at printed 10^3/T and Celsius ticks
           points:
-            - {T_C: 1300, partial_pressure_pa: 2.5, point_conditions: {temperature_C: {state: {tag: value, value: 1300}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
-            - {T_C: 1250, partial_pressure_pa: 1.0, point_conditions: {temperature_C: {state: {tag: value, value: 1250}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
-            - {T_C: 1200, partial_pressure_pa: 0.45, point_conditions: {temperature_C: {state: {tag: value, value: 1200}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
-            - {T_C: 1150, partial_pressure_pa: 0.18, point_conditions: {temperature_C: {state: {tag: value, value: 1150}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
+            - {T_C: 1300, partial_pressure_pa: 2.5, point_conditions: {composition: {state: {tag: value, value: {basis: printed_formula_stoichiometry, amount_basis: mole_fraction, components: [[Rb2O, '0.25'], [SiO2, '0.75']] }}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, section: Experimental method, note: 'Printed 1:3 oxide stoichiometry'}}, temperature_C: {state: {tag: value, value: 1300}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
+            - {T_C: 1250, partial_pressure_pa: 1.0, point_conditions: {composition: {state: {tag: value, value: {basis: printed_formula_stoichiometry, amount_basis: mole_fraction, components: [[Rb2O, '0.25'], [SiO2, '0.75']] }}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, section: Experimental method, note: 'Printed 1:3 oxide stoichiometry'}}, temperature_C: {state: {tag: value, value: 1250}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
+            - {T_C: 1200, partial_pressure_pa: 0.45, point_conditions: {composition: {state: {tag: value, value: {basis: printed_formula_stoichiometry, amount_basis: mole_fraction, components: [[Rb2O, '0.25'], [SiO2, '0.75']] }}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, section: Experimental method, note: 'Printed 1:3 oxide stoichiometry'}}, temperature_C: {state: {tag: value, value: 1200}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
+            - {T_C: 1150, partial_pressure_pa: 0.18, point_conditions: {composition: {state: {tag: value, value: {basis: printed_formula_stoichiometry, amount_basis: mole_fraction, components: [[Rb2O, '0.25'], [SiO2, '0.75']] }}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, section: Experimental method, note: 'Printed 1:3 oxide stoichiometry'}}, temperature_C: {state: {tag: value, value: 1150}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}
   Rb2O:
     observations:
       - observation_id: kassis_1981_fig2_p_total_rb_melt
@@ -271,7 +272,7 @@ species:
           evidence_class: figure_only
           admission_status: admitted
           pressure_label_as_printed: total vapor pressure of the Rb2O.3SiO2 system
-          melt_composition_as_printed: Rb2O.3SiO2
+          melt_composition_as_printed: Rb,0.3Si02
           figure_read_method: Log-pressure axis read at printed 10^3/T and Celsius ticks
           points:
             - {T_C: 1300, pressure_Pa: 3.0, point_conditions: {temperature_C: {state: {tag: value, value: 1300}, locator: {page: 2, published_page: 'C-29', pdf_page_index: 1, figure: '2'}}}}

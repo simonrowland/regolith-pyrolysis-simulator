@@ -1684,6 +1684,14 @@ class MAGEMinDomainIdentity:
             )
         )
 
+    @property
+    def extrapolated_with_clear_projection(self) -> bool:
+        return (
+            self.silica_verdict == 'extrapolated'
+            and self.projection_threshold_verdict == 'clear'
+            and self.certified_band is not None
+        )
+
     def matches(self, other: object) -> bool:
         return (
             isinstance(other, MAGEMinDomainIdentity)
@@ -1694,6 +1702,23 @@ class MAGEMinDomainIdentity:
             == other.projection_threshold_verdict
             and self.certified_band == other.certified_band
             and self.refusal_reason == other.refusal_reason
+        )
+
+    def permits_clear_row_pin_advance_from(self, previous: object) -> bool:
+        """Allow a validation row to keep its first clear liquidus this hour.
+
+        A sampled validation row may cross clear domain verdicts during its
+        redox substeps. Reusing the first clear liquidus avoids resolving
+        authority again for each substep; ordinary reads still require an
+        exact identity match.
+        """
+
+        return (
+            isinstance(previous, MAGEMinDomainIdentity)
+            and self.reusable
+            and previous.reusable
+            and self.projection_threshold_verdict == 'clear'
+            and previous.projection_threshold_verdict == 'clear'
         )
 
 
@@ -1909,6 +1934,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         self._warnings: List[str] = []
         self._last_error: Optional[str] = None
         self._subprocess_pool: Optional[EngineWorkerPool] = None
+        # The worker reports READY before the binary exists. The first pool
+        # job is that launch. close() clears it with the pool.
+        self._magemin_pool_job_admitted: bool = False
 
     # ------------------------------------------------------------------
     # MeltBackend interface
@@ -2029,6 +2057,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
     def close(self) -> None:
         pool = self._subprocess_pool
         self._subprocess_pool = None
+        self._magemin_pool_job_admitted = False
         self._available = False
         if pool is not None:
             pool.close(cancel_pending=True)
@@ -2347,9 +2376,16 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         if not comp_wt:
             # No oxide species in MAGEMin's basis after the account split.
             _valid, domain_warnings, domain_reason = domain_verdict
-            if composition_mol_by_account is None and domain_reason == 'major_sum':
+            if (
+                composition_mol_by_account is None
+                and domain_reason == 'major_sum'
+            ):
                 domain_warnings = []
-                refusal_reason = 'missing_input'
+                refusal_reason = (
+                    'missing_input'
+                    if composition_kg is None
+                    else OutOfDomainReason.INVALID_INPUT.value
+                )
             else:
                 refusal_reason = (
                     domain_reason or OutOfDomainReason.INVALID_INPUT.value
@@ -2378,14 +2414,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 else 'MAGEMin bulk projection produced no submitted bulk'
             )
             self._last_error = message
-            # The domain helper owns bulk construction. Its construction
-            # failures are invalid input; projected or domain refusals retain
-            # their typed reason.
-            failure_reason = (
-                OutOfDomainReason.INVALID_INPUT.value
-                if message.startswith('MAGEMin bulk projection failed:')
-                else domain_reason or 'out_of_domain'
-            )
+            # The domain helper classifies both projection and input failures.
+            # Keep its typed refusal reason at this boundary.
+            failure_reason = domain_reason or OutOfDomainReason.OUT_OF_DOMAIN.value
             diagnostics = dict(projection_diagnostics)
             diagnostics.update({
                 'backend_status': 'out_of_domain',
@@ -3764,23 +3795,33 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
 
         if self._bridge == 'subprocess' or capture_native_activities:
             if self._subprocess_pool is not None:
-                timeout_s = (
-                    float(self._config.get(
-                        'warm_call_timeout_s',
-                        MAGEMIN_WARM_CALL_TIMEOUT_S,
-                    ))
-                    if call_timeout_s is None
-                    else min(
-                        float(self._config.get(
-                            'warm_call_timeout_s',
-                            MAGEMIN_WARM_CALL_TIMEOUT_S,
-                        )),
-                        float(call_timeout_s),
-                    )
-                )
+                warm_timeout_s = float(self._config.get(
+                    'warm_call_timeout_s',
+                    MAGEMIN_WARM_CALL_TIMEOUT_S,
+                ))
                 startup_timeout_s = float(self._config.get(
                     'worker_startup_timeout_s', 30.0
                 ))
+                # Bootstrap returns before the binary is executed, so the
+                # first job pays the page-in. Billing that job to the warm
+                # wall makes a cold launch look like an equilibrium timeout:
+                # the freeze gate records environment_retries and the killed
+                # slot is launched again on the retry. Later jobs keep the
+                # warm wall. An explicit call budget is not widened.
+                # First job: max(15, 30) = 30. Parent envelope is
+                # 30 + 30 + 1 + 0.25 + 1.1 + 0.05 = 62.4 s.
+                # Later jobs stay 15 + 30 + 1 + 0.25 + 1.1 + 0.05 = 47.4 s.
+                first_binary_launch = (
+                    call_timeout_s is None
+                    and not self._magemin_pool_job_admitted
+                )
+                if first_binary_launch:
+                    timeout_s = max(warm_timeout_s, startup_timeout_s)
+                elif call_timeout_s is None:
+                    timeout_s = warm_timeout_s
+                else:
+                    timeout_s = min(warm_timeout_s, float(call_timeout_s))
+                self._magemin_pool_job_admitted = True
                 future_timeout_s = WarmEngineWorker._caller_future_timeout_s(
                     timeout_s,
                     startup_timeout_s,

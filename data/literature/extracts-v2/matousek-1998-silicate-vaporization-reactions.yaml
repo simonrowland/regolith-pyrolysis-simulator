@@ -41,8 +41,20 @@ observations:
       tag: not_applicable
       reason: profile p_sat does not use reference_state
     reservoir:
-      tag: unknown
-      reason: no reservoir mapped from source
+      tag: value
+      value:
+        formula: KOH
+        phase:
+          tag: value
+          value: l
+          reason: "d-460 stated default: phase not printed; chose l as stable condensed phase at T; T=1600.15 K; melting_point_K=679.000\
+            \ K from NIST-JANAF 4th table H-009: 679.000\t78.659\t152.322\t100.709\t35.045\tBETA <--> LIQUID"
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: not_applicable
       reason: profile p_sat does not use composition
@@ -80,6 +92,14 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_sat
+    reason: "reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase\
+      \ at T; T=1600.15 K; melting_point_K=679.000 K from NIST-JANAF 4th table H-009: 679.000\t78.659\t152.322\t100.709\t\
+      35.045\tBETA <--> LIQUID"
+    origin: matousek-1998-silicate-vaporization-reactions::matousek_1998_koh_quoted_vapor_pressure::T=1600.15:h=ca971e8e0ef0
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_sat
@@ -208,8 +228,20 @@ observations:
       tag: not_applicable
       reason: profile p_sat does not use reference_state
     reservoir:
-      tag: unknown
-      reason: no reservoir mapped from source
+      tag: value
+      value:
+        formula: NaOH
+        phase:
+          tag: value
+          value: l
+          reason: "d-460 stated default: phase not printed; chose l as stable condensed phase at T; T=1651.15 K; melting_point_K=596.000\
+            \ K from NIST-JANAF 4th table H-033: 596.000\t86.023\t125.110\t77.542\t28.350\tII <--> LIQUID"
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: not_applicable
       reason: profile p_sat does not use composition
@@ -247,6 +279,14 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_sat
+    reason: "reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase\
+      \ at T; T=1651.15 K; melting_point_K=596.000 K from NIST-JANAF 4th table H-033: 596.000\t86.023\t125.110\t77.542\t28.350\t\
+      II <--> LIQUID"
+    origin: matousek-1998-silicate-vaporization-reactions::matousek_1998_naoh_quoted_vapor_pressure::T=1651.15:h=d336c40f26a8
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_sat

@@ -2931,8 +2931,10 @@ observations:
       tag: value
       value: '298.15'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: nbs-1981-tn270-8-alkali-thermochemistry pdftotext-layout.txt:335-336,387 defines gas standard states at unit
+        fugacity and one atmosphere as 101325 pascals.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -5285,8 +5287,10 @@ observations:
       tag: value
       value: '298.15'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: nbs-1981-tn270-8-alkali-thermochemistry pdftotext-layout.txt:335-336,387 defines gas standard states at unit
+        fugacity and one atmosphere as 101325 pascals.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction

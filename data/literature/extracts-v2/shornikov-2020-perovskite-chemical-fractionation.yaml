@@ -105,10 +105,58 @@ observations:
         section: Results
         note: Pure-component vapor pressure reported for CaO.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2020-perovskite-chemical-fractionation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00001514'
+        locator:
+          page: 2
+          published_page: 37
+          pdf_page_index: 1
+          section: Results
+          note: Pure-component vapor pressure reported for CaO.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00001514'
+              locator:
+                page: 2
+                published_page: 37
+                pdf_page_index: 1
+                section: Results
+                note: Pure-component vapor pressure reported for CaO.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 37
+                pdf_page_index: 1
+                section: Results
+                note: Pure-component vapor pressure reported for CaO.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 37
+          pdf_page_index: 1
+          section: Results
+          note: Pure-component vapor pressure reported for CaO.
     output_unit: Pa
     references: []
   provenance:
@@ -216,10 +264,58 @@ observations:
         section: Results
         note: Pure-component vapor pressure reported for TiO2.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2020-perovskite-chemical-fractionation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00002702'
+        locator:
+          page: 2
+          published_page: 37
+          pdf_page_index: 1
+          section: Results
+          note: Pure-component vapor pressure reported for TiO2.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00002702'
+              locator:
+                page: 2
+                published_page: 37
+                pdf_page_index: 1
+                section: Results
+                note: Pure-component vapor pressure reported for TiO2.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 37
+                pdf_page_index: 1
+                section: Results
+                note: Pure-component vapor pressure reported for TiO2.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 37
+          pdf_page_index: 1
+          section: Results
+          note: Pure-component vapor pressure reported for TiO2.
     output_unit: Pa
     references: []
   provenance:
@@ -329,10 +425,62 @@ observations:
         section: Results and discussion
         note: Text assigns this calculated pO to the Zhang et al. (2014) symbols, series III, line 9.; panel=a
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2020-perovskite-chemical-fractionation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000853'
+        locator:
+          page: 3
+          published_page: 38
+          pdf_page_index: 2
+          figure: '2'
+          section: Results and discussion
+          note: Text assigns this calculated pO to the Zhang et al. (2014) symbols, series III, line 9.; panel=a
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000853'
+              locator:
+                page: 3
+                published_page: 38
+                pdf_page_index: 2
+                figure: '2'
+                section: Results and discussion
+                note: Text assigns this calculated pO to the Zhang et al. (2014) symbols, series III, line 9.; panel=a
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 38
+                pdf_page_index: 2
+                figure: '2'
+                section: Results and discussion
+                note: Text assigns this calculated pO to the Zhang et al. (2014) symbols, series III, line 9.; panel=a
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 38
+          pdf_page_index: 2
+          figure: '2'
+          section: Results and discussion
+          note: Text assigns this calculated pO to the Zhang et al. (2014) symbols, series III, line 9.; panel=a
     output_unit: Pa
     references: []
   provenance:

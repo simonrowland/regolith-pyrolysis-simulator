@@ -34,7 +34,9 @@ Fail-loud rules (non-exhaustive; see data/literature/extracts/SCHEMA.md):
   matches "the value is 1." A CSV or TSV source, including a table
   artifact with that suffix, is parsed completely before the locator is
   applied. A cell certifies a stored value only when the whole trimmed,
-  unquoted cell parses to that number, or equals the stored string.
+  unquoted cell parses to that number, equals the stored string, or matches
+  the closed role-aware HTML composite grammar documented beside
+  ``_COMPOSITE_CELL_RE``.
   The comparison is decimal.Decimal of the trimmed, unquoted cell against
   repr of a stored float or str of a stored int. The prose numeric grammar
   is not a gate on a cell, so 91. is 91, 0.9100 is 0.91, 1e-999 is not 0,
@@ -49,9 +51,10 @@ Fail-loud rules (non-exhaustive; see data/literature/extracts/SCHEMA.md):
   A MinerU markdown table is one ``<table>`` line, so a line_range cannot
   isolate a row. ``table_row`` and ``table_column`` (the same indexes as
   ``table_row_number`` and ``table_column_number``) select one cell after
-  the HTML table is parsed, rowspan and colspan included. The stored
-  number must be that whole trimmed cell. A cited span that includes a
-  line of an HTML table and has no ``table_row`` or ``table_column``
+  the HTML table is parsed, rowspan and colspan included. A stored numeric
+  leaf may match its role's composite component; an ``*_as_printed`` string
+  must still equal the whole trimmed cell. A cited span that includes an
+  HTML table line and has no ``table_row`` or ``table_column``
   refuses with ``html_table_requires_cell_address``. A value on a prose
   line in that span still certifies. A value present only in the table
   does not. A superscript cell certifies only when that cell is a
@@ -504,7 +507,63 @@ def _fold_digit_groups(text: str) -> str:
     return "".join(pieces)
 
 
-def _citation_token_matches(text: str) -> list[re.Match[str]]:
+class _CitationTextIndex:
+    """Fold one cited span and index its complete numeric tokens."""
+
+    def __init__(self, text: str):
+        self.original_text = text
+        self.sign_folded_text = _fold_numeric_signs(text)
+        self.digit_group_folded_text = _fold_digit_groups(self.sign_folded_text)
+        self.token_matches = tuple(
+            match
+            for match in _NUMERIC_TOKEN_RE.finditer(self.digit_group_folded_text)
+            if _span_is_complete_printed_value(
+                self.digit_group_folded_text, match.start(), match.end()
+            )
+        )
+        token_matches: dict[str, list[re.Match[str]]] = {}
+        for match in self.token_matches:
+            token_matches.setdefault(match.group(0), []).append(match)
+        self.matches_by_token = {
+            token: tuple(matches) for token, matches in token_matches.items()
+        }
+        self.token_spans = {
+            (match.start(), match.end()): match.group(0)
+            for match in self.token_matches
+        }
+
+
+def _citation_index_contains_text(
+    citation_index: _CitationTextIndex | None, text: str
+) -> bool:
+    """Whether ``text`` is one of the source forms held by this index."""
+    return citation_index is not None and (
+        text is citation_index.original_text
+        or text is citation_index.digit_group_folded_text
+        or text == citation_index.original_text
+        or text == citation_index.digit_group_folded_text
+    )
+
+
+def _cached_citation_text_index(
+    text: str,
+    artifact_key: tuple[Path, str],
+    cache: dict[tuple[Path, str], dict[str, _CitationTextIndex]] | None,
+) -> _CitationTextIndex:
+    """Reuse token work only for this artifact digest and cited text."""
+    if cache is None:
+        return _CitationTextIndex(text)
+    by_text = cache.setdefault(artifact_key, {})
+    index = by_text.get(text)
+    if index is None:
+        index = _CitationTextIndex(text)
+        by_text[text] = index
+    return index
+
+
+def _citation_token_matches(
+    text: str, citation_index: _CitationTextIndex | None = None
+) -> Sequence[re.Match[str]]:
     """Numeric tokens after signs and digit groups are folded.
 
     Spelling equality and string alignment read this list. A sign cannot
@@ -518,6 +577,8 @@ def _citation_token_matches(text: str) -> list[re.Match[str]]:
     not the coverage membership test: a string that contains a digit is
     a measured leaf even when this list is empty.
     """
+    if _citation_index_contains_text(citation_index, text):
+        return citation_index.token_matches
     folded = _fold_digit_groups(_fold_numeric_signs(text))
     return [
         match
@@ -652,7 +713,11 @@ def _token_holds_superscript(text: str, start: int, end: int) -> bool:
     return "^" in text[left:right]
 
 
-def _printed_value_carried(leaf: str, text: str) -> bool:
+def _printed_value_carried(
+    leaf: str,
+    text: str,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
     """True when the folded ``leaf`` occurs in the folded ``text`` whole.
 
     Signs and typographic digit groups are folded on both sides. This is
@@ -666,7 +731,10 @@ def _printed_value_carried(leaf: str, text: str) -> bool:
     so ``1 100`` is not ``1100``. ``SiO2 100`` is not ``SiO2100``.
     """
     leaf = _fold_digit_groups(_fold_numeric_signs(leaf))
-    text = _fold_digit_groups(_fold_numeric_signs(text))
+    if _citation_index_contains_text(citation_index, text):
+        text = citation_index.digit_group_folded_text
+    else:
+        text = _fold_digit_groups(_fold_numeric_signs(text))
     if not leaf:
         return False
     start = 0
@@ -807,6 +875,77 @@ def _whole_cell_number(cell: str) -> Decimal | None:
     return _finite_decimal(folded)
 
 
+# Closed HTML-cell grammar and roles:
+# * <number><unit-token> is the value role only; Zheng–Hu 2018 prints 1500℃.
+# * <number> (± <number>) has value and uncertainty roles; Liao 2023 prints
+#   1235 (± 10).
+# * <number><unit-token>±<number><unit-token> has value and uncertainty roles;
+#   Zheng 2021 prints 1600℃±2℃.
+# The only unit tokens are ℃, °C, and K; ℃ and °C denote the same Celsius
+# unit. This grammar is used only for an addressed MinerU HTML cell. A printed
+# unit requires a known matching leaf unit; no unit conversion occurs.
+_COMPOSITE_UNIT_CANONICAL = {"℃": "celsius", "°C": "celsius", "K": "kelvin"}
+# Only these declared temperature-field suffixes imply a unit. A field must
+# match the listed suffix exactly; an ancestor or longer quantity name is not
+# enough.
+_TEMPERATURE_FIELD_UNIT_SUFFIXES = (
+    ("T_C", "celsius"),
+    ("temperature_C", "celsius"),
+    ("temp_C", "celsius"),
+    ("T_K", "kelvin"),
+    ("temperature_K", "kelvin"),
+    ("temp_K", "kelvin"),
+    ("T_range_K", "kelvin"),
+)
+_COMPOSITE_NUMBER_PATTERN = (
+    r"[-+\u2212]?(?:\d+(?:\.\d*)?|\.\d+)"
+    r"(?:[eE][-+\u2212]?\d+)?"
+)
+_COMPOSITE_UNIT_PATTERN = "(?:" + "|".join(
+    re.escape(unit)
+    for unit in sorted(_COMPOSITE_UNIT_CANONICAL, key=len, reverse=True)
+) + ")"
+_COMPOSITE_CELL_RE = re.compile(
+    rf"(?:(?P<unit_value>{_COMPOSITE_NUMBER_PATTERN})"
+    rf"(?P<unit_token>{_COMPOSITE_UNIT_PATTERN})|"
+    rf"(?P<parenthetical_value>{_COMPOSITE_NUMBER_PATTERN}) \(± "
+    rf"(?P<parenthetical_uncertainty>{_COMPOSITE_NUMBER_PATTERN})\)|"
+    rf"(?P<paired_value>{_COMPOSITE_NUMBER_PATTERN})"
+    rf"(?P<paired_unit>{_COMPOSITE_UNIT_PATTERN})±"
+    rf"(?P<paired_uncertainty>{_COMPOSITE_NUMBER_PATTERN})"
+    rf"(?P<paired_uncertainty_unit>{_COMPOSITE_UNIT_PATTERN}))"
+)
+
+
+def _composite_cell_components(
+    cell: str,
+) -> tuple[str, str | None, str | None, str | None] | None:
+    """Return value, uncertainty, value unit, and uncertainty unit, if exact."""
+    match = _COMPOSITE_CELL_RE.fullmatch(cell.strip())
+    if match is None:
+        return None
+    if match.group("parenthetical_value") is not None:
+        return (
+            _fold_numeric_signs(match.group("parenthetical_value")),
+            _fold_numeric_signs(match.group("parenthetical_uncertainty")),
+            None,
+            None,
+        )
+    if match.group("paired_value") is not None:
+        return (
+            _fold_numeric_signs(match.group("paired_value")),
+            _fold_numeric_signs(match.group("paired_uncertainty")),
+            match.group("paired_unit"),
+            match.group("paired_uncertainty_unit"),
+        )
+    return (
+        _fold_numeric_signs(match.group("unit_value")),
+        None,
+        match.group("unit_token"),
+        None,
+    )
+
+
 def _stored_number_decimal(leaf: int | float) -> Decimal | None:
     """Exact Decimal of a stored int or float.
 
@@ -823,6 +962,24 @@ def _stored_number_decimal(leaf: int | float) -> Decimal | None:
     else:
         return None
     return _finite_decimal(text)
+
+
+def _composite_component_matches(leaf: Any, number_text: str) -> bool:
+    """Compare one printed component to a stored number without float math."""
+    if isinstance(leaf, bool):
+        return False
+    if isinstance(leaf, str):
+        stored = _finite_decimal(_fold_numeric_signs(leaf.strip()))
+    elif isinstance(leaf, (int, float)):
+        stored = _stored_number_decimal(leaf)
+    else:
+        return False
+    printed = _finite_decimal(number_text)
+    return (
+        printed is not None
+        and stored is not None
+        and _same_signed_decimal(printed, stored)
+    )
 
 
 def _cell_certifies_leaf(leaf: Any, cell: str) -> bool:
@@ -888,10 +1045,12 @@ _HTML_TABLE_RE = re.compile(
 # cell keys already written on locators; they are the same indexes.
 _HTML_ROW_KEYS = ("table_row", "table_row_number")
 _HTML_COLUMN_KEYS = ("table_column", "table_column_number")
-# Formula-bearing label keys only. Every other key, and every number, keeps
-# the ordinary token or whole-cell comparison. A space always separates
-# formula tokens. There is no symbol-space-count join.
-_FORMULA_LABEL_KEYS = frozenset({"formula", "species"})
+# Formula-bearing label keys in the extract schema. Every other key, and
+# every number, keeps the ordinary token or whole-cell comparison. A space
+# always separates formula tokens. There is no symbol-space-count join.
+_FORMULA_LABEL_KEYS = frozenset(
+    {"formula", "species", "sample", "analyte", "species_as_printed"}
+)
 
 
 def _html_table_grid(
@@ -1186,7 +1345,11 @@ def _cited_prose_outside_html_tables(text: str, locator: Mapping[str, Any]) -> s
 
 
 def _cited_html_cell(
-    text: str, locator: Mapping[str, Any]
+    text: str,
+    locator: Mapping[str, Any],
+    *,
+    table_cache: dict[tuple[Path, str], list[dict[str, Any]]] | None = None,
+    artifact_key: tuple[Path, str] | None = None,
 ) -> tuple[str | None, tuple[tuple[int, int], ...], str | None, bool, str]:
     """The one cited cell, after the complete table is parsed.
 
@@ -1218,11 +1381,29 @@ def _cited_html_cell(
                 f"line_range {start}-{end} is outside the artifact "
                 f"({line_count} lines)"
             ), False, ""
-    chosen: list[str] = []
-    for match in _HTML_TABLE_RE.finditer(text):
-        start_line, end_line = _html_table_line_bounds(text, match)
+    tables = None
+    if table_cache is not None and artifact_key is not None:
+        tables = table_cache.get(artifact_key)
+    if tables is None:
+        tables = [
+            {
+                "start": start_line,
+                "end": end_line,
+                "html": match.group(0),
+                "parsed": False,
+                "grid": None,
+                "grid_error": None,
+            }
+            for match in _HTML_TABLE_RE.finditer(text)
+            for start_line, end_line in [_html_table_line_bounds(text, match)]
+        ]
+        if table_cache is not None and artifact_key is not None:
+            table_cache[artifact_key] = tables
+    chosen: list[dict[str, Any]] = []
+    for table in tables:
+        start_line, end_line = table["start"], table["end"]
         if span is None:
-            chosen.append(match.group(0))
+            chosen.append(table)
             continue
         range_start, range_end = span
         overlaps = not (range_end < start_line or range_start > end_line)
@@ -1233,14 +1414,18 @@ def _cited_html_cell(
                 f"table on lines {start_line}-{end_line}"
             ), False, ""
         if covers:
-            chosen.append(match.group(0))
+            chosen.append(table)
     if not chosen:
         return None, (), "html_table_absent: cited span has no HTML table", False, ""
     if len(chosen) > 1:
         return None, (), (
             f"html_table_ambiguous: cited span has {len(chosen)} HTML tables"
         ), False, ""
-    grid, grid_error = _html_table_grid(chosen[0])
+    table = chosen[0]
+    if not table["parsed"]:
+        table["grid"], table["grid_error"] = _html_table_grid(table["html"])
+        table["parsed"] = True
+    grid, grid_error = table["grid"], table["grid_error"]
     if grid_error or not grid:
         return None, (), (
             grid_error or "html_table_unparsed: HTML table has no rows"
@@ -1281,8 +1466,29 @@ _SOURCE_ARTIFACT_PREFIXES = (
     "docs/references/",
 )
 _PROGRAM_SOURCE_SUFFIXES = frozenset({".py", ".pyi"})
-# path segments: bare key or key[index_or_id]
-_PATH_SEGMENT_RE = re.compile(r"^([^.\[]+)(?:\[([^\]]*)\])?$")
+# Dotted segments are a key followed by zero or more bracket selectors.
+# Selectors preserve mapping-key / observation-id behavior; a list position
+# must still be an integer.
+_PATH_SEGMENT_RE = re.compile(r"^([^\.\[]+)((?:\[[^\[\]]+\])*)$")
+_PATH_SELECTOR_RE = re.compile(r"\[([^\[\]]+)\]")
+# Amount leaf of a sample starting composition. The generic multi-bracket
+# walker resolves points[0][0]; this shape is an amount only on the
+# initial-composition path (list or tuple component), and is refused elsewhere.
+_COMPONENT_AMOUNT_PATH_SEGMENT_RE = re.compile(r"^components\[(\d+)\]\[1\]$")
+
+
+def _parse_path_segment(segment: str) -> tuple[str, tuple[str, ...]] | None:
+    """Parse one strict dotted-path segment into its key and selectors."""
+    match = _PATH_SEGMENT_RE.fullmatch(segment)
+    if match is None:
+        return None
+    selector_text = match.group(2)
+    selectors = tuple(
+        selector.group(1) for selector in _PATH_SELECTOR_RE.finditer(selector_text)
+    )
+    if "".join(f"[{selector}]" for selector in selectors) != selector_text:
+        return None
+    return match.group(1), selectors
 
 # Path-valued keys that must stay corpus- or repository-relative (never
 # machine-local absolute). This frozenset is the ONE definition of which keys
@@ -1863,18 +2069,37 @@ def _path_is_observation_evidence(path: str) -> bool:
         return False
     if parts[0] != "species":
         return False
-    obs_seg = _PATH_SEGMENT_RE.match(parts[2])
+    obs_seg = _parse_path_segment(parts[2])
     if (
         not obs_seg
-        or obs_seg.group(1) not in ("observations", "context")
-        or obs_seg.group(2) is None
+        or obs_seg[0] not in ("observations", "context")
+        or not obs_seg[1]
     ):
         return False
-    leaf_seg = _PATH_SEGMENT_RE.match(parts[3])
+    leaf_seg = _parse_path_segment(parts[3])
     if not leaf_seg:
         return False
-    name = leaf_seg.group(1)
+    name = leaf_seg[0]
     return name in ("values", "equipment") or name in _SCORED_NUMERIC_CONDITIONS
+
+
+def _path_is_initial_composition_evidence(path: str) -> bool:
+    """True for an exact amount leaf in a sample's starting oxide composition."""
+    if not path or not isinstance(path, str):
+        return False
+    parts = path.split(".")
+    if len(parts) != 6:
+        return False
+    experiment_seg = _parse_path_segment(parts[0])
+    return bool(
+        experiment_seg
+        and experiment_seg[0] == "experiments"
+        and len(experiment_seg[1]) == 1
+        and re.fullmatch(r"\d+", experiment_seg[1][0])
+        and parts[1:5]
+        == ["sample", "initial_composition", "state", "value"]
+        and _COMPONENT_AMOUNT_PATH_SEGMENT_RE.fullmatch(parts[5])
+    )
 
 
 def _sample_expected_value(sample: Mapping[str, Any]) -> Any:
@@ -1998,56 +2223,84 @@ def resolve_field_path(doc: Mapping[str, Any], path: str) -> Any:
 
         species.Fe.observations[fe_alpha_1].values.alpha
         species.Fe.observations[0].values
+        species.Fe.observations[series].values.points[0][0]
     """
     if not path or not isinstance(path, str):
         raise KeyError("empty path")
     cur: Any = doc
-    for raw_seg in path.split("."):
-        m = _PATH_SEGMENT_RE.match(raw_seg)
-        if not m:
+    path_segments = path.split(".")
+    is_initial_composition_path = _path_is_initial_composition_evidence(path)
+    for raw_seg in path_segments:
+        component_amount = _COMPONENT_AMOUNT_PATH_SEGMENT_RE.fullmatch(raw_seg)
+        if component_amount:
+            if not is_initial_composition_path:
+                raise KeyError(
+                    f"malformed path segment {raw_seg!r} in {path!r}"
+                )
+            if not isinstance(cur, Mapping) or "components" not in cur:
+                raise KeyError(
+                    f"missing key 'components' while resolving {path!r}"
+                )
+            components = cur["components"]
+            index = int(component_amount.group(1))
+            if not isinstance(components, list) or index >= len(components):
+                raise KeyError(
+                    f"component index {index} out of range while resolving {path!r}"
+                )
+            component = components[index]
+            if not isinstance(component, (list, tuple)) or len(component) < 2:
+                raise KeyError(
+                    f"component {index} has no amount leaf while resolving {path!r}"
+                )
+            cur = component[1]
+            continue
+        parsed = _parse_path_segment(raw_seg)
+        if parsed is None:
             raise KeyError(f"malformed path segment {raw_seg!r} in {path!r}")
-        key, bracket = m.group(1), m.group(2)
+        key, selectors = parsed
         if not isinstance(cur, Mapping) or key not in cur:
             raise KeyError(f"missing key {key!r} while resolving {path!r}")
         cur = cur[key]
-        if bracket is None:
-            continue
-        # Bracket: integer index into list, or observation_id match in list,
-        # or key into mapping.
-        if isinstance(cur, Mapping):
-            if bracket not in cur:
-                raise KeyError(
-                    f"missing bracket key {bracket!r} while resolving {path!r}"
-                )
-            cur = cur[bracket]
-            continue
-        if isinstance(cur, list):
-            # Prefer integer index when bracket is a bare integer.
-            if re.fullmatch(r"-?\d+", bracket):
-                idx = int(bracket)
-                if idx < 0 or idx >= len(cur):
+        for bracket in selectors:
+            # Bracket: integer index into list, or observation_id match in
+            # list, or key into mapping. Apply each selector in sequence.
+            if isinstance(cur, Mapping):
+                if bracket not in cur:
                     raise KeyError(
-                        f"index {idx} out of range while resolving {path!r}"
+                        f"missing bracket key {bracket!r} while resolving {path!r}"
                     )
-                cur = cur[idx]
+                cur = cur[bracket]
                 continue
-            # Match observation_id (or other id field) in a list of mappings.
-            found = None
-            for item in cur:
-                if isinstance(item, Mapping) and str(item.get("observation_id")) == bracket:
-                    found = item
-                    break
-            if found is None:
-                raise KeyError(
-                    f"no list item with observation_id={bracket!r} "
-                    f"while resolving {path!r}"
-                )
-            cur = found
-            continue
-        raise KeyError(
-            f"cannot apply bracket {bracket!r} to {type(cur).__name__} "
-            f"while resolving {path!r}"
-        )
+            if isinstance(cur, list):
+                # Prefer integer index when bracket is a bare integer.
+                if re.fullmatch(r"-?\d+", bracket):
+                    idx = int(bracket)
+                    if idx < 0 or idx >= len(cur):
+                        raise KeyError(
+                            f"index {idx} out of range while resolving {path!r}"
+                        )
+                    cur = cur[idx]
+                    continue
+                # Match observation_id (or other id field) in a list of mappings.
+                found = None
+                for item in cur:
+                    if (
+                        isinstance(item, Mapping)
+                        and str(item.get("observation_id")) == bracket
+                    ):
+                        found = item
+                        break
+                if found is None:
+                    raise KeyError(
+                        f"no list item with observation_id={bracket!r} "
+                        f"while resolving {path!r}"
+                    )
+                cur = found
+                continue
+            raise KeyError(
+                f"cannot apply bracket {bracket!r} to {type(cur).__name__} "
+                f"while resolving {path!r}"
+            )
     return cur
 
 
@@ -2322,17 +2575,17 @@ def _fidelity_sample_observation_key(
         parts = path.split(".")
         if len(parts) < 4 or parts[0] != "species":
             return None
-        species_match = _PATH_SEGMENT_RE.match(parts[1])
-        observation_match = _PATH_SEGMENT_RE.match(parts[2])
+        species_match = _parse_path_segment(parts[1])
+        observation_match = _parse_path_segment(parts[2])
         if (
             not species_match
-            or species_match.group(2) is not None
+            or species_match[1]
             or not observation_match
-            or observation_match.group(1) != "observations"
-            or observation_match.group(2) is None
+            or observation_match[0] != "observations"
+            or not observation_match[1]
         ):
             return None
-        species_id = species_match.group(1)
+        species_id = species_match[0]
         try:
             observation = resolve_field_path(doc, ".".join(parts[:3]))
         except KeyError:
@@ -2706,10 +2959,10 @@ def _path_selector_names_observation_id(sample: Mapping[str, Any]) -> bool:
     parts = path.split(".")
     if len(parts) < 3:
         return False
-    match = _PATH_SEGMENT_RE.match(parts[2])
-    if not match or match.group(1) != "observations" or match.group(2) is None:
+    match = _parse_path_segment(parts[2])
+    if not match or match[0] != "observations" or not match[1]:
         return False
-    return _INTEGER_SELECTOR_RE.fullmatch(match.group(2)) is None
+    return _INTEGER_SELECTOR_RE.fullmatch(match[1][0]) is None
 
 
 def _sample_attestation_defects(sample: Mapping[str, Any]) -> list[str]:
@@ -2768,10 +3021,10 @@ def _sample_addresses_scored_evidence(sample: Mapping[str, Any]) -> bool:
         parts = path.split(".")
         if len(parts) < 4:
             return False
-        leaf = _PATH_SEGMENT_RE.match(parts[3])
+        leaf = _parse_path_segment(parts[3])
         if not leaf:
             return False
-        name = leaf.group(1)
+        name = leaf[0]
         return name == "values" or name in _SCORED_NUMERIC_CONDITIONS
     return bool(structured_keys)
 
@@ -2892,10 +3145,10 @@ def _path_evidence_address(doc: Mapping[str, Any], path: Any) -> tuple[Any, ...]
     parts = path.split(".")
     if len(parts) < 4:
         return None
-    container_segment = _PATH_SEGMENT_RE.match(parts[3])
+    container_segment = _parse_path_segment(parts[3])
     if container_segment is None:
         return None
-    container = container_segment.group(1)
+    container, container_selectors = container_segment
     if container != "values" and container not in _SCORED_NUMERIC_CONDITIONS:
         return None
     try:
@@ -2906,22 +3159,20 @@ def _path_evidence_address(doc: Mapping[str, Any], path: Any) -> tuple[Any, ...]
         return None
     cur: Any = observation.get(container)
     address: list[Any] = [container]
-    bracket = container_segment.group(2)
-    if bracket is not None:
+    for bracket in container_selectors:
         cur = _step_bracket(cur, bracket, address)
         if cur is _ADDRESS_MISS:
             return None
     for raw in parts[4:]:
-        segment = _PATH_SEGMENT_RE.match(raw)
+        segment = _parse_path_segment(raw)
         if segment is None:
             return None
-        key = segment.group(1)
+        key, selectors = segment
         if not isinstance(cur, Mapping) or key not in cur:
             return None
         cur = cur[key]
         address.append(key)
-        bracket = segment.group(2)
-        if bracket is not None:
+        for bracket in selectors:
             cur = _step_bracket(cur, bracket, address)
             if cur is _ADDRESS_MISS:
                 return None
@@ -3062,6 +3313,9 @@ def _open_source_artifact(
     repository_root: Path,
     corpus_root: Path | None,
     expected_sha256: Any,
+    source_cache: dict[
+        Path, tuple[tuple[int, int, int, int, int], bytes, str, str | None]
+    ] | None = None,
 ) -> tuple[Path | None, bytes | None, str | None, str | None]:
     """Resolve and open one source artifact, returning path, bytes, hash, refusal.
 
@@ -3112,16 +3366,49 @@ def _open_source_artifact(
             None,
             "corpus_artifact_missing" if is_corpus else "artifact_missing",
         )
-    try:
-        blob = resolved.read_bytes()
-    except OSError:
-        return (
-            None,
-            None,
-            None,
-            "corpus_artifact_unreadable" if is_corpus else "artifact_unreadable",
+    if source_cache is None:
+        try:
+            blob = resolved.read_bytes()
+        except OSError:
+            return (
+                None,
+                None,
+                None,
+                "corpus_artifact_unreadable" if is_corpus else "artifact_unreadable",
+            )
+        digest = hashlib.sha256(blob).hexdigest()
+    else:
+        try:
+            stat = resolved.stat()
+        except OSError:
+            return (
+                None,
+                None,
+                None,
+                "corpus_artifact_unreadable" if is_corpus else "artifact_unreadable",
+            )
+        fingerprint = (
+            stat.st_dev,
+            stat.st_ino,
+            stat.st_size,
+            stat.st_mtime_ns,
+            stat.st_ctime_ns,
         )
-    digest = hashlib.sha256(blob).hexdigest()
+        cached = source_cache.get(resolved)
+        if cached is not None and cached[0] == fingerprint:
+            _, blob, digest, _ = cached
+        else:
+            try:
+                blob = resolved.read_bytes()
+            except OSError:
+                return (
+                    None,
+                    None,
+                    None,
+                    "corpus_artifact_unreadable" if is_corpus else "artifact_unreadable",
+                )
+            digest = hashlib.sha256(blob).hexdigest()
+            source_cache[resolved] = (fingerprint, blob, digest, None)
     if is_corpus:
         if expected_sha256 is None:
             return resolved, blob, digest, "artifact_digest_missing"
@@ -3178,6 +3465,9 @@ class _PinnedLeaf:
 
     value: Any
     formula_label: bool
+    role: str = "value"
+    unit: str | None = None
+    as_printed: bool = False
 
 
 def _string_is_plain_number(text: str) -> bool:
@@ -3196,8 +3486,8 @@ def _sample_root_is_formula_label(sample: Mapping[str, Any]) -> bool:
         raw = sample.get(path_keys[0])
         if not isinstance(raw, str):
             return False
-        match = _PATH_SEGMENT_RE.match(raw.split(".")[-1])
-        return bool(match) and match.group(1) in _FORMULA_LABEL_KEYS
+        match = _parse_path_segment(raw.split(".")[-1])
+        return bool(match) and match[0] in _FORMULA_LABEL_KEYS
     for key in ("field", "value_key"):
         name = sample.get(key)
         if isinstance(name, str) and name in _FORMULA_LABEL_KEYS:
@@ -3205,7 +3495,132 @@ def _sample_root_is_formula_label(sample: Mapping[str, Any]) -> bool:
     return False
 
 
-def _pinned_leaves(value: Any, *, formula_label: bool) -> list[_PinnedLeaf]:
+def _sample_field_path(sample: Mapping[str, Any]) -> tuple[str, ...]:
+    """Field names below values/conditions that give a pin its cell role."""
+    path_keys, _structured = _sample_addressing_keys(sample)
+    if len(path_keys) == 1:
+        path = sample.get(path_keys[0])
+        if isinstance(path, str):
+            fields: list[str] = []
+            in_payload = False
+            for raw_segment in path.split("."):
+                parsed = _parse_path_segment(raw_segment)
+                if parsed is None:
+                    return ()
+                key, _selectors = parsed
+                if key == "values":
+                    in_payload = True
+                    continue
+                if not in_payload and key in _SCORED_NUMERIC_CONDITIONS:
+                    in_payload = True
+                    fields.append(key)
+                    continue
+                if in_payload:
+                    fields.append(key)
+            return tuple(fields)
+    for key in ("field", "value_key"):
+        field_name = sample.get(key)
+        if isinstance(field_name, str):
+            return tuple(part for part in field_name.split(".") if part)
+    return ()
+
+
+def _sample_stored_units(
+    sample: Mapping[str, Any], doc: Mapping[str, Any] | None
+) -> Any:
+    """Unit declaration on the sample's observation, if one is stored."""
+    if doc is None:
+        return None
+    path_keys, structured_keys = _sample_addressing_keys(sample)
+    observation = None
+    if len(path_keys) == 1 and isinstance(sample.get(path_keys[0]), str):
+        parts = sample[path_keys[0]].split(".")
+        if len(parts) >= 3 and parts[0] == "species":
+            try:
+                observation = resolve_field_path(doc, ".".join(parts[:3]))
+            except KeyError:
+                return None
+    elif structured_keys and isinstance(sample.get("species"), str):
+        try:
+            observation = _find_observation(
+                doc,
+                species=sample["species"],
+                observation_id=(
+                    str(sample["observation_id"])
+                    if sample.get("observation_id")
+                    else None
+                ),
+                observable=(
+                    str(sample["observable"]) if sample.get("observable") else None
+                ),
+            )
+        except KeyError:
+            return None
+    if isinstance(observation, Mapping):
+        if "units" in observation:
+            return observation["units"]
+        if "unit" in observation:
+            return observation["unit"]
+    return None
+
+
+def _unit_from_stored_description(value: Any) -> str | None:
+    """Canonical unit token, None when absent, or empty when ambiguous/unknown."""
+    if not isinstance(value, str):
+        return None if value is None else ""
+    text = value.strip()
+    if not text:
+        return None
+    return _COMPOSITE_UNIT_CANONICAL.get(text, "")
+
+
+def _stored_unit_for_path(field_path: tuple[str, ...], stored_units: Any) -> str | None:
+    """Unit for one leaf, using only its field name and explicit declaration."""
+    leaf_field = next(
+        (
+            field_name
+            for field_name in reversed(field_path)
+            if not field_name.isdecimal()
+        ),
+        None,
+    )
+    inferred = next(
+        (
+            unit
+            for suffix, unit in _TEMPERATURE_FIELD_UNIT_SUFFIXES
+            if leaf_field == suffix
+        ),
+        None,
+    )
+    if isinstance(stored_units, Mapping):
+        stored_units = (
+            stored_units.get(leaf_field) if leaf_field is not None else None
+        )
+    explicit = _unit_from_stored_description(stored_units)
+    if explicit is None:
+        return inferred
+    if inferred is not None:
+        if explicit in {"celsius", "kelvin"} and explicit != inferred:
+            return ""
+        return inferred
+    return explicit
+
+
+def _composite_role(field_path: tuple[str, ...]) -> str:
+    return (
+        "uncertainty"
+        if any("uncertainty" in field_name.lower() for field_name in field_path)
+        else "value"
+    )
+
+
+def _pinned_leaves(
+    value: Any,
+    *,
+    formula_label: bool,
+    field_path: tuple[str, ...] = (),
+    stored_units: Any = None,
+) -> list[_PinnedLeaf]:
     """Scalar leaves. A mapping key named formula or species marks that child.
 
     The flag does not pass into a child mapping. A list keeps the flag of
@@ -3219,22 +3634,67 @@ def _pinned_leaves(value: Any, *, formula_label: bool) -> list[_PinnedLeaf]:
             _PinnedLeaf(
                 value,
                 formula_label and not _string_is_plain_number(value),
+                _composite_role(field_path),
+                _stored_unit_for_path(field_path, stored_units),
+                any(field_name.endswith("_as_printed") for field_name in field_path),
             )
         ]
     if isinstance(value, bool) or isinstance(value, (int, float)):
-        return [_PinnedLeaf(value, False)]
+        return [
+            _PinnedLeaf(
+                value,
+                False,
+                _composite_role(field_path),
+                _stored_unit_for_path(field_path, stored_units),
+                any(field_name.endswith("_as_printed") for field_name in field_path),
+            )
+        ]
     if isinstance(value, Mapping):
         leaves: list[_PinnedLeaf] = []
         for key, child in value.items():
             child_label = isinstance(key, str) and key in _FORMULA_LABEL_KEYS
-            leaves.extend(_pinned_leaves(child, formula_label=child_label))
+            leaves.extend(
+                _pinned_leaves(
+                    child,
+                    formula_label=child_label,
+                    field_path=field_path + (str(key),),
+                    stored_units=stored_units,
+                )
+            )
         return leaves
     if isinstance(value, (list, tuple)):
         leaves = []
-        for child in value:
-            leaves.extend(_pinned_leaves(child, formula_label=formula_label))
+        for index, child in enumerate(value):
+            leaves.extend(
+                _pinned_leaves(
+                    child,
+                    formula_label=formula_label,
+                    field_path=field_path + (str(index),),
+                    stored_units=stored_units,
+                )
+            )
         return leaves
     return []
+
+
+def _composite_cell_certifies_leaf(leaf: _PinnedLeaf, cell: str) -> bool:
+    """Certify only the role-matched component of one exact HTML-cell form."""
+    if leaf.as_printed:
+        return False
+    components = _composite_cell_components(cell)
+    if components is None:
+        return False
+    value, uncertainty, value_unit, uncertainty_unit = components
+    if leaf.role == "value":
+        number_text, unit_token = value, value_unit
+    elif leaf.role == "uncertainty" and uncertainty is not None:
+        number_text, unit_token = uncertainty, uncertainty_unit
+    else:
+        return False
+    if unit_token is not None:
+        if leaf.unit is None or _COMPOSITE_UNIT_CANONICAL[unit_token] != leaf.unit:
+            return False
+    return _composite_component_matches(leaf.value, number_text)
 
 
 def _numeric_spellings(leaf: int | float) -> set[str]:
@@ -3269,7 +3729,11 @@ def _numeric_spellings(leaf: int | float) -> set[str]:
     return exact
 
 
-def _spelling_is_complete_token(spelling: str, text: str) -> bool:
+def _spelling_is_complete_token(
+    spelling: str,
+    text: str,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
     """True when ``spelling`` is one whole numeric token in ``text``.
 
     The span has to pass ``_span_is_complete_printed_value`` and equal a
@@ -3278,12 +3742,21 @@ def _spelling_is_complete_token(spelling: str, text: str) -> bool:
     groups. The text join lives with the token scan.
     """
     folded = _fold_numeric_signs(spelling)
-    if not _printed_value_carried(folded, text):
+    if not _printed_value_carried(folded, text, citation_index):
         return False
-    return any(match.group(0) == folded for match in _citation_token_matches(text))
+    if _citation_index_contains_text(citation_index, text):
+        return folded in citation_index.matches_by_token
+    return any(
+        match.group(0) == folded
+        for match in _citation_token_matches(text, citation_index)
+    )
 
 
-def _string_leaf_in_text(leaf: str, text: str) -> bool:
+def _string_leaf_in_text(
+    leaf: str,
+    text: str,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
     """Substring match that does not slice a numeric token.
 
     A label with no digit stays a substring. A digit-bearing leaf matches
@@ -3299,22 +3772,33 @@ def _string_leaf_in_text(leaf: str, text: str) -> bool:
     aligned with the citation scan.
     """
     leaf = _fold_numeric_signs(leaf)
-    text = _fold_numeric_signs(text)
+    indexed_text = _citation_index_contains_text(citation_index, text)
+    if indexed_text:
+        text = citation_index.sign_folded_text
+    else:
+        text = _fold_numeric_signs(text)
     if not _string_has_ascii_digit(leaf):
         return leaf in text
     leaf = _fold_digit_groups(leaf)
-    text = _fold_digit_groups(text)
-    if not _printed_value_carried(leaf, text):
+    if indexed_text:
+        text = citation_index.digit_group_folded_text
+    else:
+        text = _fold_digit_groups(text)
+    if not _printed_value_carried(leaf, text, citation_index):
         return False
     if not _parser_reads_every_digit(leaf):
         return True
     leaf_tokens = _citation_token_matches(leaf)
     if not leaf_tokens:
         return True
-    placed = {
-        (match.start(), match.end()): match.group(0)
-        for match in _citation_token_matches(text)
-    }
+    placed = (
+        citation_index.token_spans
+        if indexed_text
+        else {
+            (match.start(), match.end()): match.group(0)
+            for match in _citation_token_matches(text, citation_index)
+        }
+    )
     start = 0
     while True:
         index = text.find(leaf, start)
@@ -3332,7 +3816,11 @@ def _string_leaf_in_text(leaf: str, text: str) -> bool:
         start = index + 1
 
 
-def _leaf_in_text(leaf: Any, text: str) -> bool:
+def _leaf_in_text(
+    leaf: Any,
+    text: str,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
     """True when the opened artifact contains this pinned scalar.
 
     Numeric leaves match a complete token only. Sign and exponent belong to
@@ -3352,16 +3840,16 @@ def _leaf_in_text(leaf: Any, text: str) -> bool:
             is not None
         )
     if isinstance(leaf, int):
-        return _spelling_is_complete_token(str(leaf), text)
+        return _spelling_is_complete_token(str(leaf), text, citation_index)
     if isinstance(leaf, float):
         if not math.isfinite(leaf):
             return False
         return any(
-            _spelling_is_complete_token(spelling, text)
+            _spelling_is_complete_token(spelling, text, citation_index)
             for spelling in _numeric_spellings(leaf)
         )
     if isinstance(leaf, str):
-        return _string_leaf_in_text(leaf, text)
+        return _string_leaf_in_text(leaf, text, citation_index)
     return False
 
 
@@ -3617,6 +4105,12 @@ def _charged_formula_miss(
         if leaf.formula_label and isinstance(leaf.value, str)
     ]
     if not formula_miss:
+        if (
+            cells is not None
+            and len(cells) == 1
+            and _composite_cell_components(cells[0]) is not None
+        ):
+            return False
         # A number on one charged cell stays charged. Spans belong to
         # that cell. A second cell does not type the number.
         if (
@@ -3727,22 +4221,32 @@ def _pinned_leaf_certifies(
     leaf: _PinnedLeaf,
     text: str,
     cells: Sequence[str] | None = None,
+    *,
+    allow_composite: bool = False,
+    citation_index: _CitationTextIndex | None = None,
 ) -> bool:
     """Formula and species labels use the guarded comparison first.
 
     Prose and repository text pass ``text`` and leave ``cells`` unset.
-    An HTML cell, a CSV cell, and a TSV cell pass ``cells``. A formula
+    An HTML cell, a CSV cell, and a TSV cell pass ``cells``. The explicit
+    composite grammar is enabled only for an addressed HTML cell. A formula
     label never falls through to a raw string or numeric match, so an
     identical ``Fe^{2+}`` cell does not certify. Other leaves keep the
-    text token or the whole-cell match.
+    text token or whole-cell match.
     """
     if leaf.formula_label and isinstance(leaf.value, str):
         if cells is None:
             return _formula_label_in_text(leaf.value, text)
         return any(_formula_cell_matches(leaf.value, cell) for cell in cells)
     if cells is None:
-        return _leaf_in_text(leaf.value, text)
-    return any(_cell_certifies_leaf(leaf.value, cell) for cell in cells)
+        return _leaf_in_text(leaf.value, text, citation_index)
+    if allow_composite and leaf.as_printed and isinstance(leaf.value, str):
+        return any(cell.strip() == leaf.value for cell in cells)
+    return any(
+        _cell_certifies_leaf(leaf.value, cell)
+        or (allow_composite and _composite_cell_certifies_leaf(leaf, cell))
+        for cell in cells
+    )
 
 
 def _certification_scalar_leaves(
@@ -3761,14 +4265,28 @@ def _certification_scalar_leaves(
     except KeyError as exc:
         return [], f"locator was not opened: {exc}"
     formula_label = _sample_root_is_formula_label(sample)
-    leaves = _pinned_leaves(expected, formula_label=formula_label)
+    field_path = _sample_field_path(sample)
+    stored_units = _sample_stored_units(sample, doc)
+    leaves = _pinned_leaves(
+        expected,
+        formula_label=formula_label,
+        field_path=field_path,
+        stored_units=stored_units,
+    )
     if doc is not None:
         try:
             resolved = resolve_fidelity_sample(doc, sample)
         except KeyError:
             resolved = None
         if resolved is not None:
-            leaves.extend(_pinned_leaves(resolved, formula_label=formula_label))
+            leaves.extend(
+                _pinned_leaves(
+                    resolved,
+                    formula_label=formula_label,
+                    field_path=field_path,
+                    stored_units=stored_units,
+                )
+            )
     if not leaves:
         return [], "locator was not opened: pinned value has no scalar leaf to find"
     return leaves, None
@@ -3781,6 +4299,15 @@ def _locator_source_blind_reason(
     corpus_root: Path | None,
     doc: Mapping[str, Any] | None = None,
     corpus_mount: CorpusMountTally | None = None,
+    source_cache: dict[
+        Path, tuple[tuple[int, int, int, int, int], bytes, str, str | None]
+    ] | None = None,
+    html_table_cache: dict[
+        tuple[Path, str], list[dict[str, Any]]
+    ] | None = None,
+    citation_text_cache: dict[
+        tuple[Path, str], dict[str, _CitationTextIndex]
+    ] | None = None,
 ) -> _LocatorSourceBlindReason | None:
     """Return a source-blind reason when the locator evidence is inadequate.
 
@@ -3855,6 +4382,7 @@ def _locator_source_blind_reason(
                 repository_root=artifact_root,
                 corpus_root=corpus_root,
                 expected_sha256=locator.get("source_sha256"),
+                source_cache=source_cache,
             )
             if path is not None and blob is not None:
                 # The first opened record candidate decides this key. Discard
@@ -3892,12 +4420,19 @@ def _locator_source_blind_reason(
                 )
                 candidate_reason_codes.add("artifact_is_pdf")
                 break
-            try:
-                text = blob.decode("utf-8")
-            except UnicodeError:
-                candidate_reasons.append(f"{path.name} is not UTF-8 text")
-                candidate_reason_codes.add("artifact_not_utf8")
-                break
+            cached_artifact = (
+                source_cache.get(path) if source_cache is not None else None
+            )
+            text = cached_artifact[3] if cached_artifact is not None else None
+            if text is None:
+                try:
+                    text = blob.decode("utf-8")
+                except UnicodeError:
+                    candidate_reasons.append(f"{path.name} is not UTF-8 text")
+                    candidate_reason_codes.add("artifact_not_utf8")
+                    break
+                if cached_artifact is not None:
+                    source_cache[path] = (*cached_artifact[:3], text)
             if _text_is_extract_document(text):
                 candidate_reasons.append(
                     "locator was not opened: "
@@ -3920,7 +4455,12 @@ def _locator_source_blind_reason(
                     span_error,
                     has_superscript,
                     raw_text,
-                ) = _cited_html_cell(text, locator)
+                ) = _cited_html_cell(
+                    text,
+                    locator,
+                    table_cache=html_table_cache,
+                    artifact_key=(path, _digest or ""),
+                )
                 if cell is None:
                     candidate_reasons.append(
                         span_error or "cited span was not opened"
@@ -3992,7 +4532,9 @@ def _locator_source_blind_reason(
                         ):
                             matched = False
                         else:
-                            matched = _pinned_leaf_certifies(leaf, cell, (cell,))
+                            matched = _pinned_leaf_certifies(
+                                leaf, cell, (cell,), allow_composite=True
+                            )
                         if not matched:
                             missing.append(leaf)
                 charge_cells = (cell,)
@@ -4011,10 +4553,22 @@ def _locator_source_blind_reason(
                     # inside the table needs a cell address. A value on a
                     # prose line in the same span still certifies.
                     prose = _cited_prose_outside_html_tables(text, locator)
+                    citation_index = (
+                        _cached_citation_text_index(
+                            prose, (path, _digest or ""), citation_text_cache
+                        )
+                        if any(
+                            not (leaf.formula_label and isinstance(leaf.value, str))
+                            for leaf in leaves
+                        )
+                        else None
+                    )
                     missing = [
                         leaf
                         for leaf in leaves
-                        if not _pinned_leaf_certifies(leaf, prose)
+                        if not _pinned_leaf_certifies(
+                            leaf, prose, citation_index=citation_index
+                        )
                     ]
                     if missing:
                         candidate_reasons.append(
@@ -4029,10 +4583,22 @@ def _locator_source_blind_reason(
                     key_matched = True
                     break
                 charge_text = cited
+                citation_index = (
+                    _cached_citation_text_index(
+                        cited, (path, _digest or ""), citation_text_cache
+                    )
+                    if any(
+                        not (leaf.formula_label and isinstance(leaf.value, str))
+                        for leaf in leaves
+                    )
+                    else None
+                )
                 missing = [
                     leaf
                     for leaf in leaves
-                    if not _pinned_leaf_certifies(leaf, cited)
+                    if not _pinned_leaf_certifies(
+                        leaf, cited, citation_index=citation_index
+                    )
                 ]
             else:
                 # Parse the complete table, then select. A sliced line is not a table.
@@ -4120,9 +4686,11 @@ def fidelity_source_warnings(
     followed by a digit. A sentence period does not extend the token, so
     ``1`` matches ``the value is 1.``. ``1 K`` is not ``1 KPa`` and ``1``
     is not ``1,000``. A CSV or TSV source is parsed completely before the
-    locator is applied. A cell certifies a stored value only when the whole
-    trimmed, unquoted cell parses to that number, or equals the stored
-    string. ``0.9100`` is ``0.91``. The numbers are ``Decimal`` values,
+    locator is applied. A CSV or TSV cell certifies a stored value only when
+    the whole trimmed, unquoted cell parses to that number, or equals the
+    stored string. An addressed HTML cell also accepts only the exact
+    role-aware composite forms documented beside ``_COMPOSITE_CELL_RE``.
+    ``0.9100`` is ``0.91``. The numbers are ``Decimal`` values,
     so ``1e-999`` is not ``0`` and ``9007199254740993`` is not
     ``9007199254740992``. A trailing dot is the number, so ``91.`` is
     ``91``. The prose numeric grammar is not a gate on a cell. NaN,
@@ -4134,8 +4702,9 @@ def fidelity_source_warnings(
     the sliced lines. A MinerU ``<table>`` on a text artifact is parsed
     whole when the locator carries ``table_row`` and ``table_column``
     (the same indexes as ``table_row_number`` and ``table_column_number``).
-    The stored value must be that whole trimmed cell after rowspan and
-    colspan expansion. A cited span that includes a table line and has
+    Ordinary stored values must be that whole trimmed cell after rowspan and
+    colspan expansion; numeric leaves may also match the closed composite
+    grammar with their declared role and unit. A cited span that includes a table line and has
     neither address refuses with ``html_table_requires_cell_address``.
     A value on a prose line in that span still certifies. A value in
     another row is source-blind. Formula
@@ -4317,6 +4886,15 @@ def fidelity_source_warnings(
     corpus_root = (
         Path(configured_corpus_root).expanduser() if configured_corpus_root else None
     )
+    source_cache: dict[
+        Path, tuple[tuple[int, int, int, int, int], bytes, str, str | None]
+    ] = {}
+    html_table_cache: dict[
+        tuple[Path, str], list[dict[str, Any]]
+    ] = {}
+    citation_text_cache: dict[
+        tuple[Path, str], dict[str, _CitationTextIndex]
+    ] = {}
     for index, sample in enumerate(samples):
         sample_label = f"{label}:fidelity_samples[{index}]"
         if not isinstance(sample, Mapping):
@@ -4353,6 +4931,9 @@ def fidelity_source_warnings(
                 corpus_root=corpus_root,
                 doc=doc,
                 corpus_mount=corpus_mount,
+                source_cache=source_cache,
+                html_table_cache=html_table_cache,
+                citation_text_cache=citation_text_cache,
             )
             if blind:
                 source_blind += 1
@@ -4554,9 +5135,11 @@ def certify_extract_source_fidelity(
     neither neighbour may extend the span. ``1 K`` is not ``1 KPa`` and
     ``1`` is not ``1,000``. A sentence period does not extend the span, so
     ``1`` matches ``the value is 1.``. A CSV or TSV source is parsed
-    completely before the locator is applied. A cell certifies a stored
-    value only when the whole trimmed, unquoted cell parses to that
-    number, or equals the stored string. ``0.9100`` is ``0.91``. The
+    completely before the locator is applied. A CSV or TSV cell certifies a
+    stored value only when the whole trimmed, unquoted cell parses to that
+    number, or equals the stored string. An addressed HTML cell also accepts
+    only the exact role-aware composite forms documented beside
+    ``_COMPOSITE_CELL_RE``. ``0.9100`` is ``0.91``. The
     numbers are ``Decimal`` values, so ``1e-999`` is not ``0`` and
     ``9007199254740993`` is not ``9007199254740992``. A trailing dot is
     the number, so ``91.`` is ``91``. The prose numeric grammar is not a
@@ -4974,10 +5557,8 @@ def _check_fidelity_sample_shape(
     """Validate one fidelity sample's structure (path-based or structured).
 
     When ``enforce_observation_paths`` is True (non-allowlisted / new extracts),
-        path-based samples must pin under
-        ``species.*.(observations|context)[...].(values|equipment|<condition>)``
-        so metadata-only paths cannot satisfy the gate. ``<condition>`` is
-        a scored numeric condition.
+        path-based samples must pin observation evidence or a sample starting
+        composition amount, so unrelated metadata cannot satisfy the gate.
     """
     path_keys, structured_keys = _sample_addressing_keys(sample)
     path = sample.get(path_keys[0]) if len(path_keys) == 1 else None
@@ -4997,11 +5578,15 @@ def _check_fidelity_sample_shape(
                 f"{sp}: structured sample requires observation_id and/or observable"
             )
     if path and enforce_observation_paths:
-        if not _path_is_observation_evidence(str(path)):
+        if not (
+            _path_is_observation_evidence(str(path))
+            or _path_is_initial_composition_evidence(str(path))
+        ):
             errors.append(
                 f"{sp}: path-based fidelity sample on new extracts must pin "
-                f"observation or context evidence "
-                f"(species.*.(observations|context)[id].(values|equipment|<condition>)...); "
+                f"observation or sample initial-composition evidence "
+                f"(species.*.(observations|context)[id].(values|equipment|<condition>)... "
+                f"or experiments[index].sample.initial_composition.state.value.components[index][1]); "
                 f"got path={path!r} (metadata-only paths refused)"
             )
     if "value" not in sample and "draft_value" not in sample:

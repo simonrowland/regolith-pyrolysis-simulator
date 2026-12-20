@@ -89,9 +89,11 @@ def test_runner_section_layout_matches_pinned_expectations(generated_runner_sect
     expected = json.loads(LAYOUT.read_text(encoding="utf-8"))
     assert set(expected) == set(generated_runner_sections)
     # The split adds one stage_4b_k_trap inventory section. The lunar fixture
-    # now also carries the alkali cartridge and its solid residue, plus
+    # carries the alkali cartridge and its solid residue; ferric-first removes
     # metal_phase, metal_phase_bottom_pool, and seven late stratification
-    # records. 523 + 11 = 534. Mars and CI keep their section counts.
+    # records from hours 18-24 because no Fe0 pool forms. Mars and CI keep their
+    # section counts.
+    # Regenerated again on Mac-Studio-256-3 at ff8e137536 over green 8d957d27e2.
     for scenario, (_, directory) in generated_runner_sections.items():
         files = read_sections(directory)
         # Content pins certify the historical migration, not future golden values.

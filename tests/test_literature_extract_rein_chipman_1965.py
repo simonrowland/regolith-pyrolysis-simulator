@@ -149,6 +149,7 @@ def test_rein_chipman_isolated_migration_and_source_pins(tmp_path):
     assert "each stored composition lies on its labelled contour" in extraction_method
 
     document = migrate.load_yaml(EXTRACT)
+    assert document["experiments"][0]["method"] == "static_equilibrium"
     species = document["species"]
     silica = species["SiO2"]
     isolated_extract = tmp_path / EXTRACT.relative_to(ROOT)

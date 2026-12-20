@@ -120,6 +120,8 @@ from simulator.chemistry.melt_activity import (  # noqa: E402
     melt_oxide_activity,
     normalize_high_t_melt_activity,
     single_cation_mole_fractions,
+    vapour_compiled_source_activity,
+    vapour_legacy_oxide_activity,
 )
 from simulator.melt_backend import openimcc_bridge  # noqa: E402
 from simulator.physical_constants import (  # noqa: E402
@@ -305,10 +307,7 @@ def _attach_pO2_floor_inversion_notices(
 ) -> dict[str, dict[str, Any]]:
     """Single choke: flag published metal P that used the pO2 floor."""
 
-    from simulator.vapour_rail.instrumentation import (
-        merge_public_notice,
-        public_carrier_notices,
-    )
+    from simulator.vapour_rail.instrumentation import public_carrier_notices
 
     notices: dict[str, dict[str, Any]] = {}
     token = MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
@@ -326,17 +325,10 @@ def _attach_pO2_floor_inversion_notices(
         if notice is None:
             continue
         notices[str(species)] = notice
-        # Typed oxide provenance stores every notice as a list. A direct
-        # dict makes a consumer iterating records receive string keys.
-        # The species map above stays one body per species.
-        merge_public_notice(provenance, "floor_inversion_notice", notice)
-        # Dual-write this floor notice onto extrapolation_notice so
-        # wall/Pareto keep the existing field. Do not replace a
-        # temperature-range notice the collector already sees on that key.
-        if "extrapolation_notice" not in public_carrier_notices(provenance):
-            # Typed provenance stores a list. The physics digest projects a
-            # one-element list back to the legacy dict before it hashes.
-            merge_public_notice(provenance, "extrapolation_notice", notice)
+        provenance["floor_inversion_notice"] = notice
+        # Preserve existing singular or plural extrapolation notices.
+        if not public_carrier_notices(provenance).get("extrapolation_notice"):
+            provenance["extrapolation_notice"] = notice
         vapor_pressure_provenance[str(species)] = provenance
         source = str(vapor_pressure_sources.get(species) or "")
         if source and token not in source.split(":"):
@@ -4313,6 +4305,10 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     "raw_metal_activity_root": metal_activity_root,
                     "source_label": source_label,
                 }
+                if species in metal_extrapolations:
+                    provenance["extrapolation_notice"] = dict(
+                        metal_extrapolations[species]
+                    )
                 if P_reference_Pa is not None:
                     provenance["P_reference_Antoine_Pa"] = P_reference_Pa
                 if reconstructed_vapor_limit is not None:
@@ -4365,6 +4361,8 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
         from simulator.vapour_rail.catalog import CatalogCompileError
         from simulator.vapour_rail.instrumentation import (
             apply_public_carrier_notices,
+            explicit_singular_notice,
+            merge_public_notice,
         )
 
         for name, data in oxide_vapors_data.items():
@@ -4457,16 +4455,16 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 )
                 if oxide_activity is None:
                     continue
-                if data.get("source_activity_basis") == "parent_oxide":
-                    a_ox = oxide_activity.thermodynamic_parent_activity()
-                    reported_activity = a_ox
-                else:
-                    # Legacy single-cation reaction fits declare their own
-                    # exponent-adjusted compatibility basis.
-                    a_ox = oxide_activity.equivalent_parent_activity(
-                        activity_exponent
-                    )
-                    reported_activity = oxide_activity.activity
+                # Same source activity the oxide-activity bridge passes.
+                # Parent-oxide rows use a_single**cations. Every other row
+                # passes the single-cation activity and the compiled
+                # evaluator applies its exponent once.
+                reported_activity = vapour_compiled_source_activity(
+                    oxide_activity, data
+                )
+                a_ox = vapour_legacy_oxide_activity(
+                    oxide_activity, data, activity_exponent
+                )
                 if oxide_activity.activity <= 0.0 or (
                     not retain_analytical_channel
                     and oxide_activity.activity <= 1e-10
@@ -4756,34 +4754,52 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     "activity_factor": activity_factor,
                     "source_label": source_label,
                 }
+                provenance = vapor_pressure_provenance[name]
+                receipt = (
+                    transport_o2.observation_or_setpoint_receipt
+                    if (
+                        compiled_evaluator is None
+                        or compiled_evaluator.oxygen_fugacity_channel
+                        != "intrinsic_melt"
+                    )
+                    else None
+                )
+                primary_notice = None
                 if compiled_evaluator is not None:
-                    apply_public_carrier_notices(
-                        vapor_pressure_provenance[name], evaluation
+                    evaluation_notice = explicit_singular_notice(
+                        evaluation, "extrapolation_notice"
                     )
-                elif pO2_scaled:
-                    apply_public_carrier_notices(
-                        vapor_pressure_provenance[name],
-                        transport_o2.observation_or_setpoint_receipt,
-                    )
+                    primary_notice = primary_notice or evaluation_notice
+                    apply_public_carrier_notices(provenance, evaluation)
+                receipt_notice = (
+                    explicit_singular_notice(receipt, "extrapolation_notice")
+                    if pO2_scaled
+                    else None
+                )
+                primary_notice = primary_notice or receipt_notice
+                if pO2_scaled:
+                    apply_public_carrier_notices(provenance, receipt)
                 if source_activity_floor_notice is not None:
-                    from simulator.vapour_rail.instrumentation import (
-                        merge_public_notice,
+                    provenance["source_activity_floor_notice"] = dict(
+                        source_activity_floor_notice
                     )
-
-                    # Same writer as the floor notice. A one-element list
-                    # built here would be a second publisher.
                     merge_public_notice(
-                        vapor_pressure_provenance[name],
-                        "source_activity_floor_notice",
-                        source_activity_floor_notice,
-                    )
-                    # Distinct from a temperature-range notice already on
-                    # the key. Exact duplicates collapse.
-                    merge_public_notice(
-                        vapor_pressure_provenance[name],
+                        provenance,
                         "extrapolation_notice",
                         source_activity_floor_notice,
                     )
+                    primary_notice = primary_notice or dict(
+                        source_activity_floor_notice
+                    )
+                if primary_notice is None:
+                    provenance.pop("extrapolation_notice", None)
+                else:
+                    merge_public_notice(
+                        provenance,
+                        "extrapolation_notice",
+                        primary_notice,
+                    )
+                    provenance["extrapolation_notice"] = dict(primary_notice)
                 if compiled_evaluator is not None:
                     vapor_pressure_provenance[name][
                         "P_reference_model_Pa"
@@ -4831,18 +4847,12 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 notice.setdefault("reason", reason)
                 provenance = vapor_pressure_provenance.get(species)
                 if provenance is not None:
-                    # A temperature-range notice joins any disclosure already
-                    # on the key. Replacing the key would drop a distinct
-                    # floor or admission notice. Exact duplicates collapse.
-                    from simulator.vapour_rail.instrumentation import (
-                        merge_public_notice,
-                    )
-
                     merge_public_notice(
                         provenance,
                         "extrapolation_notice",
                         notice,
                     )
+                    provenance["extrapolation_notice"] = dict(notice)
 
         # YAML authority/bracket labels (pressure-neutral; Bug B pattern).
         species_authority: dict[str, dict[str, Any]] = {}

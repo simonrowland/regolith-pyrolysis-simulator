@@ -1646,11 +1646,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id126 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge C3 (2).}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id126
+        locator: &id126 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge C3 (2).; row=C3 (2)}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id146
           composition:
@@ -2317,11 +2317,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id182 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge C5 (1).}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id182
+        locator: &id182 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge C5 (1).; row=C5 (1)}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id193
           composition:
@@ -3270,11 +3270,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id254 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge C5 (3).}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id254
+        locator: &id254 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge C5 (3).; row=C5 (3)}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id259
           composition:
@@ -3846,11 +3846,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id292 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge C7.}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id292
+        locator: &id292 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge C7.; row=C7}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id297
           composition:
@@ -4461,11 +4461,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id327 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge C9 (2).}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id327
+        locator: &id327 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge C9 (2).; row=C9 (2)}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id332
           composition:
@@ -5073,11 +5073,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id362 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge D2.}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id362
+        locator: &id362 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge D2.; row=D2}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id367
           composition:
@@ -6191,11 +6191,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id474 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge B6 (2).}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id474
+        locator: &id474 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge B6 (2).; row=B6 (2)}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id481
           composition:
@@ -6826,11 +6826,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id511 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge B8 (1).}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id511
+        locator: &id511 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge B8 (1).; row=B8 (1)}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id518
           composition:
@@ -7424,11 +7424,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id550 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge B8 (2).}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id550
+        locator: &id550 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge B8 (2).; row=B8 (2)}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id556
           composition:
@@ -8364,11 +8364,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id614 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge C1 (1).}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id614
+        locator: &id614 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge C1 (1).; row=C1 (1)}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id618
           composition:
@@ -8962,11 +8962,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id649 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge C1 (2).}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id649
+        locator: &id649 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge C1 (2).; row=C1 (2)}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id654
           composition:
@@ -9864,11 +9864,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id712 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge C3 (1).}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id712
+        locator: &id712 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge C3 (1).; row=C3 (1)}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id715
           composition:
@@ -10979,11 +10979,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id786 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge C3 (3).}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id786
+        locator: &id786 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge C3 (3).; row=C3 (3)}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id789
           composition:
@@ -12433,11 +12433,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id880 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge C5 (2).}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id880
+        locator: &id880 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge C5 (2).; row=C5 (2)}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id884
           composition:
@@ -13007,11 +13007,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id918 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge 19B2.}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id918
+        locator: &id918 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge 19B2.; row=19B2}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id925
           composition:
@@ -13638,11 +13638,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id956 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge B4.}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id956
+        locator: &id956 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge B4.; row=B4}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id964
           composition:
@@ -14250,11 +14250,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id994 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge B6.}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id994
+        locator: &id994 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge B6.; row=B6}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id997
           composition:
@@ -14861,11 +14861,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id1027 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge B8.}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id1027
+        locator: &id1027 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge B8.; row=B8}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id1030
           composition:
@@ -15467,11 +15467,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id1060 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge C1.}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id1060
+        locator: &id1060 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge C1.; row=C1}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id1064
           composition:
@@ -16072,11 +16072,11 @@ runs:
           decided_by:
             worker: harvest-hashimoto-1983
             date: '2026-09-19'
-            evidence: &id1097 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
+            evidence: {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical
                 charge 20B2.}
         notices: *id001
         source_id: kems-015-hashimoto-1983
-        locator: *id1097
+        locator: &id1097 {published_page: 116, pdf_page_index: 5, table: '3', note: Run-mapped Fe Table 3 observation for printed physical charge 20B2.; row=20B2}
         read_from: pdf:kems-015-hashimoto-1983
         point_conditions: &id1102
           composition:

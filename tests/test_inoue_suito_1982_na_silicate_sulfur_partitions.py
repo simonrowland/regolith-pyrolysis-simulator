@@ -2,17 +2,33 @@ from __future__ import annotations
 
 import csv
 import re
+import subprocess
+import warnings
 from copy import deepcopy
 from dataclasses import replace
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+import pytest
 import yaml
 
+import simulator.battery.migrate as migrate_module
+from simulator.battery.enums import EvidenceClass, NoticeKind, Quantity, ValueKind
+from simulator.battery.fo2_ladder import (
+    _declared_static_oxygen_pressure,
+    fo2_tier_notice,
+    resolve_row_fo2,
+)
 from simulator.battery.migrate import to_plain
-from simulator.battery.enums import EvidenceClass, ValueKind
+from simulator.battery.score import (
+    FLAGGED_STRATUM_APPROXIMATE_PRESSURE,
+    flagged_strata,
+)
+from simulator.battery.source_declarations import SOURCE_DECLARATIONS, SourceRule
 from simulator.battery.consumer_inputs import collect_consumer_inputs
 from simulator.battery.generators.bench import activity_request_for_engine
+from simulator.physical_constants import ATM_PA_DECIMAL, BAR_PA_DECIMAL
+from simulator.source_ids import INOUE_SUITO_VANADIUM_SOURCE_ID
 from tests.battery.test_bench_generators import case as consumer_case
 from tests.battery.factories import migrate_one_extract
 
@@ -54,6 +70,27 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
     table3_start = contexts["inoue_suito_1982_table3_starting_compositions"]["values"]["table_transcription"]
     assert {row["sample_id"]: row["metal_S"] for row in table1_start} == table1_initial_s
     assert {row["sample_id"]: row["metal_S"] for row in table3_start} == table3_initial_s
+    experiments = {row["experiment_id"]: row for row in doc["experiments"]}
+    for table, start_rows, components in (
+        (
+            "1",
+            table1_start,
+            (("Na2O", "slag_Na2O"), ("SiO2", "slag_SiO2"), ("Na2S", "slag_Na2S")),
+        ),
+        (
+            "3",
+            table3_start,
+            (("Na2O", "slag_Na2O"), ("SiO2", "slag_SiO2"), ("CaO", "slag_CaO")),
+        ),
+    ):
+        for starting_row in start_rows:
+            initial = experiments[
+                f"table{table}-sample-{starting_row['sample_id']}"
+            ]["sample"]["initial_composition"]["state"]["value"]
+            assert dict(initial["components"]) == {
+                formula: starting_row[column]
+                for formula, column in components
+            }
 
     source_rows = {
         row["observation_id"]: row
@@ -560,9 +597,8 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
     identity = to_plain(table1)["identity"]
     assert identity["temperature_K"]["value"] == "1523.15"
     assert identity["composition"]["tag"] == "value"
-    assert identity["composition"]["value"]["components"][0][0] == "Na2O"
-    assert identity["composition"]["value"]["components"][0][1] == (
-        "0.5243123222611378361025552212"
+    assert identity["composition"]["value"]["input_provenance"] == (
+        "printed_starting_bulk"
     )
     assert identity["total_pressure_Pa"]["tag"] == "unknown"
     assert identity["fO2_Pa"]["tag"] == "unknown"
@@ -575,9 +611,19 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
         value = state.get("value") or {}
         if state.get("tag") == "value" and value.get("amount_basis") == "mass_percent":
             final_composition_rows[observation_id] = composition
-    assert len(final_composition_rows) == 185
+    # Phase-output rows no longer carry their analyzed final slag as an input;
+    # only unaffected non-phase rows retain this composition condition.
+    assert len(final_composition_rows) == 66
+    refused_compositions = {}
     for observation_id, composition in final_composition_rows.items():
         sample_id = re.search(r"_t[12]_sample_(\d+)_", observation_id).group(1)
+        source_row = source_rows[observation_id]
+        source_quantity = source_row["values"]["quantity"]
+        source_experiment = experiments.get(source_row.get("experiment"), {})
+        has_starting_composition = (
+            isinstance(source_experiment.get("sample"), dict)
+            and source_experiment["sample"].get("initial_composition") is not None
+        )
         locator = composition["locator"]
         assert locator["page"] == 6
         assert locator["table"] == "1"
@@ -586,14 +632,84 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
         assert all(Decimal(amount) != 0 for _, amount in source_components)
         migrated_conditions = to_plain(by_id[observation_id])["point_conditions"]
         migrated_composition = migrated_conditions["composition"]
-        assert migrated_composition["locator"]["page"] == 6
-        assert migrated_composition["locator"]["table"] == "1"
-        migrated_components = to_plain(by_id[observation_id])["identity"]["composition"]["value"]["components"]
-        assert all(Decimal(amount) != 0 for _, amount in migrated_components)
+        state = migrated_composition["state"]
+        if (
+            source_quantity == "equilibrium_phase_composition"
+            and has_starting_composition
+        ):
+            input_locator = migrated_composition["locator"]
+            assert input_locator["page"] == 5
+            assert input_locator["table"] == "1"
+            assert f"row_label={sample_id}" in input_locator["note"]
+            assert "column_header=initial slag composition" in input_locator["note"]
+            identity_composition = to_plain(by_id[observation_id])["identity"][
+                "composition"
+            ]
+            if state["tag"] == "value":
+                assert state["value"]["amount_basis"] == "mole_fraction"
+                assert identity_composition["tag"] == "value"
+                assert identity_composition["value"]["input_provenance"] == (
+                    "printed_starting_bulk"
+                )
+            else:
+                raise AssertionError((observation_id, state))
+        else:
+            if state["tag"] == "unknown":
+                refused_compositions[observation_id] = state["reason"]
+            else:
+                assert state["tag"] == "value"
+                assert state["value"]["amount_basis"] == "mole_fraction"
+                migrated_components = state["value"]["components"]
+                assert all(Decimal(amount) != 0 for _, amount in migrated_components)
+            assert migrated_composition["locator"]["page"] == 6
+            assert migrated_composition["locator"]["table"] == "1"
+    expected_partial_analysis_sums = {
+        "inoue_suito_1982_t1_sample_100_normalized_sodium_loss_rate": "94.6121",
+        "inoue_suito_1982_t1_sample_101_normalized_sodium_loss_rate": "90.4634",
+        "inoue_suito_1982_t1_sample_108_normalized_sodium_loss_rate": "90.3332",
+        "inoue_suito_1982_t1_sample_99_normalized_sodium_loss_rate": "94.8721",
+        "inoue_suito_1982_t2_sample_98_metal_Si_callow_calculation_si_in_metal_w": "94.439",
+        "inoue_suito_1982_t2_sample_98_metal_Si_charles_calculation_si_in_metal_": "94.439",
+        "inoue_suito_1982_t2_sample_98_metal_Si_observed_si_in_metal_wt": "94.439",
+        "inoue_suito_1982_t2_sample_99_metal_Si_callow_calculation_si_in_metal_w": "94.8721",
+        "inoue_suito_1982_t2_sample_99_metal_Si_charles_calculation_si_in_metal_": "94.8721",
+        "inoue_suito_1982_t2_sample_99_metal_Si_observed_si_in_metal_wt": "94.8721",
+        "inoue_suito_1982_t2_sample_100_metal_Si_callow_calculation_si_in_metal_w": "94.6121",
+        "inoue_suito_1982_t2_sample_100_metal_Si_charles_calculation_si_in_metal_": "94.6121",
+        "inoue_suito_1982_t2_sample_101_metal_Si_callow_calculation_si_in_metal_w": "90.4634",
+        "inoue_suito_1982_t2_sample_101_metal_Si_charles_calculation_si_in_metal_": "90.4634",
+    }
+    assert set(refused_compositions) == set(expected_partial_analysis_sums), "\n".join(
+        f"{observation_id}: {reason}"
+        for observation_id, reason in sorted(refused_compositions.items())
+    )
+    assert refused_compositions == {
+        observation_id: (
+            "mass-percent composition is not usable: mass-percent composition "
+            f"is a partial analysis: kept sum={kept_sum} wt% is below 95 wt%"
+        )
+        for observation_id, kept_sum in expected_partial_analysis_sums.items()
+    }
     for row in (table1, table2, table3):
         axes = to_plain(row)["identity"]
         assert axes["temperature_K"]["tag"] == "value"
-        assert axes["composition"]["tag"] == "value"
+        if row is table1:
+            assert axes["composition"]["tag"] == "value"
+            assert axes["composition"]["value"]["input_provenance"] == (
+                "printed_starting_bulk"
+            )
+        elif row is table2:
+            table2_id = row.observation_id.split("::", 1)[-1]
+            assert axes["composition"]["tag"] == "unknown"
+            assert axes["composition"]["reason"] == refused_compositions[
+                table2_id
+            ]
+        else:
+            assert axes["composition"]["tag"] == "value"
+            assert (
+                axes["composition"]["value"]["input_provenance"]
+                == "printed_starting_bulk"
+            )
         assert axes["total_pressure_Pa"]["tag"] == "unknown"
         assert axes["fO2_Pa"]["tag"] == "unknown"
     unknown_quantities = {
@@ -629,13 +745,45 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
         for row in result.observations.values()
         if to_plain(row)["identity"].get("composition", {"tag": "unknown"})["tag"] != "value"
     }
-    assert unknown_compositions == {
+    expected_unknown_compositions = {
         "inoue_suito_1982_log_fS_1250C",
         "inoue_suito_1982_log_fS_1350C",
         "inoue_suito_1982_delta_log_pNa_1250C",
         "inoue_suito_1982_delta_log_pNa_1350C",
         "inoue_suito_1982_eq20_pNa_1300C",
         "inoue_suito_1982_eq20_pNa_1400C",
+    }
+    for row in result.observations.values():
+        plain = to_plain(row)
+        point_composition = (plain.get("point_conditions") or {}).get(
+            "composition"
+        )
+        if point_composition is None:
+            continue
+        point_state = point_composition["state"]
+        identity_composition = plain["identity"].get(
+            "composition", {"tag": "unknown"}
+        )
+        observation_id = row.observation_id.split("::", 1)[-1]
+        source_row = source_rows[observation_id]
+        source_experiment = experiments.get(source_row.get("experiment"), {})
+        has_starting_composition = (
+            isinstance(source_experiment.get("sample"), dict)
+            and source_experiment["sample"].get("initial_composition") is not None
+        )
+        if point_state["tag"] == "unknown":
+            expected_unknown_compositions.add(observation_id)
+            assert identity_composition == point_state, observation_id
+        elif has_starting_composition:
+            assert point_state["tag"] == "value"
+            assert identity_composition["tag"] == "value", observation_id
+            assert (
+                identity_composition["value"]["components"]
+                == point_state["value"]["components"]
+            ), observation_id
+    assert unknown_compositions == expected_unknown_compositions, {
+        "unexpected": sorted(unknown_compositions - expected_unknown_compositions),
+        "missing": sorted(expected_unknown_compositions - unknown_compositions),
     }
 
     # Mutation pin: changing the source cell changes the migrated value, so the
@@ -664,3 +812,358 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
         if row.observation_id.endswith("inoue_suito_1982_t1_sample_15_metal_S_metal_s_wt")
     )
     assert changed.value.point == Decimal("0.0014")
+
+
+def test_inoue_final_slag_rows_use_source_initial_slag_not_their_assay() -> None:
+    doc = yaml.safe_load(SOURCE.read_text(encoding="utf-8"))
+    migrator = migrate_one_extract(
+        ROOT,
+        SOURCE,
+        index={SOURCE_ID: {**doc["source"], "source_id": SOURCE_ID}},
+        aliases={},
+    )
+    migrator.finalize()
+    migrated = {
+        row.observation_id.split("::", 1)[-1]: row
+        for row in migrator.result.observations.values()
+    }
+    source_slag_rows = [
+        row
+        for species in doc["species"].values()
+        for row in species.get("observations", [])
+        if row["values"].get("quantity") == "equilibrium_phase_composition"
+        and row["values"].get("phase_label") == "slag"
+        and re.match(r"inoue_suito_1982_t[13]_sample_", row["observation_id"])
+        and row["values"].get("value") is not None
+    ]
+    assert len(source_slag_rows) == 161
+
+    for source_row in source_slag_rows:
+        source_id = source_row["observation_id"]
+        assert "composition" not in (source_row.get("point_conditions") or {})
+        observation = migrated[source_id]
+        assert observation.value.point == Decimal(source_row["values"]["value"])
+        assert observation.identity.temperature_K is not None
+        assert observation.identity.temperature_K.is_value
+        assert observation.point_conditions
+        assert all(
+            condition.locator is not None
+            for condition in observation.point_conditions.values()
+        )
+        input_condition = observation.point_conditions["composition"]
+        assert input_condition.locator is not None
+        assert input_condition.locator.page in {5, 7}
+        assert input_condition.locator.table in {"1", "3"}
+        input_note = input_condition.locator.note or ""
+        sample_id = source_row["values"]["sample_id"]
+        assert f"row_label={sample_id}" in input_note
+        assert "column_header=initial slag composition" in input_note
+        composition = observation.identity.composition
+        assert composition is not None
+        assert composition.is_value, (source_id, composition)
+        assert composition.value.input_provenance == "printed_starting_bulk"
+        open_system = [
+            notice
+            for notice in observation.notices
+            if notice.band == "open_system_starting_bulk"
+        ]
+        assert len(open_system) == 1, (
+            source_id,
+            migrator.result.experiments[observation.experiment_id].sample.characterization,
+            composition,
+            observation.point_conditions,
+            observation.notices,
+        )
+        if sample_id in {"98", "103", "104"}:
+            assert "dash in printed Na-loss column" in open_system[0].reason
+            assert "default=no evaporation correction" in open_system[0].reason
+        else:
+            assert "source-located Na loss rate" in open_system[0].reason
+        slag_only = [
+            notice
+            for notice in observation.notices
+            if notice.band == "slag_only_starting_bulk_metal_ratio_unprinted"
+        ]
+        assert len(slag_only) == 1
+        assert slag_only[0].authority.value == "bridge"
+
+    table3_metal = migrated[
+        "inoue_suito_1982_t3_sample_102_metal_S_metal_s_wt"
+    ]
+    assert table3_metal.identity.composition is not None
+    assert table3_metal.identity.composition.is_value
+    assert table3_metal.identity.composition.value.input_provenance == (
+        "printed_starting_bulk"
+    )
+    table3_metal_start = table3_metal.point_conditions["composition"]
+    assert table3_metal_start.locator is not None
+    assert table3_metal_start.locator.page == 7
+    assert table3_metal_start.locator.table == "3"
+    assert "row_label=102" in (table3_metal_start.locator.note or "")
+    assert "column_header=initial slag composition" in (
+        table3_metal_start.locator.note or ""
+    )
+
+    sample16_silica = migrated[
+        "inoue_suito_1982_t1_sample_16_slag_SiO2_slag_sio2_wt"
+    ]
+    assert sample16_silica.identity.composition is not None
+    assert sample16_silica.identity.composition.is_value
+    assert sample16_silica.identity.composition.value.input_provenance == (
+        "printed_starting_bulk"
+    )
+    assert "Na2S" not in dict(sample16_silica.identity.composition.value.components)
+    capability_gap = [
+        notice
+        for notice in sample16_silica.notices
+        if notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+        and "engine_capability_gap:" in notice.reason
+    ]
+    assert len(capability_gap) == 1
+    assert "Na2S=2.18 wt%" in capability_gap[0].reason
+    assert "without zeroing" in capability_gap[0].reason
+    assert any(
+        notice.band == "slag_only_starting_bulk_metal_ratio_unprinted"
+        and notice.authority.value == "bridge"
+        for notice in sample16_silica.notices
+    )
+    assert any(
+        notice.band == "open_system_starting_bulk"
+        and "Na loss" in notice.reason
+        for notice in sample16_silica.notices
+    )
+
+
+def test_blank_and_sulfide_starting_bulk_mutations_bite(monkeypatch) -> None:
+    blank_oxide_pair = {
+        "Na2O": Decimal("60.0"),
+        "SiO2": Decimal("40.02"),
+        "Na2S": "—",
+    }
+    sulfide_oxide_pair = {
+        "Na2O": Decimal("54.6"),
+        "SiO2": Decimal("43.18"),
+        "Na2S": Decimal("2.18"),
+    }
+
+    def require_usable_starting_bulk(result) -> None:
+        assert result.refusal is None
+        assert result.composition is not None
+
+    require_usable_starting_bulk(
+        migrate_module._wt_percent_conversion_or_refusal(blank_oxide_pair)
+    )
+    sulfide_result = migrate_module._wt_percent_conversion_or_refusal(
+        sulfide_oxide_pair
+    )
+    require_usable_starting_bulk(sulfide_result)
+    assert sulfide_result.capability_gap_components == (("Na2S", Decimal("2.18")),)
+
+    original_classifier = migrate_module._classify_composition_cell
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            migrate_module,
+            "_classify_composition_cell",
+            lambda value: (
+                ("malformed", None)
+                if value == "—"
+                else original_classifier(value)
+            ),
+        )
+        with pytest.raises(AssertionError):
+            require_usable_starting_bulk(
+                migrate_module._wt_percent_conversion_or_refusal(blank_oxide_pair)
+            )
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            migrate_module,
+            "_MASS_PERCENT_ENGINE_CAPABILITY_GAP_COMPONENTS",
+            frozenset(),
+        )
+        with pytest.raises(AssertionError):
+            require_usable_starting_bulk(
+                migrate_module._wt_percent_conversion_or_refusal(sulfide_oxide_pair)
+            )
+
+
+def test_vanadium_static_rows_use_flagged_printed_pO2_midpoint_and_mutation_bites(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vanadium_source = (
+        ROOT
+        / "data/literature/extracts/inoue-suito-1982-vanadium-mgo-saturated-slag.yaml"
+    )
+    document = yaml.safe_load(vanadium_source.read_text(encoding="utf-8"))
+    migrator = migrate_one_extract(
+        ROOT,
+        vanadium_source,
+        index={
+            INOUE_SUITO_VANADIUM_SOURCE_ID: {
+                **document["source"],
+                "source_id": INOUE_SUITO_VANADIUM_SOURCE_ID,
+            }
+        },
+        aliases={},
+    )
+    migrator.finalize()
+    row = next(
+        observation
+        for observation in migrator.result.observations.values()
+        if observation.source_id == INOUE_SUITO_VANADIUM_SOURCE_ID
+        and observation.identity.quantity.is_value
+        and observation.identity.quantity.value
+        is Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+    )
+    experiment = migrator.result.experiments[row.experiment_id]
+
+    def resolve():
+        return resolve_row_fo2(
+            experiment,
+            None,
+            row,
+            quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        )
+
+    midpoint = ATM_PA_DECIMAL * Decimal("10") ** Decimal("-8.5")
+    resolved = resolve()
+    assert resolved is not None
+    assert resolved.route == "source_declared_oxygen_pressure_interval"
+    assert resolved.po2_bar == float(midpoint / BAR_PA_DECIMAL)
+    assert resolved.notice is not None
+    assert "geometric-midpoint engine input" in resolved.notice
+    notice = fo2_tier_notice(Quantity.EQUILIBRIUM_PHASE_COMPOSITION, resolved)
+    assert notice.kind is NoticeKind.APPROXIMATE_PRESSURE
+    assert notice.band == (
+        "pO2=10^-8 to 10^-9 atm; midpoint=10^-8.5 atm; input +/-0.5 dex"
+    )
+    assert flagged_strata((notice,)) == (
+        FLAGGED_STRATUM_APPROXIMATE_PRESSURE,
+    )
+    located = _declared_static_oxygen_pressure(
+        experiment, row, Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+    )
+    assert located is not None
+    oxygen_located, _reason = located
+    assert oxygen_located.locator is not None
+    assert oxygen_located.locator.page == 6
+    assert oxygen_located.locator.published_page == 710
+    assert oxygen_located.locator.section == (
+        "IV.3 Vanadium Ions and Redox Equilibrium"
+    )
+
+    with monkeypatch.context() as mutation:
+        mutation.setitem(
+            SOURCE_DECLARATIONS[INOUE_SUITO_VANADIUM_SOURCE_ID],
+            "static_oxygen_partial_pressure_Pa",
+            SourceRule(
+                ATM_PA_DECIMAL * Decimal("10") ** Decimal("-8"),
+                "mutated source point",
+            ),
+        )
+        changed = resolve()
+        with pytest.raises(AssertionError):
+            assert changed is not None and changed.po2_bar == float(
+                midpoint / BAR_PA_DECIMAL
+            )
+        mutated_located = _declared_static_oxygen_pressure(
+            experiment, row, Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+        )
+        assert mutated_located is not None
+        mutated_oxygen, _mutated_reason = mutated_located
+        assert mutated_oxygen.locator is None
+
+
+def test_phase_route_sources_have_no_own_target_in_prediction_input() -> None:
+    base = "2c60a4b72a3d38805faf9aa93eefc189993528a0"
+    source_paths = {
+        "inoue-sulfur": SOURCE,
+        "inoue-vanadium": ROOT
+        / "data/literature/extracts/inoue-suito-1982-vanadium-mgo-saturated-slag.yaml",
+    }
+
+    def census(document: dict) -> tuple[int, int, int]:
+        phase_rows = 0
+        target_field_rows = 0
+        self_value_rows = 0
+        for species in document["species"].values():
+            for row in species.get("observations", []):
+                values = row.get("values") or {}
+                if values.get("quantity") != "equilibrium_phase_composition":
+                    continue
+                measured = values.get("value")
+                if measured is None:
+                    measured = values.get("component_amount")
+                formula = values.get("formula")
+                if measured is None or not formula:
+                    continue
+                phase_rows += 1
+                maps = []
+                for conditions in (
+                    row.get("point_conditions"),
+                    values.get("point_conditions"),
+                ):
+                    if isinstance(conditions, dict) and "composition" in conditions:
+                        maps.append(conditions["composition"])
+                for key in (
+                    "composition_wt_pct",
+                    "composition",
+                    "bulk_composition",
+                    "predictor_bulk",
+                ):
+                    if key in values:
+                        maps.append(values[key])
+                target_present = False
+                target_equal = False
+                for raw in maps:
+                    if isinstance(raw, dict) and "state" in raw:
+                        raw = raw["state"].get("value")
+                    if not isinstance(raw, dict):
+                        continue
+                    components = raw.get("components")
+                    if components is None:
+                        components = [
+                            (name, amount)
+                            for name, amount in raw.items()
+                            if name not in {"basis", "amount_basis"}
+                        ]
+                    if isinstance(components, dict):
+                        components = list(components.items())
+                    if not isinstance(components, list):
+                        continue
+                    amount = dict(components).get(formula)
+                    if amount is None:
+                        continue
+                    target_present = True
+                    try:
+                        target_equal = target_equal or Decimal(str(amount)) == Decimal(
+                            str(measured)
+                        )
+                    except (InvalidOperation, TypeError, ValueError):
+                        pass
+                target_field_rows += target_present
+                self_value_rows += target_equal
+        return phase_rows, target_field_rows, self_value_rows
+
+    results: dict[str, tuple[tuple[int, int, int], tuple[int, int, int]]] = {}
+    for label, path in source_paths.items():
+        relative = path.relative_to(ROOT).as_posix()
+        base_text = subprocess.run(
+            ["git", "show", f"{base}:{relative}"],
+            cwd=ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        base_counts = census(yaml.safe_load(base_text))
+        tip_counts = census(yaml.safe_load(path.read_text(encoding="utf-8")))
+        results[label] = (base_counts, tip_counts)
+
+    assert results["inoue-sulfur"] == ((218, 84, 84), (218, 0, 0))
+    assert results["inoue-vanadium"] == ((549, 0, 0), (549, 0, 0))
+    report = "; ".join(
+        f"{label}: base phase/target-field/self-value={before}, "
+        f"tip phase/target-field/self-value={after}"
+        for label, (before, after) in results.items()
+    )
+    warnings.warn(f"d-460 phase-route self-target census: {report}", stacklevel=1)

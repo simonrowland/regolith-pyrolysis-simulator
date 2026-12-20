@@ -24,10 +24,23 @@ from benchmarks.buffer_reproduction import (
     enthalpy_tolerance_J_mol_O2,
     log10_fo2_from_delta_g,
 )
+from simulator.oxygen_buffers import frost_buffer_log10_fO2_bar
 
 LN10 = math.log(10.0)
 SCALE = LN10 * GAS_CONSTANT_J_MOL_K
 ENGINE_WINDOW = (1100.0, 2000.0)
+
+# Frost, B. R. (1991), "Introduction to Oxygen Fugacity and Its Petrologic
+# Importance," Reviews in Mineralogy 25, Table 1 (chapter DOI:
+# 10.1515/9781501508684-004), gives separate α- and β-quartz FMQ fits.
+FROST_QFM_ALPHA_TABLE_1 = (-26455.3, 10.344, 0.092)
+FROST_QFM_BETA_TABLE_1 = (-25096.3, 8.735, 0.110)
+
+
+def _frost_table_1_log10_fO2(
+    A_K: float, B: float, C_K_per_bar: float, T_K: float, P_bar: float
+) -> float:
+    return A_K / T_K + B + C_K_per_bar * (P_bar - 1.0) / T_K
 
 
 def _exact_fn(buffer_key: str, dH_shift_J: float = 0.0, dS_shift_J: float = 0.0):
@@ -307,6 +320,51 @@ def test_qfm_published_row_matches_the_frost_piecewise_calibration():
     qfm = PUBLISHED_BUFFERS["QFM"]
     for T_K in (1000.0, 1200.0, 1400.0):
         assert qfm.log10_fo2(T_K) == pytest.approx(_qfm_logfo2_frost(T_K, 1.0), abs=1e-9)
+
+
+def test_frost_qfm_quartz_branches_match_table_one_coefficients():
+    # Premise: Frost fits separate QFM lines for α- and β-quartz. Formula:
+    # log10(fO2/bar) = A_K/T_K + B + C_K_per_bar*(P_bar - 1)/T_K.
+    # Units: T is K, P is bar, and each term is dimensionless. Sanity: the
+    # β line at 1200 K and 1 bar gives -12.1785833333.
+    for T_K, coefficients in (
+        (800.0, FROST_QFM_ALPHA_TABLE_1),
+        (1000.0, FROST_QFM_BETA_TABLE_1),
+    ):
+        expected = _frost_table_1_log10_fO2(*coefficients, T_K, 1.0)
+        assert frost_buffer_log10_fO2_bar("QFM", T_K, 1.0) == pytest.approx(
+            expected, abs=1e-12
+        )
+
+
+def test_frost_qfm_alpha_beta_transition_and_fit_jump():
+    # Frost's transition is T(K) = 846.15 + 0.025*P(bar). The separately
+    # fitted lines are discontinuous: beta-minus-alpha is about -0.00295 dex
+    # at 1 bar and -0.20501 dex at 10 kbar.
+    for P_bar, expected_jump_dex in (
+        (1.0, -0.0029492422),
+        (10_000.0, -0.2050114948),
+    ):
+        transition_K = 846.15 + 0.025 * P_bar
+        below_K = transition_K - 0.01
+        above_K = transition_K + 0.01
+
+        assert frost_buffer_log10_fO2_bar("QFM", below_K, P_bar) == pytest.approx(
+            _frost_table_1_log10_fO2(*FROST_QFM_ALPHA_TABLE_1, below_K, P_bar),
+            abs=1e-12,
+        )
+        assert frost_buffer_log10_fO2_bar("QFM", above_K, P_bar) == pytest.approx(
+            _frost_table_1_log10_fO2(*FROST_QFM_BETA_TABLE_1, above_K, P_bar),
+            abs=1e-12,
+        )
+
+        alpha_limit = _frost_table_1_log10_fO2(
+            *FROST_QFM_ALPHA_TABLE_1, transition_K, P_bar
+        )
+        beta_limit = _frost_table_1_log10_fO2(
+            *FROST_QFM_BETA_TABLE_1, transition_K, P_bar
+        )
+        assert beta_limit - alpha_limit == pytest.approx(expected_jump_dex, abs=1e-10)
 
 
 # ---------------------------------------------------------------------------

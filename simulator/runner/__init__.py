@@ -114,7 +114,7 @@ from simulator.diagnostics import (
     pressure_coating_pareto_diagnostic,
     wall_deposit_sticking_authority_status,
 )
-from simulator.vapour_rail.instrumentation import public_carrier_notices
+from simulator.vapour_rail.instrumentation import apply_public_carrier_notices
 from simulator.wall_deposit_availability import wall_deposit_figure_availability
 from simulator.liner_life import build_liner_life_run_diagnostic
 from simulator.diagnostic_helpers.vacuum_pyrolysis import (
@@ -155,8 +155,6 @@ from simulator.lab_schedule import (
 from simulator.recipe import C3_ALKALI_DOSING_ZERO_LEVEL_KG_BY_SPECIES
 from simulator.physical_constants import (
     CELSIUS_TO_KELVIN_OFFSET,
-    PA_PER_BAR,
-    PA_PER_MBAR,
 )
 from simulator.recipe_io import RecipeIOError, load_recipe_patch
 from simulator.scalar_boundary import is_declared_real_scalar
@@ -3097,24 +3095,26 @@ def build_per_hour_summary(
             }
         )
         pressure_notices: dict[str, dict[str, Any]] = {}
+        extrapolation_notices: dict[str, dict[str, Any]] = {}
         channels = batch_report.get("channels_by_species", {})
         if isinstance(channels, Mapping):
             for species, channel in channels.items():
                 if not isinstance(channel, Mapping):
                     continue
-                found = public_carrier_notices(channel)
-                if found:
-                    pressure_notices[str(species)] = {
-                        key: [dict(item) for item in items]
-                        for key, items in found.items()
-                    }
-        # Each notice key publishes the full list. A carrier whose only
-        # notice is a diagnostic admission still appears.
-        extrapolation_notices = {
-            species: notices["extrapolation_notice"]
-            for species, notices in pressure_notices.items()
-            if notices.get("extrapolation_notice")
-        }
+                extra = channel.get("extra")
+                notice = (
+                    extra.get("extrapolation_notice")
+                    if isinstance(extra, Mapping)
+                    else None
+                )
+                if isinstance(notice, Mapping) and notice:
+                    extrapolation_notices[str(species)] = dict(notice)
+                published: dict[str, Any] = {}
+                apply_public_carrier_notices(published, channel)
+                if published:
+                    pressure_notices[str(species)] = published
+        # Keep the legacy primary notice sourced from the channel's own extra,
+        # as it was before carrier notices were merged for disclosure.
         other_notices = {
             species: {
                 key: items

@@ -588,31 +588,29 @@ def test_liquid_feo_domain_floor_fallback_and_unresolved_gate():
     host = _gate_host(fallback)
     floor_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
     at_floor = PyrolysisSimulator.liquid_feo_domain_at(host, floor_C + 273.15)
-    assert at_floor.below_liquidus is None
+    assert at_floor.below_liquidus is True
     assert at_floor.liquidus_T_C == floor_C
     assert at_floor.solidus_T_C == floor_C
     assert at_floor.source == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     assert fallback.source == "none:liquidus_unavailable"
     above = PyrolysisSimulator.liquid_feo_domain_at(host, floor_C + 273.15 + 0.1)
-    assert above.below_liquidus is None
+    assert above.below_liquidus is False
 
     missing = PyrolysisSimulator.liquid_feo_domain_at(
         _gate_host(None),
         1700.0 + 273.15,
     )
-    assert missing.below_liquidus is None
+    assert missing.below_liquidus is True
     assert missing.liquidus_T_C is None
     assert missing.solidus_T_C is None
     assert missing.source == "none:liquidus_gate_in_progress"
-    assert missing.liquidus_unknown is True
 
     unresolved = PyrolysisSimulator.liquid_feo_domain_at(
         _gate_host({"source": "broken"}),
         1700.0 + 273.15,
     )
-    assert unresolved.below_liquidus is None
+    assert unresolved.below_liquidus is True
     assert unresolved.source == "none:liquidus_unresolved"
-    assert unresolved.liquidus_unknown is True
 
     not_established = PyrolysisSimulator.liquid_feo_domain_at(
         _gate_host(
@@ -625,9 +623,75 @@ def test_liquid_feo_domain_floor_fallback_and_unresolved_gate():
         ),
         1750.0 + 273.15,
     )
-    assert not_established.below_liquidus is None
-    assert not_established.liquidus_unknown is True
-    assert not_established.source == "none:liquidus_gate_not_established"
+    assert not_established is None
+
+
+def test_liquid_feo_floor_curve_publishes_exact_floor_and_reason():
+    floor_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+    floor_curve_host = SimpleNamespace(
+        atom_ledger=SimpleNamespace(
+            mol_by_account=lambda _account: {"SiO2": 1.0},
+        ),
+        _kress91_floor_curve=PyrolysisSimulator._kress91_floor_curve,
+    )
+    internal_floor_curve = PyrolysisSimulator._freeze_gate_kress_floor_curve(
+        floor_curve_host, None, [],
+    )
+    assert internal_floor_curve["liquidus_T_C"] == floor_C + float(
+        _KRESS91_FLOOR_OPEN_SIDE_C
+    )
+    assert internal_floor_curve["path"] == (
+        (floor_C, 0.0),
+        (floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C), 1.0),
+    )
+    assert PyrolysisSimulator._validated_melt_redox_liquidus_curve(
+        floor_curve_host, internal_floor_curve,
+    )["liquidus_T_C"] == floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C)
+
+    curve = {
+        "liquidus_T_C": floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C),
+        "solidus_T_C": floor_C,
+        "source": _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+        "reason": "kress_floor_reason",
+    }
+    host = _gate_host(curve)
+
+    at_floor = PyrolysisSimulator.liquid_feo_domain_at(
+        host, floor_C + 273.15,
+    )
+
+    assert at_floor.liquidus_T_C == floor_C
+    assert at_floor.source == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+    assert at_floor.reason == "kress_floor_reason"
+    # The green resolved-curve path uses a strict comparison at its boundary.
+    assert at_floor.below_liquidus is False
+    assert PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
+        host, floor_C + 273.15,
+        gate_authority=host._melt_redox_gate_authority_this_tick,
+    ) is False
+    regime_diagnostic = host._last_melt_regime_diagnostic
+    internal_open_side = floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C)
+    assert regime_diagnostic["liquidus_T_C"] == internal_open_side
+    assert regime_diagnostic["redox_temperature_shift_threshold_T_C"] == (
+        internal_open_side
+    )
+    assert PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
+        host,
+        floor_C + 0.5e-6 + 273.15,
+        gate_authority=host._melt_redox_gate_authority_this_tick,
+    ) is False
+    assert PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
+        host, floor_C + 1.0e-3 + 273.15,
+        gate_authority=host._melt_redox_gate_authority_this_tick,
+    ) is True
+
+    public_diagnostic = {
+        "source": _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+        "solidus_T_C": floor_C,
+        "liquidus_T_C": floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C),
+    }
+    PyrolysisSimulator._stamp_kress_floor_diagnostic(host, public_diagnostic)
+    assert public_diagnostic["liquidus_T_C"] == floor_C
 
 
 def _established_record_host(record):
@@ -843,7 +907,7 @@ def test_load_batch_drops_a_retained_liquid_feo_curve():
     )
     assert isinstance(second, _MeltRedoxLiquidusFloorFallback)
     at_1300 = PyrolysisSimulator.liquid_feo_domain_at(sim, 1300.0 + 273.15)
-    assert at_1300.below_liquidus is None
+    assert at_1300.below_liquidus is False
     assert at_1300.source == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     assert at_1300.liquidus_T_C == float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
 

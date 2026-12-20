@@ -4,11 +4,19 @@ from unittest.mock import patch
 
 import pytest
 
+from simulator.accounting.formulas import (
+    ATOMIC_WEIGHTS_G_PER_MOL,
+    resolve_species_formula,
+)
 from simulator.core import FERRIC_DIVERGENCE_WARNING_THRESHOLD
 from simulator.evaporation import EvaporationFluxRefusal
 from simulator.session_cli import SessionScriptRunner
 import simulator.session_cli as session_cli_module
-from simulator.state import PIPE_SEGMENT_WALL_DEPOSIT_ACCOUNTS, STOICH_RATIOS
+from simulator.state import (
+    PIPE_SEGMENT_WALL_DEPOSIT_ACCOUNTS,
+    STOICH_RATIOS,
+    CampaignPhase,
+)
 
 
 FEEDSTOCK = "lunar_mare_low_ti"
@@ -159,6 +167,92 @@ def _max_mass_balance_pct(sim) -> float:
     return max(abs(s.mass_balance_error_pct) for s in sim.record.snapshots)
 
 
+def _transition_side_species_mol(sim, lots, species: str) -> float:
+    """Retained mol on one side of a posted transition.
+
+    ``species_moles_for`` is the ledger owner: mol-basis lots return the
+    mol the proposal committed, and kg-basis lots divide by the same
+    molar mass.
+    """
+    registry = sim.atom_ledger.registry
+    return sum(
+        lot.species_moles_for(registry).get(species, 0.0)
+        for lot in lots
+    )
+
+
+def _mass_closure_mol_tolerance(sim, species: str) -> float:
+    """Mol equivalent of this run's mass-closure bound for one species.
+
+    ``mass_balance_error_pct`` is ``abs(mass_in - mass_out) / mass_in * 100``.
+    The gate is ``MASS_BALANCE_MAX_PCT``, so the allowed mass slack is
+    ``mass_in * MASS_BALANCE_MAX_PCT / 100`` kg. Dividing by the ledger
+    molar mass (kg/mol) gives mol. Unit check: kg / (kg/mol) = mol.
+    """
+    mass_in_kg = max(
+        float(snapshot.mass_in_kg) for snapshot in sim.record.snapshots
+    )
+    kg_slack = mass_in_kg * MASS_BALANCE_MAX_PCT / 100.0
+    formula = resolve_species_formula(species, sim.atom_ledger.registry)
+    return kg_slack / formula.molar_mass_kg_per_mol()
+
+
+def _assert_shuttle_matches_na_limited_ledger(
+    shuttle_produced_kg: float,
+    na_debit_mol: float,
+    fe2o3_consumed_mol: float,
+    m_fe_kg_per_mol: float,
+) -> None:
+    """Na-limited ferric-first identity for the staged Na shuttle.
+
+    2 Na + Fe2O3 -> Na2O + 2 FeO spends two Na and yields no Fe metal.
+    Leftover Na reduces FeO (2 Na + FeO -> Na2O + Fe), one Fe per two Na.
+    Fe mol = na_debit_mol/2 - fe2o3_consumed_mol. M_Fe is the atomic-weight
+    table's Fe in kg/mol, so mol * kg/mol = kg. rel 1e-9 fails if either
+    reaction leaks.
+    """
+    na_limited_fe_kg = (
+        na_debit_mol / 2.0 - fe2o3_consumed_mol
+    ) * m_fe_kg_per_mol
+    assert shuttle_produced_kg == pytest.approx(na_limited_fe_kg, rel=1e-9)
+
+
+def _assert_shuttle_metal_stays_visible(
+    shuttle_produced_kg: float,
+    na_debit_mol: float,
+    m_fe_kg_per_mol: float,
+) -> None:
+    """At least 95% of the Na-limited Fe maximum reaches metal.
+
+    The maximum is na_debit_mol/2 * M_Fe, the yield if every Na reduced
+    FeO and none was spent on Fe2O3. This ceiling run's ferric debit is
+    about 3.3% of that maximum. Plain > 0 so an empty ledger cannot pass.
+    """
+    assert shuttle_produced_kg > 0.0
+    assert shuttle_produced_kg >= 0.95 * (na_debit_mol / 2.0) * m_fe_kg_per_mol
+
+
+def _assert_shuttle_fe_retains_produced(
+    shuttle_fe: float,
+    shuttle_produced_kg: float,
+) -> None:
+    """Every kg of shuttle-produced Fe stays in the metal phase.
+
+    c3_na_shuttle_reduction posts its Fe credit to process.metal_phase
+    and debits none of it. On this ceiling run that is the only Fe
+    credit into the metal-phase accounts (9.973 kg across 3 injects).
+    metal_phase_stratification_diagnostic then moves that Fe among
+    process.metal_phase, the bottom pool, and the float layer — the
+    three accounts this sum covers — with equal debit and credit, so
+    the sum cannot fall. No posted transition carries metal-phase Fe
+    out to vapor or a drain. Other Fe-metal sources contribute 0 kg
+    here; a later source could only add. Relative tolerance 1e-9.
+    Plain > 0 so an empty metal phase cannot pass.
+    """
+    assert shuttle_fe > 0.0
+    assert shuttle_fe >= shuttle_produced_kg * (1.0 - 1e-9)
+
+
 def _cumulative_transition_imbalance_kg(sim) -> float:
     registry = sim.atom_ledger.registry
     return sum(
@@ -213,8 +307,32 @@ def test_c2a_staged_k_shuttle_and_conservation_remain_visible(
         HOT_HOLD_C
     )
     assert shuttle_snapshots
-    assert shuttle_produced_kg > 10.0
-    assert shuttle_fe > 10.0
+    # Na debit and Fe2O3 consumed are the posted c3_na_shuttle_reduction
+    # lots. M_Fe comes from the atomic-weight table (g/mol / 1000 = kg/mol).
+    na_debit_mol = 0.0
+    fe2o3_consumed_mol = 0.0
+    for transition in sim.atom_ledger.transitions:
+        if transition.name != "c3_na_shuttle_reduction":
+            continue
+        na_debit_mol += _transition_side_species_mol(
+            sim, transition.debits, "Na"
+        )
+        fe2o3_consumed_mol += _transition_side_species_mol(
+            sim, transition.debits, "Fe2O3"
+        )
+    m_fe_kg_per_mol = ATOMIC_WEIGHTS_G_PER_MOL["Fe"] / 1000.0
+    _assert_shuttle_matches_na_limited_ledger(
+        shuttle_produced_kg,
+        na_debit_mol,
+        fe2o3_consumed_mol,
+        m_fe_kg_per_mol,
+    )
+    _assert_shuttle_metal_stays_visible(
+        shuttle_produced_kg,
+        na_debit_mol,
+        m_fe_kg_per_mol,
+    )
+    _assert_shuttle_fe_retains_produced(shuttle_fe, shuttle_produced_kg)
     assert max(s.temperature_C for s in shuttle_snapshots) < 1200.0
     assert _max_mass_balance_pct(sim) < MASS_BALANCE_MAX_PCT
     assert _cumulative_transition_imbalance_kg(sim) < 1e-6
@@ -304,10 +422,67 @@ def test_c2a_staged_is_deterministic_and_keeps_sio_stage_capture():
 def test_c2a_staged_respeciates_evaporative_metal_loss_internal_o():
     sim = _run_staged()
 
-    melt_kg = sim.atom_ledger.kg_by_account("process.cleaned_melt")
-    divergence = sim.melt.oxygen_reservoir.ferric_divergence
+    # Premise: evaporative metal loss leaves oxygen in the melt, and that
+    # internal oxygen respeciates as 2 FeO + 1/2 O2 -> Fe2O3. Lunar mare
+    # iron is reported as FeO, so cleaned-melt Fe2O3 at the last
+    # C2A_STAGED snapshot is that respeciation. `_run_staged` advances
+    # across the C2A_STAGED -> C3_NA boundary. Snapshots are end-of-hour,
+    # and the next hour's shuttle runs before that hour's respeciation, so
+    # the last C2A_STAGED snapshot is the last checkpoint before the first
+    # C3_NA inject.
+    #
+    # Stoichiometry on the posted c3_na_shuttle_reduction lots. The ferric
+    # leg 2 Na + Fe2O3 -> Na2O + 2 FeO runs before leftover Na reduces FeO
+    # (2 Na + FeO -> Na2O + Fe). The ledger nets those legs, so the +2 FeO
+    # is recovered as (FeO credit - FeO debit) + Fe metal credit
+    # = 2 * Fe2O3 debit. Na2O credit is 1 per Fe2O3 plus any FeO, Cr, or Ti
+    # reduction, so Na2O mol >= Fe2O3 mol consumed.
+    #
+    # Units are mol, read from the lots. The comparison slack is this run's
+    # mass-closure bound (<= 5e-12 % of mass in), converted with the ledger
+    # molar mass, not a loose epsilon.
+    #
+    # Sanity check: one inject hour is about 174 mol Na against about
+    # 2.1 mol Fe2O3, and 174 >> 2 * 2.1, so ferric iron cannot survive
+    # that inject. End-of-run Fe2O3 = 0 is the same physics.
+    c2a_indexes = [
+        index
+        for index, snapshot in enumerate(sim.record.snapshots)
+        if snapshot.campaign == CampaignPhase.C2A_STAGED
+    ]
+    assert c2a_indexes
+    pre_inject_index = c2a_indexes[-1]
+    assert pre_inject_index + 1 < len(sim.record.snapshots)
+    assert (
+        sim.record.snapshots[pre_inject_index + 1].campaign
+        == CampaignPhase.C3_NA
+    )
+    pre_inject = sim.record.snapshots[pre_inject_index]
+    assert pre_inject.inventory.raw_components_kg.get("Fe2O3", 0.0) == 0.0
+    assert pre_inject.inventory.melt_oxide_kg.get("Fe2O3", 0.0) > 0.0
 
-    assert melt_kg.get("Fe2O3", 0.0) > 0.0
+    injects = [
+        transition
+        for transition in sim.atom_ledger.transitions
+        if transition.name == "c3_na_shuttle_reduction"
+    ]
+    assert injects
+    inject = injects[0]
+    fe2o3_mol = _transition_side_species_mol(sim, inject.debits, "Fe2O3")
+    na2o_mol = _transition_side_species_mol(sim, inject.credits, "Na2O")
+    feo_credit_mol = _transition_side_species_mol(sim, inject.credits, "FeO")
+    feo_debit_mol = _transition_side_species_mol(sim, inject.debits, "FeO")
+    fe_credit_mol = _transition_side_species_mol(sim, inject.credits, "Fe")
+    assert fe2o3_mol > 0.0
+    na2o_tol_mol = _mass_closure_mol_tolerance(sim, "Na2O")
+    feo_tol_mol = _mass_closure_mol_tolerance(sim, "FeO")
+    assert na2o_mol + na2o_tol_mol >= fe2o3_mol
+    ferrous_before_reduction_mol = (
+        (feo_credit_mol - feo_debit_mol) + fe_credit_mol
+    )
+    assert abs(ferrous_before_reduction_mol - 2.0 * fe2o3_mol) <= feo_tol_mol
+
+    divergence = sim.melt.oxygen_reservoir.ferric_divergence
     assert (
         divergence["delta_abs"] <= FERRIC_DIVERGENCE_WARNING_THRESHOLD
         or divergence.get("attribution") in {
@@ -315,6 +490,7 @@ def test_c2a_staged_respeciates_evaporative_metal_loss_internal_o():
             "sub_liquid_respeciation_deferred",
         }
     )
+    assert _max_mass_balance_pct(sim) < MASS_BALANCE_MAX_PCT
 
 
 def test_c2a_staged_pipework_flags_upstream_cold_spots():

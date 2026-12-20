@@ -194,7 +194,7 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - valence_ratio
-    reason: 'buffer_relative_fO2_converted: buffer=QFM; offset_as_printed=FMQ+0.9; calibration=oneill_1987_ammin_72_reaction2_emf;
+    reason: 'buffer_relative_fO2_converted: buffer=QFM; printed offset=FMQ+0.9; calibration=oneill_1987_ammin_72_reaction2_emf;
       T=1323.15 K; authority=primary_EMF; calibration_range=900–1420 K; band=±0.125419 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=2000 bar; pressure correction=Frost 1991 molar-volume ΔV term'
     origin: jugo-2010-sulfur-xanes::jugo_2010_table4_xanes_s6_fraction::T=1323.15:h=1d140014b00c
@@ -204,7 +204,7 @@ observations:
     - valence_ratio
     reason: 'buffer-relative fO2 converted: buffer=QFM offset=+0.9 calibration=oneill_1987_ammin_72_reaction2_emf T_K=1323.15
       P_bar=2000 authority=certified band_dex=0.1217 log10_fO2_bar=-9.291317884430369 provenance=primary_emf pressure_coefficient_spread=yes
-      buffer_as_printed=FMQ+0.9'
+      printed buffer=FMQ+0.9'
     origin: jugo-2010-sulfur-xanes::jugo_2010_table4_xanes_s6_fraction::T=1323.15:h=1d140014b00c
     band: '0.1217'
     authority: certified
@@ -436,7 +436,7 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - valence_ratio
-    reason: 'buffer_relative_fO2_converted: buffer=QFM; offset_as_printed=FMQ-1.4; calibration=oneill_1987_ammin_72_reaction2_emf;
+    reason: 'buffer_relative_fO2_converted: buffer=QFM; printed offset=FMQ-1.4; calibration=oneill_1987_ammin_72_reaction2_emf;
       T=1323.15 K; authority=primary_EMF; calibration_range=900–1420 K; band=±0.125419 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=2000 bar; pressure correction=Frost 1991 molar-volume ΔV term'
     origin: jugo-2010-sulfur-xanes::jugo_2010_table4_xanes_s6_fraction::T=1323.15:h=2d2636f52b02
@@ -446,7 +446,7 @@ observations:
     - valence_ratio
     reason: 'buffer-relative fO2 converted: buffer=QFM offset=-1.4 calibration=oneill_1987_ammin_72_reaction2_emf T_K=1323.15
       P_bar=2000 authority=certified band_dex=0.1217 log10_fO2_bar=-11.591317884430369 provenance=primary_emf pressure_coefficient_spread=yes
-      buffer_as_printed=FMQ-1.4'
+      printed buffer=FMQ-1.4'
     origin: jugo-2010-sulfur-xanes::jugo_2010_table4_xanes_s6_fraction::T=1323.15:h=2d2636f52b02
     band: '0.1217'
     authority: certified
@@ -684,7 +684,7 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - valence_ratio
-    reason: 'buffer_relative_fO2_converted: buffer=QFM; offset_as_printed=FMQ+1.3; calibration=oneill_1987_ammin_72_reaction2_emf;
+    reason: 'buffer_relative_fO2_converted: buffer=QFM; printed offset=FMQ+1.3; calibration=oneill_1987_ammin_72_reaction2_emf;
       T=1323.15 K; authority=primary_EMF; calibration_range=900–1420 K; band=±0.125419 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=2000 bar; pressure correction=Frost 1991 molar-volume ΔV term'
     origin: jugo-2010-sulfur-xanes::jugo_2010_table4_xanes_s6_fraction::T=1323.15:h=497365d87119
@@ -694,7 +694,7 @@ observations:
     - valence_ratio
     reason: 'buffer-relative fO2 converted: buffer=QFM offset=+1.3 calibration=oneill_1987_ammin_72_reaction2_emf T_K=1323.15
       P_bar=2000 authority=certified band_dex=0.1217 log10_fO2_bar=-8.891317884430369 provenance=primary_emf pressure_coefficient_spread=yes
-      buffer_as_printed=FMQ+1.3'
+      printed buffer=FMQ+1.3'
     origin: jugo-2010-sulfur-xanes::jugo_2010_table4_xanes_s6_fraction::T=1323.15:h=497365d87119
     band: '0.1217'
     authority: certified
@@ -926,7 +926,7 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - valence_ratio
-    reason: 'buffer_relative_fO2_converted: buffer=QFM; offset_as_printed=FMQ+1.8; calibration=oneill_1987_ammin_72_reaction2_emf;
+    reason: 'buffer_relative_fO2_converted: buffer=QFM; printed offset=FMQ+1.8; calibration=oneill_1987_ammin_72_reaction2_emf;
       T=1323.15 K; authority=primary_EMF; calibration_range=900–1420 K; band=±0.125419 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=2000 bar; pressure correction=Frost 1991 molar-volume ΔV term'
     origin: jugo-2010-sulfur-xanes::jugo_2010_table4_xanes_s6_fraction::T=1323.15:h=7a57577814c0
@@ -936,7 +936,7 @@ observations:
     - valence_ratio
     reason: 'buffer-relative fO2 converted: buffer=QFM offset=+1.8 calibration=oneill_1987_ammin_72_reaction2_emf T_K=1323.15
       P_bar=2000 authority=certified band_dex=0.1217 log10_fO2_bar=-8.391317884430369 provenance=primary_emf pressure_coefficient_spread=yes
-      buffer_as_printed=FMQ+1.8'
+      printed buffer=FMQ+1.8'
     origin: jugo-2010-sulfur-xanes::jugo_2010_table4_xanes_s6_fraction::T=1323.15:h=7a57577814c0
     band: '0.1217'
     authority: certified
@@ -1168,7 +1168,7 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - valence_ratio
-    reason: 'buffer_relative_fO2_converted: buffer=QFM; offset_as_printed=FMQ+1.6; calibration=oneill_1987_ammin_72_reaction2_emf;
+    reason: 'buffer_relative_fO2_converted: buffer=QFM; printed offset=FMQ+1.6; calibration=oneill_1987_ammin_72_reaction2_emf;
       T=1323.15 K; authority=primary_EMF; calibration_range=900–1420 K; band=±0.125419 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=2000 bar; pressure correction=Frost 1991 molar-volume ΔV term'
     origin: jugo-2010-sulfur-xanes::jugo_2010_table4_xanes_s6_fraction::T=1323.15:h=83ac5b5b305b
@@ -1178,7 +1178,7 @@ observations:
     - valence_ratio
     reason: 'buffer-relative fO2 converted: buffer=QFM offset=+1.6 calibration=oneill_1987_ammin_72_reaction2_emf T_K=1323.15
       P_bar=2000 authority=certified band_dex=0.1217 log10_fO2_bar=-8.591317884430369 provenance=primary_emf pressure_coefficient_spread=yes
-      buffer_as_printed=FMQ+1.6'
+      printed buffer=FMQ+1.6'
     origin: jugo-2010-sulfur-xanes::jugo_2010_table4_xanes_s6_fraction::T=1323.15:h=83ac5b5b305b
     band: '0.1217'
     authority: certified
@@ -1434,7 +1434,7 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - valence_ratio
-    reason: 'buffer_relative_fO2_converted: buffer=QFM; offset_as_printed=FMQ+2.7; calibration=oneill_1987_ammin_72_reaction2_emf;
+    reason: 'buffer_relative_fO2_converted: buffer=QFM; printed offset=FMQ+2.7; calibration=oneill_1987_ammin_72_reaction2_emf;
       T=1323.15 K; authority=primary_EMF; calibration_range=900–1420 K; band=±0.125419 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=2000 bar; pressure correction=Frost 1991 molar-volume ΔV term'
     origin: jugo-2010-sulfur-xanes::jugo_2010_table4_xanes_s6_fraction::T=1323.15:h=b77ab6c54253
@@ -1444,7 +1444,7 @@ observations:
     - valence_ratio
     reason: 'buffer-relative fO2 converted: buffer=QFM offset=+2.7 calibration=oneill_1987_ammin_72_reaction2_emf T_K=1323.15
       P_bar=2000 authority=certified band_dex=0.1217 log10_fO2_bar=-7.491317884430369 provenance=primary_emf pressure_coefficient_spread=yes
-      buffer_as_printed=FMQ+2.7'
+      printed buffer=FMQ+2.7'
     origin: jugo-2010-sulfur-xanes::jugo_2010_table4_xanes_s6_fraction::T=1323.15:h=b77ab6c54253
     band: '0.1217'
     authority: certified
@@ -1682,7 +1682,7 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - valence_ratio
-    reason: 'buffer_relative_fO2_converted: buffer=QFM; offset_as_printed=FMQ-0.1; calibration=oneill_1987_ammin_72_reaction2_emf;
+    reason: 'buffer_relative_fO2_converted: buffer=QFM; printed offset=FMQ-0.1; calibration=oneill_1987_ammin_72_reaction2_emf;
       T=1323.15 K; authority=primary_EMF; calibration_range=900–1420 K; band=±0.125419 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=2000 bar; pressure correction=Frost 1991 molar-volume ΔV term'
     origin: jugo-2010-sulfur-xanes::jugo_2010_table4_xanes_s6_fraction::T=1323.15:h=c65599bd2d30
@@ -1692,7 +1692,7 @@ observations:
     - valence_ratio
     reason: 'buffer-relative fO2 converted: buffer=QFM offset=-0.1 calibration=oneill_1987_ammin_72_reaction2_emf T_K=1323.15
       P_bar=2000 authority=certified band_dex=0.1217 log10_fO2_bar=-10.291317884430369 provenance=primary_emf pressure_coefficient_spread=yes
-      buffer_as_printed=FMQ-0.1'
+      printed buffer=FMQ-0.1'
     origin: jugo-2010-sulfur-xanes::jugo_2010_table4_xanes_s6_fraction::T=1323.15:h=c65599bd2d30
     band: '0.1217'
     authority: certified

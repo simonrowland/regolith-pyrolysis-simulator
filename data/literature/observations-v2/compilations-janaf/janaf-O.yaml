@@ -5711,6 +5711,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-004
@@ -5981,6 +5987,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-004
@@ -6529,6 +6540,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-004
@@ -6799,6 +6816,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-004
@@ -7347,6 +7369,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-004
@@ -7617,6 +7645,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-004
@@ -9048,6 +9081,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-005
@@ -9589,6 +9627,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-005
@@ -10130,6 +10173,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-005
@@ -11497,6 +11545,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-006
@@ -12038,6 +12091,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-006
@@ -12581,6 +12639,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-006
@@ -13433,6 +13496,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: O-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-007
@@ -13792,6 +13860,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-007
@@ -13992,6 +14065,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: O-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-007
@@ -14351,6 +14429,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-007
@@ -14551,6 +14634,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: O-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-007
@@ -14910,6 +14998,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-007
@@ -16304,6 +16397,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: O-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-008
@@ -17023,6 +17121,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-008
@@ -17213,6 +17316,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: O-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-008
@@ -17932,6 +18040,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-008
@@ -18122,6 +18235,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: O-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-008
@@ -18839,6 +18957,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-008
@@ -19931,6 +20054,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: O-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-009
@@ -20372,6 +20500,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-009
@@ -20572,6 +20705,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: O-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-009
@@ -21013,6 +21151,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-009
@@ -21213,6 +21356,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: O-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-009
@@ -21652,6 +21800,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-009
@@ -22535,6 +22688,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-010
@@ -22811,6 +22969,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-010
@@ -22997,6 +23160,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=368.300; |T-Ttrans|=18.300 K; within 25 K
+    origin: O-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-010
@@ -23181,6 +23349,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-010
@@ -23457,6 +23630,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-010
@@ -23643,6 +23821,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=368.300; |T-Ttrans|=18.300 K; within 25 K
+    origin: O-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-010
@@ -23827,6 +24010,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-010
@@ -24103,6 +24291,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-010
@@ -24287,6 +24480,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=368.300; |T-Ttrans|=18.300 K; within 25 K
+    origin: O-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-010
@@ -25170,6 +25368,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-011
@@ -25446,6 +25649,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-011
@@ -25632,6 +25840,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=368.300; |T-Ttrans|=18.300 K; within 25 K
+    origin: O-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-011
@@ -25816,6 +26029,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-011
@@ -26092,6 +26310,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-011
@@ -26278,6 +26501,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=368.300; |T-Ttrans|=18.300 K; within 25 K
+    origin: O-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-011
@@ -26462,6 +26690,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-011
@@ -26738,6 +26971,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-011
@@ -26922,6 +27160,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=368.300; |T-Ttrans|=18.300 K; within 25 K
+    origin: O-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-011
@@ -27831,6 +28074,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: O-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-012
@@ -28472,6 +28721,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: O-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-012
@@ -29113,6 +29368,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: O-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-012
@@ -30612,6 +30873,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: O-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-013
@@ -30795,6 +31061,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-013
@@ -31350,6 +31621,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: O-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-013
@@ -31533,6 +31809,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-013
@@ -32090,6 +32371,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: O-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-013
@@ -32271,6 +32557,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-013
@@ -33563,6 +33854,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: O-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-014
@@ -33746,6 +34042,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-014
@@ -34335,6 +34636,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: O-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-014
@@ -34518,6 +34824,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-014
@@ -35109,6 +35420,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: O-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-014
@@ -35292,6 +35608,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-014
@@ -37169,6 +37490,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: O-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-015
@@ -37356,6 +37682,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-015
@@ -38113,6 +38444,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: O-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-015
@@ -38300,6 +38636,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-015
@@ -39057,6 +39398,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: O-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-015
@@ -39242,6 +39588,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-015
@@ -40658,6 +41009,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: O-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-016
@@ -40856,6 +41212,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-016
@@ -41476,6 +41837,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: O-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-016
@@ -41674,6 +42040,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-016
@@ -42294,6 +42665,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: O-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-016
@@ -42490,6 +42866,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-016
@@ -43589,6 +43970,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ta; transition_K=5778.070; |T-Ttrans|=21.930 K; within 25 K
+    origin: O-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-017
@@ -44230,6 +44616,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Ta; transition_K=5778.070; |T-Ttrans|=21.930 K; within 25 K
+    origin: O-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-017
@@ -44871,6 +45262,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ta; transition_K=5778.070; |T-Ttrans|=21.930 K; within 25 K
+    origin: O-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-017
@@ -63040,6 +63436,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-023
@@ -63434,6 +63835,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-023
@@ -63826,6 +64232,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-023
@@ -64849,6 +65260,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-024
@@ -65259,6 +65675,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-024
@@ -65667,6 +66088,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-024
@@ -67110,6 +67536,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-025
@@ -67694,6 +68125,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-025
@@ -68278,6 +68714,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-025
@@ -69658,6 +70099,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-026
@@ -69878,6 +70324,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=3690.080; |T-Ttrans|=9.920 K; within 25 K
+    origin: O-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-026
@@ -70299,6 +70750,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-026
@@ -70519,6 +70975,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=3690.080; |T-Ttrans|=9.920 K; within 25 K
+    origin: O-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-026
@@ -70940,6 +71401,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-026
@@ -71160,6 +71626,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=3690.080; |T-Ttrans|=9.920 K; within 25 K
+    origin: O-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-026
@@ -72296,6 +72767,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-027
@@ -72765,6 +73241,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-027
@@ -73234,6 +73715,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-027
@@ -74372,6 +74858,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-028
@@ -74596,6 +75087,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: O-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-028
@@ -75190,6 +75686,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-028
@@ -75414,6 +75915,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: O-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-028
@@ -76008,6 +76514,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-028
@@ -76232,6 +76743,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: O-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-028
@@ -82267,6 +82783,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-032
@@ -82537,6 +83059,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-032
@@ -83085,6 +83612,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-032
@@ -83355,6 +83888,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-032
@@ -83903,6 +84441,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-032
@@ -84173,6 +84717,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-032
@@ -85088,6 +85637,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-033 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-033
@@ -85454,6 +86008,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-033 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-033
@@ -85818,6 +86377,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-033 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-033
@@ -86681,6 +87245,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-034 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-034
@@ -86957,6 +87526,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-034 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-034
@@ -87321,6 +87895,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-034 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-034
@@ -87597,6 +88176,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-034 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-034
@@ -87961,6 +88545,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-034 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-034
@@ -88237,6 +88826,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-034 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-034
@@ -89100,6 +89694,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K
+    origin: O-035 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-035
@@ -89497,6 +90096,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K
+    origin: O-035 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-035
@@ -89894,6 +90498,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K
+    origin: O-035 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-035
@@ -91985,6 +92594,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K
+    origin: O-037 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-037
@@ -93083,6 +93697,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K
+    origin: O-037 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-037
@@ -94451,6 +95070,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: O-038 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-038
@@ -95054,6 +95679,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=3504.616; |T-Ttrans|=4.616 K; within 25 K
+    origin: O-038 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-038
@@ -95659,6 +96289,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: O-038 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-038
@@ -97586,6 +98222,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: O-039 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-039
@@ -98358,6 +99000,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: O-039 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-039
@@ -99130,6 +99778,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: O-039 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-039
@@ -100792,6 +101446,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: O-040 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-040
@@ -101433,6 +102093,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: O-040 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-040
@@ -102074,6 +102740,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: O-040 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-040
@@ -103602,6 +104274,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Ta; transition_K=5778.070; |T-Ttrans|=21.930 K; within 25 K
+    origin: O-041 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-041
@@ -104243,6 +104920,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Ta; transition_K=5778.070; |T-Ttrans|=21.930 K; within 25 K
+    origin: O-041 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-041
@@ -104884,6 +105566,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Ta; transition_K=5778.070; |T-Ttrans|=21.930 K; within 25 K
+    origin: O-041 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-041
@@ -121500,6 +122187,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-048 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-048
@@ -121969,6 +122661,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-048 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-048
@@ -122438,6 +123135,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-048 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-048
@@ -127179,6 +127881,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-052 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-052
@@ -127941,6 +128648,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-052 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-052
@@ -128701,6 +129413,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-052 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-052
@@ -130273,6 +130990,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-053 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-053
@@ -130494,6 +131216,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: O-053 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-053
@@ -131047,6 +131774,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-053 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-053
@@ -131266,6 +131998,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: O-053 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-053
@@ -131819,6 +132556,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-053 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-053
@@ -132040,6 +132782,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: O-053 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-053
@@ -134139,6 +134886,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-054 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-054
@@ -134535,6 +135287,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: O-054 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-054
@@ -135275,6 +136032,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-054 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-054
@@ -135671,6 +136433,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: O-054 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-054
@@ -136411,6 +137178,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-054 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-054
@@ -136807,6 +137579,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: O-054 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-054
@@ -138443,6 +139220,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-055 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-055
@@ -138667,6 +139449,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: O-055 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-055
@@ -139261,6 +140048,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-055 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-055
@@ -139485,6 +140277,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: O-055 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-055
@@ -140079,6 +140876,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: O-055 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-055
@@ -140303,6 +141105,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: O-055 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-055
@@ -142822,6 +143629,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K; element=Si; transition_K=1685.000;
+      |T-Ttrans|=15.000 K; within 25 K
+    origin: O-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-057
@@ -143254,6 +144067,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-057
@@ -143454,6 +144272,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K; element=Si; transition_K=1685.000;
+      |T-Ttrans|=15.000 K; within 25 K
+    origin: O-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-057
@@ -143886,6 +144710,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-057
@@ -144086,6 +144915,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K; element=Si; transition_K=1685.000;
+      |T-Ttrans|=15.000 K; within 25 K
+    origin: O-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-057
@@ -144516,6 +145351,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-057
@@ -145401,6 +146241,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-058 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-058
@@ -145677,6 +146522,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-058 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-058
@@ -145863,6 +146713,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=368.300; |T-Ttrans|=18.300 K; within 25 K
+    origin: O-058 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-058
@@ -146047,6 +146902,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-058 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-058
@@ -146323,6 +147183,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-058 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-058
@@ -146509,6 +147374,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=368.300; |T-Ttrans|=18.300 K; within 25 K
+    origin: O-058 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-058
@@ -146693,6 +147563,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-058 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-058
@@ -146969,6 +147844,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-058 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-058
@@ -147153,6 +148033,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=368.300; |T-Ttrans|=18.300 K; within 25 K
+    origin: O-058 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-058
@@ -158021,6 +158906,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-062 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-062
@@ -158585,6 +159475,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-062 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-062
@@ -159151,6 +160046,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-062 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-062
@@ -160465,6 +161365,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-063 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-063
@@ -160642,6 +161547,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=3690.080; |T-Ttrans|=9.920 K; within 25 K
+    origin: O-063 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-063
@@ -161052,6 +161962,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-063 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-063
@@ -161229,6 +162144,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=3690.080; |T-Ttrans|=9.920 K; within 25 K
+    origin: O-063 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-063
@@ -161641,6 +162561,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-063 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-063
@@ -161818,6 +162743,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=3690.080; |T-Ttrans|=9.920 K; within 25 K
+    origin: O-063 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-063
@@ -163600,6 +164530,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-064 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-064
@@ -164187,6 +165122,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=3690.080; |T-Ttrans|=9.920 K; within 25 K
+    origin: O-064 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-064
@@ -164534,6 +165474,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-064 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-064
@@ -165121,6 +166066,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=3690.080; |T-Ttrans|=9.920 K; within 25 K
+    origin: O-064 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-064
@@ -165468,6 +166418,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-064 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-064
@@ -166055,6 +167010,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=3690.080; |T-Ttrans|=9.920 K; within 25 K
+    origin: O-064 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-064
@@ -173935,6 +174895,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-068 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-068
@@ -174404,6 +175369,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-068 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-068
@@ -174873,6 +175843,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-068 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-068
@@ -175741,6 +176716,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K; element=Si; transition_K=1685.000;
+      |T-Ttrans|=15.000 K; within 25 K
+    origin: O-069 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-069
@@ -176173,6 +177154,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-069 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-069
@@ -176373,6 +177359,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K; element=Si; transition_K=1685.000;
+      |T-Ttrans|=15.000 K; within 25 K
+    origin: O-069 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-069
@@ -176805,6 +177797,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-069 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-069
@@ -177005,6 +178002,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K; element=Si; transition_K=1685.000;
+      |T-Ttrans|=15.000 K; within 25 K
+    origin: O-069 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-069
@@ -177435,6 +178438,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-069 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-069
@@ -178202,6 +179210,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-070 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-070
@@ -178574,6 +179587,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-070 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-070
@@ -178944,6 +179962,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: O-070 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-070
@@ -180420,6 +181443,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: O-071 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-071
@@ -180616,6 +181644,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: O-071 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-071
@@ -181010,6 +182043,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-071 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-071
@@ -181206,6 +182244,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-071 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-071
@@ -181824,6 +182867,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: O-071 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-071
@@ -182020,6 +183068,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: O-071 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-071
@@ -182414,6 +183467,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-071 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-071
@@ -182610,6 +183668,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-071 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-071
@@ -183228,6 +184291,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=1180.173; |T-Ttrans|=19.827 K; within 25 K
+    origin: O-071 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-071
@@ -183424,6 +184492,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zn; transition_K=692.730; |T-Ttrans|=7.270 K; within 25 K
+    origin: O-071 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-071
@@ -183818,6 +184891,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: O-071 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-071
@@ -184014,6 +185092,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: O-071 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-071
@@ -185091,6 +186174,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Zr; transition_K=2125.000;
+      |T-Ttrans|=25.000 K; within 25 K
+    origin: O-072 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-072
@@ -185931,6 +187020,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Zr; transition_K=2125.000;
+      |T-Ttrans|=25.000 K; within 25 K
+    origin: O-072 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-072
@@ -186771,6 +187866,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Zr; transition_K=2125.000;
+      |T-Ttrans|=25.000 K; within 25 K
+    origin: O-072 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-072
@@ -188357,6 +189458,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-073 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-073
@@ -188911,6 +190017,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-073 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-073
@@ -189463,6 +190574,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-073 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-073
@@ -190705,6 +191821,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-074 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-074
@@ -191105,6 +192226,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-074 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-074
@@ -191503,6 +192629,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-074 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-074
@@ -193239,6 +194370,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-075 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-075
@@ -193976,6 +195112,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-075 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-075
@@ -194713,6 +195854,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-075 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-075
@@ -196352,6 +197498,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-076 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-076
@@ -196572,6 +197723,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=3690.080; |T-Ttrans|=9.920 K; within 25 K
+    origin: O-076 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-076
@@ -196993,6 +198149,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-076 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-076
@@ -197213,6 +198374,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=3690.080; |T-Ttrans|=9.920 K; within 25 K
+    origin: O-076 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-076
@@ -197634,6 +198800,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-076 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-076
@@ -197854,6 +199025,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=3690.080; |T-Ttrans|=9.920 K; within 25 K
+    origin: O-076 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-076
@@ -217549,6 +218725,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-085 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-085
@@ -217949,6 +219130,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-085 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-085
@@ -218347,6 +219533,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-085 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-085
@@ -219750,6 +220941,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-086 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-086
@@ -220324,6 +221520,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-086 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-086
@@ -220898,6 +222099,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=V; transition_K=2190.000; |T-Ttrans|=10.000 K; within 25 K
+    origin: O-086 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-086
@@ -222448,6 +223654,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-087 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-087
@@ -222718,6 +223930,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-087 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-087
@@ -223266,6 +224483,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-087 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-087
@@ -223536,6 +224759,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-087 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-087
@@ -224084,6 +225312,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-087 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-087
@@ -224354,6 +225588,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-087 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-087
@@ -225447,6 +226686,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-088 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-088
@@ -225916,6 +227160,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-088 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-088
@@ -226385,6 +227634,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-088 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-088
@@ -235933,6 +237187,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-092 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-092
@@ -236402,6 +237661,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-092 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-092
@@ -236871,6 +238135,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-092 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-092
@@ -238037,6 +239306,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-093 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-093
@@ -238506,6 +239780,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-093 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-093
@@ -238975,6 +240254,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-093 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-093
@@ -239971,6 +241255,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-094 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-094
@@ -240146,6 +241436,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-094 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-094
@@ -240673,6 +241968,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-094 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-094
@@ -240848,6 +242149,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-094 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-094
@@ -241375,6 +242681,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-094 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-094
@@ -241550,6 +242862,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-094 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-094
@@ -242790,6 +244107,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-095 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-095
@@ -243060,6 +244383,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-095 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-095
@@ -243608,6 +244936,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-095 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-095
@@ -243878,6 +245212,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-095 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-095
@@ -244426,6 +245765,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=P; transition_K=195.400; |T-Ttrans|=4.600 K; within 25 K; element=P; transition_K=317.300;
+      |T-Ttrans|=17.300 K; within 25 K
+    origin: O-095 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-095
@@ -244696,6 +246041,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=P; transition_K=1180.008; |T-Ttrans|=19.992 K; within 25 K
+    origin: O-095 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-095
@@ -245789,6 +247139,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-096 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-096
@@ -246258,6 +247613,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-096 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-096
@@ -246727,6 +248087,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=W; transition_K=3680.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: O-096 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: O-096

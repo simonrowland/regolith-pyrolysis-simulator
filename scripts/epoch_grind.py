@@ -63,7 +63,6 @@ from scripts.seed_reduced_real_cache import payload_count, seed_cache
 from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
 from simulator.optimize.evalspec import current_code_version
 from simulator.optimize.recipe import RecipeSchema
-from simulator.optimize.results_store import _decode_result_payload
 from simulator.grind_preflight import (
     GrindSourceGateError,
     assert_grind_feedstock_stage0_route_coverage,
@@ -74,7 +73,12 @@ from simulator.reduced_real_determinism import (
     ControlQuantization,
     PT1_EQUILIBRIUM_TABLE,
     PT1PersistentEquilibriumStore,
+    _PT1_STORED_ROW_ADMISSION_COLUMNS,
+    _admit_stored_row,
     _copy_pt1_equilibrium_rows,
+    _pt1_copyable_table_columns,
+    _pt1_sql_projection,
+    _sqlite_readonly_uri,
 )
 from simulator.interpolation_uncertainty import (
     DEFAULT_RANK_LIMIT as DEFAULT_INTERPOLATION_RANK_LIMIT,
@@ -1007,10 +1011,25 @@ def seed_job_cache(
     job_id: str = "",
     expected_seed_epoch: Mapping[str, Any] | None = None,
     seed_fn: Callable[[Path, Iterable[Path]], Mapping[str, Any]] = seed_cache,
+    strict_vapor_gate: bool = False,
 ) -> Mapping[str, Any]:
     del seed_fn
-    _remove_sqlite_file_set(shard_db)
+    if point_sources and not base_cache.exists():
+        raise FileNotFoundError(
+            f"acquisition seed requested but base cache does not exist: {base_cache}"
+        )
+    if base_cache.exists():
+        source_conn = sqlite3.connect(
+            _sqlite_readonly_uri(base_cache),
+            uri=True,
+        )
+        source_conn.row_factory = sqlite3.Row
+        try:
+            _pt1_copyable_table_columns(source_conn, PT1_EQUILIBRIUM_TABLE)
+        finally:
+            source_conn.close()
     shard_db.parent.mkdir(parents=True, exist_ok=True)
+    _remove_sqlite_file_set(shard_db)
     PT1PersistentEquilibriumStore(
         shard_db,
         read_only_base_db_path=base_cache if base_cache.exists() else None,
@@ -1021,6 +1040,7 @@ def seed_job_cache(
         point_sources=point_sources,
         job_id=job_id,
         expected_seed_epoch=expected_seed_epoch,
+        strict_vapor_gate=strict_vapor_gate,
     )
     seed_rows = len(seeded)
     return {
@@ -1048,6 +1068,7 @@ def _seed_cache_rows_from_base(
     point_sources: Sequence[Mapping[str, Any]],
     job_id: str,
     expected_seed_epoch: Mapping[str, Any] | None,
+    strict_vapor_gate: bool,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     if not point_sources:
         return [], []
@@ -1063,30 +1084,22 @@ def _seed_cache_rows_from_base(
     try:
         conn.execute(
             f"ATTACH DATABASE ? AS {_SEED_BASE_ALIAS}",
-            (f"{base_cache.resolve().as_uri()}?mode=ro",),
+            (_sqlite_readonly_uri(base_cache),),
         )
-        source_columns = _pt1_payload_columns(
+        source_columns = _pt1_copyable_table_columns(
             conn,
             f"{_SEED_BASE_ALIAS}.{PT1_EQUILIBRIUM_TABLE}",
         )
-        required_columns = {
-            str(row["name"])
-            for row in conn.execute(
-                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
-            )
-            if bool(row["notnull"]) or bool(row["pk"])
-        }
-        # Nullable destination columns are supplied as NULL by the row copier.
-        source_required_columns = required_columns.intersection(source_columns)
-        if required_columns != source_required_columns:
-            raise ValueError(
-                "acquisition seed source schema mismatch: "
-                f"{base_cache} does not match {shard_db}"
-            )
+        selected_columns = tuple(
+            column
+            for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
+            if column in source_columns
+        )
+        selection = _pt1_sql_projection(selected_columns)
         placeholders = ",".join("?" for _ in point_ids)
         rows = conn.execute(
             f"""
-            SELECT key_hash, key_bytes
+            SELECT {selection}
             FROM {_SEED_BASE_ALIAS}.{PT1_EQUILIBRIUM_TABLE}
             WHERE key_hash IN ({placeholders})
             """,
@@ -1105,7 +1118,11 @@ def _seed_cache_rows_from_base(
         for point in clean_sources:
             point_id = str(point["point_id"])
             row = rows_by_hash[point_id]
-            key_payload = _seed_row_key_payload(row)
+            # Check key bytes and shape before stale-epoch classification.
+            key_payload = _seed_row_key_payload(
+                row,
+                table_columns=source_columns,
+            )
             rejection = _seed_epoch_rejection(
                 key_payload,
                 expected_seed_epoch=expected_seed_epoch,
@@ -1115,6 +1132,22 @@ def _seed_cache_rows_from_base(
                 rejected.update(rejection)
                 rejected_sources.append(rejected)
                 continue
+            if strict_vapor_gate:
+                admitted = _admit_stored_row(
+                    row,
+                    store_kind="pt1",
+                    strict_source_validation=True,
+                    scope="full",
+                    table_columns=source_columns,
+                )
+            else:
+                admitted = _admit_stored_row(
+                    row,
+                    store_kind="pt1",
+                    scope="full",
+                    table_columns=source_columns,
+                )
+            assert admitted is not None
             seeded_sources.append(point)
         seed_ids = [str(point["point_id"]) for point in seeded_sources]
     finally:
@@ -1164,23 +1197,24 @@ def _current_seed_epoch_identity() -> dict[str, Any]:
     }
 
 
-def _seed_row_key_payload(row: sqlite3.Row) -> dict[str, Any]:
-    try:
-        raw = row["key_bytes"]
-        if isinstance(raw, str):
-            key_bytes = raw.encode("utf-8")
-        else:
-            key_bytes = bytes(raw)
-        decoded = json.loads(key_bytes.decode("utf-8"))
-    except (TypeError, ValueError, UnicodeDecodeError) as exc:
-        raise ValueError(
-            f"acquisition seed row has invalid key_bytes for {row['key_hash']!r}"
-        ) from exc
-    if not isinstance(decoded, Mapping):
-        raise ValueError(
-            f"acquisition seed row key_bytes is not a mapping for {row['key_hash']!r}"
-        )
-    return dict(decoded)
+def _seed_row_key_payload(
+    row: sqlite3.Row,
+    *,
+    table_columns: set[str],
+) -> dict[str, Any]:
+    admitted = _admit_stored_row(
+        row,
+        store_kind="pt1",
+        validate_source_provenance=True,
+        validate_interpolation_domain=True,
+        scope="full",
+        key_only=True,
+        validate_store_schema_version=True,
+        allow_legacy_seed_store_schema_stamp=True,
+        table_columns=table_columns,
+    )
+    assert admitted is not None
+    return dict(admitted.entry["key"])
 
 
 def _seed_epoch_rejection(
@@ -1216,13 +1250,6 @@ def _seed_epoch_rejection(
             "expected_recipe_schema_version": expected_recipe_schema,
         }
     return None
-
-
-def _pt1_payload_columns(conn: sqlite3.Connection, table: str) -> list[str]:
-    columns = _sqlite_column_names(conn, table)
-    if not columns:
-        raise ValueError(f"PT-1 payload table missing: {table}")
-    return columns
 
 
 def _sqlite_column_names(conn: sqlite3.Connection, table: str) -> list[str]:
@@ -1263,7 +1290,7 @@ def _merge_seed_source_tables(base_cache: Path, sources: Sequence[Path]) -> int:
         for source in source_paths:
             conn.execute(
                 f"ATTACH DATABASE ? AS {_SEED_SOURCE_MERGE_ALIAS}",
-                (f"{source.resolve().as_uri()}?mode=ro",),
+                (_sqlite_readonly_uri(source),),
             )
             try:
                 try:
@@ -1892,20 +1919,6 @@ def _prepare_job_run(
 ) -> _PreparedJobRun:
     shard_db = epoch_dir / "shards" / f"{job.id}.sqlite"
     seed_source_summary = build_seed_source_summary(job, manifest.path.parent)
-    seed_summary = seed_job_cache(
-        shard_db,
-        manifest.base_cache,
-        point_sources=seed_source_summary.get("point_sources", ()),
-        job_id=job.id,
-        expected_seed_epoch=_current_seed_epoch_identity(),
-    )
-    seed_rows = int(seed_summary.get("seed_rows", 0))
-    seed_source_summary = actualize_seed_source_summary(
-        seed_source_summary,
-        seed_summary,
-    )
-    seed_source_path = epoch_dir / "seed-source-summaries" / f"{job.id}.json"
-    write_seed_source_summary(seed_source_path, seed_source_summary)
     profile_arg = write_epoch_profile(
         job,
         manifest.path.parent,
@@ -1914,6 +1927,27 @@ def _prepare_job_run(
         base_cache=manifest.base_cache,
         control_quantization=config.control_quantization,
     )
+    strict_vapor_gate = _strict_vapor_gate_for_epoch_profile(
+        profile_arg,
+        job.fidelity,
+        manifest.path.parent,
+        job.reduced_real_cache,
+    )
+    seed_summary = seed_job_cache(
+        shard_db,
+        manifest.base_cache,
+        point_sources=seed_source_summary.get("point_sources", ()),
+        job_id=job.id,
+        expected_seed_epoch=_current_seed_epoch_identity(),
+        strict_vapor_gate=strict_vapor_gate,
+    )
+    seed_rows = int(seed_summary.get("seed_rows", 0))
+    seed_source_summary = actualize_seed_source_summary(
+        seed_source_summary,
+        seed_summary,
+    )
+    seed_source_path = epoch_dir / "seed-source-summaries" / f"{job.id}.json"
+    write_seed_source_summary(seed_source_path, seed_source_summary)
     out_dir = job.out / f"epoch-{epoch_index:04d}"
     _remove_stale_output_dir(out_dir)
     command = build_optimizer_command(
@@ -1945,12 +1979,7 @@ def _prepare_job_run(
         stdout_path=stdout_path,
         stderr_path=stderr_path,
         job_record=job_record,
-        strict_vapor_gate=_strict_vapor_gate_for_epoch_profile(
-            profile_arg,
-            job.fidelity,
-            manifest.path.parent,
-            job.reduced_real_cache,
-        ),
+        strict_vapor_gate=strict_vapor_gate,
     )
 
 
@@ -1972,7 +2001,6 @@ def _run_prepared_job(
         try:
             assert_strict_vapor_result_store(
                 prepared.out_dir / "cache.sqlite",
-                decode_result_payload=_decode_result_payload,
                 context=f"{prepared.job.id}:cache.sqlite",
                 strict_vapor_gate=prepared.strict_vapor_gate,
             )

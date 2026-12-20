@@ -17,7 +17,6 @@ import os
 import platform
 import re
 import resource
-import sqlite3
 import statistics
 import subprocess
 import sys
@@ -52,22 +51,15 @@ BASELINE_PATH = REPO_ROOT / "tests" / "perf" / "perf_ratchet_baselines.json"
 POWER_SOC_MIN_PERCENT = 20
 MEASUREMENT_INVALID_EXIT_CODE = 75
 OPTIMIZER_STAGE_NAME = "optimizer_60h_eval"
+OPTIMIZER_STAGE_HORIZON_HOURS = 60
 # The stage name identifies the profile's authored run budget. A C0 evaluation
 # follows the complete AUTO_APPLY campaign chain; completed work is measured
 # from the executor trace and independently counted simulator steps.
 OPTIMIZER_PROFILE_RUN_HOURS = 60
 OPTIMIZER_STAGE_TRIALS = 5
 # Source: the owner-ratified estimate in tests/suite_shape_guard.py's heavy
-# roster is 1,283 CPU-s for one complete C0-to-C6 chain. Five optimizer trials
-# at 1,283 CPU-s/trial with 2x hang headroom produce a 12,830 s wall cap:
-# trials * CPU-s/trial * dimensionless headroom = seconds.
+# roster is 1,283 CPU-s for one complete C0-to-C6 chain.
 OPTIMIZER_STAGE_CHAIN_CPU_ESTIMATE_S = 1283
-OPTIMIZER_STAGE_HANG_HEADROOM = 2
-OPTIMIZER_STAGE_WORKER_HANG_WALL_S = (
-    OPTIMIZER_STAGE_TRIALS
-    * OPTIMIZER_STAGE_CHAIN_CPU_ESTIMATE_S
-    * OPTIMIZER_STAGE_HANG_HEADROOM
-)
 OPTIMIZER_REBASELINE_REASON = (
     "optimizer_60h_eval needs rebaseline on the reference machine after "
     "b-080 full-chain workload; owner action"
@@ -137,16 +129,12 @@ BUILTIN_LIQUIDUS_FIXTURE = {
 # Pytest deliberately lets the typed MeasurementInvalid escape as a red,
 # nonzero outcome; xfail/skip would let an unmeasured gate leave CI green.
 PROTOCOL = {
-    # rev-7: optimizer_60h_eval retains the profile's authored 60 h budget,
-    # but its C0 evaluation follows the full campaign chain. Its work units
-    # are the executor trace's completed campaign hours, checked against an
-    # independent PyrolysisSimulator.step counter, not a fixed count.
-    # The condensation route fixture also supplies the required
+    # rev-5: the condensation route fixture now supplies the required
     # per-species wall partial pressures and therefore measures the coupled
     # wall/stage fixed-point workload. Its earlier rate is not comparable.
     # Independent process repeats keep asymmetric-core scheduling from making
     # every trial in one stage worker observe the same slow core class.
-    "revision": 7,
+    "revision": 5,
     "warmups": 1,
     "trials": 3,
     # max, not median (2026-07-25 gate-red attribution): on asymmetric
@@ -180,15 +168,13 @@ PROTOCOL = {
     "stage_trial_counts": {
         OPTIMIZER_STAGE_NAME: OPTIMIZER_STAGE_TRIALS,
     },
-    "dynamic_work_units_per_trial": {
-        OPTIMIZER_STAGE_NAME: "sum_completed_campaign_duration_h",
-    },
     "stage_work_units_per_trial": {
         "internal_analytical_equilibrium": 500,
         "vapor_pressure_eval": 36000,
         "sim_step_c2a_hour": 1,
         "condensation_route_hour": 4,
         "runner_fixture_replay": 1,
+        OPTIMIZER_STAGE_NAME: OPTIMIZER_STAGE_HORIZON_HOURS,
     },
     "hot_path_calls_per_trial": {
         "internal_analytical_equilibrium": 500,
@@ -196,6 +182,7 @@ PROTOCOL = {
         "sim_step_c2a_hour": 1,
         "condensation_route_hour": 164,
         "runner_fixture_replay": 24,
+        OPTIMIZER_STAGE_NAME: OPTIMIZER_STAGE_HORIZON_HOURS,
     },
 }
 
@@ -891,6 +878,130 @@ def _measure_stage(
     }
 
 
+def _measure_optimizer_60h_eval_stage(
+    trial_count: int = OPTIMIZER_STAGE_TRIALS,
+) -> dict[str, Any]:
+    from datetime import datetime, timezone
+    from unittest.mock import patch
+
+    from simulator.core import PyrolysisSimulator
+    from simulator.optimize.evaluate import evaluate
+    from simulator.optimize.profiles import load_profile
+    from simulator.optimize.results_store import ResultStore
+    from simulator.recipe import RecipePatch
+
+    profile = load_profile(
+        REPO_ROOT / "data" / "optimize_profiles" / "lunar_highland.yaml"
+    )
+    run_hours = int(profile["run"]["hours"])
+    fidelity_hours = int(profile["fidelities"]["internal-analytical"]["hours"])
+    assert run_hours == fidelity_hours == OPTIMIZER_STAGE_HORIZON_HOURS
+    patch_value = RecipePatch({})
+    trial_records = []
+
+    def total_cpu_seconds() -> float:
+        own = resource.getrusage(resource.RUSAGE_SELF)
+        children = resource.getrusage(resource.RUSAGE_CHILDREN)
+        # Premise: evaluation CPU includes the worker and its children.
+        # Algebra: CPU = own(user + sys) + children(user + sys). Units: s.
+        return float(
+            own.ru_utime
+            + own.ru_stime
+            + children.ru_utime
+            + children.ru_stime
+        )
+
+    for trial_index in range(trial_count):
+        trial_time = datetime.now(timezone.utc)
+        step_calls = {"count": 0}
+        original_step = PyrolysisSimulator.step
+
+        def counted_step(simulator, *args, **kwargs):
+            step_calls["count"] += 1
+            return original_step(simulator, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory(prefix="rpp-optimizer-ratchet-") as temp_dir:
+            store = ResultStore(Path(temp_dir) / "cache.sqlite")
+            assert store.query("lunar_highland") == []
+            with patch.object(PyrolysisSimulator, "step", counted_step):
+                cpu_before = total_cpu_seconds()
+                wall_before = time.perf_counter()
+                scored = evaluate(
+                    patch_value,
+                    "lunar_highland",
+                    "internal-analytical",
+                    profile=profile,
+                )
+                wall_seconds = time.perf_counter() - wall_before
+                cpu_seconds = total_cpu_seconds() - cpu_before
+
+            assert scored.eval_spec is not None and scored.cache_key
+            assert step_calls["count"] == run_hours
+            assert math.isfinite(cpu_seconds) and cpu_seconds > 0.0
+            assert math.isfinite(wall_seconds) and wall_seconds > 0.0
+            assert store.lookup(scored.eval_spec) is None
+            store.store(
+                scored.eval_spec,
+                scored,
+                created_at=datetime.now(timezone.utc).isoformat(),
+            )
+            cached = store.lookup(scored.eval_spec)
+            assert cached is not None and cached.cache_key == scored.cache_key
+            assert step_calls["count"] == run_hours
+
+        # Premise: each step call is one completed profile hour. Algebra:
+        # wall/CPU = elapsed wall seconds / user+system CPU seconds; units cancel.
+        trial_records.append(
+            {
+                "trial": trial_index + 1,
+                "date": trial_time.date().isoformat(),
+                "hostname": platform.node(),
+                "work_units": step_calls["count"],
+                "hot_path_calls": step_calls["count"],
+                "cpu_seconds": cpu_seconds,
+                "wall_seconds": wall_seconds,
+                "wall_cpu_ratio": wall_seconds / cpu_seconds,
+                "cold_cache_miss": True,
+                "same_patch_cache_hit": True,
+                "cache_hit_counted": False,
+                "cache_hit_work_units": 0,
+            }
+        )
+
+    cpu_values = [float(record["cpu_seconds"]) for record in trial_records]
+    wall_values = [float(record["wall_seconds"]) for record in trial_records]
+    # Premise: the profile horizon is fixed across trials. Algebra: rate is
+    # completed hours / CPU seconds; spread is max CPU - min CPU, both in s.
+    rates = [
+        float(record["work_units"]) / float(record["cpu_seconds"])
+        for record in trial_records
+    ]
+    median_cpu = statistics.median(cpu_values)
+    return {
+        "rate": statistics.median(rates),
+        "rate_unit": "work_units_per_cpu_second",
+        "work_units": sum(int(record["work_units"]) for record in trial_records),
+        "hot_path_calls": sum(
+            int(record["hot_path_calls"]) for record in trial_records
+        ),
+        "cpu_seconds": median_cpu,
+        "cpu_seconds_median": median_cpu,
+        "cpu_seconds_min": min(cpu_values),
+        "cpu_seconds_max": max(cpu_values),
+        "cpu_seconds_spread": max(cpu_values) - min(cpu_values),
+        "wall_seconds_median": statistics.median(wall_values),
+        "wall_cpu_ratio_median": statistics.median(
+            float(record["wall_cpu_ratio"]) for record in trial_records
+        ),
+        "trial_count": len(trial_records),
+        "trial_rates": rates,
+        "details": {
+            "hot_path": "PyrolysisSimulator.step during optimizer evaluate",
+            "trial_records": trial_records,
+        },
+    }
+
+
 def _optimizer_campaign_limits(
     profile: Mapping[str, Any],
     setpoints: Mapping[str, Any],
@@ -977,242 +1088,9 @@ def _assert_optimizer_campaign_work(
     return trace_hours
 
 
-def _measure_optimizer_profile_campaign_chain_stage(
-    trial_count: int = OPTIMIZER_STAGE_TRIALS,
-) -> dict[str, Any]:
-    from datetime import datetime, timezone
-    from unittest.mock import patch
-
-    from simulator.core import PyrolysisSimulator
-    from simulator.optimize.evaluate import evaluate
-    from simulator.optimize.profiles import load_profile
-    from simulator.optimize.results_store import ResultStore, _jsonable
-    from simulator.optimize.study import _strip_heavy_result
-    from simulator.recipe import RecipePatch
-
-    profile = load_profile(
-        REPO_ROOT / "data" / "optimize_profiles" / "lunar_highland.yaml"
-    )
-    run_hours = int(profile["run"]["hours"])
-    fidelity_hours = int(profile["fidelities"]["internal-analytical"]["hours"])
-    assert run_hours == fidelity_hours == OPTIMIZER_PROFILE_RUN_HOURS
-    expected_campaigns, duration_caps = _optimizer_campaign_limits(
-        profile,
-        load_config_bundle().setpoints,
-    )
-    patch_value = RecipePatch({})
-    trial_records = []
-
-    def total_cpu_seconds() -> float:
-        own = resource.getrusage(resource.RUSAGE_SELF)
-        children = resource.getrusage(resource.RUSAGE_CHILDREN)
-        # Premise: evaluation CPU includes the worker and its children.
-        # Algebra: CPU = own(user + sys) + children(user + sys). Units: s.
-        return float(
-            own.ru_utime
-            + own.ru_stime
-            + children.ru_utime
-            + children.ru_stime
-        )
-
-    for trial_index in range(trial_count):
-        trial_time = datetime.now(timezone.utc)
-        step_calls = {"count": 0}
-        original_step = PyrolysisSimulator.step
-
-        def counted_step(simulator, *args, **kwargs):
-            step_calls["count"] += 1
-            return original_step(simulator, *args, **kwargs)
-
-        with tempfile.TemporaryDirectory(prefix="rpp-optimizer-ratchet-") as temp_dir:
-            store = ResultStore(Path(temp_dir) / "cache.sqlite")
-            assert store.query("lunar_highland") == []
-            with patch.object(PyrolysisSimulator, "step", counted_step):
-                cpu_before = total_cpu_seconds()
-                wall_before = time.perf_counter()
-                scored = evaluate(
-                    patch_value,
-                    "lunar_highland",
-                    "internal-analytical",
-                    profile=profile,
-                )
-                wall_seconds = time.perf_counter() - wall_before
-                cpu_seconds = total_cpu_seconds() - cpu_before
-
-            assert scored.eval_spec is not None and scored.cache_key
-            assert scored.run_reference is not None
-            trace = scored.run_reference.trace
-            campaign_stops = tuple(trace.get("campaign_stops", ()))
-            trace_hours = _assert_optimizer_campaign_work(
-                step_calls=step_calls["count"],
-                campaign_stops=campaign_stops,
-                expected_campaigns=expected_campaigns,
-                duration_caps=duration_caps,
-            )
-            assert math.isfinite(cpu_seconds) and cpu_seconds > 0.0
-            assert math.isfinite(wall_seconds) and wall_seconds > 0.0
-            assert store.lookup(scored.eval_spec) is None
-            # Match the existing study persistence path: the full in-memory
-            # physics trace is used for scoring, while the cache stores its
-            # compact ranking projection. Keeping the entire trace here can
-            # exceed SQLite's text limit for this long campaign chain.
-            cacheable = _strip_heavy_result(scored)
-            coating_margin = cacheable.feasibility_margins.get("coating")
-            source_warning_flags = (
-                coating_margin.status_payload.get("coating_warning_flags", ())
-                if coating_margin is not None
-                else ()
-            )
-            source_authority_ids = {
-                id(warning["authority"])
-                for warning in source_warning_flags
-                if isinstance(warning, Mapping)
-                and isinstance(warning.get("authority"), Mapping)
-            }
-            source_flag_ids = {
-                id(warning["flags"])
-                for warning in source_warning_flags
-                if isinstance(warning, Mapping)
-                and isinstance(warning.get("flags"), Mapping)
-            }
-            store.store(
-                cacheable.eval_spec,
-                cacheable,
-                created_at=datetime.now(timezone.utc).isoformat(),
-            )
-            cached = store.lookup(scored.eval_spec)
-            assert cached is not None and cached.cache_key == scored.cache_key
-            expected_coating = cacheable.feasibility_margins.get("coating")
-            cached_coating = cached.feasibility_margins.get("coating")
-            assert expected_coating is not None and cached_coating is not None
-            expected_payload = expected_coating.status_payload
-            cached_payload = cached_coating.status_payload
-            assert set(cached_payload) == set(expected_payload)
-            expected_warning_flags = expected_payload["coating_warning_flags"]
-            cached_warning_flags = cached_payload["coating_warning_flags"]
-            assert len(cached_warning_flags) == len(expected_warning_flags)
-            cached_authority_ids = {
-                id(warning["authority"])
-                for warning in cached_warning_flags
-                if isinstance(warning, Mapping)
-                and isinstance(warning.get("authority"), Mapping)
-            }
-            cached_flag_ids = {
-                id(warning["flags"])
-                for warning in cached_warning_flags
-                if isinstance(warning, Mapping)
-                and isinstance(warning.get("flags"), Mapping)
-            }
-            shared_payload_ids: set[int] = set()
-            for expected_warning, cached_warning in zip(
-                expected_warning_flags,
-                cached_warning_flags,
-                strict=True,
-            ):
-                assert set(cached_warning) == set(expected_warning)
-                for key in set(expected_warning) - {"authority", "flags"}:
-                    assert _jsonable(cached_warning[key]) == _jsonable(
-                        expected_warning[key]
-                    )
-                for key in ("authority", "flags"):
-                    shared_value = cached_warning[key]
-                    shared_identity = id(shared_value)
-                    if shared_identity not in shared_payload_ids:
-                        assert _jsonable(shared_value) == _jsonable(
-                            expected_warning[key]
-                        )
-                        shared_payload_ids.add(shared_identity)
-            for key in set(expected_payload) - {"coating_warning_flags"}:
-                assert _jsonable(cached_payload[key]) == _jsonable(
-                    expected_payload[key]
-                )
-            with sqlite3.connect(store.path) as conn:
-                stored_payload_sizes = conn.execute(
-                    """
-                    SELECT
-                        length(CAST(feasibility_margins AS BLOB)),
-                        length(CAST(result_blob AS BLOB))
-                    FROM results WHERE cache_key = ?
-                    """,
-                    (scored.cache_key,),
-                ).fetchone()
-            assert stored_payload_sizes is not None
-            max_stored_text_cell_bytes = max(
-                int(size) for size in stored_payload_sizes
-            )
-            assert step_calls["count"] == trace_hours
-
-        # Premise: each counted call advances one campaign hour. Algebra:
-        # wall/CPU = elapsed wall seconds / user+system CPU seconds; units cancel.
-        trial_records.append(
-            {
-                "trial": trial_index + 1,
-                "date": trial_time.date().isoformat(),
-                "hostname": platform.node(),
-                "work_units": step_calls["count"],
-                "hot_path_calls": step_calls["count"],
-                "step_calls": step_calls["count"],
-                "trace_hours": trace_hours,
-                "campaign_chain": [
-                    str(stop.get("campaign") or "") for stop in campaign_stops
-                ],
-                "cpu_seconds": cpu_seconds,
-                "wall_seconds": wall_seconds,
-                "wall_cpu_ratio": wall_seconds / cpu_seconds,
-                "campaign_stops": [dict(stop) for stop in campaign_stops],
-                "cold_cache_miss": True,
-                "same_patch_cache_hit": True,
-                "cache_hit_counted": False,
-                "cache_hit_work_units": 0,
-                "max_stored_text_cell_bytes": max_stored_text_cell_bytes,
-                "coating_warning_flag_count": len(source_warning_flags),
-                "source_authority_object_count": len(source_authority_ids),
-                "source_flag_object_count": len(source_flag_ids),
-                "loaded_authority_object_count": len(cached_authority_ids),
-                "loaded_flag_object_count": len(cached_flag_ids),
-            }
-        )
-
-    cpu_values = [float(record["cpu_seconds"]) for record in trial_records]
-    wall_values = [float(record["wall_seconds"]) for record in trial_records]
-    # Premise: this profile has a fixed executed campaign chain. Algebra: rate
-    # is completed simulator steps / CPU seconds; spread is max CPU - min CPU,
-    # both in s.
-    rates = [
-        float(record["work_units"]) / float(record["cpu_seconds"])
-        for record in trial_records
-    ]
-    median_cpu = statistics.median(cpu_values)
-    return {
-        "rate": statistics.median(rates),
-        "rate_unit": "work_units_per_cpu_second",
-        "work_units": sum(int(record["work_units"]) for record in trial_records),
-        "hot_path_calls": sum(
-            int(record["hot_path_calls"]) for record in trial_records
-        ),
-        "cpu_seconds": median_cpu,
-        "cpu_seconds_median": median_cpu,
-        "cpu_seconds_min": min(cpu_values),
-        "cpu_seconds_max": max(cpu_values),
-        "cpu_seconds_spread": max(cpu_values) - min(cpu_values),
-        "wall_seconds_median": statistics.median(wall_values),
-        "wall_cpu_ratio_median": statistics.median(
-            float(record["wall_cpu_ratio"]) for record in trial_records
-        ),
-        "trial_count": len(trial_records),
-        "trial_rates": rates,
-        "details": {
-            "hot_path": STAGE_HOT_PATHS[OPTIMIZER_STAGE_NAME],
-            "profile_run_hours": run_hours,
-            "work_unit_source": "sum of completed executor campaign durations",
-            "trial_records": trial_records,
-        },
-    }
-
-
 def _measure_one(stage: str) -> dict[str, Any]:
     if stage == OPTIMIZER_STAGE_NAME:
-        return _measure_optimizer_profile_campaign_chain_stage()
+        return _measure_optimizer_60h_eval_stage()
     bundle = load_config_bundle()
     trial_factories = {
         "internal_analytical_equilibrium": _internal_equilibrium_trial_factory(
@@ -1226,11 +1104,9 @@ def _measure_one(stage: str) -> dict[str, Any]:
     return _measure_stage(stage, trial_factories[stage])
 
 
-def measure_all(
-    stage_names: Sequence[str] = STAGE_NAMES,
-) -> dict[str, dict[str, Any]]:
+def measure_all() -> dict[str, dict[str, Any]]:
     measurements = {}
-    for stage in stage_names:
+    for stage in STAGE_NAMES:
         stage_measurements = []
         repeats = int(PROTOCOL["stage_process_repeats"][stage])
         for repeat in range(repeats):
@@ -1245,11 +1121,7 @@ def measure_all(
                 capture_output=True,
                 check=False,
                 text=True,
-                timeout=(
-                    OPTIMIZER_STAGE_WORKER_HANG_WALL_S
-                    if stage == OPTIMIZER_STAGE_NAME
-                    else STAGE_WORKER_HANG_WALL_S
-                ),
+                timeout=STAGE_WORKER_HANG_WALL_S,
             )
             assert result.returncode == 0, (
                 f"{stage} isolated measurement repeat {repeat + 1}/{repeats} "
@@ -1285,15 +1157,12 @@ def reblessed_payload(
         raise RuntimeError("baseline protocol does not match benchmark protocol")
     for stage in STAGE_NAMES:
         observed = float(measurements[stage]["rate"])
-        stage_baseline = payload["stages"][stage]
-        current = stage_baseline.get("ratchet_rate")
-        stage_baseline["ratchet_rate"] = (
-            observed if current is None else max(float(current), observed)
-        )
-        stage_baseline["rate_unit"] = measurements[stage]["rate_unit"]
-        stage_baseline["hot_path"] = STAGE_HOT_PATHS[stage]
-        stage_baseline.pop("status", None)
-        stage_baseline.pop("reason", None)
+        current = float(payload["stages"][stage]["ratchet_rate"])
+        payload["stages"][stage]["ratchet_rate"] = max(current, observed)
+        payload["stages"][stage]["rate_unit"] = measurements[stage]["rate_unit"]
+        payload["stages"][stage]["hot_path"] = measurements[stage]["details"][
+            "hot_path"
+        ]
     return payload
 
 

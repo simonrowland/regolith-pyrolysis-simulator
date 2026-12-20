@@ -241,3 +241,73 @@ def test_constant_literal_ratchet_rejects_a_rise() -> None:
     assert len(errors) == 1
     assert "gas count 1 != ceiling 0" in errors[0]
     assert "simulator/example.py:1" in errors[0]
+
+
+def test_mass_loss_atmosphere_current_default_and_notice_are_pinned() -> None:
+    from types import SimpleNamespace
+
+    import simulator.battery.residue as residue_module
+    import simulator.battery.score as score_module
+    from simulator.battery.enums import NoticeKind, Quantity
+
+    decision = residue_module._mass_loss_method_for_prediction(
+        SimpleNamespace(method=None, pressure_environment=None)
+    )
+    assert decision is not None
+    assert decision.total_pressure_Pa == 101325.0
+    assert decision.pressure_assumption == (
+        "mass_loss_total_pressure_assumption: source total pressure is unstated; "
+        "default=101325 Pa (1 atm); basis=printed purge gas or "
+        "DP-010 ambient-air condition"
+    )
+
+    body = "source total pressure is unstated; default=101325 Pa"
+    notices = score_module._langmuir_preset_notices(
+        Quantity.MASS_LOSS_FRACTION,
+        (f"mass_loss_total_pressure_assumption: {body}",),
+        "synthetic probe",
+        geometry_default=False,
+    )
+    pressure_notice = next(
+        notice
+        for notice in notices
+        if notice.kind is NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+    )
+    assert pressure_notice.reason == body
+
+
+def test_mass_loss_atmosphere_consumers_follow_the_named_constant(monkeypatch) -> None:
+    from decimal import Decimal
+    from types import SimpleNamespace
+
+    import simulator.battery.residue as residue_module
+    import simulator.battery.score as score_module
+    from simulator.battery.enums import NoticeKind, Quantity
+
+    alternate_atmosphere = Decimal("87654")
+    monkeypatch.setattr(residue_module, "ATM_PA_DECIMAL", alternate_atmosphere)
+    decision = residue_module._mass_loss_method_for_prediction(
+        SimpleNamespace(method=None, pressure_environment=None)
+    )
+    assert decision is not None
+    assert decision.total_pressure_Pa == float(alternate_atmosphere)
+    assert decision.pressure_assumption == (
+        "mass_loss_total_pressure_assumption: source total pressure is unstated; "
+        f"default={alternate_atmosphere} Pa (1 atm); basis=printed purge gas or "
+        "DP-010 ambient-air condition"
+    )
+
+    monkeypatch.setattr(score_module, "ATM_PA_DECIMAL", alternate_atmosphere)
+    body = f"source total pressure is unstated; default={alternate_atmosphere} Pa"
+    notices = score_module._langmuir_preset_notices(
+        Quantity.MASS_LOSS_FRACTION,
+        (f"mass_loss_total_pressure_assumption: {body}",),
+        "synthetic probe",
+        geometry_default=False,
+    )
+    pressure_notice = next(
+        notice
+        for notice in notices
+        if notice.kind is NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+    )
+    assert pressure_notice.reason == body

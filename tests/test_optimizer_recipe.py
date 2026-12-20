@@ -762,7 +762,18 @@ def test_no_pin_schema_is_golden_neutral_for_search_and_evalspec_hash() -> None:
     # objective).
     # 2026-11-19 C2A staged-pressure runtime results changed; recomputed from
     # cache_key(spec) for the new analytical corpus epoch.
-    assert cache_key(spec) == "bfa65ea9105b78b35ca7e46ec47dbdfa50c9f5c5488c468696e0900ac2813d29"
+    # 2026-12-07 b776 ferric-first C3 shuttle bumped corpus_version to
+    # analytical-corpus-2026-12-07-ferric-first-c3-shuttle-v1 so optimizer
+    # rows from the previous shuttle chemistry are not reused. The no-pin
+    # schema is still neutral: recipe_id stays
+    # 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945 and
+    # the searchable-allowlist hash above is unchanged. Replacing only
+    # corpus_version in canonical_evalspec_json with
+    # analytical-corpus-2026-11-19-c2a-staged-pressure-v1 restores
+    # bfa65ea9105b78b35ca7e46ec47dbdfa50c9f5c5488c468696e0900ac2813d29.
+    # corpus_version is the sole version lever in this key, so the tripwire
+    # moves with that bump and with nothing else in the canonical payload.
+    assert cache_key(spec) == "eae58add80c88bc688042fcb273ea3741f0f2960f0f11698cf6f22565a9c038d"
 
 
 def test_bounds_and_type_checks_for_allowlisted_knob() -> None:

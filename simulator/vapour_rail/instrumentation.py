@@ -163,7 +163,22 @@ def vapour_carrier_authority_status(
     ) != (
         flux_kind == "diagnostic_upper_bound"
     ):
-        return VAPOUR_CARRIER_AUTHORITY_REFUSED
+        extra = record.get("extra")
+        pressure_bound_flag = (
+            extra.get("pressure_bound_flag")
+            if isinstance(extra, Mapping)
+            else None
+        )
+        flagged_lower_pressure_with_diagnostic_flux = (
+            pressure_kind == "value"
+            and flux_kind == "diagnostic_upper_bound"
+            and isinstance(pressure_bound_flag, Mapping)
+            and pressure_bound_flag.get("direction") == "lower"
+            and pressure_bound_flag.get("relationship")
+            == "true_value_gte_reported"
+        )
+        if not flagged_lower_pressure_with_diagnostic_flux:
+            return VAPOUR_CARRIER_AUTHORITY_REFUSED
     if (
         bool(record.get("is_refused", False))
         or pressure_kind == "refusal"
@@ -464,15 +479,23 @@ def _copy_public_notice(notice: Mapping[str, Any]) -> dict[str, Any]:
 def _iter_notice_mappings(value: Any) -> tuple[dict[str, Any], ...]:
     """Unfold one mapping or a sequence of mappings. Strings are not sequences."""
 
+    from simulator.vapour_rail.catalog import _is_continuation_only_notice
+
+    def public_notice(notice: Any) -> dict[str, Any] | None:
+        if not isinstance(notice, Mapping) or not notice:
+            return None
+        if _is_continuation_only_notice(notice):
+            return None
+        return _copy_public_notice(notice)
+
     if isinstance(value, Mapping):
-        if not value:
-            return ()
-        return (_copy_public_notice(value),)
+        copied = public_notice(value)
+        return () if copied is None else (copied,)
     if isinstance(value, (list, tuple)) and not isinstance(value, (str, bytes)):
         items = [
-            _copy_public_notice(item)
+            copied
             for item in value
-            if isinstance(item, Mapping) and item
+            if (copied := public_notice(item)) is not None
         ]
         return tuple(items)
     return ()
@@ -548,14 +571,44 @@ def public_carrier_notices(carrier: Any) -> dict[str, tuple[dict[str, Any], ...]
     }
 
 
+def explicit_singular_notice(
+    carrier: Any,
+    key: str | Sequence[str],
+) -> dict[str, Any] | None:
+    """Select the first explicitly singular mapping notice from a carrier.
+
+    ``public_carrier_notices`` intentionally folds plural and list-valued
+    notices into collections. Primary selection must use this narrower view so
+    a plural carrier cannot become a scalar primary by iteration order.
+    """
+    keys = (key,) if isinstance(key, str) else tuple(key)
+    if any(
+        not item.endswith("_notice") or item.endswith("_notices")
+        for item in keys
+    ):
+        return None
+    if isinstance(carrier, Mapping):
+        mappings = (carrier, carrier.get("extra"))
+    else:
+        attributes = getattr(carrier, "__dict__", None)
+        mappings = (attributes,) if isinstance(attributes, Mapping) else ()
+    for notice_key in keys:
+        for mapping in mappings:
+            if not isinstance(mapping, Mapping):
+                continue
+            value = mapping.get(notice_key)
+            if isinstance(value, Mapping):
+                return dict(value)
+    return None
+
+
 def notice_attribute(
     items: Sequence[Mapping[str, Any]] | None,
 ) -> dict[str, Any] | list[dict[str, Any]] | None:
     """Legacy attribute shape: one dict, or a list when there are several.
 
-    Evaluation attributes and the physics-metadata digest use this.
-    Typed publication does not. ``merge_public_notice`` always stores a list,
-    including a lone ``extrapolation_notice``.
+    Evaluation attributes and the physics-metadata digest use this. Typed
+    publishers choose their list or singleton shape at the call site.
     """
 
     copied = _dedupe_notices(tuple(items or ()))
@@ -573,14 +626,42 @@ def merge_public_notice(
 ) -> None:
     """Append one disclosure onto a typed publication surface.
 
-    The value is always a list. One notice and two notices have the same
-    type. An exact duplicate is dropped; a distinct one is kept. Legacy
-    readers that still expect one ``extrapolation_notice`` dict use
-    ``notice_attribute`` on the way into an evaluation attribute or a
-    physics-metadata digest. They do not write the typed surface.
+    Extrapolation keeps a selected singular primary and adds the plural key
+    when distinct siblings are stacked. Plural-only input stays plural and
+    never acquires an invented primary. Other notice keys remain list-valued
+    so a surface can preserve distinct notices from multiple carriers.
     """
 
     if not isinstance(notice, Mapping) or not notice:
+        return
+    plural_source = key == "extrapolation_notices"
+    if plural_source:
+        key = "extrapolation_notice"
+    if key == "extrapolation_notice":
+        existing_primary = _iter_notice_mappings(target.get(key))
+        current = [
+            *_iter_notice_mappings(target.get(key)),
+            *_iter_notice_mappings(target.get("extrapolation_notices")),
+        ]
+        merged = _dedupe_notices((*current, notice))
+        if existing_primary:
+            primary = existing_primary[0]
+        elif plural_source or not merged:
+            primary = None
+        else:
+            primary = merged[0]
+        if primary is None:
+            target.pop(key, None)
+            if merged:
+                target["extrapolation_notices"] = list(merged)
+            else:
+                target.pop("extrapolation_notices", None)
+        elif tuple(merged) != (primary,):
+            target[key] = primary
+            target["extrapolation_notices"] = list(merged)
+        else:
+            target[key] = primary
+            target.pop("extrapolation_notices", None)
         return
     existing = target.get(key)
     current = list(_iter_notice_mappings(existing))
@@ -589,16 +670,31 @@ def merge_public_notice(
 
 
 def apply_public_carrier_notices(target: dict[str, Any], carrier: Any) -> None:
-    """Copy every carrier notice onto ``target`` as a list.
+    """Copy every carrier notice onto ``target``.
 
-    Distinct disclosures under one key are both kept. Exact duplicates
-    collapse. Nothing is dropped by ``setdefault``. A lone notice stays a
-    one-element list.
+    An explicit singular extrapolation notice selects the primary. Distinct
+    siblings stay in the plural list; plural-only input remains plural. Other
+    notice keys retain every distinct item as a list. Exact duplicates
+    collapse.
     """
 
-    for key, notices in public_carrier_notices(carrier).items():
+    notices_by_key = public_carrier_notices(carrier)
+    extrapolation_primary = explicit_singular_notice(
+        carrier, "extrapolation_notice"
+    )
+    if extrapolation_primary is not None:
+        merge_public_notice(
+            target, "extrapolation_notice", extrapolation_primary
+        )
+    for key, notices in notices_by_key.items():
+        publication_key = (
+            "extrapolation_notices"
+            if key == "extrapolation_notice"
+            and extrapolation_primary is None
+            else key
+        )
         for notice in notices:
-            merge_public_notice(target, key, notice)
+            merge_public_notice(target, publication_key, notice)
 
 
 def serialize_vapour_answer(answer: VapourAnswer) -> dict[str, Any]:

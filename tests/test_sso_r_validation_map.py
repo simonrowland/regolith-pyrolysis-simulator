@@ -666,10 +666,10 @@ def test_run_row_establishes_one_production_authority_pin(monkeypatch):
             provider_outcome="produced",
         )
 
-    def record_establish(self):
+    def record_establish(self, *, redox_state=None):
         nonlocal pin_window
         pin_window = True
-        authority = original_establish(self)
+        authority = original_establish(self, redox_state=redox_state)
         established.append(authority)
         return authority
 
@@ -748,7 +748,6 @@ def test_run_row_establishes_one_production_authority_pin(monkeypatch):
             1,
             (
                 ('in_band', 'clear', None),
-                ('in_band', 'clear', None),
             ),
         ),
     ),
@@ -777,7 +776,7 @@ def test_run_row_domain_identity_cases_establish_provider_pin(
         simulator_type._clear_melt_redox_gate_authority_for_completed_hour
     )
 
-    def synthetic_gate_curve(self):
+    def synthetic_gate_curve(self, *, redox_state=None):
         from simulator.engine_binding_admission import (
             GateCurveEvidence,
             write_gate_curve_memo_record,
@@ -818,6 +817,7 @@ def test_run_row_domain_identity_cases_establish_provider_pin(
                 self,
                 curve,
                 evidence=evidence,
+                redox_state=redox_state,
                 provider_outcome="produced",
             )
         curve_calls += 1
@@ -833,6 +833,7 @@ def test_run_row_domain_identity_cases_establish_provider_pin(
             self,
             curve,
             evidence=evidence,
+            redox_state=redox_state,
             provider_outcome="produced",
         )
 
@@ -915,6 +916,9 @@ def test_run_row_domain_identity_cases_establish_provider_pin(
     )
     assert cleared_hours == [0]
     if provider_failure:
+        # Controller ruling R106zf-sso (green hour-pin invariant,
+        # 6d727259cb): keep one authority pin and carry the changed domain
+        # identity on that pin without re-establishing it.
         assert type(established[0]).__name__ == (
             '_MeltRedoxLiquidusFloorFallback'
         )

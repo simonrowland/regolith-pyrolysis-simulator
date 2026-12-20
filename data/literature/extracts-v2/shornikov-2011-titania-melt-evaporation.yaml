@@ -9580,10 +9580,54 @@ observations:
         note: Printed composition is mole percent. AmountBasis has no mole-percent token, so these mole percents are not stored
           as a mole fraction.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2011-titania-melt-evaporation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00005'
+        locator:
+          page: 2
+          pdf_page_index: 1
+          note: Page 2 text and Figure 2 caption. The reducing boundary for the evaporation calculation. Not a Gibbs-table
+            condition.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00005'
+              locator:
+                page: 2
+                pdf_page_index: 1
+                note: Page 2 text and Figure 2 caption. The reducing boundary for the evaporation calculation. Not a Gibbs-table
+                  condition.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                pdf_page_index: 1
+                note: Page 2 text and Figure 2 caption. The reducing boundary for the evaporation calculation. Not a Gibbs-table
+                  condition.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          pdf_page_index: 1
+          note: Page 2 text and Figure 2 caption. The reducing boundary for the evaporation calculation. Not a Gibbs-table
+            condition.
     output_unit: Pa
     references: []
   provenance:

@@ -1475,7 +1475,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-001.yaml
         record: Si-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-001
@@ -2024,7 +2030,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-001.yaml
         record: Si-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-001
@@ -2573,7 +2585,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-001.yaml
         record: Si-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-001
@@ -3763,7 +3781,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K
+    origin: Si-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-002
@@ -4429,7 +4452,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K
+    origin: Si-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-002
@@ -5484,7 +5512,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-003.yaml
         record: Si-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-003
@@ -5997,7 +6031,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-003.yaml
         record: Si-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-003
@@ -6508,7 +6548,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-003.yaml
         record: Si-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-003
@@ -8036,7 +8082,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-004.yaml
         record: Si-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-004
@@ -8561,7 +8613,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-004.yaml
         record: Si-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-004
@@ -9084,7 +9142,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-004.yaml
         record: Si-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-004
@@ -10411,7 +10475,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-005.yaml
         record: Si-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-005
@@ -10962,7 +11032,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-005.yaml
         record: Si-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-005
@@ -11513,7 +11589,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-005.yaml
         record: Si-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-005
@@ -12761,7 +12843,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-006.yaml
         record: Si-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-006
@@ -13304,7 +13392,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-006.yaml
         record: Si-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-006
@@ -13849,7 +13943,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-006.yaml
         record: Si-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-006
@@ -15091,7 +15191,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-007.yaml
         record: Si-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-007
@@ -15634,7 +15740,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-007.yaml
         record: Si-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-007
@@ -16179,7 +16291,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-007.yaml
         record: Si-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-007
@@ -17421,7 +17539,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-008.yaml
         record: Si-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-008
@@ -17972,7 +18096,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-008.yaml
         record: Si-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-008
@@ -18523,7 +18653,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-008.yaml
         record: Si-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-008
@@ -19771,7 +19907,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-009.yaml
         record: Si-009
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-009
@@ -20322,7 +20464,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-009.yaml
         record: Si-009
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-009
@@ -20873,7 +21021,13 @@ observations:
           rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Si-009.yaml
         record: Si-009
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: Si-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Si-009

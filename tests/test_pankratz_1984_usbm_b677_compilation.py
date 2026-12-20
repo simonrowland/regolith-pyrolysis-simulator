@@ -50,7 +50,15 @@ def test_mg_solid_cp_298_sanity_value_matches_source_table():
 
 def _assert_b677_build_matches_committed(records, manifest):
     assert records == list(load_records())
-    assert manifest == load_manifest()
+    committed_manifest = load_manifest()
+    for actual, committed in zip(
+        manifest["entries"], committed_manifest["entries"], strict=True
+    ):
+        assert actual == committed, (
+            f"manifest entry drift: {actual['record_id']}"
+            f" actual={actual!r} committed={committed!r}"
+        )
+    assert manifest == committed_manifest
     assert manifest["corrections"] == [correction for record in records for correction in record["corrections"]]
     assert manifest["identity_check_disagreements"] == [
         item for record in records for item in record["ambiguities"]
@@ -332,6 +340,28 @@ def test_every_compilation_yaml_and_access_status_parse():
         assert yaml.safe_load(path.read_text(encoding="utf-8")) is not None, path
 
 
+def test_access_status_serialization_matches_stored_bytes_and_rejects_private_writer(tmp_path, monkeypatch):
+    stored_path = COMPILATION_ROOT.parent / "access-status.yaml"
+    stored = stored_path.read_bytes()
+    access = yaml.safe_load(stored)
+    b677 = access["sources"]["pankratz_1984_usbm_b677"]
+
+    scratch_path = tmp_path / "data/literature/compilations/access-status.yaml"
+    scratch_path.parent.mkdir(parents=True)
+    scratch_path.write_bytes(stored)
+    monkeypatch.setattr(harvest, "ROOT", tmp_path)
+    harvest.update_access_status(b677["source_pdf_sha256"], b677["harvested_record_count"])
+    assert scratch_path.read_bytes() == stored
+
+    mutated_access = yaml.safe_load(stored)
+    mutated_access["updated"] = "2026-09-07"
+    private_b677_output = yaml.safe_dump(
+        mutated_access, sort_keys=False, allow_unicode=True, width=110
+    ).encode("utf-8")
+    with pytest.raises(AssertionError):
+        assert private_b677_output == stored
+
+
 def test_every_grid_token_is_a_printed_first_column_token():
     for record in load_records():
         assert record["temperature_grid"] == [row["cells"][0] for row in record["rows"]]
@@ -375,7 +405,7 @@ def test_ocr_disagreements_remain_raw_and_corrections_are_ledgered():
     manifest = load_manifest()
     assert manifest["summary"]["ocr_suspect_count"] > 0
     assert manifest["summary"]["identity_check_disagreement_count"] > 0
-    assert manifest["summary"]["correction_count"] == 13
+    assert manifest["summary"]["correction_count"] == 14
     corrections = {(item["record_id"], item["field"], item.get("column_index")): item for item in manifest["corrections"] if "field" in item}
     assert corrections[("table-0393", "name_as_published", None)]["printed_token"] == "Tungsten hexabromide (ideal gas)"
     assert corrections[("table-0984", "column_heading", 0)]["printed_token"] == "T"
@@ -384,6 +414,11 @@ def test_ocr_disagreements_remain_raw_and_corrections_are_ledgered():
     assert corrections[("table-1167", "formula_as_published", None)]["printed_token"] == "Er2O3"
     assert corrections[("table-1301", "formula_as_published", None)]["printed_token"] == "VO"
     assert corrections[("table-1439", "formula_as_published", None)]["printed_token"] == "NiSO4"
+    wustite = corrections[("table-1174", "formula_as_published", None)]
+    assert wustite["raw_token"] == "Fe.9470 (c,l)"
+    assert wustite["printed_token"] == "Fe.947O"
+    assert wustite["page"] == 270
+    assert wustite["image_quote"] == "Fe.947O (c,l) / Iron oxide, wustite"
     records = {record["record_id"]: record for record in load_records()}
     assert all(item["page"] == records[item["record_id"]]["page"] for item in corrections.values())
     fixture = json.loads((COMPILATION_ROOT / "source/image-verified-fixture.json").read_text())

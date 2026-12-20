@@ -1,0 +1,1650 @@
+schema_version: battery_observations.v2.1
+sources:
+- data/literature/extracts/morizane-1999-tiox-blast-furnace-slags.yaml
+observations:
+- observation_id: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_01_gamma_tio1_5
+  experiment_id: b384ad5c842afaaa36f4fed6b58ab4d681aecac549246b1759a4faa255d48f61::morizane-1999-tiox-blast-furnace-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1773'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4134313078674942485636031369'
+        - - SiO2
+          - '0.3901962941082608447871808481'
+        - - MgO
+          - '0.1497360884947102920814506699'
+        - - Al2O3
+          - '0.04210385252797649753239033385'
+        - - TiO2
+          - '0.004532457001558117035375011863'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '4.03'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: composition_projected
+    affected_quantities:
+    - activity_coefficient
+    reason: 'unrecognized trace component(s) omitted from engine composition: TiO1.5=0.26 wt%'
+    origin: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_01_gamma_tio1_5
+    dropped:
+    - TiO1.5
+    dropped_mass_fraction: '0.002559055118110236220472440945'
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_01_gamma_tio1_5
+  source_id: morizane-1999-tiox-blast-furnace-slags
+  locator:
+    page: 10
+    published_page: 37
+    pdf_page_index: 9
+    table: III
+    line_range: 516-520
+    note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=1; column=γ TiO1.5
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  read_from: pdftotext:morizane-1999-tiox-blast-furnace-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-520
+        note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=1; column=γ TiO1.5
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4134313078674942485636031369'
+          - - SiO2
+            - '0.3901962941082608447871808481'
+          - - MgO
+            - '0.1497360884947102920814506699'
+          - - Al2O3
+            - '0.04210385252797649753239033385'
+          - - TiO2
+            - '0.004532457001558117035375011863'
+          amount_basis: mole_fraction
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-520
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        - 'omitted trace components: TiO1.5'
+        - 'projected trace components omitted from engine composition: TiO1.5=0.26 wt%'
+        - 'projected trace mass fraction: 0.002559055118110236220472440945'
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '40.99'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '41.45'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '10.67'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '7.59'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - original_TiO2_wt_pct
+          - state:
+              tag: value
+              value: '0.64'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - M_TiO2_g_mol
+          - state:
+              tag: value
+              value: '79.865'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        output_unit: mole_fraction
+        references: []
+  provenance:
+    printed_phase: l
+- observation_id: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_01_gamma_tio2
+  experiment_id: b384ad5c842afaaa36f4fed6b58ab4d681aecac549246b1759a4faa255d48f61::morizane-1999-tiox-blast-furnace-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1773'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4134313078674942485636031369'
+        - - SiO2
+          - '0.3901962941082608447871808481'
+        - - MgO
+          - '0.1497360884947102920814506699'
+        - - Al2O3
+          - '0.04210385252797649753239033385'
+        - - TiO2
+          - '0.004532457001558117035375011863'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.23'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: composition_projected
+    affected_quantities:
+    - activity_coefficient
+    reason: 'unrecognized trace component(s) omitted from engine composition: TiO1.5=0.26 wt%'
+    origin: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_01_gamma_tio2
+    dropped:
+    - TiO1.5
+    dropped_mass_fraction: '0.002559055118110236220472440945'
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_01_gamma_tio2
+  source_id: morizane-1999-tiox-blast-furnace-slags
+  locator:
+    page: 10
+    published_page: 37
+    pdf_page_index: 9
+    table: III
+    line_range: 516-520
+    note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=1; column=γ TiO2
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  read_from: pdftotext:morizane-1999-tiox-blast-furnace-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-520
+        note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=1; column=γ TiO2
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4134313078674942485636031369'
+          - - SiO2
+            - '0.3901962941082608447871808481'
+          - - MgO
+            - '0.1497360884947102920814506699'
+          - - Al2O3
+            - '0.04210385252797649753239033385'
+          - - TiO2
+            - '0.004532457001558117035375011863'
+          amount_basis: mole_fraction
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-520
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        - 'omitted trace components: TiO1.5'
+        - 'projected trace components omitted from engine composition: TiO1.5=0.26 wt%'
+        - 'projected trace mass fraction: 0.002559055118110236220472440945'
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '40.99'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '41.45'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '10.67'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '7.59'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - original_TiO2_wt_pct
+          - state:
+              tag: value
+              value: '0.64'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        - - M_TiO2_g_mol
+          - state:
+              tag: value
+              value: '79.865'
+            locator:
+              page: 10
+              published_page: 37
+              pdf_page_index: 9
+              table: III
+              line_range: 516-520
+              source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+        output_unit: mole_fraction
+        references: []
+  provenance:
+    printed_phase: l
+- observation_id: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_02_gamma_tio1_5
+  experiment_id: b384ad5c842afaaa36f4fed6b58ab4d681aecac549246b1759a4faa255d48f61::morizane-1999-tiox-blast-furnace-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1773'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=0.55
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '4.85'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_02_gamma_tio1_5
+  source_id: morizane-1999-tiox-blast-furnace-slags
+  locator:
+    page: 10
+    published_page: 37
+    pdf_page_index: 9
+    table: III
+    line_range: 516-521
+    note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=2; column=γ TiO1.5
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  read_from: pdftotext:morizane-1999-tiox-blast-furnace-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-521
+        note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=2; column=γ TiO1.5
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=0.55 wt%'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-521
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  provenance:
+    printed_phase: l
+- observation_id: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_02_gamma_tio2
+  experiment_id: b384ad5c842afaaa36f4fed6b58ab4d681aecac549246b1759a4faa255d48f61::morizane-1999-tiox-blast-furnace-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1773'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=0.55
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.25'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_02_gamma_tio2
+  source_id: morizane-1999-tiox-blast-furnace-slags
+  locator:
+    page: 10
+    published_page: 37
+    pdf_page_index: 9
+    table: III
+    line_range: 516-521
+    note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=2; column=γ TiO2
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  read_from: pdftotext:morizane-1999-tiox-blast-furnace-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-521
+        note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=2; column=γ TiO2
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=0.55 wt%'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-521
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  provenance:
+    printed_phase: l
+- observation_id: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_03_gamma_tio1_5
+  experiment_id: b384ad5c842afaaa36f4fed6b58ab4d681aecac549246b1759a4faa255d48f61::morizane-1999-tiox-blast-furnace-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1773'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=0.90
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '5.9'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_03_gamma_tio1_5
+  source_id: morizane-1999-tiox-blast-furnace-slags
+  locator:
+    page: 10
+    published_page: 37
+    pdf_page_index: 9
+    table: III
+    line_range: 516-522
+    note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=3; column=γ TiO1.5
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  read_from: pdftotext:morizane-1999-tiox-blast-furnace-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-522
+        note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=3; column=γ TiO1.5
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=0.90 wt%'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-522
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  provenance:
+    printed_phase: l
+- observation_id: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_03_gamma_tio2
+  experiment_id: b384ad5c842afaaa36f4fed6b58ab4d681aecac549246b1759a4faa255d48f61::morizane-1999-tiox-blast-furnace-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1773'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=0.90
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.29'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_03_gamma_tio2
+  source_id: morizane-1999-tiox-blast-furnace-slags
+  locator:
+    page: 10
+    published_page: 37
+    pdf_page_index: 9
+    table: III
+    line_range: 516-522
+    note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=3; column=γ TiO2
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  read_from: pdftotext:morizane-1999-tiox-blast-furnace-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-522
+        note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=3; column=γ TiO2
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=0.90 wt%'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-522
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  provenance:
+    printed_phase: l
+- observation_id: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_04_gamma_tio1_5
+  experiment_id: b384ad5c842afaaa36f4fed6b58ab4d681aecac549246b1759a4faa255d48f61::morizane-1999-tiox-blast-furnace-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1773'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.30
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '4.7'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_04_gamma_tio1_5
+  source_id: morizane-1999-tiox-blast-furnace-slags
+  locator:
+    page: 10
+    published_page: 37
+    pdf_page_index: 9
+    table: III
+    line_range: 516-523
+    note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=4; column=γ TiO1.5
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  read_from: pdftotext:morizane-1999-tiox-blast-furnace-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-523
+        note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=4; column=γ TiO1.5
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.30 wt%'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-523
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  provenance:
+    printed_phase: l
+- observation_id: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_04_gamma_tio2
+  experiment_id: b384ad5c842afaaa36f4fed6b58ab4d681aecac549246b1759a4faa255d48f61::morizane-1999-tiox-blast-furnace-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1773'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.30
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.21'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_04_gamma_tio2
+  source_id: morizane-1999-tiox-blast-furnace-slags
+  locator:
+    page: 10
+    published_page: 37
+    pdf_page_index: 9
+    table: III
+    line_range: 516-523
+    note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=4; column=γ TiO2
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  read_from: pdftotext:morizane-1999-tiox-blast-furnace-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-523
+        note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=4; column=γ TiO2
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.30 wt%'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-523
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  provenance:
+    printed_phase: l
+- observation_id: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_05_gamma_tio1_5
+  experiment_id: b384ad5c842afaaa36f4fed6b58ab4d681aecac549246b1759a4faa255d48f61::morizane-1999-tiox-blast-furnace-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1773'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.89
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '3.42'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_05_gamma_tio1_5
+  source_id: morizane-1999-tiox-blast-furnace-slags
+  locator:
+    page: 10
+    published_page: 37
+    pdf_page_index: 9
+    table: III
+    line_range: 516-524
+    note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=5; column=γ TiO1.5
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  read_from: pdftotext:morizane-1999-tiox-blast-furnace-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-524
+        note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=5; column=γ TiO1.5
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.89 wt%'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-524
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  provenance:
+    printed_phase: l
+- observation_id: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_05_gamma_tio2
+  experiment_id: b384ad5c842afaaa36f4fed6b58ab4d681aecac549246b1759a4faa255d48f61::morizane-1999-tiox-blast-furnace-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1773'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.89
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.21'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: morizane-1999-tiox-blast-furnace-slags::morizane1999_table_iii_row_05_gamma_tio2
+  source_id: morizane-1999-tiox-blast-furnace-slags
+  locator:
+    page: 10
+    published_page: 37
+    pdf_page_index: 9
+    table: III
+    line_range: 516-524
+    note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=5; column=γ TiO2
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  read_from: pdftotext:morizane-1999-tiox-blast-furnace-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-524
+        note: source_sha256=f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be; row=5; column=γ TiO2
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.89 wt%'
+      locator:
+        page: 10
+        published_page: 37
+        pdf_page_index: 9
+        table: III
+        line_range: 516-524
+        source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  provenance:
+    printed_phase: l

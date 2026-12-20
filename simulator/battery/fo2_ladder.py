@@ -7,7 +7,11 @@ The general ladder is the seeding order from d-160/d-163:
 3. the experiment's controlled atmosphere or buffer, including the
    effusion oxygen-mass-balance closure; unsupported FeO(l) metal-saturation
    activity targets are refused under d-305;
-4. the melt's intrinsic fO2, flagged borrowed.
+4. for melt activity, phase-composition, and valence-ratio quantities,
+   ambient air on a non-vacuum study, stated and flagged; vacuum and Knudsen
+   studies never use the ambient rung and retain their existing
+   vacuum/intrinsic decision;
+5. the melt's intrinsic fO2, flagged borrowed, for other quantities.
 
 Knudsen vapour rows keep printed fO2 and explicit atmosphere/buffer routes
 first, then use a measured same-cell oxygen condition, then congruent effusion
@@ -20,9 +24,12 @@ same-cell pressure, or an effusion closure whose shared input is not a number.
 Tiers 1 and the atmosphere part of tier 3 reuse ``oxygen_condition`` routes.
 The Kress inverse lives in ``simulator.fe_redox``. The effusion closure is
 the existing oxygen-balance solver; this module only names the route.
-Tier 4 is ``intrinsic_melt_fO2``, the ledger diagnostic in this tree (the
-d-160 feedstock seeder is not on this commit). A row that resolves nothing
-returns None; callers refuse every engine the same way.
+Tier 4 is the stated ambient-air default for melt activity, phase
+composition, and valence ratio. Other quantities retain
+``intrinsic_melt_fO2``, the ledger diagnostic in this tree (the d-160
+feedstock seeder is not on this commit). A
+row that resolves nothing returns None; callers refuse every engine the same
+way.
 """
 
 from __future__ import annotations
@@ -32,12 +39,17 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
+import simulator.battery.waypoints as _waypoints
+
 from simulator.battery.enums import (
     AmountBasis,
     Authority,
+    FO2Channel,
     Fo2Mode,
+    MELT_ACTIVITY_QUANTITIES,
     MethodToken,
     Phase,
+    PHASE_COMPOSITION_QUANTITIES,
     ReferenceStateConvention,
     NoticeKind,
     Quantity,
@@ -50,14 +62,25 @@ from simulator.battery.redox_fields import (
     FERRIC_FRACTION_FIELDS,
 )
 from simulator.battery.oxygen_balance import _cell_oxygen_class
+from simulator.battery.oxygen_identity import _atmosphere_kind
 from simulator.battery.records import (
     Composition,
     Experiment,
+    FO2Control,
+    Located,
+    Locator,
     Notice,
     Observation,
+    SweepGas,
     Value,
     nominal_pressure_pa,
 )
+from simulator.battery.source_declarations import (
+    SOURCE_DECLARATIONS,
+    declared_static_co_partial_pressure,
+    declared_static_oxygen_partial_pressure,
+)
+from simulator.state_types import State
 from simulator.source_ids import RYS_SOURCE_ID
 from simulator.battery.waypoints import (
     Waypoint,
@@ -65,8 +88,8 @@ from simulator.battery.waypoints import (
     WaypointResult,
     oxygen_condition,
 )
-from simulator.oxygen_buffers import log10_fo2_c_co_bar
-from simulator.physical_constants import PA_PER_BAR
+from simulator.oxygen_buffers import log10_fo2_c_co_bar, stated_co_regime_notice
+from simulator.physical_constants import ATM_PA_DECIMAL, BAR_PA_DECIMAL, PA_PER_BAR
 
 _TIER1_DIRECT_ROUTES = frozenset({
     "oxygen_partial_pressure_to_log_fO2",
@@ -83,6 +106,192 @@ _VACUUM_ROUTE = "vacuum_total_pressure_upper_bound"
 _EFFUSION_ROUTE = "effusion_oxygen_balance"
 _BLANK_CARRIER = frozenset({"", "none", "n/a", "na", "absent", "unknown", "null"})
 _TEMPERATURE_UNSET = object()
+_AMBIENT_DEFAULT_QUANTITIES = (
+    MELT_ACTIVITY_QUANTITIES
+    | PHASE_COMPOSITION_QUANTITIES
+    | frozenset({Quantity.VALENCE_RATIO})
+)
+
+# Keep the existing ladder import path while waypoints owns the decision.
+is_vacuum_study = _waypoints._is_vacuum_study
+
+
+def _source_rule(source_id: str | None, key: str):
+    """The declaration. Pressure values stay on the typed getters."""
+    return SOURCE_DECLARATIONS.get(source_id or "", {}).get(key)
+
+
+def _locator_from_rule(rule) -> Locator | None:
+    if rule is None or not rule.locator:
+        return None
+    return Locator(**dict(rule.locator))
+
+
+def _declared_static_co_pressure(
+    experiment: Experiment | None,
+    observation: Observation | None,
+    quantity: Quantity | None,
+) -> Located[Decimal] | None:
+    if not (
+        experiment is not None
+        and experiment.method.is_value
+        and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
+        and observation is not None
+        and quantity is Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+    ):
+        return None
+    pressure_Pa = declared_static_co_partial_pressure(observation.source_id)
+    if pressure_Pa is None:
+        return None
+    rule = _source_rule(observation.source_id, "static_co_partial_pressure_Pa")
+    return Located(State.of(pressure_Pa), locator=_locator_from_rule(rule))
+
+
+def _declared_static_oxygen_pressure(
+    experiment: Experiment | None,
+    observation: Observation | None,
+    quantity: Quantity | None,
+) -> tuple[Located[Decimal], str] | None:
+    if not (
+        experiment is not None
+        and experiment.method.is_value
+        and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
+        and observation is not None
+        and quantity in PHASE_COMPOSITION_QUANTITIES
+    ):
+        return None
+    declared = declared_static_oxygen_partial_pressure(observation.source_id)
+    if declared is None:
+        return None
+    pressure_Pa, reason = declared
+    rule = _source_rule(
+        observation.source_id, "static_oxygen_partial_pressure_Pa"
+    )
+    return (
+        Located(State.of(pressure_Pa), locator=_locator_from_rule(rule)),
+        reason,
+    )
+
+
+def _source_static_atmosphere_kind(
+    experiment: Experiment | None,
+    observation: Observation | None,
+    quantity: Quantity | None,
+) -> str | None:
+    """Name a printed static atmosphere condition that blocks ambient-air fO2."""
+
+    if not (
+        experiment is not None
+        and experiment.method.is_value
+        and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
+        and observation is not None
+        and quantity in PHASE_COMPOSITION_QUANTITIES
+    ):
+        return "not_static_phase_row"
+    if _declared_static_co_pressure(experiment, observation, quantity) is not None:
+        return "source_declared_buffer_pressure"
+    if _declared_static_oxygen_pressure(experiment, observation, quantity) is not None:
+        return "source_declared_oxygen_pressure"
+    identity = _identity(observation)
+    if identity is not None and has_printed_fo2(observation, identity):
+        return "printed_oxygen_pressure"
+    pressure_defaulted = (observation.provenance or {}).get(
+        "_score_static_total_pressure_default"
+    ) is True
+    if (
+        identity is not None
+        and not pressure_defaulted
+        and identity.total_pressure_Pa is not None
+        and identity.total_pressure_Pa.is_value
+    ):
+        return "printed_total_pressure"
+    point_pressure = (observation.point_conditions or {}).get("total_pressure_Pa")
+    if (
+        point_pressure is not None
+        and point_pressure.inference is None
+        and point_pressure.state.is_value
+    ):
+        return "printed_total_pressure"
+    pressure_environment = experiment.pressure_environment
+    environment_pressure = pressure_environment.total_pressure_Pa
+    if environment_pressure.state.is_value and environment_pressure.inference is None:
+        return "printed_total_pressure"
+    condition_pressure = any(
+        "pressure" in name.casefold()
+        and located.state.is_value
+        and located.inference is None
+        for name, located in experiment.conditions.items()
+    )
+    if condition_pressure:
+        return "printed_total_pressure"
+    sweep = pressure_environment.sweep_gas
+    if sweep.state.is_value and sweep.inference is None:
+        return "printed_sweep_gas"
+    control = experiment.fO2_control
+    if control is not None and (
+        (
+            control.oxygen_partial_pressure_Pa is not None
+            and control.oxygen_partial_pressure_Pa.state.is_value
+            and control.oxygen_partial_pressure_Pa.inference is None
+        )
+        or (
+            control.buffer is not None
+            and control.buffer.state.is_value
+            and control.buffer.inference is None
+        )
+        or (
+            control.gas_ratio is not None
+            and control.gas_ratio.value.state.is_value
+            and control.gas_ratio.value.inference is None
+        )
+    ):
+        return "printed_oxygen_control"
+    if experiment.ambient_pressure_evidence is not None:
+        return "printed_ambient_pressure_evidence"
+    if pressure_environment.pressure_profile is not None:
+        return "printed_pressure_profile"
+    if pressure_environment.pumping:
+        return "printed_pumping_condition"
+    if pressure_environment.gauge:
+        return "printed_pressure_gauge"
+    point_pressure = (observation.point_conditions or {}).get("total_pressure_Pa")
+    vacuum_texts = [
+        pressure_environment.total_pressure_Pa.state.reason,
+        (
+            pressure_environment.total_pressure_Pa.locator.note
+            if pressure_environment.total_pressure_Pa.locator is not None
+            else None
+        ),
+        (
+            pressure_environment.cell_internal_pressure_note.state.value
+            if pressure_environment.cell_internal_pressure_note is not None
+            and pressure_environment.cell_internal_pressure_note.state.is_value
+            else None
+        ),
+        (
+            pressure_environment.cell_internal_pressure_note.locator.note
+            if pressure_environment.cell_internal_pressure_note is not None
+            and pressure_environment.cell_internal_pressure_note.locator is not None
+            else None
+        ),
+        sweep.state.reason,
+        sweep.locator.note if sweep.locator is not None else None,
+        experiment.locator.note if experiment.locator is not None else None,
+        point_pressure.state.reason if point_pressure is not None else None,
+        (
+            point_pressure.locator.note
+            if point_pressure is not None and point_pressure.locator is not None
+            else None
+        ),
+        observation.locator.note if observation.locator is not None else None,
+    ]
+    if any(
+        isinstance(text, str)
+        and ("vacuum" in text.casefold() or "in vacuo" in text.casefold())
+        for text in vacuum_texts
+    ):
+        return "printed_vacuum"
+    return None
 
 
 @dataclass(frozen=True)
@@ -101,6 +310,10 @@ class ResolvedFo2:
     cell_material: str | None = None
     # Physics-95 rung is separate from the existing generic ``tier`` taxonomy.
     physics_rung: int | None = None
+    # Owner regime text copied onto the scorer notice. None for routes
+    # that do not carry one. Not a second fO2 calculation.
+    notice: str | None = None
+    defaulted: bool = False
 
 
 _PHYSICS_RUNG_LABELS = {
@@ -118,6 +331,10 @@ def fo2_tier_notice(quantity: Quantity, resolved: ResolvedFo2) -> Notice:
             f"; physics_rung={resolved.physics_rung}:"
             f"{_PHYSICS_RUNG_LABELS[resolved.physics_rung]}"
         )
+    # Regime text sits before route= so score.py's route=(.+) capture
+    # stays equal to ResolvedFo2.route.
+    if resolved.notice:
+        reason += f"; {resolved.notice}"
     reason += f"; route={resolved.route}"
     if resolved.borrowed:
         reason += "; borrowed"
@@ -127,19 +344,35 @@ def fo2_tier_notice(quantity: Quantity, resolved: ResolvedFo2) -> Notice:
     elif resolved.route.endswith("rys_pO2_provenance_unknown"):
         reason += "; row-level pO2 provenance unknown; treated as non-independent"
         kind = NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+    elif resolved.defaulted:
+        kind = NoticeKind.FALLBACK
+    elif resolved.route == "source_declared_oxygen_pressure_interval":
+        kind = NoticeKind.APPROXIMATE_PRESSURE
     else:
         kind = (
             NoticeKind.OUT_OF_CERTIFIED_BAND
             if resolved.borrowed
             else NoticeKind.SOURCE_DISAGREEMENT
         )
+    band = (
+        "pO2=10^-8 to 10^-9 atm; midpoint=10^-8.5 atm; input +/-0.5 dex"
+        if resolved.route == "source_declared_oxygen_pressure_interval"
+        else f"borrowed fO2: {resolved.route}"
+        if resolved.borrowed
+        else None
+    )
+    authority = (
+        Authority.EXTRAPOLATED
+        if resolved.defaulted
+        else Authority.BRIDGE if resolved.borrowed else None
+    )
     return Notice(
         kind=kind,
         affected_quantities=(quantity,),
         reason=reason,
         origin="fo2_ladder",
-        band=f"borrowed fO2: {resolved.route}" if resolved.borrowed else None,
-        authority=Authority.BRIDGE if resolved.borrowed else None,
+        band=band,
+        authority=authority,
         fo2_mode=Fo2Mode.SHARED_LADDER,
     )
 
@@ -226,8 +459,9 @@ def resolve_row_fo2(
     row has no positive point temperature. The identity temperature is used
     only when the caller does not pass one.
 
-    ``quantity`` selects the effusion closure. Activity callers omit it, so
-    a melt-activity row never takes the vapour closure.
+    ``quantity`` selects both the effusion closure and the melt-activity /
+    phase-composition / valence-ratio ambient-air default. A non-vapour
+    quantity never takes the vapour closure.
     """
 
     identity = _identity(observation)
@@ -237,7 +471,46 @@ def resolve_row_fo2(
         temperature = _temperature_K(None, float(temperature_K))
     else:
         temperature = None
+    if oxygen is None and experiment is not None and bench is not None:
+        oxygen = oxygen_condition(experiment, bench, observation)
     routes = _oxygen_routes(experiment, bench, observation, oxygen)
+    static_co_pressure = _declared_static_co_pressure(
+        experiment, observation, quantity
+    )
+    static_oxygen_pressure = _declared_static_oxygen_pressure(
+        experiment, observation, quantity
+    )
+    if static_co_pressure is not None:
+        assert experiment is not None
+        # The paper says the mixed C-CO/Si-SiO2 potential is C-CO-dominated,
+        # with a_C=1 and P_CO=1 atm (published p. 518, PDF p. 5). Put that
+        # source condition into the existing oxygen_condition owner at score
+        # time; neither the extract nor its observation is changed.
+        locator = static_co_pressure.locator
+        buffer_experiment = replace(
+            experiment,
+            fO2_control=FO2Control(
+                channel=State.of(FO2Channel.BUFFER),
+                buffer=Located(State.of("C-CO"), locator=locator),
+            ),
+            pressure_environment=replace(
+                experiment.pressure_environment,
+                sweep_gas=Located(
+                    State.of(
+                        SweepGas(
+                            species="CO",
+                            flow_sccm=State.unknown("flow is not printed"),
+                        partial_pressure_Pa=static_co_pressure.state,
+                        )
+                    ),
+                    locator=locator,
+                ),
+            ),
+        )
+        # oxygen_condition's C-CO route uses the printed CO partial pressure
+        # directly; this source has no Bench record, and no bench quantity is
+        # an input to that route.
+        routes = (*oxygen_condition(buffer_experiment, bench, observation).routes, *routes)
     knudsen_vapour = _vapour_quantity(quantity) and _is_knudsen(experiment)
     rys_row_oxygen_unverified = (
         _rys_oxygen_measurement_status(observation, quantity)
@@ -270,6 +543,80 @@ def resolve_row_fo2(
             log, 1, "identity_fO2_Pa", False, po2_bar=bar,
             physics_rung=1 if knudsen_vapour else None,
         )
+    if static_oxygen_pressure is not None:
+        located_pressure, source_reason = static_oxygen_pressure
+        assert located_pressure.state.is_value
+        pressure_value = Value.point_of(located_pressure.state.value)
+        oxygen_control = FO2Control(
+            channel=State.of(FO2Channel.COMMANDED),
+            oxygen_partial_pressure_Pa=Located(
+                State.of(pressure_value), locator=located_pressure.locator
+            ),
+        )
+        oxygen_experiment = replace(experiment, fO2_control=oxygen_control)
+        source_route = next(
+            (
+                route
+                for route in oxygen_condition(
+                    oxygen_experiment, bench, observation
+                ).routes
+                if route.route == "oxygen_partial_pressure_to_log_fO2"
+            ),
+            None,
+        )
+        pressure_bar = _pascal_point_to_bar(pressure_value)
+        log = None if source_route is None else _log_point(source_route.value)
+        if log is not None and pressure_bar is not None:
+            return ResolvedFo2(
+                log,
+                3,
+                "source_declared_oxygen_pressure_interval",
+                True,
+                po2_bar=pressure_bar,
+                notice=(
+                    f"{source_reason}; geometric-midpoint engine input; "
+                    "input range +/-0.5 dex"
+                ),
+            )
+    if _source_static_atmosphere_kind(experiment, observation, quantity) is None:
+        air = _atmosphere_kind("air at 1 atm")
+        if air is not None:
+            _label, oxygen_mole_fraction, total_pressure_bar = air
+            assert total_pressure_bar is not None
+            oxygen_pressure = ATM_PA_DECIMAL * oxygen_mole_fraction
+            oxygen_control = FO2Control(
+                channel=State.of(FO2Channel.COMMANDED),
+                oxygen_partial_pressure_Pa=Located(
+                    State.of(Value.point_of(oxygen_pressure))
+                ),
+            )
+            ambient_experiment = replace(experiment, fO2_control=oxygen_control)
+            ambient_route = next(
+                (
+                    route
+                    for route in oxygen_condition(
+                        ambient_experiment, bench, observation
+                    ).routes
+                    if route.route == "oxygen_partial_pressure_to_log_fO2"
+                ),
+                None,
+            )
+            oxygen_value = Value.point_of(oxygen_pressure)
+            pressure_bar = _pascal_point_to_bar(oxygen_value)
+            log = None if ambient_route is None else _log_point(ambient_route.value)
+            if log is not None and pressure_bar is not None:
+                return ResolvedFo2(
+                    log,
+                    3,
+                    "ambient_air_fO2_default",
+                    True,
+                    po2_bar=pressure_bar,
+                    notice=(
+                        "DP-010 stated default: dry ambient air at 1 atm; "
+                        "no source atmosphere, vacuum, pO2, or total pressure "
+                        "condition is printed"
+                    ),
+                )
     weights = _weight_percent(composition, composition_moles, composition_wt, identity)
     # On a Knudsen vapour row, an unprinted ferric ratio or melt redox estimate
     # does not replace the cell's explicit oxygen control or effusion balance.
@@ -281,9 +628,23 @@ def resolve_row_fo2(
         if route.route in _TIER3_ATMOSPHERE_ROUTES:
             log = _log_point(route.value)
             if log is not None:
+                route_notice = route.notice
+                if (
+                    static_co_pressure is not None
+                    and route.route == "graphite_c_co_buffer"
+                ):
+                    rule = _source_rule(
+                        None if observation is None else observation.source_id,
+                        "static_co_partial_pressure_Pa",
+                    )
+                    source_flag = None if rule is None else rule.notice
+                    route_notice = "; ".join(
+                        item for item in (source_flag, route_notice) if item
+                    )
                 return ResolvedFo2(
                     log, 3, route.route, False,
                     physics_rung=1 if knudsen_vapour else None,
+                    notice=route_notice,
                 )
     atmosphere = _gas_ratio_fo2(experiment, temperature)
     if atmosphere is not None:
@@ -337,12 +698,16 @@ def resolve_row_fo2(
                 # Rego reports graphite under a CO-only cover, so the stated
                 # CO pressure is the row's total pressure. Its observed pNa is
                 # the target and does not enter this source condition.
+                # Same owner as graphite_c_co_buffer; this fallback runs only
+                # when that waypoint was not built. It uses the row's total
+                # pressure, so the regime is the total-P branch.
                 return ResolvedFo2(
                     log10_fo2_c_co_bar(temperature, p_co_bar),
                     3,
                     "rego_c_co_two_species_approximation",
                     False,
                     physics_rung=1,
+                    notice=stated_co_regime_notice(used_total_pressure=True),
                 )
     if knudsen_vapour and (temperature is None or not weights):
         return None
@@ -361,11 +726,106 @@ def resolve_row_fo2(
         return closure
     if metal_saturation_activity_refusal(experiment, observation, quantity) is not None:
         return None
-    for route in routes:
-        if route.route == _VACUUM_ROUTE:
-            log = _log_point(route.value)
-            if log is not None:
-                return ResolvedFo2(log, 3, route.route, False)
+    vacuum_route = vacuum_pressure_route(
+        experiment, bench, observation, oxygen=oxygen
+    )
+    if vacuum_route is not None:
+        log = _log_point(vacuum_route.value)
+        row_pressure_sources = ()
+        if observation is not None:
+            row_pressure_sources = (
+                (
+                    f"observation[{observation.observation_id}]"
+                    ".point_conditions.total_pressure_Pa",
+                    (observation.point_conditions or {}).get(
+                        "total_pressure_Pa"
+                    ),
+                ),
+            )
+        vacuum_pressure_sources = (
+            (
+                "observation.identity.total_pressure_Pa",
+                None if identity is None else identity.total_pressure_Pa,
+            ),
+            *row_pressure_sources,
+            (
+                "experiment.pressure_environment.total_pressure_Pa",
+                None
+                if experiment is None
+                else experiment.pressure_environment.total_pressure_Pa,
+            ),
+        )
+        vacuum_ceiling_pa = next(
+            (
+                ceiling
+                for source, candidate in vacuum_pressure_sources
+                if source in vacuum_route.inputs
+                and (
+                    pressure_value := _waypoints._printed_pressure_value(candidate)
+                ) is not None
+                and (
+                    ceiling := _waypoints._printed_total_pressure_upper_bound_pa(
+                        pressure_value
+                    )
+                ) is not None
+            ),
+            None,
+        )
+        vacuum_notice_prefix = (
+            "stated_default_fo2: defaulted_fields=fO2_Pa; "
+            "original_reason=printed total-pressure ceiling used as "
+            "the fO2 call point; the ceiling is a bound, not a "
+            "measurement of pO2; authority=extrapolated; "
+        )
+        if log is not None and vacuum_ceiling_pa is not None:
+            po2_bar = vacuum_ceiling_pa / BAR_PA_DECIMAL
+            return ResolvedFo2(
+                log,
+                3,
+                vacuum_route.route,
+                False,
+                po2_bar=float(po2_bar),
+                notice=(
+                    f"{vacuum_notice_prefix}default=printed total-pressure ceiling="
+                    f"{vacuum_ceiling_pa} Pa; pO2={vacuum_ceiling_pa} Pa"
+                ),
+                defaulted=True,
+            )
+        if log is not None:
+            return ResolvedFo2(
+                log,
+                3,
+                vacuum_route.route,
+                False,
+                notice=(
+                    f"{vacuum_notice_prefix}"
+                    f"default={vacuum_route.notice or 'printed vacuum bound'}"
+                ),
+                defaulted=True,
+            )
+    if quantity in _AMBIENT_DEFAULT_QUANTITIES:
+        if not _waypoints._is_vacuum_study(
+            experiment, bench, observation, oxygen=oxygen
+        ):
+            _, selected_pressure, _ = _waypoints._prediction_pressure_selection(
+                identity, observation, experiment, bench
+            )
+            total_pressure_pa = (
+                None
+                if selected_pressure is None
+                else (
+                    selected_pressure.point
+                    if selected_pressure.kind is ValueKind.POINT
+                    else selected_pressure.bound_value
+                )
+            )
+            return _ambient_air_default(
+                total_pressure_pa,
+                total_pressure_is_upper_bound=(
+                    selected_pressure is not None
+                    and selected_pressure.kind is ValueKind.BOUND
+                ),
+            )
     if _knudsen_blocks_intrinsic(experiment, observation, quantity):
         return None
     return _tier4(weights, temperature)
@@ -502,6 +962,74 @@ def _oxygen_routes(
     if oxygen is None:
         return ()
     return oxygen.routes
+
+
+def vacuum_pressure_route(
+    experiment: Experiment | None,
+    bench: object | None,
+    observation: Observation | None,
+    *,
+    oxygen: WaypointResult | None = None,
+) -> Waypoint | None:
+    """Return the vacuum pressure rung selected from the oxygen evidence."""
+
+    return next(
+        (
+            route
+            for route in _oxygen_routes(experiment, bench, observation, oxygen)
+            if route.route == _VACUUM_ROUTE
+        ),
+        None,
+    )
+
+
+def _ambient_air_default(
+    total_pressure_pa: Decimal | None = None,
+    *,
+    total_pressure_is_upper_bound: bool = False,
+) -> ResolvedFo2 | None:
+    atmosphere = _atmosphere_kind("air at 1 atm")
+    if atmosphere is None:
+        return None
+    _name, oxygen_fraction, atmospheric_pressure_bar = atmosphere
+    if atmospheric_pressure_bar is None:
+        return None
+    if total_pressure_pa is None:
+        total_pressure_pa = atmospheric_pressure_bar * BAR_PA_DECIMAL
+    if not total_pressure_pa.is_finite() or total_pressure_pa <= 0:
+        return None
+    # Dalton's law gives pO2 = xO2 * Ptotal; with xO2 below one this keeps
+    # the oxygen partial pressure at or below the printed total pressure.
+    # Convert Pa to bar with P_bar = P_Pa / (100000 Pa/bar).
+    po2_pa = oxygen_fraction * total_pressure_pa
+    if po2_pa > total_pressure_pa:
+        return None
+    po2_bar = po2_pa / BAR_PA_DECIMAL
+    if not po2_bar.is_finite() or po2_bar <= 0:
+        return None
+    if total_pressure_is_upper_bound:
+        default_text = (
+            "ambient air at printed total-pressure upper bound="
+            f"{total_pressure_pa} Pa; bound, not a measurement"
+        )
+    elif total_pressure_pa == atmospheric_pressure_bar * BAR_PA_DECIMAL:
+        default_text = "ambient air at 1 atm"
+    else:
+        default_text = f"ambient air at printed total pressure={total_pressure_pa} Pa"
+    return ResolvedFo2(
+        float(po2_bar.log10()),
+        4,
+        "ambient_air_default",
+        False,
+        po2_bar=float(po2_bar),
+        notice=(
+            "stated_default_fo2: defaulted_fields=fO2_Pa; "
+            "original_reason=no printed or admissible fO2 condition on a "
+            "non-vacuum study; authority=extrapolated; "
+            f"default={default_text} (pO2={po2_pa} Pa)"
+        ),
+        defaulted=True,
+    )
 
 
 def _is_tier1(route: Waypoint, observation: Observation | None) -> bool:

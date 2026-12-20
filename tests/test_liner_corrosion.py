@@ -34,12 +34,6 @@ from simulator.liner_corrosion import (
     reacted_layer_depths,
     tier_a_first_liquid_onset,
 )
-from simulator.melt_backend.liquidus import (
-    LIQUIDUS_LIQUID_EPSILON,
-    LIQUIDUS_SOLID_EPSILON,
-)
-
-
 def _formula_derived_anorthite() -> dict[str, float]:
     """Return CaAl2Si2O8's oxide mass percentages via the formula owner."""
 
@@ -2934,7 +2928,9 @@ def test_production_liner_metadata_path_reports_bounded_campaign_interval(monkey
             }
         }
     }
-    monkeypatch.setattr(furnace_materials, "load_furnace_materials", lambda: catalog)
+    monkeypatch.setattr(
+        furnace_materials, "load_furnace_materials", lambda _path=None: catalog
+    )
 
     class FixtureSampler(liner_corrosion.CurveLiquidFractionSampler):
         saturates = True
@@ -3121,7 +3117,9 @@ def test_production_anorthite_metadata_uses_literature_temperature_anchor(monkey
             }
         }
     }
-    monkeypatch.setattr(furnace_materials, "load_furnace_materials", lambda: catalog)
+    monkeypatch.setattr(
+        furnace_materials, "load_furnace_materials", lambda _path=None: catalog
+    )
 
     class SourceAnchoredSampler(liner_corrosion.CurveLiquidFractionSampler):
         flags = []

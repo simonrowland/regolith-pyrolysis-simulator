@@ -4570,6 +4570,88 @@ def test_refused_interval_contributes_the_activity_one_bound() -> None:
     assert zero_bounds.supply_interval_upper_bound_used == {species: 1}
 
 
+@pytest.mark.parametrize(
+    ("lower_pressure_flag", "expected_kind"),
+    (
+        pytest.param(False, "supply_interval_upper_bound", id="unflagged"),
+        pytest.param(True, "unavailable", id="flagged-lower-pressure"),
+    ),
+)
+def test_diagnostic_alpha_ceiling_requires_a_pressure_upper_bound(
+    lower_pressure_flag: bool,
+    expected_kind: str,
+) -> None:
+    species = "Cr"
+    pressure_pa = 10.0
+    snapshot = _activity_one_refusal_snapshot(
+        species, hour=1, pressure_pa=pressure_pa
+    )
+    record = snapshot.evap_flux.carrier_authority_by_species[species]
+    record["pressure"] = {
+        "kind": "value" if lower_pressure_flag else "upper_bound",
+        "pa": pressure_pa,
+    }
+    record["flux"] = {
+        "kind": "diagnostic_upper_bound",
+        "alpha_ref": f"alpha:{species}",
+        "reaction_id": "henrian_lower_bound_test",
+    }
+    record["is_refused"] = False
+    record["is_flux_active"] = False
+    record["extra"] = {}
+    if lower_pressure_flag:
+        record["extra"]["pressure_bound_flag"] = {
+            "direction": "lower",
+            "relationship": "true_value_gte_reported",
+            "reason": "Henrian gamma>1 lower-bound pressure",
+        }
+
+    interval = _classify_wall_supply_interval(snapshot, species)
+    assert interval.kind == expected_kind
+    bounds = _optimizer_refused_flux_bounds(
+        (snapshot,),
+        (species,),
+        campaigns_elapsed=1.0,
+    )
+    execution = _refused_supply_execution(
+        (snapshot,),
+        ((species, "hot_wall"),),
+    )
+    booked = objective_module._book_wall_deposits_at_vapour_supply(
+        {}, execution.trace.wall_deposit_sticking_authority, execution
+    )
+
+    if lower_pressure_flag:
+        reason = (
+            "lower_bound_pressure_direction_undetermined_"
+            "no_certified_supply_ceiling"
+        )
+        assert interval.evidence == reason
+        assert species not in bounds
+        assert bounds.supply_interval_upper_bound_used == {}
+        assert bounds.supply_unavailable[species] == [reason]
+        assert booked["bookings"] == ()
+        assert species not in booked["deposit"]
+        assert booked["notice_authority"][SUPPLY_UNAVAILABLE][species] == [
+            reason
+        ]
+        assert SUPPLY_INTERVAL_UPPER_BOUND_USED not in booked[
+            "notice_authority"
+        ]
+        assert record["extra"]["pressure_bound_flag"]["direction"] == "lower"
+        assert all(
+            "supply_upper_bound_kg" not in item
+            for item in booked["bookings"]
+        )
+    else:
+        expected_rate = _activity_one_j_max_kg_hr(pressure_pa=pressure_pa)
+        assert interval.rate_kg_hr == _approx_kg(expected_rate)
+        assert bounds[species] == _approx_kg(expected_rate)
+        assert bounds.supply_interval_upper_bound_used == {species: 1}
+        booking, = booked["bookings"]
+        assert booking["supply_upper_bound_kg"] == _approx_kg(expected_rate)
+
+
 # Sanity value from the parent-oxide debit. M(K) = 39.0983 g/mol and
 # M(K2O) = 94.1956 g/mol, so 1 kg of K2O is 0.8301513021839662 kg of K.
 # M(Na) = 22.98976928 g/mol and M(O) = 15.999 g/mol, so M(Na2O) is
@@ -11637,6 +11719,85 @@ def test_sso2_reader_fails_on_runtime_silica_exposure_finding() -> None:
     )
     assert score == pytest.approx(0.0)
     assert reader["status"] == "wall_coating_failed"
+
+
+def test_default_sso2_objective_reader_bounds_large_shared_coating_authority() -> None:
+    import json
+
+    from optimizer_fixtures import large_coating_authority
+    from simulator.optimize.objective import ObjectiveValue, ObjectiveVector
+    from simulator.optimize.results_store import _serialize_objectives
+    from simulator.optimize.sso2_evidence import (
+        SSO2_OWNER_RECIPE_ID,
+        sso2_owner_recipe_objective_reader,
+    )
+
+    authority = large_coating_authority()
+    findings = [
+        {
+            "key": "silica_exposed_to_alkali",
+            "stage_number": 3,
+            "species": f"synthetic_species_{hour:05d}",
+            "hour": hour,
+        }
+        for hour in range(200)
+    ]
+    execution = _sso2_execution(
+        condensed_delta={(3, "SiO2"): 10.0},
+        ledger=_FakeSso2Ledger({
+            "terminal.drain_tap_material": {"Fe": 7.0},
+            "process.metal_phase": {"Fe": 3.0},
+        }),
+    )
+    execution.wall_fouling_report = {
+        "campaigns_to_resinter_total": 20.0,
+        "wall_deposit_kg_per_campaign": 0.0,
+        "authoritative_for_resinter": False,
+        "output_status": "status_bearing",
+        "status_reason": "synthetic large coating authority",
+        "sticking_alpha_authority": authority,
+        "coating_diagnostics": {
+            "silica_exposed_to_alkali_findings": findings,
+        },
+    }
+
+    score, reader = sso2_owner_recipe_objective_reader(execution)
+
+    assert reader["reader"] == SSO2_OWNER_RECIPE_ID
+    assert score == pytest.approx(0.0)
+    coating = reader["evidence"]["wall_coating"]
+    assert len(coating["coating_violation_reasons"]) >= 200
+    assert len(coating["sticking_alpha_authority"]) >= 10_000
+    assert all(
+        "authority" not in record and "flags" not in record
+        for record in coating["coating_violation_reasons"]
+    )
+    authority_bytes = len(json.dumps(
+        authority, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8"))
+    objective = ObjectiveVector(
+        values=(ObjectiveValue(
+            metric=SSO2_OWNER_RECIPE_ID,
+            sense="maximize",
+            value=score,
+            units="score_0_1",
+        ),),
+        evidence={SSO2_OWNER_RECIPE_ID: reader},
+    )
+    serialized_objective = _serialize_objectives(objective)
+    stored_reader = serialized_objective[0]["evidence"]
+    assert stored_reader["reader"] == SSO2_OWNER_RECIPE_ID
+    stored_reasons = stored_reader["evidence"]["wall_coating"][
+        "coating_violation_reasons"
+    ]
+    assert len(stored_reasons) >= 200
+    serialized_bytes = len(json.dumps(
+        serialized_objective,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8"))
+    assert serialized_bytes < 2 * authority_bytes + 200 * 1024
 
 
 def test_sso2_evidence_empty_fe_tap_account_fails_closed_without_zero_alias() -> None:

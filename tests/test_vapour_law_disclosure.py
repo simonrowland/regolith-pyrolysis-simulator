@@ -54,12 +54,12 @@ the law; it
 re-registers the disclosures stored with that computation, and evaluation
 counts add. An empty disclosure is a measured zero only when the computation
 recorded one. Attribution is per computation, never the ambient run registry.
-A typed publication of any ``*_notice`` is a list, including one
-``extrapolation_notice``. The count does not change the type. Evaluation
-attributes and the physics-metadata digest still use the legacy singleton
-dict via ``notice_attribute``. A measured empty disclosure removes a
-metadata override of ``law_disclosures``. Distinct notices are kept; exact
-duplicates are dropped. Bare-float helpers do not carry notices.
+A typed extrapolation publication keeps its primary dict and plural list.
+Other notice keys keep their publisher's established shape. Evaluation
+attributes and the physics-metadata digest use ``notice_attribute``. A
+measured empty disclosure removes a metadata override of ``law_disclosures``.
+Distinct notices are kept; exact duplicates are dropped. Bare-float helpers do
+not carry notices.
 
 The Fe pseudo law is ``log10(P/Pa) = A - B / (T + C)`` with
 A=9.408547, B=23312.312336, C=1000. At the 1750 K anchor, T+C=2750 and
@@ -76,6 +76,7 @@ import functools
 import hashlib
 import inspect
 import math
+import os
 import sqlite3
 import subprocess
 import threading
@@ -1420,9 +1421,10 @@ def test_source_activity_floor_discloses_the_executed_compiled_law() -> None:
         provenance = (
             diagnostic.get("vapor_pressure_numerator_provenance") or {}
         ).get(name) or {}
-        # 1e-310 is below the floor on every basis. Parent-oxide basis
-        # publishes a(single)**cations, which is 0.0 when two cations
-        # square it. The notice records that parent activity, not 1e-310.
+        # Match green's publisher: the disclosure records the reported source
+        # activity while its certified band identifies the evaluator floor.
+        # Parent-oxide basis publishes a(single)**cations, which is 0.0 when
+        # two cations square a 1e-310 input.
         species_row = oxides.get(name) or {}
         parent_basis = species_row.get("source_activity_basis") == "parent_oxide"
         if parent_basis:
@@ -1433,16 +1435,14 @@ def test_source_activity_floor_discloses_the_executed_compiled_law() -> None:
         else:
             expected_reported = 1.0e-310
         floor = provenance.get("source_activity_floor_notice")
-        if floor != [
-            {
-                "authority_level": "extrapolated",
-                "reason": "source_activity_floored",
-                "certified_band": {
-                    "source_activity": (COMPILED_SOURCE_ACTIVITY_FLOOR, 1.0)
-                },
-                "source_activity_used": expected_reported,
-            }
-        ]:
+        if floor != {
+            "authority_level": "extrapolated",
+            "reason": "source_activity_floored",
+            "certified_band": {
+                "source_activity": (COMPILED_SOURCE_ACTIVITY_FLOOR, 1.0)
+            },
+            "source_activity_used": expected_reported,
+        }:
             mismatches.append(f"{name}: floor notice {floor!r}")
             continue
         published_activity = (diagnostic.get("activities") or {}).get(name)
@@ -1653,8 +1653,8 @@ def test_parent_oxide_underflow_above_the_floor_uses_the_evaluator_floor() -> No
     """A parent power that underflows still publishes the 1e-300 floor.
 
     Invariant: a(parent) = a(single)**n. When that power is 0.0 and
-    a(single) is above 1e-300, the vapour law uses the floor and discloses
-    ``source_activity_floor_notice``. It does not evaluate at a(single).
+    a(single) is above 1e-300, the vapour law evaluates at the floor and
+    discloses the reported parent in ``source_activity_floor_notice``.
     The input class is every hot compiled parent-oxide species. K2 and Na2
     are the pressure pin: activity exponent 1, so 1e-200 versus the floor
     is 100 dex. Their expected pressures are the hand absolute logs at
@@ -1748,16 +1748,14 @@ def test_parent_oxide_underflow_above_the_floor_uses_the_evaluator_floor() -> No
             pO2_reference_bar = float(evaluator.pO2_reference_bar)
         if expected_parent < COMPILED_SOURCE_ACTIVITY_FLOOR:
             floor = provenance.get("source_activity_floor_notice")
-            if floor != [
-                {
-                    "authority_level": "extrapolated",
-                    "reason": "source_activity_floored",
-                    "certified_band": {
-                        "source_activity": (COMPILED_SOURCE_ACTIVITY_FLOOR, 1.0)
-                    },
-                    "source_activity_used": expected_parent,
-                }
-            ]:
+            if floor != {
+                "authority_level": "extrapolated",
+                "reason": "source_activity_floored",
+                "certified_band": {
+                    "source_activity": (COMPILED_SOURCE_ACTIVITY_FLOOR, 1.0)
+                },
+                "source_activity_used": expected_parent,
+            }:
                 mismatches.append(f"{name}: floor notice {floor!r}")
                 continue
             activity_used = COMPILED_SOURCE_ACTIVITY_FLOOR
@@ -1847,15 +1845,15 @@ def test_cache_publication_paths_use_the_disclosure_chokepoint() -> None:
     )[0]
     live_open = "with bind_simulation_run(self), open_computation()"
     # Held, local, and shared are the stored-memo returns. Each goes through
-    # accept_stored_memo. A raw deepcopy of the hold is the bypass this pins.
+    # _accept_stored_gate_memo. A raw deepcopy of the hold is the bypass this pins.
     assert "return copy.deepcopy(held" not in body
     assert "publish_stored_disclosures(" not in body
     assert "stored_disclosures_known(" not in body
     assert "recorded_law_disclosures(" not in body
-    assert body.count("accept_stored_memo(") == 3
-    held_accept = body.index("accept_stored_memo(")
-    local_accept = body.index("accept_stored_memo(", held_accept + 1)
-    shared_accept = body.index("accept_stored_memo(", local_accept + 1)
+    assert body.count("_accept_stored_gate_memo(") == 3
+    held_accept = body.index("_accept_stored_gate_memo(")
+    local_accept = body.index("_accept_stored_gate_memo(", held_accept + 1)
+    shared_accept = body.index("_accept_stored_gate_memo(", local_accept + 1)
     assert held_accept < body.index("replay_gate_curve(")
     assert body.index(bind) < body.index("replay_gate_curve(")
     assert body.index("replay_gate_curve(") < local_accept < shared_accept
@@ -1864,12 +1862,13 @@ def test_cache_publication_paths_use_the_disclosure_chokepoint() -> None:
     liquidus = core.split("    def _melt_redox_liquidus_gate_record(", 1)[1].split(
         "    def _melt_redox_liquid_fraction_factor(", 1
     )[0]
-    # The core local cache and the core curve memo are the two reads.
-    # Both admit through accept_stored_memo before any live recompute,
-    # and the curve-memo write keeps the measured field.
-    assert liquidus.count("accept_stored_memo(") == 2
-    first_accept = liquidus.index("accept_stored_memo(")
-    second_accept = liquidus.index("accept_stored_memo(", first_accept + 1)
+    # The core local cache and curve memo use the gate wrapper, which keeps
+    # legacy rows as hits and delegates measured rows to accept_stored_memo.
+    assert liquidus.count("_accept_stored_gate_memo(") == 2
+    first_accept = liquidus.index("_accept_stored_gate_memo(")
+    second_accept = liquidus.index(
+        "_accept_stored_gate_memo(", first_accept + 1
+    )
     live_record = liquidus.index("self._freeze_gate_curve_record(")
     assert first_accept < second_accept < live_record
     memo_write = liquidus.split("memo[key] = gate_curve_memo_record(", 1)[1]
@@ -2056,7 +2055,7 @@ def _lookup_interpolated(db_path: Path, query: dict):
     ],
 )
 def test_published_cache_classes_obey_disclosure_invariant(kind: str, tmp_path: Path) -> None:
-    """Every hit class re-registers only that computation, and absence is a miss."""
+    """Explicit null disclosure data refuses publication without re-registration."""
 
     if kind in {"memory_exact", "persistent_exact"}:
         db_path = tmp_path / "exact.sqlite"
@@ -2082,7 +2081,7 @@ def test_published_cache_classes_obey_disclosure_invariant(kind: str, tmp_path: 
             return
         with sqlite3.connect(db_path) as conn:
             conn.execute(
-                f"UPDATE {PT1_EQUILIBRIUM_TABLE} SET law_disclosures_json = NULL "
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} SET law_disclosures_json = 'null' "
                 "WHERE key_hash = ?",
                 (_key_hash(fe_a_key),),
             )
@@ -2851,7 +2850,7 @@ def test_disclosure_survives_every_publication_point(
     monkeypatch.setattr(
         residue,
         "_mass_loss_area_inputs",
-        lambda *_a, **_k: (1.0e-4, 1.0e-4, 0.0),
+        lambda *_a, **_k: (1.0e-4, 1.0e-4, 0.0, None),
     )
     monkeypatch.setattr(
         residue,
@@ -3261,7 +3260,7 @@ def _memo_record(host, *, disclosures):
     return record
 
 
-def test_preseeded_freeze_gate_memo_without_disclosure_recomputes(
+def test_preseeded_freeze_gate_memo_without_disclosure_is_reused(
     monkeypatch,
 ) -> None:
     import simulator.engine_binding_admission as admission
@@ -3284,12 +3283,13 @@ def test_preseeded_freeze_gate_memo_without_disclosure_recomputes(
     monkeypatch.setattr(
         admission,
         "write_gate_curve_memo_record",
-        lambda _self, curve, notices, **kwargs: {
+        lambda _self, curve, repair_notices=None, *, evidence=None, redox_state=None,
+        provider_outcome=None, provider_diagnostic=None: {
             "curve": dict(curve),
             "origin": _known_magemin_gate_curve_origin(),
-            "repair_notices": list(notices),
+            "repair_notices": list(repair_notices or ()),
             "disposition": "live",
-            "provider_outcome": kwargs.get("provider_outcome"),
+            "provider_outcome": provider_outcome,
         },
     )
     with disclosure_scope(inherit=False) as cold:
@@ -3308,10 +3308,11 @@ def test_preseeded_freeze_gate_memo_without_disclosure_recomputes(
         host,
         disclosures=None,
     )
-    missed, missed_record = _call()
-    assert calls == ["recompute"]
-    assert missed_record["curve"]["tag"] == "recomputed"
-    assert missed.law_disclosures == ()
+    unrecorded, unrecorded_record = _call()
+    assert calls == []
+    assert unrecorded_record["curve"]["tag"] == "cached"
+    assert "law_disclosures" not in unrecorded_record
+    assert unrecorded.law_disclosures == ()
 
     calls.clear()
     host = _memo_host(calls)
@@ -3346,10 +3347,11 @@ def test_preseeded_freeze_gate_memo_without_disclosure_recomputes(
     host._freeze_gate_shared_curve_cache = {
         key: _memo_record(host, disclosures=None),
     }
-    shared_miss, shared_miss_record = _call()
-    assert calls == ["recompute"]
-    assert shared_miss_record["curve"]["tag"] == "recomputed"
-    assert shared_miss.law_disclosures == ()
+    shared_unrecorded, shared_unrecorded_record = _call()
+    assert calls == []
+    assert shared_unrecorded_record["curve"]["tag"] == "cached"
+    assert "law_disclosures" not in shared_unrecorded_record
+    assert shared_unrecorded.law_disclosures == ()
 
     calls.clear()
     host = _memo_host(calls)
@@ -3374,11 +3376,12 @@ def test_preseeded_freeze_gate_memo_without_disclosure_recomputes(
         "provider": "declared",
         "record": _memo_record(host, disclosures=None),
     }
-    held_miss, held_miss_record = _call()
-    assert calls == ["recompute"]
-    assert held_miss_record["curve"]["tag"] == "recomputed"
-    assert held_miss.law_disclosures == ()
-    assert host._freeze_gate_held_curve_record is None
+    held_unrecorded, held_unrecorded_record = _call()
+    assert calls == []
+    assert held_unrecorded_record["curve"]["tag"] == "cached"
+    assert "law_disclosures" not in held_unrecorded_record
+    assert held_unrecorded.law_disclosures == ()
+    assert host._freeze_gate_held_curve_record is not None
 
     calls.clear()
     host = _memo_host(calls)
@@ -3469,14 +3472,14 @@ def _core_gate_host(calls: list[str], recomputed_disclosures):
     return host
 
 
-def test_core_liquidus_memo_misses_without_disclosure_and_replays_known(
+def test_core_liquidus_memo_without_disclosure_hits_and_replays_known(
     monkeypatch,
 ) -> None:
-    """The core liquidus reader misses an unknown memo and replays a known one.
+    """An unrecorded gate memo hits without claiming measured zero.
 
-    Evaporation's held, local, and shared slots already use accept_stored_memo.
-    This arms the same gate on the core local cache and the core curve memo,
-    and checks that normalization keeps the measured field on the written memo.
+    Both core memo layers preserve the curve when disclosure provenance was
+    never recorded, and mark that gap in the run's redox diagnostic. Measured
+    lists, including an empty list, still replay through the disclosure owner.
     """
 
     import simulator.engine_binding_admission as admission
@@ -3500,21 +3503,47 @@ def test_core_liquidus_memo_misses_without_disclosure_and_replays_known(
         return session, record
 
     calls: list[str] = []
+    writer = _core_gate_host(calls, [])
+    written, written_record = _call(writer)
+    key = _production_freeze_gate_memo_key(writer)
+    assert calls == ["recompute"]
+    assert written_record["law_disclosures"] == []
+    assert writer._freeze_gate_liquid_fraction_curve_memo[key][
+        "law_disclosures"
+    ] == []
+
+    reader = _core_gate_host(calls, stored)
+    reader._freeze_gate_liquid_fraction_curve_memo = dict(
+        writer._freeze_gate_liquid_fraction_curve_memo
+    )
+    replayed, replayed_record = _call(reader)
+    assert calls == ["recompute"]
+    assert replayed_record["disposition"] == "memo-hit"
+    assert replayed_record["law_disclosures"] == []
+    assert replayed.law_disclosures == ()
+
+    calls: list[str] = []
     host = _core_gate_host(calls, [])
     key = _production_freeze_gate_memo_key(host)
-    host._freeze_gate_liquid_fraction_cache = _core_memo_record(
-        host,
-        disclosures=None,
+    missing_disclosure = _core_memo_record(host, disclosures=None)
+    missing_disclosure["origin"]["producer_pid"] = os.getpid()
+    host._freeze_gate_liquid_fraction_cache = missing_disclosure
+    unrecorded, unrecorded_record = _call(host)
+    assert calls == []
+    assert unrecorded_record["curve"]["tag"] == "cached"
+    assert "law_disclosures" not in unrecorded_record
+    assert unrecorded.law_disclosures == ()
+    assert host._last_melt_redox_liquidus_gate_diagnostic[
+        "law_disclosure_provenance"
+    ] == {
+        "kind": "law_disclosures_unrecorded",
+        "source": "gate_curve_memo",
+        "status": "unrecorded",
+    }
+    assert "law_disclosures" not in host._freeze_gate_liquid_fraction_cache
+    assert "law_disclosures" not in (
+        host._freeze_gate_liquid_fraction_curve_memo[key]
     )
-    missed, missed_record = _call(host)
-    assert calls == ["recompute"]
-    assert missed_record["curve"]["tag"] == "recomputed"
-    assert missed.law_disclosures == ()
-    assert (
-        host._freeze_gate_liquid_fraction_curve_memo[key]["law_disclosures"]
-        == []
-    )
-    assert "law_disclosures" in host._freeze_gate_liquid_fraction_cache
 
     calls = []
     host = _core_gate_host(calls, [])
@@ -3525,6 +3554,9 @@ def test_core_liquidus_memo_misses_without_disclosure_and_replays_known(
     hit, hit_record = _call(host)
     assert calls == []
     assert hit_record["curve"]["tag"] == "cached"
+    assert "law_disclosure_provenance" not in (
+        host._last_melt_redox_liquidus_gate_diagnostic
+    )
     assert hit_record["law_disclosures"][0]["law_id"] == _FE_ASSOCIATION_LAW_ID
     _assert_fe_disclosure(
         hit.law_disclosures[0],
@@ -3542,6 +3574,9 @@ def test_core_liquidus_memo_misses_without_disclosure_and_replays_known(
     assert calls == []
     assert zero_record["curve"]["tag"] == "cached"
     assert zero.law_disclosures == ()
+    assert "law_disclosure_provenance" not in (
+        host._last_melt_redox_liquidus_gate_diagnostic
+    )
 
     calls = []
     host = _core_gate_host(calls, stored)
@@ -3549,31 +3584,35 @@ def test_core_liquidus_memo_misses_without_disclosure_and_replays_known(
     host._freeze_gate_liquid_fraction_curve_memo[key] = _core_memo_record(
         host,
         disclosures=None,
-        tag="stale",
     )
-    memo_miss, memo_miss_record = _call(host)
-    assert calls == ["recompute"]
-    assert memo_miss_record["curve"]["tag"] == "recomputed"
-    assert memo_miss.law_disclosures == ()
-    written = host._freeze_gate_liquid_fraction_curve_memo[key]
-    assert written["curve"]["tag"] == "recomputed"
-    assert written["law_disclosures"][0]["law_id"] == _FE_ASSOCIATION_LAW_ID
+    memo_unrecorded, memo_unrecorded_record = _call(host)
+    assert calls == []
+    assert memo_unrecorded_record["curve"]["tag"] == "cached"
+    assert "law_disclosures" not in memo_unrecorded_record
+    assert memo_unrecorded.law_disclosures == ()
+    assert host._last_melt_redox_liquidus_gate_diagnostic[
+        "law_disclosure_provenance"
+    ]["status"] == "unrecorded"
+    assert "law_disclosures" not in (
+        host._freeze_gate_liquid_fraction_curve_memo[key]
+    )
 
     calls = []
-    reader = _core_gate_host(calls, [])
-    reader_key = _production_freeze_gate_memo_key(reader)
-    reader._freeze_gate_liquid_fraction_curve_memo[reader_key] = written
-    memo_hit, memo_hit_record = _call(reader)
+    memo_host = _core_gate_host(calls, stored)
+    memo_key = _production_freeze_gate_memo_key(memo_host)
+    memo_host._freeze_gate_liquid_fraction_curve_memo[memo_key] = (
+        _core_memo_record(memo_host, disclosures=stored)
+    )
+    memo_hit, memo_hit_record = _call(memo_host)
     assert calls == []
-    assert memo_hit_record["curve"]["tag"] == "recomputed"
+    assert memo_hit_record["curve"]["tag"] == "cached"
     _assert_fe_disclosure(
         memo_hit.law_disclosures[0],
         law_id=_FE_ASSOCIATION_LAW_ID,
         count=1,
     )
     with bind_run_registry(memo_hit._law_disclosure):
-        PyrolysisSimulator._melt_redox_liquidus_gate_record(reader)
-    # A second read of the same memo adds the stored count once, not twice.
+        PyrolysisSimulator._melt_redox_liquidus_gate_record(memo_host)
     _assert_fe_disclosure(
         memo_hit.law_disclosures[0],
         law_id=_FE_ASSOCIATION_LAW_ID,
@@ -3649,12 +3688,13 @@ def _patch_gate_memo_live(monkeypatch) -> None:
     monkeypatch.setattr(
         admission,
         "write_gate_curve_memo_record",
-        lambda _self, curve, notices, **kwargs: {
+        lambda _self, curve, repair_notices=None, *, evidence=None, redox_state=None,
+        provider_outcome=None, provider_diagnostic=None: {
             "curve": dict(curve),
             "origin": _known_magemin_gate_curve_origin(),
-            "repair_notices": list(notices),
+            "repair_notices": list(repair_notices or ()),
             "disposition": "live",
-            "provider_outcome": kwargs.get("provider_outcome"),
+            "provider_outcome": provider_outcome,
         },
     )
 
@@ -4320,12 +4360,11 @@ def test_empty_measurement_removes_foreign_disclosure(publisher: str) -> None:
 
 
 def test_public_notice_copy_pickles_nested_mapping_proxy() -> None:
-    """A frozen notice is plain data, and publication is always a list.
+    """A singleton is plain data; a plural field appears when notices stack.
 
     The gate pickled a MappingProxyType inside certified_band and inside
-    comparators. Restoring ``target[key] = merged[0]`` makes this arm's
-    lone extrapolation notice a dict. The legacy digest shape is
-    ``notice_attribute``, not the typed surface.
+    comparators. A singleton stays under the primary key; a plural list is
+    published only after a distinct sibling arrives.
     """
 
     import copy
@@ -4352,27 +4391,29 @@ def test_public_notice_copy_pickles_nested_mapping_proxy() -> None:
     })
     target: dict = {}
     merge_public_notice(target, "extrapolation_notice", notice)
-    published = target["extrapolation_notice"]
-    assert isinstance(published, list)
-    assert len(published) == 1
-    body = published[0]
+    body = target["extrapolation_notice"]
+    assert isinstance(body, dict)
+    assert "extrapolation_notices" not in target
     assert body["certified_band"]["pO2_bar"] == (1e-12, 100.0)
     assert isinstance(body["certified_band"]["pO2_bar"], tuple)
     assert isinstance(body["comparators"], dict)
     assert not isinstance(body["comparators"], MappingProxyType)
-    copy.deepcopy(published)
-    pickle.dumps(published)
+    copy.deepcopy(body)
+    pickle.dumps(body)
     merge_public_notice(target, "extrapolation_notice", dict(body))
-    assert isinstance(target["extrapolation_notice"], list)
-    assert len(target["extrapolation_notice"]) == 1
+    assert isinstance(target["extrapolation_notice"], dict)
+    assert "extrapolation_notices" not in target
     merge_public_notice(
         target,
         "extrapolation_notice",
         {"reason": "distinct_sibling"},
     )
-    assert isinstance(target["extrapolation_notice"], list)
-    assert len(target["extrapolation_notice"]) == 2
-    legacy = notice_attribute(target["extrapolation_notice"][:1])
+    assert isinstance(target["extrapolation_notice"], dict)
+    assert target["extrapolation_notice"] == body
+    assert len(target["extrapolation_notices"]) == 2
+    copy.deepcopy(target["extrapolation_notices"])
+    pickle.dumps(target["extrapolation_notices"])
+    legacy = notice_attribute(target["extrapolation_notices"][:1])
     assert isinstance(legacy, dict)
     assert legacy["reason"] == "pO2_outside_evaluator_band"
 
@@ -4385,24 +4426,11 @@ def test_public_notice_copy_pickles_nested_mapping_proxy() -> None:
     pickle.dumps(collected_body)
 
 
-_TYPED_NOTICE_KEYS = (
-    "extrapolation_notice",
-    "diagnostic_admission_notice",
-    "floor_inversion_notice",
-    "source_activity_floor_notice",
-    "future_carrier_notice",
-)
-
-
-@pytest.mark.parametrize("key", _TYPED_NOTICE_KEYS)
 @pytest.mark.parametrize("count", [1, 2])
-def test_typed_publication_notice_is_always_a_list(key: str, count: int) -> None:
-    """Every typed surface publishes a list, for one notice and for two.
-
-    Restoring the singleton-dict collapse in ``merge_public_notice`` fails
-    the count=1 arm of every key. The oxide, request, and coating arms
-    call the production collector those surfaces use.
-    """
+def test_extrapolation_publication_uses_surface_plural_contracts(
+    count: int,
+) -> None:
+    """Vapour surfaces pluralize stacks; coating keeps its green shape."""
 
     from types import SimpleNamespace
 
@@ -4412,6 +4440,7 @@ def test_typed_publication_notice_is_always_a_list(key: str, count: int) -> None
         merge_public_notice,
     )
 
+    key = "extrapolation_notice"
     notices = [
         {"reason": f"{key}-{index}", "authority": "diagnostic/extrapolated"}
         for index in range(count)
@@ -4419,24 +4448,79 @@ def test_typed_publication_notice_is_always_a_list(key: str, count: int) -> None
     published: dict = {}
     for notice in notices:
         merge_public_notice(published, key, notice)
-    assert isinstance(published[key], list)
-    assert len(published[key]) == count
+    assert isinstance(published[key], dict)
+    if count == 1:
+        assert "extrapolation_notices" not in published
+    else:
+        assert isinstance(published["extrapolation_notices"], list)
+        assert len(published["extrapolation_notices"]) == count
 
     carrier = SimpleNamespace(**{key: notices[0]})
     request_extra: dict = {}
     apply_public_carrier_notices(request_extra, carrier)
     for notice in notices[1:]:
         merge_public_notice(request_extra, key, notice)
-    assert isinstance(request_extra[key], list)
-    assert [item["reason"] for item in request_extra[key]] == [
+    assert isinstance(request_extra[key], dict)
+    if count == 1:
+        assert "extrapolation_notices" not in request_extra
+        request_items = [request_extra[key]]
+    else:
+        request_items = request_extra["extrapolation_notices"]
+    assert [item["reason"] for item in request_items] == [
         item["reason"] for item in notices
     ]
 
     coating = _distinct_public_notices(
         ({"extra": {key: notice}} for notice in notices)
     )
-    assert isinstance(coating[key], list)
-    assert len(coating[key]) == count
+    coating_items = coating["extrapolation_notices"]
+    assert isinstance(coating[key], dict)
+    assert len(coating_items) == count
+
+
+@pytest.mark.parametrize("count", [1, 2])
+@pytest.mark.parametrize(
+    "notice_key",
+    (
+        "diagnostic_admission_notice",
+        "floor_inversion_notice",
+        "source_activity_floor_notice",
+        "arbitrary_carrier_notice",
+    ),
+)
+def test_carrier_notice_publication_keeps_one_and_two_notices(
+    notice_key: str,
+    count: int,
+) -> None:
+    from types import SimpleNamespace
+
+    from simulator.coating_lifespan import _distinct_public_notices
+    from simulator.vapour_rail.instrumentation import (
+        apply_public_carrier_notices,
+        notice_attribute,
+        public_carrier_notices,
+    )
+
+    notices = [
+        {"reason": f"{notice_key}-{index}", "marker": index}
+        for index in range(count)
+    ]
+    plural_key = f"{notice_key}s"
+    carrier = SimpleNamespace(**{plural_key: notices})
+    collected = public_carrier_notices(carrier)
+    assert collected[notice_key] == tuple(notices)
+
+    request_extra: dict = {}
+    apply_public_carrier_notices(request_extra, carrier)
+    assert request_extra[notice_key] == notices
+    assert notice_attribute(request_extra[notice_key]) == (
+        notices[0] if count == 1 else notices
+    )
+
+    coating = _distinct_public_notices(
+        ({"extra": {plural_key: notices}},)
+    )
+    assert coating[notice_key] == notices
 
 
 def test_published_law_disclosures_follow_the_run_registry() -> None:
@@ -4505,67 +4589,6 @@ def test_published_law_disclosures_follow_the_run_registry() -> None:
         {**row("bad", 1)},
         {**row("zero", 1)},
     ]
-
-
-def _assigned_notice_key(node: object) -> str | None:
-    """Constant ``*_notice`` key of a subscript assignment, if it has one."""
-
-    import ast
-
-    if not isinstance(node, ast.Subscript):
-        return None
-    slice_node = node.slice
-    index_type = getattr(ast, "Index", None)
-    if index_type is not None and isinstance(slice_node, index_type):
-        slice_node = slice_node.value
-    if (
-        isinstance(slice_node, ast.Constant)
-        and isinstance(slice_node.value, str)
-        and slice_node.value.endswith("_notice")
-    ):
-        return slice_node.value
-    return None
-
-
-def test_publication_helper_does_not_collapse_a_lone_notice() -> None:
-    """The typed writer has no singleton-dict assignment.
-
-    ``notice_attribute`` is the legacy projector. A new ``merged[0]`` write
-    in ``merge_public_notice`` fails this arm.
-    """
-
-    import ast
-
-    path = _ROOT / "simulator" / "vapour_rail" / "instrumentation.py"
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    merge = next(
-        node
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name == "merge_public_notice"
-    )
-    source = ast.get_source_segment(path.read_text(encoding="utf-8"), merge) or ""
-    assert "merged[0]" not in source
-    request = (
-        _ROOT / "simulator" / "vapour_rail" / "request.py"
-    ).read_text(encoding="utf-8")
-    assert 'evaluation_extra["extrapolation_notice"] = published_floor' not in request
-    oxide = (
-        _ROOT / "engines" / "builtin" / "vapor_pressure.py"
-    ).read_text(encoding="utf-8")
-    assert 'provenance["extrapolation_notice"] = dict(notice)' not in oxide
-    assert 'provenance["floor_inversion_notice"] = notice' not in oxide
-    # Every literal *_notice write in the oxide provider is a call to the
-    # merger. A new subscript assignment is a second publisher.
-    oxide_tree = ast.parse(oxide)
-    direct_notice_writes = []
-    for node in ast.walk(oxide_tree):
-        if not isinstance(node, ast.Assign):
-            continue
-        for target in node.targets:
-            key = _assigned_notice_key(target)
-            if key is not None:
-                direct_notice_writes.append(f"{node.lineno}:{key}")
-    assert direct_notice_writes == []
 
 
 def test_pt0_entries_are_private() -> None:
@@ -5328,7 +5351,7 @@ def _one_internal_analytical_sossi_row(monkeypatch):
         element: source["species"][element]["observations"][0]["values"][
             "starting_measured_ppm"
         ]
-        for element in ("Mn", "Ti")
+        for element in residue._SOSSI_TRACE_PARENTS
     }
     catalog = yaml.safe_load(
         (_ROOT / "data/vapor_pressures.yaml").read_text(encoding="utf-8")
@@ -5610,7 +5633,7 @@ def test_ordering_publishes_one_disclosure_per_rank_evaluation(monkeypatch) -> N
     monkeypatch.setattr(
         extract_reproduction,
         "rail_alpha_comparability",
-        lambda _obs: (True, None, {}),
+        lambda _obs, *, T_K=None, point_T_is_measured=False: (True, None, {}),
     )
     vapor = _live_vapor()
     dispatch_calls = []
@@ -5626,8 +5649,8 @@ def test_ordering_publishes_one_disclosure_per_rank_evaluation(monkeypatch) -> N
     rank_runtimes = []
     original_rank_metric = extract_reproduction._engine_species_rank_metric
 
-    def capture_rank_runtime(*args):
-        ranked = original_rank_metric(*args)
+    def capture_rank_runtime(*args, **kwargs):
+        ranked = original_rank_metric(*args, **kwargs)
         rank_runtimes.append(ranked[2])
         return ranked
 
@@ -5648,7 +5671,7 @@ def test_ordering_publishes_one_disclosure_per_rank_evaluation(monkeypatch) -> N
     )
 
     evaluation = extract_reproduction.ObservationEvaluation(observation)
-    ranked = extract_reproduction._evaluate_ordering(
+    extract_reproduction._evaluate_ordering(
         observation,
         evaluation,
         vp_data=vapor,

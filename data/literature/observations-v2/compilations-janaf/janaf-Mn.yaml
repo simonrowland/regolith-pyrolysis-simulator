@@ -2357,7 +2357,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-001.yaml
         record: Mn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-001
@@ -2501,7 +2506,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-001.yaml
         record: Mn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-001
@@ -3005,7 +3015,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-001.yaml
         record: Mn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-001
@@ -3313,7 +3328,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-001.yaml
         record: Mn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-001
@@ -3457,7 +3477,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-001.yaml
         record: Mn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-001
@@ -3961,7 +3986,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-001.yaml
         record: Mn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-001
@@ -4269,7 +4299,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-001.yaml
         record: Mn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-001
@@ -4413,7 +4448,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-001.yaml
         record: Mn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-001
@@ -4917,7 +4957,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-001.yaml
         record: Mn-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-001
@@ -7129,7 +7174,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-002.yaml
         record: Mn-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-002
@@ -7273,7 +7323,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-002.yaml
         record: Mn-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-002
@@ -7573,7 +7628,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-002.yaml
         record: Mn-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-002
@@ -7887,7 +7947,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-002.yaml
         record: Mn-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-002
@@ -8031,7 +8096,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-002.yaml
         record: Mn-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-002
@@ -8329,7 +8399,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-002.yaml
         record: Mn-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-002
@@ -8643,7 +8718,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-002.yaml
         record: Mn-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-002
@@ -8787,7 +8867,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-002.yaml
         record: Mn-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-002
@@ -9087,7 +9172,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-002.yaml
         record: Mn-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-002
@@ -10291,7 +10381,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-003
@@ -10431,7 +10526,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-003
@@ -10571,7 +10671,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-003
@@ -11181,7 +11286,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-003
@@ -11321,7 +11431,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-003
@@ -11461,7 +11576,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-003
@@ -12069,7 +12189,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-003
@@ -12209,7 +12334,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-003
@@ -12349,7 +12479,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-003
@@ -14961,7 +15096,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-004.yaml
         record: Mn-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-004
@@ -15105,7 +15245,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-004.yaml
         record: Mn-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-004
@@ -15569,7 +15714,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-004.yaml
         record: Mn-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-004
@@ -15883,7 +16033,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-004.yaml
         record: Mn-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-004
@@ -16027,7 +16182,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-004.yaml
         record: Mn-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-004
@@ -16489,7 +16649,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-004.yaml
         record: Mn-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-004
@@ -16803,7 +16968,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-004.yaml
         record: Mn-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-004
@@ -16947,7 +17117,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-004.yaml
         record: Mn-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-004
@@ -17411,7 +17586,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-004.yaml
         record: Mn-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-004
@@ -18821,7 +19001,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-005.yaml
         record: Mn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-005
@@ -18965,7 +19150,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-005.yaml
         record: Mn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-005
@@ -19109,7 +19299,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-005.yaml
         record: Mn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-005
@@ -19803,7 +19998,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-005.yaml
         record: Mn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-005
@@ -19947,7 +20147,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-005.yaml
         record: Mn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-005
@@ -20091,7 +20296,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-005.yaml
         record: Mn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-005
@@ -20785,7 +20995,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-005.yaml
         record: Mn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-005
@@ -20929,7 +21144,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-005.yaml
         record: Mn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-005
@@ -21073,7 +21293,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-005.yaml
         record: Mn-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-005
@@ -22464,7 +22689,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-006.yaml
         record: Mn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-006
@@ -22608,7 +22838,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-006.yaml
         record: Mn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-006
@@ -22752,7 +22987,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-006.yaml
         record: Mn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-006
@@ -23438,7 +23678,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-006.yaml
         record: Mn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-006
@@ -23582,7 +23827,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-006.yaml
         record: Mn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-006
@@ -23726,7 +23976,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-006.yaml
         record: Mn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-006
@@ -24414,7 +24669,12 @@ observations:
           rows 14 and 20 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-006.yaml
         record: Mn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=980.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Mn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-006
@@ -24558,7 +24818,12 @@ observations:
           rows 20 and 23 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-006.yaml
         record: Mn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=1412.000; |T-Ttrans|=12.000 K; within 25 K
+    origin: Mn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-006
@@ -24702,7 +24967,12 @@ observations:
           rows 23 and 26 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Mn-006.yaml
         record: Mn-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mn; transition_K=1519.000; |T-Ttrans|=19.000 K; within 25 K
+    origin: Mn-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Mn-006

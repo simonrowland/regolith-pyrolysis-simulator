@@ -937,7 +937,7 @@ def test_canonical_iw_conversion_carries_authority_and_calibration_band() -> Non
     expected_log = Decimal("-19.799980169")
     assert abs(decision.state.value.log10() - Decimal(5) - expected_log) < Decimal("5e-9")
     assert "buffer=IW" in decision.notice_reason
-    assert "offset_as_printed=+1.0" in decision.notice_reason
+    assert "printed offset=+1.0" in decision.notice_reason
     assert "calibration=oneill_1988_ammin_73_eq11" in decision.notice_reason
     assert "authority=primary_EMF" in decision.notice_reason
     assert "T=1000 K" in decision.notice_reason
@@ -954,7 +954,7 @@ def test_short_diw_field_uses_the_iw_calibration() -> None:
     expected_log = Decimal("-21.299980169")
     assert abs(decision.state.value.log10() - Decimal(5) - expected_log) < Decimal("5e-9")
     assert "buffer=IW" in decision.notice_reason
-    assert "offset_as_printed=-0.5" in decision.notice_reason
+    assert "printed offset=-0.5" in decision.notice_reason
 
 
 def test_nno_uses_the_interim_compilation_and_names_its_authority() -> None:

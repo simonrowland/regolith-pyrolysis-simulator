@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from simulator.battery.enums import Phase, Quantity, ValueKind
+from simulator.battery.enums import Phase, PhaseRole, Quantity, ValueKind
 from simulator.battery.identity import profile_for
 from simulator.battery.migrate import Migrator
 from tools.validate_literature_extracts import (
@@ -137,6 +137,7 @@ def test_render_pins_cover_every_table2_and_table3_row_and_detect_mutations() ->
     assert k14["values"]["method_class"] == "quoted_attributed"
     assert (k14["locator"]["page"], k14["locator"]["equation"]) == (4, "14")
     assert gamma["values"]["gamma"] == "1.54"
+    assert gamma["values"]["phase_label"] == "metal"
     assert (gamma["locator"]["page"], gamma["locator"]["equation"]) == (5, "24")
     eq24_condition_locators = [
         condition["locator"]
@@ -220,6 +221,9 @@ def test_isolated_migration_preserves_known_axes_and_explicitly_unknown_conditio
     table3_zero = by_id[f"{PREFIX}_p007_t03_r02_c02"]
     assert k14.value.point == Decimal("23.94")
     assert gamma.value.point == Decimal("34.67368504525316394529113171")
+    assert gamma.identity.phase_role is not None
+    assert gamma.identity.phase_role.is_value
+    assert gamma.identity.phase_role.value is PhaseRole.METAL
     assert eq26.value.point == Decimal("0.04677351412871981935820903921")
     assert table3_zero.value.point == Decimal("1")
     activity_experiment_id = f"{SID}-activity-equilibration-series"

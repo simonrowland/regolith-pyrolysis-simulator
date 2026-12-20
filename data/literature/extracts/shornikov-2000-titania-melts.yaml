@@ -1756,11 +1756,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -1827,11 +1835,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -1898,11 +1914,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -1969,11 +1993,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -2040,11 +2072,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -2111,11 +2151,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -2182,11 +2230,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -2253,11 +2309,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -2324,11 +2388,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -2395,11 +2467,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -2466,11 +2546,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -2537,11 +2625,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -2608,11 +2704,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -2679,11 +2783,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -2750,11 +2862,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -2821,11 +2941,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -2892,11 +3020,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -2963,11 +3099,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -3034,11 +3178,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -3105,11 +3257,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -3176,11 +3336,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -3247,11 +3415,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.031'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 9.42 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.031'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 9.42 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -3318,11 +3494,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -3389,11 +3573,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -3460,11 +3652,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -3533,11 +3733,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -3604,11 +3812,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -3675,11 +3891,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -3746,11 +3970,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -3817,11 +4049,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -3888,11 +4128,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -3959,11 +4207,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -4030,11 +4286,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -4101,11 +4365,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -4172,11 +4444,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -4243,11 +4523,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -4314,11 +4602,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -4385,11 +4681,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -4456,11 +4760,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -4527,11 +4839,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -4598,11 +4918,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -4669,11 +4997,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -4740,11 +5076,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.011'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 3.24 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.011'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 3.24 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -4811,11 +5155,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -4882,11 +5234,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -4953,11 +5313,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -5024,11 +5392,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -5095,11 +5471,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -5166,11 +5550,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.007'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 2.24 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.007'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 2.24 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -5237,11 +5629,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.005'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.61 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.005'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.61 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -5308,11 +5708,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -5379,11 +5787,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -5450,11 +5866,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -5521,11 +5945,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -5592,11 +6024,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -5663,11 +6103,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -5734,11 +6182,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -5808,11 +6264,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -5896,11 +6360,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -5968,11 +6440,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -6056,11 +6536,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -6144,11 +6632,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -6232,11 +6728,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -6320,11 +6824,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -6408,11 +6920,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -6496,11 +7016,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -6584,11 +7112,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -6672,11 +7208,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -6761,11 +7305,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.018'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 5.51 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.018'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 5.51 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -6833,11 +7385,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -6921,11 +7481,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -7009,11 +7577,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.006'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.96 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.006'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.96 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -7098,11 +7674,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.008'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 2.34 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.008'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 2.34 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -7170,11 +7754,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -7258,11 +7850,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -7346,11 +7946,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -7434,11 +8042,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -7522,11 +8138,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -7612,11 +8236,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -7684,11 +8316,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -7756,11 +8396,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -7828,11 +8476,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -7900,11 +8556,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -7972,11 +8636,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.014'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 4.39 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.014'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 4.39 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -8044,11 +8716,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -8116,11 +8796,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.027'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 8.25 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.027'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 8.25 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -8188,11 +8876,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -8260,11 +8956,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -8332,11 +9036,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -8404,11 +9116,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -8476,11 +9196,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -8548,11 +9276,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -8620,11 +9356,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.011'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 3.26 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.011'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 3.26 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -8692,11 +9436,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -8764,11 +9516,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -8836,11 +9596,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -8908,11 +9676,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -8980,11 +9756,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -9052,11 +9836,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -9124,11 +9916,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -10622,11 +11422,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -10693,11 +11501,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -10764,11 +11580,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -10835,11 +11659,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -10906,11 +11738,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -10977,11 +11817,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -11048,11 +11896,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -11119,11 +11975,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -11190,11 +12054,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -11261,11 +12133,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -11332,11 +12212,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -11403,11 +12291,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -11474,11 +12370,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -11545,11 +12449,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -11616,11 +12528,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -11687,11 +12607,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -11758,11 +12686,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.021'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 6.29 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.021'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 6.29 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -11829,11 +12765,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -11900,11 +12844,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -11971,11 +12923,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -12042,11 +13002,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -12113,11 +13081,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -12184,11 +13160,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -12255,11 +13239,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.005'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.49 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.005'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.49 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -12326,11 +13318,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.015'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 4.46 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.015'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 4.46 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -12397,11 +13397,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -12468,11 +13476,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -12539,11 +13555,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -12610,11 +13634,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:
@@ -12681,11 +13713,19 @@ species:
       regime: kems_effusion
       units: atm
       uncertainty:
-        value: '0.003'
-        unit: log10 atm
-        basis: vector path centre versus labelled tick lines
-        confidence_level: not_stated
-        note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        kind: derived
+        verbatim:
+          value: '0.003'
+          unit: log10 atm
+          basis: vector path centre versus labelled tick lines
+          confidence_level: not_stated
+          note: Centre allowance 1.00 px times 0.003279 log10(p)/px, combined with the tick residual 0.00012.
+        derivation:
+          relation: graph_digitization_allowance
+          inputs:
+            - graph marker centres and labelled tick-line calibration
+          parameters: []
+          output_unit: dex
       point_conditions:
         temperature_K:
           state:

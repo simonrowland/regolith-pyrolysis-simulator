@@ -1532,6 +1532,64 @@ def test_optimizer_result_surfaces_knudsen_and_not_attempted_margins(client) -> 
     assert "melt_never_reached_solidus" in html
 
 
+def test_optimizer_run_page_bounds_large_shared_coating_authority(client) -> None:
+    from optimizer_fixtures import large_coating_margin
+    from web.routes import _constraint_margin_readout
+
+    run_dir = Path(client.application.config["OPTIMIZER_RUNS_DIR"]) / (
+        "run-large-coating-authority"
+    )
+    run_dir.mkdir(parents=True)
+    spec = _base_spec(recipe_id="recipe-large-coating-authority")
+    store = ResultStore(run_dir / "cache.sqlite")
+    store.store(
+        spec,
+        _scored(spec, candidate_id="candidate-large-coating-authority"),
+        created_at="2026-12-04T00:00:00Z",
+    )
+    margin = large_coating_margin(200)
+    with sqlite3.connect(run_dir / "cache.sqlite") as conn:
+        conn.execute(
+            """
+            UPDATE results
+            SET feasible = 0,
+                failure_category = ?,
+                feasibility_margins = ?,
+                failing_gates = ?
+            WHERE cache_key = ?
+            """,
+            (
+                FailureCategory.INFEASIBLE_RECIPE.value,
+                json.dumps(_serialize_margins({"coating": margin})),
+                json.dumps(["coating"]),
+                cache_key(spec),
+            ),
+        )
+
+    response = client.get(
+        f"/optimizer/runs/run-large-coating-authority/results/{cache_key(spec)}"
+    )
+
+    assert response.status_code == 200
+    authority = margin.status_payload["sticking_alpha_authority"]
+    authority_bytes = len(json.dumps(
+        authority, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8"))
+    bound = 2 * authority_bytes + 400 * 1024
+    readout = _constraint_margin_readout(margin)
+    assert readout["status_payload"]["sticking_alpha_authority"] == authority
+    assert all(
+        "authority" not in record and "flags" not in record
+        for field in ("coating_warning_flags", "coating_violation_reasons")
+        for record in readout["status_payload"][field]
+    )
+    readout_bytes = len(json.dumps(
+        readout, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8"))
+    assert readout_bytes < bound
+    assert b"synthetic authority is status-bearing" in response.data
+
+
 def test_optimizer_leaderboard_ranks_feasible_finite_objectives(client) -> None:
     runs_dir = Path(client.application.config["OPTIMIZER_RUNS_DIR"])
     run_dir = runs_dir / "run-leaderboard-green"

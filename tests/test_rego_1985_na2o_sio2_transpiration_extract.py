@@ -189,6 +189,10 @@ def _assert_migrated_reductions_and_conditions(observations, experiments, benche
         assert cco.selected is not None
         assert cco.selected.route == "graphite_c_co_buffer"
         assert cco.selected.authority.value == "derived"
+        assert cco.selected.notice is not None
+        assert "regime=stated_pCO_equals_total_P" in cco.selected.notice
+        assert "regime=stated_pCO_partial" not in cco.selected.notice
+        assert "not_JO1994_CCO_fit" in cco.selected.notice
         assert cco.selected.value.point is not None
         if run == 1:
             # Table I states a pure-CO atmosphere at 1.015 atm, so pCO is

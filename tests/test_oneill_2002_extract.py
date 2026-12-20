@@ -96,14 +96,17 @@ def test_feo_table_7_rows_keep_their_own_printed_one_sigma():
         assert resolution.band.rule.startswith("printed_1sigma:")
         bands.append(resolution.band.value)
 
+        # derivation.output_unit is equation provenance, not the width unit.
+        # A non-unit sentence there must leave the printed one-sigma band.
+        sentence = (
+            "dimensionless activity coefficient; "
+            "Table 4 composition values interpreted as wt.%"
+        )
         old_units_observation = replace(
             observation,
             derivation=replace(
                 observation.derivation,
-                output_unit=(
-                    "dimensionless activity coefficient; "
-                    "Table 4 composition values interpreted as wt.%"
-                ),
+                output_unit=sentence,
             ),
         )
         old_units = _printed_uncertainty_band(
@@ -112,8 +115,28 @@ def test_feo_table_7_rows_keep_their_own_printed_one_sigma():
             old_units_observation.value.point,
             source_observation=old_units_observation,
         )
-        assert old_units.band is None
-        assert old_units.refusal["reason"] == "printed_uncertainty_unit_unmapped"
+        assert old_units.refusal is None
+        assert old_units.band == resolution.band
+        # The same sentence, placed on the uncertainty unit the scorer reads,
+        # is not a width unit and must still refuse.
+        bad_unit_observation = replace(
+            observation,
+            uncertainty=replace(
+                observation.uncertainty,
+                verbatim={
+                    **observation.uncertainty.verbatim,
+                    "unit": "furlong",
+                },
+            ),
+        )
+        bad_unit = _printed_uncertainty_band(
+            bad_unit_observation.identity.quantity.value,
+            bad_unit_observation.uncertainty,
+            bad_unit_observation.value.point,
+            source_observation=bad_unit_observation,
+        )
+        assert bad_unit.band is None
+        assert bad_unit.refusal["reason"] == "printed_uncertainty_unit_unmapped"
 
     assert len(bands) == 19
     assert bands[:3] == [

@@ -44,6 +44,7 @@ from simulator.state import (
     EvaporationFlux,
 )
 
+
 class ExtractionMixin:
     _LEDGER_KG_TOL = 1e-9
     _RUMP_EXPECTATION_TOL_KG = 1e-6
@@ -2274,19 +2275,8 @@ class ExtractionMixin:
         if self.record is None:
             mass_balance_error_pct = 0.0
         else:
-            mass_in = (
-                self.record.batch_mass_kg
-                + sum(self.record.additives_kg.values())
-                + sum(self.inventory.stage0_external_inputs_kg.values())
-                + float(getattr(self, '_c7_al_credit_input_kg', 0.0) or 0.0)
-                + float(
-                    getattr(
-                        self,
-                        '_o2_bubbler_injected_cumulative_kg',
-                        0.0,
-                    )
-                    or 0.0
-                )
+            mass_in = sum(
+                self.atom_ledger.external_load_mass_kg_by_origin().values()
             )
             mass_out = self._flow_mass_out_kg()
             mass_balance_error_pct = (
@@ -2539,6 +2529,13 @@ class ExtractionMixin:
                 )
 
         if monotonicity_violation is not None:
+            liquid_fraction_curve = {
+                'source': curve.get('source'),
+                'solidus_T_C': curve.get('solidus_T_C'),
+                'liquidus_T_C': curve.get('liquidus_T_C'),
+                'path': list(curve.get('path') or ()),
+            }
+            self._stamp_kress_floor_diagnostic(liquid_fraction_curve)
             diagnostic = {
                 'status': 'unavailable',
                 'reason': 'lf_curve_non_monotone_window_unresolved',
@@ -2554,12 +2551,7 @@ class ExtractionMixin:
                 ),
                 'monotonicity_validation_window_T_max_C': margin_low_C,
                 'monotonicity_violation': monotonicity_violation,
-                'liquid_fraction_curve': {
-                    'source': curve.get('source'),
-                    'solidus_T_C': curve.get('solidus_T_C'),
-                    'liquidus_T_C': curve.get('liquidus_T_C'),
-                    'path': list(curve.get('path') or ()),
-                },
+                'liquid_fraction_curve': liquid_fraction_curve,
             }
             self._last_c3_na_hold_adjustment = diagnostic
             self.campaign_mgr.last_c3_na_hold_adjustment = diagnostic
@@ -2659,6 +2651,13 @@ class ExtractionMixin:
                 feasible_rows.append(row)
             rows.append(row)
 
+        liquid_fraction_curve = {
+            'source': curve.get('source'),
+            'solidus_T_C': curve.get('solidus_T_C'),
+            'liquidus_T_C': curve.get('liquidus_T_C'),
+            'path': list(curve.get('path') or ()),
+        }
+        self._stamp_kress_floor_diagnostic(liquid_fraction_curve)
         diagnostic = {
             'status': 'empty',
             'reason': 'na_fe_hold_window_empty',
@@ -2678,12 +2677,7 @@ class ExtractionMixin:
             'feasibility_authority': (
                 'BuiltinMetallothermicStepProvider.dispatch'
             ),
-            'liquid_fraction_curve': {
-                'source': curve.get('source'),
-                'solidus_T_C': curve.get('solidus_T_C'),
-                'liquidus_T_C': curve.get('liquidus_T_C'),
-                'path': list(curve.get('path') or ()),
-            },
+            'liquid_fraction_curve': liquid_fraction_curve,
             'objective': 'Fe_produced_kg',
             'candidate_rule': 'solved boundaries plus curve sample knots',
             'rows': rows,
@@ -2895,6 +2889,11 @@ class ExtractionMixin:
             },
         )
         diagnostic = dict(kernel_result.diagnostic or {})
+        notices = diagnostic.get('notices') or ()
+        if notices:
+            self._redox_source_notices_this_hr.extend(
+                dict(notice) for notice in notices if isinstance(notice, Mapping)
+            )
         proposal = kernel_result.transition
         if proposal is None:
             if getattr(kernel_result, 'status', '') == 'refused':
@@ -2931,7 +2930,7 @@ class ExtractionMixin:
         self._apply_transition_redox_source_terms(
             transition,
             label='redox_source:c3_k_shuttle_reduction',
-            target_oxides=('FeO',),
+            target_oxides=('Fe2O3', 'FeO'),
             exchange_direction='redox_source:c3_k_shuttle_reduction',
         )
 
@@ -3017,6 +3016,11 @@ class ExtractionMixin:
             },
         )
         diagnostic = dict(kernel_result.diagnostic or {})
+        notices = diagnostic.get('notices') or ()
+        if notices:
+            self._redox_source_notices_this_hr.extend(
+                dict(notice) for notice in notices if isinstance(notice, Mapping)
+            )
         proposal = kernel_result.transition
         if proposal is None:
             if getattr(kernel_result, 'status', '') == 'refused':
@@ -3053,7 +3057,7 @@ class ExtractionMixin:
         self._apply_transition_redox_source_terms(
             transition,
             label='redox_source:c3_na_shuttle_reduction',
-            target_oxides=('FeO', 'Cr2O3', 'TiO2'),
+            target_oxides=('Fe2O3', 'FeO', 'Cr2O3', 'TiO2'),
             exchange_direction='redox_source:c3_na_shuttle_reduction',
         )
 

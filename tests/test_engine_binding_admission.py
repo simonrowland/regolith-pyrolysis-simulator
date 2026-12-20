@@ -25,7 +25,6 @@ from simulator.engine_binding_admission import (
     version_getter_provenance,
 )
 from simulator.reduced_real_determinism import (
-    GateCurveProviderOutcome,
     PT0DeterminismStore,
 )
 
@@ -1372,7 +1371,7 @@ def test_gate_curve_memo_reuse_is_ineligible_without_verifiable_producer_provena
     monkeypatch.setattr(
         admission,
         "selected_binding_provenance",
-        lambda _identity, _sim: provenance,
+        lambda _identity, _sim, _backend=None: provenance,
     )
     sim = SimpleNamespace(_stage0_sulfur_input_ppm=lambda: 0.0)
 

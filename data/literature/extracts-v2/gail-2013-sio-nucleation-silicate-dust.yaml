@@ -42,7 +42,8 @@ observations:
       reason: profile p_sat does not use reference_state
     reservoir:
       tag: unknown
-      reason: no reservoir mapped from source
+      reason: The paper prints vapour pressure over solid silicon monoxide (solid SiO), but Phase.CR would assert crystalline
+        SiO; no phase token represents solid without that assertion.
     composition:
       tag: not_applicable
       reason: profile p_sat does not use composition
@@ -66,8 +67,8 @@ observations:
       reason: profile p_sat does not use wall
   value:
     kind: unavailable
-    unavailable_reason: 'no mapped p_sat field selected; source fields: quantity, method_class, attribution, equation_form_as_printed,
-      coefficients_as_printed, pressure_species, reservoir'
+    unavailable_reason: 'no mapped p_sat field selected; source fields: quantity, method_class, attribution, pressure_species,
+      reservoir'
     approximate: false
   uncertainty:
     kind: none
@@ -170,7 +171,7 @@ observations:
   value:
     kind: unavailable
     unavailable_reason: 'no mapped evaporation_coefficient_alpha field selected; source fields: method_class, quantity, species,
-      condensed_phase_as_printed, temperature_as_printed, x_axis_as_printed, y_axis_as_printed, caption_as_printed, digitisation'
+      digitisation'
     approximate: false
   uncertainty:
     kind: none
@@ -255,8 +256,7 @@ observations:
       reason: profile p_sat does not use wall
   value:
     kind: unavailable
-    unavailable_reason: 'no mapped p_sat field selected; source fields: method_class, quantity, species, condensed_phase_as_printed,
-      temperature_as_printed, x_axis_as_printed, y_axis_as_printed, caption_as_printed, digitisation'
+    unavailable_reason: 'no mapped p_sat field selected; source fields: method_class, quantity, species, digitisation'
     approximate: false
   uncertainty:
     kind: none
@@ -437,7 +437,8 @@ observations:
       reason: profile p_sat does not use reference_state
     reservoir:
       tag: unknown
-      reason: no reservoir mapped from source
+      reason: The paper prints vapour pressure over solid silicon monoxide (solid SiO), but Phase.CR would assert crystalline
+        SiO; no phase token represents solid without that assertion.
     composition:
       tag: not_applicable
       reason: profile p_sat does not use composition
@@ -461,8 +462,8 @@ observations:
       reason: profile p_sat does not use wall
   value:
     kind: unavailable
-    unavailable_reason: 'no mapped p_sat field selected; source fields: quantity, method_class, attribution, equation_as_printed,
-      pressure_species, reservoir'
+    unavailable_reason: 'no mapped p_sat field selected; source fields: quantity, method_class, attribution, pressure_species,
+      reservoir'
     approximate: false
   uncertainty:
     kind: none
@@ -602,7 +603,8 @@ observations:
       reason: profile p_sat does not use reference_state
     reservoir:
       tag: unknown
-      reason: no reservoir mapped from source
+      reason: The paper prints solid silicon monoxide (solid SiO), but Phase.CR would assert crystalline SiO; no phase token
+        represents solid without that assertion.
     composition:
       tag: not_applicable
       reason: profile p_sat does not use composition
@@ -626,9 +628,7 @@ observations:
       reason: profile p_sat does not use wall
   value:
     kind: unavailable
-    unavailable_reason: 'no mapped p_sat field selected; source fields: quantity, method_class, equation_as_printed, coefficients_as_printed,
-      pressure_species, reservoir, fit_basis_as_printed, temperature_domain_as_printed, orifice_diameters_as_printed, measurement_method_as_printed,
-      reduction_as_printed'
+    unavailable_reason: 'no mapped p_sat field selected; source fields: quantity, method_class, pressure_species, reservoir'
     approximate: false
   uncertainty:
     kind: printed
@@ -748,8 +748,7 @@ observations:
       reason: profile evaporation_coefficient_alpha does not use wall
   value:
     kind: unavailable
-    unavailable_reason: 'no mapped evaporation_coefficient_alpha field selected; source fields: quantity, method_class, equation_as_printed,
-      alpha0_as_printed, T0_as_printed, temperature_domain_as_printed, orifice_diameters_as_printed, measurement_method_as_printed'
+    unavailable_reason: 'no mapped evaporation_coefficient_alpha field selected; source fields: quantity, method_class'
     approximate: false
   uncertainty:
     kind: printed

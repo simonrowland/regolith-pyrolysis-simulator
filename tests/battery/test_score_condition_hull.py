@@ -212,8 +212,10 @@ def test_pin_headline_statistics_unchanged_by_hull() -> None:
         if r["tier"] == "measured" and r["rail"] == "vapour"
     )
     assert (melt["n_candidates"], melt["n_refused"], melt["n"], melt["n_inside_band"]) == (4, 1, 3, 2)
+    assert melt["n_definitional"] == 0
     assert (melt["rms_dex"], melt["median_dex"], melt["median_abs_dex"]) == PIN_MELT_STATS
     assert (vapour["n"], vapour["rms_dex"], vapour["median_dex"]) == PIN_VAPOUR_STATS
+    assert vapour["n_definitional"] == 0
     assert sorted(summary["records"][0]) == PIN_RECORD_KEYS
     compilation = next(
         r for r in summary["records"]
@@ -247,7 +249,9 @@ def test_pin_measured_headline_table_unchanged_by_hull() -> None:
 # precision; confidence not stated, records: [], refusal_counts: {}}.
 # No fixture row enters that stratum. Chain Ban-ya Fe_tO (t-1802 Eq. 23 /
 # d-432) does not move it: cf2a0c7fe and f96f7cace hash the same payload.
-# PIN_SUMMARY_SHA256 before d-443: 30345d844ade8f69a341c7b7f99ca2400ca340244cf4c39a9ff96aef9f625588
+# d-493 inserts n_definitional. Melt and vapour statistics stay the values
+# above; both rows are definitional 0. The headline lines gain that column.
+# PIN_SUMMARY_SHA256 before d-493: 41816516c6f9167c34736bfef368925e4754b4867ade0ab218fb73027e350b6f
 PIN_MELT_STATS = ("0.3162277660168379331998893544", "0.10", "0.20")
 PIN_VAPOUR_STATS = (2, "0.1118033988749894848204586834", "-0.05")
 PIN_RECORD_KEYS = [
@@ -256,12 +260,12 @@ PIN_RECORD_KEYS = [
     "n_inside_band", "n_no_band", "n_score_eligible", "rail", "rms_dex",
     "sources", "tier",
 ]
-PIN_SUMMARY_SHA256 = "41816516c6f9167c34736bfef368925e4754b4867ade0ab218fb73027e350b6f"
+PIN_SUMMARY_SHA256 = "5313422ce4d15fb886b66ad0566d77b1d0ee0350223cbefae1f1cfa95db4a56a"
 PIN_HEADLINE_LINES = (
-    "| melt_activity | internal-analytical | — | 4 | 1 | 3 | 3 | 2 | "
+    "| melt_activity | internal-analytical | — | 4 | 1 | 0 | 3 | 3 | 2 | "
     "0.3162277660168379331998893544 | 0.10 | 0.20 | 0.3 | "
     "1.054092553389459777332964515 | 0 | 0.667 |",
-    "| vapour | internal-analytical | — | 2 | 0 | 2 | 2 | 2 | "
+    "| vapour | internal-analytical | — | 2 | 0 | 0 | 2 | 2 | 2 | "
     "0.1118033988749894848204586834 | -0.05 | 0.10 | 0.3 | "
     "0.3726779962499649494015289447 | 0 | 1.000 |",
 )

@@ -40,6 +40,17 @@ fidelity_samples:
   - path: species.Ga.observations[bischof_2023_psat_ga_1752k].values.points[0].P_Pa
     value: 0.11
     locator: {page: 8, paragraph: 'results pressure statement', note: 'Rendered p(Ga) statement'}
+  - path: species.Ga.observations[bischof_2023_psat_ga_1752k].values.points[0].point_conditions.composition.state.reason
+    value: 'pure (>99.9%) Ga2O3'
+    reviewed_by: w1204pureres
+    reviewed_on: '2026-12-04'
+    locator:
+      page: 2
+      published_page: 2
+      section: '2.1. Knudsen Effusion Mass Spectrometry (KEMS)'
+      note: 'The authors report loading approximately 40 mg of pure (>99.9%) Ga2O3 powder.'
+      source_path: text/kems-138-bischof-2023/pdftotext-layout.txt
+      source_sha256: f34351e1772fe29760f7653f074117f2e4e40f56d60275bed3fb14cb067dcdf1
   - path: species.In2O.observations[bischof_2023_table12_in2o_psat_this_work].values.points[1].P_Pa
     value: 0.327
     locator: {page: 17, table: '12', note: 'Rendered Table 12, this work Oct. 2019'}
@@ -448,6 +459,7 @@ species:
         note: Table 7 standard deviation [cps] as printed
     - observation_id: bischof_2023_psat_ga_1752k
       experiment: ga2o3-series
+      reservoir: {formula: Ga2O3, phase: cr, polymorph: {tag: value, value: beta}}
       type: psat_series
       locator:
         page: 8
@@ -461,6 +473,15 @@ species:
       units: Pa
       values:
         quantity: partial_pressure
+        reservoir_polymorph_as_printed: β-Ga2O3
+        reservoir_polymorph_locator:
+          page: 2
+          published_page: 1
+          pdf_page_index: 1
+          section: '1. Introduction'
+          note: 'Among the five, the only stable form throughout the whole temperature range to the melting point of 2013 K is β-Ga2O3,'
+          source_path: text/kems-138-bischof-2023/pdftotext-layout.txt
+          source_sha256: f34351e1772fe29760f7653f074117f2e4e40f56d60275bed3fb14cb067dcdf1
         method_class: measured_direct
         gas_species: Ga
         points:
@@ -477,8 +498,8 @@ species:
                 state: {tag: unknown, reason: not_published}
                 locator: {page: 3, section: '2.2 KEMS'}
               composition:
-                state: {tag: unknown, reason: exact composition is not published; sample purity is reported only as greater than 99.9 percent}
-                locator: {page: 3, section: '2.1 Sample preparation'}
+                state: {tag: unknown, reason: 'pure (>99.9%) Ga2O3'}
+                locator: {page: 2, published_page: 2, section: '2.1. Knudsen Effusion Mass Spectrometry (KEMS)'}
             run_link:
               state: {tag: unknown, reason: not_published}
               locator: {page: 8, paragraph: 'results pressure statement'}
@@ -607,6 +628,7 @@ species:
     observations:
     - observation_id: bischof_2023_psat_gao_1752k
       experiment: ga2o3-series
+      reservoir: {formula: Ga2O3, phase: cr, polymorph: {tag: value, value: beta}}
       type: psat_series
       locator:
         page: 8
@@ -724,6 +746,7 @@ species:
     observations:
     - observation_id: bischof_2023_psat_ga2o_1752k
       experiment: ga2o3-series
+      reservoir: {formula: Ga2O3, phase: cr, polymorph: {tag: value, value: beta}}
       type: psat_series
       locator:
         page: 8
@@ -899,6 +922,7 @@ species:
     observations:
     - observation_id: bischof_2023_table12_in_psat_this_work
       experiment: in2o3-series
+      reservoir: {formula: In2O3, phase: cr, polymorph: {tag: unknown, reason: source does not state the In2O3 polymorph}}
       type: psat_series
       locator:
         page: 17
@@ -956,6 +980,7 @@ species:
         note: no sigma printed on Table 12 cells
     - observation_id: bischof_2023_psat_in_1611k
       experiment: in2o3-series
+      reservoir: {formula: In2O3, phase: cr, polymorph: {tag: unknown, reason: source does not state the In2O3 polymorph}}
       type: psat_series
       locator:
         page: 9
@@ -1106,6 +1131,7 @@ species:
     observations:
     - observation_id: bischof_2023_psat_ino_1611k
       experiment: in2o3-series
+      reservoir: {formula: In2O3, phase: cr, polymorph: {tag: unknown, reason: source does not state the In2O3 polymorph}}
       type: psat_series
       locator:
         page: 9
@@ -1173,6 +1199,7 @@ species:
     observations:
     - observation_id: bischof_2023_table12_in2o_psat_this_work
       experiment: in2o3-series
+      reservoir: {formula: In2O3, phase: cr, polymorph: {tag: unknown, reason: source does not state the In2O3 polymorph}}
       type: psat_series
       locator:
         page: 17
@@ -1229,6 +1256,7 @@ species:
         note: no sigma printed on Table 12 cells
     - observation_id: bischof_2023_psat_in2o_1611k
       experiment: in2o3-series
+      reservoir: {formula: In2O3, phase: cr, polymorph: {tag: unknown, reason: source does not state the In2O3 polymorph}}
       type: psat_series
       locator:
         page: 9

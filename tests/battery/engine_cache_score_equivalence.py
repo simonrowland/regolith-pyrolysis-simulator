@@ -17,7 +17,7 @@ def assert_residue_score_cache_equivalence(
     *,
     source: str,
     test_experiment_ids: tuple[str, ...],
-    required_refusal_reason: str | None,
+    required_reason: str | None,
 ) -> None:
     import pytest
 
@@ -62,12 +62,11 @@ def assert_residue_score_cache_equivalence(
 
     assert off
     assert len(off.splitlines()) <= 20
-    if required_refusal_reason is None:
-        # Hashimoto's admitted cells are its five modeled oxide channels. They
-        # have no source-level unsupported-species refusal path.
-        assert b'"outside_supported_species"' not in off
-    else:
-        assert f'"reason":"{required_refusal_reason}"'.encode() in off
+    # These admitted cohorts are not outside-species refusals; Sossi's
+    # missing-channel rows carry the typed notice asserted below.
+    assert b'"outside_supported_species"' not in off
+    if required_reason is not None:
+        assert f'"reason":"{required_reason}"'.encode() in off
     _assert_runs_match_off(
         off,
         {

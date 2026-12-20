@@ -679,6 +679,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-001
@@ -855,6 +860,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-001
@@ -1421,6 +1431,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-001
@@ -1597,6 +1612,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-001
@@ -2163,6 +2183,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-001
@@ -2339,6 +2364,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-001
@@ -3642,7 +3672,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-002.yaml
         record: Fe-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-002
@@ -3811,7 +3846,12 @@ observations:
           rows 25 and 29 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-002.yaml
         record: Fe-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-002
@@ -4153,7 +4193,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-002.yaml
         record: Fe-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-002
@@ -4322,7 +4367,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-002.yaml
         record: Fe-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-002
@@ -4672,7 +4722,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-002.yaml
         record: Fe-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-002
@@ -4841,7 +4896,12 @@ observations:
           rows 25 and 29 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-002.yaml
         record: Fe-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-002
@@ -5183,7 +5243,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-002.yaml
         record: Fe-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-002
@@ -5352,7 +5417,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-002.yaml
         record: Fe-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-002
@@ -5702,7 +5772,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-002.yaml
         record: Fe-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-002
@@ -5871,7 +5946,12 @@ observations:
           rows 25 and 29 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-002.yaml
         record: Fe-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-002
@@ -6213,7 +6293,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-002.yaml
         record: Fe-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-002
@@ -6382,7 +6467,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-002.yaml
         record: Fe-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-002
@@ -8690,7 +8780,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-003.yaml
         record: Fe-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-003
@@ -8836,7 +8931,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-003.yaml
         record: Fe-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-003
@@ -9494,7 +9594,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-003.yaml
         record: Fe-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-003
@@ -9640,7 +9745,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-003.yaml
         record: Fe-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-003
@@ -10298,7 +10408,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-003.yaml
         record: Fe-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-003
@@ -10444,7 +10559,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-003.yaml
         record: Fe-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-003
@@ -12607,7 +12727,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-004.yaml
         record: Fe-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-004
@@ -12753,7 +12878,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-004.yaml
         record: Fe-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-004
@@ -13371,7 +13501,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-004.yaml
         record: Fe-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-004
@@ -13845,7 +13980,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-004.yaml
         record: Fe-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-004
@@ -13991,7 +14131,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-004.yaml
         record: Fe-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-004
@@ -15833,7 +15978,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-005.yaml
         record: Fe-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-005
@@ -15979,7 +16129,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-005.yaml
         record: Fe-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-005
@@ -16447,7 +16602,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-005.yaml
         record: Fe-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-005
@@ -16591,7 +16751,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-005.yaml
         record: Fe-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-005
@@ -17059,7 +17224,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-005.yaml
         record: Fe-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-005
@@ -17205,7 +17375,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-005.yaml
         record: Fe-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-005
@@ -18424,7 +18599,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-006
@@ -18566,7 +18746,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-006
@@ -19196,7 +19381,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-006
@@ -19338,7 +19528,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-006
@@ -19966,7 +20161,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-006
@@ -20108,7 +20308,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-006
@@ -22479,7 +22684,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-007.yaml
         record: Fe-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-007
@@ -22625,7 +22835,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-007.yaml
         record: Fe-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-007
@@ -23273,7 +23488,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-007.yaml
         record: Fe-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-007
@@ -23419,7 +23639,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-007.yaml
         record: Fe-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-007
@@ -24065,7 +24290,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-007.yaml
         record: Fe-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-007
@@ -24211,7 +24441,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-007.yaml
         record: Fe-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-007
@@ -25853,7 +26088,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-008.yaml
         record: Fe-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-008
@@ -25999,7 +26239,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-008.yaml
         record: Fe-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-008
@@ -26693,7 +26938,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-008.yaml
         record: Fe-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-008
@@ -26839,7 +27089,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-008.yaml
         record: Fe-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-008
@@ -27533,7 +27788,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-008.yaml
         record: Fe-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-008
@@ -27679,7 +27939,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-008.yaml
         record: Fe-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-008
@@ -29070,7 +29335,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-009.yaml
         record: Fe-009
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-009
@@ -29216,7 +29486,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-009.yaml
         record: Fe-009
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-009
@@ -29902,7 +30177,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-009.yaml
         record: Fe-009
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-009
@@ -30048,7 +30328,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-009.yaml
         record: Fe-009
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-009
@@ -30736,7 +31021,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-009.yaml
         record: Fe-009
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-009
@@ -30882,7 +31172,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-009.yaml
         record: Fe-009
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-009
@@ -32267,7 +32562,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-010.yaml
         record: Fe-010
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-010
@@ -32413,7 +32713,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-010.yaml
         record: Fe-010
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-010
@@ -33099,7 +33404,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-010.yaml
         record: Fe-010
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-010
@@ -33245,7 +33555,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-010.yaml
         record: Fe-010
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-010
@@ -33933,7 +34248,12 @@ observations:
           rows 18 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-010.yaml
         record: Fe-010
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-010
@@ -34079,7 +34399,12 @@ observations:
           rows 25 and 29 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-010.yaml
         record: Fe-010
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-010
@@ -35194,6 +35519,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-011
@@ -35620,6 +35950,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-011
@@ -36046,6 +36381,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-011
@@ -37179,6 +37519,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-012
@@ -37388,6 +37733,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-012
@@ -38334,6 +38684,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-012
@@ -38543,6 +38898,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-012
@@ -39489,6 +39849,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-012
@@ -39698,6 +40063,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-012
@@ -41009,6 +41379,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-013
@@ -41435,6 +41810,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-013
@@ -41861,6 +42241,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-013
@@ -42968,7 +43353,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-014.yaml
         record: Fe-014
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-014
@@ -43310,7 +43700,12 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-014.yaml
         record: Fe-014
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: Fe-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-014
@@ -43816,7 +44211,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-014.yaml
         record: Fe-014
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-014
@@ -44156,7 +44556,12 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-014.yaml
         record: Fe-014
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: Fe-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-014
@@ -44662,7 +45067,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-014.yaml
         record: Fe-014
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-014
@@ -45004,7 +45414,12 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-014.yaml
         record: Fe-014
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: Fe-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-014
@@ -46134,7 +46549,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-015.yaml
         record: Fe-015
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-015
@@ -46303,7 +46723,12 @@ observations:
           rows 25 and 29 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-015.yaml
         record: Fe-015
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-015
@@ -46639,7 +47064,12 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-015.yaml
         record: Fe-015
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: Fe-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-015
@@ -47157,7 +47587,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-015.yaml
         record: Fe-015
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-015
@@ -47326,7 +47761,12 @@ observations:
           rows 25 and 29 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-015.yaml
         record: Fe-015
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-015
@@ -47662,7 +48102,12 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-015.yaml
         record: Fe-015
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: Fe-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-015
@@ -48178,7 +48623,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-015.yaml
         record: Fe-015
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-015
@@ -48347,7 +48797,12 @@ observations:
           rows 25 and 29 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-015.yaml
         record: Fe-015
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-015
@@ -48683,7 +49138,12 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-015.yaml
         record: Fe-015
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: Fe-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-015
@@ -50526,7 +50986,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-016.yaml
         record: Fe-016
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-016
@@ -50695,7 +51160,12 @@ observations:
           rows 25 and 29 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-016.yaml
         record: Fe-016
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-016
@@ -51202,7 +51672,12 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-016.yaml
         record: Fe-016
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: Fe-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-016
@@ -51879,7 +52354,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-016.yaml
         record: Fe-016
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-016
@@ -52048,7 +52528,12 @@ observations:
           rows 25 and 29 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-016.yaml
         record: Fe-016
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-016
@@ -52555,7 +53040,12 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-016.yaml
         record: Fe-016
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: Fe-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-016
@@ -53232,7 +53722,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-016.yaml
         record: Fe-016
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-016
@@ -53401,7 +53896,12 @@ observations:
           rows 25 and 29 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-016.yaml
         record: Fe-016
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-016
@@ -53908,7 +54408,12 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-016.yaml
         record: Fe-016
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: Fe-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-016
@@ -55308,7 +55813,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-017.yaml
         record: Fe-017
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-017
@@ -55477,7 +55987,12 @@ observations:
           rows 25 and 29 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-017.yaml
         record: Fe-017
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-017
@@ -56060,7 +56575,13 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-017.yaml
         record: Fe-017
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: Fe-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-017
@@ -56588,7 +57109,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-017.yaml
         record: Fe-017
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-017
@@ -56757,7 +57283,12 @@ observations:
           rows 25 and 29 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-017.yaml
         record: Fe-017
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-017
@@ -57340,7 +57871,13 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-017.yaml
         record: Fe-017
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: Fe-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-017
@@ -57868,7 +58405,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-017.yaml
         record: Fe-017
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-017
@@ -58037,7 +58579,12 @@ observations:
           rows 25 and 29 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-017.yaml
         record: Fe-017
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-017
@@ -58620,7 +59167,13 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-017.yaml
         record: Fe-017
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: Fe-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-017
@@ -59560,6 +60113,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-018
@@ -59731,6 +60289,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-018
@@ -60266,6 +60829,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-018
@@ -60435,6 +61003,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-018
@@ -60970,6 +61543,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-018
@@ -61141,6 +61719,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-018
@@ -62379,6 +62962,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-019
@@ -62552,6 +63140,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-019
@@ -63322,6 +63915,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-019
@@ -63493,6 +64091,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-019
@@ -64263,6 +64866,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-019
@@ -64436,6 +65044,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-019
@@ -66305,6 +66918,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-020
@@ -66890,6 +67508,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-020
@@ -67253,6 +67876,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-020
@@ -67838,6 +68466,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-020
@@ -68201,6 +68834,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-020
@@ -68786,6 +69424,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-020
@@ -69951,6 +70594,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-021
@@ -70127,6 +70775,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-021
@@ -70941,6 +71594,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-021
@@ -71117,6 +71775,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-021
@@ -71931,6 +72594,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-021
@@ -72107,6 +72775,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-021
@@ -73360,6 +74033,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-022
@@ -73556,6 +74234,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-022
@@ -73954,6 +74637,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-022
@@ -74152,6 +74840,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-022
@@ -74556,6 +75249,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-022
@@ -74752,6 +75450,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-022
@@ -75150,6 +75853,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-022
@@ -75348,6 +76056,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-022
@@ -75752,6 +76465,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-022
@@ -75948,6 +76666,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-022
@@ -76346,6 +77069,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-022
@@ -76544,6 +77272,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-022
@@ -78170,7 +78903,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-023.yaml
         record: Fe-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-023
@@ -78339,7 +79077,12 @@ observations:
           rows 25 and 29 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-023.yaml
         record: Fe-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-023
@@ -78848,7 +79591,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-023.yaml
         record: Fe-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-023
@@ -79015,7 +79763,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-023.yaml
         record: Fe-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-023
@@ -79530,7 +80283,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-023.yaml
         record: Fe-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-023
@@ -79699,7 +80457,12 @@ observations:
           rows 25 and 29 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-023.yaml
         record: Fe-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-023
@@ -80208,7 +80971,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-023.yaml
         record: Fe-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-023
@@ -80375,7 +81143,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-023.yaml
         record: Fe-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-023
@@ -80892,7 +81665,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-023.yaml
         record: Fe-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-023
@@ -81061,7 +81839,12 @@ observations:
           rows 25 and 29 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-023.yaml
         record: Fe-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-023
@@ -81570,7 +82353,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-023.yaml
         record: Fe-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-023
@@ -81737,7 +82525,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-023.yaml
         record: Fe-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-023
@@ -82927,7 +83720,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-024
@@ -83093,7 +83891,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-024
@@ -83629,7 +84432,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-024
@@ -83797,7 +84605,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-024
@@ -84133,7 +84946,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-024
@@ -84299,7 +85117,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-024
@@ -84835,7 +85658,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-024
@@ -85003,7 +85831,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-024
@@ -85341,7 +86174,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-024
@@ -85507,7 +86345,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-024
@@ -86043,7 +86886,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-024
@@ -86211,7 +87059,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-024
@@ -88615,7 +89468,12 @@ observations:
           rows 25 and 29 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-025.yaml
         record: Fe-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-025
@@ -89323,7 +90181,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-025.yaml
         record: Fe-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-025
@@ -89665,7 +90528,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-025.yaml
         record: Fe-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-025
@@ -89832,7 +90700,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-025.yaml
         record: Fe-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-025
@@ -90345,7 +91218,12 @@ observations:
           rows 25 and 29 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-025.yaml
         record: Fe-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-025
@@ -91053,7 +91931,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-025.yaml
         record: Fe-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-025
@@ -91395,7 +92278,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-025.yaml
         record: Fe-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-025
@@ -91562,7 +92450,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-025.yaml
         record: Fe-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-025
@@ -92075,7 +92968,12 @@ observations:
           rows 25 and 29 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-025.yaml
         record: Fe-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-025
@@ -92783,7 +93681,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-025.yaml
         record: Fe-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-025
@@ -93125,7 +94028,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-025.yaml
         record: Fe-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-025
@@ -93292,7 +94200,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-025.yaml
         record: Fe-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-025
@@ -94628,7 +95541,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -94797,7 +95715,12 @@ observations:
           rows 25 and 29 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -95388,7 +96311,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -95559,7 +96487,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -95738,7 +96671,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 8 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=368.300; |T-Ttrans|=18.300 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -95913,7 +96851,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -96082,7 +97025,12 @@ observations:
           rows 25 and 29 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -96673,7 +97621,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -96844,7 +97797,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -97023,7 +97981,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 8 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=368.300; |T-Ttrans|=18.300 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -97198,7 +98161,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -97367,7 +98335,12 @@ observations:
           rows 25 and 29 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -97958,7 +98931,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -98129,7 +99107,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -98306,7 +99289,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 8 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Fe-026.yaml
         record: Fe-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=368.300; |T-Ttrans|=18.300 K; within 25 K
+    origin: Fe-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-026
@@ -98882,7 +99870,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-027.yaml
         record: Fe-027
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-027
@@ -99057,7 +100050,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-027.yaml
         record: Fe-027
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-027
@@ -99228,7 +100226,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-027.yaml
         record: Fe-027
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-027
@@ -99574,7 +100577,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-027.yaml
         record: Fe-027
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-027
@@ -99749,7 +100757,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-027.yaml
         record: Fe-027
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-027
@@ -99920,7 +100933,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-027.yaml
         record: Fe-027
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-027
@@ -100266,7 +101284,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-027.yaml
         record: Fe-027
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-027
@@ -100441,7 +101464,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-027.yaml
         record: Fe-027
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-027
@@ -100612,7 +101640,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-027.yaml
         record: Fe-027
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-027
@@ -101361,7 +102394,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-028.yaml
         record: Fe-028
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-028
@@ -101536,7 +102574,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-028.yaml
         record: Fe-028
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-028
@@ -101707,7 +102750,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-028.yaml
         record: Fe-028
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-028
@@ -102053,7 +103101,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-028.yaml
         record: Fe-028
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-028
@@ -102228,7 +103281,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-028.yaml
         record: Fe-028
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-028
@@ -102399,7 +103457,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-028.yaml
         record: Fe-028
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-028
@@ -102745,7 +103808,12 @@ observations:
           rows 18 and 25 bracket series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-028.yaml
         record: Fe-028
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-028
@@ -102920,7 +103988,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition rows 10 and 19 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-028.yaml
         record: Fe-028
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-028
@@ -103091,7 +104164,12 @@ observations:
           row 18 brackets upper series T; S-001 (ref), transition row 19 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-028.yaml
         record: Fe-028
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-028
@@ -104138,7 +105216,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-029.yaml
         record: Fe-029
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-029
@@ -104307,7 +105390,12 @@ observations:
           rows 25 and 29 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-029.yaml
         record: Fe-029
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-029
@@ -104890,7 +105978,13 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-029.yaml
         record: Fe-029
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: Fe-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-029
@@ -105418,7 +106512,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-029.yaml
         record: Fe-029
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-029
@@ -105587,7 +106686,12 @@ observations:
           rows 25 and 29 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-029.yaml
         record: Fe-029
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-029
@@ -106170,7 +107274,13 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-029.yaml
         record: Fe-029
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: Fe-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-029
@@ -106698,7 +107808,12 @@ observations:
           rows 18 and 25 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-029.yaml
         record: Fe-029
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-029
@@ -106867,7 +107982,12 @@ observations:
           rows 25 and 29 bracket series T; I-023 (ref), transition row 11 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Fe-029.yaml
         record: Fe-029
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-029
@@ -107450,7 +108570,13 @@ observations:
           row 18 brackets upper series T; I-023 (ref), transition rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Fe-029.yaml
         record: Fe-029
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: Fe-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-029
@@ -109091,6 +110217,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-030 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-030
@@ -109267,6 +110398,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-030 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-030
@@ -110177,6 +111313,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-030 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-030
@@ -110353,6 +111494,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-030 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-030
@@ -111263,6 +112409,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-030 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-030
@@ -111439,6 +112590,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-030 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-030
@@ -112962,6 +114118,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-031
@@ -113158,6 +114319,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-031
@@ -113556,6 +114722,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-031
@@ -113754,6 +114925,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-031
@@ -114152,6 +115328,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-031
@@ -114348,6 +115529,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-031
@@ -114746,6 +115932,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-031
@@ -114944,6 +116135,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-031
@@ -115342,6 +116538,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-031
@@ -115538,6 +116739,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-031
@@ -115936,6 +117142,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=388.360; |T-Ttrans|=11.640 K; within 25 K
+    origin: Fe-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-031
@@ -116134,6 +117345,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=S; transition_K=882.117; |T-Ttrans|=17.883 K; within 25 K
+    origin: Fe-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-031
@@ -117039,6 +118255,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-032
@@ -117215,6 +118436,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-032
@@ -117791,6 +119017,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-032
@@ -117967,6 +119198,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-032
@@ -118543,6 +119779,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1184.000; |T-Ttrans|=16.000 K; within 25 K
+    origin: Fe-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-032
@@ -118719,6 +119960,11 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Fe; transition_K=1809.000; |T-Ttrans|=9.000 K; within 25 K
+    origin: Fe-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Fe-032

@@ -1,4 +1,15 @@
-"""Process-shared cache for safely parsed YAML data files."""
+"""Process-shared cache for safely parsed YAML data files.
+
+``REGOLITH_PARSED_YAML_CACHE_MAX_BYTES`` sets the cache size budget (default
+1.5 GiB; ``off`` disables the budget). Write-side sweeps evict least-recently
+used entries by atime, falling back to mtime when atime is older or unusable.
+Cache hits explicitly touch both timestamps, so the LRU remains current on
+noatime mounts. Entries used or written within the 30-second grace period are
+protected from size eviction and stale-token pruning. Stale loader tokens are
+pruned on first use of a different token and during periodic write sweeps, but
+directories with recent files are skipped. Size sweeps run amortized on writes,
+never on the read hot path.
+"""
 
 from __future__ import annotations
 
@@ -9,9 +20,11 @@ from hashlib import sha256
 from pathlib import Path
 import pickle
 import re
+import shutil
 import stat
 import sys
 import tempfile
+import time
 from typing import Any
 
 import yaml
@@ -26,6 +39,8 @@ _DEFAULT_CACHE_MAX_BYTES = 1536 * 1024 * 1024
 # sweeps every 32 writes keep hits scan-free and bound growth between scans.
 _CACHE_EVICTION_WRITE_INTERVAL = 32
 _CACHE_WRITES_SINCE_EVICTION = _CACHE_EVICTION_WRITE_INTERVAL
+_CACHE_EVICTION_GRACE_SECONDS = 30
+_CACHE_LAST_LOADER_DIRECTORY: Path | None = None
 _CACHE_FORMAT = 3
 _YAML12_SCHEMA_ID = "yaml12-core-boolean-resolver-v1"
 _CACHE_MISS = object()
@@ -241,8 +256,8 @@ def load_cached_safe_yaml(
     Set ``REGOLITH_PARSED_YAML_CACHE=off`` to bypass the process-shared cache;
     ``REGOLITH_PARSED_YAML_CACHE_DIR`` selects its private root, and
     ``REGOLITH_PARSED_YAML_CACHE_MAX_BYTES`` sets its byte cap (default 1.5 GiB).
-    A value of ``0`` keeps only the entry just written at each sweep; the literal
-    ``off`` removes the byte cap while leaving the cache enabled.
+    A value of ``0`` evicts all entries old enough to pass the grace period; the
+    literal ``off`` removes the byte cap while leaving the cache enabled.
     """
 
     raw = payload.encode("utf-8") if isinstance(payload, str) else payload
@@ -258,6 +273,7 @@ def load_cached_safe_yaml(
         return yaml.load(payload, Loader=YAML12SafeLoader)
 
     max_bytes = _cache_max_bytes()
+    _drop_stale_loader_tokens_on_identity_change(cache_path)
     cached = _read_cache(cache_path, digest, loader_identity)
     if cached is not _CACHE_MISS:
         return cached
@@ -317,6 +333,17 @@ def _cache_path(
         / f"v{_CACHE_FORMAT}"
         / f"{content_sha256}.pickle"
     )
+
+
+def _drop_stale_loader_tokens_on_identity_change(path: Path) -> None:
+    """Prune stale tokens once per cache root and loader token in this process."""
+
+    global _CACHE_LAST_LOADER_DIRECTORY
+    current = path.parents[1]
+    if current == _CACHE_LAST_LOADER_DIRECTORY:
+        return
+    _drop_stale_loader_token_directories(path.parents[3], current)
+    _CACHE_LAST_LOADER_DIRECTORY = current
 
 
 def _cache_root() -> Path | None:
@@ -423,9 +450,17 @@ def _read_cache(path: Path, content_sha256: str, loader_identity: str) -> Any:
     if "value" not in envelope:
         return _CACHE_MISS
     try:
+        # Explicitly refresh both access and modification times. This records
+        # LRU use even on noatime mounts; eviction falls back to mtime when an
+        # atime update is unavailable or stale.
         os.utime(path, None)
+    except FileNotFoundError:
+        # Eviction can unlink the entry after it was opened. Treat that race as
+        # a miss so the caller reparses the original YAML payload.
+        return _CACHE_MISS
     except OSError:
-        # A concurrent evictor may unlink the entry after it was read.
+        # If the filesystem refuses the timestamp touch, mtime remains the
+        # fallback LRU signal.
         pass
     return envelope["value"]
 
@@ -471,9 +506,10 @@ def _evict_after_write(path: Path, max_bytes: int | None) -> None:
 
     # The cache path is root/version/loader-token/format/file.pickle.
     try:
+        root = path.parents[3]
+        _drop_stale_loader_token_directories(root, path.parents[1])
         _evict_cache(
-            root=path.parents[3],
-            just_written=path,
+            root=root,
             max_bytes=max_bytes,
         )
     except OSError:
@@ -481,16 +517,74 @@ def _evict_after_write(path: Path, max_bytes: int | None) -> None:
         pass
 
 
+def _drop_stale_loader_token_directories(root: Path, current: Path) -> None:
+    """Remove loader-token trees other than the one that owns this write."""
+
+    cutoff_ns = _cache_grace_cutoff_ns()
+    try:
+        version_directories = root.glob("pyyaml-*")
+        for version_directory in version_directories:
+            try:
+                version_metadata = version_directory.lstat()
+            except OSError:
+                continue
+            if (
+                not stat.S_ISDIR(version_metadata.st_mode)
+                or stat.S_ISLNK(version_metadata.st_mode)
+            ):
+                continue
+            for loader_directory in version_directory.glob("yaml12-*"):
+                if loader_directory == current:
+                    continue
+                try:
+                    metadata = loader_directory.lstat()
+                except OSError:
+                    continue
+                if (
+                    not stat.S_ISDIR(metadata.st_mode)
+                    or stat.S_ISLNK(metadata.st_mode)
+                ):
+                    continue
+                if _loader_directory_has_recent_files(loader_directory, cutoff_ns):
+                    continue
+                try:
+                    shutil.rmtree(loader_directory)
+                except OSError:
+                    # Another process may be cleaning the same stale token.
+                    pass
+    except OSError:
+        # Cache cleanup must not turn a successful YAML parse into a failure.
+        pass
+
+
+def _loader_directory_has_recent_files(directory: Path, cutoff_ns: int) -> bool:
+    try:
+        for path in directory.rglob("*"):
+            try:
+                metadata = path.lstat()
+            except FileNotFoundError:
+                continue
+            except OSError:
+                return True
+            if stat.S_ISDIR(metadata.st_mode):
+                continue
+            if max(metadata.st_atime_ns, metadata.st_mtime_ns) > cutoff_ns:
+                return True
+    except OSError:
+        return True
+    return False
+
+
 def _evict_cache(
     *,
     root: Path,
-    just_written: Path,
     max_bytes: int | None,
 ) -> None:
     if max_bytes is None:
         return
 
     entries: list[tuple[int, Path, int]] = []
+    cutoff_ns = _cache_grace_cutoff_ns()
     try:
         for path in root.rglob("*.pickle"):
             try:
@@ -498,21 +592,23 @@ def _evict_cache(
             except OSError:
                 continue
             if stat.S_ISREG(metadata.st_mode):
-                entries.append((metadata.st_mtime_ns, path, metadata.st_size))
+                last_used_ns = max(metadata.st_atime_ns, metadata.st_mtime_ns)
+                entries.append((last_used_ns, path, metadata.st_size))
     except OSError:
         return
 
-    total_bytes = sum(size for _mtime_ns, _path, size in entries)
+    total_bytes = sum(size for _last_used_ns, _path, size in entries)
     target_bytes = _cache_eviction_target_bytes(max_bytes)
     if total_bytes <= target_bytes:
         return
 
-    entries.sort(key=lambda entry: (entry[0], str(entry[1])))
-    for _mtime_ns, path, size in entries:
+    eligible_entries = sorted(
+        (entry for entry in entries if entry[0] <= cutoff_ns),
+        key=lambda entry: (entry[0], str(entry[1])),
+    )
+    for _last_used_ns, path, size in eligible_entries:
         if total_bytes <= target_bytes:
             break
-        if path == just_written:
-            continue
         try:
             path.unlink()
         except FileNotFoundError:
@@ -526,3 +622,7 @@ def _evict_cache(
 
 def _cache_eviction_target_bytes(max_bytes: int) -> int:
     return max_bytes * 9 // 10
+
+
+def _cache_grace_cutoff_ns() -> int:
+    return time.time_ns() - _CACHE_EVICTION_GRACE_SECONDS * 1_000_000_000

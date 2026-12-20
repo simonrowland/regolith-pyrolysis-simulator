@@ -461,3 +461,95 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
         "MgO": Decimal("0.80"),
         "ZrO2": Decimal("0.02"),
     }
+
+
+def test_floss_initial_composition_and_duration_source_pins() -> None:
+    document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    context = document["species"]["unknown"]["context"]
+    table8 = [
+        row
+        for row in context
+        if row["type"] == "initial_trace_composition"
+        and row["locator"].get("table") == "8"
+        and row["locator"].get("column") == "Starting* (wt%)"
+    ]
+    expected_starting_values = {
+        "Hf": "3.69",
+        "Zr": "3.68",
+        "Y": "3.69",
+        "Sc": "3.69",
+        "Nb": "3.68",
+        "V": "3.69",
+        "Sr": "3.68",
+        "Ba": "3.69",
+        "La": "3.68",
+        "Ce": "3.68",
+        "Pr": "3.68",
+        "Nd": "3.68",
+        "Sm": "3.69",
+        "Eu": "3.68",
+        "Gd": "3.68",
+        "Tb": "3.69",
+        "Dy": "3.68",
+        "Ho": "3.69",
+        "Er": "3.69",
+        "Tm": "3.69",
+        "Yb": "3.68",
+        "Lu": "3.69",
+    }
+    assert len(table8) == len(expected_starting_values) == 22
+    assert {
+        row["values"]["element"]: row["values"]["value_as_printed"]
+        for row in table8
+    } == expected_starting_values
+    for row in table8:
+        locator = row["locator"]
+        assert locator["page"] == 13
+        assert locator["pdf_page_index"] == 12
+        assert locator["published_page"] == 203
+        assert locator["table_row_number"] >= 3
+        assert locator["table_column_number"] == 2
+        assert row["values"]["sample_id"] == "RTE starting mixture"
+        assert row["values"]["units_as_printed"] == "wt% on an O-free basis"
+        assert row["values"]["basis_note"] == (
+            "Only the listed element abundances are tabulated; "
+            "the paper's complete exact recipe is not given."
+        )
+
+    method = next(
+        row
+        for row in context
+        if row["observation_id"] == "floss_1998_context_0674"
+    )
+    assert method["locator"]["page"] == 1
+    assert method["locator"]["pdf_page_index"] == 0
+    assert method["locator"]["published_page"] == 191
+    assert method["values"]["duration_quote_as_printed"] == (
+        "All samples were heated at 100 °C/min to their peak temperatures and "
+        "held there for times between 1 and 120 min."
+    )
+    assert method["values"]["synthetic_CA6_recipe_quote_as_printed"] == (
+        "~200 ppm each of the refractory trace elements"
+    )
+    assert method["values"]["synthetic_RTE_recipe_quote_as_printed"] == (
+        "Two samples containing only oxides of the REE and RTE (the starting "
+        "composition is given in Table 8) were also sintered at 1500 °C for "
+        "2 h and then evaporated at 2400 °C."
+    )
+
+    assert len(document["experiments"]) == 18
+    for experiment in document["experiments"]:
+        duration = experiment["thermal_schedule"]["total_duration_s"]
+        assert duration["state"] == {"tag": "unknown", "reason": "not_published"}
+        assert experiment["thermal_schedule"]["duration_range_min_as_printed"] == (
+            "between 1 and 120 min across runs; not assigned per run"
+        )
+    rtes = {
+        experiment["sample"]["sample_id"]: experiment["sample"]["initial_composition"]
+        for experiment in document["experiments"]
+        if experiment["sample"]["sample_id"] in {"RTE-12", "RTE-13"}
+    }
+    assert set(rtes) == {"RTE-12", "RTE-13"}
+    for initial in rtes.values():
+        assert initial["state"] == {"tag": "unknown", "reason": "not_published"}
+        assert initial["locator"]["table"] == "8"

@@ -964,7 +964,9 @@ def o2_potential_from_pO2_bar(
     }
     notice = _pO2_evaluation_notice(oxygen)
     if notice is not None:
-        receipt["extrapolation_notice"] = notice
+        from simulator.vapour_rail.instrumentation import merge_public_notice
+
+        merge_public_notice(receipt, "extrapolation_notice", notice)
     return GasChannelPotential(
         channel_id=CHANNEL_O2,
         gas_formula="O2",

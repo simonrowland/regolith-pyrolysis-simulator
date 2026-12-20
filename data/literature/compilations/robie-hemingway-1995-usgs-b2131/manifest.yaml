@@ -1590,9 +1590,9 @@ census:
     - 461
     reason: Names/formula index; integers are bibliographic page locators
 summary:
-  numeric_cell_count: 58171
-  parsed_value_count: 46480
-  ocr_suspect_count: 19699
+  numeric_cell_count: 58209
+  parsed_value_count: 46520
+  ocr_suspect_count: 19697
   untranscribed_record_count: 0
   identity_check_disagreement_count: 76
   record_count: 1277
@@ -1681,17 +1681,17 @@ ocr_policy:
     records retain automated raster-reading flags
 feedstock_element_coverage:
   Ag: 20
-  Al: 165
+  Al: 189
   As: 13
   Au: 4
   B: 16
   Ba: 14
   Bi: 8
   Br: 10
-  C: 106
-  Ca: 85
+  C: 109
+  Ca: 100
   Cd: 8
-  Ce: 8
+  Ce: 9
   Cl: 32
   Co: 13
   Cr: 7
@@ -1700,41 +1700,41 @@ feedstock_element_coverage:
   Dy: 1
   Er: 1
   Eu: 1
-  F: 41
-  Fe: 133
+  F: 42
+  Fe: 138
   Ga: 1
   Gd: 1
   Ge: 4
-  H: 164
+  H: 183
   Hf: 3
   Ho: 1
   I: 36
   In: 1
   Ir: 1
-  K: 59
+  K: 66
   La: 1
   Li: 15
   Lu: 1
-  Mg: 87
+  Mg: 96
   Mn: 39
   Mo: 12
-  N: 38
-  Na: 89
+  N: 39
+  Na: 93
   Nb: 1
   Nd: 1
   Ni: 24
-  O: 185
+  O: 226
   Os: 8
   P: 19
   Pb: 27
   Pr: 1
   Pt: 4
   Rb: 2
-  S: 137
+  S: 140
   Sb: 11
   Sc: 1
   Se: 4
-  Si: 203
+  Si: 235
   Sm: 1
   Sn: 11
   Sr: 13
@@ -1748,8 +1748,8 @@ feedstock_element_coverage:
   W: 11
   Y: 1
   Yb: 1
-  Zn: 27
-  Zr: 7
+  Zn: 28
+  Zr: 8
 untranscribed: []
 entries:
 - record_id: atomic-weight-001
@@ -35200,7 +35200,7 @@ entries:
     tokens:
     - 4/8/92
 - record_id: high-temperature-p184
-  formula: cao2
+  formula: CeO2
   phase: Cubic crystals 298.15 to 1800 K.
   name_as_published: CERIANITE
   source: *id001
@@ -35212,7 +35212,7 @@ entries:
     table_number: null
   original_record_text_location: records/high-temperature-p184.json
   row_count: 17
-  ocr_suspect_count: 21
+  ocr_suspect_count: 20
   transcription_status: transcribed_with_ocr_ambiguities
   ambiguity_count: 16
   ambiguities:
@@ -35694,7 +35694,7 @@ entries:
     tokens:
     - 8/26/92
 - record_id: high-temperature-p190
-  formula: Fe.94 7o
+  formula: Fe.947O
   phase: Rhombohedral crystals 298.15 to melting point 1652 K.
   name_as_published: WUSTITE
   source: *id001
@@ -35791,7 +35791,7 @@ entries:
     tokens:
     - 2/5/93
 - record_id: high-temperature-p191
-  formula: leO
+  formula: FeO
   phase: Cubic crystals 298.15 to 1800 K.
   name_as_published: fERROUS OXIDE (Fictive)
   source: *id001
@@ -35980,7 +35980,7 @@ entries:
     tokens:
     - 9/9/92
 - record_id: high-temperature-p193
-  formula: null
+  formula: Fe3O4
   phase: null
   name_as_published: MAGNETITE
   source: *id001
@@ -38833,7 +38833,7 @@ entries:
     tokens:
     - 9/10/92
 - record_id: high-temperature-p227
-  formula: null
+  formula: ZnO
   phase: null
   name_as_published: ZINCITE
   source: *id001
@@ -38911,7 +38911,7 @@ entries:
     tokens:
     - 10/7/92
 - record_id: high-temperature-p228
-  formula: zre2
+  formula: ZrO2
   phase: Monoclinic crystals 298.15 to 1478 K.         Tetragonal crystals 1478 to 1800 K.
   name_as_published: BADDELEYITE
   source: *id001
@@ -38923,7 +38923,7 @@ entries:
     table_number: null
   original_record_text_location: records/high-temperature-p228.json
   row_count: 18
-  ocr_suspect_count: 21
+  ocr_suspect_count: 20
   transcription_status: transcribed_with_ocr_ambiguities
   ambiguity_count: 14
   ambiguities:
@@ -42981,7 +42981,7 @@ entries:
     tokens:
     - 5/22/92
 - record_id: high-temperature-p281
-  formula: null
+  formula: NaNO3
   phase: null
   name_as_published: SODA RITER
   source: *id001
@@ -43725,7 +43725,7 @@ entries:
     tokens:
     - 5/27/92
 - record_id: high-temperature-p290
-  formula: null
+  formula: KAl3(OH)6(SO4)2
   phase: null
   name_as_published: ALUNITE
   source: *id001
@@ -43782,7 +43782,7 @@ entries:
     tokens:
     - 11/25/92
 - record_id: high-temperature-p291
-  formula: null
+  formula: K2Mg2(SO4)3
   phase: null
   name_as_published: LANGBEINITE
   source: *id001
@@ -44114,7 +44114,7 @@ entries:
     tokens:
     - 3/24/93
 - record_id: high-temperature-p295
-  formula: null
+  formula: Na2SO4
   phase: null
   name_as_published: THENARDITE
   source: *id001
@@ -44717,7 +44717,7 @@ entries:
     tokens:
     - 11/25/92
 - record_id: high-temperature-p303
-  formula: null
+  formula: Al2SiO4F2
   phase: null
   name_as_published: TOPAZ
   source: *id001
@@ -45088,7 +45088,7 @@ entries:
     tokens:
     - 7/29/92
 - record_id: high-temperature-p307
-  formula: null
+  formula: Al6Si2O13
   phase: null
   name_as_published: MULLITE
   source: *id001
@@ -45410,7 +45410,7 @@ entries:
     tokens:
     - 7/22/92
 - record_id: high-temperature-p311
-  formula: null
+  formula: Be3Al2(Si6O18)
   phase: null
   name_as_published: BERYL
   source: *id001
@@ -45492,7 +45492,7 @@ entries:
     tokens:
     - 7/22/92
 - record_id: high-temperature-p312
-  formula: null
+  formula: Be4Si2O7(OH)2
   phase: null
   name_as_published: BERTRANDITB
   source: *id001
@@ -45580,7 +45580,7 @@ entries:
     tokens:
     - 7/29/92
 - record_id: high-temperature-p313
-  formula: null
+  formula: CaAl2Si2O7(OH)2·H2O
   phase: null
   name_as_published: LAWSONITE
   source: *id001
@@ -45706,7 +45706,7 @@ entries:
     tokens:
     - 7/22/92
 - record_id: high-temperature-p315
-  formula: null
+  formula: Ca2Al3Si3O12(OH)
   phase: null
   name_as_published: ZOISITE
   source: *id001
@@ -45747,7 +45747,7 @@ entries:
     tokens:
     - 7/22/92
 - record_id: high-temperature-p316
-  formula: null
+  formula: Ca3Al2Si3O12
   phase: null
   name_as_published: GROSSULAR
   source: *id001
@@ -45976,7 +45976,7 @@ entries:
     tokens:
     - 3/5/93
 - record_id: high-temperature-p319
-  formula: null
+  formula: Ca3Fe2Si3O12
   phase: null
   name_as_published: ANDRADITE
   source: *id001
@@ -46645,7 +46645,7 @@ entries:
     tokens:
     - 7/22/92
 - record_id: high-temperature-p327
-  formula: null
+  formula: Ca3Si2O7
   phase: null
   name_as_published: RANKINITE
   source: *id001
@@ -46741,7 +46741,7 @@ entries:
     tokens:
     - 7/22/92
 - record_id: high-temperature-p328
-  formula: null
+  formula: Ca3Si3O8(OH)2
   phase: null
   name_as_published: ROSENBAHNITE
   source: *id001
@@ -46841,7 +46841,7 @@ entries:
     tokens:
     - 7/22/92
 - record_id: high-temperature-p329
-  formula: null
+  formula: Ca5(SiO4)2CO3
   phase: null
   name_as_published: SPURRITE
   source: *id001
@@ -46909,7 +46909,7 @@ entries:
     tokens:
     - 7/23/92
 - record_id: high-temperature-p330
-  formula: null
+  formula: Ca5Si2O7(CO3)2
   phase: null
   name_as_published: TILLEYITE
   source: *id001
@@ -47099,7 +47099,7 @@ entries:
     tokens:
     - 7/22/92
 - record_id: high-temperature-p333
-  formula: null
+  formula: Fe3Al2Si3O12
   phase: null
   name_as_published: ALMANDINE
   source: *id001
@@ -47348,7 +47348,7 @@ entries:
     tokens:
     - ·7/22/92
 - record_id: high-temperature-p336
-  formula: null
+  formula: Mg3Al2Si3O12
   phase: null
   name_as_published: PYROPE
   source: *id001
@@ -47409,7 +47409,7 @@ entries:
     tokens:
     - 7/22/92
 - record_id: high-temperature-p337
-  formula: null
+  formula: Mg3Al2Si3O12
   phase: null
   name_as_published: GLASS
   source: *id001
@@ -48216,7 +48216,7 @@ entries:
     tokens:
     - 7/31/92
 - record_id: high-temperature-p348
-  formula: null
+  formula: CaMgSi2O6
   phase: null
   name_as_published: Formula wt
   source: *id001
@@ -48940,7 +48940,7 @@ entries:
     tokens:
     - 7/31/92
 - record_id: high-temperature-p358
-  formula: null
+  formula: Ca2Mg5Si8O22(OH)2
   phase: null
   name_as_published: TREMOLITB
   source: *id001
@@ -49145,7 +49145,7 @@ entries:
     tokens:
     - 4/5/93
 - record_id: high-temperature-p361
-  formula: null
+  formula: Na2Mg3Al2Si8O22(OH)2
   phase: null
   name_as_published: GLAUCOPHANE
   source: *id001
@@ -49324,7 +49324,7 @@ entries:
     tokens:
     - 7/30/92
 - record_id: high-temperature-p363
-  formula: null
+  formula: CaAl2Si2O8
   phase: null
   name_as_published: Pormula wt
   source: *id001
@@ -49453,7 +49453,7 @@ entries:
     tokens:
     - 9/16/92
 - record_id: high-temperature-p364
-  formula: null
+  formula: Ca2Al2SiO6(OH)2
   phase: null
   name_as_published: BICCHULITB
   source: *id001
@@ -49557,7 +49557,7 @@ entries:
     tokens:
     - 7/30/92
 - record_id: high-temperature-p365
-  formula: null
+  formula: Ca4Al6Si6O24CO3
   phase: null
   name_as_published: MEIONITB (Al/Si ORDERED)
   source: *id001
@@ -50720,7 +50720,7 @@ entries:
     tokens:
     - 5/12/93
 - record_id: high-temperature-p381
-  formula: null
+  formula: Al2Si2O5(OH)2
   phase: null
   name_as_published: DICKITE
   source: *id001
@@ -50862,7 +50862,7 @@ entries:
     tokens:
     - 7/29/92
 - record_id: high-temperature-p383
-  formula: null
+  formula: Al2Si4O10(OH)2
   phase: null
   name_as_published: PYROPBYLLITB
   source: *id001
@@ -50927,7 +50927,7 @@ entries:
     tokens:
     - 7/29/92
 - record_id: high-temperature-p384
-  formula: null
+  formula: CaAl2[Al2Si2]O10(OH)2
   phase: null
   name_as_published: MARGARITE
   source: *id001
@@ -50992,7 +50992,7 @@ entries:
     tokens:
     - 7/29/92
 - record_id: high-temperature-p385
-  formula: null
+  formula: Ca2Al[AlSi3O10](OH)2
   phase: null
   name_as_published: PRBBNITB
   source: *id001
@@ -51050,7 +51050,7 @@ entries:
     tokens:
     - 5/14/92
 - record_id: high-temperature-p386
-  formula: null
+  formula: KAl2[AlSi3O10](OH)2
   phase: null
   name_as_published: MUSCOVITE (Al/Si disordered)
   source: *id001
@@ -51128,7 +51128,7 @@ entries:
     tokens:
     - 7/15/92
 - record_id: high-temperature-p387
-  formula: null
+  formula: KAl2[AlSi3O10](OH)2
   phase: null
   name_as_published: MUSCOVITB (Al/Si ordered)
   source: *id001
@@ -51198,7 +51198,7 @@ entries:
     tokens:
     - 3/5/93
 - record_id: high-temperature-p388
-  formula: null
+  formula: KFe3[AlSi3O10](OH)2
   phase: null
   name_as_published: ANNITB
   source: *id001
@@ -51282,7 +51282,7 @@ entries:
     tokens:
     - 7/29/92
 - record_id: high-temperature-p389
-  formula: null
+  formula: KMg3[AlSi3O10](OH)2
   phase: null
   name_as_published: PHLOGOPITB (Al/Si Diaordered)
   source: *id001
@@ -51350,7 +51350,7 @@ entries:
     tokens:
     - 7/29/92
 - record_id: high-temperature-p390
-  formula: null
+  formula: KMg3[AlSi3O10](OH)2
   phase: null
   name_as_published: PHLOGOPITB (Al/Si ordered)
   source: *id001
@@ -51632,7 +51632,7 @@ entries:
     tokens:
     - 01/14/93
 - record_id: high-temperature-p393
-  formula: null
+  formula: Mg3Si4O10(OH)2
   phase: null
   name_as_published: TALC
   source: *id001
@@ -51845,7 +51845,7 @@ entries:
     tokens:
     - 5/14/92
 - record_id: high-temperature-p396
-  formula: null
+  formula: NaAl2[AlSi3O10](OH)2
   phase: null
   name_as_published: PARAGONITB (Al/Si ordered)
   source: *id001
