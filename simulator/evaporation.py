@@ -1705,47 +1705,30 @@ def _cap_zero_proof_operands(
         if isinstance(headspace_partials_Pa, Mapping)
         else None
     )
-    if isinstance(published_pressure_Pa, bool) or isinstance(raw_partial, bool):
+    if isinstance(raw_partial, bool):
         return None
     try:
-        publication = float(published_pressure_Pa)
-        partial = float(headspace_partials_Pa.get(str(species), math.nan))
-    except (TypeError, ValueError, OverflowError, AttributeError):
+        partial = float(raw_partial)
+    except (TypeError, ValueError, OverflowError):
         return None
-    if not (
-        math.isfinite(publication)
-        and publication >= 0.0
-        and math.isfinite(partial)
-        and partial >= 0.0
-    ):
+    if not math.isfinite(partial) or partial < 0.0:
+        return None
+    if provenance.get('pressure_rail') != 'condensed_raoult_psat':
         return None
 
-    # A zero is a valid closed publication, but the cap is proved against
-    # the provider price that produced it. The builder and terminal validator
-    # both use the same provider snapshot when closure published zero.
-    cap_pressure = publication
-    if cap_pressure <= 0.0 and provider_pressure_Pa is not None:
-        if isinstance(provider_pressure_Pa, bool):
-            return None
-        try:
-            provider_pressure = float(provider_pressure_Pa)
-        except (TypeError, ValueError, OverflowError):
-            return None
-        if math.isfinite(provider_pressure) and provider_pressure >= 0.0:
-            cap_pressure = provider_pressure
-    if cap_pressure <= 0.0:
-        try:
-            cap_pressure = float(provenance.get('P_reference_Antoine_Pa'))
-        except (TypeError, ValueError, OverflowError):
-            return None
-    if not math.isfinite(cap_pressure) or cap_pressure <= 0.0:
-        return None
-    from simulator.langmuir_surface_oxygen import _condensed_cap
+    # A pure-component cap survives loss of the surface price or activity.
+    # Only reconstruct it from a price when no explicit cap was supplied.
+    from simulator.langmuir_surface_oxygen import _condensed_cap, _positive
 
-    _already_capped, _activity, cap = _condensed_cap(
-        provenance,
-        cap_pressure,
-    )
+    reference = provenance.get('P_reference_Antoine_Pa')
+    if isinstance(reference, bool):
+        return None
+    cap = _positive(reference)
+    if cap is None:
+        for price in (published_pressure_Pa, provider_pressure_Pa):
+            if not isinstance(price, bool) and _positive(price) is not None:
+                _, _, cap = _condensed_cap(provenance, float(price))
+                break
     if cap is None:
         return None
 
@@ -1914,9 +1897,7 @@ def _zero_channel_is_valid(
                 if isinstance(provenance, Mapping)
                 else None
             )
-        if current_pressure is None or not isinstance(
-            species_provenance, Mapping
-        ):
+        if not isinstance(species_provenance, Mapping):
             return False
         operands = _cap_zero_proof_operands(
             str(species),
@@ -10466,6 +10447,7 @@ class EvaporationMixin:
     ) -> dict[str, Any]:
         """Build flux controls; only the active-set resolver may prove caps."""
         from simulator.langmuir_surface_oxygen import (
+            LANGMUIR_SURFACE_MISSING_PO2_REFERENCE,
             LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
             _condensed_cap,
         )
@@ -10715,11 +10697,13 @@ class EvaporationMixin:
                 and isinstance(selected, Mapping)
             ):
                 proof_pressures = dict(request_pressures)
-                # An unclosed carrier can prove zero at its published cap.
-                # Never send that price to the flux kernel.
+                # Only typed oxygen failures leave the cap proof independent.
                 if failed_surface_root and isinstance(refusal_codes_by_species, Mapping):
                     for species in refused_species:
-                        if refusal_codes_by_species.get(species) == LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED:
+                        if refusal_codes_by_species.get(species) in {
+                            LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
+                            LANGMUIR_SURFACE_MISSING_PO2_REFERENCE,
+                        }:
                             proof_pressures.setdefault(species, selected.get(species))
                 for species, pressure in proof_pressures.items():
                     species_id = str(species)
@@ -10770,7 +10754,7 @@ class EvaporationMixin:
                             if snapshot is not None:
                                 snapshots[species_id] = replace(
                                     snapshot,
-                                    closed_pressure_Pa=float(pressure),
+                                    closed_pressure_Pa=request_pressures.get(species_id),
                                     channel_state='zero_by_physics',
                                     cap_proof=force,
                                     fresh_required=False,
@@ -10819,26 +10803,19 @@ class EvaporationMixin:
                                 if snapshot is not None:
                                     snapshots[species_id] = replace(
                                         snapshot,
-                                        closed_pressure_Pa=float(pressure),
+                                        closed_pressure_Pa=request_pressures.get(species_id),
                                         channel_state='eligible',
                                         cap_proof=None,
                                         fresh_required=True,
                                     )
-                    elif (
-                        failed_surface_root
-                        and isinstance(refused_species, Mapping)
-                        and species_id in refused_species
-                        and isinstance(refusal_codes_by_species, Mapping)
-                        and refusal_codes_by_species.get(species_id)
-                        == LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED
-                    ):
+                    elif species_id not in request_pressures:
                         driving_forces[species_id] = force
                     if drive > 0.0 and snapshots is not None:
                         snapshot = snapshots.get(species_id)
                         if snapshot is not None:
                             snapshots[species_id] = replace(
                                 snapshot,
-                                closed_pressure_Pa=float(pressure),
+                                closed_pressure_Pa=request_pressures.get(species_id),
                                 channel_state='eligible',
                                 cap_proof=None,
                                 fresh_required=False,

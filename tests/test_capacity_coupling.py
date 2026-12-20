@@ -984,6 +984,43 @@ def test_b1318_disabled_gas_film_does_not_prove_zero_from_partial(monkeypatch):
     )
 
 
+@pytest.mark.parametrize("missing_reference", [False, True])
+@pytest.mark.parametrize("missing_operand", ["price", "activity", "both"])
+def test_failed_root_cap_needs_only_condensed_reference_and_film(
+    missing_reference, missing_operand,
+):
+    from simulator.langmuir_surface_oxygen import (
+        LANGMUIR_SURFACE_MISSING_PO2_REFERENCE,
+        LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
+    )
+
+    provenance = {"pressure_rail": "condensed_raoult_psat", "P_reference_Antoine_Pa": 1.0}
+    if missing_operand == "price":
+        provenance.update(activity_factor=1.0, raw_metal_activity_root=2.0)
+    overlay = {"batch_channel_states": {"Fe": "eligible"}}
+    if missing_operand == "activity":
+        overlay["selected_runtime_pa_by_species"] = {"Fe": 0.5}
+    code = (
+        LANGMUIR_SURFACE_MISSING_PO2_REFERENCE if missing_reference
+        else LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED
+    )
+    controls = EvaporationMixin._evaporation_provider_controls_for_state(
+        SimpleNamespace(setpoints={}), {},
+        overhead_partials_Pa={"Fe": 60000.0}, overhead_pressure_pa=None,
+        flux_pressures={}, flux_overlay=overlay, surface_oxygen_bound=False,
+        vapor_pressure_diagnostic={"vapor_pressure_numerator_provenance": {"Fe": provenance}},
+        surface={
+            "applied": True, "surface_pO2_bar": None,
+            "refused_species": {"Fe": "failed root"},
+            "refusal_codes_by_species": {"Fe": code},
+        },
+        reproof_cap_zero=True,
+    )
+    assert overlay["batch_channel_states"]["Fe"] == "zero_by_physics"
+    assert overlay["net_driving_force_by_species"]["Fe"]["driving_force_Pa"] == -59999.0
+    assert controls["vapour_batch_flux_pressures_Pa"] == {}
+
+
 def test_live_failed_root_never_publishes_unclosed_carrier(monkeypatch):
     from simulator.langmuir_surface_oxygen import (
         _SurfaceOxygenBalanceNoRoot,
