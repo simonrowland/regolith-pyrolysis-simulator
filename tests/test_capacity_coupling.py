@@ -1494,7 +1494,6 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
     )
     assert fresh_results == []
     assert sim._evaluated_transport_pO2_bar == pytest.approx(0.001)
-    published_pressure_map = dict(equilibrium.vapor_pressures_Pa)
 
     # The owner now reads 25 mbar x 100 Pa/mbar / 1e5 Pa/bar = 0.025 bar.
     expected_pO2_bar = 0.025
@@ -1505,33 +1504,47 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
         overhead_partials_Pa=None,
     )
 
-    assert len(fresh_results) == 2
+    assert len(fresh_results) == 1
     fresh_kwargs, fresh_result = fresh_results[0]
-    final_kwargs, final_result = fresh_results[1]
     assert 'observation_pO2_bar' not in fresh_kwargs
-    assert final_kwargs['observation_pO2_bar'] == pytest.approx(
-        expected_pO2_bar
-    )
-    assert len(provider_operands) == 2
-    assert provider_operands == pytest.approx(
-        [expected_pO2_bar, expected_pO2_bar]
-    )
+    assert len(provider_operands) == 1
+    assert provider_operands[0] == pytest.approx(expected_pO2_bar)
     assert (fresh_result.diagnostic or {})['pO2_bar'] == pytest.approx(
         expected_pO2_bar
     )
-    assert (final_result.diagnostic or {})['pO2_bar'] == pytest.approx(
-        expected_pO2_bar
-    )
     assert sim._evaluated_transport_pO2_recorded is True
-    # Under 79-R1, the incomplete 0.025 response triggers a final coherent
-    # dispatch. Its incomplete result leaves the prior publication in place.
-    assert sim._evaluated_transport_pO2_bar == pytest.approx(0.001)
-    assert equilibrium.vapor_pressures_Pa == published_pressure_map
-    assert sim._last_vapor_pressure_diagnostic['vapor_pressures_Pa'] == (
-        published_pressure_map
+    assert sim._evaluated_transport_pO2_bar == pytest.approx(
+        expected_pO2_bar
     )
     assert equilibrium.vapor_pressures_Pa == (
         sim._last_vapor_pressure_diagnostic['vapor_pressures_Pa']
+    )
+
+
+def test_batch_resolver_publishes_with_unpriced_requested_p2o5(monkeypatch):
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    monkeypatch.setattr(sim, '_vapor_pressure_dispatch_pO2_bar', lambda: 0.001)
+    equilibrium = copy.deepcopy(sim._get_equilibrium())
+    assert sim._evaluated_transport_pO2_bar == pytest.approx(0.001)
+    prior = dict(equilibrium.vapor_pressures_Pa)
+    assert 'P2O5_gas' not in prior
+
+    monkeypatch.setattr(sim, '_vapor_pressure_dispatch_pO2_bar', lambda: 0.025)
+    _, overlay, batch, *_ = sim._resolve_evaporation_batch_flux_state(
+        equilibrium, temperature_K=1873.15, overhead_partials_Pa=None,
+    )
+    assert 'P2O5_gas' in batch.requested_species_ids
+    assert 'P2O5_gas' not in equilibrium.vapor_pressures_Pa
+    assert equilibrium.vapor_pressures_Pa != prior
+    diagnostic = sim._last_vapor_pressure_diagnostic
+    assert diagnostic['vapor_pressures_Pa'] == equilibrium.vapor_pressures_Pa
+    assert diagnostic['pO2_bar'] == pytest.approx(0.025)
+    assert sim._evaluated_transport_pO2_bar == pytest.approx(0.025)
+    assert not any(
+        notice.get('kind') == 'vapour_closure_prices_unpublished'
+        for notice in overlay.get('notices', ())
     )
 
 
@@ -1639,6 +1652,7 @@ def test_interval_transport_without_closure_uses_only_recorded_refresh(
         'single-evaluation',
         'single-evaluation-out-of-domain',
         'single-evaluation-out-of-domain-partial',
+        'single-evaluation-drops-na',
     ),
 )
 def test_batch_resolver_publishes_coherent_evaluation_for_closure(
@@ -1659,7 +1673,11 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         # not carry pO2_bar, so the d-401 stamp is the only operand evidence.
         sim._last_vapor_pressure_diagnostic.pop('pO2_bar', None)
         sim._evaluated_transport_pO2_bar = 0.001
-    if publication_case == 'single-evaluation-out-of-domain-partial':
+    dropped = {
+        'single-evaluation-out-of-domain-partial': ['Na', 'SiO'],
+        'single-evaluation-drops-na': ['Na'],
+    }.get(publication_case, [])
+    if dropped:
         sim._last_vapor_pressure_diagnostic['pO2_bar'] = 0.001
         sim._evaluated_transport_pO2_bar = 0.001
     initial_equilibrium_pressures = dict(equilibrium.vapor_pressures_Pa)
@@ -1684,10 +1702,9 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         'net_driving_force_by_species': {},
         'notices': [],
     }
-    if publication_case == 'single-evaluation-out-of-domain-partial':
-        overlay['batch_channel_states'].update(
-            {'SiO': 'upper_bound', 'Na': 'upper_bound'}
-        )
+    for name in dropped:
+        assert name in initial_equilibrium_pressures
+        overlay['batch_channel_states'][name] = 'upper_bound'
     monkeypatch.setattr(
         sim, '_resolve_evaporation_vapour_batch',
         lambda *_args, **_kwargs: batch,
@@ -1754,11 +1771,11 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             prices = partial_final_pressures
         elif response_index >= 3:
             prices = provider_prices[3]
-        elif (
-            response_index == 0
-            and publication_case == 'single-evaluation-out-of-domain-partial'
-        ):
-            prices = {'Fe': 1200.0}
+        elif response_index == 0 and dropped:
+            prices = {
+                name: value for name, value in provider_prices[0].items()
+                if name not in dropped
+            }
         else:
             prices = provider_prices[len(provider_results)]
         final_pO2_bar = (
@@ -1833,6 +1850,7 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             'single-evaluation',
             'single-evaluation-out-of-domain',
             'single-evaluation-out-of-domain-partial',
+            'single-evaluation-drops-na',
         }:
             if publication_case == 'mixed-cap-zero-proof':
                 flux_overlay['batch_channel_states']['Fe'] = 'zero_by_physics'
@@ -1858,7 +1876,7 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         if publication_case == 'single-evaluation'
         else {'cap_proven_zero_proofs': {'Fe': {'proof': 'reopen'}}}
     )
-    sim._resolve_evaporation_batch_flux_state(
+    pressures, report, *_ = sim._resolve_evaporation_batch_flux_state(
         equilibrium,
         temperature_K=1873.15,
         **resolution_kwargs,
@@ -1894,19 +1912,17 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         assert sim._evaluated_transport_pO2_bar == pytest.approx(0.025)
         return
 
-    if publication_case == 'single-evaluation-out-of-domain-partial':
-        # Under 79-R1/77-R1, the partial first response gets a coherent final
-        # dispatch. SiO and Na remain requested for publication, so its SiO-
-        # only result is incomplete and the prior publication stays intact.
-        assert len(provider_calls) == 2
-        assert provider_calls[0] == {}
-        assert provider_calls[1]['observation_pO2_bar'] == pytest.approx(0.025)
-        assert provider_results[0].diagnostic['vapor_pressures_Pa'] == {
-            'Fe': 1200.0
-        }
-        assert provider_results[1].diagnostic['vapor_pressures_Pa'] == {
-            'SiO': 350.0
-        }
+    if dropped:
+        assert provider_calls == [{}]
+        assert pressures['Fe'] == 1200.0
+        notices = [
+            notice for notice in report['notices']
+            if notice.get('kind') == 'vapour_closure_prices_unpublished'
+        ]
+        assert len(notices) == 1
+        assert notices[0]['missing_species'] == dropped
+        assert notices[0]['published_pO2_bar'] == pytest.approx(0.001)
+        assert notices[0]['closure_pO2_bar'] == pytest.approx(0.025)
         assert equilibrium.vapor_pressures_Pa == initial_equilibrium_pressures
         assert equilibrium.vapor_pressures_source == initial_equilibrium_sources
         assert (
