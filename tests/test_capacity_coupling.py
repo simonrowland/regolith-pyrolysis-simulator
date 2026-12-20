@@ -2556,8 +2556,8 @@ def test_invalid_cap_zero_with_missing_pressure_is_species_local_refusal(
 
 @pytest.mark.parametrize(
     "candidate_kind",
-    ["catalog_continuation", "ordinary"],
-    ids=["catalog-continuation", "ordinary-candidate"],
+    ["catalog_continuation", "ordinary", "ordinary_refusal"],
+    ids=["catalog-continuation", "ordinary-candidate", "ordinary-refusal"],
 )
 def test_active_set_keeps_peer_snapshot_when_partial_redispatch_omits_species(
     candidate_kind,
@@ -2667,6 +2667,13 @@ def test_active_set_keeps_peer_snapshot_when_partial_redispatch_omits_species(
         fresh_provenance = {species: fresh_candidate_provenance}
         omitted_species = peer_species
 
+    outcomes = {}
+    if candidate_kind == "ordinary_refusal":
+        outcomes[peer_species] = {
+            "kind": "species_local_refusal",
+            "status": "refused",
+            "reason": "missing_evidence",
+        }
     dispatch_operands = []
 
     def omit_fresh_species(**_kwargs):
@@ -2676,6 +2683,7 @@ def test_active_set_keeps_peer_snapshot_when_partial_redispatch_omits_species(
             diagnostic={
                 "status": "ok",
                 "vapor_pressures_Pa": fresh_pressures,
+                "provider_outcomes_by_species": outcomes,
                 "vapor_pressure_numerator_provenance": fresh_provenance,
                 "source_reaction_fO2_bar": 1.0e-7,
                 "pO2_bar": 1.0e-8,
@@ -2732,6 +2740,12 @@ def test_active_set_keeps_peer_snapshot_when_partial_redispatch_omits_species(
     assert overlay["catalog_continuation_flux_species"] == (
         [species] if candidate_is_continuation else []
     )
+    if candidate_kind == "ordinary_refusal":
+        assert pressures == {species: fresh_candidate_pressure}
+        assert overlay["batch_channel_states"][peer_species] == "refusal"
+        assert overlay["batch_channel_refusal_codes"][peer_species] == "missing_evidence"
+        assert [prices for prices, _ in closure_inputs] == [pressures]
+        return
     assert pressures == (
         {
             species: batch_pressure,
@@ -6915,7 +6929,8 @@ def test_capacity_interpolation_provenance_precedes_cached_liquid_fraction(
     assert result.evaporation_flux_kg_hr is not None
 
 
-def test_zero_liquid_capacity_routes_interpolation_to_live_engine(monkeypatch):
+@pytest.mark.parametrize("force_zero", [True, False], ids=["zero", "analytical-none"])
+def test_zero_liquid_capacity_routes_interpolation_to_live_engine(monkeypatch, force_zero):
     sim = _real_capacity_sim()
     sim.melt.temperature_C = 300.0
     sim._last_vapor_pressure_diagnostic = {
@@ -6946,7 +6961,7 @@ def test_zero_liquid_capacity_routes_interpolation_to_live_engine(monkeypatch):
     resolve_batch = sim._resolve_evaporation_batch_flux_state
 
     def record_resolver_call(*args, **kwargs):
-        resolver_calls.append((args, kwargs))
+        resolver_calls.append(args[0])
         return resolve_batch(*args, **kwargs)
 
     monkeypatch.setattr(
@@ -6954,11 +6969,16 @@ def test_zero_liquid_capacity_routes_interpolation_to_live_engine(monkeypatch):
     )
     real_live_solve = sim._get_equilibrium
     live_solves = []
+    live_results = []
 
     def record_live_solve(**kwargs):
         live_solves.append(dict(kwargs))
         live = real_live_solve(**kwargs)
-        live.liquid_fraction = 0.0
+        if force_zero:
+            live.liquid_fraction = 0.0
+        else:
+            assert live.liquid_fraction is None
+        live_results.append(live)
         return live
 
     monkeypatch.setattr(sim, "_get_equilibrium", record_live_solve)
@@ -6989,7 +7009,11 @@ def test_zero_liquid_capacity_routes_interpolation_to_live_engine(monkeypatch):
     )
 
     assert live_solves == [{"bypass_interpolation": True}]
-    assert resolver_calls == []
+    if force_zero:
+        assert resolver_calls == []
+    else:
+        assert resolver_calls
+        assert all(value is live_results[0] for value in resolver_calls)
     assert isinstance(result, CapacityShadowResult)
     assert result.evaporation_flux_kg_hr is not None
 
