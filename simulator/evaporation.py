@@ -6379,6 +6379,23 @@ class EvaporationMixin:
                 self, '_last_langmuir_surface_oxygen', None
             )
             if langmuir_surface is not None:
+                if isinstance(langmuir_surface, Mapping) and langmuir_surface.get(
+                    'applied'
+                ) and langmuir_surface.get('surface_pO2_bar') is None:
+                    current_headspace_partials = langmuir_surface.get(
+                        'overhead_partials_Pa', current_headspace_partials
+                    )
+                    EvaporationMixin._evaporation_provider_controls_for_state(
+                        self, {},
+                        overhead_partials_Pa=current_headspace_partials,
+                        overhead_pressure_pa=None,
+                        flux_pressures=vapor_pressures,
+                        flux_overlay=flux_overlay_report,
+                        surface_oxygen_bound=False,
+                        vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+                        surface=langmuir_surface,
+                        reproof_cap_zero=True,
+                    )
                 surface_closure_failures = (
                     EvaporationMixin._record_langmuir_refusal_notices(
                         self,
@@ -10672,14 +10689,17 @@ class EvaporationMixin:
                 and isinstance(provenance, Mapping)
                 and isinstance(selected, Mapping)
             ):
-                reproof_species = {
-                    str(species) for species in request_pressures
-                }
-                for species in reproof_species:
+                proof_pressures = dict(request_pressures)
+                # An unclosed carrier can prove zero at its published cap.
+                # Never send that price to the flux kernel.
+                if failed_surface_root and isinstance(refusal_codes_by_species, Mapping):
+                    for species in refused_species:
+                        if refusal_codes_by_species.get(species) == LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED:
+                            proof_pressures.setdefault(species, selected.get(species))
+                for species, pressure in proof_pressures.items():
                     species_id = str(species)
                     if states.get(species_id) != 'eligible':
                         continue
-                    pressure = request_pressures.get(species_id)
                     species_provenance = provenance.get(species_id, {})
                     if not isinstance(species_provenance, Mapping):
                         continue
