@@ -1077,9 +1077,7 @@ def test_condensed_basis_ellingham_pressure_uses_raoult_psat(
     root = provenance["raw_metal_activity_root"]
     assert provenance["metal_standard_state"] == "condensed"
     assert provenance["pressure_rail"] == "condensed_raoult_psat"
-    assert provenance["P_eq_Pa"] == pytest.approx(
-        min(root, 1.0) * provenance["P_reference_Antoine_Pa"]
-    )
+    assert provenance["P_eq_Pa"] == min(root, 1.0) * provenance["P_reference_Antoine_Pa"]
 
 
 def test_neutral_total_pressure_does_not_change_vapor_equilibrium_peq(
