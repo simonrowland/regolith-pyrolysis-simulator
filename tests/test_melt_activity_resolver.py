@@ -1165,7 +1165,8 @@ def test_tier_c_ood_without_uncertainty_preserves_value_or_missing_input_refusal
     assert notice["certified_band"] is None
 
 
-def test_fe_shadow_below_liquidus_keeps_the_liquid_number_and_the_notice() -> None:
+@pytest.mark.parametrize("temperature_K", [1673.15, 498.15])
+def test_fe_shadow_below_liquidus_keeps_the_liquid_number_and_the_notice(temperature_K) -> None:
     composition = {
         "SiO2": 50.0,
         "Al2O3": 15.0,
@@ -1177,7 +1178,6 @@ def test_fe_shadow_below_liquidus_keeps_the_liquid_number_and_the_notice() -> No
     }
     pressure_bar = 3.0e-8
     intrinsic_log10 = -8.0
-    temperature_K = 1673.15
     domain = LiquidFeODomain(
         below_liquidus=True,
         temperature_K=temperature_K,

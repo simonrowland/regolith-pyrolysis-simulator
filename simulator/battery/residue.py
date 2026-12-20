@@ -514,6 +514,7 @@ class ResidueInventoryResult:
     atom_closure_mol: Mapping[str, float]
     buffer_oxygen_exchange_mol: float = 0.0
     trajectory: tuple[ResidueTrajectoryPoint, ...] = ()
+    pressure_notices: tuple[Mapping[str, object], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -525,6 +526,39 @@ class ResidueTrajectoryPoint:
     buffer_oxygen_exchange_mol: float
 
 
+
+@dataclass(frozen=True)
+class ResiduePressureResult:
+    pressures_Pa: Mapping[str, float]
+    notices: tuple[Mapping[str, object], ...] = ()
+
+
+def _retain_residue_pressure_notices(
+    result: Mapping[str, float] | ResiduePressureResult | ResidueInventoryResult,
+    notices: list[Mapping[str, object]],
+) -> None:
+    if isinstance(result, ResiduePressureResult):
+        incoming = result.notices
+    elif isinstance(result, ResidueInventoryResult):
+        incoming = result.pressure_notices
+    else:
+        return
+    for notice in incoming:
+        row = dict(notice)
+        if row not in notices:
+            notices.append(row)
+
+
+def _residue_pressure_values(
+    result: Mapping[str, float] | ResiduePressureResult,
+    notices: list[Mapping[str, object]],
+) -> Mapping[str, float]:
+    if isinstance(result, ResiduePressureResult):
+        _retain_residue_pressure_notices(result, notices)
+        return result.pressures_Pa
+    return result
+
+
 @dataclass(frozen=True)
 class ResidueMassLossPrediction:
     mass_loss_fraction: float
@@ -534,6 +568,7 @@ class ResidueMassLossPrediction:
     # callers leave both empty so their numeric result is unchanged.
     composition_wt_pct: Mapping[str, float] | None = None
     final_inventory_mol: Mapping[str, float] | None = None
+    pressure_notices: tuple[Mapping[str, object], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -562,6 +597,7 @@ class _HashimotoGeometryIntegration:
     inventory_mol: dict[str, float]
     evaporated_mol: Mapping[str, float]
     pO2_balance_floor: dict[str, float | int | None]
+    pressure_notices: tuple[Mapping[str, object], ...] = ()
 
     def __iter__(self):
         # Cohort callers unpack six results, with the balance floor last.
@@ -974,7 +1010,9 @@ def _residue_oxygen_balance(
 def integrate_residue_inventory(
     initial_inventory_mol: Mapping[str, float],
     channels: Sequence[ResidueChannel],
-    pressure_model: Callable[[Mapping[str, float], float], Mapping[str, float]],
+    pressure_model: Callable[
+        [Mapping[str, float], float], Mapping[str, float] | ResiduePressureResult
+    ],
     *,
     temperature_K: float,
     duration_s: float,
@@ -1062,6 +1100,7 @@ def integrate_residue_inventory(
     elapsed_s = 0.0
     pO2_steps: list[float | None] = []
     bracket_boundary_steps: list[OxygenBalanceBracketBoundary | None] = []
+    pressure_notices: list[Mapping[str, object]] = []
     buffer_oxygen_exchange_mol = 0.0
 
     def capture_step() -> None:
@@ -1102,7 +1141,8 @@ def integrate_residue_inventory(
                 for species, amount in inventory.items()
                 if amount > 0.0
             }
-            return pressure_model(engine_inventory, float(log10_pO2_bar))
+            result = pressure_model(engine_inventory, float(log10_pO2_bar))
+            return _residue_pressure_values(result, pressure_notices)
 
         def accepted_pressure_evaluation(log10_pO2_bar: float) -> None:
             accepted_callback = getattr(
@@ -1282,6 +1322,7 @@ def integrate_residue_inventory(
         ),
         atom_closure_mol=closure,
         buffer_oxygen_exchange_mol=buffer_oxygen_exchange_mol,
+        pressure_notices=tuple(pressure_notices),
     )
 
 
@@ -1297,12 +1338,16 @@ class KnudsenResidueResult:
     retained_oxygen_atoms_mol: float
     atom_closure_mol: Mapping[str, float]
     pO2_bar_by_step: tuple[float, ...]
+    pressure_notices: tuple[Mapping[str, object], ...] = ()
 
 
 def integrate_knudsen_residue_inventory(
     initial_inventory_mol: Mapping[str, float],
     channels: Sequence[ResidueChannel],
-    pressure_model: Callable[[Mapping[str, float], float, float], Mapping[str, float]],
+    pressure_model: Callable[
+        [Mapping[str, float], float, float],
+        Mapping[str, float] | ResiduePressureResult,
+    ],
     *,
     temperature_path: Sequence[tuple[float, float]],
     measured_mass_loss_fraction: float,
@@ -1365,6 +1410,7 @@ def integrate_knudsen_residue_inventory(
     gas_offset = oxygen_index + 1
     state = [inventory[k] for k in parents] + [initial_atoms.get("O", 0.0)] + [0.0] * len(gases)
     pO2_steps: list[float] = []
+    pressure_notices: list[Mapping[str, object]] = []
     xi = 0.0
     previous_endpoint, previous_temperature = 0.0, path[0][1]
     absolute_tolerance = 1e-12 * math.fsum(inventory.values())
@@ -1384,7 +1430,8 @@ def integrate_knudsen_residue_inventory(
                 current_temperature = previous_temperature + fraction * (temperature - previous_temperature)
 
             def pressure_at(p):
-                return pressure_model(active, p, current_temperature)
+                result = pressure_model(active, p, current_temperature)
+                return _residue_pressure_values(result, pressure_notices)
 
             if logp is None:
                 try:
@@ -1468,7 +1515,10 @@ def integrate_knudsen_residue_inventory(
     final_atoms = _atom_totals(inventory, evaporated)
     final_atoms["O"] = oxygen + _atom_totals({}, evaporated).get("O", 0.0)
     closure = _residue_atom_closure(initial_atoms, final_atoms)
-    return KnudsenResidueResult(dict(inventory), dict(evaporated), oxygen, closure, tuple(pO2_steps))
+    return KnudsenResidueResult(
+        dict(inventory), dict(evaporated), oxygen, closure,
+        tuple(pO2_steps), tuple(pressure_notices),
+    )
 
 
 def _hashimoto_point_value(record: Mapping[str, Any]) -> float:
@@ -1602,7 +1652,9 @@ def _make_residue_pressure_model(
     missing_channels_reason: str,
     caller: str,
     floor_inversion_diagnostics: dict[str, dict[str, object]] | None = None,
-) -> Callable[[Mapping[str, float], float], Mapping[str, float]]:
+) -> Callable[
+    [Mapping[str, float], float], Mapping[str, float] | ResiduePressureResult
+]:
     """Build the engine pressure closure shared by the residue cohorts."""
     pressure_exponents = {
         str(species): (
@@ -1714,6 +1766,8 @@ def _make_residue_pressure_model(
             Po2Request,
             _InternalAnalyticalInputRefusal,
             _OxygenBalanceRefusal,
+            _scope_matches,
+            engine_flags_from_result,
             _gas_formula_for_oxygen_balance,
             internal_analytical_residue_vapor_pressure,
             _new_internal_analytical_core,
@@ -1739,7 +1793,7 @@ def _make_residue_pressure_model(
         noticed_omissions: set[str] = set()
         def pressure_model(
             inventory: Mapping[str, float], log10_pO2_bar: float
-        ) -> Mapping[str, float]:
+        ) -> ResiduePressureResult:
             try:
                 response = internal_analytical_residue_vapor_pressure(
                     core=analytical_core,
@@ -1756,6 +1810,9 @@ def _make_residue_pressure_model(
                 )
             except _InternalAnalyticalInputRefusal as exc:
                 raise ResidueInventoryRefusal(exc.code, str(exc)) from exc
+            provider_notices, _provider_authority, _provider_band = (
+                engine_flags_from_result(response, quantity="p_partial")
+            )
             pressures: dict[str, float] = {}
             for channel, pressure in response.vapor_pressures_Pa.items():
                 try:
@@ -1838,10 +1895,25 @@ def _make_residue_pressure_model(
                         separators=(",", ":"),
                     )
                 raise ResidueInventoryRefusal(missing_channels_reason, detail)
-            return {
+            pressure_values = {
                 str(species): float(pressures[str(species)])
                 for species, _reaction in gas_channels
             }
+            scoped_notices = tuple(
+                row
+                for row in provider_notices
+                if _scope_matches(row.get("affected_quantities"), "p_partial")
+                and (
+                    row.get("affected_species") is None
+                    or any(
+                        _scope_matches(
+                            row.get("affected_species"), species, species=True
+                        )
+                        for species in pressure_values
+                    )
+                )
+            )
+            return ResiduePressureResult(pressure_values, scoped_notices)
 
         if floor_inversion_diagnostics is not None:
             pressure_model._on_accepted_evaluation = accept_pressure_diagnostics
@@ -3016,8 +3088,11 @@ def _mass_loss_bound_gate(
 
 def _mass_loss_corner_bounds(
     inventory: Mapping[str, float], channels: Sequence[ResidueChannel],
-    pressure_model: Callable[[Mapping[str, float], float], Mapping[str, float]],
+    pressure_model: Callable[
+        [Mapping[str, float], float], Mapping[str, float] | ResiduePressureResult
+    ],
     *, unsourced: Sequence[str], temperature_K: float, area_m2: float, duration_s: float,
+    pressure_notices: list[Mapping[str, object]] | None = None,
     include_sourced: bool = False,
     carrier_pressure_Pa: float | None = None,
     carrier_gas: str = "N2",
@@ -3035,6 +3110,13 @@ def _mass_loss_corner_bounds(
     # sourced-flux suppression cannot cancel B. This envelope is not a joint
     # trajectory. The point arm and its original area/inventory remain L.
     roots = []
+    notice_sink = pressure_notices if pressure_notices is not None else []
+
+    def pressure_values_at(logp: float) -> Mapping[str, float]:
+        return _residue_pressure_values(
+            pressure_model(inventory, logp), notice_sink
+        )
+
     if buffered_fO2_log is not None:
         buffered_pressure_bar = 10.0 ** float(buffered_fO2_log)
         roots = [buffered_pressure_bar, buffered_pressure_bar]
@@ -3050,7 +3132,7 @@ def _mass_loss_corner_bounds(
             )
             try:
                 roots.append(_solve_vacuum_oxygen_balance(
-                    lambda logp: pressure_model(inventory, logp), selected,
+                    pressure_values_at, selected,
                     temperature_K=temperature_K,
                 ).pO2_bar)
             except ValueError as exc:
@@ -3058,7 +3140,7 @@ def _mass_loss_corner_bounds(
     low, high = roots
     if low > high:
         raise ResidueInventoryRefusal("mass_loss_corner_order_invalid", str(roots))
-    pressures = [pressure_model(inventory, math.log10(root) if root > 0.0 else 0.0)
+    pressures = [pressure_values_at(math.log10(root) if root > 0.0 else 0.0)
                  for root in roots]
     selected_pressures = {}
     inventory_caps = {}
@@ -3228,7 +3310,10 @@ def predict_knudsen_residue_composition(
         "measured_mass_loss_fraction": target, "temperature_path": path,
         "oxygen_sources": oxygen_sources,
     }
-    pressure_callbacks: dict[float, Callable[..., Mapping[str, float]]] = {}
+    pressure_callbacks: dict[
+        float,
+        Callable[..., Mapping[str, float] | ResiduePressureResult],
+    ] = {}
     try:
         try:
             from openimcc import load_gas_datapack
@@ -3277,6 +3362,7 @@ def predict_knudsen_residue_composition(
             "composition_wt_pct": composition, "linear_temperature_diagnostic": diagnostic,
             "measured_mass_loss_fraction": target, "temperature_path": path,
             "oxygen_sources": oxygen_sources, "notices": tuple(notices),
+            "pressure_notices": primary.pressure_notices,
             "initial_inventory_mol": dict(initial),
             "final_inventory_mol": dict(primary.residue_mol),
             "retained_oxygen_atoms_mol": primary.retained_oxygen_atoms_mol,
@@ -4315,6 +4401,7 @@ def _predict_mass_loss_fraction_after_duration(
     # This path keeps those notices and retargets only the mass-loss quantity.
     omission_notices: list[Any] = []
     omission_records: dict[str, list[dict[str, Any]]] = {}
+    pressure_notices: list[Mapping[str, object]] = []
 
     def retain_omissions(pressure_model: object) -> None:
         from simulator.battery.enums import Quantity
@@ -4352,6 +4439,8 @@ def _predict_mass_loss_fraction_after_duration(
         )
 
     def attach_omissions(exc: BaseException) -> None:
+        if pressure_notices:
+            setattr(exc, "pressure_notices", tuple(pressure_notices))
         payload = omission_payload()
         if payload is None:
             return
@@ -4422,14 +4511,21 @@ def _predict_mass_loss_fraction_after_duration(
             engine_flags=flags, missing_channels_reason="residue_pressure_channels_missing",
             caller="Mass-loss residue prediction",
         )
+
+        def pressures_at(inventory_at, logp):
+            result = pressure_model(inventory_at, logp)
+            _retain_residue_pressure_notices(result, pressure_notices)
+            return result
+
         def measure(incoming, active_channels, area, duration):
             segment_unsourced = tuple(
                 channel.species for channel in active_channels
                 if channel.parent_oxide and channel.species not in at_fits
             )
             bounds, corners = _mass_loss_corner_bounds(
-                incoming, active_channels, pressure_model, unsourced=segment_unsourced,
+                incoming, active_channels, pressures_at, unsourced=segment_unsourced,
                 temperature_K=at_K, area_m2=area, duration_s=duration,
+                pressure_notices=pressure_notices,
                 include_sourced=rectangle,
                 carrier_pressure_Pa=method_decision.carrier_pressure_Pa,
                 carrier_gas=method_decision.carrier_gas or "N2",
@@ -4444,7 +4540,7 @@ def _predict_mass_loss_fraction_after_duration(
 
         try:
             result = _hashimoto_integrate_geometry(
-                inventory, channels, pressure_model, temperature_K=at_K,
+                inventory, channels, pressures_at, temperature_K=at_K,
                 duration_s=seconds,
                 steps=min(
                     _HASHIMOTO_N_CAP,
@@ -4741,6 +4837,7 @@ def _predict_mass_loss_fraction_after_duration(
             engine_metadata=metadata,
             composition_wt_pct=composition_wt_pct,
             final_inventory_mol=final_inventory_mol,
+            pressure_notices=tuple(pressure_notices),
         )
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
         attach_omissions(exc)
@@ -4881,7 +4978,9 @@ def _self_similar_area_m2(
 def _hashimoto_integrate_geometry(
     initial_inventory_mol: Mapping[str, float],
     channels: Sequence[ResidueChannel],
-    pressure_model: Callable[[Mapping[str, float], float], Mapping[str, float]],
+    pressure_model: Callable[
+        [Mapping[str, float], float], Mapping[str, float] | ResiduePressureResult
+    ],
     *,
     temperature_K: float,
     duration_s: float,
@@ -4912,6 +5011,7 @@ def _hashimoto_integrate_geometry(
     # Each integrator call starts its reservoir exchange at zero. The running
     # total is this geometry run's exchange, same sign as _residue_atom_closure.
     buffer_oxygen_exchange_mol = 0.0
+    pressure_notices: list[Mapping[str, object]] = []
     exhausted_mol: dict[str, float] = {}
     exhaustion_notices: list[dict[str, float | int | str]] = []
     refusal: ResidueEngineNonconvergence | None = None
@@ -5018,6 +5118,7 @@ def _hashimoto_integrate_geometry(
                     ),
                 )
             )
+        _retain_residue_pressure_notices(step, pressure_notices)
         if on_step is not None:
             on_step(inventory, active_channels, area_m2, duration)
         inventory = dict(step.residue_mol)
@@ -5107,6 +5208,7 @@ def _hashimoto_integrate_geometry(
         inventory_mol=dict(inventory),
         evaporated_mol=dict(evaporated_mol),
         pO2_balance_floor=pO2_balance_floor,
+        pressure_notices=tuple(pressure_notices),
     )
 
 
@@ -5470,6 +5572,9 @@ def _predict_hashimoto_residue_cohort(
             geometry_exhaustions: dict[str, tuple[dict[str, float | int | str], ...]] = {}
             geometry_refusals: dict[str, dict[str, object] | None] = {}
             geometry_atom_closure: dict[str, dict[str, float]] = {}
+            geometry_pressure_notices: dict[
+                str, tuple[Mapping[str, object], ...]
+            ] = {}
             refinement_steps_by_geometry: dict[str, tuple[int, ...]] = {}
             refinement_differences_by_geometry: dict[str, tuple[dict[str, float | int], ...]] = {}
             refinement_status_by_geometry: dict[str, str] = {}
@@ -5515,6 +5620,9 @@ def _predict_hashimoto_residue_cohort(
                         dict(integrated_inventory)
                         if isinstance(integrated_inventory, Mapping)
                         else None
+                    )
+                    geometry_pressure_notices[geometry] = (
+                        getattr(integration_result, "pressure_notices", ())
                     )
                     tried_steps.append(steps)
                     if refusal is not None:
@@ -5680,6 +5788,15 @@ def _predict_hashimoto_residue_cohort(
                 ),
                 "engine_floor_inversion_diagnostics": tuple(
                     engine_floor_inversion_diagnostics.values()
+                ),
+                **(
+                    {
+                        "engine_pressure_notices": geometry_pressure_notices[
+                            primary_geometry
+                        ]
+                    }
+                    if geometry_pressure_notices[primary_geometry]
+                    else {}
                 ),
                 "liquid_rows_used": tuple(active_liquid_rows[row_key]),
                 "d060_pending": True,

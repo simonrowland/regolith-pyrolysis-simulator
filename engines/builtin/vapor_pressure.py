@@ -2996,6 +2996,8 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     f"{notice.get('message', '')}"
                 )
         feo_activity_diagnostic = None
+        from simulator.fe_redox import holzheid_authority_notice
+
         if intrinsic_fO2_log is not None:
             from simulator.fe_redox import (
                 calphad_ferrous_feo_activity_diagnostic,
@@ -3960,6 +3962,19 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     else:
                         provenance["activity_basis"] = fe_activity_basis
                         provenance["degraded_activity_basis"] = None
+                    calphad_activity_consumed = (
+                        fe_activity_basis == "kress91_ferrous"
+                    )
+                    holzheid_notice = holzheid_authority_notice(
+                        feo_activity_diagnostic,
+                        consumed=calphad_activity_consumed,
+                        additionally_capped=condensed_activity_cap_bound,
+                    )
+                    if holzheid_notice is not None:
+                        scoped_notice = dict(holzheid_notice)
+                        scoped_notice["affected_species"] = [species]
+                        scoped_notice["affected_quantities"] = ["p_partial"]
+                        provenance["notice"] = scoped_notice
                 vapor_pressure_provenance[species] = provenance
                 if oxide_activity is not None:
                     vapor_pressure_provenance[species].update(
@@ -4606,6 +4621,8 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 high_t_activity_authority
             )
         if feo_activity_diagnostic is not None:
+            feo_activity_diagnostic["affected_species"] = ["FeO"]
+            feo_activity_diagnostic["affected_quantities"] = []
             diagnostic["a_FeO_calphad"] = feo_activity_diagnostic
 
         return IntentResult(
