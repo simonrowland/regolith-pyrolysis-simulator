@@ -10856,6 +10856,7 @@ class EvaporationMixin:
         request_pressures = {
             str(species): pressure
             for species, pressure in request_pressures.items()
+            if channel_states.get(str(species)) != 'zero_by_physics'
         }
         controls = _EvaporationProviderControls(
             base_controls,

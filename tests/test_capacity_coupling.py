@@ -3209,7 +3209,14 @@ def test_b1318_joint_closure_prices_capacity_picard_and_live_requests(
         and forces["Fe"].get("driving_force_Pa")
         == independent_cap_pa - start_partials["Fe"]
         and forces["Fe"].get("driving_force_sign") == "non_positive"
-        and "Fe" not in requests
+        and all(
+            species not in requests
+            and forces[species]["capped_equilibrium_pressure_Pa"] == independent_cap_pa
+            and forces[species]["headspace_partial_pressure_Pa"] == start_partials[species]
+            and forces[species]["driving_force_Pa"] == -500.0
+            for species in carrier_species
+            if states.get(species) == "zero_by_physics"
+        )
         for _headspace, states, forces, requests in start_owner_trials
     ), start_owner_trials
     assert solved_owner_trials
