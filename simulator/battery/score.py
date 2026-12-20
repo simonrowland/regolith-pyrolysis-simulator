@@ -25625,6 +25625,19 @@ def dumps_store_stamp(stamp: Mapping[str, object]) -> str:
             for row in stamp["static_refusals"]
             if isinstance(row, Mapping)
         ]
+    withheld = stamp.get("panel_withheld")
+    if withheld:
+        from simulator.battery.reality_panel import panel_withheld_records
+
+        records = panel_withheld_records(
+            {
+                str(row["reason"]): int(row["count"])
+                for row in withheld
+                if isinstance(row, Mapping) and row.get("reason") is not None
+            }
+        )
+        if records:
+            payload["panel_withheld"] = records
     return json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -25717,7 +25730,11 @@ def write_residuals_jsonl(
         catalog=catalog,
         comparison_rows=None,
     )
-    from simulator.battery.reality_panel import partition_panel_rows
+    from simulator.battery.reality_panel import (
+        panel_withheld_records,
+        partition_panel_rows,
+        record_panel_withhold,
+    )
 
     rows = [
         json.loads(
@@ -25727,9 +25744,18 @@ def write_residuals_jsonl(
         )
         for residual in residuals
     ]
-    visible_rows, _held_out_rows = partition_panel_rows(
+    visible_rows, held_out_rows = partition_panel_rows(
         rows, resolver=identity_inputs.resolver, catalog=catalog
     )
+    withheld_counts: dict[str, int] = {}
+    for row in held_out_rows:
+        record_panel_withhold(
+            withheld_counts, identity_inputs.resolver.source_class(row)
+        )
+    withheld_records = panel_withheld_records(withheld_counts)
+    if withheld_records:
+        store_stamp = dict(store_stamp)
+        store_stamp["panel_withheld"] = withheld_records
     public_ids = {id(row) for row in visible_rows}
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [dumps_store_stamp(store_stamp)]
@@ -25795,6 +25821,7 @@ class _ResidualReportMetadata:
     selected_reference_count: int = 0
     selected_reference_ids: frozenset[str] | None = None
     held_out_panel_rows: tuple[Mapping[str, object], ...] = ()
+    panel_withheld_counts: tuple[tuple[str, int], ...] = ()
 
 
 class _ResidualJsonlRows:
@@ -30445,6 +30472,7 @@ class _ResidualJsonlStream:
             else self.panel_identity_resolver.exposures
         )
         self.panel_rows: list[Mapping[str, object]] = []
+        self.panel_withheld_counts: dict[str, int] = {}
         self.partial_path = path.with_name(path.name + ".partial")
         self.compact_static_refusals = compact_static_refusals
         self.static_refusal_counts: Counter[tuple[str, str, str]] = Counter()
@@ -30575,6 +30603,11 @@ class _ResidualJsonlStream:
                 (payload,), resolver=resolver, catalog=self.catalog
             )
             if held_out_rows:
+                from simulator.battery.reality_panel import record_panel_withhold
+
+                record_panel_withhold(
+                    self.panel_withheld_counts, resolver.source_class(payload)
+                )
                 self.panel_rows.append(payload)
                 return
             resolution = resolver.resolve(payload)
@@ -30753,6 +30786,15 @@ class _ResidualJsonlStream:
                     stamp = dict(self.store_stamp)
                     if self.static_refusals:
                         stamp["static_refusals"] = self.static_refusals
+                    from simulator.battery.reality_panel import (
+                        panel_withheld_records,
+                    )
+
+                    withheld_records = panel_withheld_records(
+                        self.panel_withheld_counts
+                    )
+                    if withheld_records:
+                        stamp["panel_withheld"] = withheld_records
                     output.write(
                         (dumps_store_stamp(stamp) + "\n").encode("utf-8")
                     )

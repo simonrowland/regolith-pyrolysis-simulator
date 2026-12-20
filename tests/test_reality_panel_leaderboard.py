@@ -221,6 +221,43 @@ def _panel_free_markdown(text: str) -> str:
     return text[:start].rstrip() + "\n"
 
 
+def _ledger_without_withhold_stamp(text: str) -> tuple[dict[str, object], list[str]]:
+    """Stamp and body with the withhold count removed.
+
+    The count is the visible record of a withheld row. It is not an identity,
+    so two ledgers may differ there and still hide the same rows.
+    """
+
+    lines = [line for line in text.splitlines() if line.strip()]
+    stamp = json.loads(lines[0])
+    stamp.pop("panel_withheld", None)
+    return stamp, lines[1:]
+
+
+def _assert_ledgers_hide_the_same_rows(full: str, public: str) -> None:
+    from simulator.battery.reality_panel import PANEL_WITHHOLD_HELD_OUT
+
+    full_stamp, full_body = _ledger_without_withhold_stamp(full)
+    public_stamp, public_body = _ledger_without_withhold_stamp(public)
+    assert full_body == public_body
+    assert full_stamp == public_stamp
+    full_withheld = json.loads(full.splitlines()[0]).get("panel_withheld") or []
+    public_withheld = json.loads(public.splitlines()[0]).get("panel_withheld") or []
+
+    def _count(records: object) -> int:
+        if not isinstance(records, list):
+            return 0
+        return sum(
+            int(row.get("count") or 0)
+            for row in records
+            if isinstance(row, dict) and row.get("reason") == PANEL_WITHHOLD_HELD_OUT
+        )
+
+    # The full ledger contains the public ledger's rows plus held-out rows.
+    # The extra rows are a larger count, not a body line.
+    assert _count(full_withheld) > _count(public_withheld)
+
+
 def _reality_panel_section(text: str) -> str:
     start = text.find("## Reality panel: reality-panel-v1")
     if start < 0:
@@ -7859,7 +7896,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
         typed_summaries.append(summary_path.read_text(encoding="utf-8"))
         typed_ledgers.append(ledger_path.read_text(encoding="utf-8"))
     assert _panel_free_json(typed_summaries[0]) == _panel_free_json(typed_summaries[1])
-    assert typed_ledgers[0] == typed_ledgers[1]
+    _assert_ledgers_hide_the_same_rows(typed_ledgers[0], typed_ledgers[1])
     assert json.loads(typed_summaries[0])["reality_panels"] == {
         "panel_id": "reality-panel-v1",
         "omitted": "partial_run",
@@ -8023,7 +8060,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
         )
         streamed_summaries.append(summary_path.read_text(encoding="utf-8"))
         streamed_aggregates.append(metadata.aggregate.reality_panel)
-    assert streamed_ledgers[0] == streamed_ledgers[1]
+    _assert_ledgers_hide_the_same_rows(streamed_ledgers[0], streamed_ledgers[1])
     assert _panel_free_json(streamed_summaries[0]) == _panel_free_json(
         streamed_summaries[1]
     )

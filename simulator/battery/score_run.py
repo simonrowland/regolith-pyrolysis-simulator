@@ -406,9 +406,12 @@ def _score_store_with_decisions(
     source_band_reasons = prepared.source_band_reasons
     kems_partial_pressure_band = prepared.kems_partial_pressure_band
     from simulator.battery.compilation_tier import (
-        _SelectedResiduals, _compilation_engines_for_scoring,
+        _SelectedResiduals,
+        _UnroutedEngines,
+        _compilation_engines_for_scoring,
         _is_compilation_thermo_reference,
         _iter_compilation_series_cells,
+        _unrouted_compilation_prediction,
         is_compilation_evidence,
     )
     from simulator.battery.validate import _bound_work_inputs
@@ -509,12 +512,79 @@ def _score_store_with_decisions(
                     ):
                         derived_band = kems_partial_pressure_band
                         derived_band_reason = None
-                    for engine in _compilation_engines_for_scoring(
+                    routed_engines = _compilation_engines_for_scoring(
                         engine_set,
                         point,
                         point_origin,
                         production_scoring=predict is None,
+                    )
+                    if (
+                        isinstance(routed_engines, _UnroutedEngines)
+                        and isinstance(point.identity, Identity)
+                        and quantity is not None
+                        and engine_set
                     ):
+                        carrier = routed_engines.refusal_engine(engine_set)
+                        prediction = _unrouted_compilation_prediction(
+                            point,
+                            carrier,
+                            routed_engines.declines,
+                        )
+                        residual, candidate = _compile_residual_with_lineage(
+                            point,
+                            carrier,
+                            context=live_context,
+                            prediction=prediction,
+                            comparison_ids=comparison_ids,
+                            predict=None,
+                            handles=resolved_handles,
+                            lineage_observation_id=(
+                                obs.observation_id
+                                if point.observation_id != obs.observation_id
+                                else None
+                            ),
+                            table_index=table_index,
+                            derived_band=derived_band,
+                            derived_band_reason=derived_band_reason,
+                            ratchet_missing=ratchet_missing,
+                            point_observations=point_observations_by_experiment.get(
+                                point.experiment_id, ()
+                            ),
+                            condensed_frame_diagnostics=(
+                                prepared.condensed_frame_diagnostics
+                            ),
+                            _source_relation_resolver=lineage_resolver,
+                            _validation_indexes=validation_indexes,
+                        )
+                        if _shard_failure_reason is not None:
+                            residual = _score_failed_shard_residual(
+                                residual,
+                                carrier,
+                                _shard_failure_reason,
+                                point,
+                                candidate,
+                            )
+                            candidate = None
+                        base_sort_order = (
+                            obs.observation_id,
+                            point_index,
+                            engine_order[carrier],
+                            0,
+                        )
+                        if _stream is None:
+                            assert residuals is not None
+                            residuals.append(residual)
+                        elif base_sort_order not in _skip_sort_orders:
+                            _stream.append(
+                                residual,
+                                candidate,
+                                sort_order=base_sort_order,
+                            )
+                        if candidate is not None and _stream is None:
+                            candidates[candidate.observation_id] = candidate
+                        done += 1
+                        report_progress_if_due()
+                    for engine in routed_engines:
                         prediction = None
                         scoring_predict = (
                             partial(
@@ -1567,6 +1637,9 @@ def _score_store_to_jsonl(
             selected_reference_count=len(stream.selected_reference_ids),
             selected_reference_ids=frozenset(stream.selected_reference_ids),
             held_out_panel_rows=tuple(stream.panel_rows),
+            panel_withheld_counts=tuple(
+                sorted(stream.panel_withheld_counts.items())
+            ),
         )
     finally:
         stream.close()

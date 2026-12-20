@@ -115,7 +115,7 @@ def _identity_interpretations(value: object) -> tuple[str, ...]:
 
     if not isinstance(value, str):
         return ()
-    from simulator.battery.score import _residual_key_parts
+    from simulator.battery.score import NO_HEADLINE_RAIL_TOKEN, _residual_key_parts
 
     identities: list[str] = []
     pending = [value]
@@ -194,7 +194,7 @@ def _identity_interpretations(value: object) -> tuple[str, ...]:
         is_residual_key = (
             residual_parts is not None
             and residual_parts[1] in _QUANTITY_ID_VALUES | {"quantity_unknown"}
-            and residual_parts[2] in _RAIL_ID_VALUES
+            and residual_parts[2] in _RAIL_ID_VALUES | {NO_HEADLINE_RAIL_TOKEN}
         )
         if is_residual_key and residual_parts is not None:
             head, _quantity, _rail, _engine = residual_parts
