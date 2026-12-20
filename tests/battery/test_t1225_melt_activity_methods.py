@@ -8,6 +8,7 @@ import pytest
 
 from simulator.battery.enums import (
     Engine,
+    ExecutionState,
     FO2Channel,
     Fo2Mode,
     MethodToken,
@@ -356,7 +357,12 @@ def test_activity_notice_follows_selected_point(tmp_path, point_basis, identity_
         assert request.payload["composition_mol"] == {
             name: float(amount) for name, amount in point.state.value.components
         }
-        assert all(r.numeric is not None for r in rows)
+        if identity_basis is None:
+            # The request consumes the point before comparison checks identity.
+            assert all(r.execution.state is ExecutionState.PRODUCED for r in rows), rows
+            assert all(r.refusal and "identity_equal" in r.exclusions for r in rows), rows
+        else:
+            assert all(r.numeric is not None for r in rows)
     for residual in rows:
         defaults = [
             n for n in residual.notices
