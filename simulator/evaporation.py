@@ -4284,6 +4284,9 @@ class EvaporationMixin:
             sources = flux_overlay_report.get('selected_pressure_source_by_species', {})
             sources.pop(species, None)
 
+        for species in catalog_continuation_species & unavailable_by_species.keys():
+            clear_catalog_continuation(species)
+
         # Preserve input-side membership and notices before the first
         # surface closure. Each capacity trial re-evaluates cap proofs
         # against its own pressure vector from this uncapped baseline.
