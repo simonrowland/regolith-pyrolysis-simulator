@@ -11612,6 +11612,17 @@ def _distin_has_fe_metal_saturation(
     )
 
 
+def _consumed_composition_notices(
+    observation: Observation, selected: State[Composition] | Located[Composition] | None,
+) -> tuple[Notice, ...]:
+    """Preserve the winning sample/point locator or recover it for a run state."""
+    from simulator.battery.waypoints import _located_run_composition
+
+    if isinstance(selected, State):
+        selected = _located_run_composition(observation, selected)
+    return derived_composition_notices(observation, quantity_token(observation.identity), selected)
+
+
 def _predict_closed_fe_metal_saturated_feo_activity(
     engine: Engine,
     observation: Observation,
@@ -11761,7 +11772,7 @@ def _predict_closed_fe_metal_saturated_feo_activity(
         value=as_decimal(str(activity)),
         unit="dimensionless",
         authority=authority,
-        notices=(*notices, oxygen_notice),
+        notices=(*notices, oxygen_notice, *_consumed_composition_notices(observation, composition_state)),
         coefficient_sources=tuple(coefficient_sources),
         lineage_complete=False,
         certified_band={"temperature_K": band},
@@ -11855,6 +11866,7 @@ def _predict_redox(
     if isinstance(material, _FeRedoxRefusal):
         return refused(material.reason, material.detail)
     material_notices.extend(material.notices)
+    composition_notices = _consumed_composition_notices(observation, material.composition_state)
 
     # Offer 20 checks printed fO2 and Fe atoms before any Kress projection.
     # Internal-analytical and MELTS keep the stack's FeOt gate here.
@@ -12024,7 +12036,7 @@ def _predict_redox(
             value=as_decimal(str(prediction_value)),
             unit="dimensionless",
             authority=authority,
-            notices=tuple(material_notices) + notices,
+            notices=tuple(material_notices) + notices + composition_notices,
             coefficient_sources=(
                 f"openimcc-redox-pack:sha256:{result.redox_pack_digest}",
             ),
@@ -12142,7 +12154,7 @@ def _predict_redox(
             value=as_decimal(str(prediction_value)),
             unit="dimensionless",
             authority=authority,
-            notices=tuple(material_notices) + notices,
+            notices=tuple(material_notices) + notices + composition_notices,
             coefficient_sources=_KRESS91_SOURCES,
             lineage_complete=False,
             certified_band=certified_band,
@@ -12289,7 +12301,7 @@ def _predict_redox(
         value=ratio,
         unit="dimensionless",
         authority=authority,
-        notices=tuple(material_notices) + notices,
+        notices=tuple(material_notices) + notices + composition_notices,
         coefficient_sources=expanded,
         lineage_complete=lineage_complete_for(melts_sources),
         certified_band=certified_band,
@@ -15019,7 +15031,7 @@ def _predict_phase_row(
         value=predicted,
         unit=QUANTITY_UNITS[quantity] if quantity is not None else None,
         authority=Authority.BRIDGE,
-        notices=notices,
+        notices=notices + _consumed_composition_notices(observation, composition_state),
         coefficient_sources=sources,
         lineage_complete=False,
         identity=prediction_identity,
@@ -15239,6 +15251,8 @@ def _predict_mass_loss_with_residue(
         if "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
         or flag.startswith(("alpha_extrapolated:", "mass_loss_", "input_field:"))
     ) + omission_notices(result.engine_metadata.get("below_threshold_omissions"))
+    if result.engine_metadata.get("composition_field") == "sample.initial_composition":
+        notices += _consumed_composition_notices(observation, experiment.sample.initial_composition)
     domain_notices = tuple(n for n in notices if n.kind is NoticeKind.OUT_OF_CERTIFIED_BAND)
     diagnostics = {
         key: json.loads(result.engine_metadata[key])
@@ -15877,7 +15891,7 @@ def _predict_non_fe_oxide_valence(
         value=projected.value,
         unit="dimensionless",
         authority=authority,
-        notices=tuple(notices),
+        notices=tuple(notices) + _consumed_composition_notices(observation, material.composition_state),
         coefficient_sources=tuple(
             f"nist-janaf-4th:{table_id}" for table_id in projected.tables
         ),
@@ -16513,7 +16527,7 @@ def _wall_areal_rate_from_existing_flux(
         value=mass_flux,
         unit=QUANTITY_UNITS[Quantity.WALL_DEPOSIT_AREAL_RATE],
         authority=authority,
-        notices=tuple(notices),
+        notices=tuple(notices) + _consumed_composition_notices(observation, identity.composition),
         coefficient_sources=sources,
         lineage_complete=False,
         identity=identity,
@@ -17088,6 +17102,8 @@ def _catalog_evaluated_prediction(
                 destination=str(evaluation.status),
             ),
         )
+    if quantity is Quantity.P_PARTIAL:
+        notices += _consumed_composition_notices(observation, identity.composition)
     return _catalog_prediction(
         identity,
         execution=ExecutionState.PRODUCED,
@@ -17920,7 +17936,7 @@ def _predict_with_engine(
 
         route = generated.provenance["output_routes"]["composition_mol"]["route"]
         selected = _selected_composition_record(route, experiment, observation)
-        input_notices.extend(derived_composition_notices(observation, quantity, selected))
+        input_notices.extend(_consumed_composition_notices(observation, selected))
         activity_payload = generated.payload
         activity_fo2_bar = _payload_fo2_bar(activity_payload)
         moles = dict(activity_payload.get("composition_mol") or {})
@@ -18145,10 +18161,7 @@ def _predict_with_engine(
         )
 
     if activity_payload is None and requested is not None:
-        from simulator.battery.waypoints import _located_run_composition
-
-        selected = _located_run_composition(observation, requested)
-        input_notices.extend(derived_composition_notices(observation, quantity, selected))
+        input_notices.extend(_consumed_composition_notices(observation, requested))
 
     # Printed Figure 1 identity stays KO0.5. The oxygen ladder and the cell
     # take the oxide formula-unit basis. ``requested`` is the printed map.
@@ -20295,7 +20308,10 @@ def _knudsen_residue_prediction(
             execution=Execution(state=ExecutionState.PRODUCED, call_evidence=f"{engine.value}:knudsen_residue_extent"),
             value=Decimal(str(value)), unit=QUANTITY_UNITS[reported_quantity],
             coefficient_sources=ENGINE_COEFFICIENT_SOURCES[engine], lineage_complete=False,
-            notices=result["notices"], identity=reference.identity,
+            notices=tuple(result["notices"]) + _consumed_composition_notices(
+                reference, experiment.sample.initial_composition
+            ),
+            identity=reference.identity,
             refusal_detail=provenance,
         )
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
@@ -22272,6 +22288,11 @@ def _langmuir_residue_prediction(
                 fo2_pa=None if stored_fo2 is None else Decimal(str(stored_fo2)),
                 congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
             )
+        selected = None
+        if composition_field == "identity.composition":
+            selected = reference.identity.composition
+        elif composition_field == "experiment.sample.initial_composition":
+            selected = experiment.sample.initial_composition
         return _langmuir_cell_prediction(
             engine,
             channel,
@@ -22288,7 +22309,7 @@ def _langmuir_residue_prediction(
                 printed_method,
                 geometry_default=bool(cached.get("geometry_default")),
                 congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
-            ),
+            ) + _consumed_composition_notices(reference, selected),
         )
     except ResidueInventoryRefusal as exc:
         return _langmuir_refusal_from_reason(

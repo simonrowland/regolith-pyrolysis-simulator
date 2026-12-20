@@ -1125,7 +1125,8 @@ def derived_composition_notices(
         for notice in reference.notices:
             if notice.kind is NoticeKind.LOT_VARIABILITY and notice.source == ",".join(inference.references):
                 reasons.append(notice.reason)
-    assumption = note.partition("Assumptions:")[2].strip()
+    rationale, _, assumption = note.partition("Assumptions:")
+    assumption = assumption.strip()
     if assumption:
         reasons.append(assumption)
     assumed = " ".join(reasons) or "derivation not described by source record"
@@ -1134,7 +1135,7 @@ def derived_composition_notices(
         source += f" p. {locator.page}"
     if note:
         source += f" {note}"
-    original = "composition reconstructed from source inputs"
+    original = (rationale.strip() if assumption else "") or "composition reconstructed from source inputs"
     return (
         Notice(
             kind=NoticeKind.STATED_DEFAULT,

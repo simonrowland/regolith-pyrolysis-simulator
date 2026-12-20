@@ -4735,6 +4735,8 @@ def _predict_mass_loss_fraction_after_duration(
             final_inventory_mol = {
                 str(oxide): float(amount) for oxide, amount in inventory.items()
             }
+        if isinstance(wt_pct, _FieldedOxideWeights):
+            metadata["composition_field"] = wt_pct.field
         return ResidueMassLossPrediction(
             mass_loss_fraction=mass_loss_fraction,
             engine_flags=tuple(sorted(flags)),

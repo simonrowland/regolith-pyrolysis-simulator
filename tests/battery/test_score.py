@@ -23160,8 +23160,6 @@ def test_pure_liquid_silica_activity_converts_to_one_on_liquid_basis() -> None:
 def test_magemin_nonfinite_native_activity_is_one_typed_unavailable_prediction(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from types import SimpleNamespace
-
     from simulator.battery.generators import bench as bench_module
     from simulator.battery.score import predict_with_engine
     from simulator.diagnostic_helpers.binary_pot_battery import EngineHandle
@@ -23187,7 +23185,8 @@ def test_magemin_nonfinite_native_activity_is_one_typed_unavailable_prediction(
     monkeypatch.setattr(
         bench_module,
         "_activity_request_for_engine_with_bench",
-        lambda *_args, **_kwargs: SimpleNamespace(
+        lambda *_args, **_kwargs: F.activity_request(
+            Engine.MAGEMIN,
             payload={
                 "composition_mol": {
                     "SiO2": Decimal("0.55"),
@@ -23280,7 +23279,8 @@ def test_magemin_native_activity_failure_keeps_typed_cause(
     monkeypatch.setattr(
         bench_module,
         "_activity_request_for_engine_with_bench",
-        lambda *_args, **_kwargs: SimpleNamespace(
+        lambda *_args, **_kwargs: F.activity_request(
+            Engine.MAGEMIN,
             payload={
                 "composition_mol": {
                     "SiO2": Decimal("0.55"),
@@ -23393,7 +23393,8 @@ def test_magemin_worker_lifecycle_result_is_transport_refusal_for_activity(
     monkeypatch.setattr(
         bench_module,
         "_activity_request_for_engine_with_bench",
-        lambda *_args, **_kwargs: SimpleNamespace(
+        lambda *_args, **_kwargs: F.activity_request(
+            Engine.MAGEMIN,
             payload={
                 "composition_mol": {
                     "SiO2": Decimal("0.55"),
@@ -23446,8 +23447,6 @@ def test_magemin_worker_lifecycle_result_is_transport_refusal_for_activity(
 def test_magemin_composition_gate_is_a_typed_out_of_domain_refusal(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from types import SimpleNamespace
-
     from simulator.battery.generators import bench as bench_module
     from simulator.battery.score import predict_with_engine
 
@@ -23471,7 +23470,8 @@ def test_magemin_composition_gate_is_a_typed_out_of_domain_refusal(
     monkeypatch.setattr(
         bench_module,
         "_activity_request_for_engine_with_bench",
-        lambda *_args, **_kwargs: SimpleNamespace(
+        lambda *_args, **_kwargs: F.activity_request(
+            Engine.MAGEMIN,
             # Positive SiO2 beyond the calibration window is extrapolated
             # with a notice; zero silica remains a typed domain refusal.
             payload={"composition_mol": {"SiO2": Decimal("0"), "MgO": Decimal("1")}}

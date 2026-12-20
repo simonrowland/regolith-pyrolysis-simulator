@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 import yaml
 
-from simulator.battery.enums import Engine, Fo2Mode, RefusalReason
+from simulator.battery.enums import Engine, Fo2Mode, NoticeKind, RefusalReason
 from simulator.battery.migrate import convert_pressure_to_pa, wt_pct_to_mole_fraction
 from simulator.battery.score import flagged_strata, load_score_context, score_store
 from tests.battery.test_migrate import REPO_ROOT, _migrate_real_extract
@@ -88,6 +88,14 @@ def test_table_x(tmp_path):
         residual = shared[migrated[f"cengizler_X_{n}"].observation_id]
         assert residual.numeric is not None
         assert "stated-default" in flagged_strata(residual.notices)
+        notice, = [
+            item for item in residual.notices
+            if item.kind is NoticeKind.STATED_DEFAULT and item.stated_default.axis == "composition"
+        ]
+        oxide, _ = DERIVED[n]
+        assert "100 mass % closure" in notice.stated_default.assumed_value
+        assert f"{oxide} cell is illegible" in notice.stated_default.original_reason
+        assert notice.stated_default.original_reason in notice.reason
         assert not residual.score_eligible
     for n in (159, 160):
         refusal = shared[migrated[f"cengizler_X_{n}"].observation_id].refusal
