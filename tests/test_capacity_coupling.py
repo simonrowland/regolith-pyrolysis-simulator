@@ -1316,6 +1316,7 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     )
     assert 0.0 < oxygen_leg_kg <= _NONTRIVIAL_FLUX_KG_HR
     assert "TiO" not in snapshot.evap_flux.species_kg_hr
+    assert all(t.reason != "evaporate_TiO" for t in sim.atom_ledger.transitions)
     # Premise: 2dd36665f9 routes evaporation coproduct O2 into the same-hour
     # gas, changing surface pO2 and each oxide's P_eq. Algebra: the published
     # carrier law solves q=K(P_eq-p)=C(p-p_sink), hence
@@ -1415,27 +1416,25 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         assert float(term["q_mol_s"]) == pytest.approx(
             closed_q, rel=1.0e-9, abs=1.0e-18
         )
-        committed_q = float(term.get("q_after_inventory_mol_s", term["q_mol_s"]))
+        inventory_q = float(term.get("q_after_inventory_mol_s", term["q_mol_s"]))
         expected_kg_hr = (
-            committed_q
+            inventory_q
             * resolve_species_formula(
                 species, sim.species_formula_registry
             ).molar_mass_kg_per_mol()
             * 3600.0
         )
-        assert snapshot.evap_flux.species_kg_hr.get(species, 0.0) == pytest.approx(
-            expected_kg_hr, rel=1.0e-9, abs=1.0e-18
-        )
-    # Premise: the receipt pin is intentionally awaiting a Studio regen;
-    # independently executable per-species pressure and flux equations above
-    # still run first. Units are kg/hr. Limit: only the aggregate non-P pin is
-    # gated on the controller-supplied constant.
-    assert CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN is not None, (
-        "controller regen pending"
-    )
-    assert pins["non_phosphorus_kg_hr"] == pytest.approx(
-        CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN, rel=1e-12, abs=1e-12
-    )
+        # For a one-hour tick TiO2 -> TiO + 1/2 O2 gives a positive
+        # TiO rate but a subfloor oxygen leg. The whole rate (kg/h)
+        # is then withheld. Every other solved rate goes to the snapshot.
+        if species == "TiO":
+            assert float(coupled_floor["rate_kg_hr"]) == pytest.approx(
+                expected_kg_hr, rel=1.0e-9, abs=1.0e-18
+            )
+        else:
+            assert snapshot.evap_flux.species_kg_hr.get(species, 0.0) == pytest.approx(
+                expected_kg_hr, rel=1.0e-9, abs=1.0e-18
+            )
     # The split adds collector and trap captures after their evaporations.
     # b1113 also condenses Ca, Cr, and Mn on cold stages. The freeze-out
     # cartridge then swings each trap deposit: solids leave the alkali
@@ -1486,7 +1485,6 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         "evaporate_Na2",
         "evaporate_Na2O_gas",
         "evaporate_SiO2_gas",
-        "evaporate_TiO",
         "evaporate_TiO2_gas",
         "fe_redox_respeciation",
         "overhead_bleed",
@@ -1530,6 +1528,16 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     assert "Ti" not in snapshot.evap_flux.species_kg_hr
     assert "Ti" not in snapshot.evap_flux.alpha_authority_status_by_species
     assert snapshot.mass_balance_error_pct <= 5.0e-12
+    # Premise: the receipt pin is intentionally awaiting a Studio regen;
+    # independently executable per-species pressure and flux equations above
+    # still run first. Units are kg/hr. Limit: only the aggregate non-P pin is
+    # gated on the controller-supplied constant.
+    assert CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN is not None, (
+        f"controller regen pending, non-P kg/h = {pins['non_phosphorus_kg_hr']!r}"
+    )
+    assert pins["non_phosphorus_kg_hr"] == pytest.approx(
+        CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN, rel=1e-12, abs=1e-12
+    )
 
 
 def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkeypatch):
@@ -1923,10 +1931,10 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     # qualifying product visits. Units are kg per one-hour visit. Limit:
     # below-floor visits remain in the ledger but not the stage projection.
     flux_diagnostic = getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
-    raw_al2o = float(
+    published_al2o = float(
         (flux_diagnostic.get("evaporation_flux_kg_hr") or {}).get("Al2O", 0.0)
     )
-    assert raw_al2o > 1.0e-12
+    assert published_al2o > 1.0e-12
     assert "Al2O" not in (
         flux_diagnostic.get("coupled_stoichiometric_leg_floor") or {}
     )
@@ -2070,11 +2078,6 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     assert parent_depletion["group_species"] == group_members
     assert "Al2O" in group_members
     raw_al2o = float(parent_depletion["raw_rate_kg_hr"])
-    assert raw_al2o == pytest.approx(
-        float(flux_diagnostic["evaporation_flux_kg_hr"]["Al2O"]),
-        rel=1.0e-12,
-        abs=1.0e-24,
-    )
     interval_hr = float(parent_depletion["interval_hr"])
     available_parent_kg = float(parent_depletion["available_parent_kg"])
     total_parent_draw_kg_hr = float(
@@ -2089,6 +2092,11 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     depletion_exponent = k_per_hr * interval_hr
     expected_committed_rate_kg_hr = raw_al2o * (
         -math.expm1(-depletion_exponent) / depletion_exponent
+    )
+    # The published rate and one-hour vapour credit both include the
+    # integrated depletion factor. Only as k*dt -> 0 do they equal raw.
+    assert published_al2o == pytest.approx(
+        expected_committed_rate_kg_hr, rel=1.0e-12, abs=1.0e-24
     )
     assert committed_rate_kg_hr == pytest.approx(
         expected_committed_rate_kg_hr, rel=1.0e-12, abs=0.0
