@@ -1256,7 +1256,8 @@ def test_every_l1_resource_and_named_view_is_byte_identical_read_only():
         _assert_byte_identical_read(api, read)
 
 
-def test_every_http_ledger_get_is_typed_and_byte_identical_read_only():
+def test_every_http_ledger_get_is_typed_and_byte_identical_read_only(monkeypatch):
+    monkeypatch.setenv("FLASK_SECRET_KEY", "ledger-test")
     import app as app_module
     from web.events import _simulations, _sim_locks
 
@@ -1317,7 +1318,8 @@ def _assert_read_plane_transport_error(response, expected_status: int) -> None:
     assert isinstance(error, str) and error.strip() != ""
 
 
-def test_http_ledger_transport_errors_return_json_error_body():
+def test_http_ledger_transport_errors_return_json_error_body(monkeypatch):
+    monkeypatch.setenv("FLASK_SECRET_KEY", "ledger-test")
     import app as app_module
     from web.events import _simulations, _sim_locks
 
