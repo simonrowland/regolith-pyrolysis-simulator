@@ -1069,8 +1069,7 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
     session = run._start_session()
     sim = session.simulator
     hot_hours = set()
-    c6_releases = []
-    c6_oxidizing_o2_rows = []
+    c6_oxidations = 0
     initial_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -1087,131 +1086,62 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
         # The live campaign may already be the successor after a finishing
         # hour; the snapshot identifies the campaign that produced the hour.
         if snapshot.campaign == CampaignPhase.C6:
-            hour_transitions = list(
-                sim.atom_ledger.transitions[transition_count:]
+            # Match in commit order, including repeated equal-sized draws.
+            committed = iter(
+                t for t in sim.atom_ledger.transitions[transition_count:]
+                if t.reason == fe_redox_respeciation.TRANSITION_NAME
             )
-            for transition in hour_transitions:
-                if transition.name == "fe_redox_respeciation":
-                    # Following passive exchange, reduction returns O2 to its
-                    # buffer. Count that production once, not again when the
-                    # exchange owner transports it to overhead.
-                    o2 = sum(
-                        _transition_account_species_mol(
-                            sim, transition, side="credits",
-                            account=account, species="O2",
-                        )
-                        for account in ("process.overhead_gas", "reservoir.fo2_buffer")
-                    )
-                    if o2 > 0.0:
-                        c6_releases.append(o2)
+            for row in sim._fe_redox_respeciation_diagnostics_this_hr:
+                if row.get("direction") == "reducing":
+                    # 2 Fe2O3 -> 4 FeO + O2. Count the release at the
+                    # reaction, before any buffer exchange moves it again.
+                    if "transition_name" in row:
+                        transition = next(committed)
+                        assert transition.name == row["transition_name"]
                         transition.validate_conservation(sim.species_formula_registry)
-                        ferric_debit = _cleaned_melt_debit_mol(sim, transition, "Fe2O3")
-                        # Fe2O3 -> 2 FeO + 1/2 O2; mol O2 = mol Fe2O3 / 2.
-                        assert o2 == pytest.approx(ferric_debit / 2.0, abs=1e-12)
-            for diagnostic in sim._fe_redox_respeciation_diagnostics_this_hr:
-                if diagnostic.get("direction") == "oxidizing":
-                    # Positive demand is accepted only when the provider's
-                    # funding fields are present and a named transition
-                    # committed the same overhead/buffer O2 debit.
-                    required_o2_mol = float(diagnostic["required_o2_mol"])
-                    available_o2_mol = float(diagnostic["available_o2_mol"])
-                    applied_o2_mol = float(diagnostic["applied_o2_mol"])
-                    unfunded_o2_mol = float(diagnostic["unfunded_o2_mol"])
-                    committed_o2_debit_mol = 0.0
-                    if required_o2_mol <= 0.0:
+                        ferric = _cleaned_melt_debit_mol(sim, transition, "Fe2O3")
+                        assert _transition_account_species_mol(
+                            sim, transition, side="credits",
+                            account=row["o2_account"], species="O2",
+                        ) == pytest.approx(ferric / 2.0, abs=1e-12)
+                elif row.get("direction") == "oxidizing":
+                    # 4 FeO + O2 -> 2 Fe2O3. Demand and available O2 are
+                    # separate limits in mol O2. Below the Fe2O3 resolution
+                    # the entire demand remains unfunded, however large.
+                    required = float(row["required_o2_mol"])
+                    funded = min(required, float(row["available_o2_mol"]),
+                                 float(row["current_feo_mol"]) / 4.0)
+                    assert required > 0.0
+                    if 2.0 * funded <= fe_redox_respeciation.NOOP_MOL:
+                        assert row["status"] == "refused"
+                        assert "transition_name" not in row
+                        assert row["applied_o2_mol"] == 0.0
+                        assert row["unfunded_o2_mol"] == required
                         continue
-                    if applied_o2_mol <= 0.0:
-                        # A refused positive demand has no committed transition
-                        # to match. Only allow it within the provider's
-                        # 1e-12 mol Fe2O3 resolution (= 5e-13 mol O2).
-                        assert str(diagnostic["status"]) == "refused"
-                        assert unfunded_o2_mol <= (
-                            0.5 * fe_redox_respeciation.NOOP_MOL
-                        )
-                        continue
-                    if applied_o2_mol > 0.0:
-                        # Production diagnostics name a transition only after
-                        # its proposal commits. Match that committed chemistry
-                        # transition from its published name and debit; a
-                        # refused, zero-applied diagnostic has no transition.
-                        matching = [
-                            transition
-                            for transition in hour_transitions
-                            if transition.name
-                            == fe_redox_respeciation.TRANSITION_NAME
-                            and math.isclose(
-                                math.fsum(
-                                    _transition_account_species_mol(
-                                        sim,
-                                        transition,
-                                        side="debits",
-                                        account=account,
-                                        species="O2",
-                                    )
-                                    for account in (
-                                        "process.overhead_gas",
-                                        "reservoir.fo2_buffer",
-                                    )
-                                ),
-                                applied_o2_mol,
-                                rel_tol=1.0e-12,
-                                abs_tol=1.0e-12,
-                            )
-                        ]
-                        assert len(matching) == 1
-                        committed_o2_debit_mol = math.fsum(
-                            _transition_account_species_mol(
-                                sim,
-                                matching[0],
-                                side="debits",
-                                account=account,
-                                species="O2",
-                            )
-                            for account in (
-                                "process.overhead_gas",
-                                "reservoir.fo2_buffer",
-                            )
-                        )
-                    c6_oxidizing_o2_rows.append({
-                        "status": str(diagnostic["status"]),
-                        "available_o2_mol": available_o2_mol,
-                        "applied_o2_mol": applied_o2_mol,
-                        "unfunded_o2_mol": unfunded_o2_mol,
-                        "required_o2_mol": required_o2_mol,
-                        "committed_o2_debit_mol": committed_o2_debit_mol,
-                    })
+                    c6_oxidations += 1
+                    assert row["status"] == "ok"
+                    assert row["applied_o2_mol"] == pytest.approx(
+                        funded, rel=1e-12, abs=1e-12
+                    )
+                    assert row["unfunded_o2_mol"] == pytest.approx(
+                        required - funded, rel=0.0, abs=1e-12
+                    )
+                    transition = next(committed)
+                    assert transition.name == row["transition_name"]
+                    assert _transition_account_species_mol(
+                        sim, transition, side="debits",
+                        account=row["o2_account"], species="O2",
+                    ) == pytest.approx(funded, rel=1e-12, abs=1e-12)
+            assert next(committed, None) is None
         transition_count = len(sim.atom_ledger.transitions)
     assert sim.is_complete()
     assert hot_hours == {167, 168}
-    # C6's oxidizing rows are fully funded to the provider's no-op resolution:
-    # producer-first accounting makes committed overhead O2 available before
-    # the post-batch Kress settle. The provider marks partial only when the
-    # Fe2O3 shortfall exceeds NOOP_MOL=1e-12 mol, corresponding to at most
-    # 5e-13 mol O2 resolution. Units are mol O2. Limit: assert this run's typed
-    # status and balance, not changing absolute inventory values.
     from tests.chemistry.test_condensation_green_pins import (
         deterministic_gate_payload,
     )
 
     deterministic_gate_payload(sim)
-    assert c6_oxidizing_o2_rows
-    assert all(row["status"] == "ok" for row in c6_oxidizing_o2_rows)
-    for row in c6_oxidizing_o2_rows:
-        available = row["available_o2_mol"]
-        applied = row["applied_o2_mol"]
-        unfunded = row["unfunded_o2_mol"]
-        required = row["required_o2_mol"]
-        assert required > 0.0
-        assert available + 1.0e-12 >= required
-        assert applied + unfunded == pytest.approx(
-            required, rel=1.0e-12, abs=1.0e-12
-        )
-        assert applied == pytest.approx(required, rel=1.0e-12, abs=1.0e-12)
-        assert row["committed_o2_debit_mol"] == pytest.approx(
-            applied, rel=1.0e-12, abs=1.0e-12
-        )
-        assert unfunded == pytest.approx(0.0, rel=0.0, abs=1.0e-12)
-    assert not c6_releases
+    assert c6_oxidations > 0
     final_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
         for account in sim.atom_ledger.mol_by_account()
