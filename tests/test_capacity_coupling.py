@@ -2542,6 +2542,9 @@ def test_active_set_keeps_peer_snapshot_when_partial_redispatch_omits_species(
     )
     sim._last_vapor_pressure_diagnostic['source_reaction_fO2_bar'] = 1.0e-9
     sim._last_vapor_pressure_diagnostic['pO2_bar'] = 1.0e-8
+    evaporation.remember_evaluated_transport_pO2(sim, 1.0e-8)
+    # A different live operand forces redispatch for the explicit trial.
+    sim._vapor_pressure_dispatch_pO2_bar = lambda: 2.0e-7
     answer = batch.channels_by_species[species]
     peer_answer = batch.channels_by_species[peer_species]
     batch_provenance = copy.deepcopy(diagnostic_provenance[species])
@@ -2576,8 +2579,10 @@ def test_active_set_keeps_peer_snapshot_when_partial_redispatch_omits_species(
         evaporation,
         "_pre_rg_effective_pressure_source",
         lambda *_args, **_kwargs: EffectivePressureSource(
-            "empty_pre_rg_seam",
-            {},
+            "initial_peer_prices",
+            {peer_species: peer_batch_pressure}
+            if candidate_is_continuation
+            else {species: batch_pressure, peer_species: peer_batch_pressure},
         ),
     )
 
@@ -2601,7 +2606,10 @@ def test_active_set_keeps_peer_snapshot_when_partial_redispatch_omits_species(
         fresh_provenance = {species: fresh_candidate_provenance}
         omitted_species = peer_species
 
+    dispatch_operands = []
+
     def omit_fresh_species(**_kwargs):
+        dispatch_operands.append(_kwargs["observation_pO2_bar"])
         return SimpleNamespace(
             status="ok",
             diagnostic={
@@ -2609,14 +2617,7 @@ def test_active_set_keeps_peer_snapshot_when_partial_redispatch_omits_species(
                 "vapor_pressures_Pa": fresh_pressures,
                 "vapor_pressure_numerator_provenance": fresh_provenance,
                 "source_reaction_fO2_bar": 1.0e-7,
-                "pO2_bar": 2.0e-7,
-                "provider_outcomes_by_species": {
-                    omitted_species: {
-                        "kind": "species_local_refusal",
-                        "status": "refused",
-                        "reason": "missing_evidence",
-                    },
-                },
+                "pO2_bar": 1.0e-8,
             },
             vapor_pressures_Pa={},
         ), None
@@ -2663,9 +2664,10 @@ def test_active_set_keeps_peer_snapshot_when_partial_redispatch_omits_species(
     pressures, overlay, *_ = sim._resolve_evaporation_batch_flux_state(
         equilibrium,
         temperature_K=temperature_K,
-        overhead_partials_Pa={},
+        overhead_partials_Pa={"O2": 1.0e-3},
     )
 
+    assert dispatch_operands == [1.0e-8] * (1 if candidate_is_continuation else 2)
     assert overlay["catalog_continuation_flux_species"] == (
         [species] if candidate_is_continuation else []
     )
@@ -2695,7 +2697,7 @@ def test_active_set_keeps_peer_snapshot_when_partial_redispatch_omits_species(
         }
         assert snapshot_fields['transport_pO2'] == {
             species: 1.0e-8,
-            peer_species: 2.0e-7,
+            peer_species: 1.0e-8,
         }
     else:
         assert snapshot_fields['provenance'][species] == fresh_candidate_provenance
@@ -2705,7 +2707,7 @@ def test_active_set_keeps_peer_snapshot_when_partial_redispatch_omits_species(
             peer_species: 1.0e-9,
         }
         assert snapshot_fields['transport_pO2'] == {
-            species: 2.0e-7,
+            species: 1.0e-8,
             peer_species: 1.0e-8,
         }
     assert not any(
