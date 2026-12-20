@@ -5251,30 +5251,19 @@ class EvaporationMixin:
             raise EvaporationFluxRefusal(
                 'vapour_batch_active_set_did_not_converge', diagnostic
             )
-        if closure_succeeded and zero_trial_o2_observation and active_species:
-            transport_species = []
-            for species in sorted(active_species):
-                evidence = snapshots[species].provenance or {}
-                if (
-                    evidence.get('pO2_source') == 'transport_headspace'
-                    and evidence.get('pO2_bar') == closure_transport_pO2_bar
-                    and closure_transport_pO2_bar is not None
-                ):
-                    transport_species.append(species)
-            if transport_species:
-                _append_overlay_notice(
-                    flux_overlay_report.setdefault('notices', []),
-                    {
-                        'kind': 'transport_pO2_zero_observation',
-                        'detail': (
-                            'O2 observation was 0 bar. Pricing used the live '
-                            f'transport operand {closure_transport_pO2_bar} bar.'
-                        ),
-                        'species': transport_species,
-                        'observation_pO2_bar': 0.0,
-                        'operand_pO2_bar': closure_transport_pO2_bar,
-                    },
-                )
+        if closure_succeeded and zero_trial_o2_observation:
+            _append_overlay_notice(
+                flux_overlay_report.setdefault('notices', []),
+                {
+                    'kind': 'transport_pO2_zero_observation',
+                    'detail': (
+                        'O2 observation was 0 bar. Transport-dependent prices '
+                        f'used the live transport operand {closure_transport_pO2_bar} bar.'
+                    ),
+                    'observation_pO2_bar': 0.0,
+                    'operand_pO2_bar': closure_transport_pO2_bar,
+                },
+            )
         if not capacity_solve and closure_succeeded:
             from simulator.core import _publish_vapor_pressure_kernel_result
 

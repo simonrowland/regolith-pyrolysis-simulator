@@ -3245,10 +3245,8 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             temperature_K=T_K,
         )
         warnings: list[str] = []
-        transport_fallback_species: set[str] = set()
 
         def flag_missing_intrinsic_fO2(species: str, pressure_rail: str) -> None:
-            transport_fallback_species.add(species)
             warnings.append(
                 "missing_intrinsic_fO2: "
                 f"species={species} pressure_rail={pressure_rail} "
@@ -4516,6 +4514,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 if (
                     compiled_evaluator.oxygen_fugacity_channel
                     == "intrinsic_melt"
+                    and compiled_evaluator.pO2_exponent != 0.0
                     and missing_intrinsic_reaction_fugacity
                 ):
                     flag_missing_intrinsic_fO2(
@@ -4739,8 +4738,6 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     or compiled_evaluator.oxygen_fugacity_channel != "intrinsic_melt"
                 ):
                     receipt = transport_o2.observation_or_setpoint_receipt
-                    if pO2_scaled:
-                        provenance["pO2_source"] = "transport_headspace"
                 primary_notice = None
                 if compiled_evaluator is not None:
                     evaluation_notice = explicit_singular_notice(
@@ -4834,8 +4831,6 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
         # YAML authority/bracket labels (pressure-neutral; Bug B pattern).
         species_authority: dict[str, dict[str, Any]] = {}
         for species, provenance in vapor_pressure_provenance.items():
-            if species in transport_fallback_species:
-                provenance["pO2_source"] = "transport_headspace"
             row = metals_data.get(species) or oxide_vapors_data.get(species)
             authority_fields = _species_authority_fields(row)
             if not authority_fields:

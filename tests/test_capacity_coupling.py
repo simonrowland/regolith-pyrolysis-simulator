@@ -1207,13 +1207,8 @@ def test_invalid_cap_zero_without_pressure_reopens_callable_carrier(
             if notice["kind"] == "transport_pO2_zero_observation"
         ]
         assert len(notices) == 1
-        assert "SiO" in notices[0]["species"]
-        assert "Si" not in notices[0]["species"]
-        for species in notices[0]["species"]:
-            evidence = sim._last_vapour_carrier_snapshots[species].provenance
-            assert evidence["pO2_source"] == "transport_headspace"
-            assert evidence["pO2_bar"] == operand
-        assert "Fe" not in notices[0]["species"]
+        assert "species" not in notices[0]
+        assert sim._last_vapour_carrier_snapshots["SiO"].provenance["pO2_bar"] == operand
         assert notices[0]["observation_pO2_bar"] == 0.0
         assert notices[0]["operand_pO2_bar"] == operand
         assert sim._last_vapour_batch_terminal_outcome.refusal is None
@@ -1273,7 +1268,6 @@ def test_r42_intrinsic_metal_missing_fugacity_is_typed_on_redispatch():
         transport_only.diagnostic['vapor_pressures_Pa']['Mg']
     )
     provenance = diagnostic['vapor_pressure_numerator_provenance']['Mg']
-    assert provenance['pO2_source'] == 'transport_headspace'
     assert provenance['pO2_bar'] == 1e-9
     assert (
         'missing_intrinsic_fO2: species=Mg '
