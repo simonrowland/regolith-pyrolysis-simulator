@@ -5938,19 +5938,29 @@ class PT1PersistentEquilibriumStore:
                     row_hash = str(row["key_hash"])
                     if row_hash == exclude_key_hash or row_hash in seen_hashes:
                         continue
-                    admitted = _admit_stored_row(
-                        row,
-                        store_kind="pt1",
-                        artifact=artifact,
-                        expected_replay_scope_sha256=replay_scope_sha256,
-                        admission_keys=(query_key,) if query_key is not None else (),
-                        validate_store_schema_version=True,
-                        validate_interpolation_domain=True,
-                        validate_physics_bucket_index=False,
-                        validate_unselected_ladder_indexes=False,
-                        strict_vapor_gate=self.strict_vapor_gate,
-                        scope="full",
-                    )
+                    try:
+                        admitted = _admit_stored_row(
+                            row,
+                            store_kind="pt1",
+                            artifact=artifact,
+                            expected_replay_scope_sha256=replay_scope_sha256,
+                            admission_keys=(query_key,) if query_key is not None else (),
+                            validate_store_schema_version=True,
+                            validate_interpolation_domain=True,
+                            validate_physics_bucket_index=False,
+                            validate_unselected_ladder_indexes=False,
+                            strict_vapor_gate=self.strict_vapor_gate,
+                            scope="full",
+                        )
+                    except PT1PersistentStoreCorrupt as exc:
+                        # A decoded equilibrium neighbour with incompatible
+                        # authority cannot contribute to this interpolation.
+                        # Stored-byte and index corruption remain fatal.
+                        if artifact == "equilibrium_post_record" and isinstance(
+                            exc.__cause__, PT0CacheCollision
+                        ):
+                            continue
+                        raise
                     assert admitted is not None
                     seen_hashes.add(row_hash)
                     if admitted.stale_payload_codec:
