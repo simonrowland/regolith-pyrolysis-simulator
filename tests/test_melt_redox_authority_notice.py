@@ -561,7 +561,10 @@ def test_h139_real_gate_failure_uses_shared_d497_identity_decision(
     sim.melt.composition_wt_pct = lambda: dict(current_composition)
     sim._current_melt_redox_fO2_log = lambda: -2.0
     sim._liquid_fraction_provider = 'magemin'
+
     def provider_inputs(_intent, *args, **kwargs):
+        if _intent is ChemistryIntent.FE_REDOX_RESPECIATION:
+            return None
         composition = sim.melt.composition_wt_pct()
         composition_mol = {
             oxide: weight / resolve_species_formula(
