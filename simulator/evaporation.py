@@ -6435,6 +6435,25 @@ class EvaporationMixin:
         EvaporationMixin._carry_classified_vapour_batch_results(
             self, batch_report, flux_overlay_report, flux
         )
+        # A predicted catalog price does not supply an absent pre-RG
+        # flux. Preserve the prediction and bound the missing wall supply.
+        for species, authority in flux.carrier_authority_by_species.items():
+            activity = authority.get('source_reaction_activity') or {}
+            if (
+                authority.get('is_flux_dormant_by_epoch')
+                and authority.get('is_union_flux_eligible')
+                and activity.get('reason') == 'missing_evidence'
+                and species not in effective_pressure_source.species_ids
+            ):
+                authority.update({
+                    'flux': {
+                        'kind': 'refusal',
+                        'code': 'missing_evidence',
+                        'detail': 'No effective pressure for predicted activity',
+                    },
+                    'is_refused': True,
+                    'refusal_code': 'missing_evidence',
+                })
         if capacity_bound is not None:
             for authority in flux.carrier_authority_by_species.values():
                 authority[_CAPACITY_SOLVE_EXCLUDES_UNAVAILABLE_SPECIES] = (
