@@ -4685,6 +4685,7 @@ class CondensationModel:
                     _wall_segment_account_fractions(
                         wall_deposit_by_segment_species, species, wall_hkl_kg,
                         active_pipe_segments, self.species_formula_registry,
+                        species_formula_catalog=self.vapor_pressure_data,
                     )
                 )
             impurity_stage_keys = stage_route.get('impurity_stage_keys', ())
@@ -11261,12 +11262,13 @@ def _wall_segment_account_fractions(
     wall_deposit_kg: float,
     pipe_segments: list[PipeSegment],
     species_formula_registry: Mapping[str, Any] | None = None,
+    species_formula_catalog: Mapping[str, Any] | None = None,
 ) -> Dict[str, float]:
     if wall_deposit_kg <= 0.0:
         return {}
     segment_by_name = {segment.name: segment for segment in pipe_segments}
-    molar_mass = resolve_species_formula(
-        species, species_formula_registry
+    molar_mass = resolve_catalog_species_formula(
+        species, species_formula_catalog, species_formula_registry
     ).molar_mass_kg_per_mol()
     wall_deposit_mol = wall_deposit_kg / molar_mass
     segment_mol_by_account: Dict[str, float] = {}
