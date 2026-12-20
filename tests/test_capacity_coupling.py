@@ -846,12 +846,11 @@ def test_b1318_cap_zero_proof_uses_publisher_transport_drive(
         assert cap > 0.0
         assert "Fe" not in overlay.get("net_driving_force_by_species", {})
     assert (overlay["batch_channel_states"]["Fe"] == "zero_by_physics") is zero
-    assert provider_calls
-    provider_pressures, provider_diagnostic, _ = provider_calls[-1]
     if zero:
-        # Cap-proved zeroes are channel evidence, not provider price inputs.
-        assert "Fe" not in provider_pressures
+        assert provider_calls == []
     else:
+        assert provider_calls
+        provider_pressures, provider_diagnostic, _ = provider_calls[-1]
         assert provider_pressures["Fe"] > 0.0
         assert provider_diagnostic["evaporation_flux_kg_hr"]["Fe"] > 0.0
 
