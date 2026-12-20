@@ -301,7 +301,7 @@ def test_mass_loss_atmosphere_owner_and_notice_translation(monkeypatch) -> None:
         f"stated_default_total_pressure: default={alternate_atmosphere} Pa"
     )
 
-    monkeypatch.setattr(score_module, "ATM_PA_DECIMAL", alternate_atmosphere)
+    monkeypatch.setattr(score_module, "ATM_PA_DECIMAL", Decimal("76543"))
     # Notice text is owned by residue's typed assumption; the score translator
     # must pass it through even when its own ambient constant differs.
     body = decision.pressure_assumption.removeprefix(prefix)
