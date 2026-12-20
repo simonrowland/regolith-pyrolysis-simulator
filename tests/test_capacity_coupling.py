@@ -1257,24 +1257,24 @@ def test_r42_intrinsic_metal_missing_fugacity_is_typed_on_redispatch():
     assert result.status == 'ok'
     assert diagnostic['pO2_bar'] == pytest.approx(1e-9)
     assert diagnostic['source_reaction_fO2_bar'] is None
-    assert 'Mg' not in diagnostic['vapor_pressures_Pa']
+    assert diagnostic['source_reaction_fO2_log10'] is None
     assert 'Fe' in diagnostic['vapor_pressures_Pa']
-    outcome = diagnostic['provider_outcomes_by_species']['Mg']
-    assert outcome == {
-        'kind': 'species_local_refusal',
-        'status': 'refused',
-        'reason': 'missing_evidence',
-        'required_input': 'intrinsic_fO2_log',
-        'pressure_rail': 'gas_rail_liquid_oxide_standard_reaction',
-    }
-    assert any(
-        warning.startswith(
-            'missing_intrinsic_fO2: species=Mg '
-            'pressure_rail=gas_rail_liquid_oxide_standard_reaction '
-            'reason=missing_evidence'
-        )
-        for warning in (result.warnings or ())
+    assert 'provider_outcomes_by_species' not in diagnostic
+    transport_only = provider.dispatch(replace(
+        observation_request,
+        control_inputs={'pO2_bar': 1e-9, 'pO2_admission': 'observation'},
+    ))
+    assert diagnostic['vapor_pressures_Pa']['Mg'] == (
+        transport_only.diagnostic['vapor_pressures_Pa']['Mg']
     )
+    provenance = diagnostic['vapor_pressure_numerator_provenance']['Mg']
+    assert provenance['pO2_source'] == 'transport_headspace'
+    assert provenance['pO2_bar'] == 1e-9
+    assert (
+        'missing_intrinsic_fO2: species=Mg '
+        'pressure_rail=gas_rail_liquid_oxide_standard_reaction '
+        'intrinsic fugacity absent, used transport pO2=1e-09 bar'
+    ) in result.warnings
 
     # Extract reproduction supplies measured pO2 as a standalone control.
     # Its measured transport pO2 still feeds the legacy pressure channel

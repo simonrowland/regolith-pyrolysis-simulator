@@ -3223,21 +3223,11 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             if intrinsic_fO2_log_supplied
             else None
         )
-        # The simulator's internal re-dispatch explicitly carries the
-        # intrinsic channel, even when its value is missing. Its transport
-        # pO2 must not stand in for that missing reaction fugacity.
-        # Standalone observation requests omit this intrinsic control channel,
-        # so their measured transport pO2 keeps its existing pressure path.
+        # Keep the transport operand without inventing an intrinsic solve.
         missing_intrinsic_reaction_fugacity = (
-            request.fO2_log is None
-            and 'intrinsic_fO2_log' in controls
-            and controls.get('intrinsic_fO2_log') is None
+            'intrinsic_fO2_log' in controls and intrinsic_fO2_log is None
         )
-        melt_dissociation_pO2_bar = (
-            None
-            if missing_intrinsic_reaction_fugacity
-            else transport_pO2_bar
-        )
+        melt_dissociation_pO2_bar = transport_pO2_bar
         melt_dissociation_pO2_clamped = False
         if intrinsic_fO2_log is not None:
             melt_dissociation_pO2_bar, melt_dissociation_pO2_clamped = (
@@ -3255,21 +3245,14 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             temperature_K=T_K,
         )
         warnings: list[str] = []
-        provider_outcomes_by_species: dict[str, dict[str, str]] = {}
+        transport_fallback_species: set[str] = set()
 
         def flag_missing_intrinsic_fO2(species: str, pressure_rail: str) -> None:
-            provider_outcomes_by_species[species] = {
-                'kind': 'species_local_refusal',
-                'status': 'refused',
-                'reason': 'missing_evidence',
-                'required_input': 'intrinsic_fO2_log',
-                'pressure_rail': pressure_rail,
-            }
+            transport_fallback_species.add(species)
             warnings.append(
                 "missing_intrinsic_fO2: "
                 f"species={species} pressure_rail={pressure_rail} "
-                "reason=missing_evidence required_input=intrinsic_fO2_log; "
-                "transport pO2 was not substituted and no pressure was published"
+                f"intrinsic fugacity absent, used transport pO2={transport_pO2_bar} bar"
             )
 
         antoine_skip_notice_keys: set[tuple[str, str, str]] = set()
@@ -3598,12 +3581,11 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 )
                 if (
                     pO2_exponent != 0.0
-                    and melt_dissociation_pO2_bar is None
+                    and missing_intrinsic_reaction_fugacity
                 ):
                     flag_missing_intrinsic_fO2(
                         species, "liquid_oxide_standard_reaction"
                     )
-                    continue
                 # t-571: O2 enters through channel #1 (owner-gated,
                 # envelope-clamped, receipted) — bit-identical linear form.
                 o2_term, o2_potential = _o2_channel_term_and_potential(
@@ -3779,12 +3761,11 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 )
                 if (
                     pO2_exponent != 0.0
-                    and melt_dissociation_pO2_bar is None
+                    and missing_intrinsic_reaction_fugacity
                 ):
                     flag_missing_intrinsic_fO2(
                         species, "liquid_oxide_standard_reaction"
                     )
-                    continue
                 # t-571: O2 enters through channel #1 (owner-gated,
                 # envelope-clamped, receipted) — bit-identical linear form.
                 o2_term, o2_potential = _o2_channel_term_and_potential(
@@ -3951,13 +3932,12 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 )
                 if (
                     pO2_exponent != 0.0
-                    and melt_dissociation_pO2_bar is None
+                    and missing_intrinsic_reaction_fugacity
                 ):
                     flag_missing_intrinsic_fO2(
                         species,
                         "gas_rail_liquid_oxide_standard_reaction",
                     )
-                    continue
                 # t-571: O2 enters through channel #1 (owner-gated,
                 # envelope-clamped, receipted) — bit-identical linear form.
                 o2_term, o2_potential = _o2_channel_term_and_potential(
@@ -4157,12 +4137,11 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             )
             if (
                 parent_oxide != 'FeO'
-                and melt_dissociation_pO2_bar is None
+                and missing_intrinsic_reaction_fugacity
             ):
                 flag_missing_intrinsic_fO2(
                     species, "gas_fugacity_ellingham_reaction"
                 )
-                continue
             if parent_oxide != 'FeO':
                 # t-571: the Ellingham O2 denominator is sourced from the
                 # owner-gated O2 channel potential (melt_interface plane).
@@ -4537,12 +4516,11 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 if (
                     compiled_evaluator.oxygen_fugacity_channel
                     == "intrinsic_melt"
-                    and melt_dissociation_pO2_bar is None
+                    and missing_intrinsic_reaction_fugacity
                 ):
                     flag_missing_intrinsic_fO2(
                         name, "compiled_intrinsic_melt_reaction"
                     )
-                    continue
                 # Explicit unit/reference inputs here are the declared standard
                 # reaction reference, not evaluator defaults. The live point
                 # below uses the physical activity and the evaluator's named
@@ -4857,6 +4835,8 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
         # YAML authority/bracket labels (pressure-neutral; Bug B pattern).
         species_authority: dict[str, dict[str, Any]] = {}
         for species, provenance in vapor_pressure_provenance.items():
+            if species in transport_fallback_species:
+                provenance["pO2_source"] = "transport_headspace"
             row = metals_data.get(species) or oxide_vapors_data.get(species)
             authority_fields = _species_authority_fields(row)
             if not authority_fields:
@@ -5030,11 +5010,6 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             )
         if feo_activity_diagnostic is not None:
             diagnostic["a_FeO_calphad"] = feo_activity_diagnostic
-        if provider_outcomes_by_species:
-            diagnostic['provider_outcomes_by_species'] = (
-                provider_outcomes_by_species
-            )
-
         _register_direct_flagged_continuations(
             vapor_pressures=vapor_pressures,
             vapor_pressure_provenance=vapor_pressure_provenance,
