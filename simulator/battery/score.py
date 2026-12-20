@@ -267,6 +267,7 @@ from simulator.battery.score_report import (
     _e15_markdown_lines,
     _e15_number,
     _score_shard_failure_report_lines,
+    append_source_relation_diagnostics,
     format_element_retention_diagnostics,
     format_assumed_band_report,
     format_store_stamp_report_lines,
@@ -278,6 +279,8 @@ from simulator.battery.score_report_data import (
     AssumedBandReport,
     eligibility_failure_census,
     element_retention_report_data,
+    eligible_source_relation_breakdown,
+    suspected_calibration_overlaps,
 )
 from simulator.battery.score_run import (
     _ScoreShardResult,
@@ -572,8 +575,11 @@ ENGINE_COEFFICIENT_SOURCES: dict[Engine, tuple[str, ...]] = {
     Engine.NASA_CEA_9: ("nasa-glenn",),
     Engine.PROPRIETARY_REMOTE: (),
     # Empty: a catalog row is not an Antoine or Ellingham coefficient source.
-    # lineage_complete stays false, so the numeric residual is not labelled
-    # independent of the catalogue it was read from.
+    # The relation stays unknown. Eligibility does not follow from that
+    # token. catalog_evaluator reads the catalogue compiled from our own
+    # measured rows, so its circularity is known by construction and an
+    # unknown relation stays ineligible. See
+    # ENGINES_REQUIRING_RESOLVED_INDEPENDENT_SOURCE.
     Engine.CATALOG_EVALUATOR: (),
 }
 
@@ -611,10 +617,92 @@ COEFFICIENT_SOURCE_STORE_IDS: dict[str, tuple[str, ...]] = {
     "openimcc-v1.0.3-d066-v1": (SF04_WORKBOOK_SOURCE_ID,),
     "openimcc-v1.0.3-d066-ext-v1": (SF04_WORKBOOK_SOURCE_ID,),
     "openimcc-v1.0.3-d066-v1-kcaalsi2o7": (SF04_WORKBOOK_SOURCE_ID,),
+    # Kress & Carmichael 1991 Eq. (7) / Table 7 natural-liquid regression
+    # (the formula internal-analytical evaluates; a = 0.196). Published
+    # p. 87, PDF page index 5: 228 quench data from Kennedy (1948),
+    # Fudali (1965), Thornber et al. (1980), Sack et al. (1980), Kilinc
+    # et al. (1983), Kress and Carmichael (1988), and this study.
+    # Kennedy, Fudali, Thornber, Sack 1980 and Kilinc are not store works.
+    # Stebbins et al. (1984) supplied the fixed e and is not one of the
+    # 228. Table 6 CAFS/NAFS (this study + Kress & Carmichael 1989; this
+    # study + Lange & Carmichael 1989) is a different fit.
+    "Kress and Carmichael 1991, doi:10.1007/BF00307328": (
+        "10.1007/bf00307328",
+        "17c2de399c5e8a040b2950af856c12e4c625b79f8c976a8812acf98a5704a9ae",
+    ),
 }
 _ENGINE_SOURCE_ALIASES: frozenset[str] = frozenset(
     alias for aliases in ENGINE_COEFFICIENT_SOURCES.values() for alias in aliases
 )
+
+# d-445. These engines read a catalogue compiled from our own measured
+# rows, so an unknown relation is known circularity, not an unmapped
+# external calibration database. Their residuals stay ineligible unless
+# the relation resolves independent.
+ENGINES_REQUIRING_RESOLVED_INDEPENDENT_SOURCE: frozenset[Engine] = frozenset({
+    Engine.CATALOG_EVALUATOR,
+})
+
+# Interim (t-1874). openimcc packs are fitted to sources that are in this
+# corpus, and openimcc ships per-row coefficient ancestry, so an unknown
+# relation is known-likely-in-sample rather than an unmapped external
+# calibration database. The imported pin only knows SF04-era aliases;
+# resolving that ancestry needs an openimcc pin >= 979adb2. Until t-1874
+# wires that pin, unknown openimcc residuals stay ineligible and carry
+# SOURCE_RELATION_SAME_INPUT_PENDING_LINEAGE. Delete this rule when
+# t-1874 lands; openimcc then follows d-445 with real lineage.
+ENGINES_SAME_INPUT_PENDING_LINEAGE: frozenset[Engine] = frozenset({
+    Engine.OPENIMCC,
+})
+SOURCE_RELATION_SAME_INPUT_PENDING_LINEAGE = (
+    "source_relation_same_input_pending_lineage"
+)
+
+
+def source_relation_not_same_input(
+    relation: SourceRelation,
+    *,
+    engine: Engine | None = None,
+) -> bool:
+    """Whether this relation may enter score_eligible (d-445).
+
+    Unknown origin does not block. A resolved ``same_input`` does.
+    ``training``, ``quoted_overlap``, and ``correlated`` are resolved
+    relations other than independent, so they stay out. The relation
+    token itself is unchanged. ``catalog_evaluator`` stays ineligible
+    unless the relation resolves independent.
+    ``ENGINES_SAME_INPUT_PENDING_LINEAGE`` is the interim openimcc rule
+    (t-1874): unknown stays ineligible there too.
+    """
+
+    if engine in ENGINES_REQUIRING_RESOLVED_INDEPENDENT_SOURCE:
+        return relation is SourceRelation.INDEPENDENT
+    if engine in ENGINES_SAME_INPUT_PENDING_LINEAGE:
+        return relation is SourceRelation.INDEPENDENT
+    return relation in {SourceRelation.INDEPENDENT, SourceRelation.UNKNOWN}
+
+
+def label_source_relation_exclusions(
+    exclusions: tuple[str, ...],
+    *,
+    engine: Engine,
+    source_relation: SourceRelation,
+) -> tuple[str, ...]:
+    """Add the interim openimcc pending-lineage label (t-1874).
+
+    The conjunct token stays, so the failure census still sees it. The
+    extra token is the typed reason and does not change eligibility.
+    """
+
+    if (
+        engine in ENGINES_SAME_INPUT_PENDING_LINEAGE
+        and source_relation is SourceRelation.UNKNOWN
+        and "source_relation_not_same_input" in exclusions
+        and SOURCE_RELATION_SAME_INPUT_PENDING_LINEAGE not in exclusions
+    ):
+        return (*exclusions, SOURCE_RELATION_SAME_INPUT_PENDING_LINEAGE)
+    return exclusions
+
 
 # score_eligible conjuncts (v2.1 YAML score_eligible). Tests mutate each.
 SCORE_ELIGIBLE_CONJUNCTS: tuple[str, ...] = (
@@ -626,7 +714,7 @@ SCORE_ELIGIBLE_CONJUNCTS: tuple[str, ...] = (
     "extract_review_permits_use",
     "validity_gates_pass",
     "identity_equal",
-    "source_relation_independent_complete_ancestry",
+    "source_relation_not_same_input",
     "candidate_engine_prediction_authority_allowed",
     "no_blocking_qualification",
     "selected_independent_lineage_level",
@@ -1144,7 +1232,7 @@ class EligibleConjuncts:
     extract_review_permits_use: bool
     validity_gates_pass: bool
     identity_equal: bool
-    source_relation_independent_complete_ancestry: bool
+    source_relation_not_same_input: bool
     candidate_engine_prediction_authority_allowed: bool
     no_blocking_qualification: bool
     selected_independent_lineage_level: bool
@@ -1164,9 +1252,7 @@ class EligibleConjuncts:
             "extract_review_permits_use": self.extract_review_permits_use,
             "validity_gates_pass": self.validity_gates_pass,
             "identity_equal": self.identity_equal,
-            "source_relation_independent_complete_ancestry": (
-                self.source_relation_independent_complete_ancestry
-            ),
+            "source_relation_not_same_input": self.source_relation_not_same_input,
             "candidate_engine_prediction_authority_allowed": (
                 self.candidate_engine_prediction_authority_allowed
             ),
@@ -6948,6 +7034,7 @@ def build_conjuncts(
     extract_review_status: str | None,
     comparison_ids: set[str],
     notices: Sequence[Notice],
+    engine: Engine,
     oxygen_balance_effusion_solved: bool = False,
 ) -> EligibleConjuncts:
     quantity = quantity_token(reference.identity) if isinstance(reference.identity, Identity) else None
@@ -6978,8 +7065,11 @@ def build_conjuncts(
             and cev.value is EvidenceClass.ENGINE_PREDICTION
             and authority_allowed(quantity, candidate.authority)
         )
-    independent = (
-        source_relation is SourceRelation.INDEPENDENT and lineage_complete
+    # lineage_complete is the resolver input that produced source_relation.
+    # d-445 reads that token and does not re-impose completeness on unknown.
+    _ = lineage_complete
+    not_same_input = source_relation_not_same_input(
+        source_relation, engine=engine
     )
     # Engine band notices remain visible to the measured report's flagged
     # population. Prediction authority is already gated separately.
@@ -6993,7 +7083,7 @@ def build_conjuncts(
         extract_review_permits_use=extract_review_permits(extract_review_status),
         validity_gates_pass=gates.passed,
         identity_equal=identity_ok,
-        source_relation_independent_complete_ancestry=independent,
+        source_relation_not_same_input=not_same_input,
         candidate_engine_prediction_authority_allowed=cand_ok,
         no_blocking_qualification=not blocking_qualifications(
             quantity,
@@ -23661,6 +23751,10 @@ def _compile_residual_with_lineage(
         rail is Rail.REDOX
         and engine is Engine.INTERNAL_ANALYTICAL
         and quantity is Quantity.FE3_FE2_RATIO
+        # A completed id walk that already shares a calibration work is
+        # SAME_INPUT. The attribution labels below are a separate citation
+        # list and must not relabel that walk as independent.
+        and source_relation is not SourceRelation.SAME_INPUT
     ):
         # The attribution split applies only when both walks are COMPLETE.
         # An unresolved Kress citation, a printed-unresolved coefficient,
@@ -24541,6 +24635,7 @@ def _compile_residual_with_lineage(
         oxygen_balance_effusion_solved=has_own_engine_solved_oxygen_balance(
             prediction.engine, prediction.notices
         ),
+        engine=engine,
     )
     if _uses_defaulted_janaf_conversion_sigma(
         conversion_sigma_confidence_unstated
@@ -24600,7 +24695,11 @@ def _compile_residual_with_lineage(
             score_eligible=eligible,
             assumed_band=True if assumed_details is not None and "band" in assumed_details else None,
             assumed_band_details=assumed_details,
-            exclusions=conjuncts.exclusions(),
+            exclusions=label_source_relation_exclusions(
+                conjuncts.exclusions(),
+                engine=engine,
+                source_relation=source_relation,
+            ),
             notices=notices,
             candidate=candidate.observation_id,
             candidate_request=None,
@@ -29682,7 +29781,36 @@ def _render_score_report_from_payloads_legacy(
             + "\n".join(_score_shard_failure_report_lines(shard_failures))
             + "\n"
         )
+    # Relation breakdown first, assumed-band stratum second. The band
+    # section is not part of the eligibility count.
+    report = _append_source_relation_diagnostics(report, rows, context.observations)
     return format_assumed_band_report(report, aggregate.assumed_bands.payload())
+
+
+def _append_source_relation_diagnostics(
+    report: str,
+    rows: Iterable[Mapping[str, object]],
+    observations: Mapping[str, Observation] | None,
+) -> str:
+    """Append the d-445 breakdown and the overlap diagnostic.
+
+    Both terminal report builders call this once. ``render_score_report``
+    does not call it again: the legacy builder already has.
+    """
+
+    return append_source_relation_diagnostics(
+        report,
+        eligible_source_relation_breakdown(
+            rows,
+            engine_for_row=_engine_from_payload,
+            pending_exclusion=SOURCE_RELATION_SAME_INPUT_PENDING_LINEAGE,
+        ),
+        suspected_calibration_overlaps(
+            rows,
+            observations,
+            engine_for_row=_engine_from_payload,
+        ),
+    )
 
 
 def refusal_census_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
@@ -31890,6 +32018,7 @@ def _render_score_report_from_public_payloads(
         unmapped_legacy_keys=unmapped_legacy_keys,
         circularity_warning=CIRCULARITY_WARNING,
     )
+    report = _append_source_relation_diagnostics(report, rows, observations)
     report = format_assumed_band_report(
         report, _assumed_band_summary(rows, observations)
     )
