@@ -178,7 +178,7 @@ def _build_sim_for_anchor(
 
 
 def _force_vaporock_unavailable(sim: PyrolysisSimulator) -> None:
-    """Mirror tests/chemistry/conftest.py::_force_vaporock_unavailable_for_sim.
+    """Mirror tests/chemistry/support.py::_force_vaporock_unavailable_for_sim.
 
     Patches the simulator's registered VapoRock provider so its
     availability probe returns False; the kernel then falls back to the
