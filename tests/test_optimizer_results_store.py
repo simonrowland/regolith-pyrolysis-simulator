@@ -13,10 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from simulator.corpus_version import (
-    current_corpus_version,
-    interoperable_corpus_versions,
-)
+from simulator.corpus_version import current_corpus_version
 from simulator.chemistry.kernel.dto import DEGRADING_INTENT_RESULT_STATUSES
 from simulator.backend_names import (
     ANALYTICAL_BACKEND_SERIALIZATION_TOKEN,
@@ -2532,7 +2529,6 @@ def test_lookup_fetch_and_selectors_miss_stale_corpus_rows(tmp_path) -> None:
 
 def test_pre_c2a_pressure_optimizer_rows_miss_after_corpus_bump(tmp_path) -> None:
     previous_corpus = "analytical-corpus-2026-07-31-vapour-rail-key-v2"
-    assert previous_corpus in interoperable_corpus_versions()
     spec = _base_spec()
     store = ResultStore(
         tmp_path / "pre-c2a-pressure.sqlite",

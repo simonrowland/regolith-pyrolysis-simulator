@@ -1923,6 +1923,43 @@ def test_optimizer_leaderboard_filters_by_interoperable_corpus_and_labels_legacy
     assert entries["candidate-legacy"]["corpus_version_badge"]["status"] == "legacy"
 
 
+def test_optimizer_leaderboard_excludes_superseded_physics(client) -> None:
+    # Every prior release in the history of data/corpus_version.yaml.
+    superseded = (
+        "analytical-corpus-2026-06-15-v1",
+        "analytical-corpus-2026-06-28-alpha-series-v1",
+        "analytical-corpus-2026-06-28-c7-ca-v1",
+        "analytical-corpus-2026-06-28-feo-ce-v1",
+        "analytical-corpus-2026-06-28-sso-r-p1",
+        "analytical-corpus-2026-06-30-redox-v3-regrind-v1",
+        "analytical-corpus-2026-07-24-b1-vapor-v1",
+        "analytical-corpus-2026-07-31-vapour-rail-key-v2",
+        "analytical-corpus-2026-11-19-c2a-staged-pressure-v1",
+        "analytical-corpus-2026-12-07-ferric-first-c3-shuttle-v1",
+        "analytical-corpus-2026-12-20-mg-ca-reference-v1",
+    )
+    runs_dir = Path(client.application.config["OPTIMIZER_RUNS_DIR"])
+    current = current_corpus_version()
+    _seed_leaderboard_fixture(
+        runs_dir / "run-retired-corpora",
+        [
+            {"candidate_id": version, "oxygen": 99.0, "corpus_version": version}
+            for version in superseded
+        ] + [{"candidate_id": "current", "oxygen": 1.0, "corpus_version": current}],
+    )
+
+    response = client.get(
+        "/api/optimizer/leaderboard"
+        "?feedstock_id=lunar_mare_low_ti&profile_id=oxygen-yield-v1"
+        "&objective=oxygen_kg&limit=20"
+    )
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["accepted_corpus_versions"] == [current]
+    assert [row["candidate_id"] for row in payload["entries"]] == ["current"]
+    assert payload["entries"][0]["corpus_version_badge"]["status"] == "accepted"
+
+
 def test_optimizer_leaderboard_multi_corpus_interoperable_filter(
     client,
     monkeypatch,
