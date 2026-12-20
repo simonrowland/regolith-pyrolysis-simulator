@@ -5,7 +5,7 @@ import math
 from dataclasses import replace
 from itertools import permutations
 from types import MethodType, SimpleNamespace
-from typing import Mapping
+from typing import Any, Mapping
 
 import pytest
 
@@ -14,6 +14,7 @@ from simulator.account_ids import SPENT_REDUCTANT_RESIDUE_ACCOUNT
 from simulator.chemistry.langmuir_knudsen import hertz_knudsen_k_kg_s_m2_pa
 from simulator.optimize import study
 import simulator.optimize.objective as objective_module
+import simulator.reduced_real_determinism as rrd
 from scripts import sso_r_validation_map as validation_map
 from simulator.cost_parameters import CostParameters
 from simulator.core import PyrolysisSimulator
@@ -8457,11 +8458,25 @@ def _consume_cached_equilibrium(
 
     from simulator.reduced_real_determinism import PT0DeterminismStore
 
+    def lookup(
+        artifact,
+        key,
+        *,
+        sim=None,
+        return_decoded=False,
+        **kwargs,
+    ):
+        return (
+            rrd._decode_equilibrium_replay_payload(payload)
+            if return_decoded
+            else payload
+        )
+
     if entry == "replay":
         store = PT0DeterminismStore("replay")
         setattr(store, "_authorize_cached_real_replay", lambda sim, **kwargs: None)
         setattr(store, "_equilibrium_key", lambda sim: {"namespace_id": "stamp"})
-        setattr(store, "_lookup", lambda artifact, key, sim=None: payload)
+        setattr(store, "_lookup", lookup)
         return store.replay_equilibrium(host)
     if entry != "write_through":
         raise AssertionError(entry)
@@ -8469,7 +8484,7 @@ def _consume_cached_equilibrium(
     assert store.write_through_enabled
     setattr(store, "_cached_real_binding_eligible", lambda sim, **kwargs: True)
     setattr(store, "_equilibrium_key", lambda sim: {"namespace_id": "stamp"})
-    setattr(store, "_lookup_optional", lambda artifact, key, **kwargs: payload)
+    setattr(store, "_lookup_optional", lookup)
     result = store.cached_equilibrium(host)
     assert result is not None
     return result
@@ -11572,7 +11587,7 @@ def test_sso2_owner_gate_timeout_uses_flagged_floor_and_completes(monkeypatch):
     from simulator.engine_pool import EngineWorkerTimeout
 
     original_dispatch = PyrolysisSimulator._dispatch_only
-    original_gate_curve = PyrolysisSimulator._melt_redox_liquidus_gate_curve
+    original_gate_record = PyrolysisSimulator._freeze_gate_curve_record
     gate_calls = []
     timeout_curves = []
 
@@ -11582,17 +11597,18 @@ def test_sso2_owner_gate_timeout_uses_flagged_floor_and_completes(monkeypatch):
             raise EngineWorkerTimeout('magemin', 0.01, phase='call')
         return original_dispatch(self, intent, **kwargs)
 
-    def capture_gate_curve(self, *args, **kwargs):
-        curve = original_gate_curve(self, *args, **kwargs)
+    def capture_gate_record(self, *args, **kwargs):
+        record = original_gate_record(self, *args, **kwargs)
+        curve = record.get('curve') if isinstance(record, dict) else None
         if isinstance(curve, dict) and 'gate_provider_refusal' in curve:
             timeout_curves.append(curve)
-        return curve
+        return record
 
     monkeypatch.setattr(PyrolysisSimulator, '_dispatch_only', timeout_gate)
     monkeypatch.setattr(
         PyrolysisSimulator,
-        '_melt_redox_liquidus_gate_curve',
-        capture_gate_curve,
+        '_freeze_gate_curve_record',
+        capture_gate_record,
     )
     execution = build_sso2_owner_recipe_execution(hours=9)
 

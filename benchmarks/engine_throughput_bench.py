@@ -24,7 +24,7 @@ import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Sequence
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -52,7 +52,18 @@ POWER_SOC_MIN_PERCENT = 20
 MEASUREMENT_INVALID_EXIT_CODE = 75
 OPTIMIZER_STAGE_NAME = "optimizer_60h_eval"
 OPTIMIZER_STAGE_HORIZON_HOURS = 60
+# The stage name identifies the profile's authored run budget. A C0 evaluation
+# follows the complete AUTO_APPLY campaign chain; completed work is measured
+# from the executor trace and independently counted simulator steps.
+OPTIMIZER_PROFILE_RUN_HOURS = 60
 OPTIMIZER_STAGE_TRIALS = 5
+# Source: the owner-ratified estimate in tests/suite_shape_guard.py's heavy
+# roster is 1,283 CPU-s for one complete C0-to-C6 chain.
+OPTIMIZER_STAGE_CHAIN_CPU_ESTIMATE_S = 1283
+OPTIMIZER_REBASELINE_REASON = (
+    "optimizer_60h_eval needs rebaseline on the reference machine after "
+    "b-080 full-chain workload; owner action"
+)
 # Corrected 2026-07-25 (milestone review F1 follow-through): the loose
 # substring match had classified this M5 MAX box as plain "M5", so the
 # baselines were seeded under a wrong label. The canonical class is
@@ -66,6 +77,22 @@ STAGE_NAMES = (
     "runner_fixture_replay",
     OPTIMIZER_STAGE_NAME,
 )
+STAGE_HOT_PATHS = {
+    "internal_analytical_equilibrium": (
+        "PyrolysisSimulator._internal_analytical_equilibrium"
+    ),
+    "vapor_pressure_eval": "effective_equilibrium_pressure_Pa",
+    "sim_step_c2a_hour": (
+        "PyrolysisSimulator.step -> _internal_analytical_equilibrium"
+    ),
+    "condensation_route_hour": (
+        "CondensationModel.route -> _condensation_efficiency"
+    ),
+    "runner_fixture_replay": (
+        "simulator.runner.main -> PyrolysisSimulator.step"
+    ),
+    OPTIMIZER_STAGE_NAME: "PyrolysisSimulator.step during optimizer evaluate",
+}
 TEMPERATURES_K = (1273.15, 1573.15, 1873.15)
 # Premise: one runner replay is about 5 s wall and its isolated
 # warmup-plus-three-trial stage is under 23 s wall on this class. Algebra:
@@ -481,7 +508,7 @@ def _internal_equilibrium_trial_factory(
             hot_path_calls=hot_path_calls,
             cpu_seconds=cpu_seconds,
             details={
-                "hot_path": "PyrolysisSimulator._internal_analytical_equilibrium",
+                "hot_path": STAGE_HOT_PATHS["internal_analytical_equilibrium"],
                 "fixed_melt_species": len(sim.melt.composition_kg),
             },
         )
@@ -543,7 +570,7 @@ def _vapor_pressure_trial_factory(
             hot_path_calls=hot_path_calls,
             cpu_seconds=cpu_seconds,
             details={
-                "hot_path": "effective_equilibrium_pressure_Pa",
+                "hot_path": STAGE_HOT_PATHS["vapor_pressure_eval"],
                 "roster": roster,
                 "temperatures_K": TEMPERATURES_K,
             },
@@ -595,8 +622,7 @@ def _sim_step_trial_factory(
             hot_path_calls=counter["equilibrium_calls"],
             cpu_seconds=cpu_seconds,
             details={
-                "hot_path": "PyrolysisSimulator.step -> "
-                "_internal_analytical_equilibrium",
+                "hot_path": STAGE_HOT_PATHS["sim_step_c2a_hour"],
                 "campaign": sim.melt.campaign.name,
                 "measured_campaign_hour": sim.melt.campaign_hour,
             },
@@ -672,8 +698,7 @@ def _condensation_trial_factory(
             hot_path_calls=counter["efficiency_calls"],
             cpu_seconds=cpu_seconds,
             details={
-                "hot_path": "CondensationModel.route -> "
-                "_condensation_efficiency",
+                "hot_path": STAGE_HOT_PATHS["condensation_route_hour"],
                 "flux_species": tuple(sorted(flux.species_kg_hr)),
             },
         )
@@ -800,7 +825,7 @@ def _runner_trial_factory() -> Callable[[], TrialObservation]:
             hot_path_calls=int(counter["step_calls"]),
             cpu_seconds=cpu_seconds,
             details={
-                "hot_path": "simulator.runner.main -> PyrolysisSimulator.step",
+                "hot_path": STAGE_HOT_PATHS["runner_fixture_replay"],
                 "fixture": str(fixture_path.relative_to(REPO_ROOT)),
                 "hours_replayed": int(counter["hours_completed"]),
             },
@@ -975,6 +1000,92 @@ def _measure_optimizer_60h_eval_stage(
             "trial_records": trial_records,
         },
     }
+
+
+def _optimizer_campaign_limits(
+    profile: Mapping[str, Any],
+    setpoints: Mapping[str, Any],
+) -> tuple[tuple[str, ...], dict[str, float]]:
+    """Derive the AUTO_APPLY route and its configured duration caps."""
+    from simulator.campaigns import CampaignManager
+    from simulator.state import BatchRecord, CampaignPhase
+
+    run_options = dict(profile.get("run", {}))
+    run_options.update(
+        profile.get("fidelities", {}).get("internal-analytical", {})
+    )
+    manager = CampaignManager(dict(setpoints))
+    manager.c5_enabled = bool(run_options.get("c5_enabled", False))
+    record = BatchRecord(
+        feedstock_key=str(profile.get("feedstock", "")),
+        track=str(run_options.get("track", "pyrolysis")),
+    )
+    start = CampaignManager.campaign_phases_for_id(
+        str(run_options.get("campaign", ""))
+    )
+    assert len(start) == 1, f"expected one optimizer start phase, got {start!r}"
+    phases = manager.auto_apply_sequence(start[0], record)
+
+    duration_caps: dict[str, float] = {}
+    for phase in phases:
+        if phase is CampaignPhase.C2A_STAGED:
+            cap_h = manager._configured_staged_max_hold_hr(phase)
+        elif phase is CampaignPhase.C3_NA and manager._pending_c3_na_scoped_overrides:
+            cap_h = float(
+                manager._pending_c3_na_scoped_overrides["staged_duration_h"]
+            )
+        elif phase is CampaignPhase.C4:
+            acquisition_h, _ = manager._c4_target_acquisition_limit()
+            process_h, _ = manager._c4_process_wall_clock_limit()
+            cap_h = acquisition_h + process_h
+        elif phase is CampaignPhase.C2A and manager._pending_post_mg_c2a_overrides:
+            cap_h = float(manager._pending_post_mg_c2a_overrides["max_hours"])
+        else:
+            cap_h = manager._max_hold_hr(phase)
+        assert math.isfinite(float(cap_h)) and float(cap_h) > 0.0
+        duration_caps[phase.name] = float(cap_h)
+
+    return tuple(phase.name for phase in phases), duration_caps
+
+
+def _assert_optimizer_campaign_work(
+    *,
+    step_calls: int,
+    campaign_stops: Sequence[Mapping[str, Any]],
+    expected_campaigns: Sequence[str],
+    duration_caps: Mapping[str, float],
+) -> int:
+    """Check independent step volume against completed executor trace hours."""
+    campaign_names = tuple(
+        str(stop.get("campaign") or "") for stop in campaign_stops
+    )
+    assert campaign_names == tuple(expected_campaigns), (
+        f"completed campaign chain={campaign_names!r}, "
+        f"AUTO_APPLY chain={tuple(expected_campaigns)!r}"
+    )
+    trace_hours = 0
+    for stop in campaign_stops:
+        campaign = str(stop.get("campaign") or "")
+        duration_h = float(stop["duration_h"])
+        assert math.isfinite(duration_h) and duration_h > 0.0, (
+            f"{campaign}: completed duration must be positive and finite, "
+            f"got {duration_h!r}"
+        )
+        assert duration_h.is_integer(), (
+            f"{campaign}: one simulator step represents one whole hour, "
+            f"got duration {duration_h!r}"
+        )
+        if campaign in duration_caps:
+            assert duration_h <= duration_caps[campaign], (
+                f"{campaign}: duration {duration_h:g} h exceeds configured "
+                f"cap {duration_caps[campaign]:g} h"
+            )
+        trace_hours += int(duration_h)
+    assert step_calls == trace_hours, (
+        f"PyrolysisSimulator.step calls={step_calls}, completed executor "
+        f"campaign trace={trace_hours} h"
+    )
+    return trace_hours
 
 
 def _measure_one(stage: str) -> dict[str, Any]:

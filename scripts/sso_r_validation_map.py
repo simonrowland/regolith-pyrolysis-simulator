@@ -491,6 +491,8 @@ def run_row(
     sim.melt.target_temperature_C = float(temperature_C)
     _configure_gas_state(sim, gas)
     pinned_hour = int(sim.melt.hour)
+    # Hold one production authority through this sampled row's redox updates.
+    sim._melt_redox_gate_authority_row_pin_hour = pinned_hour
     sim._establish_melt_redox_gate_authority_for_current_hour()
     T_K = float(temperature_C) + 273.15
     sim._re_reference_melt_fO2_to_temperature(T_K)
@@ -693,6 +695,7 @@ def run_row(
         and not row["ferric_divergence_material"]
     )
     sim._clear_melt_redox_gate_authority_for_completed_hour(pinned_hour)
+    sim._melt_redox_gate_authority_row_pin_hour = None
     return row
 
 

@@ -32,11 +32,12 @@ chunk-20/Phase-A-cohort-1 acceptance criterion.
 
 from __future__ import annotations
 
-from collections import Counter
 import hashlib
+import json
 import math
 import sqlite3
 import warnings
+from collections import Counter
 from pathlib import Path
 from typing import Mapping
 
@@ -46,7 +47,11 @@ import yaml
 from scripts import cache_convert
 from scripts import grid_pregrind
 from simulator.corpus_version import current_corpus_version
-from simulator.reduced_real_determinism import validated_rekey_corpus_version
+import simulator.reduced_real_determinism as rrd
+from simulator.reduced_real_determinism import (
+    PT1PersistentStoreCorrupt,
+    validated_rekey_corpus_version,
+)
 from scripts import rekey_cache_engine_identity as rekey
 from scripts import sso_r_validation_map
 from scripts import validate_cache_c4_interpolation as c4_validation
@@ -2145,6 +2150,300 @@ def test_f354_physics_derivation_failure_rolls_back_identity_rewrite(
     assert replay_scope == "stale-scope"
 
 
+def test_rekey_legacy_h40_index_rejects_subnormal_derived_distance(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "legacy-subnormal-h40.db"
+    key = {
+        "backend": {"backend_name": "alphamelts"},
+        "engine_version": "legacy-engine",
+        "namespace_id": "legacy-subnormal-test",
+        "composition_mol_fraction": [["FeO", 0.5], ["SiO2", 0.5]],
+        "controls": {"T_K": 5e-324},
+    }
+    key_bytes = rekey.canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"""
+            CREATE TABLE {rekey.PT1_EQUILIBRIUM_TABLE} (
+                key_hash TEXT PRIMARY KEY,
+                key_sha256 TEXT,
+                key_bytes BLOB,
+                engine_version TEXT,
+                corpus_version TEXT,
+                physics_bucket_h40_distance REAL
+            )
+            """
+        )
+        conn.execute(
+            f"INSERT INTO {rekey.PT1_EQUILIBRIUM_TABLE} VALUES (?, ?, ?, ?, ?, ?)",
+            (key_hash, key_hash, key_bytes, "legacy-engine", None, None),
+        )
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="stored request key is not indexable during rekey",
+    ):
+        rekey.rekey_cache(
+            db_path,
+            target_corpus_version=current_corpus_version(),
+        )
+
+    with sqlite3.connect(db_path) as conn:
+        corpus_version, stored_key_bytes, distance = conn.execute(
+            f"SELECT corpus_version, key_bytes, physics_bucket_h40_distance "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    assert corpus_version is None
+    assert stored_key_bytes == key_bytes
+    assert distance is None
+
+
+def test_rekey_legacy_bucket_columns_keeps_layout_without_ladder_columns(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_path = tmp_path / "legacy-bucket-without-ladder.db"
+    key = {
+        "backend": {"backend_name": "alphamelts"},
+        "engine_version": "legacy-engine",
+        "namespace_id": "legacy-partial-index-test",
+        "composition_mol_fraction": [["FeO", 0.5], ["SiO2", 0.5]],
+        "controls": {"T_K": 1500.0},
+    }
+    key_bytes = rekey.canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    original_derive = rrd._derive_pt1_key_indexes
+    derive_calls = []
+
+    def count_derive(derived_key, *, include_ladder_distances=True):
+        derive_calls.append(derived_key)
+        return original_derive(
+            derived_key,
+            include_ladder_distances=include_ladder_distances,
+        )
+
+    monkeypatch.setattr(rekey, "_derive_pt1_key_indexes", count_derive)
+    monkeypatch.setattr(rrd, "_derive_pt1_key_indexes", count_derive)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"""
+            CREATE TABLE {rekey.PT1_EQUILIBRIUM_TABLE} (
+                key_hash TEXT PRIMARY KEY,
+                key_sha256 TEXT,
+                key_bytes BLOB,
+                engine_version TEXT,
+                corpus_version TEXT,
+                physics_bucket_schema_version TEXT,
+                physics_bucket_sha256 TEXT,
+                replay_scope_sha256 TEXT,
+                physics_key_bytes BLOB
+            )
+            """
+        )
+        conn.execute(
+            f"INSERT INTO {rekey.PT1_EQUILIBRIUM_TABLE} VALUES "
+            "(?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                key_hash,
+                key_hash,
+                key_bytes,
+                "legacy-engine",
+                None,
+                None,
+                None,
+                None,
+                None,
+            ),
+        )
+
+    result = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=current_corpus_version(),
+    )
+
+    with sqlite3.connect(db_path) as conn:
+        columns = {
+            row[1]
+            for row in conn.execute(
+                f"PRAGMA table_info({rekey.PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+        stored_key_bytes, bucket_schema, bucket_hash, replay_scope, bucket_bytes = (
+            conn.execute(
+                f"SELECT key_bytes, physics_bucket_schema_version, "
+                "physics_bucket_sha256, replay_scope_sha256, physics_key_bytes "
+                f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+            ).fetchone()
+        )
+    assert result.rows_updated == 1
+    assert not any(
+        rrd._physics_ladder_hash_column(rung_tag) in columns
+        or rrd._physics_ladder_distance_column(rung_tag) in columns
+        for rung_tag, _sig_figs in rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS
+    )
+    assert json.loads(stored_key_bytes)["corpus_version"] == current_corpus_version()
+    assert bucket_schema == rrd.PHYSICS_BUCKET_SCHEMA_VERSION
+    assert bucket_hash
+    assert replay_scope
+    assert bucket_bytes
+    assert len(derive_calls) == 1
+
+
+def test_rekey_legacy_invalid_control_is_typed_corruption_and_rolls_back(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "legacy-invalid-control.db"
+    key = {
+        "backend": {"backend_name": "alphamelts"},
+        "engine_version": "legacy-engine",
+        "namespace_id": "legacy-invalid-control-test",
+        "composition_mol_fraction": [["FeO", 0.5], ["SiO2", 0.5]],
+        "controls": {"T_K": "bad"},
+    }
+    key_bytes = rekey.canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"""
+            CREATE TABLE {rekey.PT1_EQUILIBRIUM_TABLE} (
+                key_hash TEXT PRIMARY KEY,
+                key_sha256 TEXT,
+                key_bytes BLOB,
+                engine_version TEXT,
+                corpus_version TEXT,
+                replay_scope_sha256 TEXT
+            )
+            """
+        )
+        conn.execute(
+            f"INSERT INTO {rekey.PT1_EQUILIBRIUM_TABLE} VALUES (?, ?, ?, ?, ?, ?)",
+            (key_hash, key_hash, key_bytes, "legacy-engine", None, "stale-scope"),
+        )
+
+    with pytest.raises(PT1PersistentStoreCorrupt):
+        rekey.rekey_cache(
+            db_path,
+            target_corpus_version=current_corpus_version(),
+        )
+
+    with sqlite3.connect(db_path) as conn:
+        corpus_version, stored_key_bytes, replay_scope = conn.execute(
+            f"SELECT corpus_version, key_bytes, replay_scope_sha256 "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    assert corpus_version is None
+    assert stored_key_bytes == key_bytes
+    assert replay_scope == "stale-scope"
+
+
+def test_rekey_legacy_bucket_schema_without_bucket_bytes_is_updated(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "legacy-bucket-schema-without-bytes.db"
+    key = {
+        "backend": {"backend_name": "alphamelts"},
+        "engine_version": "legacy-engine",
+        "namespace_id": "legacy-partial-bucket-test",
+        "composition_mol_fraction": [["FeO", 0.5], ["SiO2", 0.5]],
+        "controls": {"T_K": 1500.0},
+    }
+    key_bytes = rekey.canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"""
+            CREATE TABLE {rekey.PT1_EQUILIBRIUM_TABLE} (
+                key_hash TEXT PRIMARY KEY,
+                key_sha256 TEXT,
+                key_bytes BLOB,
+                engine_version TEXT,
+                corpus_version TEXT,
+                physics_bucket_schema_version TEXT,
+                physics_bucket_sha256 TEXT
+            )
+            """
+        )
+        conn.execute(
+            f"INSERT INTO {rekey.PT1_EQUILIBRIUM_TABLE} VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                key_hash,
+                key_hash,
+                key_bytes,
+                "legacy-engine",
+                None,
+                None,
+                None,
+            ),
+        )
+
+    result = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=current_corpus_version(),
+    )
+
+    with sqlite3.connect(db_path) as conn:
+        columns = {
+            row[1]
+            for row in conn.execute(
+                f"PRAGMA table_info({rekey.PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+        bucket_schema, bucket_hash = conn.execute(
+            f"SELECT physics_bucket_schema_version, physics_bucket_sha256 "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    assert result.rows_updated == 1
+    assert bucket_schema == rrd.PHYSICS_BUCKET_SCHEMA_VERSION
+    assert bucket_hash
+    assert "physics_key_bytes" not in columns
+
+
+def test_rekey_rejects_legacy_key_that_is_not_a_json_object(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "legacy-non-object-key.db"
+    _write_rekey_table_with_physics_column(db_path)
+    key_bytes = b"[]"
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET key_hash = ?, key_sha256 = ?, key_bytes = ?",
+            (key_hash, key_hash, key_bytes),
+        )
+
+    with pytest.raises(PT1PersistentStoreCorrupt, match="not an object"):
+        rekey.rekey_cache(
+            db_path,
+            target_corpus_version=current_corpus_version(),
+            dry_run=True,
+        )
+
+
+def test_rekey_rejects_non_object_legacy_key_with_stale_hash(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "legacy-non-object-key-stale-hash.db"
+    _write_rekey_table_with_physics_column(db_path)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} SET key_bytes = ?",
+            (b"[]",),
+        )
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="key bytes hash mismatch",
+    ):
+        rekey.rekey_cache(
+            db_path,
+            target_corpus_version=current_corpus_version(),
+            dry_run=True,
+        )
+
+
 def test_f360_rekey_rejects_undeclared_corpus_version() -> None:
     with pytest.raises(SystemExit, match="not declared interoperable"):
         validated_rekey_corpus_version("analytical-corpus-typo")
@@ -2217,6 +2516,29 @@ def test_f361_c4_validation_reconstructs_stored_replay_scope(
         c4_validation._validated_replay_scope({}, "provider-derived-scope")
         == "provider-derived-scope"
     )
+
+
+def test_c4_validation_refuses_generated_pt1_columns(tmp_path: Path) -> None:
+    db_path = tmp_path / "generated-codec-c4.sqlite"
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"""
+            CREATE TABLE {c4_validation.TABLE} (
+                key_hash TEXT PRIMARY KEY,
+                artifact TEXT,
+                key_bytes BLOB,
+                payload_bytes BLOB,
+                replay_scope_sha256 TEXT,
+                payload_codec_version INTEGER GENERATED ALWAYS AS (0) VIRTUAL
+            )
+            """
+        )
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="hidden or generated column",
+    ):
+        c4_validation.validate(db_path, sample_limit=1)
 
 
 def _native_parity_rows() -> tuple[dict, dict]:

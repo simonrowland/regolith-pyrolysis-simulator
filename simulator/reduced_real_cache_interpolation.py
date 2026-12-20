@@ -12,6 +12,8 @@ from simulator.reduced_real_determinism import (
     _composition_items,
     _physics_bucket_consumes_log_fO2,
     _physics_bucket_consumes_pO2_bar,
+    _replay_key_composition_shape,
+    _replay_key_control_shape,
     _replay_scope_hash,
     canonical_physics_bucket_key_from_replay_key,
     physics_control_rung_error_budget,
@@ -31,6 +33,22 @@ INTERPOLATION_COORDINATE_EPS = 1.0e-12
 INTERPOLATION_ERROR_TERM = "cached_interpolated_neighbor_disagreement"
 
 
+def _interpolation_control_names(key: Mapping[str, Any]) -> list[str]:
+    control_names = ["T_K"]
+    controls = key.get("controls", {})
+    if not isinstance(controls, Mapping):
+        return control_names
+    # Temperature remains an interpolation coordinate when omitted from a
+    # replay key; the established coordinate default is zero kelvin.
+    if controls.get("pressure_bar") is not None:
+        control_names.append("pressure_bar")
+    if _physics_bucket_consumes_pO2_bar(key) and controls.get("pO2_bar") is not None:
+        control_names.append("pO2_bar")
+    if _physics_bucket_consumes_log_fO2(key) and controls.get("log_fO2") is not None:
+        control_names.append("log_fO2")
+    return control_names
+
+
 def interpolation_feature_spec(key: Mapping[str, Any]) -> tuple[list[str], list[str]]:
     species = sorted(
         {
@@ -40,16 +58,20 @@ def interpolation_feature_spec(key: Mapping[str, Any]) -> tuple[list[str], list[
             )
         }
     )
-    control_names: list[str] = ["T_K"]
-    controls = key.get("controls", {})
-    if isinstance(controls, Mapping):
-        if controls.get("pressure_bar") is not None:
-            control_names.append("pressure_bar")
-        if _physics_bucket_consumes_pO2_bar(key) and controls.get("pO2_bar") is not None:
-            control_names.append("pO2_bar")
-        if _physics_bucket_consumes_log_fO2(key) and controls.get("log_fO2") is not None:
-            control_names.append("log_fO2")
-    return species, control_names
+    return species, _interpolation_control_names(key)
+
+
+def interpolation_key_domain_violation(
+    key: Mapping[str, Any],
+) -> str | None:
+    """Validate a stored key's own coordinates before it can be a neighbor."""
+
+    _composition, composition_error = _replay_key_composition_shape(key)
+    if composition_error is not None:
+        return composition_error
+
+    _controls, controls_error = _replay_key_control_shape(key)
+    return controls_error
 
 
 def interpolation_coordinate_vector(
@@ -83,6 +105,8 @@ def greedy_nearest_neighbors(
 ) -> list[dict[str, Any]]:
     if not candidates:
         return []
+    if interpolation_key_domain_violation(query_key) is not None:
+        return []
     species_order, control_names = interpolation_feature_spec(query_key)
     query_vector = interpolation_coordinate_vector(
         query_key,
@@ -97,6 +121,11 @@ def greedy_nearest_neighbors(
             candidate_key,
         ):
             continue
+        if interpolation_key_domain_violation(candidate_key) is not None:
+            continue
+        candidate_controls = candidate_key.get("controls", {})
+        if not isinstance(candidate_controls, Mapping):
+            continue
         candidate_vector = interpolation_coordinate_vector(
             candidate_key,
             species_order=species_order,
@@ -110,11 +139,15 @@ def greedy_nearest_neighbors(
             query_vector,
             candidate_vector,
         )
+        if not math.isfinite(composition_distance) or not math.isfinite(
+            total_distance
+        ):
+            continue
         scored.append(
             (
                 composition_distance,
                 total_distance,
-                float(candidate_key.get("controls", {}).get("T_K", 0.0) or 0.0),
+                float(candidate_controls.get("T_K", 0.0) or 0.0),
                 str(candidate.get("key_hash", "")),
                 candidate,
             )
@@ -737,23 +770,37 @@ def _operating_point_differs(
 
 
 def _euclidean_distance(left: Sequence[float], right: Sequence[float]) -> float:
-    return math.sqrt(
-        sum((float(a) - float(b)) ** 2 for a, b in zip(left, right, strict=False))
+    try:
+        squared_distance = sum(
+            (float(a) - float(b)) ** 2
+            for a, b in zip(left, right, strict=False)
+        )
+    except OverflowError:
+        return math.inf
+    return (
+        math.sqrt(squared_distance)
+        if math.isfinite(squared_distance)
+        else math.inf
     )
 
 
-def _standardized_distance(
-    left: Sequence[float],
-    right: Sequence[float],
-) -> float:
+def _standardized_distance(left: Sequence[float], right: Sequence[float]) -> float:
     if not left:
         return 0.0
     scales = [max(abs(value), 1.0e-9) for value in left]
-    deltas = [
-        (float(a) - float(b)) / scale
-        for a, b, scale in zip(left, right, scales, strict=False)
-    ]
-    return math.sqrt(sum(delta * delta for delta in deltas))
+    try:
+        deltas = [
+            (float(a) - float(b)) / scale
+            for a, b, scale in zip(left, right, scales, strict=False)
+        ]
+        squared_distance = sum(delta * delta for delta in deltas)
+    except OverflowError:
+        return math.inf
+    return (
+        math.sqrt(squared_distance)
+        if math.isfinite(squared_distance)
+        else math.inf
+    )
 
 
 def _axis_aligned_bracketed(

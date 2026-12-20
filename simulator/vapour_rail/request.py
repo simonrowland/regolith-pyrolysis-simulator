@@ -1485,11 +1485,19 @@ def refusal_closure(
                             "intrinsic_melt oxygen fugacity must be finite and positive",
                             source_reaction_activity=source_reaction_activity,
                         )
-                evaluation = compiled.evaluator.evaluate(
-                    state.temperature_K,
-                    source_activity=source_activity,
-                    pO2_bar=evaluator_fO2_bar,
+                provenance = state.source_reaction_activity_provenance.get(
+                    rule.species_id, {}
                 )
+                from simulator.vapour_rail.run_disclosure import (
+                    _source_domain_disclosure,
+                )
+
+                with _source_domain_disclosure(provenance):
+                    evaluation = compiled.evaluator.evaluate(
+                        state.temperature_K,
+                        source_activity=source_activity,
+                        pO2_bar=evaluator_fO2_bar,
+                    )
                 pressure_pa = evaluation.pressure_pa
                 # VR-11: thread real evaluator range/acquisition state — never
                 # synthesize out_of_range=false when the evaluator fired
@@ -1509,22 +1517,41 @@ def refusal_closure(
                 provenance = state.source_reaction_activity_provenance.get(
                     rule.species_id, {}
                 )
-                source_notice = provenance.get("extrapolation_notice")
-                if source_notice is None:
-                    # Floor inversion uses the same public extra field as
-                    # temperature-range extrapolation (diagnostics.py /
-                    # runner Pareto copy extra.extrapolation_notice).
-                    source_notice = provenance.get("floor_inversion_notice")
-                if source_notice is not None:
-                    # Keep the melt source's band/reason attached to its public
-                    # pressure answer, through the existing extensible carrier.
-                    evaluation_extra["extrapolation_notice"] = dict(source_notice)
-                eval_notice = getattr(evaluation, "extrapolation_notice", None)
-                if (
-                    eval_notice is not None
-                    and "extrapolation_notice" not in evaluation_extra
-                ):
-                    evaluation_extra["extrapolation_notice"] = dict(eval_notice)
+                # Carry every source and evaluator notice. The request path
+                # keeps its green primary order: an explicit source notice,
+                # then the evaluator's primary. List-valued source notices
+                # stay plural and cannot displace that primary.
+                from simulator.vapour_rail.instrumentation import (
+                    apply_public_carrier_notices,
+                    explicit_singular_notice,
+                    merge_public_notice,
+                )
+
+                source_notice = explicit_singular_notice(
+                    provenance,
+                    (
+                        "extrapolation_notice",
+                        "floor_inversion_notice",
+                    )
+                )
+                evaluation_notice = explicit_singular_notice(
+                    evaluation,
+                    "extrapolation_notice",
+                )
+                primary_notice = source_notice or evaluation_notice
+                if isinstance(primary_notice, Mapping):
+                    merge_public_notice(
+                        evaluation_extra,
+                        "extrapolation_notice",
+                        primary_notice,
+                    )
+                apply_public_carrier_notices(evaluation_extra, provenance)
+                apply_public_carrier_notices(evaluation_extra, evaluation)
+                if not isinstance(primary_notice, Mapping):
+                    # Carrier merging preserves every notice in the plural
+                    # field. It must not choose a primary from a plural-only
+                    # extrapolation receipt.
+                    evaluation_extra.pop("extrapolation_notice", None)
                 if _unit_activity_note is not None:
                     from simulator.silent_zero import merge_notes_into_mapping
 

@@ -24,7 +24,9 @@ from simulator.engine_binding_admission import (
     live_cache_eligibility,
     version_getter_provenance,
 )
-from simulator.reduced_real_determinism import PT0DeterminismStore
+from simulator.reduced_real_determinism import (
+    PT0DeterminismStore,
+)
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -955,7 +957,14 @@ def test_magemin_binding_probe_forwards_redox_state_to_request(
     monkeypatch.setattr(
         admission,
         'selected_binding_provenance',
-        lambda *_args: {'binding_provenance_verifiable': True},
+        lambda *_args: {
+            'binding_provenance_verifiable': True,
+            'runtime_version': {
+                'tag': 'value',
+                'value': 'MAGEMin fixture runtime',
+                'reason': None,
+            },
+        },
     )
     monkeypatch.setattr(
         'engines.magemin.provider.MAGEMinShadowProvider',
@@ -1075,15 +1084,20 @@ def test_gate_replay_skips_unadmitted_optional_fallback_candidate(
                 "receipt missing",
             )
 
-    def lookup(_artifact, keys, *, sim):
+    def lookup(
+        _artifact,
+        keys,
+        *,
+        sim,
+        return_decoded=False,
+    ):
         lookup_keys.extend(keys)
         return {
-            "curve": {
-                "source": "gate_liquid_fraction",
-                "solidus_T_C": 1000.0,
-                "liquidus_T_C": 1300.0,
-                "path": [],
-            }
+            "source": "gate_liquid_fraction",
+            "solidus_T_C": 1000.0,
+            "liquidus_T_C": 1300.0,
+            "is_liquidus_floor": False,
+            "path": ((1000.0, 0.0), (1300.0, 1.0)),
         }
 
     monkeypatch.setattr(store, "_authorize_cached_real_replay", authorize)
@@ -1329,6 +1343,53 @@ def test_gate_curve_memo_is_receipt_free_and_still_records_notice_once(
     assert len(notice["notices"]) == 1
     assert notice["notices"][0]["identity"] == SYNTHETIC_IDENTITY.as_dict()
     assert notice["notices"][0]["reason"] == "receipt missing"
+
+
+def test_gate_curve_memo_reuse_is_ineligible_without_verifiable_producer_provenance(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    missing_receipt = tmp_path / "missing-binding-admission.json"
+    provenance = {
+        "binding_provenance_verifiable": False,
+        "runtime_artifact": "test-only",
+    }
+    monkeypatch.setattr(
+        admission,
+        "binding_receipt_path",
+        lambda *_args, **_kwargs: missing_receipt,
+    )
+    monkeypatch.setattr(
+        admission,
+        "selected_binding_identities",
+        lambda _sim, *, artifact, provider_role=None: (
+            (SYNTHETIC_IDENTITY,)
+            if artifact == "freeze_gate_curve"
+            else ()
+        ),
+    )
+    monkeypatch.setattr(
+        admission,
+        "selected_binding_provenance",
+        lambda _identity, _sim, _backend=None: provenance,
+    )
+    sim = SimpleNamespace(_stage0_sulfur_input_ppm=lambda: 0.0)
+
+    evidence = admission.gate_curve_memo_evidence(
+        sim,
+        SYNTHETIC_CURVE,
+        include_selected_bindings=True,
+    )
+    assert evidence.producer_evidence == "unproven"
+    assert not evidence.eligible
+    origin = {"producer_evidence": evidence.producer_evidence}
+    assert not admission.gate_curve_memo_reuse_eligible(
+        sim,
+        SYNTHETIC_CURVE,
+        origin,
+        fresh_evidence=False,
+        evidence=evidence,
+    )
 
 
 def test_gate_curve_memo_malformed_configuration_raises_typed_error() -> None:
@@ -1767,7 +1828,13 @@ def test_live_admission_error_does_not_keep_provider_finalizer_alive(
             patch.setattr(
                 admission,
                 "current_backend_provenance",
-                lambda _identity, _backend: {"runtime_version": "fixture"},
+                lambda _identity, _backend: {
+                    "runtime_version": {
+                        "tag": "value",
+                        "value": "MAGEMin fixture runtime",
+                        "reason": None,
+                    },
+                },
             )
             patch.setattr(admission, "authorize_binding", reject)
             admission.publish_live_backend_admission(provider.backend)

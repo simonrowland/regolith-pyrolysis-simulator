@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,6 +15,7 @@ from simulator.backends import (
     requires_stage0_subprocess,
 )
 from simulator.config import load_config_bundle
+from simulator.melt_backend.base import EquilibriumResult
 from simulator.grind_preflight import (
     GRIND_STAGE0_NOT_APPLICABLE_FEEDSTOCK_IDS,
     GrindSourceGateError,
@@ -25,6 +27,12 @@ from simulator.grind_preflight import (
     assert_strict_vapor_result_store,
     assert_strict_vapor_source_report,
     vapor_pressure_source_report_from_sim,
+)
+from simulator.optimize.results_store import _decode_result_payload
+from simulator import reduced_real_determinism as rrd
+from simulator import grind_preflight
+from tests.test_reduced_real_pt0_determinism import (
+    _put_strict_pt1_equilibrium_row,
 )
 
 
@@ -341,6 +349,57 @@ def _write_pt1_store(
         )
 
 
+def _add_pt1_row_checksums(db_path: Path, *, store_stamp: str | None = None) -> str:
+    with sqlite3.connect(db_path) as conn:
+        columns = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({rrd.PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+        for column in ("key_sha256", "payload_sha256"):
+            if column not in columns:
+                conn.execute(
+                    f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+                    f"ADD COLUMN {column} TEXT"
+                )
+        if store_stamp is not None and "store_schema_version" not in columns:
+            conn.execute(
+                f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+                "ADD COLUMN store_schema_version TEXT"
+            )
+        key_bytes, payload_bytes = conn.execute(
+            f"SELECT key_bytes, payload_bytes "
+            f"FROM {rrd.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+        key_bytes = rrd.canonical_json_bytes(json.loads(key_bytes))
+        payload_bytes = rrd.canonical_json_bytes(json.loads(payload_bytes))
+        key_hash = hashlib.sha256(key_bytes).hexdigest()
+        assignments = [
+            "key_hash = ?",
+            "key_sha256 = ?",
+            "payload_sha256 = ?",
+            "key_bytes = ?",
+            "payload_bytes = ?",
+        ]
+        values: list[object] = [
+            key_hash,
+            key_hash,
+            hashlib.sha256(payload_bytes).hexdigest(),
+            sqlite3.Binary(key_bytes),
+            sqlite3.Binary(payload_bytes),
+        ]
+        if store_stamp is not None:
+            assignments.append("store_schema_version = ?")
+            values.append(store_stamp)
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            f"SET {', '.join(assignments)}",
+            tuple(values),
+        )
+    return key_hash
+
+
 def test_strict_vapor_config_rejects_fallback_enabled() -> None:
     with pytest.raises(GrindSourceGateError, match="allow_fallback_vapor"):
         assert_strict_vapor_config(
@@ -371,7 +430,7 @@ def test_strict_vapor_result_store_accepts_all_builtin_authoritative_with_sio_wa
         },
     )
 
-    summary = assert_strict_vapor_result_store(db_path)
+    summary = assert_strict_vapor_result_store(db_path, _decode_result_payload)
 
     assert summary == {"rows": 1, "vapor_active_rows": 1, "source_reports": 1}
 
@@ -569,7 +628,7 @@ def test_strict_vapor_result_store_rejects_builtin_fallback_report(
     )
 
     with pytest.raises(GrindSourceGateError, match="builtin_fallback"):
-        assert_strict_vapor_result_store(db_path)
+        assert_strict_vapor_result_store(db_path, _decode_result_payload)
 
 
 def test_strict_vapor_result_store_rejects_kernel_fallback_key(
@@ -586,7 +645,7 @@ def test_strict_vapor_result_store_rejects_kernel_fallback_key(
     )
 
     with pytest.raises(GrindSourceGateError, match="kernel_fallback_used"):
-        assert_strict_vapor_result_store(db_path)
+        assert_strict_vapor_result_store(db_path, _decode_result_payload)
 
 
 def test_strict_vapor_result_store_pt1_strict_off_is_explicit_noop(
@@ -595,7 +654,9 @@ def test_strict_vapor_result_store_pt1_strict_off_is_explicit_noop(
     db_path = tmp_path / "cache.sqlite"
     _write_pt1_store(db_path, source="vaporock")
 
-    summary = assert_strict_vapor_result_store(db_path, strict_vapor_gate=False)
+    summary = assert_strict_vapor_result_store(
+        db_path, _decode_result_payload, strict_vapor_gate=False
+    )
 
     assert summary == {
         "rows": 1,
@@ -603,6 +664,214 @@ def test_strict_vapor_result_store_pt1_strict_off_is_explicit_noop(
         "source_reports": 0,
         "pt1_noop_rows": 1,
     }
+
+
+@pytest.mark.parametrize("checksum_column", ("key_sha256", "payload_sha256"))
+def test_strict_vapor_pt1_strict_off_still_verifies_available_checksums(
+    tmp_path: Path,
+    checksum_column: str,
+) -> None:
+    db_path = tmp_path / f"strict-off-corrupt-{checksum_column}.sqlite"
+    _write_pt1_store(db_path, source="vaporock")
+    key_hash = _add_pt1_row_checksums(db_path)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            f"SET {checksum_column} = ? WHERE key_hash = ?",
+            ("0" * 64, key_hash),
+        )
+
+    with pytest.raises(
+        GrindSourceGateError,
+        match="PT-1 stored row is corrupt",
+    ):
+        assert_strict_vapor_result_store(
+            db_path,
+            _decode_result_payload,
+            strict_vapor_gate=False,
+        )
+
+
+def test_strict_vapor_pt1_refuses_case_variant_checksum_columns(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-off-case-variant-checksums.sqlite"
+    _write_pt1_store(db_path, source="vaporock")
+    key_hash = _add_pt1_row_checksums(db_path)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "RENAME COLUMN key_sha256 TO KEY_SHA256"
+        )
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "RENAME COLUMN payload_sha256 TO PAYLOAD_SHA256"
+        )
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET KEY_SHA256 = ? WHERE key_hash = ?",
+            ("0" * 64, key_hash),
+        )
+
+    with pytest.raises(
+        GrindSourceGateError,
+        match="non-canonical column spelling",
+    ):
+        assert_strict_vapor_result_store(
+            db_path,
+            _decode_result_payload,
+            strict_vapor_gate=False,
+        )
+
+
+def test_strict_vapor_pt1_refuses_uppercase_payload_checksum_alone(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-off-uppercase-payload-checksum.sqlite"
+    _write_pt1_store(db_path, source="vaporock")
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN PAYLOAD_SHA256 TEXT"
+        )
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET PAYLOAD_SHA256 = ?",
+            ("0" * 64,),
+        )
+
+    with pytest.raises(
+        GrindSourceGateError,
+        match="non-canonical column spelling",
+    ):
+        assert_strict_vapor_result_store(
+            db_path,
+            _decode_result_payload,
+            strict_vapor_gate=False,
+        )
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    (
+        ("physics_bucket_sha256", "0" * 64),
+        ("physics_key_bytes", b"not-json"),
+    ),
+    ids=("unused-bucket-hash", "unused-bucket-bytes"),
+)
+def test_strict_vapor_pt1_strict_off_ignores_unused_bucket_indexes(
+    tmp_path: Path,
+    column: str,
+    value: object,
+) -> None:
+    db_path = tmp_path / f"strict-off-unused-index-{column}.sqlite"
+    _write_pt1_store(db_path, source="builtin_authoritative")
+    key_hash = _add_pt1_row_checksums(db_path)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN physics_bucket_sha256 TEXT"
+        )
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN physics_key_bytes BLOB"
+        )
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} SET {column} = ? "
+            "WHERE key_hash = ?",
+            (value, key_hash),
+        )
+
+    summary = assert_strict_vapor_result_store(
+        db_path,
+        _decode_result_payload,
+        strict_vapor_gate=False,
+    )
+
+    assert summary == {
+        "rows": 1,
+        "vapor_active_rows": 0,
+        "source_reports": 0,
+        "pt1_noop_rows": 1,
+    }
+
+
+def test_strict_vapor_pt1_compact_layout_accepts_legacy_stamp_with_checksums(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-pt1-compact-legacy-stamp.sqlite"
+    _write_pt1_store(db_path, source="builtin_authoritative")
+    _add_pt1_row_checksums(db_path, store_stamp="pt1")
+
+    summary = assert_strict_vapor_result_store(
+        db_path,
+        _decode_result_payload,
+        strict_vapor_gate=True,
+    )
+
+    assert summary["rows"] == 1
+
+
+def test_strict_vapor_pt1_compact_layout_strict_off_accepts_checksums(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-off-pt1-compact-checksummed.sqlite"
+    _write_pt1_store(db_path, source="builtin_authoritative")
+    _add_pt1_row_checksums(db_path, store_stamp="pt1")
+
+    summary = assert_strict_vapor_result_store(
+        db_path,
+        _decode_result_payload,
+        strict_vapor_gate=False,
+    )
+
+    assert summary == {
+        "rows": 1,
+        "vapor_active_rows": 0,
+        "source_reports": 0,
+        "pt1_noop_rows": 1,
+    }
+
+
+def test_strict_vapor_pt1_v3_layout_strict_off_accepts_checksums(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-off-pt1-v3-checksummed.sqlite"
+    _put_strict_pt1_equilibrium_row(db_path, source="builtin_authoritative")
+
+    summary = assert_strict_vapor_result_store(
+        db_path,
+        _decode_result_payload,
+        strict_vapor_gate=False,
+    )
+
+    assert summary == {
+        "rows": 1,
+        "vapor_active_rows": 0,
+        "source_reports": 0,
+        "pt1_noop_rows": 1,
+    }
+
+
+def test_strict_vapor_pt1_preflight_ignores_extra_nullable_bucket_stamp(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-off-compact-extra-bucket-stamp.sqlite"
+    _write_pt1_store(db_path, source="builtin_authoritative")
+    _add_pt1_row_checksums(db_path, store_stamp="pt1")
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN physics_bucket_schema_version TEXT"
+        )
+
+    summary = assert_strict_vapor_result_store(
+        db_path,
+        _decode_result_payload,
+        strict_vapor_gate=False,
+    )
+
+    assert summary["pt1_noop_rows"] == 1
 
 
 def test_strict_vapor_result_store_rejects_unrecognized_schema(
@@ -613,7 +882,7 @@ def test_strict_vapor_result_store_rejects_unrecognized_schema(
         conn.execute("CREATE TABLE unrelated (id TEXT PRIMARY KEY)")
 
     with pytest.raises(GrindSourceGateError, match="unrecognized cache schema"):
-        assert_strict_vapor_result_store(db_path)
+        assert_strict_vapor_result_store(db_path, _decode_result_payload)
 
 
 def test_strict_vapor_result_store_pt1_strict_on_rejects_vaporock(
@@ -623,7 +892,306 @@ def test_strict_vapor_result_store_pt1_strict_on_rejects_vaporock(
     _write_pt1_store(db_path, source="vaporock")
 
     with pytest.raises(GrindSourceGateError, match="vaporock"):
-        assert_strict_vapor_result_store(db_path, strict_vapor_gate=True)
+        assert_strict_vapor_result_store(
+            db_path, _decode_result_payload, strict_vapor_gate=True
+        )
+
+
+@pytest.mark.parametrize(
+    "corrupt_row",
+    ("deep-key", "invalid-utf8", "overflow-total"),
+)
+def test_strict_vapor_pt1_preflight_uses_stored_row_admission(
+    tmp_path: Path,
+    corrupt_row: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_path = tmp_path / "strict-pt1-deep-key.sqlite"
+    _write_pt1_store(db_path, source="builtin-vapor-pressure")
+    decoded_contexts: list[str] = []
+    policy_walk_started: list[bool] = []
+    with sqlite3.connect(db_path) as conn:
+        if corrupt_row == "deep-key":
+            (stored_key_bytes,) = conn.execute(
+                f"SELECT key_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE}"
+            ).fetchone()
+            key_bytes = (
+                bytes(stored_key_bytes)[:-1]
+                + b',"nested":'
+                + b"[" * 900
+                + b"0"
+                + b"]" * 900
+                + b"}"
+            )
+            assert isinstance(json.loads(key_bytes), dict)
+            conn.execute(
+                f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} SET key_bytes = ?",
+                (sqlite3.Binary(key_bytes),),
+            )
+            original_kernel_fallback_path = grind_preflight._kernel_fallback_path
+            original_json_mapping = grind_preflight._json_mapping
+
+            def record_json_mapping(raw, context):
+                value = original_json_mapping(raw, context)
+                decoded_contexts.append(context.rsplit(".", 1)[-1])
+                return value
+
+            def recurse_under_test_limit(payload, path="$"):
+                # Keep JSON decoding at the normal limit; fail only in this walk.
+                original_limit = sys.getrecursionlimit()
+                try:
+                    if not policy_walk_started:
+                        sys.setrecursionlimit(256)
+                        policy_walk_started.append(True)
+                    return original_kernel_fallback_path(payload, path)
+                finally:
+                    if original_limit > sys.getrecursionlimit():
+                        sys.setrecursionlimit(original_limit)
+
+            monkeypatch.setattr(
+                grind_preflight,
+                "_json_mapping",
+                record_json_mapping,
+            )
+            monkeypatch.setattr(
+                grind_preflight,
+                "_kernel_fallback_path",
+                recurse_under_test_limit,
+            )
+        elif corrupt_row == "invalid-utf8":
+            conn.execute(
+                f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} SET key_bytes = ?",
+                (sqlite3.Binary(b'{"source":"\xff"}'),),
+            )
+        else:
+            (stored_payload_bytes,) = conn.execute(
+                f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE}"
+            ).fetchone()
+            payload = json.loads(stored_payload_bytes)
+            payload_prefix = json.dumps(payload, separators=(",", ":")).encode()
+            payload_bytes = payload_prefix[:-1] + (
+                b',"vapor_pressure_source_report":{"species":'
+                b'{"Na":"builtin-vapor-pressure",'
+                b'"SiO":"builtin-vapor-pressure"},"total_species":1e400}}'
+            )
+            assert json.loads(payload_bytes)["vapor_pressure_source_report"][
+                "total_species"
+            ] == float("inf")
+            conn.execute(
+                f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} SET payload_bytes = ?",
+                (sqlite3.Binary(payload_bytes),),
+            )
+
+    with pytest.raises(GrindSourceGateError):
+        assert_strict_vapor_result_store(
+            db_path,
+            _decode_result_payload,
+            strict_vapor_gate=True,
+        )
+    if corrupt_row == "deep-key":
+        assert decoded_contexts == ["key", "payload"]
+        assert policy_walk_started == [True]
+
+
+def test_strict_vapor_pt1_preflight_uses_table_layout_when_row_stamp_is_damaged(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-pt1-current-layout-damaged-stamp.sqlite"
+    key = {
+        "schema_version": "pt1-test-key",
+        "namespace_id": "alphamelts:strict-stamp-test",
+        "composition_mol_fraction": [["FeO", 0.5], ["SiO2", 0.5]],
+        "vapor_pressure_provider_selection": "builtin-vapor-pressure",
+        "controls": {"T_K": 1500.0, "pO2_bar": 1.0e-6},
+    }
+    key_bytes = rrd.canonical_json_bytes(key)
+    payload = {
+        "authority": {
+            "schema": "reduced-real-authority-v1",
+            "evidence_class": "melts",
+            "backend_family": "alphamelts",
+            "backend": {
+                "backend_name": "AlphaMELTSBackend",
+                "backend_class": (
+                    "simulator.melt_backend.alphamelts.AlphaMELTSBackend"
+                ),
+            },
+            "provider": rrd._provider_authority_payload(
+                resolved_provider_id="alphamelts-diagnostic",
+                resolved_role="authoritative",
+                authoritative_provider_id="alphamelts-diagnostic",
+                fallback_provider_id=None,
+                fallback_allowed=False,
+                model="MELTSv1.0.2",
+                mode="subprocess",
+            ),
+            "vapor_pressure": rrd._provider_authority_payload(
+                resolved_provider_id="builtin-vapor-pressure",
+                resolved_role="authoritative",
+                authoritative_provider_id="builtin-vapor-pressure",
+                fallback_provider_id=None,
+                fallback_allowed=False,
+                model="BuiltinVaporPressureProvider",
+                mode="BuiltinVaporPressureProvider",
+            ),
+        },
+        "equilibrium_result": {},
+    }
+    payload_bytes = rrd.canonical_json_bytes(payload)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    rrd.PT1PersistentEquilibriumStore(db_path).put(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+        payload=payload,
+        payload_bytes=payload_bytes,
+        payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
+    )
+    with sqlite3.connect(db_path) as conn:
+        (original_payload_sha256,) = conn.execute(
+            f"SELECT payload_sha256 FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET store_schema_version = ? WHERE key_hash = ?",
+            ("pt1", key_hash),
+        )
+        (stored_payload_sha256,) = conn.execute(
+            f"SELECT payload_sha256 FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert stored_payload_sha256 == original_payload_sha256
+
+    with pytest.raises(
+        GrindSourceGateError,
+        match="missing last_vapor_pressures_source provenance",
+    ):
+        assert_strict_vapor_result_store(
+            db_path,
+            _decode_result_payload,
+            strict_vapor_gate=True,
+        )
+
+
+def test_checksum_aware_pt1_preflight_ignores_unrelated_created_at(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-pt1-unrelated-created-at.sqlite"
+    _write_pt1_store(db_path, source="builtin_authoritative")
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN created_at TEXT"
+        )
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} SET created_at = ?",
+            ("",),
+        )
+
+    summary = assert_strict_vapor_result_store(
+        db_path,
+        _decode_result_payload,
+        strict_vapor_gate=False,
+    )
+
+    assert summary["rows"] == 1
+
+
+def test_strict_vapor_pt1_preflight_passes_caller_approved_sources(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-pt1-custom-approved-source.sqlite"
+    approved_source = "custom-certified-vapor"
+    _write_pt1_store(db_path, source=approved_source)
+    with sqlite3.connect(db_path) as conn:
+        (key_hash,) = conn.execute(
+            f"SELECT key_hash FROM {rrd.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+        (payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        payload = json.loads(payload_bytes)
+        result = EquilibriumResult(
+            status="ok",
+            temperature_C=1200.0,
+            pressure_bar=0.001,
+            liquid_fraction=1.0,
+            phases_present=["liquid"],
+            phase_masses_kg={"liquid": 1.0},
+            liquid_composition_wt_pct={"SiO2": 45.0},
+            vapor_pressures_Pa={"Na": 1.0, "SiO": 1.0},
+            vapor_pressures_source={"Na": approved_source, "SiO": approved_source},
+            fO2_log=-8.0,
+            warnings=[],
+        )
+        result_payload = {
+            field.name: rrd._json_ready(getattr(result, field.name))
+            for field in rrd._equilibrium_result_payload_fields()
+            if not (
+                field.name in rrd._EQUILIBRIUM_RESULT_FIELDS_OMITTED_WHEN_NONE
+                and getattr(result, field.name) is None
+            )
+        }
+        payload["equilibrium_result"] = result_payload
+        payload["last_vapor_pressures_source"] = dict(
+            result_payload["vapor_pressures_source"]
+        )
+        payload["last_vapor_pressure_diagnostic"] = {}
+        replayable_payload_bytes = rrd.canonical_json_bytes(payload)
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = ? WHERE key_hash = ?",
+            (
+                sqlite3.Binary(replayable_payload_bytes),
+                key_hash,
+            ),
+        )
+
+    summary = assert_strict_vapor_result_store(
+        db_path,
+        _decode_result_payload,
+        approved_sources=frozenset({approved_source}),
+        strict_vapor_gate=True,
+    )
+
+    assert summary == {"rows": 1, "vapor_active_rows": 1, "source_reports": 1}
+
+
+def test_strict_vapor_preflight_rejects_admission_payload_rejection(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-pt1-null-gate-payload.sqlite"
+    _write_pt1_store(db_path, source="builtin-vapor-pressure")
+    null_payload_bytes = rrd.canonical_json_bytes(None)
+    with sqlite3.connect(db_path) as conn:
+        (key_hash,) = conn.execute(
+            f"SELECT key_hash FROM {rrd.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET artifact = ?, payload_bytes = ? WHERE key_hash = ?",
+            (
+                "freeze_gate_curve",
+                sqlite3.Binary(null_payload_bytes),
+                key_hash,
+            ),
+        )
+
+    with pytest.raises(
+        GrindSourceGateError,
+        match="expected JSON mapping",
+    ):
+        assert_strict_vapor_result_store(
+            db_path,
+            _decode_result_payload,
+            strict_vapor_gate=True,
+        )
 
 
 def test_strict_vapor_result_payload_rejects_nested_vaporock_provider_id() -> None:
@@ -655,4 +1223,4 @@ def test_strict_vapor_result_store_requires_report_for_vapor_active_result(
     )
 
     with pytest.raises(GrindSourceGateError, match="missing vapor_pressure_source_report"):
-        assert_strict_vapor_result_store(db_path)
+        assert_strict_vapor_result_store(db_path, _decode_result_payload)

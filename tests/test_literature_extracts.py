@@ -5907,12 +5907,62 @@ def test_aithala_locators_resolve_to_their_pdf_asset():
 # so uncovered observations stay 52258 and uncovered extracts stay 644.
 # The new pins are unattested. This extract's unattested count goes from 3
 # to 88, and the sample ceiling rises from 3794 to 3879.
-_UNCOVERED_OBSERVATIONS_CEILING = 52292
+# controller ruling R106zzz3-1: green recount at d89649a90c is 52,282;
+# between ea3a00eb55 and d89649a90c, the extract
+# saini-2023-sulfur-vanadium-borosilicate-structure adds 29 newly uncovered
+# rows and removes 5. Green's unchanged 52,292 ceiling admits that recount,
+# and 0 green rows gain warnings. The 52 car-new rows are unchanged, so
+# 52,282 + 52 = 52,334.
+# rankin-wright-1915-ajs-cao-al2o3-sio2: species.CaO.observations[
+#   rankin_wright_1915_tB_r1_invariant, rankin_wright_1915_tB_r2_invariant,
+#   rankin_wright_1915_tB_r3_invariant, rankin_wright_1915_tB_r4_invariant,
+#   rankin_wright_1915_tB_r5_invariant, rankin_wright_1915_tB_r6_invariant,
+#   rankin_wright_1915_tB_r7_invariant, rankin_wright_1915_tB_r8_invariant,
+#   rankin_wright_1915_tB_r9_invariant, rankin_wright_1915_tB_r10_invariant,
+#   rankin_wright_1915_tB_r11_invariant, rankin_wright_1915_tB_r12_invariant,
+#   rankin_wright_1915_tB_r13_invariant, rankin_wright_1915_tB_r14_invariant,
+#   rankin_wright_1915_tB_r15_invariant, rankin_wright_1915_tB_r16_invariant,
+#   rankin_wright_1915_tB_r17_invariant, rankin_wright_1915_tB_r18_invariant,
+#   rankin_wright_1915_tC_r1_invariant, rankin_wright_1915_tC_r2_invariant,
+#   rankin_wright_1915_tD_r1_invariant, rankin_wright_1915_tD_r2_invariant,
+#   rankin_wright_1915_tD_r3_invariant, rankin_wright_1915_tD_r4_invariant,
+#   rankin_wright_1915_tD_r5_invariant, rankin_wright_1915_tD_r6_invariant,
+#   rankin_wright_1915_tD_r7_invariant, rankin_wright_1915_tD_r8_invariant,
+#   rankin_wright_1915_tE_r1_invariant, rankin_wright_1915_tE_r2_invariant,
+#   rankin_wright_1915_tE_r3_invariant, rankin_wright_1915_tE_r4_invariant,
+#   rankin_wright_1915_tE_r5_invariant, rankin_wright_1915_tE_r6_invariant,
+#   rankin_wright_1915_tE_r7_invariant]
+# shornikov-1997-cao-al2o3:
+#   species.Ca12Al14O33.observations[shornikov_1997_cao_al2o3_t3_ca12al14o33_ref30]
+#   species.Ca12Al14O33.observations[shornikov_1997_cao_al2o3_t3_ca12al14o33_ref56]
+#   species.Ca3Al2O6.observations[shornikov_1997_cao_al2o3_t3_ca3al2o6_ref16]
+#   species.Ca3Al2O6.observations[shornikov_1997_cao_al2o3_t3_ca3al2o6_ref29]
+#   species.Ca3Al2O6.observations[shornikov_1997_cao_al2o3_t3_ca3al2o6_ref30]
+#   species.CaAl12O19.observations[shornikov_1997_cao_al2o3_t3_caal12o19_ref30]
+#   species.CaAl2O4.observations[shornikov_1997_cao_al2o3_t3_caal2o4_ref30]
+#   species.CaAl2O4.observations[shornikov_1997_cao_al2o3_t3_caal2o4_ref31]
+#   species.CaAl2O4.observations[shornikov_1997_cao_al2o3_t3_caal2o4_ref56]
+#   species.CaAl4O7.observations[shornikov_1997_cao_al2o3_t3_caal4o7_ref30]
+#   species.CaAl4O7.observations[shornikov_1997_cao_al2o3_t3_caal4o7_ref31]
+# shults-1995-calcium-aluminate-thermodynamics:
+#   species.CaO.observations[shults1995_ca_dissociation]
+#   species.CaO.observations[shults1995_c12a7_melting]
+#   species.CaO.observations[shults1995_ca_melting]
+#   species.CaO.observations[shults1995_ca2_melting]
+#   species.CaO.observations[shults1995_ca6_melting]
+#   species.CaO.observations[shults1995_c5a3_melting]
+# The same R106zf-3 ruling also covers the two new Shornikov rows whose
+# fidelity samples are unattested:
+#   species.Ca3Al2O6.observations[
+#     shornikov_1997_cao_al2o3_t3_ca3al2o6_ref16].values.T_fus_as_printed
+#   species.CaAl12O19.observations[
+#     shornikov_1997_cao_al2o3_t3_caal12o19_ref30].values.T_fus_as_printed
+_UNCOVERED_OBSERVATIONS_CEILING = 52334
 _UNCOVERED_EXTRACTS_CEILING = 645
-# The seven reviewed pureres reservoir pins add no unattested samples to b280's
-# 3879 census.
-# 2026-12-07 t-2067 adds four source-attested Richter starting-material cell pins.
-_UNATTESTED_SAMPLES_CEILING = 3879
+# The seven reviewed pureres reservoir pins add no unattested samples to
+# b280's 3879 census. The two R106zf-3 Shornikov rows add two more; the
+# four t-2067 Richter starting-material pins are source-attested.
+_UNATTESTED_SAMPLES_CEILING = 3881
 # These seven reservoir pins reference corpus text that is external to this
 # repository. They are source-blind with no corpus mount and must match when
 # the corpus is mounted. Each entry names the extract and observation/field.
@@ -6170,6 +6220,30 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     uncovered_obs = unmounted["uncovered_observation"]
     uncovered_extracts = unmounted_extract_counts["uncovered_observation"]
     unattested_samples = unmounted["unattested_sample"]
+    shults_label = "shults-1995-calcium-aluminate-thermodynamics"
+    shults_doc = next(
+        doc for label, doc in documents if label == shults_label
+    )
+    shults_sample = shults_doc["fidelity_samples"][0]
+    assert shults_doc["source_id"] == shults_label
+    assert shults_sample["path"] == (
+        "species.Ca.observations[shults_1995_vapor_species_identified]"
+        ".values.gaseous_phase_components_as_printed"
+    )
+    shults_warning = next(
+        warning
+        for warning in vle.fidelity_source_warnings(
+            shults_doc,
+            label=shults_label,
+        )
+        if warning.kind == "unattested_sample"
+    )
+    assert shults_warning.count == 1
+    assert "fidelity_samples[0]" in shults_warning.detail
+    assert "reviewed_by is required" in shults_warning.detail
+    assert "reviewed_on must be an ISO YYYY-MM-DD date" in shults_warning.detail
+    # Its identity and reason are pinned separately; its warning remains part
+    # of the merged-corpus aggregate below.
     floss_doc = next(
         doc
         for label, doc in documents

@@ -20,6 +20,7 @@ from simulator.accounting.queries import wall_deposit_candidate_for_surface_kg
 from simulator.coating_rate import continuous_wall_deposition_flux
 from simulator.condensation import (
     CondensationModel,
+    DepositionInputRefusal,
     VAPOR_PRESSURE_DATA,
     WallSaturationPressureRefusal,
     _series_resistance_deposition_flux_mol_m2_s,
@@ -88,6 +89,42 @@ def test_continuous_rate_limiting_cases() -> None:
     assert 0.0 < transport_limited.net_mol_m2_s < free.net_mol_m2_s
     assert non_sticking.net_mol_m2_s == 0.0
     assert equilibrium.net_mol_m2_s == pytest.approx(0.0)
+
+
+def test_hot_wall_na_alpha_one_without_zero_equilibrium_pressure_still_has_no_flux():
+    common = {
+        "species": "Na",
+        "P_local_pa": 1.0,
+        "T_surface_K": 1500.0,
+        "alpha_s": 1.0,
+        "regime_factor": 1.0,
+        "T_gas_K": 1500.0,
+        "vapor_pressure_data": copy.deepcopy(VAPOR_PRESSURE_DATA),
+    }
+
+    inert_surface = _series_resistance_deposition_flux_mol_m2_s(**common)
+    reactive_upper_bound = _series_resistance_deposition_flux_mol_m2_s(
+        **common,
+        wall_surface_state={"alpha_s": 1.0, "P_eq_Pa": 0.0},
+    )
+
+    assert inert_surface == 0.0
+    assert reactive_upper_bound > 0.0
+
+
+def test_wall_surface_boolean_equilibrium_pressure_is_typed_refusal():
+    with pytest.raises(
+        DepositionInputRefusal,
+        match='wall_surface_state.P_eq_Pa',
+    ):
+        _series_resistance_deposition_flux_mol_m2_s(
+            'Na',
+            0.5,
+            1500.0,
+            1.0,
+            regime_factor=1.0,
+            wall_surface_state={'alpha_s': 1.0, 'P_eq_Pa': True},
+        )
 
 
 def test_continuous_rate_accepts_distinct_reevaporation_flux() -> None:
@@ -688,12 +725,11 @@ def test_coating_diagnostic_default_output_is_byte_identical_to_golden() -> None
         # 1.1368683772161604e-14. These are ledger-closure rounding leaves;
         # balance-neutral SHA256 stays 382facd8..., so all other coating
         # output is fixed.
-        # b776 merge 2b4fd5b650: ferric-first C3 shuttle. produce_coating_golden
-        # is the live lunar C0 24 h run. Parent 11ea5041 still hashes to
-        # 0fa6a284 (studio 256-2, the golden passed). 2b4fd5b650 and HEAD
-        # both hash to the digest below (studio 256-1 at the merge; studio
-        # 256-1 and 256-2 at HEAD), so no later merge moves it.
-        "240aa453dfd96131d35d79738fa7ce0dcbf3a34f56924b3c403361ff4962303e"
+        # b776 merge 2b4fd5b650's C0 digest was 240aa453... on both studios.
+        # The restack adds d-460/zzj-R3 law-disclosure and carrier-notice
+        # fields; the C0 runner fixture diff has no existing numeric moves, so
+        # this regenerated digest reflects the additional structural output.
+        "91ea3f7ab20523d9b7900ff7f6a9e29bfb8f2e58bd5e3dfff553650ae70738f9"
     )
 
 

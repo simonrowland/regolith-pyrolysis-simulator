@@ -25,6 +25,7 @@ from simulator.fe_redox import (
     KRESS91_LIQUID_CALIBRATION_MIN_T_C,
     LiquidFeODomain,
 )
+from simulator.melt_backend.magemin import MAGEMinDomainIdentity
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
 from simulator.silent_zero import (
     CATEGORY_PROVEN_ZERO,
@@ -416,6 +417,9 @@ _FEO_MELT_WT = {
     "MgO": 10.0,
     "CaO": 13.0,
 }
+_IN_BAND_MAGEMIN_IDENTITY = MAGEMinDomainIdentity(
+    'in_band', 'clear', None, None,
+)
 
 
 def _feo_equilibrium_sim(*, temperature_C, domain=None, with_domain_method=True):
@@ -447,6 +451,7 @@ def test_subliquidus_equilibrium_carries_liquid_feo_notice_without_changing_acti
         liquidus_T_C=1700.0,
         solidus_T_C=1050.0,
         source="gate_liquid_fraction",
+        domain_identity=_IN_BAND_MAGEMIN_IDENTITY,
     )
     plain = EquilibriumMixin._internal_analytical_equilibrium(
         _feo_equilibrium_sim(temperature_C=225.0, with_domain_method=False)
@@ -483,7 +488,10 @@ def test_above_liquidus_equilibrium_diagnostic_is_byte_identical():
         temperature_K=1600.0 + 273.15,
         liquidus_T_C=1200.0,
         solidus_T_C=1050.0,
-        source="gate_liquid_fraction",
+        source="internal_analytical_liquidus",
+        domain_identity=MAGEMinDomainIdentity(
+            "in_band", "not_applicable", None, None,
+        ),
     )
     plain = EquilibriumMixin._internal_analytical_equilibrium(
         _feo_equilibrium_sim(temperature_C=1600.0, with_domain_method=False)
@@ -505,7 +513,16 @@ def _gate_host(curve, *, pinned=True):
 
     host = SimpleNamespace(
         melt=SimpleNamespace(hour=1),
+        _liquid_fraction_provider='test-non-magemin',
         _resolved_melt_redox_gate_authority=_resolve,
+        _melt_redox_gate_authority_tick_verdict_identity=(
+            _IN_BAND_MAGEMIN_IDENTITY
+        ),
+    )
+    host._freeze_gate_curve_uses_magemin_domain_identity = (
+        PyrolysisSimulator._freeze_gate_curve_uses_magemin_domain_identity.__get__(
+            host
+        )
     )
     if pinned:
         host._melt_redox_gate_authority_tick_hour = 1
@@ -609,12 +626,86 @@ def test_liquid_feo_domain_floor_fallback_and_unresolved_gate():
     assert not_established is None
 
 
+def test_liquid_feo_floor_curve_publishes_exact_floor_and_reason():
+    floor_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+    floor_curve_host = SimpleNamespace(
+        atom_ledger=SimpleNamespace(
+            mol_by_account=lambda _account: {"SiO2": 1.0},
+        ),
+        _kress91_floor_curve=PyrolysisSimulator._kress91_floor_curve,
+    )
+    internal_floor_curve = PyrolysisSimulator._freeze_gate_kress_floor_curve(
+        floor_curve_host, None, [],
+    )
+    assert internal_floor_curve["liquidus_T_C"] == floor_C + float(
+        _KRESS91_FLOOR_OPEN_SIDE_C
+    )
+    assert internal_floor_curve["path"] == (
+        (floor_C, 0.0),
+        (floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C), 1.0),
+    )
+    assert PyrolysisSimulator._validated_melt_redox_liquidus_curve(
+        floor_curve_host, internal_floor_curve,
+    )["liquidus_T_C"] == floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C)
+
+    curve = {
+        "liquidus_T_C": floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C),
+        "solidus_T_C": floor_C,
+        "source": _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+        "reason": "kress_floor_reason",
+    }
+    host = _gate_host(curve)
+
+    at_floor = PyrolysisSimulator.liquid_feo_domain_at(
+        host, floor_C + 273.15,
+    )
+
+    assert at_floor.liquidus_T_C == floor_C
+    assert at_floor.source == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+    assert at_floor.reason == "kress_floor_reason"
+    # The green resolved-curve path uses a strict comparison at its boundary.
+    assert at_floor.below_liquidus is False
+    assert PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
+        host, floor_C + 273.15,
+        gate_authority=host._melt_redox_gate_authority_this_tick,
+    ) is False
+    regime_diagnostic = host._last_melt_regime_diagnostic
+    internal_open_side = floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C)
+    assert regime_diagnostic["liquidus_T_C"] == internal_open_side
+    assert regime_diagnostic["redox_temperature_shift_threshold_T_C"] == (
+        internal_open_side
+    )
+    assert PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
+        host,
+        floor_C + 0.5e-6 + 273.15,
+        gate_authority=host._melt_redox_gate_authority_this_tick,
+    ) is False
+    assert PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
+        host, floor_C + 1.0e-3 + 273.15,
+        gate_authority=host._melt_redox_gate_authority_this_tick,
+    ) is True
+
+    public_diagnostic = {
+        "source": _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+        "solidus_T_C": floor_C,
+        "liquidus_T_C": floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C),
+    }
+    PyrolysisSimulator._stamp_kress_floor_diagnostic(host, public_diagnostic)
+    assert public_diagnostic["liquidus_T_C"] == floor_C
+
+
 def _established_record_host(record):
     """Real establish, resolver, and curve unwrap. Only the record is supplied."""
 
     host = SimpleNamespace(
         melt=SimpleNamespace(hour=1),
+        _liquid_fraction_provider='test-non-magemin',
         _melt_redox_liquidus_gate_record=lambda **_kwargs: record,
+    )
+    host._freeze_gate_curve_uses_magemin_domain_identity = (
+        PyrolysisSimulator._freeze_gate_curve_uses_magemin_domain_identity.__get__(
+            host
+        )
     )
     host._melt_redox_liquidus_gate_curve = (
         PyrolysisSimulator._melt_redox_liquidus_gate_curve.__get__(host)
@@ -622,15 +713,35 @@ def _established_record_host(record):
     host._melt_redox_gate_record_is_admitted = (
         PyrolysisSimulator._melt_redox_gate_record_is_admitted.__get__(host)
     )
+    host._melt_redox_gate_current_pin_verdict = (
+        PyrolysisSimulator._melt_redox_gate_current_pin_verdict.__get__(host)
+    )
+    host._melt_redox_gate_pin_verdicts_match = (
+        PyrolysisSimulator._melt_redox_gate_pin_verdicts_match.__get__(host)
+    )
+    host._melt_redox_gate_verdict_matches_current = (
+        PyrolysisSimulator._melt_redox_gate_verdict_matches_current.__get__(host)
+    )
+    host._melt_redox_gate_current_hour_pin = (
+        PyrolysisSimulator._melt_redox_gate_current_hour_pin.__get__(host)
+    )
+    host._resolved_melt_redox_gate_authority = (
+        PyrolysisSimulator._resolved_melt_redox_gate_authority.__get__(host)
+    )
+    establish_authority = (
+        PyrolysisSimulator._establish_melt_redox_gate_authority_for_current_hour
+    )
+    host._establish_melt_redox_gate_authority_for_current_hour = (
+        establish_authority.__get__(host)
+    )
     return host
 
 
 def test_replay_and_originless_live_curves_feed_the_liquid_feo_domain():
-    """A resolved curve admission will not pin still has a liquidus.
+    """A refused replay or unpinned live record still has a liquidus.
 
-    The redox resolver collapses both records to None. That None is not the
-    FeO domain: 225 C is below the curve, and a temperature above the curve
-    is not.
+    The current-hour live pin remains usable, while an equivalent unpinned
+    record is refused. Neither refusal removes the curve from the FeO domain.
     """
 
     replay = {
@@ -711,7 +822,9 @@ def test_replay_and_originless_live_curves_feed_the_liquid_feo_domain():
     )
     assert live_resolved["source"] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     assert (
-        PyrolysisSimulator._resolved_melt_redox_gate_authority(live_host, live)
+        PyrolysisSimulator._resolved_melt_redox_gate_authority(
+            live_host, dict(live),
+        )
         is None
     )
     below_floor = PyrolysisSimulator.liquid_feo_domain_at(
@@ -844,6 +957,7 @@ def test_native_fe_saturation_carries_the_liquidus_notice_on_both_returns():
         liquidus_T_C=1700.0,
         solidus_T_C=1050.0,
         source="gate_liquid_fraction",
+        domain_identity=_IN_BAND_MAGEMIN_IDENTITY,
     )
     above = LiquidFeODomain(
         below_liquidus=False,
@@ -851,6 +965,7 @@ def test_native_fe_saturation_carries_the_liquidus_notice_on_both_returns():
         liquidus_T_C=1200.0,
         solidus_T_C=1050.0,
         source="gate_liquid_fraction",
+        domain_identity=_IN_BAND_MAGEMIN_IDENTITY,
     )
 
     def _host(domain):

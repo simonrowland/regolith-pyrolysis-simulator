@@ -468,11 +468,11 @@ def cacheable_refusal(result) -> bool:
 
 ENGINE_CHEMISTRY_VERSION = {
     "openimcc": 1,
-    "internal-analytical": 5,
+    "internal-analytical": 7,
     "vaporock": 1,
-    "magemin": 4,
-    "alphamelts": 6,
-    "thermoengine": 5,
+    "magemin": 6,
+    "alphamelts": 7,
+    "thermoengine": 7,
 }
 
 # Bump only when an engine change can alter predictions. Runtime identity is
@@ -495,11 +495,23 @@ ENGINE_CHEMISTRY_VERSION = {
 # magemin v4: 2026-11-18 MAGEMin pin unchanged, b265 e7fbd4c052 onto b-1244 71806e046 - positive SiO2 outside [30, 80] wt% is predicted and flagged; Fe-free cells leave fO2 indeterminate
 # alphamelts v4: 2026-11-18 alphaMELTS binary pin unchanged, b265 e7fbd4c052 onto b-1244 71806e046 - subfloor oxygen extrapolation notice and freeze-gate cooling path
 # thermoengine v4: 2026-11-18 ThermoEngine pin unchanged, b265 e7fbd4c052 onto b-1244 71806e046 - same subfloor oxygen extrapolation notice
+# internal-analytical v4: 2026-11-18 main b-1124 Holzheid FeO gamma continuation changes analytical Fe vapour predictions
+# internal-analytical v5: 2026-11-19 bugs stack rebase onto physics b265; b-906 remains owned by b265, with the non-b-906 train changes applied
+# magemin v5: 2026-11-19 bugs stack rebase onto physics b265; exact submitted-bulk gate and typed outcomes retained, d-447 extrapolation policy applied
+# alphamelts v5: 2026-11-19 bugs stack non-b-906 changes rebased onto physics b265
+# thermoengine v5: 2026-11-19 bugs stack non-b-906 changes rebased onto physics b265
+# internal-analytical v6: includes green t-539 Mg seam (0b7973c3b5) over the car's v5 cache identity
+# alphamelts v6: includes green t-539 Mg fallback change (0b7973c3b5) over the car's v5 cache identity
+# thermoengine v6: includes green t-539 Mg fallback change (0b7973c3b5) over the car's v5 cache identity
 # internal-analytical v4: 2026-12-06 t-539 Mg boiling seam (19158e829e, 0b7973c3b5) - Mg Ellingham dG/K_decomp/activity move in 1363.15-1366 K only
 # alphamelts v5: 2026-12-06 alphaMELTS binary pin unchanged, t-539 Mg boiling seam (0b7973c3b5) - Ellingham-fallback Mg vapour pressure moves in 1363.15-1366 K
 # thermoengine v5: 2026-12-06 ThermoEngine pin unchanged, t-539 Mg boiling seam (0b7973c3b5) - Ellingham-fallback Mg vapour pressure moves in 1363.15-1366 K
 # alphamelts v6: 2026-12-08 alphaMELTS binary pin unchanged, ehkrs2 K2O-SiO2 prelaunch refusal (0e70304cb7, 12ebdddb49, bebbba2f60) - an imposed-fO2 two-component K2O-SiO2 melt now returns the cacheable refusal alphamelts_aborts_k2o_sio2_melt instead of the v5 not_converged/subprocess_fe_free_absolute_fo2_crash row or, for near-binary K2O-SiO2 melts that missed that guard, the v5 subprocess_died/out_of_domain SIGABRT row
 # internal-analytical v5: 2026-12-09 restack combines the separate v4 oxide-admission and t-539 Mg-seam changes; each branch used v4 for different output chemistry
+# magemin v6: 2026-12-11 merges green 84175812d3 first-launch startup billing with the car's v5 gate and typed-refusal behavior, changing which cold first calls return a prediction
+# internal-analytical v7: 2026-12-11 combines green's v5 t-539 Mg-seam chemistry with the car's v6 oxide-admission and gate behavior; parents used v5 and v6 for different chemistry
+# alphamelts v7: 2026-12-11 combines the car's t-539 Mg fallback with green ehkrs2 K2O-SiO2 prelaunch refusal; both parents used v6 for different behavior
+# thermoengine v7: 2026-12-11 combines green t-539 Mg fallback with the car's additional v6 engine behavior; parent versions differ
 
 
 _ENGINE_CACHE_ROOT = Path(__file__).resolve().parents[1]
@@ -655,7 +667,7 @@ ENGINE_CHEMISTRY_VERSION_IDENTITY_AT = {
     },
     "internal-analytical": {
         "identity": "source-sha256:ac03c54243b61890960158318fb40a52972f301e9ac1dc9c381fa3a495818740",
-        "date": "2026-11-18",
+        "date": "2026-11-19",
     },
     "vaporock": {
         "identity": "version:1.0.0;record-sha256:89e860e3d6995f542337748019c4f6198f76c127ce3ca90fbbc2063bd401fc5a",
@@ -663,15 +675,15 @@ ENGINE_CHEMISTRY_VERSION_IDENTITY_AT = {
     },
     "magemin": {
         "identity": "sha256:6c623e220e5fa10ebdc063f5c8ea80cda52b06593e98d59be677e25de9ee4d28",
-        "date": "2026-11-18",
+        "date": "2026-11-19",
     },
     "alphamelts": {
         "identity": "sha256:d91bd8baee106dee03136e7bf16a9e2c6c17d0dda6c978ff1bfd698c0b073a85",
-        "date": "2026-11-18",
+        "date": "2026-11-19",
     },
     "thermoengine": {
         "identity": "version:1.2.0;record-sha256:462a81b3fda92acf74a1e9e38f260dac65232d855340f72307e05a65219c1b27",
-        "date": "2026-11-18",
+        "date": "2026-11-19",
     },
 }
 
@@ -1676,6 +1688,62 @@ def _remember_memory_value(key: tuple[str, bytes, bool], value: Any) -> None:
         _MEMORY_CACHE.popitem(last=False)
 
 
+# These cached engines can execute compiled vapour laws:
+# - internal-analytical: residue pressure and inline cell equilibration use the
+#   internal analytical vapour-pressure adapter.
+# - alphamelts: subprocess equilibrium calls
+#   _builtin_vapor_projection_for_subprocess; the Antoine/catalog fallback
+#   also evaluates compiled laws.
+# - thermoengine: the Antoine/catalog fallback runs when VapoRock is absent or
+#   returns no pressures.
+ENGINE_CACHE_DISCLOSURE_ENGINES = frozenset({
+    "internal-analytical",
+    "alphamelts",
+    "thermoengine",
+})
+
+# These cacheable engines have no live path through register_executed_law.
+# OpenIMCC's gas path goes through its bridge; VapoRock does not evaluate
+# compiled laws; MAGEMin solves phase equilibrium without the vapour evaluator.
+ENGINE_CACHE_NO_DISCLOSURE_ENGINES = {
+    "openimcc": "gas evaluations use openimcc_bridge, not the vapour-law evaluator",
+    "vaporock": "equilibrate does not call register_executed_law",
+    "magemin": "phase equilibrium does not call the compiled vapour evaluator",
+}
+_ENGINE_CACHE_VALUE_KEY = "_engine_cache_value"
+
+
+def _engine_carries_disclosures(engine_id: str) -> bool:
+    """Return whether cached values for this engine carry law disclosures."""
+
+    return engine_id in ENGINE_CACHE_DISCLOSURE_ENGINES
+
+
+def _accept_cached_engine_disclosures(
+    engine_id: str, value: Any, disclosure_runtime: Any | None
+) -> bool:
+    """Replay a measured engine disclosure before returning a cache hit."""
+
+    if not _engine_carries_disclosures(engine_id) or disclosure_runtime is None:
+        return True
+    if not isinstance(value, Mapping) or _ENGINE_CACHE_VALUE_KEY not in value:
+        return False
+    disclosures = value.get("law_disclosures")
+    if disclosures is None:
+        # Unscoped values are explicitly unknown and cannot serve a scoped run.
+        return disclosure_runtime.active_registry() is None
+    return disclosure_runtime.accept_stored_memo(value) is not None
+
+
+def _unwrap_engine_cache_value(engine_id: str, value: Any) -> Any:
+    if (
+        _engine_carries_disclosures(engine_id)
+        and isinstance(value, Mapping)
+        and _ENGINE_CACHE_VALUE_KEY in value
+    ):
+        return live_hot(value[_ENGINE_CACHE_VALUE_KEY])
+    return value
+
 def _check_cache_schema(connection: sqlite3.Connection, *, allow_empty: bool = False) -> bool:
     expected_columns = {
         table: tuple(name for name, _ in columns)
@@ -2161,7 +2229,13 @@ def _store_cold(
         connection.execute("DELETE FROM cold.engine_values WHERE row_seq=?", (row_seq,))
 
 
-def cached_engine_call(engine_id: str, request: Any, solve: Any) -> Any:
+def cached_engine_call(
+    engine_id: str,
+    request: Any,
+    solve: Any,
+    *,
+    disclosure_runtime: Any | None = None,
+) -> Any:
     """Serve or store one engine result.
 
     This is the open/lookup seam. Engines are stateless, and the key is
@@ -2209,16 +2283,27 @@ def cached_engine_call(engine_id: str, request: Any, solve: Any) -> Any:
     chem_version = ENGINE_CHEMISTRY_VERSION[engine_id]
     cache_key = engine_cache_key(engine_id, chem_version, request)
     memory_key = (path_value, cache_key, readonly)
+    disclosure_registry = None
+    disclosure_before: tuple[dict[str, Any], ...] = ()
+    if _engine_carries_disclosures(engine_id) and disclosure_runtime is not None:
+        disclosure_registry = disclosure_runtime.active_registry()
+        if disclosure_registry is not None:
+            disclosure_before = disclosure_runtime.active_snapshot()
     with _LOCK:
         _prepare_memory_cache()
         counts = _counter_bucket(engine_id)
         if memory_key in _MEMORY_CACHE:
             result = _MEMORY_CACHE[memory_key]
-            _MEMORY_CACHE.move_to_end(memory_key)
-            counts["hits"] += 1
-            return result
+            if _accept_cached_engine_disclosures(
+                engine_id, result, disclosure_runtime
+            ):
+                _MEMORY_CACHE.move_to_end(memory_key)
+                counts["hits"] += 1
+                return _unwrap_engine_cache_value(engine_id, result)
+            del _MEMORY_CACHE[memory_key]
 
     path = _expanded_cache_path(path_value)
+    stale_persistent_row: tuple[str, int] | None = None
     try:
         connection = _connect(path, readonly=readonly)
     except (sqlite3.Error, OSError, EngineCacheSchemaMismatch) as exc:
@@ -2236,7 +2321,9 @@ def cached_engine_call(engine_id: str, request: Any, solve: Any) -> Any:
     with _LOCK:
         try:
             row = None if connection is None or _definitely_absent(connection, cache_key) else connection.execute(
-                f"SELECT value, provenance_id FROM {_TABLE} WHERE key=?", (cache_key,)
+                f"SELECT value, provenance_id, source_box, row_seq "
+                f"FROM {_TABLE} WHERE key=?",
+                (cache_key,),
             ).fetchone()
         except sqlite3.Error:
             counts["read_error"] += 1
@@ -2248,9 +2335,15 @@ def cached_engine_call(engine_id: str, request: Any, solve: Any) -> Any:
                 counts["read_error"] += 1
                 row = None
             else:
-                counts["hits"] += 1
-                _remember_memory_value(memory_key, result)
-                return result
+                if _accept_cached_engine_disclosures(
+                    engine_id, result, disclosure_runtime
+                ):
+                    counts["hits"] += 1
+                    _remember_memory_value(memory_key, result)
+                    return _unwrap_engine_cache_value(engine_id, result)
+                if _engine_carries_disclosures(engine_id) and not readonly:
+                    stale_persistent_row = (str(row[2]), int(row[3]))
+                row = None
         counts["misses"] += 1
 
     try:
@@ -2276,9 +2369,11 @@ def cached_engine_call(engine_id: str, request: Any, solve: Any) -> Any:
     if isinstance(solved, EngineCacheValue) and not solved.cacheable:
         with _LOCK:
             counts = _counter_bucket(engine_id)
-            counts["not_stored:cacheable_false"] = counts.get(
-                "not_stored:cacheable_false", 0
-            ) + 1
+            if solved.refusal_reason is not None:
+                counter = f"not_stored:refusal:{solved.refusal_reason}"
+            else:
+                counter = "not_stored:cacheable_false"
+            counts[counter] = counts.get(counter, 0) + 1
         return hot
     wrapped_refusal = (
         isinstance(solved, EngineCacheValue)
@@ -2302,13 +2397,41 @@ def cached_engine_call(engine_id: str, request: Any, solve: Any) -> Any:
             counts[counter] = counts.get(counter, 0) + 1
     if refusal_not_cacheable:
         return hot
+    memory_value = hot
+    storage_value = solved.hot if isinstance(solved, EngineCacheValue) else solved
+    if _engine_carries_disclosures(engine_id) and disclosure_runtime is not None:
+        disclosures = None
+        if (
+            disclosure_registry is not None
+            and disclosure_runtime.active_registry() is disclosure_registry
+        ):
+            disclosures = [
+                dict(item)
+                for item in disclosure_runtime.disclosure_delta(
+                    disclosure_before, disclosure_runtime.active_snapshot()
+                )
+            ]
+        storage_value = {
+            _ENGINE_CACHE_VALUE_KEY: storage_value,
+            "law_disclosures": disclosures,
+        }
+        memory_value = {
+            _ENGINE_CACHE_VALUE_KEY: hot,
+            "law_disclosures": disclosures,
+        }
     try:
         if not isinstance(solved, EngineCacheValue) and (
             isinstance(hot, Mapping) and any(isinstance(item, (Mapping, list, tuple)) for item in hot.values())
             or isinstance(hot, (list, tuple))
         ):
             raise TypeError("result has no declared HOT projection")
-        hot_value, provenance = _encode_hot(solved.hot if isinstance(solved, EngineCacheValue) else solved)
+        encoded_value = storage_value
+        if _engine_carries_disclosures(engine_id) and disclosure_runtime is not None:
+            encoded_value = {
+                _ENGINE_CACHE_VALUE_KEY: storage_value[_ENGINE_CACHE_VALUE_KEY],
+                "law_disclosures": Provenance(storage_value["law_disclosures"]),
+            }
+        hot_value, provenance = _encode_hot(encoded_value)
     except (TypeError, ValueError):
         with _LOCK:
             counts = _counter_bucket(engine_id)
@@ -2327,7 +2450,27 @@ def cached_engine_call(engine_id: str, request: Any, solve: Any) -> Any:
         return hot
     try:
         with _LOCK:
+            if stale_persistent_row is not None:
+                cold_path = _cache_pair(path)[1]
+                has_cold = cold_path.exists()
+                attached = {
+                    str(row[1])
+                    for row in connection.execute("PRAGMA database_list")
+                }
+                if has_cold and "cold" not in attached:
+                    connection.execute(
+                        "ATTACH DATABASE ? AS cold",
+                        (str(cold_path.resolve()),),
+                    )
+                    _check_cold_schema(connection)
             connection.execute("BEGIN IMMEDIATE")
+            if stale_persistent_row is not None:
+                _delete_cached_rows(
+                    connection,
+                    has_cold,
+                    [stale_persistent_row],
+                    manage_transaction=False,
+                )
             inserted, conflict = _insert_cache_row_if_absent(
                 connection,
                 cache_key,
@@ -2376,7 +2519,7 @@ def cached_engine_call(engine_id: str, request: Any, solve: Any) -> Any:
             _counter_bucket(engine_id)["store_error"] += 1
     with _LOCK:
         _prepare_memory_cache()
-        _remember_memory_value(memory_key, hot)
+        _remember_memory_value(memory_key, memory_value)
     return hot
 
 
@@ -2814,12 +2957,14 @@ def _delete_cached_rows(
     has_cold: bool,
     pairs: list[tuple[str, int]],
     cold_delete: Callable[[sqlite3.Connection, list[tuple[str, int]]], None] | None = None,
+    *,
+    manage_transaction: bool = True,
 ) -> None:
     """Delete the HOT row and its species, then the COLD value.
 
-    Two commits. SQLite does not guarantee that one COMMIT updates both
-    a WAL database and an attached database: a crash can change one file
-    and leave the other. The HOT row is what a hit serves, so it commits
+    By default, two commits. SQLite does not guarantee that one COMMIT
+    updates both a WAL database and an attached database: a crash can change
+    one file and leave the other. The HOT row is what a hit serves, so it commits
     first. A crash between the commits leaves a COLD value with no HOT
     row. That value is not served. The caller sweeps it on this call when
     the paired delete commits, and on the next expire, prune, or drop
@@ -2829,12 +2974,14 @@ def _delete_cached_rows(
     seam for the paired delete. The orphan sweep does not use it, so a
     test that injects a failure there still leaves the orphan for the
     retry. An empty ``pairs`` list returns without writing; the caller
-    still sweeps.
+    still sweeps. With ``manage_transaction=False``, the caller must own an
+    active transaction; both deletes then remain in it.
     """
 
     if not pairs:
         return
-    connection.execute("BEGIN IMMEDIATE")
+    if manage_transaction:
+        connection.execute("BEGIN IMMEDIATE")
     try:
         connection.executemany(
             f"DELETE FROM {_SPECIES_TABLE} WHERE source_box=? AND row_seq=?",
@@ -2844,19 +2991,22 @@ def _delete_cached_rows(
             f"DELETE FROM {_TABLE} WHERE source_box=? AND row_seq=?",
             pairs,
         )
-        connection.commit()
+        if manage_transaction:
+            connection.commit()
     except BaseException:
         connection.rollback()
         raise
     if not has_cold:
         return
-    connection.execute("BEGIN IMMEDIATE")
+    if manage_transaction:
+        connection.execute("BEGIN IMMEDIATE")
     try:
         if cold_delete is None:
             _delete_cold_values(connection, pairs)
         else:
             cold_delete(connection, pairs)
-        connection.commit()
+        if manage_transaction:
+            connection.commit()
     except BaseException:
         connection.rollback()
         raise

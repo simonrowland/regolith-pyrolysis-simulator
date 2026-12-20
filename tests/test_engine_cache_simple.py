@@ -1260,7 +1260,9 @@ def test_mapping_equilibrium_result_uses_compact_projection(
         stored = connection.execute(
             "SELECT value FROM engine_outputs"
         ).fetchone()[0]
-    assert isinstance(_stored_hot(database), list)
+    stored_hot = _stored_hot(database)
+    assert isinstance(stored_hot[engine_cache._ENGINE_CACHE_VALUE_KEY], list)
+    assert stored_hot["law_disclosures"] is None
     assert isinstance(stored, bytes)
     assert cold.activity_coefficients == warm.activity_coefficients == {"FeO": 0.75}
     assert cold.diagnostics == warm.diagnostics == {
@@ -1312,6 +1314,7 @@ def test_isolated_cell_cache_stores_only_compact_hot_fields(
         "activities_standard_state": {"convention": "raoultian", "phase": "l"},
         "liquid_composition_wt_pct": {"SiO2": 51.0},
         "fe_redox_split": {"Fe3Fet": 0.1},
+        "law_disclosures": [],
     }
 
     class Worker:
@@ -1341,8 +1344,10 @@ def test_isolated_cell_cache_stores_only_compact_hot_fields(
     with sqlite3.connect(database) as connection:
         hot_value = connection.execute("SELECT value FROM engine_outputs").fetchone()[0]
     stored = _stored_hot(database)
-    assert isinstance(stored["cell"], list)
-    assert stored["activities_standard_state"] == result["activities_standard_state"]
+    compact_hot = stored[engine_cache._ENGINE_CACHE_VALUE_KEY]
+    assert isinstance(compact_hot["cell"], list)
+    assert compact_hot["activities_standard_state"] == result["activities_standard_state"]
+    assert stored["law_disclosures"] is None
     assert b"verbose engine diagnostic" not in hot_value
     assert cold["pot_id"] == warm["pot_id"] == "caller-pot"
     assert cold["melt_activities"] == warm["melt_activities"] == {"SiO2": 0.5}
@@ -1352,6 +1357,155 @@ def test_isolated_cell_cache_stores_only_compact_hot_fields(
     assert cold["engine_reason"] == warm["engine_reason"] == result["engine_reason"]
     assert cold["activities_standard_state"] == warm["activities_standard_state"] == result["activities_standard_state"]
     assert isolated._worker.calls == 1
+
+
+def test_scoped_disclosure_miss_keeps_old_hot_species_and_cold_until_replace(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.engine_cache import EngineCacheValue
+    from simulator.vapour_rail import run_disclosure
+    from simulator.vapour_rail.run_disclosure import disclosure_scope
+
+    database = tmp_path / "engine-cache.sqlite"
+    monkeypatch.setenv("REGOLITH_ENGINE_CACHE", str(database))
+    monkeypatch.setenv("REGOLITH_ENGINE_CACHE_BOX", "laptop")
+    engine_cache._MEMORY_CACHE.clear()
+    _engine_cache_counters(reset=True)
+    request = {"composition_wt_pct": {"SiO2": 50.0}}
+
+    original = engine_cache.cached_engine_call(
+        "alphamelts",
+        request,
+        lambda: EngineCacheValue(
+            {"answer": "unscoped"}, cold={"diagnostic": "retained"}
+        ),
+        disclosure_runtime=run_disclosure,
+    )
+    assert original == {"answer": "unscoped"}
+    engine_cache._MEMORY_CACHE.clear()
+
+    def failed_scoped_solve():
+        raise RuntimeError("scoped replacement failed")
+
+    with disclosure_scope(inherit=False):
+        with pytest.raises(RuntimeError, match="scoped replacement failed"):
+            engine_cache.cached_engine_call(
+                "alphamelts",
+                request,
+                failed_scoped_solve,
+                disclosure_runtime=run_disclosure,
+            )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM engine_outputs"
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM engine_output_species"
+        ).fetchone()[0] > 0
+    with sqlite3.connect(f"{database}.cold") as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM engine_values"
+        ).fetchone()[0] == 1
+
+    engine_cache._MEMORY_CACHE.clear()
+    assert engine_cache.cached_engine_call(
+        "alphamelts",
+        request,
+        lambda: pytest.fail("failed scoped miss must preserve unscoped row"),
+        disclosure_runtime=run_disclosure,
+    ) == {"answer": "unscoped"}
+
+    engine_cache._MEMORY_CACHE.clear()
+    with disclosure_scope(inherit=False) as disclosures:
+        replacement = engine_cache.cached_engine_call(
+            "alphamelts",
+            request,
+            lambda: {"answer": "scoped"},
+            disclosure_runtime=run_disclosure,
+        )
+        assert replacement == {"answer": "scoped"}
+        assert disclosures.snapshot() == ()
+
+    engine_cache._MEMORY_CACHE.clear()
+    with disclosure_scope(inherit=False) as disclosures:
+        assert engine_cache.cached_engine_call(
+            "alphamelts",
+            request,
+            lambda: pytest.fail("successful scoped replacement must hit"),
+            disclosure_runtime=run_disclosure,
+        ) == {"answer": "scoped"}
+        assert disclosures.snapshot() == ()
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM engine_outputs"
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM engine_output_species"
+        ).fetchone()[0] > 0
+    with sqlite3.connect(f"{database}.cold") as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM engine_values"
+        ).fetchone()[0] == 0
+
+
+def test_scoped_replacement_insert_failure_preserves_old_hot_and_cold(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.engine_cache import EngineCacheValue
+    from simulator.vapour_rail import run_disclosure
+    from simulator.vapour_rail.run_disclosure import disclosure_scope
+
+    database = tmp_path / "engine-cache.sqlite"
+    monkeypatch.setenv("REGOLITH_ENGINE_CACHE", str(database))
+    monkeypatch.setenv("REGOLITH_ENGINE_CACHE_BOX", "laptop")
+    engine_cache._MEMORY_CACHE.clear()
+    _engine_cache_counters(reset=True)
+    request = {"composition_wt_pct": {"SiO2": 50.0}}
+
+    assert engine_cache.cached_engine_call(
+        "alphamelts",
+        request,
+        lambda: EngineCacheValue(
+            {"answer": "unscoped"}, cold={"diagnostic": "retained"}
+        ),
+        disclosure_runtime=run_disclosure,
+    ) == {"answer": "unscoped"}
+    engine_cache._MEMORY_CACHE.clear()
+
+    def fail_insert(*_args, **_kwargs):
+        raise sqlite3.IntegrityError("replacement insert failed")
+
+    monkeypatch.setattr(engine_cache, "_insert_cache_row_if_absent", fail_insert)
+    with disclosure_scope(inherit=False):
+        assert engine_cache.cached_engine_call(
+            "alphamelts",
+            request,
+            lambda: EngineCacheValue({"answer": "replacement"}),
+            disclosure_runtime=run_disclosure,
+        ) == {"answer": "replacement"}
+
+    engine_cache._MEMORY_CACHE.clear()
+    assert engine_cache.cached_engine_call(
+        "alphamelts",
+        request,
+        lambda: pytest.fail("failed insert must preserve the old cache row"),
+        disclosure_runtime=run_disclosure,
+    ) == {"answer": "unscoped"}
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM engine_outputs"
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM engine_output_species"
+        ).fetchone()[0] > 0
+    with sqlite3.connect(f"{database}.cold") as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM engine_values"
+        ).fetchone()[0] == 1
 
 
 def test_equilibrium_cache_value_contains_only_scoring_inputs() -> None:

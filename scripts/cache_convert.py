@@ -24,7 +24,12 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from simulator.reduced_real_determinism import monotonic_repair_notices_json
+from simulator.reduced_real_determinism import (
+    PT1PersistentStoreCorrupt,
+    _pt1_table_columns,
+    _pt1_row_payload_integrity,
+    monotonic_repair_notices_json,
+)
 
 
 DESIGN_VERSION = "0.2.0"
@@ -1760,11 +1765,17 @@ def materialize_legacy_row(
     key_bytes = bytes(row["key_bytes"])
     payload_bytes = bytes(row["payload_bytes"])
     key_sha = sha256_bytes(key_bytes)
-    payload_sha = sha256_bytes(payload_bytes)
     if key_sha != row["key_hash"] or key_sha != row["key_sha256"]:
         raise ConversionError("legacy key SHA columns disagree")
-    if payload_sha != row["payload_sha256"]:
-        raise ConversionError("legacy payload SHA disagrees")
+    try:
+        _pt1_row_payload_integrity(
+            dict(row),
+            key_hash=str(row["key_hash"]),
+            validate_canonical_json=False,
+        )
+    except PT1PersistentStoreCorrupt as exc:
+        raise ConversionError("legacy payload SHA disagrees") from exc
+    payload_sha = str(row["payload_sha256"])
     key, key_tokens = _parse_json_with_number_tokens(key_bytes)
     payload, payload_tokens = _parse_json_with_number_tokens(payload_bytes)
     _validate_legacy_key(key)
@@ -3224,7 +3235,21 @@ def _source_rows(
     row_limit: int | None,
     row_ids: Sequence[int] | None = None,
 ) -> list[sqlite3.Row]:
-    sql = "SELECT rowid AS legacy_rowid, * FROM reduced_real_equilibrium_payloads ORDER BY rowid"
+    table = "reduced_real_equilibrium_payloads"
+    # This converter does not consume the sidecar; selecting invalid UTF-8
+    # TEXT makes sqlite fail while decoding the result rows.
+    columns = tuple(
+        column
+        for column in _pt1_table_columns(connection, table)
+        if column != "law_disclosures_json"
+    )
+    projection = ", ".join(
+        '"' + column.replace('"', '""') + '"' for column in columns
+    )
+    sql = (
+        f"SELECT rowid AS legacy_rowid, {projection} "
+        f"FROM {table} ORDER BY rowid"
+    )
     params: tuple[Any, ...] = ()
     if row_limit is not None and row_ids is not None:
         raise ValueError("row_limit and row_ids are mutually exclusive")
@@ -3234,8 +3259,8 @@ def _source_rows(
             raise ValueError("row_ids must be unique positive integers")
         placeholders = ",".join("?" for _ in selected)
         sql = (
-            "SELECT rowid AS legacy_rowid, * "
-            "FROM reduced_real_equilibrium_payloads "
+            f"SELECT rowid AS legacy_rowid, {projection} "
+            f"FROM {table} "
             f"WHERE rowid IN ({placeholders}) ORDER BY rowid"
         )
         params = selected

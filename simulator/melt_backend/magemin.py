@@ -116,6 +116,7 @@ from typing import Any, Dict, Iterator, List, Mapping, NoReturn, Optional, Seque
 
 from engines.domain_reason import OutOfDomainReason
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
+from engines.magemin.domain import _validate_magemin_projection_with_reason
 from simulator.fe_redox import RedoxState, normalize_redox_state
 from simulator.oxygen_buffers import (
     ONEILL_QFM_TEMPERATURE_RANGE_K,
@@ -148,6 +149,7 @@ from simulator.engine_pool import (
 )
 from simulator.melt_backend.liquidus import (
     DEFAULT_LIQUIDUS_FINDER_BUDGET_S,
+    DEFAULT_LIQUIDUS_FINDER_MAX_T_C,
     LiquidusSampleError,
     LiquidusSolidusResult,
     find_liquidus_solidus_by_fraction,
@@ -416,6 +418,72 @@ class _MAGEMinDeclaredInputError(_MAGEMinEngineCallError):
 
 class _MAGEMinEngineLifecycleError(_MAGEMinEngineCallError):
     """A MAGEMin worker, budget, or subprocess slot lifecycle failure."""
+
+
+def _magemin_bridge_failure_error(exc: Exception) -> _MAGEMinEngineCallError:
+    """Retain a typed numerical disposition for third-party bridge failures."""
+    if isinstance(exc, _MAGEMinEngineCallError):
+        return exc
+    infrastructure_errors = (
+        EngineWorkerDied,
+        EngineWorkerPoolLifecycleError,
+        EngineWorkerUnavailable,
+    )
+    disposition = (
+        None
+        if isinstance(exc, infrastructure_errors)
+        else 'magemin_bridge_numerical_failure'
+    )
+    return _MAGEMinEngineCallError(
+        type(exc).__name__,
+        str(exc),
+        failure_disposition=disposition,
+    )
+
+
+_MAGEMIN_FAILURE_REASON_BY_EXCEPTION = {
+    'MAGEMinSubprocessSlotTimeout': 'magemin_subprocess_slot_timeout',
+    'MAGEMinSubprocessSlotUnavailable': 'magemin_subprocess_slot_unavailable',
+    # Existing gate and battery readers classify on the ``timeout`` token.
+    'MAGEMinAggregateBudgetExceeded': 'magemin_aggregate_budget_timeout',
+    'EngineWorkerDied': 'magemin_engine_worker_died',
+    'EngineWorkerPoolLifecycleError': (
+        'magemin_engine_worker_unavailable'
+    ),
+    'EngineWorkerUnavailable': 'magemin_engine_worker_unavailable',
+    'TimeoutExpired': 'magemin_subprocess_timeout',
+    'MAGEMinProcessExit': 'nonzero_exit',
+    'FileNotFoundError': 'missing_binary',
+    'MAGEMinOutputError': 'parse_empty_output',
+}
+_MAGEMIN_WORKER_LIFECYCLE_EXCEPTION_PREFIXES = (
+    'EngineWorker',
+    'MAGEMinAggregateBudget',
+    'MAGEMinSubprocessSlot',
+)
+MAGEMIN_WORKER_LIFECYCLE_REASONS = frozenset(
+    reason
+    for exception_type, reason in _MAGEMIN_FAILURE_REASON_BY_EXCEPTION.items()
+    if exception_type.startswith(_MAGEMIN_WORKER_LIFECYCLE_EXCEPTION_PREFIXES)
+)
+_MAGEMIN_UNTYPED_FAILURE_REASON = 'magemin_untyped_failure'
+
+
+def _normalize_magemin_equilibrium_result(
+    result: EquilibriumResult,
+) -> EquilibriumResult:
+    """Backstop non-success returns that bypass a typed failure path."""
+    if result.status == 'ok':
+        return result
+    diagnostics = dict(result.diagnostics or {})
+    diagnostics['backend_status'] = result.status
+    if not diagnostics.get('backend_status_reason'):
+        diagnostics.update({
+            'backend_status_reason': _MAGEMIN_UNTYPED_FAILURE_REASON,
+            'magemin_untyped_failure_diagnostic_gap': True,
+        })
+    result.diagnostics = diagnostics
+    return result
 
 
 def _admit_magemin_call_scalars(
@@ -1596,6 +1664,243 @@ def _liquidus_inputs_on_feo_total_iron_basis(
     return kg, mol, accounts
 
 
+@dataclass(frozen=True)
+class MAGEMinDomainIdentity:
+    """Structured reuse identity for the evaluated MAGEMin bulk."""
+
+    silica_verdict: str
+    projection_threshold_verdict: str
+    certified_band: Tuple[float, float] | None
+    refusal_reason: str | None
+
+    @property
+    def reusable(self) -> bool:
+        return (
+            self.silica_verdict in {'in_band', 'extrapolated'}
+            and self.projection_threshold_verdict in {'clear', 'refused'}
+            and (
+                self.silica_verdict != 'extrapolated'
+                or self.certified_band is not None
+            )
+        )
+
+    @property
+    def extrapolated_with_clear_projection(self) -> bool:
+        return (
+            self.silica_verdict == 'extrapolated'
+            and self.projection_threshold_verdict == 'clear'
+            and self.certified_band is not None
+        )
+
+    def matches(self, other: object) -> bool:
+        return (
+            isinstance(other, MAGEMinDomainIdentity)
+            and self.reusable
+            and other.reusable
+            and self.silica_verdict == other.silica_verdict
+            and self.projection_threshold_verdict
+            == other.projection_threshold_verdict
+            and self.certified_band == other.certified_band
+            and self.refusal_reason == other.refusal_reason
+        )
+
+    def permits_clear_row_pin_advance_from(self, previous: object) -> bool:
+        """Allow a validation row to keep its first clear liquidus this hour.
+
+        A sampled validation row may cross clear domain verdicts during its
+        redox substeps. Reusing the first clear liquidus avoids resolving
+        authority again for each substep; ordinary reads still require an
+        exact identity match.
+        """
+
+        return (
+            isinstance(previous, MAGEMinDomainIdentity)
+            and self.reusable
+            and previous.reusable
+            and self.projection_threshold_verdict == 'clear'
+            and previous.projection_threshold_verdict == 'clear'
+        )
+
+
+def magemin_domain_identity_from_evaluated_bulk(
+    evaluated_bulk: Mapping[str, Any] | None,
+    *,
+    projection_threshold_verdict: str = 'clear',
+    refusal_reason: str | None = None,
+    domain_verdict: tuple[bool, str | None] | None = None,
+) -> tuple[MAGEMinDomainIdentity, Dict[str, object] | None]:
+    """Classify one already-evaluated bulk without projecting it again."""
+
+    from engines.magemin.domain import MAGEMinDomainGate
+
+    if evaluated_bulk is None:
+        verdict = 'refused' if refusal_reason else 'unknown'
+        return (
+            MAGEMinDomainIdentity(
+                verdict,
+                projection_threshold_verdict,
+                None,
+                refusal_reason,
+            ),
+            None,
+        )
+
+    if domain_verdict is None:
+        valid, _warnings, gate_reason = (
+            MAGEMinDomainGate.validate_with_reason(evaluated_bulk)
+        )
+    else:
+        valid, gate_reason = domain_verdict
+    diagnostic = MAGEMinDomainGate.silica_extrapolation_diagnostic(
+        evaluated_bulk
+    )
+    if diagnostic is not None:
+        silica_verdict = 'extrapolated'
+        raw_band = (diagnostic.get('certified_band') or {}).get(
+            'sio2_wt_pct'
+        )
+        certified_band = (
+            (float(raw_band[0]), float(raw_band[1]))
+            if isinstance(raw_band, (list, tuple)) and len(raw_band) == 2
+            else None
+        )
+    elif valid:
+        silica_verdict = 'in_band'
+        certified_band = None
+    else:
+        silica_verdict = 'refused'
+        certified_band = None
+    return (
+        MAGEMinDomainIdentity(
+            silica_verdict,
+            projection_threshold_verdict,
+            certified_band,
+            refusal_reason or gate_reason,
+        ),
+        diagnostic,
+    )
+
+
+_MAGEMIN_ENGINE_INPUT_BASIS: Tuple[str, ...] = tuple(dict.fromkeys((
+    *OXIDE_SPECIES,
+    'FeOt',
+    'O',
+    'H2O',
+    'S',
+)))
+
+
+def _evaluated_magemin_oxide_bulk(
+    bulk: Mapping[str, Any],
+    database: str,
+    *,
+    species_formula_registry: Optional[Mapping[str, Any]] = None,
+    composition_mol_by_account: bool = False,
+    fold_ferric_split: bool = True,
+) -> Dict[str, float] | None:
+    """Return the exact oxide bulk evaluated by MAGEMin without the engine."""
+
+    if composition_mol_by_account:
+        if fold_ferric_split:
+            _kg, _mol, accounts = _liquidus_inputs_on_feo_total_iron_basis(
+                composition_kg=None,
+                composition_mol=None,
+                composition_mol_by_account=bulk,
+            )
+        else:
+            accounts = bulk
+        if accounts is None:
+            return None
+        melt_moles = accounts.get(CLEANED_MELT_ACCOUNT)
+        if not isinstance(melt_moles, Mapping):
+            return None
+        source_projection = project_melt_to_oxide_projection(
+            composition_kg=None,
+            composition_mol=melt_moles,
+            oxide_basis=_MAGEMIN_ENGINE_INPUT_BASIS,
+            species_formula_registry=species_formula_registry,
+        )
+        oxide_bulk = source_projection.oxide_wt_pct
+    else:
+        oxide_bulk = bulk
+
+    backend = MAGEMinBackend()
+    bulk_projection = backend._build_db_bulk_projection(
+        oxide_bulk,
+        database=database,
+    )
+    evaluated_oxides = backend._domain_gate_oxide_composition(
+        bulk_projection.composition_wt_pct
+    )
+    evaluated_projection = project_melt_to_oxide_projection(
+        composition_kg=evaluated_oxides,
+        composition_mol=None,
+        oxide_basis=_MAGEMIN_ENGINE_INPUT_BASIS,
+        species_formula_registry=species_formula_registry,
+    )
+    return dict(evaluated_projection.oxide_wt_pct)
+
+
+def evaluated_silica_verdict(
+    bulk: Mapping[str, Any],
+    database: str,
+    *,
+    species_formula_registry: Optional[Mapping[str, Any]] = None,
+    composition_mol_by_account: bool = False,
+) -> Dict[str, object] | None:
+    """Classify the liquidus-finder bulk after its ferric iron fold.
+
+    This pure projection does not initialize or call the engine.
+    """
+    from engines.magemin.domain import MAGEMinDomainGate
+
+    evaluated_bulk = _evaluated_magemin_oxide_bulk(
+        bulk,
+        database,
+        species_formula_registry=species_formula_registry,
+        composition_mol_by_account=composition_mol_by_account,
+    )
+    if evaluated_bulk is None:
+        return None
+    return MAGEMinDomainGate.silica_extrapolation_diagnostic(evaluated_bulk)
+
+
+def evaluated_magemin_domain_identity(
+    bulk: Mapping[str, Any],
+    database: str,
+    *,
+    species_formula_registry: Optional[Mapping[str, Any]] = None,
+    composition_mol_by_account: bool = False,
+    fold_ferric_split: bool = True,
+    projection_threshold_verdict: str = 'clear',
+    refusal_reason: str | None = None,
+    domain_verdict: tuple[bool, str | None] | None = None,
+) -> tuple[MAGEMinDomainIdentity, Dict[str, object] | None]:
+    """Evaluate and classify a bulk once for MAGEMin reuse decisions."""
+
+    try:
+        evaluated_bulk = _evaluated_magemin_oxide_bulk(
+            bulk,
+            database,
+            species_formula_registry=species_formula_registry,
+            composition_mol_by_account=composition_mol_by_account,
+            fold_ferric_split=fold_ferric_split,
+        )
+    except MeltCompositionError as exc:
+        return magemin_domain_identity_from_evaluated_bulk(
+            None,
+            projection_threshold_verdict=projection_threshold_verdict,
+            refusal_reason=refusal_reason or str(exc),
+            domain_verdict=domain_verdict,
+        )
+    return magemin_domain_identity_from_evaluated_bulk(
+        evaluated_bulk,
+        projection_threshold_verdict=projection_threshold_verdict,
+        refusal_reason=refusal_reason,
+        domain_verdict=domain_verdict,
+    )
+
+
 class MAGEMinBackend(MeltBackend, RealBackendAuthority):
     """
     MAGEMin silicate phase equilibrium adapter.
@@ -1826,40 +2131,105 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         projected_oxide_wt_pct: Optional[Mapping[str, float]] = None,
         native_activity_formula: Optional[str] = None,
     ) -> EquilibriumResult:
-        """
-        Minimize Gibbs energy via MAGEMin.
+        """Minimize Gibbs energy via MAGEMin.
 
         Conforms to the layered ``MeltBackend`` ABC: when
         ``composition_mol_by_account`` is supplied, only the
         ``process.cleaned_melt`` account is consumed — gas, metal, salt,
-        sulfide and halide accounts are filtered out before the library
-        is called (binding spec §7).  Populates ``phases_present``,
+        sulfide and halide accounts are filtered out before the library is
+        called (binding spec §7). Populates ``phases_present``,
         ``phase_masses_kg``, ``liquid_fraction``, and
         ``liquid_composition_wt_pct``.
 
         ``EquilibriumResult.ledger_transition`` is left ``None``: MAGEMin
-        holds no ``AtomLedger`` authority.  Because this method still
+        holds no ``AtomLedger`` authority. Because this method still
         populates ``phase_masses_kg`` with a phase assemblage, a result
         from this adapter is **not** safe to feed through
         ``simulator/core.py::_get_equilibrium`` as the active backend —
         that path rejects a populated phase result with no ledger
         transition and fails closed (see the module "Authority posture"
-        note).  The result is only meaningful to a shadow comparator.
+        note). The result is only meaningful to a shadow comparator.
 
-        On library error returns an empty result with a warning rather
-        than raising.
+        Every returned non-success result has a matching ``backend_status``
+        and a typed ``backend_status_reason``. The return boundary marks any
+        missed typed failure so it remains visible without raising.
         """
-        # The subprocess bridge has no Python module (the binary is the
-        # bridge); the other bridges do.  Either way the backend must be
-        # available with a resolved bridge.
-        if not self._available or self._bridge is None:
-            return EquilibriumResult(
-                temperature_C=temperature_C,
-                pressure_bar=pressure_bar,
-                fO2_log=fO2_log,
-                status='unavailable',
-                warnings=['MAGEMin backend not initialized'],
+        return _normalize_magemin_equilibrium_result(
+            self._equilibrate_body(
+                temperature_C,
+                composition_kg,
+                fO2_log,
+                pressure_bar,
+                composition_mol=composition_mol,
+                composition_mol_by_account=composition_mol_by_account,
+                species_formula_registry=species_formula_registry,
+                call_timeout_s=call_timeout_s,
+                projected_oxide_wt_pct=projected_oxide_wt_pct,
+                native_activity_formula=native_activity_formula,
             )
+        )
+
+    def _equilibrate_body(
+        self,
+        temperature_C: float,
+        composition_kg: Optional[Dict[str, float]] = None,
+        fO2_log: float = -9.0,
+        pressure_bar: float = 1e-6,
+        *,
+        composition_mol: Optional[Dict[str, float]] = None,
+        composition_mol_by_account: Optional[
+            Mapping[str, Mapping[str, float]]
+        ] = None,
+        species_formula_registry: Optional[Mapping[str, Any]] = None,
+        call_timeout_s: Optional[float] = None,
+        projected_oxide_wt_pct: Optional[Mapping[str, float]] = None,
+        native_activity_formula: Optional[str] = None,
+    ) -> EquilibriumResult:
+        """Implementation behind the public typed-result boundary."""
+        requested_temperature_C = temperature_C
+        requested_pressure_bar = pressure_bar
+        requested_fO2_log = fO2_log
+
+        def typed_failure_result(
+            result: EquilibriumResult,
+            *,
+            reason: str,
+        ) -> EquilibriumResult:
+            if result.status == 'ok' or not reason.strip():
+                raise ValueError(
+                    'MAGEMin failure results require a non-empty typed reason'
+                )
+            diagnostics = dict(result.diagnostics)
+            diagnostics.update({
+                'backend_status': result.status,
+                'backend_status_reason': reason,
+            })
+            result.diagnostics = diagnostics
+            return result
+
+        try:
+            temperature_C, pressure_bar, fO2_log, call_timeout_s = (
+                _admit_magemin_call_scalars(
+                    temperature_C,
+                    pressure_bar,
+                    fO2_log,
+                    call_timeout_s,
+                )
+            )
+        except _MAGEMinDeclaredInputError as exc:
+            message = f'MAGEMin equilibrate failed: {exc}'
+            return typed_failure_result(EquilibriumResult(
+                temperature_C=requested_temperature_C,
+                pressure_bar=requested_pressure_bar,
+                fO2_log=requested_fO2_log,
+                status='refused',
+                warnings=[message],
+                diagnostics={
+                    'backend_failure_exception': exc.exception_type,
+                    'backend_failure_message': exc.engine_message,
+                    'reason': 'invalid_input',
+                },
+            ), reason='invalid_input')
 
         prior_warnings: List[str] = []
         dropped_accounts: List[str] = []
@@ -1921,16 +2291,76 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 dropped_accounts=dropped_accounts,
                 dropped_account_species=dropped_account_species,
             )
+        domain_source_projection = projection
+        if projected_oxide_wt_pct is not None and (
+            composition_kg is not None
+            or composition_mol is not None
+            or composition_mol_by_account is not None
+        ):
+            domain_source_mol = composition_mol
+            if composition_mol_by_account is not None:
+                domain_source_mol, _ = split_cleaned_melt_account(
+                    composition_mol_by_account
+                )
+            domain_source_projection = project_melt_to_oxide_projection(
+                composition_kg=composition_kg,
+                composition_mol=domain_source_mol,
+                oxide_basis=self._MAGEMIN_INPUT_BASIS,
+                species_formula_registry=species_formula_registry,
+            )
+
+        (
+            bulk_projection,
+            domain_verdict,
+            domain_projection,
+            projection_threshold_reason,
+        ) = (
+            self._submitted_bulk_and_domain_verdict(
+                domain_source_projection,
+                species_formula_registry=species_formula_registry,
+                submitted_oxide_wt_pct=(
+                    comp_wt if projected_oxide_wt_pct is not None else None
+                ),
+                refuse_source=(
+                    bool(dropped_accounts) or bool(dropped_account_species)
+                ),
+            )
+        )
+
+        domain_valid, domain_warnings, domain_reason = domain_verdict
+        domain_identity, evaluated_silica_diagnostic = (
+            magemin_domain_identity_from_evaluated_bulk(
+                None if domain_projection is None
+                else domain_projection.oxide_wt_pct,
+                projection_threshold_verdict=(
+                    'refused' if projection_threshold_reason else 'clear'
+                ),
+                refusal_reason=projection_threshold_reason or domain_reason,
+                domain_verdict=(domain_valid, domain_reason),
+            )
+        )
+        domain_diagnostics = dict(evaluated_silica_diagnostic or {})
+        domain_diagnostics['projection_threshold_verdict'] = (
+            domain_identity.projection_threshold_verdict
+        )
+        if projection_threshold_reason is not None:
+            domain_diagnostics['projection_threshold_reason'] = (
+                projection_threshold_reason
+            )
+        projection_diagnostics.update(domain_diagnostics)
+
         if (
             projection.dropped_mass_kg_by_species
             or dropped_accounts
             or dropped_account_species
         ):
             diagnostics = dict(projection_diagnostics)
+            _valid, _domain_warnings, projection_reason = domain_verdict
             diagnostics['backend_status_reason'] = (
-                OutOfDomainReason.FORBIDDEN_SPECIES.value
+                projection_reason
+                or OutOfDomainReason.FORBIDDEN_SPECIES.value
             )
-            return EquilibriumResult(
+            return typed_failure_result(EquilibriumResult(
                 temperature_C=temperature_C,
                 pressure_bar=pressure_bar,
                 fO2_log=fO2_log,
@@ -1940,44 +2370,66 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     'MAGEMin refused projected/dropped non-basis melt input',
                 ],
                 diagnostics=diagnostics,
-            )
+            ), reason=(
+                projection_reason or OutOfDomainReason.FORBIDDEN_SPECIES.value
+            ))
         if not comp_wt:
-            # Empty basis is invalid input, decided before any binary call.
+            # No oxide species in MAGEMin's basis after the account split.
+            _valid, domain_warnings, domain_reason = domain_verdict
+            if (
+                composition_mol_by_account is None
+                and domain_reason == 'major_sum'
+            ):
+                domain_warnings = []
+                refusal_reason = (
+                    'missing_input'
+                    if composition_kg is None
+                    else OutOfDomainReason.INVALID_INPUT.value
+                )
+            else:
+                refusal_reason = (
+                    domain_reason or OutOfDomainReason.INVALID_INPUT.value
+                )
             empty_diagnostics = dict(projection_diagnostics)
-            empty_diagnostics['backend_status_reason'] = (
-                OutOfDomainReason.INVALID_INPUT.value
-            )
-            return EquilibriumResult(
+            empty_diagnostics['backend_status_reason'] = refusal_reason
+            return typed_failure_result(EquilibriumResult(
                 temperature_C=temperature_C,
                 pressure_bar=pressure_bar,
                 fO2_log=fO2_log,
                 status='out_of_domain',
                 warnings=[
                     *prior_warnings,
+                    *domain_warnings,
                     'MAGEMin received empty melt composition; returning empty '
                     'equilibrium result',
                 ],
                 diagnostics=empty_diagnostics,
-            )
+            ), reason=refusal_reason)
 
-        try:
-            bulk_projection = self._build_db_bulk_projection(comp_wt)
-        except MeltCompositionError as exc:
-            # Projection failed before any binary call.
-            message = f'MAGEMin bulk projection failed: {exc}'
-            self._last_error = message
-            failed_diagnostics = dict(projection_diagnostics)
-            failed_diagnostics['backend_status_reason'] = (
-                OutOfDomainReason.INVALID_INPUT.value
+        if bulk_projection is None:
+            _valid, domain_warnings, domain_reason = domain_verdict
+            message = (
+                domain_warnings[0]
+                if domain_warnings
+                else 'MAGEMin bulk projection produced no submitted bulk'
             )
-            return EquilibriumResult(
+            self._last_error = message
+            # The domain helper classifies both projection and input failures.
+            # Keep its typed refusal reason at this boundary.
+            failure_reason = domain_reason or OutOfDomainReason.OUT_OF_DOMAIN.value
+            diagnostics = dict(projection_diagnostics)
+            diagnostics.update({
+                'backend_status': 'out_of_domain',
+                'backend_status_reason': failure_reason,
+            })
+            return typed_failure_result(EquilibriumResult(
                 temperature_C=temperature_C,
                 pressure_bar=pressure_bar,
                 fO2_log=fO2_log,
                 status='out_of_domain',
-                warnings=[*prior_warnings, message],
-                diagnostics=failed_diagnostics,
-            )
+                warnings=[*prior_warnings, *domain_warnings],
+                diagnostics=diagnostics,
+            ), reason=failure_reason)
 
         result_diagnostics = projection_diagnostics_for_melt_input(
             backend='MAGEMin',
@@ -1992,6 +2444,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 bulk_projection
             ),
         )
+        result_diagnostics.update(domain_diagnostics)
         if bulk_projection.dropped_components:
             # A result for a different (projected) bulk is not a result for
             # this one. Do not call MAGEMin on the truncated vector.
@@ -1999,7 +2452,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             diagnostics['backend_status'] = 'out_of_domain'
             diagnostics['backend_status_reason'] = COMPOSITION_PROJECTED
             dropped = ', '.join(bulk_projection.dropped_components)
-            return EquilibriumResult(
+            return typed_failure_result(EquilibriumResult(
                 temperature_C=temperature_C,
                 pressure_bar=pressure_bar,
                 fO2_log=fO2_log,
@@ -2011,7 +2464,49 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     f'components have no documented ig endmember: {dropped}',
                 ],
                 diagnostics=diagnostics,
+            ), reason=COMPOSITION_PROJECTED)
+
+        domain_valid, domain_warnings, domain_reason = domain_verdict
+        if not domain_valid:
+            diagnostics = dict(result_diagnostics)
+            diagnostics.update({
+                'backend_status': 'out_of_domain',
+                'backend_status_reason': domain_reason,
+            })
+            return typed_failure_result(EquilibriumResult(
+                temperature_C=temperature_C,
+                pressure_bar=pressure_bar,
+                fO2_log=fO2_log,
+                status='out_of_domain',
+                warnings=[*prior_warnings, *domain_warnings],
+                diagnostics=diagnostics,
+            ), reason=domain_reason or 'out_of_domain')
+
+        for warning in domain_warnings:
+            if warning not in prior_warnings:
+                prior_warnings.append(warning)
+
+        # Apply the gate before availability so out-of-domain bulks receive
+        # the same typed answer whether or not the binary is installed.
+        if not self._available or self._bridge is None:
+            diagnostics = dict(result_diagnostics)
+            diagnostics.update({
+                'backend_status': 'unavailable',
+                'backend_failure_disposition': 'environment',
+            })
+            unavailable_reason = (
+                'missing_binary'
+                if self._binary_path is None
+                else 'magemin_engine_worker_unavailable'
             )
+            return typed_failure_result(EquilibriumResult(
+                temperature_C=temperature_C,
+                pressure_bar=pressure_bar,
+                fO2_log=fO2_log,
+                status='unavailable',
+                warnings=[*prior_warnings, 'MAGEMin backend not initialized'],
+                diagnostics=diagnostics,
+            ), reason=unavailable_reason)
 
         try:
             raw = self._call_magemin(
@@ -2033,29 +2528,45 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             # usable result.
             message = f'MAGEMin equilibrate failed: {exc}'
             self._last_error = message
+            failure_status = (
+                'refused'
+                if isinstance(exc, _MAGEMinDeclaredInputError)
+                else 'not_converged'
+            )
             failure_diagnostics = dict(result_diagnostics)
             failure_diagnostics.update({
                 'backend_failure_exception': exc.exception_type,
                 'backend_failure_message': exc.engine_message,
             })
+            if isinstance(exc, _MAGEMinDeclaredInputError):
+                failure_reason = 'invalid_input'
+            else:
+                default_failure_reason = (
+                    'magemin_engine_worker_unavailable'
+                    if (
+                        isinstance(exc, _MAGEMinEngineLifecycleError)
+                        or exc.failure_disposition == 'environment'
+                    )
+                    else 'engine_crash'
+                )
+                failure_reason = _MAGEMIN_FAILURE_REASON_BY_EXCEPTION.get(
+                    exc.exception_type,
+                    default_failure_reason,
+                )
             if exc.failure_disposition is not None:
                 failure_diagnostics['backend_failure_disposition'] = (
                     exc.failure_disposition
                 )
             if isinstance(exc, _MAGEMinDeclaredInputError):
                 failure_diagnostics['reason'] = 'invalid_input'
-            return EquilibriumResult(
+            return typed_failure_result(EquilibriumResult(
                 temperature_C=temperature_C,
                 pressure_bar=pressure_bar,
                 fO2_log=fO2_log,
-                status=(
-                    'refused'
-                    if isinstance(exc, _MAGEMinDeclaredInputError)
-                    else 'not_converged'
-                ),
+                status=failure_status,
                 warnings=[*prior_warnings, *bulk_projection.warnings, message],
                 diagnostics=failure_diagnostics,
-            )
+            ), reason=failure_reason)
 
         # ledger_transition is left None: MAGEMin holds no AtomLedger
         # authority.  _populate_result fills phase_masses_kg, so a result
@@ -2096,14 +2607,19 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 'backend_status': 'not_converged',
                 'backend_status_reason': 'negative_convergence_evidence',
             })
-            return EquilibriumResult(
+            return typed_failure_result(EquilibriumResult(
                 temperature_C=temperature_C,
                 pressure_bar=pressure_bar,
                 fO2_log=fO2_log,
                 status='not_converged',
                 warnings=[*all_warnings, message],
                 diagnostics=result_diagnostics,
-            )
+            ), reason='negative_convergence_evidence')
+        mode_deficit = (
+            raw.get('mode_vector_mass_deficit')
+            if isinstance(raw, Mapping)
+            else None
+        )
         if not (isinstance(raw, Mapping) and 'operating_point_diagnostics' in raw):
             # MAGEMin_C's stable-system fO2 is already log10(fO2/bar),
             # dump_function.c:127; ph is its stable phase-name list.
@@ -2112,13 +2628,24 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 else lambda key: getattr(raw, key, None)
             )
             phase_names = read('ph')
+            buffer_present = phase_names is not None and any(
+                name in self._BUFFER_CHOICES for name in phase_names
+            )
+            # A deficient Mode vector cannot establish a successful solve.
+            # If it reports a buffer phase, preserve the more specific native
+            # fO2 readback/clamp failure even for a bulk with no redox carrier.
+            check_reported_buffer = (
+                isinstance(mode_deficit, Mapping) and buffer_present
+            )
             operating_point = self._fo2_operating_point(
                 fO2_log, read('fO2'),
-                phase_names is not None and any(
-                    name in self._BUFFER_CHOICES for name in phase_names
-                ),
+                buffer_present,
                 database=bulk_projection.database,
-                bulk_components=bulk_projection.composition_wt_pct,
+                bulk_components=(
+                    None
+                    if check_reported_buffer
+                    else bulk_projection.composition_wt_pct
+                ),
             )
         else:
             operating_point = raw['operating_point_diagnostics']
@@ -2129,17 +2656,24 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     all_warnings.append(line)
         result_diagnostics.update(operating_point)
         result_fO2_log = operating_point.get('solved_fO2_log')
+        operating_status = operating_point.get('backend_status')
+        if operating_status not in (None, 'ok'):
+            result_status = str(operating_status)
         if operating_point.get('authoritative_for_requested_conditions') is False:
-            result_status = operating_point['backend_status']
             all_warnings.append(str(operating_point['fO2_control_notice']))
         if isinstance(raw, Mapping):
-            mode_deficit = raw.get('mode_vector_mass_deficit')
             if isinstance(mode_deficit, Mapping):
                 mode_sum = float(mode_deficit['mode_sum'])
                 deficit = float(mode_deficit['deficit'])
-                # Native control failure takes precedence over incomplete Mode
-                # evidence: preserve its numerical reason for gate hold/floor.
-                # A deficit alone remains out_of_domain; record it in both cases.
+                mode_failure_reason = (
+                    result_diagnostics.get('backend_status_reason')
+                    if result_status != 'ok'
+                    else MAGEMIN_MODE_VECTOR_MASS_DEFICIT
+                )
+                # Keep an earlier, more specific solver/control failure as
+                # the result. The Mode-vector deficit is additional evidence,
+                # and the gate consumer decides whether that combination can
+                # hold a prior curve or use its first-call floor.
                 if result_status == 'ok':
                     result_status = 'out_of_domain'
                     result_diagnostics.update({
@@ -2172,14 +2706,16 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     'MAGEMin returned an incomplete Mode vector; '
                     f'mass deficit={deficit:.9g}'
                 )
-                return EquilibriumResult(
+                return typed_failure_result(EquilibriumResult(
                     temperature_C=temperature_C,
                     pressure_bar=pressure_bar,
                     fO2_log=result_fO2_log,
                     status=result_status,
                     warnings=[*all_warnings, message],
                     diagnostics=result_diagnostics,
-                )
+                ), reason=(
+                    mode_failure_reason or MAGEMIN_MODE_VECTOR_MASS_DEFICIT
+                ))
         native_activities: Dict[str, float] = {}
         if native_activity_formula is not None:
             from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
@@ -2219,7 +2755,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     'backend_status_reason': 'engine_not_converged',
                     'magemin_native_activity_invalid': True,
                 })
-                return EquilibriumResult(
+                return typed_failure_result(EquilibriumResult(
                     temperature_C=temperature_C,
                     pressure_bar=pressure_bar,
                     fO2_log=result_fO2_log,
@@ -2231,7 +2767,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                         f'activity={raw_activity!r}',
                     ],
                     diagnostics=result_diagnostics,
-                )
+                ), reason='engine_not_converged')
             for formula, (field, _polymorph) in MAGEMIN_NATIVE_MELT_ACTIVITIES.items():
                 try:
                     value = float(native.get(formula))
@@ -2271,6 +2807,11 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             warnings=all_warnings,
             diagnostics=result_diagnostics,
         )
+        if result.status != 'ok':
+            return typed_failure_result(
+                result,
+                reason=result_diagnostics['backend_status_reason'],
+            )
         return result
 
     def find_liquidus_solidus(
@@ -2285,7 +2826,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         ] = None,
         species_formula_registry: Optional[Mapping[str, Any]] = None,
         min_T_C: float = 400.0,
-        max_T_C: float = 2200.0,
+        max_T_C: float = DEFAULT_LIQUIDUS_FINDER_MAX_T_C,
         scan_step_C: float = 50.0,
         tolerance_C: float = 2.0,
         projected_retry: bool = False,
@@ -2294,14 +2835,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
     ) -> LiquidusSolidusResult:
         """Find solidus/liquidus by repeated MAGEMin single-point frac_M."""
         fO2_log, redox_state = normalize_redox_state(fO2_log, redox_state)
-        if not self._available or self._bridge is None:
-            return LiquidusSolidusResult(
-                status='unavailable',
-                warnings=('MAGEMin backend not initialized',),
-            )
-
         sample_warnings: list[str] = []
         renormalised_notices: list[dict] = []
+        evaluated_domain_diagnostic: dict[str, object] = {}
 
         # MAGEMin uses a finite hang guard; sample count, not wall time,
         # bounds the search work. A per-call engine timeout remains separate.
@@ -2378,6 +2914,17 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 species_formula_registry=species_formula_registry,
                 projected_oxide_wt_pct=projected_oxide_wt_pct,
             )
+            if isinstance(result.diagnostics, Mapping):
+                evaluated_domain_diagnostic.update({
+                    field: result.diagnostics[field]
+                    for field in (
+                        'authority',
+                        'certified_band',
+                        'projection_threshold_verdict',
+                        'projection_threshold_reason',
+                    )
+                    if field in result.diagnostics
+                })
             if result.status != 'ok':
                 warning = '; '.join(result.warnings) or result.status
                 # Raise the TYPED sample error so the finder preserves which
@@ -2435,6 +2982,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         )
         warnings_out = [*result.warnings, *sample_warnings[:6]]
         diagnostics = dict(result.diagnostics or {})
+        diagnostics.update(evaluated_domain_diagnostic)
         _record_mode_bracket_notices(
             diagnostics,
             warnings_out,
@@ -2455,11 +3003,13 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             notice is not None
             and result.status == 'out_of_domain'
         ):
-            from simulator.composition_projection import (
-                _projected_liquidus_refusal_reason,
+            threshold_verdict = diagnostics.get(
+                'projection_threshold_verdict'
             )
-
-            refusal = _projected_liquidus_refusal_reason(notice)
+            refusal = None if threshold_verdict == 'clear' else (
+                diagnostics.get('projection_threshold_reason')
+                or COMPOSITION_PROJECTED
+            )
             if refusal is not None:
                 diagnostics['composition_projected_notice'] = {
                     **notice, 'reason': refusal,
@@ -2477,19 +3027,23 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             folded_wt = projection_payload.get(
                 'magemin_projected_composition_wt_pct'
             )
+            projected_bulk_wt_pct = (
+                dict(folded_wt) if isinstance(folded_wt, Mapping) else None
+            )
             projected = self.find_liquidus_solidus(
                 fO2_log=fO2_log,
                 redox_state=redox_state,
                 pressure_bar=pressure_bar,
+                composition_kg=composition_kg,
+                composition_mol=composition_mol,
+                composition_mol_by_account=composition_mol_by_account,
                 species_formula_registry=species_formula_registry,
                 min_T_C=min_T_C,
                 max_T_C=max_T_C,
                 scan_step_C=scan_step_C,
                 tolerance_C=tolerance_C,
                 projected_retry=True,
-                projected_oxide_wt_pct=(
-                    dict(folded_wt) if isinstance(folded_wt, Mapping) else None
-                ),
+                projected_oxide_wt_pct=projected_bulk_wt_pct,
             )
             diagnostics['projected_liquidus_status'] = projected.status
             diagnostics['projected_liquidus_diagnostics'] = dict(
@@ -2626,9 +3180,14 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 else None
             )
             if legacy is None:
+                # A failed probe has the same typed-unknown representation as
+                # a missing binary. The binding-admission resolver marks this
+                # sentinel unknown instead of treating a scheduling failure
+                # as a path-derived engine version.
+                legacy = 'unavailable'
                 try:
                     with (
-                        _magemin_subprocess_slot(5),
+                        _magemin_subprocess_slot(60),
                         tempfile.TemporaryDirectory() as tmpdir,
                     ):
                         result = subprocess.run(
@@ -2649,14 +3208,12 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                         legacy = lines[0].strip()
                         if version_key is not None:
                             _MAGEMIN_ENGINE_VERSION_CACHE[version_key] = legacy
-                    else:
-                        legacy = f'MAGEMin subprocess ({resolved_binary_path})'
                 except (
                     _MAGEMinEngineLifecycleError,
                     OSError,
                     subprocess.TimeoutExpired,
                 ):
-                    legacy = f'MAGEMin subprocess ({resolved_binary_path})'
+                    pass
         warn_legacy_once(
             'magemin',
             'engines.local.toml absent; using legacy MAGEMin '
@@ -2856,13 +3413,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         'ig': ('FeOt', 'O'),
     }
     _IG_BULK_ORDER: Tuple[str, ...] = _DB_BULK_ORDERS['ig']
-    _MAGEMIN_INPUT_BASIS: Tuple[str, ...] = tuple(dict.fromkeys((
-        *OXIDE_SPECIES,
-        'FeOt',
-        'O',
-        'H2O',
-        'S',
-    )))
+    _MAGEMIN_INPUT_BASIS: Tuple[str, ...] = _MAGEMIN_ENGINE_INPUT_BASIS
     # Current standard atomic weights used for FeOt total-iron conversion.
     # The shared accounting table is rounded for legacy kg<->mol tests.
     _FE_MOLAR_MASS_G_PER_MOL = 55.845
@@ -3181,9 +3732,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                                 call_started,
                             ),
                         )
-                    raise _MAGEMinEngineCallError(
-                        type(exc).__name__, str(exc)
-                    ) from exc
+                    raise _magemin_bridge_failure_error(exc) from exc
             if self._binary_path is not None:
                 return self._call_magemin_subprocess_after_bridge_failure(
                     bulk_projection=bulk_projection,
@@ -3229,9 +3778,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                             call_started,
                         ),
                     )
-                raise _MAGEMinEngineCallError(
-                    type(exc).__name__, str(exc)
-                ) from exc
+                raise _magemin_bridge_failure_error(exc) from exc
 
         if self._bridge == 'ctypes':
             # ctypes path is intentionally NOT auto-marshaled here —
@@ -3472,6 +4019,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 call_timeout_s=call_timeout_s,
             )
         except _MAGEMinEngineCallError as subprocess_exc:
+            if isinstance(subprocess_exc, _MAGEMinEngineLifecycleError):
+                raise
             raise _MAGEMinEngineCallError(
                 subprocess_exc.exception_type,
                 f'{message}; subprocess retry failed: '
@@ -3871,6 +4420,168 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             projected_sum_wt_pct=sum(float(value) for value in projected.values()),
         )
 
+    def _domain_gate_oxide_composition(
+        self,
+        engine_bulk_wt_pct: Mapping[str, float],
+        *,
+        submitted_oxide_wt_pct: Optional[Mapping[str, float]] = None,
+    ) -> Dict[str, float]:
+        """Convert the engine FeOt/O slots back to domain-gate oxides.
+
+        When checking the exact source bulk, retain its non-database oxides
+        while applying the same iron normalization used for the live engine
+        projection.
+        """
+        domain_oxides = dict(engine_bulk_wt_pct)
+        submitted_feot_present = 'FeOt' in domain_oxides
+        submitted_feot = float(domain_oxides.pop('FeOt', 0.0))
+        submitted_oxygen = float(domain_oxides.pop('O', 0.0))
+        if submitted_feot_present:
+            submitted_feo, submitted_fe2o3 = iron_oxide_values({
+                'FeOt': submitted_feot + submitted_oxygen,
+            })
+            if submitted_feo > 0.0:
+                domain_oxides['FeO'] = (
+                    float(domain_oxides.get('FeO', 0.0)) + submitted_feo
+                )
+            if submitted_fe2o3 > 0.0:
+                domain_oxides['Fe2O3'] = (
+                    float(domain_oxides.get('Fe2O3', 0.0)) + submitted_fe2o3
+                )
+        elif submitted_oxygen > 0.0:
+            domain_oxides['O'] = submitted_oxygen
+
+        if submitted_oxide_wt_pct is None:
+            return domain_oxides
+
+        exact_oxides = dict(submitted_oxide_wt_pct)
+        if submitted_feot_present:
+            for species in ('FeO', 'Fe2O3', 'FeOt', 'O'):
+                exact_oxides.pop(species, None)
+            for species in ('FeO', 'Fe2O3'):
+                if species in domain_oxides:
+                    exact_oxides[species] = domain_oxides[species]
+        return exact_oxides
+
+    def _submitted_bulk_and_domain_verdict(
+        self,
+        source_projection: MeltOxideProjection,
+        *,
+        species_formula_registry: Optional[Mapping[str, Any]] = None,
+        submitted_oxide_wt_pct: Optional[Mapping[str, float]] = None,
+        projected_retry: bool = False,
+        refuse_source: bool = False,
+    ) -> tuple[
+        Optional[_MAGEMinBulkProjection],
+        tuple[bool, List[str], str | None],
+        Optional[MeltOxideProjection],
+        str | None,
+    ]:
+        """Build the solver bulk and gate that same projected bulk."""
+        source_dropped = dict(source_projection.dropped_mass_kg_by_species)
+        if source_dropped or refuse_source:
+            return (
+                None,
+                _validate_magemin_projection_with_reason(
+                    source_projection.oxide_wt_pct,
+                    dropped_mass_kg_by_species=source_dropped,
+                ),
+                None,
+                None,
+            )
+
+        bulk_input = (
+            source_projection.oxide_wt_pct
+            if submitted_oxide_wt_pct is None
+            else submitted_oxide_wt_pct
+        )
+        if not bulk_input:
+            return (
+                None,
+                _validate_magemin_projection_with_reason({}),
+                None,
+                None,
+            )
+
+        try:
+            bulk_projection = self._build_db_bulk_projection(bulk_input)
+        except MeltCompositionError as exc:
+            return (
+                None,
+                (
+                    False,
+                    [f'MAGEMin bulk projection failed: {exc}'],
+                    COMPOSITION_PROJECTED,
+                ),
+                None,
+                None,
+            )
+
+        # Preserve the threshold decision from the submitted bulk even when
+        # the solver retries with its normalized projection. The retry bulk
+        # is the exact evaluated input below; this reason records whether the
+        # original request crossed the reviewed projection threshold.
+        projection_threshold_reason = None
+        if bulk_projection.dropped_components:
+            from simulator.composition_projection import (
+                _projected_liquidus_refusal_reason,
+            )
+
+            projection_notice = {
+                'dropped_components': [
+                    {
+                        'component': species,
+                        'mass_fraction': mass_fraction,
+                    }
+                    for species, mass_fraction
+                    in bulk_projection.dropped_component_mass_fractions
+                ],
+            }
+            projection_threshold_reason = (
+                _projected_liquidus_refusal_reason(projection_notice)
+            )
+        if projected_retry and submitted_oxide_wt_pct is None:
+            if bulk_projection.dropped_components:
+                bulk_projection = self._build_db_bulk_projection(
+                    bulk_projection.composition_wt_pct
+                )
+        if bulk_projection.dropped_components:
+            return (
+                bulk_projection,
+                (
+                    False,
+                    list(bulk_projection.warnings),
+                    COMPOSITION_PROJECTED,
+                ),
+                None,
+                projection_threshold_reason,
+            )
+
+        # The exact submitted bulk represents iron as FeOt+O. Fold that pair
+        # through the shared alias resolver for the domain gate while leaving
+        # the engine vector untouched.
+        submitted_oxides = self._domain_gate_oxide_composition(
+            bulk_projection.composition_wt_pct
+        )
+        domain_projection = project_melt_to_oxide_projection(
+            composition_kg=submitted_oxides,
+            composition_mol=None,
+            oxide_basis=self._MAGEMIN_INPUT_BASIS,
+            species_formula_registry=species_formula_registry,
+        )
+        dropped_mass = dict(source_dropped)
+        dropped_mass.update(domain_projection.dropped_mass_kg_by_species)
+        verdict = _validate_magemin_projection_with_reason(
+            domain_projection.oxide_wt_pct,
+            dropped_mass_kg_by_species=dropped_mass,
+        )
+        return (
+            bulk_projection,
+            verdict,
+            domain_projection,
+            projection_threshold_reason,
+        )
+
     @staticmethod
     def _qfm_logfo2_oneill(temperature_C: float) -> float:
         """Convert Celsius to Kelvin and evaluate the O'Neill QFM fit."""
@@ -3999,18 +4710,25 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             'authoritative_for_solved_conditions': solved is not None and buffer_present,
         }
         if not honoured:
+            engine_not_converged = solved is None or not buffer_present
             diagnostics.update({
                 'operating_point_clamped': True,
-                'backend_status': ('not_converged' if solved is None or not buffer_present
-                                   else 'out_of_domain'),
-                'backend_status_reason': 'engine_not_converged',
-                'backend_failure_disposition': 'numerical',
+                'backend_status': (
+                    'not_converged' if engine_not_converged else 'out_of_domain'
+                ),
+                'backend_status_reason': (
+                    'engine_not_converged'
+                    if engine_not_converged
+                    else 'clamped_operating_point'
+                ),
                 'fO2_control_notice': {
                     'requested_fO2_log': requested, 'native_fO2_log': solved,
                     'delta_log10': delta, 'buffer_phase_present': buffer_present,
                     'reason': 'native fO2 or buffer does not honour requested controls',
                 },
             })
+            if engine_not_converged:
+                diagnostics['backend_failure_disposition'] = 'numerical'
         return diagnostics
 
     @staticmethod

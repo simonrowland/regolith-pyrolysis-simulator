@@ -8,11 +8,10 @@ provider under goal #9 ``MAGEMIN-SHADOW-PARITY``. The provider:
 - declares ``process.cleaned_melt`` as its sole accessible account; the
   kernel filter drops every other account before dispatch (same
   silicate-oxide isolation contract AlphaMELTS uses),
-- runs the :class:`MAGEMinDomainGate` on the cleaned-melt composition
-  before delegating to the today-hook adapter,
 - delegates to :mod:`simulator.melt_backend.magemin.MAGEMinBackend`
   for the chemistry with ``python_bridge='subprocess'`` pinned for
-  shadow determinism,
+  shadow determinism; the adapter owns the domain gate at its
+  ``equilibrate`` entry so direct and provider calls share one check,
 - returns a :class:`MAGEMinShadowDiagnostics` payload on
   :attr:`IntentResult.diagnostic`, with ``transition=None`` always --
   MAGEMin has no ledger-write authority.
@@ -217,14 +216,13 @@ class MAGEMinShadowProvider(ChemistryProvider, RealBackendAuthority):
            the kernel registry already routes correctly).
         2. Builds the ControlAudit with ``applied == requested`` and
            the shadow note.
-        3. Runs :class:`MAGEMinDomainGate`. If rejected, returns
-           ``status='out_of_domain'`` with the warnings recorded.
-        4. Lazily initialises the adapter; if the MAGEMin binary is
-           absent, returns ``status='unavailable'``.
-        5. Calls the adapter's :meth:`equilibrate`.
-        6. Projects the adapter's :class:`EquilibriumResult` into a
+        3. Lazily initialises the adapter; if construction fails, returns
+           ``status='unavailable'``.
+        4. Calls the adapter's :meth:`equilibrate`; it applies the domain
+           gate before checking engine availability.
+        5. Projects the adapter's :class:`EquilibriumResult` into a
            :class:`MAGEMinShadowDiagnostics`.
-        7. Returns the :class:`IntentResult` with ``transition=None``.
+        6. Returns the :class:`IntentResult` with ``transition=None``.
         """
         fO2_log, redox_state = normalize_redox_state(
             request.fO2_log,
@@ -259,13 +257,39 @@ class MAGEMinShadowProvider(ChemistryProvider, RealBackendAuthority):
             request.account_view.species_formula_registry,
         )
 
-        # Run the domain gate even when the adapter is None so callers
-        # see a meaningful rejection (rather than a silent
-        # 'unavailable' surface that hides the input issue).
+        # Check the provider input even when no adapter is available. This is
+        # the request-level gate; the backend repeats it on the exact submitted
+        # bulk immediately before its cache lookup.
         valid, gate_warnings, gate_reason = (
             MAGEMinDomainGate.validate_with_reason(composition_wt_pct)
         )
+        from simulator.melt_backend.magemin import (
+            DEFAULT_MAGEMIN_DATABASE,
+            evaluated_magemin_domain_identity,
+        )
+
+        request_domain_identity, domain_diagnostic = (
+            evaluated_magemin_domain_identity(
+                composition_mol_by_account,
+                str(_SHADOW_BACKEND_CONFIG.get(
+                    'database', DEFAULT_MAGEMIN_DATABASE,
+                )),
+                species_formula_registry=(
+                    request.account_view.species_formula_registry
+                ),
+                composition_mol_by_account=True,
+                fold_ferric_split=(
+                    request.intent is not ChemistryIntent.SILICATE_EQUILIBRIUM
+                ),
+            )
+        )
+        domain_diagnostic = domain_diagnostic or {}
         if not valid:
+            domain_diagnostic = domain_diagnostic or (
+                MAGEMinDomainGate.silica_extrapolation_diagnostic(
+                    composition_wt_pct
+                ) or {}
+            )
             return IntentResult(
                 intent=request.intent,
                 status='out_of_domain',
@@ -277,12 +301,47 @@ class MAGEMinShadowProvider(ChemistryProvider, RealBackendAuthority):
                     backend_status='out_of_domain',
                     backend_status_reason=gate_reason,
                     backend_warnings=tuple(gate_warnings),
+                    magemin_sourced=(
+                        request.intent is ChemistryIntent.GATE_LIQUID_FRACTION
+                    ),
+                    **domain_diagnostic,
                 ).as_diagnostic(),
                 warnings=tuple(gate_warnings),
             )
+        if request_domain_identity.silica_verdict == 'in_band':
+            gate_warnings = [
+                warning
+                for warning in gate_warnings
+                if not (
+                    'authority=extrapolated' in warning
+                    and 'SiO2' in warning
+                )
+            ]
 
         backend = self._ensure_backend()
-        if backend is None or not self._backend_available(backend):
+        if (
+            backend is not None
+            and request.intent in {
+                ChemistryIntent.SILICATE_LIQUIDUS,
+                ChemistryIntent.SILICATE_EQUILIBRIUM,
+            }
+        ):
+            if not self._backend_available(backend):
+                backend = None
+        if backend is None:
+            backend_diagnostics = {}
+            if request.intent is ChemistryIntent.GATE_LIQUID_FRACTION:
+                backend_diagnostics = {
+                    'projected_liquidus_status': 'unavailable',
+                    'projected_liquidus_diagnostics': {
+                        'backend_status_reason': (
+                            'missing_binary'
+                            if self._backend_initialization_error is None
+                            else 'magemin_engine_worker_unavailable'
+                        ),
+                        'backend_failure_disposition': 'environment',
+                    },
+                }
             return IntentResult(
                 intent=request.intent,
                 status='unavailable',
@@ -292,8 +351,14 @@ class MAGEMinShadowProvider(ChemistryProvider, RealBackendAuthority):
                     mode='unavailable',
                     engine_version=self._engine_version(),
                     backend_status='unavailable',
+                    magemin_sourced=(
+                        request.intent is ChemistryIntent.GATE_LIQUID_FRACTION
+                    ),
+                    backend_diagnostics=backend_diagnostics,
+                    **domain_diagnostic,
                 ).as_diagnostic(),
                 warnings=(
+                    *gate_warnings,
                     'MAGEMin adapter not available (binary not located '
                     'and no Python bridge importable)',
                 ),
@@ -320,10 +385,52 @@ class MAGEMinShadowProvider(ChemistryProvider, RealBackendAuthority):
             engine_version=self._engine_version(),
         )
 
+        evaluated_domain_diagnostic = domain_diagnostic
+        equilibrium_diagnostics = dict(
+            getattr(equilibrium, 'diagnostics', {}) or {}
+        )
+        if request.intent in {
+            ChemistryIntent.GATE_LIQUID_FRACTION,
+            ChemistryIntent.SILICATE_EQUILIBRIUM,
+        }:
+            backend_domain_diagnostic = {
+                field: equilibrium_diagnostics[field]
+                for field in ('authority', 'certified_band')
+                if equilibrium_diagnostics.get(field) is not None
+            }
+            # Keep the request's identity when the adapter has no complete
+            # authority fields. Equilibrium preflight and equilibrate use the
+            # same unfolded bulk; liquidus retries can replace it below.
+            evaluated_domain_diagnostic = {
+                **evaluated_domain_diagnostic,
+                **backend_domain_diagnostic,
+            }
+        projected_diagnostics = equilibrium_diagnostics.get(
+            'projected_liquidus_diagnostics'
+        )
+        if (
+            request.intent is ChemistryIntent.GATE_LIQUID_FRACTION
+            and equilibrium_diagnostics.get('projected_liquidus_status') == 'ok'
+            and isinstance(projected_diagnostics, Mapping)
+        ):
+            # The allowed projected retry evaluates a different bulk. Its
+            # domain verdict supersedes the original request's verdict,
+            # including clearing a request-level flag when the evaluated
+            # bulk is in band.
+            evaluated_domain_diagnostic = {
+                field: projected_diagnostics.get(field)
+                for field in ('authority', 'certified_band')
+            }
+
         diagnostics = replace(
             diagnostics,
             backend_warnings=tuple(gate_warnings) + diagnostics.backend_warnings,
+            **evaluated_domain_diagnostic,
         )
+        if (
+            request.intent is ChemistryIntent.GATE_LIQUID_FRACTION
+        ):
+            diagnostics = replace(diagnostics, magemin_sourced=True)
 
         # Hand the adapter's status to the vocabulary owner unchanged.
         #
@@ -527,12 +634,12 @@ class MAGEMinShadowProvider(ChemistryProvider, RealBackendAuthority):
         _ensure_close_reaper()
         if self._backend is not None:
             if not self._backend_initialised:
-                self._backend_initialization_error = None
-                try:
-                    self._backend.initialize(dict(_SHADOW_BACKEND_CONFIG))
-                except Exception as exc:
-                    self._backend_initialization_error = exc
+                initialized = self._initialize_backend(self._backend)
                 self._backend_initialised = True
+                if not initialized:
+                    return None
+            if self._backend_initialization_error is not None:
+                return None
             return self._backend
         backend = None
         backend_finalizer = None
@@ -545,7 +652,12 @@ class MAGEMinShadowProvider(ChemistryProvider, RealBackendAuthority):
                 backend_finalizer = weakref.finalize(
                     self, _enqueue_backend_close, close, os.getpid()
                 )
-            backend.initialize(dict(_SHADOW_BACKEND_CONFIG))
+            if not self._initialize_backend(backend):
+                if backend_finalizer is not None:
+                    backend_finalizer()
+                self._backend = None
+                self._backend_finalizer = None
+                return None
         except Exception as exc:
             self._backend_initialization_error = exc
             if backend_finalizer is not None:
@@ -570,6 +682,20 @@ class MAGEMinShadowProvider(ChemistryProvider, RealBackendAuthority):
             except Exception:
                 return False
         return False
+
+    def _initialize_backend(self, backend: Any) -> bool:
+        """Return false for normal unavailability; retain raised init errors."""
+        self._backend_initialization_error = None
+        try:
+            initialized = backend.initialize(
+                dict(_SHADOW_BACKEND_CONFIG)
+            )
+        except Exception as exc:
+            self._backend_initialization_error = exc
+            return False
+        if initialized is False:
+            return False
+        return True
 
     def _run_backend(
         self,

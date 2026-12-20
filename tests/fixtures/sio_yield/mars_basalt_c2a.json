@@ -5316,7 +5316,9 @@
           "solve_group_id": "metals_fe_family",
           "state_fingerprint": "state:T=1638.15|phase=hot_train|stage=evaporation|fO2=1e-09|source_fO2=2.78288e-09|source_fO2_log10=-8.5555|P=1000|activity_P_bar=1e-09|redox_model=REF-001-kress-carmichael-1991|composition=973c5f92eb6483c593442dd4|activity_basis=Al=a20f7725151a43834f0154b3,Al2=a20f7725151a43834f0154b3,Al2O=a20f7725151a43834f0154b3,Al2O2=a20f7725151a43834f0154b3,Al2O3_gas=a20f7725151a43834f0154b3,AlO=a20f7725151a43834f0154b3,AlO2=a20f7725151a43834f0154b3,Ca=a20f7725151a43834f0154b3,Ca2=a20f7725151a43834f0154b3,CaO_gas=a20f7725151a43834f0154b3,Fe=a20f7725151a43834f0154b3,FeO_association_gas=a20f7725151a43834f0154b3,K=a20f7725151a43834f0154b3,K2=a20f7725151a43834f0154b3,K2O_gas=a20f7725151a43834f0154b3,Mg=a20f7725151a43834f0154b3,Mg2=a20f7725151a43834f0154b3,MgO_gas=a20f7725151a43834f0154b3,Na=a20f7725151a43834f0154b3,Na2=a20f7725151a43834f0154b3,Na2O_gas=a20f7725151a43834f0154b3,Si=a20f7725151a43834f0154b3,Si2=a20f7725151a43834f0154b3,Si3=a20f7725151a43834f0154b3,SiO=a20f7725151a43834f0154b3,SiO2_gas=a20f7725151a43834f0154b3,Ti=a20f7725151a43834f0154b3,TiO=a20f7725151a43834f0154b3,TiO2_gas=a20f7725151a43834f0154b3|activity_provider=BuiltinVaporPressureProvider|activities=Al=0.0385071306298,Al2=0.0385071306298,Al2O=0.0385071306298,Al2O2=0.0385071306298,Al2O3_gas=0.0385071306298,AlO=0.0385071306298,AlO2=0.0385071306298,Ca=0.000941661076286,Ca2=0.000941661076286,CaO_gas=0.000941661076286,Fe=0.151978268414,FeO_association_gas=0.145196363076,K=2.15503642233e-07,K2=4.64418198155e-14,K2O_gas=4.64418198155e-14,Mg=0.12845076821,Mg2=0.12845076821,MgO_gas=0.12845076821,Na=6.79378926502e-05,Na2=4.61555725775e-09,Na2O_gas=4.61555725775e-09,Si=0.439699453826,Si2=0.439699453826,Si3=0.439699453826,SiO=0.439699453826,SiO2_gas=0.439699453826,Ti=0.0116321403382,TiO=0.0116321403382,TiO2_gas=0.0116321403382",
           "validation_status": "pending_validation",
-          "validation_anchor_refs": [],
+          "validation_anchor_refs": [
+            "validation-data/pin-evidence/vaporock_engine_crosscheck_2026-08-08.yaml"
+          ],
           "verdict_status": "status_bearing_non_authoritative",
           "certification_ceiling": "never",
           "refusal_code": null,
@@ -5338,7 +5340,28 @@
             "source_activity_origin": "pure_component_unit",
             "out_of_range": false,
             "acquisition_flag": null,
-            "status": null
+            "status": null,
+            "diagnostic_admission_notice": [
+              {
+                "authority": "diagnostic/extrapolated",
+                "reason": "effective_pressure_reference_fit would legalize a cleaned-melt activity exponent of 0 without a certified executed fit; the executed Antoine law is diagnostic_only, backsolved from VapoRock, and no coefficients were fitted",
+                "law_provenance": "backsolved from VapoRock, no coefficients fitted",
+                "provenance_status": "diagnostic_only",
+                "evaluator_form": "log10(P) = A - B / (T + C)",
+                "closes_with": "t-1723",
+                "executed_species_id": "Fe",
+                "anchor": "validation-data/pin-evidence/vaporock_engine_crosscheck_2026-08-08.yaml",
+                "anchor_role": "disagreement_not_source",
+                "temperature_K": 1750.0,
+                "law_pressure_Pa": 8.537731922030234,
+                "comparators": {
+                  "rail_pressure_Pa": 0.6585350200427053,
+                  "gap_dex_law_vs_rail": 1.1127636390496998,
+                  "vaporock_pressure_Pa": 0.3004593572618527,
+                  "gap_dex_law_vs_vaporock": 1.4535567803078235
+                }
+              }
+            ]
           },
           "out_of_range": false,
           "acquisition_flag": null,
@@ -5412,7 +5435,28 @@
               "reason": "oxide_vapor_pressure_out_of_validated_range",
               "status": "out_of_range_conservative_continuation",
               "acquisition_flag": "evaporation_alpha_hkl_upper_bound_t609:FeO_association_gas"
-            }
+            },
+            "diagnostic_admission_notice": [
+              {
+                "authority": "diagnostic/extrapolated",
+                "reason": "effective_pressure_reference_fit would legalize a cleaned-melt activity exponent of 0 without a certified executed fit; the executed Antoine law is diagnostic_only, backsolved from VapoRock, and no coefficients were fitted",
+                "law_provenance": "backsolved from VapoRock, no coefficients fitted",
+                "provenance_status": "diagnostic_only",
+                "evaluator_form": "log10(P) = A - B / (T + C)",
+                "closes_with": "t-1723",
+                "executed_species_id": "Fe",
+                "anchor": "validation-data/pin-evidence/vaporock_engine_crosscheck_2026-08-08.yaml",
+                "anchor_role": "disagreement_not_source",
+                "temperature_K": 1750.0,
+                "law_pressure_Pa": 8.537731922030234,
+                "comparators": {
+                  "rail_pressure_Pa": 0.6585350200427053,
+                  "gap_dex_law_vs_rail": 1.1127636390496998,
+                  "vaporock_pressure_Pa": 0.3004593572618527,
+                  "gap_dex_law_vs_vaporock": 1.4535567803078235
+                }
+              }
+            ]
           },
           "out_of_range": true,
           "acquisition_flag": "evaporation_alpha_hkl_upper_bound_t609:FeO_association_gas",
