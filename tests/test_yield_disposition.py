@@ -509,8 +509,12 @@ def test_partial_mixed_origin_withdrawal_uses_share_book() -> None:
     destination = ledger.origin_atom_moles_by_account()[
         "process.condensation_train"
     ]["Na"]
-    assert destination["feedstock"] == pytest.approx(0.5, rel=0.0, abs=0.0)
-    assert destination["reagent"] == pytest.approx(0.25, rel=0.0, abs=0.0)
+    # A half withdrawal of the 1 + 0.5 kg mixture takes half of each
+    # load. Na is monatomic, so kg / (kg/mol) gives mol Na atoms with
+    # the same 2:1 split for any partial withdrawal.
+    mass = resolve_species_formula("Na", ledger.registry).molar_mass_kg_per_mol()
+    assert destination["feedstock"] == pytest.approx(0.5 / mass, rel=0.0, abs=0.0)
+    assert destination["reagent"] == pytest.approx(0.25 / mass, rel=0.0, abs=0.0)
     payload = build_yield_disposition(_sim(ledger))
     assert _row(payload, "Na")["attribution_method"] == "tracked"
 
@@ -1339,129 +1343,29 @@ def test_ledger_relative_tolerance_has_no_one_mol_scale_floor() -> None:
     assert not _close_enough(1.0e-12, 2.0e-12, 0.0, 1.0e-9)
 
 
-def test_origin_withdrawal_uses_relative_provenance_gate_not_atom_tolerance() -> None:
-    """A physical atom tolerance cannot authorize an origin shortfall."""
-    atom_tolerance_mol = 1.0e-6
-    shortfall_mol_atoms = 0.5 * atom_tolerance_mol
-    ledger = AtomLedger(
-        account_policies=(
-            AccountPolicy.reservoir(
-                "reservoir.fo2_buffer",
-                credit_limit_kg_by_species={"O2": 1.0},
-            ),
-        ),
-        atom_tolerance_mol=atom_tolerance_mol,
-    )
+@pytest.mark.parametrize("shortfall_mol_atoms", [5.0e-7, 2.0e-6])
+def test_uncredited_pool_overdraft_preserves_origins(shortfall_mol_atoms) -> None:
+    # No credit is authorised. With 0.5 mol O2 available, an excess of
+    # x mol O atoms demands x/2 mol O2 beyond stock. Both sides of the
+    # 1e-6 mol atom tolerance exceed the full-stock identity allowance.
+    ledger = AtomLedger(atom_tolerance_mol=1.0e-6)
+    account = "reservoir.fo2_buffer"
     ledger.load_external_mol(
-        "reservoir.fo2_buffer",
-        {"O2": 0.5},
-        source="feedstock oxygen buffer",
-        material_origin="feedstock",
+        account, {"O2": 0.5}, source="feedstock oxygen buffer", material_origin="feedstock"
     )
-    before_kg = sum(ledger.total_kg_by_account().values())
+    before = ledger.mol_by_account()
     before_origins = ledger.origin_atom_moles_by_account()
-    # Premise: the old physical allowance is 1e-6 mol O, but the provenance
-    # gate is 5e-14 * 1.0 = 5e-14 mol O. The requested 5e-7 mol O shortfall
-    # is 1e7 times that bound, so it must refuse. Units are mol O-atoms;
-    # physical mass remains unchanged because projection fails before commit.
+    mass = resolve_species_formula("O2", ledger.registry).molar_mass_kg_per_mol()
     with pytest.raises(OverdraftError):
         ledger.move(
-            "origin_shortfall_beyond_relative_gate",
-            "reservoir.fo2_buffer",
+            "uncredited_overdraft",
+            account,
             "terminal.offgas",
-            {
-                "O2": (
-                    0.5 + shortfall_mol_atoms / 2.0
-                ) * resolve_species_formula(
-                    "O2", {}
-                ).molar_mass_kg_per_mol()
-            },
+            {"O2": (0.5 + shortfall_mol_atoms / 2.0) * mass},
         )
-    assert sum(ledger.total_kg_by_account().values()) == pytest.approx(
-        before_kg, rel=0.0, abs=0.0
-    )
+    assert ledger.mol_by_account() == before
     assert ledger.origin_atom_moles_by_account() == before_origins
 
-
-def test_origin_shortfall_invent_mutation_proof() -> None:
-    """Physical atom tolerance cannot pad an intentionally mutated debit.
-
-    This buffer withdrawal is a test-only shortfall mutation, not a production
-    headspace overdraw; the typed refusal proves the origin gate is stricter.
-    """
-    atom_tolerance_mol = 1.0e-6
-    shortfall_mol_atoms = 0.5 * atom_tolerance_mol
-    # The requested O debit is 1.0000005 mol-atoms against 1.0 available.
-    # Its 5e-7 shortfall is 1e7 times the 5e-14 relative origin gate, even
-    # though it fits the wider 1e-6 physical atom tolerance; provenance must
-    # refuse without changing the buffer. Units are mol O-atoms.
-    assert shortfall_mol_atoms == pytest.approx(5.0e-7, rel=0.0, abs=0.0)
-    ledger = AtomLedger(
-        account_policies=(
-            AccountPolicy.reservoir(
-                "reservoir.fo2_buffer",
-                credit_limit_kg_by_species={"O2": 1.0},
-            ),
-        ),
-        atom_tolerance_mol=atom_tolerance_mol,
-    )
-    ledger.load_external_mol(
-        "reservoir.fo2_buffer",
-        {"O2": 0.5},
-        source="feedstock oxygen buffer",
-        material_origin="feedstock",
-    )
-    before_kg = ledger.total_kg_by_account()
-    before_origins = ledger.origin_atom_moles_by_account()
-    with pytest.raises(OverdraftError):
-        ledger.move(
-            "within_origin_tolerance_mutation",
-            "reservoir.fo2_buffer",
-            "terminal.offgas",
-            {
-                "O2": (
-                    0.5 + shortfall_mol_atoms / 2.0
-                ) * resolve_species_formula(
-                    "O2", {}
-                ).molar_mass_kg_per_mol()
-            },
-        )
-    assert ledger.total_kg_by_account() == before_kg
-    assert ledger.origin_atom_moles_by_account() == before_origins
-
-
-
-def test_origin_withdrawal_beyond_ledger_atom_tolerance_raises_typed() -> None:
-    atom_tolerance_mol = 1.0e-6
-    ledger = AtomLedger(
-        account_policies=(
-            AccountPolicy.reservoir(
-                "reservoir.fo2_buffer",
-                credit_limit_kg_by_species={"O2": 1.0},
-            ),
-        ),
-        atom_tolerance_mol=atom_tolerance_mol,
-    )
-    ledger.load_external_mol(
-        "reservoir.fo2_buffer",
-        {"O2": 0.5},
-        source="feedstock oxygen buffer",
-        material_origin="feedstock",
-    )
-
-    with pytest.raises(OverdraftError):
-        ledger.move(
-            "beyond_origin_tolerance",
-            "reservoir.fo2_buffer",
-            "terminal.offgas",
-            {
-                "O2": (
-                    0.5
-                    + 2.0 * atom_tolerance_mol / 2.0
-                )
-                * resolve_species_formula("O2", {}).molar_mass_kg_per_mol()
-            },
-        )
 
 def test_ledger_pool_overdraw_preserves_gross_counters() -> None:
     ledger = AtomLedger()

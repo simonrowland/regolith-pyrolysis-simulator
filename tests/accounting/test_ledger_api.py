@@ -128,7 +128,7 @@ def test_unauthorized_subtolerance_overdraw_moves_only_available_stock():
     )
 
     assert applied.debits[0].species_moles_for(ledger.registry)["Na"] == 1.0
-    assert ledger.mol_by_account(account)["Na"] == 0.0
+    assert "Na" not in ledger.mol_by_account(account)
     assert ledger.mol_by_account("terminal.offgas")["Na"] == 1.0
 
 
@@ -527,8 +527,9 @@ def test_near_full_single_origin_account_debit_keeps_physical_cr_dust():
     )
     # Premise: composition is independent of stock magnitude. Algebra: a
     # partial debit leaves the feedstock share at 1, and the public amount is
-    # share × the one-ULP physical remainder. Units are mol CrO3 and share.
-    projected_mol = math.nextafter(1.0, 0.0)
+    # share × (1 - debit) mol Cr. Leave 2e-14 mol CrO3, outside the four
+    # kg-ULP full-drain identity where a one-ULP remainder vanishes.
+    projected_mol = 1.0 - 2.0e-14
     ledger.apply(LedgerTransition(
         name="near_full_overhead_cr_debit",
         debits=(ledger.debit_mol(account, {species: projected_mol}),),
@@ -1135,7 +1136,7 @@ def test_opt_in_origin_invariant_names_transition_account_element_and_sums(
     message = str(caught.value)
     assert "invariant_transition" in message
     assert "account='process.cleaned_melt'" in message
-    assert "element=Ti" in message
+    assert "element='Ti'" in message
     assert "sum=0.5" in message
 
 
