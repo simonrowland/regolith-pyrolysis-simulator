@@ -1414,6 +1414,10 @@ def _prediction_for_point(
                 for label in (*reported_labels, *unmapped_labels)
             }
             label_activities.update(result.activities)
+            # Temperature is not passed. The scored Na2O/MgO bridge is
+            # parent_oxide_janaf_endmember_bridge; this path has no notice
+            # channel, so it keeps the no-temperature refusal instead of
+            # emitting an unflagged number.
             converted, conversion_reason = melts_endmember_to_parent_oxide_activity(
                 label_activities,
                 parent,

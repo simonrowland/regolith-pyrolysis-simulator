@@ -472,7 +472,7 @@ ENGINE_CHEMISTRY_VERSION = {
     "vaporock": 1,
     "magemin": 4,
     "alphamelts": 6,
-    "thermoengine": 5,
+    "thermoengine": 6,
 }
 
 # Bump only when an engine change can alter predictions. Runtime identity is
@@ -502,6 +502,7 @@ ENGINE_CHEMISTRY_VERSION = {
 # alphamelts v6: 2026-12-08 alphaMELTS binary pin unchanged, ehkrs2 K2O-SiO2 prelaunch refusal (0e70304cb7, 12ebdddb49, bebbba2f60) - an imposed-fO2 two-component K2O-SiO2 melt now returns the cacheable refusal alphamelts_aborts_k2o_sio2_melt instead of the v5 not_converged/subprocess_fe_free_absolute_fo2_crash row or, for near-binary K2O-SiO2 melts that missed that guard, the v5 subprocess_died/out_of_domain SIGABRT row
 # internal-analytical v5: 2026-12-09 restack combines the separate v4 oxide-admission and t-539 Mg-seam changes; each branch used v4 for different output chemistry
 # internal-analytical v6: 2026-12-21 OpenIMCC D066 v4 changes high-temperature melt activities and vapour pressures
+# thermoengine v6: 2026-12-20 ThermoEngine pin unchanged. The compact cache now stores the pure-liquid-endmember apparent Gibbs energies (J/mol) that the activity already divided out. Activities are unchanged. The parent-oxide bridge reads this field at score time for every parent on that bridge, including FeO, CaO, K2O, and Cr2O3; a v5 blob omits it and the bridge refuses rather than treating JANAF ΔfG as the engine standard state. The cache key and the stored activities do not change, so the version stays at v6. Alphamelts does not report these values, so its version stays at v6.
 
 
 _ENGINE_CACHE_ROOT = Path(__file__).resolve().parents[1]

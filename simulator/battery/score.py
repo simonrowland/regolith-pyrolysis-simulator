@@ -988,6 +988,22 @@ def _canonicalize_activity_prediction(
         if parent is None:
             return prediction, None
     elif quantity is Quantity.ACTIVITY and formula.casefold() == "feo":
+        # The Fe2SiO4 bridge already returns a(FeO) on JANAF Fe-019.
+        # source is the parent table, destination is the carrier, and band
+        # is the parent standard. A mention of those names in the reason
+        # prose is not this standard. Any other thermoengine or alphamelts
+        # FeO activity still has no declared offset and refuses below.
+        from engines.alphamelts.domain import PARENT_OXIDE_ENDMEMBER_BRIDGE
+
+        for notice in prediction.notices:
+            if (
+                notice.reason.startswith(f"{PARENT_OXIDE_ENDMEMBER_BRIDGE};")
+                and notice.source == "Fe-019"
+                and notice.destination == "Fe2SiO4"
+                and notice.band == "janaf_liquid"
+            ):
+                return prediction, None
+
         parent = "FeO"
     else:
         return prediction, None
@@ -3092,6 +3108,16 @@ def _classify_flagged_notice_facts(
         for _kind, reason, _band in notices
     ):
         strata.append(FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION)
+    # The token owner is the bridge. Importing it here keeps this
+    # classifier from carrying a second copy of the reason prefix.
+    from engines.alphamelts.domain import PARENT_OXIDE_ENDMEMBER_BRIDGE
+
+    if any(
+        isinstance(reason, str)
+        and reason.startswith(f"{PARENT_OXIDE_ENDMEMBER_BRIDGE};")
+        for _kind, reason, _band in notices
+    ):
+        strata.append(PARENT_OXIDE_ENDMEMBER_BRIDGE)
     if any(
         isinstance(reason, str)
         and reason.startswith(f"{FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED}:")
@@ -19607,22 +19633,68 @@ def _predict_with_engine(
         Engine.ALPHAMELTS,
         Engine.THERMOENGINE,
     ):
-        # The converter refuses Na2O, CaO, MgO, FeO, and K2O, including a
-        # same-named key. It returns a(SiO2) from SiO2_Liq and a(H2O)
-        # from H2O or H2O_Liq. Element labels are not oxide activities.
+        # Identity endmembers stay in melts_endmember_to_parent_oxide_activity.
+        # Parents in PARENT_OXIDE_JANAF_BRIDGES go through the one bridge,
+        # which needs the engine pure-endmember μ°. A missing μ° refuses;
+        # it is not replaced with JANAF ΔfG. The measured labels are passed
+        # through so the owner can flag a non-Fe2+ FeO basis.
         from engines.alphamelts.domain import (
             _canonical_oxide_activity_map_with_notices,
             melts_endmember_to_parent_oxide_activity,
+            parent_oxide_janaf_endmember_bridge,
         )
 
         if engine is Engine.ALPHAMELTS:
             _, activity_repair_warnings = (
                 _canonical_oxide_activity_map_with_notices(reported)
             )
-        value, converter_reason = melts_endmember_to_parent_oxide_activity(
-            reported, compared,
+        engine_mu0 = getattr(cell, "endmember_standard_gibbs_J_mol", None)
+        measured_endmember = None
+        measured_basis = None
+        reference_state = identity.reference_state
+        if (
+            reference_state is not None
+            and reference_state.is_value
+            and isinstance(reference_state.value, StandardState)
+        ):
+            measured_endmember = reference_state.value.endmember.formula
+            measured_basis = reference_state.value.component_basis
+        bridge = parent_oxide_janaf_endmember_bridge(
+            compared,
+            quantity=quantity.value,
+            temperature_K=T,
+            endmember_activities=reported,
+            engine_standard_gibbs_J_mol=engine_mu0,
+            measured_species=formula,
+            measured_endmember=measured_endmember,
+            measured_basis=measured_basis,
         )
-        magnitude = value
+        if bridge is None:
+            value, converter_reason = melts_endmember_to_parent_oxide_activity(
+                reported, compared,
+            )
+            magnitude = value
+        else:
+            magnitude = bridge.value
+            converter_reason = bridge.refusal
+            if bridge.notice:
+                notices = union_notices(
+                    notices,
+                    (
+                        Notice(
+                            kind=NoticeKind.DERIVATION_USES_COMPILATION,
+                            affected_quantities=(Quantity.ACTIVITY,),
+                            reason=bridge.notice,
+                            origin=observation.observation_id,
+                            source=bridge.parent_table,
+                            destination=bridge.carrier,
+                            band=bridge.parent_standard,
+                            authority=Authority.BRIDGE,
+                        ),
+                    ),
+                )
+                if authority is not Authority.EXTRAPOLATED:
+                    authority = Authority.BRIDGE
     else:
         matched, activity_repair_warnings = _match_reported_species_with_notices(
             compared,

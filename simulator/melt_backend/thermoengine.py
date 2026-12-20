@@ -618,6 +618,13 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
                 ),
             )
             eq.fe_redox_split = dict(payload.fe_redox_split)
+            eq.endmember_standard_gibbs_J_mol = {
+                str(name): float(value)
+                for name, value in dict(
+                    payload.endmember_standard_gibbs_J_mol or {}
+                ).items()
+                if isinstance(value, (int, float)) and math.isfinite(float(value))
+            }
             return self._fail_closed_on_clamped_operating_point(eq)
         except EngineWorkerTimeout as exc:
             # Warm-call wall: unfinished computation, not absence and

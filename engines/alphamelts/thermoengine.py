@@ -1027,6 +1027,9 @@ class ThermoEnginePayload:
     solver_converged: Optional[bool] = None
     solver_iterations: Optional[int] = None
     warnings: tuple[str, ...] = ()
+    # Pure-liquid-endmember apparent Gibbs energies (J/mol) that the
+    # activities were divided out of. Empty when no liquid was solved.
+    endmember_standard_gibbs_J_mol: Mapping[str, float] = field(default_factory=dict)
 
 
 class ThermoEngineTransport:
@@ -1836,6 +1839,7 @@ print('ok')
             liquid_comp = {}
             liquid_components = {}
 
+        standard_gibbs: dict[str, float] = {}
         if liquid_phase and liquid_comp:
             activities = self._activities_from_chemical_potentials(
                 temperature_C=float(temperature_C),
@@ -1843,6 +1847,7 @@ print('ok')
                 component_mole_fraction=liquid_components,
                 comp_wt=liquid_comp,
                 repair_notices=repair_notices,
+                standard_gibbs=standard_gibbs,
             )
             fe_redox_split = self._fe_redox_split(liquid_comp)
         else:
@@ -1886,6 +1891,7 @@ print('ok')
             warnings=tuple(warnings) + tuple(dict.fromkeys(repair_notices)) + tuple(extra_warnings) + (
                 f'ThermoEngine status: {status_text}',
             ),
+            endmember_standard_gibbs_J_mol=standard_gibbs,
         )
 
     def _retained_solution_chemical_potentials(
@@ -2326,6 +2332,7 @@ print('ok')
         component_mole_fraction: Mapping[str, float],
         comp_wt: Mapping[str, float],
         repair_notices: list[str] | None = None,
+        standard_gibbs: dict[str, float] | None = None,
     ) -> dict[str, float]:
         liq_phase = self._liq_phase
         if liq_phase is None:
@@ -2439,7 +2446,11 @@ print('ok')
                 # chem_potential supplies mu_i and gibbs_energy at pure i,
                 # the same T and P, supplies mu_i^0. Both are J/mol and R is
                 # J/(mol K), so the exponent is dimensionless. This is the
-                # pure-liquid-endmember standard state. Parent-oxide identity
+                # pure-liquid-endmember standard state. mu_i^0 is the Berman
+                # apparent Gibbs energy (elements at 298.15 K). The activity
+                # already divided it out, so the parent-oxide bridge reads
+                # the same number back from ``standard_gibbs`` instead of
+                # replacing it with a JANAF ΔfG. Parent-oxide identity
                 # mapping belongs to
                 # engines.alphamelts.domain.melts_endmember_to_parent_oxide_activity,
                 # and solid measurements reach this liquid basis through
@@ -2447,9 +2458,12 @@ print('ok')
                 # direct engine result: its pure-SiO2 limit is 1.00003004
                 # (1.3e-5 dex), also seen in the MELTS-v1 VapoRock cross-check;
                 # 1e-4 dex is negligible beside the rail's 0.1-0.8 dex residuals.
+                mu0 = float(mu0_values[0])
+                if standard_gibbs is not None and math.isfinite(mu0):
+                    standard_gibbs[str(name)] = mu0
                 activity = self._activity_converter(
                     float(mu_values[idx]),
-                    float(mu0_values[0]),
+                    mu0,
                     T_K,
                 )
             except (OverflowError, ValueError):
