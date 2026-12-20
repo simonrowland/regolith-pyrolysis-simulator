@@ -222,6 +222,7 @@ from simulator.battery.records import (
     Apparatus,
     ApparatusGeometry,
     composition_proxy_notice,
+    derived_composition_notices,
     INITIAL_CHARGE_ONLY_PROXY_FLAG,
     INITIAL_CHARGE_ONLY_PROXY_NOTICE,
     SOURCE_INTERNALLY_INCONSISTENT_REASON_PREFIX,
@@ -2751,6 +2752,10 @@ def _flagged_stratum_notices(
     bench: Bench | None = None,
 ) -> tuple[Notice, ...]:
     return union_notices(
+        derived_composition_notices(
+            reference,
+            quantity_token(reference.identity) if isinstance(reference.identity, Identity) else None,
+        ),
         _unverified_apparatus_notices(reference, experiment, gates),
         _cell_apparatus_inference_notices(reference, experiment, bench),
         (() if (notice := _proxy_composition_notice(reference)) is None else (notice,)),

@@ -1102,6 +1102,42 @@ class Notice:
             )
 
 
+def derived_composition_notices(
+    reference: Observation, quantity: Quantity | None,
+) -> tuple[Notice, ...]:
+    """Disclose the reconstruction supplied by the source's located derivation."""
+    if quantity is None:
+        return ()
+    state = reference.identity.composition
+    if state is None or not state.is_value or state.value.basis != "derived_composition":
+        return ()
+    point = (reference.point_conditions or {}).get("composition")
+    locator = (point and point.locator) or reference.locator
+    inference = point and point.inference
+    assumption = (
+        (locator and locator.note)
+        or (inference and inference.relation)
+        or state.value.basis
+    )
+    source = reference.source_id or reference.observation_id
+    if locator and locator.page is not None:
+        source += f" p. {locator.page}"
+    original = "composition reconstructed from source inputs"
+    return (Notice(
+        kind=NoticeKind.STATED_DEFAULT,
+        affected_quantities=(quantity,),
+        reason=f"{original} ({source}): {assumption}",
+        origin=reference.observation_id,
+        source=source,
+        stated_default=StatedDefault(
+            axis="composition",
+            assumed_value=assumption,
+            original_reason=original,
+            basis=state.value.basis,
+        ),
+    ),)
+
+
 def composition_proxy_notice(
     composition: Composition,
     *,

@@ -8,6 +8,7 @@ import pytest
 from simulator.battery.enums import (
     Engine,
     FO2Channel,
+    Fo2Mode,
     MethodToken,
     NoticeKind,
     Phase,
@@ -20,7 +21,9 @@ from simulator.battery.score import (
     FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION,
     FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED,
     FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+    FLAGGED_STRATUM_STATED_DEFAULT,
     ScoreContext,
+    _measured_residuals,
     flagged_strata,
     fusion_comparison_reference,
     headline_rows,
@@ -112,6 +115,12 @@ def test_printed_quench_equilibration_reaches_melt_activity_rows(
     )
     if filename == "kume-2000-cao-activities.yaml":
         observation = observations[0]
+        assert observation.identity.composition.is_value
+        assert not any(
+            notice.stated_default and notice.stated_default.axis == "composition"
+            for row in residuals if row.reference == observation.observation_id
+            for notice in row.notices
+        )
         experiment = migrated.experiments[observation.experiment_id]
         oxygen = oxygen_condition(experiment, _bench(), observation)
         assert oxygen.selected is None
@@ -265,3 +274,36 @@ def test_kume_own_experiments_keep_published_deoxidized_argon_control(
     )
     for experiment_id in excluded_experiments:
         assert experiments[experiment_id].fO2_control is None
+
+
+def test_derived_slag_disclosed_in_both_activity_modes(tmp_path: Path) -> None:
+    migrated = _migrate_real_extract(tmp_path, "di-donato-granati-2000.yaml")
+    context = ScoreContext(
+        works=migrated.works,
+        experiments=migrated.experiments,
+        observations=migrated.observations,
+        benches=migrated.benches,
+    )
+    rows, _ = score_store(
+        context, rail=Rail.MELT_ACTIVITY, engines=(Engine.INTERNAL_ANALYTICAL,)
+    )
+    assert {(row.reference, row.fo2_mode) for row in rows} == {
+        (reference, mode)
+        for reference in migrated.observations
+        for mode in (Fo2Mode.SHARED_LADDER, Fo2Mode.ENGINE_INTRINSIC)
+    }
+    for row in rows:
+        assert row.numeric is not None
+        defaults = [
+            n for n in row.notices
+            if n.kind is NoticeKind.STATED_DEFAULT and n.stated_default.axis == "composition"
+        ]
+        assert len(defaults) == 1
+        notice = defaults[0]
+        point = migrated.observations[row.reference].point_conditions["composition"]
+        assert point.locator.note in notice.reason
+        assert "master-slag oxide ratios conserved" in notice.reason
+        assert "final-slag mass percent" in notice.reason
+        assert f"Table {point.locator.table} row " in notice.reason
+        assert FLAGGED_STRATUM_STATED_DEFAULT in flagged_strata((notice,))
+    assert not _measured_residuals(rows, context)
