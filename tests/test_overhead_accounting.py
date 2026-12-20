@@ -924,23 +924,23 @@ def test_vent_mirror_excludes_co_present_external_bubbler_oxygen():
     sim._route_to_condensation(flux)
 
     external_o2_mol = 4.0
-    # Premise: commanded bubbler O2 is a reagent source; SiO's coproduct
-    # oxygen is feedstock-origin. The bleed must keep those molecular pools
-    # distinct while both occupy the overhead O2 species.
+    # With no finite train the full mixture enters storage. Draining
+    # all gas removes all 4 mol reagent O2, with zero mol sent to vacuum
+    # regardless of the amount of SiO coproduct in the mixed pool.
     sim.atom_ledger.load_external(
         "process.overhead_gas",
         {"O2": external_o2_mol * MOLAR_MASS["O2"] / 1000.0},
         source="test commanded bubbler inlet",
         material_origin="reagent",
     )
-    sim._o2_bubbler_external_o2_in_overhead_mol = external_o2_mol
 
     result = sim._dispatch_overhead_bleed(force_drain_all=True)
     sim._project_overhead_bleed_partition(result)
 
-    assert result.diagnostic["external_o2_vented_mol"] == pytest.approx(
+    assert result.diagnostic["external_o2_bled_mol"] == pytest.approx(
         external_o2_mol
     )
+    assert result.diagnostic["external_o2_vented_mol"] == 0.0
     assert result.diagnostic["melt_o2_vented_mol"] == pytest.approx(0.0)
     assert sim.overhead.O2_vented_mol_hr == pytest.approx(0.0)
     assert sim.overhead.O2_vented_kg_hr == pytest.approx(0.0)

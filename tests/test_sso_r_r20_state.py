@@ -2676,17 +2676,20 @@ def test_inlet_o2_bleed_is_not_product_oxygen_in_yield_disposition(
         row for row in payload["fraction_table"]["rows"]
         if row["element"] == "O"
     )
-    vent_streams = [
-        stream for stream in payload["terminal_species_streams"]
-        if stream["account"] == "terminal.oxygen_melt_offgas_vented_to_vacuum"
-    ]
-    # Premise: a well-mixed inlet-only O2 bleed remains reagent-origin and
-    # maps to offgas_vented. Algebra: feedstock O in product_oxygen is zero
-    # because the stream's reagent fraction is 1; units are element fractions.
-    # Limit: melt-derived oxygen still uses its separate product bins.
+    # No finite train means one storage credit for the entire bleed.
+    # Pure inlet O2 gives 2 reagent O atoms per molecule and zero
+    # feedstock atoms, hence zero feedstock product fraction even in storage.
+    stored = sim.atom_ledger.origin_atom_moles_by_account()[
+        "terminal.oxygen_melt_offgas_stored"
+    ]["O"]
+    assert stored["reagent"] == pytest.approx(2.0 * inlet_o2_mol)
+    assert stored.get("feedstock", 0.0) == 0.0
     assert oxygen["destination_fractions"].get("product_oxygen", 0.0) == 0.0
-    assert len(vent_streams) == 1
-    assert vent_streams[0]["destination"] == "offgas_vented"
+    assert any(
+        stream["account"] == "terminal.oxygen_melt_offgas_stored"
+        and stream["destination"] == "product_oxygen"
+        for stream in payload["terminal_species_streams"]
+    )
     assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
 
 
@@ -2787,21 +2790,15 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
         target_fO2_log=-9.5,
     )
     sim._apply_o2_bubbler()
-    sio_data = sim.vapor_pressures["oxide_vapors"]["SiO"]
-    sio_stoich = sim._evaporation_stoich("SiO", sio_data)
-    sio_rate_kg_hr = (
-        coproduct_o2_mol
-        * OXYGEN_MOLAR_MASS_KG_PER_MOL
-        / float(sio_stoich["O2_per_product_kg"])
-    )
-    # kg SiO/h divided by kg SiO/mol gives mol SiO for this one-hour input.
-    input_sio_mol = sio_rate_kg_hr / (MOLAR_MASS["SiO"] / 1000.0)
-    sim._credit_evaporation_transition(
-        "SiO",
-        sio_rate_kg_hr,
-        sio_rate_kg_hr,
-        sio_data,
-        apply_evaporative_redox_source_terms=False,
+    # Seed the bleed inlet directly. From 2 SiO2 -> 2 SiO + O2,
+    # each mol coproduct O2 accompanies two mol SiO. At 1e-12 mol O2
+    # the parent debit is below the evaporation step's 1e-12 kg floor.
+    input_sio_mol = 2.0 * coproduct_o2_mol
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas",
+        {"SiO": input_sio_mol, "O2": coproduct_o2_mol},
+        source="silica evaporation products",
+        material_origin="feedstock",
     )
     sim._surface_backpressure_partials_Pa = {}
     sim._melt_headspace_composition_mbar = {"O2": 10.0}
@@ -2957,9 +2954,12 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
         for row in yield_report["fraction_table"]["rows"]
         if row["element"] == "O"
     )
+    # Yield counts only feedstock O atoms. Each stored mol O2 contributes
+    # twice the inlet coproduct share, tending to zero for pure reagent.
+    feedstock_share = coproduct_o2_mol / (inlet_o2_mol + coproduct_o2_mol)
     assert oxygen_row["destination_mol_atoms"]["product_oxygen"] == (
         pytest.approx(
-            2.0 * (expected_admitted + expected_accumulated),
+            2.0 * (expected_admitted + expected_accumulated) * feedstock_share,
             rel=0.0,
             abs=1.0e-14,
         )
