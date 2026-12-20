@@ -1103,39 +1103,53 @@ class Notice:
 
 
 def derived_composition_notices(
-    reference: Observation, quantity: Quantity | None,
+    reference: Observation, quantity: Quantity, selected: Located[Composition] | None,
 ) -> tuple[Notice, ...]:
-    """Disclose the reconstruction supplied by the source's located derivation."""
-    if quantity is None:
+    """Disclose only the reconstruction used by the consumer."""
+    if selected is None or not selected.state.is_value:
         return ()
-    state = reference.identity.composition
-    if state is None or not state.is_value or state.value.basis != "derived_composition":
+    composition = selected.state.value
+    if composition.basis != "derived_composition":
         return ()
-    point = (reference.point_conditions or {}).get("composition")
-    locator = (point and point.locator) or reference.locator
-    inference = point and point.inference
-    assumption = (
-        (locator and locator.note)
-        or (inference and inference.relation)
-        or state.value.basis
-    )
+    locator = selected.locator
+    note = (locator.note if locator else None) or ""
+    inference = selected.inference
+    reasons = []
+    if inference is not None:
+        method = inference.method
+        if method and method.state.is_value and method.state.value != composition.basis:
+            reasons.append(method.state.value)
+        # Unit conversion alone does not explain how the source vector was built.
+        if inference.relation != "wt_pct_to_mole_fraction":
+            reasons.extend((inference.relation, *inference.inputs))
+        for notice in reference.notices:
+            if notice.kind is NoticeKind.LOT_VARIABILITY and notice.source == ",".join(inference.references):
+                reasons.append(notice.reason)
+    assumption = note.partition("Assumptions:")[2].strip()
+    if assumption:
+        reasons.append(assumption)
+    assumed = " ".join(reasons) or "derivation not described by source record"
     source = reference.source_id or reference.observation_id
     if locator and locator.page is not None:
         source += f" p. {locator.page}"
+    if note:
+        source += f" {note}"
     original = "composition reconstructed from source inputs"
-    return (Notice(
-        kind=NoticeKind.STATED_DEFAULT,
-        affected_quantities=(quantity,),
-        reason=f"{original} ({source}): {assumption}",
-        origin=reference.observation_id,
-        source=source,
-        stated_default=StatedDefault(
-            axis="composition",
-            assumed_value=assumption,
-            original_reason=original,
-            basis=state.value.basis,
+    return (
+        Notice(
+            kind=NoticeKind.STATED_DEFAULT,
+            affected_quantities=(quantity,),
+            reason=f"{original}: {assumed} (source: {source})",
+            origin=reference.observation_id,
+            source=source,
+            stated_default=StatedDefault(
+                axis="composition",
+                assumed_value=assumed,
+                original_reason=original,
+                basis=composition.basis,
+            ),
         ),
-    ),)
+    )
 
 
 def composition_proxy_notice(

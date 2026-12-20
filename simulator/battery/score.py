@@ -2752,10 +2752,6 @@ def _flagged_stratum_notices(
     bench: Bench | None = None,
 ) -> tuple[Notice, ...]:
     return union_notices(
-        derived_composition_notices(
-            reference,
-            quantity_token(reference.identity) if isinstance(reference.identity, Identity) else None,
-        ),
         _unverified_apparatus_notices(reference, experiment, gates),
         _cell_apparatus_inference_notices(reference, experiment, bench),
         (() if (notice := _proxy_composition_notice(reference)) is None else (notice,)),
@@ -17920,6 +17916,11 @@ def _predict_with_engine(
             return _sample_phase_not_observable_prediction(
                 engine, identity, sample_phase_detail
             )
+        from simulator.battery.waypoints import _selected_composition_record
+
+        route = generated.provenance["output_routes"]["composition_mol"]["route"]
+        selected = _selected_composition_record(route, experiment, observation)
+        input_notices.extend(derived_composition_notices(observation, quantity, selected))
         activity_payload = generated.payload
         activity_fo2_bar = _payload_fo2_bar(activity_payload)
         moles = dict(activity_payload.get("composition_mol") or {})
@@ -17949,6 +17950,7 @@ def _predict_with_engine(
                         "model": "simulator.chemistry.melt_activity.melt_oxide_activity",
                     },
                     identity=identity,
+                    notices=tuple(input_notices),
                     requested_composition=requested,
                 )
         wt = composition_wt_pct(built)
@@ -17962,6 +17964,7 @@ def _predict_with_engine(
                 refusal_reason=RefusalReason.IDENTITY_UNKNOWN,
                 refusal_detail={"reason": "composition_unparsed"},
                 identity=identity,
+                notices=tuple(input_notices),
                 requested_composition=requested,
             )
         if engine is Engine.INTERNAL_ANALYTICAL and quantity is Quantity.ACTIVITY:
@@ -18141,6 +18144,12 @@ def _predict_with_engine(
             )
         )
 
+    if activity_payload is None and requested is not None:
+        from simulator.battery.waypoints import _located_run_composition
+
+        selected = _located_run_composition(observation, requested)
+        input_notices.extend(derived_composition_notices(observation, quantity, selected))
+
     # Printed Figure 1 identity stays KO0.5. The oxygen ladder and the cell
     # take the oxide formula-unit basis. ``requested`` is the printed map.
     if (
@@ -18170,6 +18179,7 @@ def _predict_with_engine(
                     "warnings": warnings,
                 },
                 identity=identity,
+                notices=tuple(input_notices),
                 requested_composition=requested,
             )
 

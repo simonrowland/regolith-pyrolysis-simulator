@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from simulator.battery.enums import (
     RefusalReason,
     ResidualStatus,
 )
-from simulator.battery.records import SweepGas
+from simulator.battery.records import State, SweepGas
 from simulator.battery.score import (
     FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION,
     FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED,
@@ -307,3 +308,60 @@ def test_derived_slag_disclosed_in_both_activity_modes(tmp_path: Path) -> None:
         assert f"Table {point.locator.table} row " in notice.reason
         assert FLAGGED_STRATUM_STATED_DEFAULT in flagged_strata((notice,))
     assert not _measured_residuals(rows, context)
+
+
+@pytest.mark.parametrize(
+    ("point_basis", "identity_basis"),
+    [
+        ("derived_composition", "printed_oxides"),
+        ("derived_composition", None),
+        ("printed_oxides", "derived_composition"),
+        ("derived_composition", "derived_composition"),
+        (None, "derived_composition"),
+    ],
+)
+def test_activity_notice_follows_selected_point(tmp_path, point_basis, identity_basis):
+    from simulator.battery.generators.bench import activity_request_for_engine
+
+    migrated = _migrate_real_extract(tmp_path, "di-donato-granati-2000.yaml")
+    row, other = list(migrated.observations.values())[:2]
+    point = row.point_conditions["composition"]
+    identity = (
+        State.of(replace(other.identity.composition.value, basis=identity_basis))
+        if identity_basis else None
+    )
+    state = (
+        State.of(replace(point.state.value, basis=point_basis))
+        if point_basis else State.unknown("invalid row composition")
+    )
+    row = replace(
+        row,
+        identity=replace(row.identity, composition=identity),
+        point_conditions={**row.point_conditions, "composition": replace(point, state=state)},
+    )
+    request = activity_request_for_engine(
+        migrated.experiments[row.experiment_id], row, Engine.INTERNAL_ANALYTICAL.value
+    )
+    context = ScoreContext(
+        migrated.works, migrated.experiments, {row.observation_id: row}, benches=migrated.benches
+    )
+    rows, _ = score_store(context, rail=Rail.MELT_ACTIVITY, engines=(Engine.INTERNAL_ANALYTICAL,))
+    assert rows
+    if point_basis is None:
+        assert request.payload is None
+        assert all(r.refusal and r.numeric is None for r in rows)
+    else:
+        assert request.payload["composition_mol"] == {
+            name: float(amount) for name, amount in point.state.value.components
+        }
+        assert all(r.numeric is not None for r in rows)
+    for residual in rows:
+        defaults = [
+            n for n in residual.notices
+            if n.stated_default and n.stated_default.axis == "composition"
+        ]
+        if point_basis == "derived_composition":
+            assert len(defaults) == 1
+            assert point.locator.note in defaults[0].reason
+        else:
+            assert not defaults
