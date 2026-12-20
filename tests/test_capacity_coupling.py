@@ -3808,6 +3808,21 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 )
                 provider._vapour_rail_catalog = target.vapour_rail_catalog
                 provider._vapor_pressure_data = legacy_projection
+                if zero_species_ids:
+                    # Live reproof redispatches. Preserve the fixture's condensed
+                    # rail even for Si, whose real provider uses a reaction law.
+                    cap_rows = {
+                        name: diagnostic["vapor_pressure_numerator_provenance"][name]
+                        for name in zero_species_ids
+                    }
+
+                    def dispatch_with_caps(request, dispatch=provider.dispatch, caps=cap_rows):
+                        result = dispatch(request)
+                        key = "vapor_pressure_numerator_provenance"
+                        rows = {**result.diagnostic[key], **caps}
+                        return replace(result, diagnostic={**result.diagnostic, key: rows})
+
+                    local.setattr(provider, "dispatch", dispatch_with_caps)
             for species, state in state_by_species.items():
                 if state == "not_requested":
                     # Peer-not-requested removes it from both the actual
