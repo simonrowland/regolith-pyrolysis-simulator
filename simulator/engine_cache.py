@@ -468,10 +468,10 @@ def cacheable_refusal(result) -> bool:
 
 ENGINE_CHEMISTRY_VERSION = {
     "openimcc": 1,
-    "internal-analytical": 6,
+    "internal-analytical": 7,
     "vaporock": 1,
     "magemin": 4,
-    "alphamelts": 7,
+    "alphamelts": 8,
     "thermoengine": 5,
 }
 
@@ -500,8 +500,8 @@ ENGINE_CHEMISTRY_VERSION = {
 # thermoengine v5: 2026-12-06 ThermoEngine pin unchanged, t-539 Mg boiling seam (0b7973c3b5) - Ellingham-fallback Mg vapour pressure moves in 1363.15-1366 K
 # alphamelts v6: 2026-12-08 alphaMELTS binary pin unchanged, ehkrs2 K2O-SiO2 prelaunch refusal (0e70304cb7, 12ebdddb49, bebbba2f60) - an imposed-fO2 two-component K2O-SiO2 melt now returns the cacheable refusal alphamelts_aborts_k2o_sio2_melt instead of the v5 not_converged/subprocess_fe_free_absolute_fo2_crash row or, for near-binary K2O-SiO2 melts that missed that guard, the v5 subprocess_died/out_of_domain SIGABRT row
 # internal-analytical v5: 2026-12-09 restack combines the separate v4 oxide-admission and t-539 Mg-seam changes; each branch used v4 for different output chemistry
-# internal-analytical v6: 2026-12-20 d-339 extrapolates Holzheid FeO gamma outside 1300-1600 C
-# alphamelts v7: 2026-12-20 d-339 changes embedded builtin Fe pressures
+# internal-analytical v7: 2026-12-20 d-339 extrapolates Holzheid FeO gamma outside 1300-1600 C
+# alphamelts v8: 2026-12-20 d-339 changes embedded builtin Fe pressures
 
 
 _ENGINE_CACHE_ROOT = Path(__file__).resolve().parents[1]
