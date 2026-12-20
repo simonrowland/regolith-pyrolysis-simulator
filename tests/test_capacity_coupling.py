@@ -3274,6 +3274,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
     from itertools import product
     import json
 
+    from simulator.chemistry.kernel import ChemistryIntent
     from simulator.vapour_rail.catalog import VapourRailCatalog
     from simulator.vapour_rail.instrumentation import flux_pressures_from_batch
 
@@ -3731,6 +3732,12 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     ),
                     catalog_payload=target.vapor_pressure_catalog_data,
                 )
+                target._register_vapor_pressure_pair()
+                provider = target._chem_registry.authoritative_for(
+                    ChemistryIntent.VAPOR_PRESSURE
+                )
+                provider._vapour_rail_catalog = target.vapour_rail_catalog
+                provider._vapor_pressure_data = legacy_projection
             for species, state in state_by_species.items():
                 if state == "not_requested":
                     # Peer-not-requested removes it from both the actual
