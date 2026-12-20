@@ -1057,21 +1057,21 @@ def test_live_failed_root_never_publishes_unclosed_carrier(monkeypatch):
     assert film["Fe"] == pytest.approx(expected_partials["Fe"])
     assert film["SiO"] == pytest.approx(50000.0)
     assert controls["overhead_pressure_pa"] == 110000.0
-    # A failed joint root has no closed Fe pressure. It is a species-local
-    # refusal, never a cap-zero proof, while its surviving peer keeps flowing.
-    assert final_overlay["batch_channel_states"]["Fe"] == "refusal"
-    assert final_overlay["batch_channel_refusal_codes"]["Fe"] == (
-        "langmuir_surface_oxygen_balance_not_closed"
-    )
+    # The pure-condensed cap is independent of the failed oxygen root.
+    assert final_overlay["batch_channel_states"]["Fe"] == "zero_by_physics"
+    assert "Fe" not in final_overlay["batch_channel_refusal_codes"]
+    evidence = final_overlay["net_driving_force_by_species"]["Fe"]
+    assert evidence["capped_equilibrium_pressure_Pa"] == 1.0
+    assert evidence["headspace_partial_pressure_Pa"] == 60000.0
+    assert evidence["driving_force_Pa"] == -59999.0
+    assert evidence["driving_force_sign"] == "non_positive"
     assert "Fe" not in controls["vapour_batch_flux_pressures_Pa"]
-    assert any(
+    assert not any(
         notice.get("kind") == "vapour_batch_unresolved"
         and notice.get("species") == "Fe"
-        and notice.get("reason") == "langmuir_surface_oxygen_balance_not_closed"
         for notice in final_overlay.get("notices", ())
         if isinstance(notice, Mapping)
     )
-    assert final_overlay["batch_channel_states"]["Fe"] == "refusal"
     provider_rates = sim._last_evaporation_flux_diagnostic[
         "evaporation_flux_kg_hr"
     ]
