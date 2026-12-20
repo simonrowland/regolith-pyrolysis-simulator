@@ -1177,9 +1177,6 @@ def test_invalid_cap_zero_without_pressure_reopens_callable_carrier(
     )
 
     if trial_o2_partial == 0.0:
-        # Do not pass the unsupported zero observation. The provider can
-        # still evaluate intrinsic Fe; the transport-headspace SiO peer gets
-        # a species-local refusal and cannot borrow persisted pO2.
         assert dispatches
         assert all(
             "observation_pO2_bar" not in dispatch
@@ -1196,11 +1193,24 @@ def test_invalid_cap_zero_without_pressure_reopens_callable_carrier(
         assert fresh_fe_pressures[-1] == pytest.approx(
             equilibrium.vapor_pressures_Pa["Fe"]
         )
-        assert overlay["batch_channel_states"]["SiO"] == "refusal"
-        assert overlay["batch_channel_refusal_codes"]["SiO"] == (
-            "transport_pO2_zero_observation_outside_provider_domain"
+        assert overlay["batch_channel_states"]["SiO"] == "eligible"
+        operand = sim._vapor_pressure_dispatch_pO2_bar()
+        assert operand > 0.0
+        diagnostic = provider_results[-1].diagnostic
+        assert diagnostic["pO2_bar"] == operand
+        assert pressures["SiO"] > 0.0
+        assert pressures["SiO"] == pytest.approx(
+            diagnostic["vapor_pressures_Pa"]["SiO"], abs=0.0
         )
-        assert "SiO" not in pressures
+        notices = [
+            notice for notice in overlay["notices"]
+            if notice["kind"] == "transport_pO2_zero_observation"
+        ]
+        assert len(notices) == 1
+        assert "SiO" in notices[0]["species"]
+        assert "Fe" not in notices[0]["species"]
+        assert notices[0]["observation_pO2_bar"] == 0.0
+        assert notices[0]["operand_pO2_bar"] == operand
         assert sim._last_vapour_batch_terminal_outcome.refusal is None
     else:
         assert dispatches

@@ -4322,6 +4322,7 @@ class EvaporationMixin:
                     continue
                 if math.isfinite(number):
                     partials[str(species)] = number
+        zero_trial_o2_observation = partials.get("O2") == 0.0
         initial_transport_pO2_bar = initial_transport_pO2
         # One film. The publisher reads these two fields. It does not
         # rebuild the vector from the vapor-map keys.
@@ -4555,15 +4556,8 @@ class EvaporationMixin:
                 trial_o2_partial = float(trial_o2_partial)
             except (TypeError, ValueError, OverflowError):
                 trial_o2_partial = math.nan
-            zero_trial_o2_observation = (
-                caller_supplied_trial_partials
-                and 'O2' in partials
-                and math.isfinite(trial_o2_partial)
-                and trial_o2_partial == 0.0
-            )
-            # The provider's observed-pO2 transport input must be strictly
-            # positive. A zero trial is an explicit but unsupported transport
-            # observation; its dependent channels are refused below.
+            # A vacuum observation leaves pricing at the live transport
+            # owner's operand. Only positive readings override it.
             if (
                 caller_supplied_trial_partials
                 and math.isfinite(trial_o2_partial)
@@ -4580,88 +4574,9 @@ class EvaporationMixin:
             fresh_evaluation_id = None
             fresh_diagnostic: Mapping[str, Any] = {}
             fresh_pressures: Mapping[str, Any] = {}
-            iteration_transport_pO2 = initial_transport_pO2_bar
-            zero_observation_refusals: dict[str, dict[str, Any]] = {}
-            if zero_trial_o2_observation:
-                from simulator.langmuir_surface_oxygen import (
-                    _classify_langmuir_carriers,
-                )
-
-                classification_pressures = {
-                    species: (
-                        snapshot.pressure_Pa
-                        if isinstance(
-                            (snapshot := snapshots.get(species)),
-                            _VapourCarrierSnapshot,
-                        )
-                        and isinstance(snapshot.pressure_Pa, Real)
-                        and snapshot.pressure_Pa > 0.0
-                        else 1.0
-                    )
-                    for species in active_species
-                }
-                _legacy, classified_carriers = _classify_langmuir_carriers(
-                    classification_pressures,
-                    provenance_by_species={
-                        species: (
-                            snapshot.provenance
-                            if isinstance(
-                                (snapshot := snapshots.get(species)),
-                                _VapourCarrierSnapshot,
-                            )
-                            and isinstance(snapshot.provenance, Mapping)
-                            else {}
-                        )
-                        for species in active_species
-                    },
-                    source_reaction_fO2_bar=(
-                        vapor_pressure_diagnostic.get(
-                            'source_reaction_fO2_bar'
-                        )
-                    ),
-                    transport_pO2_bar=initial_transport_pO2_bar,
-                    source_reaction_fO2_bar_by_species={
-                        species: (
-                            snapshot.source_reaction_fO2_bar
-                            if isinstance(
-                                (snapshot := snapshots.get(species)),
-                                _VapourCarrierSnapshot,
-                            )
-                            else None
-                        )
-                        for species in active_species
-                    },
-                    legacy_catalog=getattr(self, 'vapor_pressures', None),
-                    compiled_catalog=getattr(self, 'vapour_rail_catalog', None),
-                )
-                carriers_by_species = {
-                    carrier.species: carrier
-                    for carrier in classified_carriers
-                }
-                for species in active_species:
-                    carrier = carriers_by_species.get(species)
-                    if (
-                        carrier is not None
-                        and carrier.reaction_exponent is not None
-                        and not carrier.transport_channel
-                    ):
-                        continue
-                    zero_observation_refusals[species] = {
-                        'kind': 'species_local_refusal',
-                        'status': 'refused',
-                        'reason': (
-                            'transport_pO2_zero_observation_outside_provider_domain'
-                        ),
-                        'required_input': 'positive_observation_pO2_bar',
-                        'provided_value_bar': 0.0,
-                    }
-            trial_transport_pO2 = None
-            if 'observation_pO2_bar' in dispatch_kwargs:
-                trial_transport_pO2 = dispatch_kwargs['observation_pO2_bar']
-            elif zero_trial_o2_observation:
-                trial_transport_pO2 = 0.0
-            else:
-                trial_transport_pO2 = live_transport_pO2_bar
+            trial_transport_pO2 = dispatch_kwargs.get(
+                'observation_pO2_bar', live_transport_pO2_bar
+            )
             transport_operand_is_finite = (
                 isinstance(trial_transport_pO2, Real)
                 and not isinstance(trial_transport_pO2, bool)
@@ -4673,15 +4588,13 @@ class EvaporationMixin:
                 {}, dispatch_pO2_bar=trial_transport_pO2
             )
             iteration_transport_pO2 = trial_consumed_transport_pO2
-            explicit_positive_trial = (
-                caller_supplied_trial_partials
-                and 'observation_pO2_bar' in dispatch_kwargs
+            explicit_trial = (
+                zero_trial_o2_observation or 'observation_pO2_bar' in dispatch_kwargs
             )
             no_recorded_batch_pass = (
                 _pass == 0
-                and not zero_trial_o2_observation
                 and not initial_transport_pO2_recorded
-                and not explicit_positive_trial
+                and not explicit_trial
                 and not any(
                     isinstance(
                         snapshots.get(species), _VapourCarrierSnapshot
@@ -4692,7 +4605,6 @@ class EvaporationMixin:
             )
             initial_snapshot_pass = (
                 _pass == 0
-                and not zero_trial_o2_observation
                 and not no_recorded_batch_pass
                 and (
                     (
@@ -4708,7 +4620,7 @@ class EvaporationMixin:
                     )
                     or (
                         not initial_transport_pO2_recorded
-                        and explicit_positive_trial
+                        and explicit_trial
                         and transport_operand_is_finite
                         and initial_transport_pO2 is not None
                         and initial_transport_pO2
@@ -4753,7 +4665,6 @@ class EvaporationMixin:
                 iteration_transport_pO2 = initial_transport_pO2_bar
             elif (
                 _pass == 0
-                and not zero_trial_o2_observation
                 and not initial_transport_pO2_recorded
                 and not callable(dispatch_current)
                 and not callable(getattr(
@@ -4783,13 +4694,7 @@ class EvaporationMixin:
                     for species in active_species
                 }
                 iteration_transport_pO2 = initial_transport_pO2_bar
-            elif callable(dispatch_current) and (
-                not zero_trial_o2_observation
-                or any(
-                    species not in zero_observation_refusals
-                    for species in active_species
-                )
-            ):
+            elif callable(dispatch_current):
                 try:
                     provider_result, iteration_transport_pO2 = dispatch_current(
                         **dispatch_kwargs
@@ -4848,20 +4753,6 @@ class EvaporationMixin:
                         ).lower(),
                         provider_result,
                     )
-            if zero_trial_o2_observation:
-                # A zero observation is not sent to the provider. Re-evaluate
-                # peers without that unsupported operand, and let the current
-                # zero-specific refusal win for transport-pO2-dependent laws.
-                diagnostic = dict(fresh_diagnostic)
-                outcomes = dict(
-                    diagnostic.get('provider_outcomes_by_species', {}) or {}
-                )
-                outcomes.update(zero_observation_refusals)
-                diagnostic['provider_outcomes_by_species'] = outcomes
-                fresh_diagnostic = diagnostic
-                if provider_result is None:
-                    iteration_transport_pO2 = 0.0
-
             # After a provider response, this is the d-401 consumed operand;
             # when no response was available it remains the live dispatch
             # operand established above.
@@ -5264,6 +5155,9 @@ class EvaporationMixin:
                 )
             }
             if closure_failures:
+                for species in closure_failures:
+                    if species in catalog_continuation_species:
+                        clear_catalog_continuation(species)
                 EvaporationMixin._classify_hour_vapour_availability(
                     self,
                     equilibrium,
@@ -5354,6 +5248,39 @@ class EvaporationMixin:
             raise EvaporationFluxRefusal(
                 'vapour_batch_active_set_did_not_converge', diagnostic
             )
+        if closure_succeeded and zero_trial_o2_observation and active_species:
+            from simulator.langmuir_surface_oxygen import (
+                _evaluator, _is_transport_channel, _reaction_exponent,
+            )
+
+            transport_species = []
+            for species in sorted(active_species):
+                evidence = snapshots[species].provenance or {}
+                evaluator = _evaluator(
+                    getattr(self, 'vapour_rail_catalog', None), species
+                )
+                if _is_transport_channel(
+                    species, evidence, evaluator,
+                    str(evidence.get('pressure_rail') or ''),
+                ) and _reaction_exponent(
+                    species, evidence, evaluator=evaluator,
+                    row=_evaporation_vapor_row(self.vapor_pressures, species),
+                ):
+                    transport_species.append(species)
+            if transport_species:
+                _append_overlay_notice(
+                    flux_overlay_report.setdefault('notices', []),
+                    {
+                        'kind': 'transport_pO2_zero_observation',
+                        'detail': (
+                            'O2 observation was 0 bar. Pricing used the live '
+                            f'transport operand {closure_transport_pO2_bar} bar.'
+                        ),
+                        'species': transport_species,
+                        'observation_pO2_bar': 0.0,
+                        'operand_pO2_bar': closure_transport_pO2_bar,
+                    },
+                )
         if not capacity_solve and closure_succeeded:
             from simulator.core import _publish_vapor_pressure_kernel_result
 
