@@ -1425,8 +1425,10 @@ def integrate_knudsen_residue_inventory(
     snapshots: dict[float, KnudsenResidueSnapshot] = {}
     xi = 0.0
     previous_endpoint, previous_temperature = 0.0, path[0][1]
-    # Segmented captures carry error across stops. Keep their tighter tolerances
-    # until the tight per-row reference converges across the full UY series.
+    # Segmented captures carry error across stops. The tighter tolerances
+    # performed well empirically on this corpus, without a proven error bound.
+    # The UY comparison has six disputed high-loss MnO rows and 53 low-loss
+    # row-specific misses under the same 10x ladder-versus-strict criterion.
     absolute_tolerance = (1e-13 if capture_targets else 1e-12) * math.fsum(inventory.values())
 
     def snapshot_from_state(amounts) -> KnudsenResidueSnapshot:
