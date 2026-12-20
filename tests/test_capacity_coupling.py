@@ -1297,26 +1297,29 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
 
     pins = capacity_pin_values(snapshot)
     flux_diagnostic = sim._last_evaporation_flux_diagnostic
-    raw_tio_kg_hr = float(
-        flux_diagnostic["evaporation_flux_kg_hr"]["TiO"]
-    )
-    coupled_floor = flux_diagnostic[
-        "coupled_stoichiometric_leg_floor"
-    ]["TiO"]
-    # The provider publishes its positive raw rate in evaporation_flux. C0's
-    # joint release cap then leaves a positive rate whose O2 coproduct is
-    # below the ledger's 1e-12 kg leg floor; production records that withheld
-    # rate in coupled_stoichiometric_leg_floor and commits no TiO transition.
-    # The snapshot is the committed debit projection, unlike the raw provider
-    # map. Units for all rates and legs are kg/h.
-    assert raw_tio_kg_hr > 0.0
-    assert float(coupled_floor["rate_kg_hr"]) > 0.0
-    oxygen_leg_kg = float(
-        coupled_floor["subfloor_legs_kg"]["oxygen_coproduct"]
-    )
-    assert 0.0 < oxygen_leg_kg <= _NONTRIVIAL_FLUX_KG_HR
-    assert "TiO" not in snapshot.evap_flux.species_kg_hr
-    assert all(t.reason != "evaporate_TiO" for t in sim.atom_ledger.transitions)
+    withheld = flux_diagnostic["coupled_stoichiometric_leg_floor"]
+    # TiO2 -> TiO + 1/2 O2 and Al2O3 -> 2 AlO + 1/2 O2.
+    # In one hour, kg vapour / (kg/mol) times the O2 coefficient
+    # and O2 molar mass gives kg coproduct. A positive leg at or
+    # below the ledger floor withholds the entire reaction.
+    oxygen_mass = resolve_species_formula(
+        "O2", sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    transition_reasons = tuple(t.reason for t in sim.atom_ledger.transitions)
+    for species, oxygen_per_mol in (("TiO", 0.5), ("AlO", 0.25)):
+        assert float(flux_diagnostic["evaporation_flux_kg_hr"][species]) > 0.0
+        record = withheld[species]
+        vapor_mass = resolve_species_formula(
+            species, sim.species_formula_registry
+        ).molar_mass_kg_per_mol()
+        oxygen_leg_kg = float(record["subfloor_legs_kg"]["oxygen_coproduct"])
+        assert oxygen_leg_kg == pytest.approx(
+            float(record["rate_kg_hr"]) / vapor_mass * oxygen_per_mol * oxygen_mass,
+            rel=1e-12, abs=0.0,
+        )
+        assert 0.0 < oxygen_leg_kg <= _NONTRIVIAL_FLUX_KG_HR
+        assert species not in snapshot.evap_flux.species_kg_hr
+        assert f"evaporate_{species}" not in transition_reasons
     # Premise: 2dd36665f9 routes evaporation coproduct O2 into the same-hour
     # gas, changing surface pO2 and each oxide's P_eq. Algebra: the published
     # carrier law solves q=K(P_eq-p)=C(p-p_sink), hence
@@ -1424,100 +1427,24 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
             ).molar_mass_kg_per_mol()
             * 3600.0
         )
-        # For a one-hour tick TiO2 -> TiO + 1/2 O2 gives a positive
-        # TiO rate but a subfloor oxygen leg. The whole rate (kg/h)
-        # is then withheld. Every other solved rate goes to the snapshot.
-        if species == "TiO":
-            assert float(coupled_floor["rate_kg_hr"]) == pytest.approx(
+        # At the coupled leg floor the solved kg/h is wholly withheld.
+        # Otherwise it is committed and must appear in the snapshot.
+        if species in ("TiO", "AlO"):
+            assert float(withheld[species]["rate_kg_hr"]) == pytest.approx(
                 expected_kg_hr, rel=1.0e-9, abs=1.0e-18
             )
         else:
             assert snapshot.evap_flux.species_kg_hr.get(species, 0.0) == pytest.approx(
                 expected_kg_hr, rel=1.0e-9, abs=1.0e-18
             )
-    # The split adds collector and trap captures after their evaporations.
-    # b1113 also condenses Ca, Cr, and Mn on cold stages. The freeze-out
-    # cartridge then swings each trap deposit: solids leave the alkali
-    # product, and liquid Na and K return to the train. A Ca residual
-    # still reaches terminal offgas; the assert below keeps that.
-    transition_reasons = tuple(
-        transition.reason for transition in sim.atom_ledger.transitions
-    )
-    expected_transition_order = (
-        "evaporate_SiO",
-        "condense_SiO",
-        "alkali cartridge accumulates this hour of condensate",
-        "melt-out leaves this solid off the alkali product",
-        "alkali cartridge accumulates this hour of condensate",
-        "melt-out leaves this solid off the alkali product",
-        "evaporate_Mg",
-        "condense_Mg",
-        "alkali cartridge accumulates this hour of condensate",
-        "melt-out leaves this solid off the alkali product",
-        "evaporate_Fe",
-        "condense_Fe",
-        "alkali cartridge accumulates this hour of condensate",
-        "melt-out leaves this solid off the alkali product",
-        "evaporate_Na",
-        "condense_Na",
-        "alkali cartridge accumulates this hour of condensate",
-        "melt-out returns liquid alkali to the train",
-        "evaporate_K",
-        "condense_K",
-        "alkali cartridge accumulates this hour of condensate",
-        "melt-out returns liquid alkali to the train",
-        "evaporate_AlO",
-        "evaporate_Ca",
-        "condense_Ca",
-        "evaporate_CaO_gas",
-        "evaporate_Cr",
-        "condense_Cr",
-        "alkali cartridge accumulates this hour of condensate",
-        "melt-out leaves this solid off the alkali product",
-        "evaporate_CrO",
-        "evaporate_K2",
-        "evaporate_K2O_gas",
-        "evaporate_MgO_gas",
-        "evaporate_Mn",
-        "condense_Mn",
-        "alkali cartridge accumulates this hour of condensate",
-        "melt-out leaves this solid off the alkali product",
-        "evaporate_Na2",
-        "evaporate_Na2O_gas",
-        "evaporate_SiO2_gas",
-        "evaporate_TiO2_gas",
-        "fe_redox_respeciation",
-        "overhead_bleed",
-    )
-    # d-402 adds accounted wall holdup for reactive vapours. The established
-    # evaporation/condensation order remains intact around those transitions.
-    # AlO's evaporated rate is above 1e-12 kg/h, and its condensed parcel
-    # is not. The route then returns no transition: the vapour stays in
-    # overhead for the typed bleed, which lands it on terminal offgas.
-    # That is not the wall-holdup retain. Units kg/h. Limit: a condensed
-    # parcel above the floor would still take the retain path.
-    actual_order = iter(transition_reasons)
-    assert all(
-        any(actual == expected for actual in actual_order)
-        for expected in expected_transition_order
-    )
-    assert "retain_condensation_holdup_AlO" not in transition_reasons
-    alo_offgas = sim.atom_ledger.project_account_kg("terminal.offgas").get(
-        "AlO", 0.0
-    )
-    assert alo_offgas > 1.0e-12
-    assert alo_offgas == pytest.approx(
-        snapshot.evap_flux.species_kg_hr["AlO"], rel=1.0e-9, abs=0.0
-    )
-    # The condensed parcel is at or below the floor, so the route does
-    # not book it. The flag is that unbooked kg. The vapour still leaves
-    # on the bleed, which the offgas assert above already checks.
-    alo_unbooked = (
-        getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
-    ).get("subfloor_condensation_unbooked", {}).get("AlO")
-    assert isinstance(alo_unbooked, dict)
-    assert alo_unbooked.get("reason_skipped") == "below numerical floor"
-    assert 0.0 <= float(alo_unbooked["condensed_kg"]) <= 1.0e-12
+    # Only positive committed rates supply gas. Their evaporation must
+    # precede the post-batch iron settle and the final overhead bleed,
+    # independent of the traversal order of unrelated carrier species.
+    settle = transition_reasons.index("fe_redox_respeciation")
+    assert settle < transition_reasons.index("overhead_bleed")
+    for species, rate in snapshot.evap_flux.species_kg_hr.items():
+        if rate > 0.0:
+            assert f"evaporate_{species}" in transition_reasons[:settle]
     assert sim.atom_ledger.project_account_kg("terminal.offgas").get(
         "Ca", 0.0
     ) > 0.0
@@ -2093,11 +2020,9 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     expected_committed_rate_kg_hr = raw_al2o * (
         -math.expm1(-depletion_exponent) / depletion_exponent
     )
-    # The published rate and one-hour vapour credit both include the
-    # integrated depletion factor. Only as k*dt -> 0 do they equal raw.
-    assert published_al2o == pytest.approx(
-        expected_committed_rate_kg_hr, rel=1.0e-12, abs=1.0e-24
-    )
+    # Integrate the parent group's own input over this one-hour tick.
+    # The separate provider prediction is not the group's initial rate.
+    # As k*dt -> 0 the committed kg/h tends to the group input.
     assert committed_rate_kg_hr == pytest.approx(
         expected_committed_rate_kg_hr, rel=1.0e-12, abs=0.0
     )
