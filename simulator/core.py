@@ -13174,9 +13174,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             # internal-analytical/AlphaMELTS pressures with no operator-visible
             # signal. Now we distinguish:
             #
-            #   - status='ok' / empty kernel_vp: legit (e.g. melt
-            #     below evaporation threshold or oxide-only system);
-            #     kernel-computed zero is authoritative.
+            #   - status='ok' / empty kernel_vp: authoritative zero
+            #     only when no carrier outcomes report unavailable prices.
             #   - status='unavailable' / 'failed' AND
             #     allow_fallback_vapor=False: raise loud so the
             #     operator sees the missing authoritative dispatch
@@ -13214,40 +13213,47 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 result.vapor_pressures_source = {}
                 diagnostic['vapor_pressures_Pa'] = {}
                 diagnostic['vapor_pressures_source'] = {}
-                diagnostic[
-                    'vapor_pressure_zero_reason'
-                ] = 'kernel_ok_empty'
-                # b-149 instance 2: kernel status=ok with empty pressures is
-                # accepted as an authoritative zero. Instrument (do not refuse)
-                # so the silent-zero class is visible on the diagnostic surface.
                 from simulator.silent_zero import (
                     CATEGORY_PROVEN_ZERO,
+                    CATEGORY_REFUSE,
                     ZeroBecause,
                     merge_notes_into_mapping,
-                    note_dict,
                     record_on_host,
                 )
 
-                _sz_note = note_dict(
-                    ZeroBecause.KERNEL_OK_EMPTY,
-                    site='core.kernel_ok_empty',
-                    field='vapor_pressures_Pa',
-                    detail=(
-                        'kernel_status=ok with empty pressures accepted as '
-                        'authoritative zero (kernel_ok_empty); indistinguishable '
-                        'from a computed empty without this typed note'
-                    ),
-                    doctrine_category=CATEGORY_PROVEN_ZERO,
-                )
-                merge_notes_into_mapping(diagnostic, [_sz_note])
-                record_on_host(
-                    self,
-                    ZeroBecause.KERNEL_OK_EMPTY,
-                    site='core.kernel_ok_empty',
-                    field='vapor_pressures_Pa',
-                    detail=_sz_note['detail'],
-                    doctrine_category=CATEGORY_PROVEN_ZERO,
-                )
+                outcomes = diagnostic.get('provider_outcomes_by_species')
+                if isinstance(outcomes, Mapping) and outcomes:
+                    diagnostic.pop('vapor_pressure_zero_reason', None)
+                    notes = [
+                        record_on_host(
+                            self,
+                            ZeroBecause.REFUSED_UPSTREAM,
+                            site='core.kernel_pressure_unavailable',
+                            species=species,
+                            field='vapor_pressures_Pa',
+                            detail=(
+                                outcome.get('reason')
+                                if isinstance(outcome, Mapping) else None
+                            ),
+                            doctrine_category=CATEGORY_REFUSE,
+                        )
+                        for species, outcome in outcomes.items()
+                    ]
+                else:
+                    diagnostic['vapor_pressure_zero_reason'] = 'kernel_ok_empty'
+                    notes = [record_on_host(
+                        self,
+                        ZeroBecause.KERNEL_OK_EMPTY,
+                        site='core.kernel_ok_empty',
+                        field='vapor_pressures_Pa',
+                        detail=(
+                            'kernel_status=ok with empty pressures accepted as '
+                            'authoritative zero (kernel_ok_empty); indistinguishable '
+                            'from a computed empty without this typed note'
+                        ),
+                        doctrine_category=CATEGORY_PROVEN_ZERO,
+                    )]
+                merge_notes_into_mapping(diagnostic, notes)
             else:
                 if not self._allow_fallback_vapor:
                     # Codex challenge pre-0.5.1 P2 (2026-05-27): keep the

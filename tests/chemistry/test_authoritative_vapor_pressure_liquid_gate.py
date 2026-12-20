@@ -75,6 +75,7 @@ def _sim_with_vapor_dispatch(
     vapor_sources: dict[str, str] | None = None,
     warnings: tuple[str, ...] = (),
     status: str = 'ok',
+    provider_outcomes=None,
 ):
     calls = []
     source_by_species = vapor_sources or {
@@ -90,6 +91,8 @@ def _sim_with_vapor_dispatch(
             diagnostic={
                 'vapor_pressures_Pa': dict(vapor_pressures),
                 'vapor_pressures_source': dict(source_by_species),
+                **({'provider_outcomes_by_species': provider_outcomes}
+                   if provider_outcomes else {}),
             },
             warnings=warnings,
         )
@@ -301,6 +304,47 @@ def test_active_liquid_empty_vapor_pressures_fail_loud(temperature_C):
     assert exc_info.value.reason == 'vapour_batch_no_debiting_pressure_outcome'
     assert refused_batch.requested_species_ids == frozenset({'K'})
     assert refused_batch.channel('K').is_refused
+
+
+@pytest.mark.parametrize('refused', [True, False], ids=['all-refused', 'plain-empty'])
+def test_empty_kernel_pressure_classification(refused):
+    from simulator.silent_zero import CATEGORY_PROVEN_ZERO, CATEGORY_REFUSE, ZeroBecause
+
+    outcomes = {
+        'Na': {
+            'kind': 'species_local_refusal',
+            'status': 'refused',
+            'reason': 'missing_evidence',
+            'required_input': 'intrinsic_fO2_log',
+        },
+    } if refused else {}
+    sim, _ = _sim_with_vapor_dispatch({}, provider_outcomes=outcomes)
+    result = EquilibriumResult(
+        temperature_C=1600.0,
+        pressure_bar=1e-6,
+        liquid_fraction=1.0,
+        vapor_pressures_Pa={'Na': 3.0},
+        vapor_pressures_source={'Na': 'backend_pre_kernel'},
+        status='ok',
+    )
+
+    PyrolysisSimulator._refresh_vapor_pressures_from_kernel(sim, result)
+
+    assert result.vapor_pressures_Pa == result.vapor_pressures_source == {}
+    diagnostic = sim._last_vapor_pressure_diagnostic
+    assert diagnostic['silent_zero_notes'] == sim._silent_zero_notes
+    note, = diagnostic['silent_zero_notes']
+    if refused:
+        assert 'vapor_pressure_zero_reason' not in diagnostic
+        assert diagnostic['provider_outcomes_by_species'] == outcomes
+        assert note['doctrine_category'] == CATEGORY_REFUSE
+        assert note['zero_because'] == ZeroBecause.REFUSED_UPSTREAM.value
+        assert note['species'] == 'Na'
+        assert note['detail'] == 'missing_evidence'
+    else:
+        assert diagnostic['vapor_pressure_zero_reason'] == 'kernel_ok_empty'
+        assert note['doctrine_category'] == CATEGORY_PROVEN_ZERO
+        assert note['zero_because'] == ZeroBecause.KERNEL_OK_EMPTY.value
 
 
 def test_kernel_ok_empty_with_proven_empty_request_is_physical_zero():
