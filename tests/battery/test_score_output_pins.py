@@ -1114,7 +1114,7 @@ Numeric residual events and unique observations where each current score_eligibl
 | thermochemistry | internal-analytical | — | 0 | extract_review_permits_use | 0 | 0 |
 | thermochemistry | internal-analytical | — | 0 | validity_gates_pass | 0 | 0 |
 | thermochemistry | internal-analytical | — | 0 | identity_equal | 0 | 0 |
-| thermochemistry | internal-analytical | — | 0 | source_relation_independent_complete_ancestry | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | source_relation_not_same_input | 0 | 0 |
 | thermochemistry | internal-analytical | — | 0 | candidate_engine_prediction_authority_allowed | 0 | 0 |
 | thermochemistry | internal-analytical | — | 0 | no_blocking_qualification | 0 | 0 |
 | thermochemistry | internal-analytical | — | 0 | selected_independent_lineage_level | 0 | 0 |
@@ -1127,7 +1127,7 @@ Numeric residual events and unique observations where each current score_eligibl
 | vapour | internal-analytical | — | 0 | extract_review_permits_use | 0 | 0 |
 | vapour | internal-analytical | — | 0 | validity_gates_pass | 0 | 0 |
 | vapour | internal-analytical | — | 0 | identity_equal | 0 | 0 |
-| vapour | internal-analytical | — | 0 | source_relation_independent_complete_ancestry | 0 | 0 |
+| vapour | internal-analytical | — | 0 | source_relation_not_same_input | 0 | 0 |
 | vapour | internal-analytical | — | 0 | candidate_engine_prediction_authority_allowed | 0 | 0 |
 | vapour | internal-analytical | — | 0 | no_blocking_qualification | 0 | 0 |
 | vapour | internal-analytical | — | 0 | selected_independent_lineage_level | 0 | 0 |
@@ -1253,6 +1253,22 @@ None.
 No mapped outcome changes.
 
 All mapped legacy keys have a v2.1 comparison slot.
+
+## Eligible rows by source relation
+
+d-445 counts of score_eligible rows. Unknown stays unknown and stays visible. This section does not change eligibility.
+
+| engine | n eligible independent | n eligible unknown | n same-input pending lineage |
+|---|---:|---:|---:|
+| internal-analytical | 0 | 1 | 0 |
+
+Total score_eligible rows in this breakdown: independent 0, unknown 1. Same-input pending lineage is the interim openimcc population (t-1874) and is not eligible: 0.
+
+## Suspected calibration overlap
+
+Diagnostic only. `SUSPECTED_CALIBRATION_OVERLAP` requires at least 10 eligible numeric residuals, a median absolute residual below 10% of the median decision-band half-width, and at least 80% of those rows inside 10% of their own band. Diagnostic heuristic; no physics claim. Does not change eligibility. A pair with a missing band is not flagged.
+
+None.
 """
 
 # Empty thermochemistry routes reach the payload writer. Certified-count columns
@@ -2052,7 +2068,7 @@ Numeric residual events and unique observations where each current score_eligibl
 | thermochemistry | internal-analytical | — | 0 | extract_review_permits_use | 0 | 0 |
 | thermochemistry | internal-analytical | — | 0 | validity_gates_pass | 0 | 0 |
 | thermochemistry | internal-analytical | — | 0 | identity_equal | 0 | 0 |
-| thermochemistry | internal-analytical | — | 0 | source_relation_independent_complete_ancestry | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | source_relation_not_same_input | 0 | 0 |
 | thermochemistry | internal-analytical | — | 0 | candidate_engine_prediction_authority_allowed | 0 | 0 |
 | thermochemistry | internal-analytical | — | 0 | no_blocking_qualification | 0 | 0 |
 | thermochemistry | internal-analytical | — | 0 | selected_independent_lineage_level | 0 | 0 |
@@ -2065,7 +2081,7 @@ Numeric residual events and unique observations where each current score_eligibl
 | vapour | internal-analytical | — | 0 | extract_review_permits_use | 0 | 0 |
 | vapour | internal-analytical | — | 0 | validity_gates_pass | 0 | 0 |
 | vapour | internal-analytical | — | 0 | identity_equal | 0 | 0 |
-| vapour | internal-analytical | — | 0 | source_relation_independent_complete_ancestry | 0 | 0 |
+| vapour | internal-analytical | — | 0 | source_relation_not_same_input | 0 | 0 |
 | vapour | internal-analytical | — | 0 | candidate_engine_prediction_authority_allowed | 0 | 0 |
 | vapour | internal-analytical | — | 0 | no_blocking_qualification | 0 | 0 |
 | vapour | internal-analytical | — | 0 | selected_independent_lineage_level | 0 | 0 |
@@ -2188,6 +2204,22 @@ None.
 No mapped outcome changes.
 
 All mapped legacy keys have a v2.1 comparison slot.
+
+## Eligible rows by source relation
+
+d-445 counts of score_eligible rows. Unknown stays unknown and stays visible. This section does not change eligibility.
+
+| engine | n eligible independent | n eligible unknown | n same-input pending lineage |
+|---|---:|---:|---:|
+| internal-analytical | 0 | 1 | 0 |
+
+Total score_eligible rows in this breakdown: independent 0, unknown 1. Same-input pending lineage is the interim openimcc population (t-1874) and is not eligible: 0.
+
+## Suspected calibration overlap
+
+Diagnostic only. `SUSPECTED_CALIBRATION_OVERLAP` requires at least 10 eligible numeric residuals, a median absolute residual below 10% of the median decision-band half-width, and at least 80% of those rows inside 10% of their own band. Diagnostic heuristic; no physics claim. Does not change eligibility. A pair with a missing band is not flagged.
+
+None.
 """
 
 PIN_ASSUMED_BAND_SECTION = """\

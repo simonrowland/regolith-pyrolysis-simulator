@@ -25,11 +25,17 @@ Ambiguity resolutions:
   admission is not admitted, evidence is not measured_*, identity_equal is not
   equal, or a vapour-equilibrium residual carries a blocking pressure
   qualification (floor_inversion / fallback / pressure_provenance_unknown
-  on p_sat, p_partial, or p_reference). Independent scoring requires
-  complete resolved observation/table lineage with no overlap; incomplete
-  or unresolvable sources imply unknown, never independence; same work
-  alone is not circular. Work/source/file aliases expand to registered
-  observation/table inputs and are not independence. Direct resolution
+  on p_sat, p_partial, or p_reference). A score_eligible row's source
+  relation is independent or unknown. Proven same_input, training,
+  quoted_overlap, and correlated stay out. catalog_evaluator stays out
+  unless the relation resolves independent, because its rows are the
+  catalogue compiled from our measured rows. openimcc unknown stays
+  ineligible as same-input pending lineage until t-1874. A claimed independent
+  relation still requires complete resolved observation/table lineage
+  with no overlap; incomplete or unresolvable sources imply unknown,
+  never independence; same work alone is not circular. Work/source/file
+  aliases expand to registered observation/table inputs and are not
+  independence. Direct resolution
   and alias expansion use one corpus asset registry. Reference lineage
   includes TABLE_CSV assets consumed through read_from; any other
   nonempty read_from that is not a registered source asset is
@@ -113,6 +119,10 @@ from simulator.battery.oxygen_balance import (
     has_own_engine_solved_oxygen_balance,
 )
 from simulator.battery.source_lineage import (
+    calibration_work_ids,
+    ENGINES_REQUIRING_RESOLVED_INDEPENDENT_SOURCE,
+    ENGINES_SAME_INPUT_PENDING_LINEAGE,
+    source_relation_not_same_input,
     coefficient_lineage_sources,
 )
 from simulator.accounting.formulas import (
@@ -1991,15 +2001,13 @@ class AncestryFailure(Enum):
 
 @dataclass(frozen=True)
 class Ancestry:
-    """COMPLETE ids, or INCOMPLETE with one reason. Never an empty success."""
+    """Known input ids, plus the first gap when the walk is incomplete."""
 
     ids: frozenset[str] | None = None
     failure: AncestryFailure | None = None
 
     def __post_init__(self) -> None:
-        if (self.ids is None) == (self.failure is None):
-            raise ValueError("ancestry is complete or incomplete, not both")
-        if self.ids is not None and len(self.ids) == 0:
+        if not self.ids and self.failure is None:
             raise ValueError("complete ancestry cannot be empty")
 
     @property
@@ -2025,6 +2033,7 @@ class _ValidationIndexes:
     table_ids: set[str]
     asset_ids: set[str]
     work_by_alias: Mapping[str, Work]
+    calibration_ids: Mapping[str, list[str]]
     printed_thermo_index: Mapping[
         tuple[str, Quantity], tuple[Observation, ...]
     ]
@@ -2065,6 +2074,7 @@ def _build_validation_indexes(
         table_ids=table_ids,
         asset_ids=asset_ids,
         work_by_alias=work_by_alias,
+        calibration_ids=calibration_work_ids(works or {}),
         printed_thermo_index=build_printed_thermo_index(observations),
     )
 
@@ -2118,6 +2128,7 @@ def _inputs_for_work(
     for asset in work.source_files.files:
         if asset.role is AssetRole.TABLE_CSV:
             ids.add(asset.asset_id)
+    failure = None
     for obs in obs_by_work.get(work.work_id, ()):
         nested = _observation_lineage(
             obs.observation_id,
@@ -2127,13 +2138,9 @@ def _inputs_for_work(
             asset_ids=registered,
             _cache=lineage_cache,
         )
-        if not nested.complete:
-            return nested
-        assert nested.ids is not None
-        ids |= set(nested.ids)
-    if not ids:
-        return Ancestry.incomplete(AncestryFailure.UNRESOLVABLE_INPUT)
-    return Ancestry.of(ids)
+        failure = failure or nested.failure
+        ids.update(nested.ids or ())
+    return _collected_ancestry(ids, failure)
 
 
 def _index_work_inputs(
@@ -2285,9 +2292,11 @@ def _observation_lineage(
     active stack is a cycle. A derivation input that is neither an
     observation, a table, nor a registered source asset is unresolvable
     and is not dropped. Citation links are traversed as scoring ancestry
-    without changing ``derived_from``. read_from is a work asset, not an
-    observation edge: a table is an ancestor, a registered non-table asset
-    stays out of the id set, and any other nonempty value is unresolvable.
+    without changing ``derived_from``. read_from and a ``derived_from``
+    parent that is a registered source asset are work assets, not
+    observation edges: a table is an ancestor, a registered non-table
+    asset stays out of the id set, and any other nonempty value is
+    unresolvable.
     """
 
     if _cache is None:
@@ -2307,93 +2316,36 @@ def _observation_lineage(
     if obs is None:
         return Ancestry.incomplete(AncestryFailure.UNRESOLVABLE_INPUT)
     _stack.add(observation_id)
-    if (
-        obs.derivation is not None
-        and obs.derivation.declares_unresolved_printed_inputs
-    ):
-        result = Ancestry.incomplete(AncestryFailure.PRINTED_UNRESOLVED)
-    else:
-        ids: set[str] = {observation_id}
-        unresolved_read_from = False
-        if obs.read_from:
-            if obs.read_from in table_ids:
-                ids.add(obs.read_from)
-            elif _is_registered_non_table(obs.read_from, table_ids, asset_ids):
-                pass
+    ids = {observation_id}
+    failure = None
+    parents = list(obs.derived_from or ())
+    if obs.derivation is not None:
+        if obs.derivation.declares_unresolved_printed_inputs:
+            failure = AncestryFailure.PRINTED_UNRESOLVED
+        parents.extend(obs.derivation.inputs)
+    if obs.read_from:
+        if obs.read_from in table_ids:
+            ids.add(obs.read_from)
+        elif not _is_registered_non_table(obs.read_from, table_ids, asset_ids):
+            failure = failure or AncestryFailure.UNRESOLVABLE_INPUT
+    if experiments is not None:
+        experiment = experiments.get(obs.experiment_id)
+        if experiment is not None and experiment.quoted_from is not None:
+            quoted = _quoted_source_observation_ids(experiment, observations, experiments)
+            if quoted is None:
+                failure = failure or AncestryFailure.UNRESOLVABLE_INPUT
             else:
-                unresolved_read_from = True
-        if unresolved_read_from:
-            result = Ancestry.incomplete(AncestryFailure.UNRESOLVABLE_INPUT)
-        else:
-            result = Ancestry.of(ids)
-            for parent in obs.derived_from or ():
-                nested = _observation_lineage(
-                    parent,
-                    observations,
-                    table_ids,
-                    experiments=experiments,
-                    asset_ids=asset_ids,
-                    _cache=_cache,
-                    _stack=_stack,
-                )
-                if not nested.complete:
-                    result = nested
-                    break
-                assert nested.ids is not None and result.ids is not None
-                ids |= set(nested.ids)
-                result = Ancestry.of(ids)
-            else:
-                if obs.derivation is not None:
-                    for inp in obs.derivation.inputs:
-                        if inp not in observations and inp not in table_ids:
-                            if _is_registered_non_table(inp, table_ids, asset_ids):
-                                continue
-                            result = Ancestry.incomplete(
-                                AncestryFailure.UNRESOLVABLE_INPUT
-                            )
-                            break
-                        nested = _observation_lineage(
-                            inp,
-                            observations,
-                            table_ids,
-                            experiments=experiments,
-                            asset_ids=asset_ids,
-                            _cache=_cache,
-                            _stack=_stack,
-                        )
-                        if not nested.complete:
-                            result = nested
-                            break
-                        assert nested.ids is not None and result.ids is not None
-                        ids |= set(nested.ids)
-                        result = Ancestry.of(ids)
-            if result.complete and experiments is not None:
-                experiment = experiments.get(obs.experiment_id)
-                if experiment is not None and experiment.quoted_from is not None:
-                    source_ids = _quoted_source_observation_ids(
-                        experiment, observations, experiments
-                    )
-                    if source_ids is None:
-                        result = Ancestry.incomplete(
-                            AncestryFailure.UNRESOLVABLE_INPUT
-                        )
-                    else:
-                        for source_id in source_ids:
-                            nested = _observation_lineage(
-                                source_id,
-                                observations,
-                                table_ids,
-                                experiments=experiments,
-                                asset_ids=asset_ids,
-                                _cache=_cache,
-                                _stack=_stack,
-                            )
-                            if not nested.complete:
-                                result = nested
-                                break
-                            assert nested.ids is not None and result.ids is not None
-                            ids |= set(nested.ids)
-                            result = Ancestry.of(ids)
+                parents.extend(quoted)
+    for parent in parents:
+        if parent not in observations and _is_registered_non_table(parent, table_ids, asset_ids):
+            continue
+        nested = _observation_lineage(
+            parent, observations, table_ids, experiments=experiments,
+            asset_ids=asset_ids, _cache=_cache, _stack=_stack,
+        )
+        failure = failure or nested.failure
+        ids.update(nested.ids or ())
+    result = _collected_ancestry(ids, failure)
     _stack.remove(observation_id)
     _cache[observation_id] = result
     return result
@@ -2407,12 +2359,7 @@ def _resolve_coefficient_sources(
     *,
     _indexes: _ValidationIndexes | None = None,
 ) -> Ancestry:
-    """Resolve coefficient_sources to a COMPLETE id set or one failure.
-
-    An unknown string is an unknown alias. A work, source, or PDF alias
-    expands through the work's members. The first incomplete member is
-    the result; it is not dropped.
-    """
+    """Keep positive matches even when another input cannot resolve."""
 
     source_key = tuple(sources)
     indexes = _indexes
@@ -2431,7 +2378,8 @@ def _resolve_coefficient_sources(
         return result
 
     resolved: set[str] = set()
-    for src in source_key:
+    failure = None
+    for src in (key for source in source_key for key in indexes.calibration_ids.get(source, (source,))):
         if src in observations:
             nested = _observation_lineage(
                 src,
@@ -2446,9 +2394,8 @@ def _resolve_coefficient_sources(
         else:
             work = indexes.work_by_alias.get(src)
             if work is None:
-                result = Ancestry.incomplete(AncestryFailure.UNKNOWN_ALIAS)
-                indexes.coefficient_source_lineages[source_key] = result
-                return result
+                failure = failure or AncestryFailure.UNKNOWN_ALIAS
+                continue
             nested = _inputs_registered_under_work(
                 work,
                 observations,
@@ -2457,17 +2404,26 @@ def _resolve_coefficient_sources(
                 indexes.asset_ids,
                 _indexes=indexes,
             )
-        if not nested.complete:
-            indexes.coefficient_source_lineages[source_key] = nested
-            return nested
-        assert nested.ids is not None
-        resolved |= set(nested.ids)
-    if not resolved:
-        result = Ancestry.incomplete(AncestryFailure.UNRESOLVABLE_INPUT)
-    else:
-        result = Ancestry.of(resolved)
+        failure = failure or nested.failure
+        resolved.update(nested.ids or ())
+    result = _collected_ancestry(resolved, failure)
     indexes.coefficient_source_lineages[source_key] = result
     return result
+
+
+def _collected_ancestry(ids: set[str], failure: AncestryFailure | None) -> Ancestry:
+    if not ids:
+        return Ancestry.incomplete(failure or AncestryFailure.UNRESOLVABLE_INPUT)
+    return Ancestry(frozenset(ids), failure)
+
+
+def _source_relation_from_lineages(reference: Ancestry, candidate: Ancestry,
+                                   lineage_complete: bool = True) -> SourceRelation:
+    if reference.ids and candidate.ids and not reference.ids.isdisjoint(candidate.ids):
+        return SourceRelation.SAME_INPUT
+    if lineage_complete and reference.complete and candidate.complete:
+        return SourceRelation.INDEPENDENT
+    return SourceRelation.UNKNOWN
 
 
 def _validate_residual_with_indexes(
@@ -2704,14 +2660,34 @@ def _validate_residual_with_indexes(
                     )
                 )
     if residual.score_eligible:
-        if residual.source_relation is not SourceRelation.INDEPENDENT:
+        relation_engine = None
+        if candidate is not None and candidate.engine is not None:
+            relation_engine = candidate.engine.name
+        elif residual.candidate_request is not None:
+            relation_engine = residual.candidate_request.engine
+        if not source_relation_not_same_input(
+            residual.source_relation, engine=relation_engine
+        ):
+            if relation_engine in ENGINES_REQUIRING_RESOLVED_INDEPENDENT_SOURCE:
+                relation_detail = (
+                    "catalog_evaluator score_eligible requires "
+                    "source_relation independent"
+                )
+            elif relation_engine in ENGINES_SAME_INPUT_PENDING_LINEAGE:
+                relation_detail = (
+                    "openimcc score_eligible requires source_relation "
+                    "independent; unknown is same-input pending lineage"
+                )
+            else:
+                relation_detail = (
+                    "score_eligible blocks source_relation same_input, "
+                    "training, quoted_overlap, and correlated"
+                )
             issues.append(
                 _issue(
                     f"{path}.score_eligible",
-                    RefusalReason.LINEAGE_UNKNOWN
-                    if residual.source_relation is SourceRelation.UNKNOWN
-                    else RefusalReason.CONDITIONAL_FIELD,
-                    "score_eligible requires source_relation independent",
+                    RefusalReason.CONDITIONAL_FIELD,
+                    relation_detail,
                 )
             )
         if residual.status in {ResidualStatus.REFUSED, ResidualStatus.EXCLUDED}:
@@ -2751,52 +2727,28 @@ def _validate_residual_with_indexes(
                             "score_eligible requires engine_prediction candidate",
                         )
                     )
-                if (
-                    residual.source_relation is SourceRelation.INDEPENDENT
-                    and candidate.engine is not None
-                ):
+                if candidate.engine is not None:
                     engine = candidate.engine
-                    if not engine.lineage_complete:
-                        issues.append(
-                            _issue(
-                                f"{path}.source_relation",
-                                RefusalReason.LINEAGE_UNKNOWN,
-                                "incomplete coefficient sources imply unknown, never independence",
-                            )
-                        )
-                    else:
-                        ref_ids = _observation_lineage(
-                            reference.observation_id,
-                            observations,
-                            indexes.table_ids,
-                            experiments=experiments,
-                            asset_ids=indexes.asset_ids,
-                            _cache=indexes.observation_lineages,
-                        )
-                        cand_ids = _resolve_coefficient_sources(
-                            coefficient_lineage_sources(engine.coefficient_sources),
-                            observations,
-                            works,
-                            experiments,
-                            _indexes=indexes,
-                        )
-                        if not ref_ids.complete or not cand_ids.complete:
-                            issues.append(
-                                _issue(
-                                    f"{path}.source_relation",
-                                    RefusalReason.LINEAGE_UNKNOWN,
-                                    "unresolvable lineage source implies unknown, never independence",
-                                )
-                            )
-                        elif ref_ids.ids is not None and ref_ids.ids & (cand_ids.ids or frozenset()):
-                            issues.append(
-                                _issue(
-                                    f"{path}.source_relation",
-                                    RefusalReason.CONDITIONAL_FIELD,
-                                    "independent score_eligible requires coefficient_sources "
-                                    "disjoint from the reference observation/table lineage",
-                                )
-                            )
+                    ref_ids = _observation_lineage(
+                        reference.observation_id, observations, indexes.table_ids,
+                        experiments=experiments, asset_ids=indexes.asset_ids,
+                        _cache=indexes.observation_lineages,
+                    )
+                    cand_ids = _resolve_coefficient_sources(
+                        coefficient_lineage_sources(engine.coefficient_sources),
+                        observations, works, experiments, _indexes=indexes,
+                    )
+                    relation = _source_relation_from_lineages(ref_ids, cand_ids, engine.lineage_complete)
+                    if relation is SourceRelation.SAME_INPUT:
+                        issues.append(_issue(
+                            f"{path}.source_relation", RefusalReason.CONDITIONAL_FIELD,
+                            "score_eligible requires coefficient_sources disjoint from the reference observation/table lineage",
+                        ))
+                    elif relation is SourceRelation.UNKNOWN and residual.source_relation is SourceRelation.INDEPENDENT:
+                        issues.append(_issue(
+                            f"{path}.source_relation", RefusalReason.LINEAGE_UNKNOWN,
+                            "unresolvable lineage source implies unknown, never independence",
+                        ))
             quantity = None
             if isinstance(reference.identity, Identity):
                 quantity = quantity_token(reference.identity)

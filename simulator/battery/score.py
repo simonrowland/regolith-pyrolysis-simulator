@@ -9,6 +9,8 @@ derived from resolve_backend.
 
 from __future__ import annotations
 
+import statistics
+
 import hashlib
 import difflib
 import json
@@ -269,6 +271,7 @@ from simulator.battery.score_report import (
     _e15_markdown_lines,
     _e15_number,
     _score_shard_failure_report_lines,
+    append_source_relation_diagnostics,
     format_element_retention_diagnostics,
     format_assumed_band_report,
     format_store_stamp_report_lines,
@@ -280,6 +283,8 @@ from simulator.battery.score_report_data import (
     AssumedBandReport,
     eligibility_failure_census,
     element_retention_report_data,
+    eligible_source_relation_breakdown,
+    suspected_calibration_overlaps,
 )
 from simulator.battery.score_run import (
     _ScoreShardResult,
@@ -331,12 +336,17 @@ from simulator.battery.composition import (
     phase_printed_mole_amounts_to_wt_percent,
 )
 from simulator.battery.source_lineage import (
+    ACTIVITY_ANCHORS, KRESS91, SOURCE_RELATION_SAME_INPUT_PENDING_LINEAGE,
+    ENGINES_REQUIRING_RESOLVED_INDEPENDENT_SOURCE,
+    ENGINES_SAME_INPUT_PENDING_LINEAGE,
+    source_relation_not_same_input,
     coefficient_lineage_sources,
     openimcc_engine_identity_sources,
     openimcc_pack_coefficient_sources,
 )
 from simulator.battery.validate import (
     Ancestry,
+    _source_relation_from_lineages,
     _ValidationIndexes,
     ValidationIssue,
     _BOUND_WORK_INPUTS,
@@ -574,8 +584,11 @@ ENGINE_COEFFICIENT_SOURCES: dict[Engine, tuple[str, ...]] = {
     Engine.NASA_CEA_9: ("nasa-glenn",),
     Engine.PROPRIETARY_REMOTE: (),
     # Empty: a catalog row is not an Antoine or Ellingham coefficient source.
-    # lineage_complete stays false, so the numeric residual is not labelled
-    # independent of the catalogue it was read from.
+    # The relation stays unknown. Eligibility does not follow from that
+    # token. catalog_evaluator reads the catalogue compiled from our own
+    # measured rows, so its circularity is known by construction and an
+    # unknown relation stays ineligible. See
+    # ENGINES_REQUIRING_RESOLVED_INDEPENDENT_SOURCE.
     Engine.CATALOG_EVALUATOR: (),
 }
 
@@ -619,6 +632,28 @@ _ENGINE_SOURCE_ALIASES: frozenset[str] = frozenset(
     alias for aliases in ENGINE_COEFFICIENT_SOURCES.values() for alias in aliases
 )
 
+def label_source_relation_exclusions(
+    exclusions: tuple[str, ...],
+    *,
+    engine: Engine,
+    source_relation: SourceRelation,
+) -> tuple[str, ...]:
+    """Add the interim openimcc pending-lineage label (t-1874).
+
+    The conjunct token stays, so the failure census still sees it. The
+    extra token is the typed reason and does not change eligibility.
+    """
+
+    if (
+        engine in ENGINES_SAME_INPUT_PENDING_LINEAGE
+        and source_relation is SourceRelation.UNKNOWN
+        and "source_relation_not_same_input" in exclusions
+        and SOURCE_RELATION_SAME_INPUT_PENDING_LINEAGE not in exclusions
+    ):
+        return (*exclusions, SOURCE_RELATION_SAME_INPUT_PENDING_LINEAGE)
+    return exclusions
+
+
 # score_eligible conjuncts (v2.1 YAML score_eligible). Tests mutate each.
 SCORE_ELIGIBLE_CONJUNCTS: tuple[str, ...] = (
     "status_match_or_mismatch",
@@ -629,7 +664,7 @@ SCORE_ELIGIBLE_CONJUNCTS: tuple[str, ...] = (
     "extract_review_permits_use",
     "validity_gates_pass",
     "identity_equal",
-    "source_relation_independent_complete_ancestry",
+    "source_relation_not_same_input",
     "candidate_engine_prediction_authority_allowed",
     "no_blocking_qualification",
     "selected_independent_lineage_level",
@@ -1249,7 +1284,7 @@ class EligibleConjuncts:
     extract_review_permits_use: bool
     validity_gates_pass: bool
     identity_equal: bool
-    source_relation_independent_complete_ancestry: bool
+    source_relation_not_same_input: bool
     candidate_engine_prediction_authority_allowed: bool
     no_blocking_qualification: bool
     selected_independent_lineage_level: bool
@@ -1269,9 +1304,7 @@ class EligibleConjuncts:
             "extract_review_permits_use": self.extract_review_permits_use,
             "validity_gates_pass": self.validity_gates_pass,
             "identity_equal": self.identity_equal,
-            "source_relation_independent_complete_ancestry": (
-                self.source_relation_independent_complete_ancestry
-            ),
+            "source_relation_not_same_input": self.source_relation_not_same_input,
             "candidate_engine_prediction_authority_allowed": (
                 self.candidate_engine_prediction_authority_allowed
             ),
@@ -6809,15 +6842,10 @@ def _candidate_lineage_for_sources(
         if indexes is not None:
             indexes.candidate_lineages[source_key] = result
         return result
-    for src in lineage_sources:
-        if src in _ENGINE_SOURCE_ALIASES and src not in COEFFICIENT_SOURCE_STORE_IDS:
-            result = (False, None)
-            if indexes is not None:
-                indexes.candidate_lineages[source_key] = result
-            return result
     expanded = expand_coefficient_sources(lineage_sources)
     if works is None or observations is None:
-        return True, None
+        return all(src not in _ENGINE_SOURCE_ALIASES or src in COEFFICIENT_SOURCE_STORE_IDS
+                   for src in lineage_sources), None
     if indexes is None or not indexes.matches(works, observations, experiments):
         indexes = _build_validation_indexes(works, observations, experiments)
     cached = indexes.candidate_lineages.get(source_key)
@@ -6884,8 +6912,6 @@ def _resolve_source_relation_with_indexes(
     experiments: Mapping[str, Experiment],
     _indexes: _ValidationIndexes | None,
 ) -> SourceRelation:
-    if not lineage_complete:
-        return SourceRelation.UNKNOWN
     indexes = _indexes
     if indexes is None or not indexes.matches(works, observations, experiments):
         indexes = _build_validation_indexes(works, observations, experiments)
@@ -6904,22 +6930,7 @@ def _resolve_source_relation_with_indexes(
         experiments,
         _indexes=indexes,
     )
-    return _source_relation_from_lineages(reference_lineage, candidate_lineage)
-
-
-def _source_relation_from_lineages(
-    reference_lineage: Ancestry, candidate_lineage: Ancestry
-) -> SourceRelation:
-    if (
-        not reference_lineage.complete
-        or not candidate_lineage.complete
-        or reference_lineage.ids is None
-        or candidate_lineage.ids is None
-    ):
-        return SourceRelation.UNKNOWN
-    if reference_lineage.ids & candidate_lineage.ids:
-        return SourceRelation.SAME_INPUT
-    return SourceRelation.INDEPENDENT
+    return _source_relation_from_lineages(reference_lineage, candidate_lineage, lineage_complete)
 
 
 class _ScoringLineageResolver:
@@ -6960,7 +6971,7 @@ class _ScoringLineageResolver:
         self, reference: Observation, sources: Sequence[str]
     ) -> tuple[bool, SourceRelation]:
         complete, candidate_lineage = self._candidate_lineage(sources)
-        if not complete or candidate_lineage is None:
+        if candidate_lineage is None:
             return complete, SourceRelation.UNKNOWN
 
         reference_lineage = self.indexes.observation_lineages.get(
@@ -6976,12 +6987,8 @@ class _ScoringLineageResolver:
                 _cache=self.indexes.observation_lineages,
             )
 
-        if (
-            not reference_lineage.complete
-            or reference_lineage.ids is None
-            or candidate_lineage.ids is None
-        ):
-            return complete, SourceRelation.UNKNOWN
+        if not complete or not reference_lineage.complete:
+            return complete, _source_relation_from_lineages(reference_lineage, candidate_lineage)
 
         relation_key = (
             tuple(sorted(reference_lineage.ids)),
@@ -7062,6 +7069,7 @@ def build_conjuncts(
     extract_review_status: str | None,
     comparison_ids: set[str],
     notices: Sequence[Notice],
+    engine: Engine,
     oxygen_balance_effusion_solved: bool = False,
 ) -> EligibleConjuncts:
     quantity = quantity_token(reference.identity) if isinstance(reference.identity, Identity) else None
@@ -7092,8 +7100,11 @@ def build_conjuncts(
             and cev.value is EvidenceClass.ENGINE_PREDICTION
             and authority_allowed(quantity, candidate.authority)
         )
-    independent = (
-        source_relation is SourceRelation.INDEPENDENT and lineage_complete
+    # lineage_complete is the resolver input that produced source_relation.
+    # d-445 reads that token and does not re-impose completeness on unknown.
+    _ = lineage_complete
+    not_same_input = source_relation_not_same_input(
+        source_relation, engine=engine
     )
     # Engine band notices remain visible to the measured report's flagged
     # population. Prediction authority is already gated separately.
@@ -7107,7 +7118,7 @@ def build_conjuncts(
         extract_review_permits_use=extract_review_permits(extract_review_status),
         validity_gates_pass=gates.passed,
         identity_equal=identity_ok,
-        source_relation_independent_complete_ancestry=independent,
+        source_relation_not_same_input=not_same_input,
         candidate_engine_prediction_authority_allowed=cand_ok,
         no_blocking_qualification=not blocking_qualifications(
             quantity,
@@ -11118,7 +11129,7 @@ def _source_oxygen_pressure_for_score(observation: Observation) -> Decimal | Non
 
 
 _FE_REDOX_RATIO_UNDEFINED = object()
-_KRESS91_SOURCES = ("Kress and Carmichael 1991, doi:10.1007/BF00307328",)
+_KRESS91_SOURCES = (KRESS91,)
 _MELTS_FE_REDOX_ENGINES = (Engine.ALPHAMELTS, Engine.THERMOENGINE)
 _FE_REDOX_NO_SPLIT_DETAIL = (
     "no fixed-T/fO2/composition ferric output without phase-equilibrium execution"
@@ -18189,8 +18200,9 @@ def _predict_with_engine(
                         authority=Authority.BRIDGE,
                     )
                 )
+            anchor = ACTIVITY_ANCHORS.get(formula)
             activity_sources = tuple(
-                dict.fromkeys((*sources, activity.citation))
+                dict.fromkeys((*sources, activity.citation, *((anchor,) if anchor else ())))
             )
             activity_lineage_complete = lineage_complete_for(activity_sources)
             prediction = EnginePrediction(
@@ -23826,6 +23838,10 @@ def _compile_residual_with_lineage(
         rail is Rail.REDOX
         and engine is Engine.INTERNAL_ANALYTICAL
         and quantity is Quantity.FE3_FE2_RATIO
+        # A completed id walk that already shares a calibration work is
+        # SAME_INPUT. The attribution labels below are a separate citation
+        # list and must not relabel that walk as independent.
+        and source_relation is not SourceRelation.SAME_INPUT
     ):
         # The attribution split applies only when both walks are COMPLETE.
         # An unresolved Kress citation, a printed-unresolved coefficient,
@@ -24706,6 +24722,7 @@ def _compile_residual_with_lineage(
         oxygen_balance_effusion_solved=has_own_engine_solved_oxygen_balance(
             prediction.engine, prediction.notices
         ),
+        engine=engine,
     )
     if _uses_defaulted_janaf_conversion_sigma(
         conversion_sigma_confidence_unstated
@@ -24765,7 +24782,11 @@ def _compile_residual_with_lineage(
             score_eligible=eligible,
             assumed_band=True if assumed_details is not None and "band" in assumed_details else None,
             assumed_band_details=assumed_details,
-            exclusions=conjuncts.exclusions(),
+            exclusions=label_source_relation_exclusions(
+                conjuncts.exclusions(),
+                engine=engine,
+                source_relation=source_relation,
+            ),
             notices=notices,
             candidate=candidate.observation_id,
             candidate_request=None,
@@ -25725,25 +25746,11 @@ def _count_residuals_jsonl(path: Path) -> int:
 
 
 def _median_abs(values: Sequence[Decimal]) -> Decimal | None:
-    if not values:
-        return None
-    ordered = sorted(abs(v) for v in values)
-    n = len(ordered)
-    mid = n // 2
-    if n % 2:
-        return ordered[mid]
-    return (ordered[mid - 1] + ordered[mid]) / Decimal(2)
+    return statistics.median(map(abs, values)) if values else None
 
 
 def _median(values: Sequence[Decimal]) -> Decimal | None:
-    if not values:
-        return None
-    ordered = sorted(values)
-    n = len(ordered)
-    mid = n // 2
-    if n % 2:
-        return ordered[mid]
-    return (ordered[mid - 1] + ordered[mid]) / Decimal(2)
+    return statistics.median(values) if values else None
 
 
 def _battery_hero_ordered_percentile_indices(
@@ -29844,7 +29851,36 @@ def _render_score_report_from_payloads_legacy(
             + "\n".join(_score_shard_failure_report_lines(shard_failures))
             + "\n"
         )
+    # Relation breakdown first, assumed-band stratum second. The band
+    # section is not part of the eligibility count.
+    report = _append_source_relation_diagnostics(report, rows, context.observations)
     return format_assumed_band_report(report, aggregate.assumed_bands.payload())
+
+
+def _append_source_relation_diagnostics(
+    report: str,
+    rows: Iterable[Mapping[str, object]],
+    observations: Mapping[str, Observation] | None,
+) -> str:
+    """Append the d-445 breakdown and the overlap diagnostic.
+
+    Both terminal report builders call this once. ``render_score_report``
+    does not call it again: the legacy builder already has.
+    """
+
+    return append_source_relation_diagnostics(
+        report,
+        eligible_source_relation_breakdown(
+            rows,
+            engine_for_row=_engine_from_payload,
+            pending_exclusion=SOURCE_RELATION_SAME_INPUT_PENDING_LINEAGE,
+        ),
+        suspected_calibration_overlaps(
+            rows,
+            observations,
+            engine_for_row=_engine_from_payload,
+        ),
+    )
 
 
 def refusal_census_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
@@ -32052,6 +32088,7 @@ def _render_score_report_from_public_payloads(
         unmapped_legacy_keys=unmapped_legacy_keys,
         circularity_warning=CIRCULARITY_WARNING,
     )
+    report = _append_source_relation_diagnostics(report, rows, observations)
     report = format_assumed_band_report(
         report, _assumed_band_summary(rows, observations)
     )

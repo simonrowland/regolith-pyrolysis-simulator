@@ -15,6 +15,8 @@ are not collapsed. ``transition_temperature`` series are not expanded.
 
 from __future__ import annotations
 
+import statistics
+
 import csv
 import hashlib
 import json
@@ -5912,11 +5914,7 @@ def compilation_family(source_id: str | None, origin: str | None) -> str:
 def _median_abs(values: Sequence[Decimal]) -> str | None:
     if not values:
         return None
-    ordered = sorted(abs(value) for value in values)
-    mid = len(ordered) // 2
-    if len(ordered) % 2:
-        return str(ordered[mid])
-    return str((ordered[mid - 1] + ordered[mid]) / Decimal(2))
+    return str(statistics.median(map(abs, values)))
 
 
 @dataclass(frozen=True)
