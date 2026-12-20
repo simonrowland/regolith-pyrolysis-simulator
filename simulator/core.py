@@ -50,7 +50,7 @@ import inspect
 import copy
 import gc
 from collections import deque
-from dataclasses import asdict, dataclass, field, is_dataclass
+from dataclasses import asdict, dataclass, field, is_dataclass, replace
 import logging
 import math
 from numbers import Real
@@ -9599,6 +9599,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             temperature_K=headspace_temperature_K,
             volume_m3=headspace_volume_m3,
         )
+        for species, pressure in EvaporationMixin._langmuir_headspace_partials_Pa(self, {}).items():
+            if pressure == 0.0:
+                initial_partials.setdefault(species, pressure)
+
+        def trial_film(partials):
+            # The solver pads its numerical vector to the molar-mass table.
+            # Only observed carriers and positive trial pressures enter the film.
+            return {
+                species: pressure for species, pressure in partials.items()
+                if pressure != 0.0 or species in initial_partials
+            }
+
         if zero_liquid or frozen_capacity:
             self._last_vapour_batch = None
             self._last_vapour_batch_report = None
@@ -9843,6 +9855,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
         def flux_at_partials(partials_Pa):
             nonlocal accepted_bound_notice, capacity_flux_overlay
+            partials_Pa = trial_film(partials_Pa)
             cache_key = tuple(sorted(
                 (str(species), float(pressure))
                 for species, pressure in partials_Pa.items()
@@ -10147,6 +10160,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             assert self.atom_ledger.mol_by_account() == ledger_before
             assert len(self.atom_ledger.transitions) == transition_count_before
         if isinstance(result, CapacityShadowResult):
+            result = replace(
+                result, partial_pressures_Pa=trial_film(result.partial_pressures_Pa)
+            )
             self._last_vapour_batch_flux_overlay = copy.deepcopy(
                 capacity_flux_overlay
             )
