@@ -1463,9 +1463,18 @@ def refusal_closure(
                 evaluator_fO2_bar = state.fO2_bar
                 if oxygen_fugacity_channel == "intrinsic_melt":
                     if state.source_reaction_fO2_bar is None:
+                        # Keep the original missing activity evidence when
+                        # no oxygen evaluation could use the prediction.
+                        code = REFUSAL_MISSING_OUTCOME_STATE
+                        if (
+                            state.fO2_bar is None
+                            and source_reaction_activity is not None
+                            and source_reaction_activity.reason == "missing_evidence"
+                        ):
+                            code = source_reaction_activity.reason
                         return _make_refusal(
                             rule,
-                            REFUSAL_MISSING_OUTCOME_STATE,
+                            code,
                             "intrinsic_melt oxygen fugacity is unavailable; "
                             "transport/headspace fO2 substitution is forbidden",
                             source_reaction_activity=source_reaction_activity,
