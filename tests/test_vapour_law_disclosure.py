@@ -2621,6 +2621,19 @@ def test_session_per_hour_disclosures_are_first_raised_this_step(monkeypatch) ->
     }
 
 
+def test_disclosure_preserves_execute_session_signature():
+    from simulator.run_executor import RunExecutor
+
+    assert tuple(inspect.signature(RunExecutor.execute_session).parameters) == (
+        "self",
+        "session",
+        "hours",
+        "project_only",
+        "stop_at_stage0_exit",
+        "initial_refusal",
+    )
+
+
 def test_disclosure_survives_every_publication_point(
     monkeypatch, tmp_path: Path
 ) -> None:

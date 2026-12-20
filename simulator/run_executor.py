@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import functools
 import math
 from collections.abc import Mapping
 from copy import deepcopy
@@ -291,6 +292,7 @@ def _publish_session_law_disclosure(method):
     per-call snapshot would drop hours already recorded on the session.
     """
 
+    @functools.wraps(method)
     def wrapper(self, *args, **kwargs):
         execution = method(self, *args, **kwargs)
         if execution is None:
