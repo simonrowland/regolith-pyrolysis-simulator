@@ -5919,3 +5919,90 @@ def test_argon_flow_uses_inert_sweep_transport_po2():
         0.0,
         head_o2_mol=0.0,
     ) == pytest.approx(0.0015)
+
+
+@pytest.mark.parametrize("melt_bar", [1e-10, 1e-20, 1e-24])
+@pytest.mark.parametrize("metal", ["Na", "K"])
+def test_nested_alkali_exchange(monkeypatch, melt_bar, metal):
+    from simulator.vapour_rail.catalog import (
+        _polynomial_from_thermo_record, _resolve_thermo_record,
+    )
+
+    def gibbs(species):
+        record = _resolve_thermo_record({"extract_ref": {
+            "source_id": "nasa-cea-thermo",
+            "observation_id": f"cea_{species}_gibbs",
+        }}, field=species)
+        return _polynomial_from_thermo_record(
+            name=species, family="nasa_cea_9", record=record,
+        ).evaluate(1423.15).g_over_RT
+
+    dimer = metal + "2"
+    kp = math.exp(2 * gibbs(metal) - gibbs(dimer))
+    sim, _ = _alkali_duct_solve(monkeypatch, melt_bar, metal)
+    terms = sim._surface_backpressure_diagnostic["closed_form_terms"]
+    monomer_bar = terms[metal]["P_eq_Pa"] / PA_PER_BAR
+    assert terms[dimer]["P_eq_Pa"] / PA_PER_BAR / monomer_bar**2 == pytest.approx(
+        kp, rel=1e-6
+    )
+
+
+def test_h29_sodium_reaches_colder_trap(monkeypatch):
+    sim, flux = _alkali_duct_solve(monkeypatch, 1.34e-29, "Na")
+    term = sim._surface_backpressure_diagnostic["closed_form_terms"]["Na"]
+    assert term["p_sink_Pa"] < term["P_eq_Pa"] < 0.26924
+    assert flux.species_kg_hr["Na"] > 0.0
+
+
+def test_nested_alkali_uses_prior_langmuir_root(monkeypatch):
+    sim, _ = _alkali_duct_solve(monkeypatch, 1e-20, "Na", closed_bar=1e-6)
+    for record in sim._surface_equilibrium_species_records:
+        assert record["p_o2_ref_Pa"] == pytest.approx(1e-6 * PA_PER_BAR)
+
+
+def _alkali_duct_solve(monkeypatch, melt_bar, metal, closed_bar=None):
+    sim = _prepare_c3_duct_hour(_c4_crown_simulator())
+    sim.melt.temperature_C = 1150.0
+    sim.melt.pO2_mbar = sim.melt.p_total_mbar = 1.0
+    pressures = {}
+    provenance = {}
+    for species, activity in ((metal, math.sqrt(6.26e-9)), (metal + "2", 6.26e-9)):
+        evaluator = sim.vapour_rail_catalog.evaluator_for(species)
+        pressures[species] = evaluator.evaluate(
+            1423.15, source_activity=activity, pO2_bar=melt_bar,
+        ).pressure_pa
+        provenance[species] = {
+            "pO2_exponent": evaluator.pO2_exponent,
+            "pO2_bar": melt_bar if species == metal else 1e-3,
+        }
+
+    publication = pressures.copy()
+    if closed_bar:
+        for species in pressures:
+            pressures[species] *= (closed_bar / melt_bar) ** provenance[species]["pO2_exponent"]
+        sim._last_langmuir_surface_oxygen = {"surface_pO2_bar": closed_bar}
+
+    def seed(self, equilibrium, **kwargs):
+        self._langmuir_flux_closure_context = {
+            "resolved_batch_flux_state": (),
+            "publication_Pa": publication,
+            "root_closed": bool(closed_bar),
+            "source_reaction_fO2_bar": melt_bar,
+            "transport_pO2_bar": 1e-3,
+            "provenance_by_species": provenance,
+            "film_pressure_Pa": 100.0,
+        }
+        self._last_evaporation_flux_diagnostic = {
+            "evaporation_series_resistance": {
+                species: dict(P_eq_Pa=p, r_interface=1e5, r_melt=0.0, r_gas=0.0)
+                for species, p in pressures.items()
+            },
+        }
+        return EvaporationFlux(species_kg_hr=dict(pressures))
+
+    monkeypatch.setattr(evaporation_module.EvaporationMixin, "_calculate_evaporation", seed)
+    monkeypatch.setattr(sim, "_apply_analytic_evaporation_depletion", lambda flux: flux)
+    flux = sim._calculate_surface_closed_evaporation(
+        types.SimpleNamespace(vapor_pressures_Pa=pressures)
+    )
+    return sim, flux

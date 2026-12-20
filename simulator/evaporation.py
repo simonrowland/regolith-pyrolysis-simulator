@@ -2157,8 +2157,7 @@ class EvaporationMixin:
             return seed_flux
 
         empty = EvaporationFlux()
-        # The batch P_eq, not an oxygen-iterated one. The duct walk
-        # compares cold-end Psat with this value once. A species the
+        # Seed the duct walk before solving for oxygen. A species the
         # seed did not price is absent from this map. The duct call
         # then uses the pumped-exhaust sink and flags
         # sink_peq_unavailable. It does not publish the designated Psat.
@@ -2186,8 +2185,9 @@ class EvaporationMixin:
                 "process.overhead_gas"
             )
         )
-        try:
-            initial_state = self.overhead_model.surface_backpressure_partials(
+
+        def _select_sinks():
+            return self.overhead_model.surface_backpressure_partials(
                 empty,
                 self.melt,
                 self.train,
@@ -2199,6 +2199,9 @@ class EvaporationMixin:
                 equilibrium_pressures_Pa=equilibrium_for_sink,
                 committed_overhead_mol=committed_overhead_mol,
             )
+
+        try:
+            initial_state = _select_sinks()
         except OverheadConfigurationError as exc:
             raise EvaporationFluxRefusal(
                 'surface_backpressure_input_unavailable',
@@ -2403,6 +2406,10 @@ class EvaporationMixin:
                 },
             )
 
+        from simulator.langmuir_surface_oxygen import _evaluator, _reference_pO2_bar
+
+        closure = getattr(self, '_last_langmuir_surface_oxygen', {}) or {}
+        publication = batch_context.get('publication_Pa') or {}
         provenance_by_species = dict(
             batch_context.get('provenance_by_species') or {}
         )
@@ -2457,14 +2464,17 @@ class EvaporationMixin:
                 exponent = 0.0
             if not math.isfinite(exponent):
                 exponent = 0.0
-            try:
-                p_ref_bar = float(provenance.get('pO2_bar') or 0.0)
-            except (TypeError, ValueError):
-                p_ref_bar = 0.0
-            if not math.isfinite(p_ref_bar) or p_ref_bar <= 0.0:
-                p_ref_Pa = 0.0
-            else:
-                p_ref_Pa = p_ref_bar * PA_PER_BAR
+            p_ref_bar = _reference_pO2_bar(
+                species, provenance,
+                evaluator=_evaluator(getattr(self, 'vapour_rail_catalog', None), species),
+                source_reaction_fO2_bar=batch_context.get('source_reaction_fO2_bar'),
+                transport_pO2_bar=batch_context.get('transport_pO2_bar'),
+            )
+            # A prior Langmuir root reprices only participating carriers.
+            # Pass-through rows still refer to the original publication.
+            if batch_context.get('root_closed') and p_eq_Pa != publication.get(species):
+                p_ref_bar = closure['surface_pO2_bar']
+            p_ref_Pa = (p_ref_bar or 0.0) * PA_PER_BAR
             # One mole per hour of this vapour makes the projected O2
             # coefficient signed nu, mol O2 per mol vapour. Keep a negative
             # coefficient: CrO2, for example, consumes 0.25 mol O2 per mol
@@ -2608,20 +2618,43 @@ class EvaporationMixin:
                     flow_transform=flow_transform,
                 )
             else:
-                solved = self.overhead_model.solve_nested_monotone_surface_balance(
-                    cover_pressure_Pa=cover_sum_Pa,
-                    area_m2=area_m2,
-                    reference_film_pressure_Pa=reference_film_pressure_Pa,
-                    species=species_records,
-                    oxygen_species='O2',
-                    oxygen_sink_Pa=float(sinks.get('O2', 0.0) or 0.0),
-                    carrier_molar_flow_mol_s=carrier_flow,
-                    cover_oxygen_Pa=float(cover.get('O2', 0.0) or 0.0),
-                    conductance_at_total_pressure=_conductance_at_total,
-                    carrier_gas=(
-                        initial_state.get('carrier_gas') or carrier_gas
-                    ),
-                )
+                seen_sinks = set()
+                while True:
+                    solved = self.overhead_model.solve_nested_monotone_surface_balance(
+                        cover_pressure_Pa=cover_sum_Pa,
+                        area_m2=area_m2,
+                        reference_film_pressure_Pa=reference_film_pressure_Pa,
+                        species=species_records,
+                        oxygen_species='O2',
+                        oxygen_sink_Pa=float(sinks.get('O2', 0.0) or 0.0),
+                        carrier_molar_flow_mol_s=carrier_flow,
+                        cover_oxygen_Pa=float(cover.get('O2', 0.0) or 0.0),
+                        conductance_at_total_pressure=_conductance_at_total,
+                        carrier_gas=(
+                            initial_state.get('carrier_gas') or carrier_gas
+                        ),
+                    )
+                    if initial_state.get('regime') == 'crown_capture':
+                        break
+                    # Hold sinks fixed within each monotone solve. Switching
+                    # stages changes O2 production and can flip the preferred
+                    # stage back. On a repeated vector only move colder: the
+                    # warmer stage failed P_eq > P_sat on one of the roots.
+                    key = tuple(sinks[sp] for sp in species_ids)
+                    repeated = key in seen_sinks
+                    seen_sinks.add(key)
+                    for species, term in solved['closed_form_terms'].items():
+                        if species in equilibrium_for_sink:
+                            pressure = term['P_eq_Pa']
+                            if repeated:
+                                pressure = min(pressure, equilibrium_for_sink[species])
+                            equilibrium_for_sink[species] = pressure
+                    initial_state = _select_sinks()
+                    sinks = dict(initial_state['sink_pressures_Pa'])
+                    if key == tuple(sinks[sp] for sp in species_ids):
+                        break
+                    for record in species_records:
+                        record['sink_Pa'] = sinks[record['species']]
         except OverheadConfigurationError as exc:
             text = str(exc)
             if 'surface_backpressure_no_finite_root' in text:
@@ -2790,7 +2823,9 @@ class EvaporationMixin:
             self._surface_backpressure_vector_for_flux(
                 flux,
                 equilibrium_pressures_Pa={
-                    str(record['species']): float(record['p_eq_ref_Pa'])
+                    str(record['species']): equilibrium_for_sink.get(
+                        record['species'], record['p_eq_ref_Pa']
+                    )
                     for record in species_records
                 },
             )
