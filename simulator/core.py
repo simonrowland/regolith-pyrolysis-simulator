@@ -9732,17 +9732,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             if isinstance(initial_closure_partials, Mapping)
             else dict(initial_partials)
         )
-        initial_snapshots = getattr(
-            self, '_last_vapour_carrier_snapshots', None
-        )
-        control_partials, _ = self._langmuir_film(
-            control_partials,
-            zero_species=(
-                initial_snapshots.keys()
-                if isinstance(initial_snapshots, Mapping)
-                else batch_flux_pressures or ()
-            ),
-        )
+        control_partials, _ = self._langmuir_film(control_partials)
         pre_aux_batch_flux_pressures = dict(batch_flux_pressures or {})
         control_result = self._evaporation_flux_control_inputs(
             control_equilibrium,
@@ -9906,17 +9896,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 if isinstance(closure_partials, Mapping)
                 else dict(partials_Pa)
             )
-            trial_snapshots = getattr(
-                self, '_last_vapour_carrier_snapshots', None
-            )
-            trial_partials, _ = self._langmuir_film(
-                trial_partials,
-                zero_species=(
-                    trial_snapshots.keys()
-                    if isinstance(trial_snapshots, Mapping)
-                    else iteration_flux_pressures
-                ),
-            )
+            trial_partials, _ = self._langmuir_film(trial_partials)
             owns_oxygen_drive = bool(
                 isinstance(closure_context, Mapping)
                 and closure_context.get('root_closed')

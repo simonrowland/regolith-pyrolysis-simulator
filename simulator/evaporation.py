@@ -4329,9 +4329,6 @@ class EvaporationMixin:
         initial_transport_pO2_bar = initial_transport_pO2
         # One film. The publisher reads these two fields. It does not
         # rebuild the vector from the vapor-map keys.
-        partials = EvaporationMixin._langmuir_partials_with_zero_species(
-            partials, vapor_pressures
-        )
         partials, film_pressure = EvaporationMixin._langmuir_film(
             self, partials
         )
@@ -5030,13 +5027,8 @@ class EvaporationMixin:
                 for species, pressure in iteration_publication.items()
                 if species in active_species
             }
-            film_input = (
-                EvaporationMixin._langmuir_partials_with_zero_species(
-                    partials, current_publication
-                )
-            )
             partials, film_pressure = EvaporationMixin._langmuir_film(
-                self, film_input
+                self, partials
             )
             self._langmuir_flux_closure_context = {
                 'publication_Pa': dict(current_publication),
@@ -5983,9 +5975,7 @@ class EvaporationMixin:
             (root_closed or overhead_partials_override_Pa is not None)
             and has_stored_film
         ):
-            partials = EvaporationMixin._langmuir_partials_with_zero_species(
-                context["film_partials_Pa"], vapor_pressures
-            )
+            partials = dict(context["film_partials_Pa"])
             return partials, float(context["film_pressure_Pa"])
         if root_closed or overhead_partials_override_Pa is not None:
             raise EvaporationFluxRefusal(
@@ -6342,16 +6332,8 @@ class EvaporationMixin:
                     self, vapor_pressures
                 )
             )
-        snapshots = getattr(self, '_last_vapour_carrier_snapshots', None)
-        zero_species = (
-            snapshots.keys()
-            if isinstance(snapshots, Mapping)
-            else vapor_pressures
-        )
         current_headspace_partials, _ = EvaporationMixin._langmuir_film(
-            self,
-            current_headspace_partials,
-            zero_species=zero_species,
+            self, current_headspace_partials
         )
         selector_flux_overlay = _take_vapour_batch_selector_overlay(
             self, flux_overlay_report
