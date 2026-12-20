@@ -3672,6 +3672,10 @@ class EvaporationMixin:
                 else None
             ) or 'langmuir_surface_oxygen_balance_not_closed'
             closure_unavailable[species_id] = str(code)
+            # A solved root can still omit one carrier. Report its own
+            # reason while retaining the typed code on the channel.
+            if getattr(surface, 'surface_pO2_bar', None) is not None and detail:
+                code, detail = detail, None
             _append_vapour_batch_unresolved_notice(
                 self,
                 flux_overlay,
@@ -4486,6 +4490,7 @@ class EvaporationMixin:
                 )
         closed_pressures: dict[str, float] = {}
         langmuir_surface = None
+        applied_surface = None
         initial_closure_outcome = None
         max_closure_passes = max(1, len(requested_candidates) + 1)
 
@@ -5062,6 +5067,12 @@ class EvaporationMixin:
                 melt_redox_capacity_mol_per_ln_fO2=capacity,
                 overhead_pressure_Pa=film_pressure,
             )
+            # Removing refused participants can leave only spectators.
+            # Their no-op pass must not erase the failed root diagnostic.
+            if langmuir_surface.applied:
+                applied_surface = langmuir_surface
+            elif applied_surface is not None and applied_surface.surface_pO2_bar is not None:
+                applied_surface = None
             self._langmuir_flux_closure_context['root_closed'] = bool(
                 langmuir_surface.applied
                 and langmuir_surface.surface_pO2_bar is not None
@@ -5373,10 +5384,15 @@ class EvaporationMixin:
                                 backend_sources=initial_backend_sources,
                             )
                         )
-            with compatibility_pressure_read_context('reporting_projection'):
-                published, _ = _finite_live_map(
-                    getattr(equilibrium, 'vapor_pressures_Pa', None)
-                )
+            if provider_evaluations:
+                with compatibility_pressure_read_context('reporting_projection'):
+                    published, _ = _finite_live_map(
+                        getattr(equilibrium, 'vapor_pressures_Pa', None)
+                    )
+            else:
+                # Without redispatch the initial effective source is still
+                # the publication from which the batch selected its prices.
+                published = vapor_pressures
             differences = {
                 species: {'closure_Pa': price, 'published_Pa': published.get(species)}
                 for species, price in sorted(current_publication.items())
@@ -5444,8 +5460,8 @@ class EvaporationMixin:
                     carrier_snapshots=snapshots,
                 )
             )
-        if langmuir_surface is not None and langmuir_surface.applied:
-            diagnostic = langmuir_surface.as_diagnostic()
+        if applied_surface is not None:
+            diagnostic = applied_surface.as_diagnostic()
             diagnostic["overhead_partials_Pa"] = dict(partials)
             diagnostic["overhead_pressure_Pa"] = film_pressure
             self._last_langmuir_surface_oxygen = diagnostic
