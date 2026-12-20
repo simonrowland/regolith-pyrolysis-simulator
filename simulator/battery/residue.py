@@ -4730,6 +4730,32 @@ def _pressure_interval_pa(pressure_value: object) -> tuple[Decimal, Decimal] | N
     return low_pa, high_pa
 
 
+def _printed_pressure_range(
+    pressure_value: object,
+) -> tuple[float, float, float, str] | None:
+    # A printed interval is a log-spanning range. The point is the geometric
+    # mean; both endpoints stay on the decision for the prediction band.
+    # That mean wins over the regime default, including 0.1 Pa for
+    # vacuum_chamber_pyrolysis. A non-positive or inverted interval is
+    # invalid input (pressure_interval_invalid), not an unstated total.
+    interval = _pressure_interval_pa(pressure_value)
+    if interval is None:
+        return None
+    low_pa, high_pa = interval
+    mean_pa = _geometric_mean_pressure_pa(low_pa, high_pa)
+    total_pressure_Pa = float(mean_pa)
+    pressure_low = float(low_pa)
+    pressure_high = float(high_pa)
+    range_flag = (
+        "pressure_default_from_printed_range: "
+        f"low_Pa={low_pa}; high_Pa={high_pa}; "
+        f"geometric_mean_Pa={mean_pa}; "
+        "basis=midpoint of log pressure; "
+        "stated_default_total_pressure: geometric_mean of the printed interval"
+    )
+    return total_pressure_Pa, pressure_low, pressure_high, range_flag
+
+
 def _vacuum_pressure_default_pa() -> float:
     from simulator.diagnostic_helpers.binary_pot_battery import (
         _DEFAULT_PRESSURE_BAR,
@@ -4964,28 +4990,10 @@ def _mass_loss_method_for_prediction(
     )
     if pressure_is_bound:
         total_pressure_Pa = float(pressure_value.bound_value)
-    # A printed interval is a log-spanning range. The point is the geometric
-    # mean; both endpoints stay on the decision for the prediction band.
-    # That mean wins over the regime default, including 0.1 Pa for
-    # vacuum_chamber_pyrolysis. A non-positive or inverted interval is
-    # invalid input (pressure_interval_invalid), not an unstated total.
-    pressure_low: float | None = None
-    pressure_high: float | None = None
-    range_flag: str | None = None
-    interval = _pressure_interval_pa(pressure_value)
-    if interval is not None:
-        low_pa, high_pa = interval
-        mean_pa = _geometric_mean_pressure_pa(low_pa, high_pa)
-        total_pressure_Pa = float(mean_pa)
-        pressure_low = float(low_pa)
-        pressure_high = float(high_pa)
-        range_flag = (
-            "pressure_default_from_printed_range: "
-            f"low_Pa={low_pa}; high_Pa={high_pa}; "
-            f"geometric_mean_Pa={mean_pa}; "
-            "basis=midpoint of log pressure; "
-            "stated_default_total_pressure: geometric_mean of the printed interval"
-        )
+    pressure_low = pressure_high = range_flag = None
+    resolved_range = _printed_pressure_range(pressure_value)
+    if resolved_range is not None:
+        total_pressure_Pa, pressure_low, pressure_high, range_flag = resolved_range
 
     hydrogen_partial_pressure = getattr(sweep_gas, "partial_pressure_Pa", None)
     hydrogen_pressure = None
