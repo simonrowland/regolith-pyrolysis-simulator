@@ -2127,3 +2127,29 @@ def test_invalid_sibling_extent_refuses_only_its_own_row(monkeypatch):
     with pytest.raises(ResidueInventoryRefusal) as error:
         predict(high)
     assert error.value.reason == "printed_temperature_path_missing_or_invalid"
+
+
+def test_ulyanov_printed_pressure_range_reaches_both_residue_paths(monkeypatch):
+    from simulator.battery import residue
+    from tests import test_literature_extract_condition_repairs as source
+
+    migrated = source._migrate(source.UY)
+    row = _residue_rows(migrated)[0]
+    experiment = migrated.experiments[row.experiment_id]
+    printed = experiment.pressure_environment.total_pressure_Pa.state.value
+    duration = residue._mass_loss_method_for_prediction(experiment, observation=row)
+    expected, _ = source.battery_migrate.convert_pressure_to_pa(Decimal("4e-5"), "Torr")
+
+    def check_pressure():
+        point, flag = residue._vacuum_loss_indexed_total_pressure(experiment, row)
+        assert point == duration.total_pressure_Pa == float(expected)
+        assert flag in duration.flags
+        assert f"low_Pa={printed.interval_low}" in flag
+        assert f"high_Pa={printed.interval_high}" in flag
+        assert "geometric_mean_Pa=" in flag
+        assert "total_pressure_not_stated" not in flag
+
+    check_pressure()
+    monkeypatch.setattr(residue, "_vacuum_loss_indexed_total_pressure", lambda *_: (0.1, None))
+    with pytest.raises(AssertionError):
+        check_pressure()

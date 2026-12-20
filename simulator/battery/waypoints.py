@@ -319,7 +319,7 @@ _VACUUM_NEGATION = re.compile(
 )
 
 
-def _printed_pressure_value(candidate: object) -> Value | None:
+def _printed_pressure_value(candidate: object, *, include_intervals: bool = False) -> Value | None:
     state = getattr(candidate, "state", candidate)
     if not getattr(state, "is_value", False):
         return None
@@ -330,6 +330,9 @@ def _printed_pressure_value(candidate: object) -> Value | None:
             return None
     raw = getattr(state, "value", None)
     if isinstance(raw, Value):
+        if include_intervals and raw.kind is ValueKind.INTERVAL:
+            # The residue range owner validates both endpoints before pricing.
+            return raw
         if raw.kind is ValueKind.POINT:
             pressure_pa = raw.point
         elif raw.kind is ValueKind.BOUND:
@@ -352,6 +355,8 @@ def _printed_total_pressure_evidence_pa(
     identity: object | None,
     experiment: Experiment | None,
     observation: Observation | None,
+    *,
+    include_intervals: bool = False,
 ) -> tuple[tuple[str, object, Value], ...]:
     """Return located printed total-pressure evidence, validated in Pa."""
 
@@ -379,7 +384,7 @@ def _printed_total_pressure_evidence_pa(
     return tuple(
         (source, candidate, value)
         for source, candidate in candidates
-        if (value := _printed_pressure_value(candidate)) is not None
+        if (value := _printed_pressure_value(candidate, include_intervals=include_intervals)) is not None
     )
 
 

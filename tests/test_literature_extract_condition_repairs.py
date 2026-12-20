@@ -10,7 +10,7 @@ import warnings
 import yaml
 
 import simulator.battery.migrate as battery_migrate
-from simulator.battery.enums import Engine, Rail, ValueKind
+from simulator.battery.enums import Engine, NoticeKind, Rail, ValueKind
 from simulator.battery.score import ScoreContext, score_store
 from tests.battery.factories import migrate_one_extract
 
@@ -150,6 +150,15 @@ def test_uy_pressure_range_token_conversion_and_series_locator() -> None:
     assert len(openimcc_rows) == 159
     assert sum(row.numeric is not None for row in openimcc_rows) == 159
     assert openimcc_reasons == {}
+    for row in (*rows, *openimcc_rows):
+        assert any(
+            notice.kind is NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+            and "pressure_default_from_printed_range:" in notice.reason
+            and f"low_Pa={low}" in notice.reason
+            and f"high_Pa={high}" in notice.reason
+            and "geometric_mean_Pa=" in notice.reason
+            for notice in row.notices
+        )
 
 
 def test_experiment_pressure_ranges_have_structured_total_pressure() -> None:

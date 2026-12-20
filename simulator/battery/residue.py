@@ -3746,9 +3746,8 @@ def _loss_indexed_pressure_class(experiment, observation) -> str:
     )
 
     evidence = _printed_total_pressure_evidence_pa(
-        getattr(observation, "identity", None),
-        experiment,
-        observation,
+        getattr(observation, "identity", None), experiment, observation,
+        include_intervals=True,
     )
     if not evidence:
         return "unstated"
@@ -3880,7 +3879,7 @@ def _vacuum_evaporation_channels(
 
 
 def _vacuum_loss_indexed_total_pressure(experiment, observation) -> tuple[float, str | None]:
-    """Printed point or upper bound, else the existing unstated vacuum default."""
+    """Printed point, interval or upper bound, else the existing unstated vacuum default."""
 
     from simulator.battery.waypoints import (
         _printed_total_pressure_evidence_pa,
@@ -3888,11 +3887,14 @@ def _vacuum_loss_indexed_total_pressure(experiment, observation) -> tuple[float,
     )
 
     evidence = _printed_total_pressure_evidence_pa(
-        getattr(observation, "identity", None),
-        experiment,
-        observation,
+        getattr(observation, "identity", None), experiment, observation,
+        include_intervals=True,
     )
     if evidence:
+        resolved_range = _printed_pressure_range(evidence[0][2])
+        if resolved_range is not None:
+            point, _, _, flag = resolved_range
+            return point, flag
         ceiling = _printed_total_pressure_upper_bound_pa(evidence[0][2])
         if ceiling is not None:
             return float(ceiling), None
@@ -4286,6 +4288,12 @@ def predict_knudsen_residue_composition(
             )
             if pressure_flag:
                 flags.add(pressure_flag)
+                notices.append(Notice(
+                    kind=NoticeKind.PRESSURE_PROVENANCE_UNKNOWN,
+                    affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                    reason=pressure_flag,
+                    origin="loss-indexed free evaporation",
+                ))
             pressure_caller = "loss-indexed free evaporation"
             probe_log = next((value for value in source_logs if value is not None), None)
             gas_channels, omitted_channels = _without_unpriced_analytical_channels(
