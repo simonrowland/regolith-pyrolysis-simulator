@@ -259,8 +259,16 @@ def _solve_vacuum_oxygen_balance(
     elif f_low < 0.0 and f_high < 0.0:
         raise ValueError("vacuum oxygen balance has no root in the declared pO2 bracket")
     else:
+        def residual_at(value: float) -> float:
+            # Brent starts at both endpoints already priced for the bracket.
+            if value == low:
+                return f_low
+            if value == high:
+                return f_high
+            return evaluate(value)[0]
+
         root = brentq(
-            lambda value: evaluate(value)[0],
+            residual_at,
             low,
             high,
             xtol=1.0e-12,

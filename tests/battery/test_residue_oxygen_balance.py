@@ -419,14 +419,22 @@ def test_vacuum_oxygen_balance_accepts_clamped_root_near_lower_bracket() -> None
 
 
 def test_vacuum_oxygen_balance_leaves_an_interior_root_unmarked() -> None:
+    model = _boundary_test_pressure_model(-12.5)
+    calls = []
+
+    def record(logp):
+        calls.append(logp)
+        return model(logp)
+
     result = _solve_vacuum_oxygen_balance(
-        _boundary_test_pressure_model(-12.5),
+        record,
         _boundary_test_channels(),
         temperature_K=1500.0,
         bracket_log10_pO2_bar=(-20.0, -5.0),
     )
 
     assert result.bracket_boundary is None
+    assert calls.count(-20.0) == calls.count(-5.0) == 1
 
 
 def test_hashimoto_vacuum_oxygen_balance_is_engine_specific_and_alpha_weighted() -> None:
