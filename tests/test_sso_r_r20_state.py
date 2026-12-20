@@ -3331,6 +3331,37 @@ def test_c3_na_source_term_comes_from_committed_transition() -> None:
     )
 
 
+def test_na_shuttle_counts_only_the_ferric_reduction_leg() -> None:
+    sim = _make_sim()
+
+    def lot(account, **moles):
+        return MaterialLot(account, {
+            species: mol * resolve_species_formula(
+                species, sim.species_formula_registry,
+            ).molar_mass_kg_per_mol()
+            for species, mol in moles.items()
+        })
+
+    # 12.24 mol Na reduces ferric to ferrous. The other 162.76 mol
+    # reduces 81.38 mol FeO to metal without changing the redox source.
+    transition = LedgerTransition(
+        name="c3_na_shuttle_reduction",
+        debits=(
+            lot("process.cleaned_melt", Fe2O3=6.12, FeO=81.38),
+            lot("process.reagent_inventory", Na=175.0),
+        ),
+        credits=(
+            lot("process.cleaned_melt", Na2O=87.5, FeO=12.24),
+            lot("process.metal_phase", Fe=81.38),
+        ),
+    )
+    transition.validate_conservation(sim.species_formula_registry)
+    terms = sim._cleaned_melt_reduction_source_terms_from_transition(
+        transition, label="redox_source:c3_na_shuttle_reduction",
+    )
+    assert terms["redox_source:c3_na_shuttle_reduction"] == pytest.approx(-3.06)
+
+
 def test_reducing_tangent_stops_at_fe_feo_and_reports_excess(monkeypatch):
     sim = _make_sim()
     sim.melt.temperature_C = 1150.0

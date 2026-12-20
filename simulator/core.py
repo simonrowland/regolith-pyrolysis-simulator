@@ -3078,56 +3078,32 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         *,
         label: str,
     ) -> Dict[str, float]:
-        # Metallothermy transfers O between oxides. Count the whole melt
-        # transition: sum(n_i * O_i) / 2 on credits minus debits [mol O2].
-        # For 2 Na + FeO -> Na2O + Fe this is +n_Na/4 - n_Fe/2 = 0.
-        # Equivalently metal input costs n_Na/4 and Fe export frees n_Fe/2.
-        # K, Cr/Ti targets and Mg -> MgO cancel by the same atom balance.
-        # Only oxygen crossing the melt boundary survives this difference.
-        # Evaporation has separate cation and oxygen export terms.
-        debit_o2_equiv_mol = self._transition_account_o2_equiv_mol(
-            transition,
-            side='debits',
-            account='process.cleaned_melt',
-        )
-        credit_o2_equiv_mol = self._transition_account_o2_equiv_mol(
-            transition,
-            side='credits',
-            account='process.cleaned_melt',
-        )
-        o2_equiv_mol = credit_o2_equiv_mol - debit_o2_equiv_mol
-        if self._o2_equivalent_residual_is_roundoff(
-            o2_equiv_mol, debit_o2_equiv_mol + credit_o2_equiv_mol,
-        ):
+        # Count melt credits minus debits relative to ferrous iron. One O
+        # accepts two electrons and one O2 accepts four, so the change in
+        # (2 n_O - sum(z_ref n_cation)) / 4 is the source in mol O2.
+        # Na oxidation costs n_Na/4, Fe export frees n_Fe/2. They cancel
+        # for 2 Na + FeO -> Na2O + Fe, as do the reference-valence K,
+        # Cr, Ti and Mg/Al exchanges. But Fe2O3 -> 2 FeO consumes 0.5 mol
+        # O2 equivalent even when the third oxygen stays in melt as Na2O.
+        valence = {'Fe': 2, 'Na': 1, 'K': 1, 'Mg': 2, 'Cr': 3, 'Ti': 4, 'Al': 3}
+        o2_equiv_mol = 0.0
+        for sign, lots in ((-1, transition.debits), (1, transition.credits)):
+            for lot in lots:
+                if lot.account != 'process.cleaned_melt':
+                    continue
+                for species, kg in lot.species_kg.items():
+                    formula = resolve_species_formula(species, self.species_formula_registry)
+                    atoms = formula.elements
+                    reference_charge = sum(
+                        valence[element] * count
+                        for element, count in atoms.items() if element != 'O'
+                    )
+                    mol = float(kg) / formula.molar_mass_kg_per_mol()
+                    excess = 2 * atoms.get('O', 0) - reference_charge
+                    o2_equiv_mol += sign * mol * excess / 4
+        if abs(o2_equiv_mol) <= OXYGEN_RESERVOIR_NOOP_MOL:
             return {}
         return {str(label): o2_equiv_mol}
-
-    def _transition_account_o2_equiv_mol(
-        self,
-        transition: LedgerTransition,
-        *,
-        side: str,
-        account: str,
-    ) -> float:
-        if side not in {'debits', 'credits'}:
-            raise ValueError(f"transition side must be 'debits' or 'credits', got {side!r}")
-        lots = transition.debits if side == 'debits' else transition.credits
-        o2_equiv_mol = 0.0
-        for lot in lots:
-            if lot.account != account:
-                continue
-            for species, kg in lot.species_kg.items():
-                species_name = str(species)
-                formula = resolve_species_formula(
-                    species_name,
-                    self.species_formula_registry,
-                )
-                oxygen_atoms = float(formula.elements.get('O', 0.0) or 0.0)
-                if oxygen_atoms <= 0.0:
-                    continue
-                species_mol = float(kg) / formula.molar_mass_kg_per_mol()
-                o2_equiv_mol += 0.5 * oxygen_atoms * species_mol
-        return o2_equiv_mol
 
     def _transition_species_mol(
         self,
