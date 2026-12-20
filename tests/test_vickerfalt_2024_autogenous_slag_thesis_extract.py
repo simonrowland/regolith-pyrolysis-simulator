@@ -389,3 +389,73 @@ def test_phase_rows_migrate_as_printed_values_with_species_and_conditions(tmp_pa
         if observation_id.endswith("_distribution_ratio"):
             assert row.identity.phase_role.value.value == "slag"
             assert row.identity.counter_phase_role.value.value == "metal"
+
+
+def test_synthetic_slag_charge_keeps_the_printed_iron_addition(tmp_path: Path) -> None:
+    from simulator.battery.composition import (
+        SLAG_METAL_CHARGE_BASIS,
+        slag_metal_charge_moles,
+    )
+    from tests.battery.test_migrate import _migrate_real_extract
+
+    doc = _read_extract()
+    table2 = _context_by_id(doc)[
+        "vickerfalt_thesis_table2_initial_synthetic_slag_compositions_context"
+    ]
+    expected_rows = [
+        ["S1.8", "10.1", "6.3", "26.2", "16.5", "28.9", "5.7", "6.3"],
+        ["S1.9", "20.2", "5.6", "23.2", "14.6", "25.7", "5.0", "5.6"],
+        ["S1.10", "40.4", "4.2", "17.4", "10.9", "19.2", "3.8", "4.2"],
+    ]
+    assert table2["locator"]["page"] == 19
+    assert table2["locator"]["published_page"] == 8
+    assert table2["locator"]["pdf_page_index"] == 18
+    assert table2["values"]["rows_as_printed"] == expected_rows
+
+    result = _migrate_real_extract(tmp_path / "migration", EXTRACT.name)
+    experiment_by_id = {
+        experiment.experiment_id.rsplit("::", 1)[-1]: experiment
+        for experiment in result.experiments.values()
+    }
+    for row in expected_rows:
+        sample_id, *amounts = row
+        local_id = f"vickerfalt_thesis_{_sample_key(sample_id)}_synthetic_slag"
+        experiment = experiment_by_id[local_id]
+        experiment_id = experiment.experiment_id
+        initial = experiment.sample.initial_composition
+        assert initial is not None and initial.state.is_value
+        assert initial.locator is not None
+        assert initial.locator.table == "2"
+        assert initial.locator.record == sample_id
+        assert "Assumptions:" in (initial.locator.note or "")
+        assert "1 g metallic Fe" in (initial.locator.note or "")
+
+        slag_oxide_wt_pct = dict(
+            zip(
+                ("FeO", "Al2O3", "CaO", "MgO", "SiO2", "TiO2", "V2O3"),
+                amounts,
+                strict=True,
+            )
+        )
+        expected_charge = slag_metal_charge_moles(
+            slag_oxide_wt_pct,
+            {"Fe": "100"},
+            "5",
+            "1",
+        )
+        sample_rows = [
+            observation
+            for observation in result.observations.values()
+            if observation.source_id == SID
+            and observation.experiment_id == experiment_id
+        ]
+        assert sample_rows
+        for observation in sample_rows:
+            composition = observation.identity.composition
+            assert composition is not None and composition.is_value
+            assert composition.value.basis == SLAG_METAL_CHARGE_BASIS
+            assert composition.value.components == expected_charge.components
+            assert "Fe" in dict(composition.value.components)
+            assert "FeO" in dict(composition.value.components)
+            assert observation.identity.temperature_K.is_value
+            assert observation.point_conditions["temperature_K"].locator is not None

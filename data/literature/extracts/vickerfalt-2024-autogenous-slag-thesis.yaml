@@ -232,6 +232,33 @@ experiments:
       locator: *id002
   sample:
     sample_id: S1.8
+    initial_composition:
+      state:
+        tag: value
+        value:
+          slag_oxide_wt_pct:
+            FeO: '10.1'
+            Al2O3: '6.3'
+            CaO: '26.2'
+            MgO: '16.5'
+            SiO2: '28.9'
+            TiO2: '5.7'
+            V2O3: '6.3'
+          metal_element_wt_pct:
+            Fe: '100'
+          slag_mass_g: '5'
+          metal_mass_g: '1'
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        record: S1.8
+        note: >-
+          Assumptions: Table 2 prints each oxide as wt% of the 5 g synthetic slag, and Section 2.2.2 states that
+          1 g metallic Fe was added separately. For each oxide, m_i = 5 g × wt_i / 100 and n_i = m_i / M_i;
+          for Fe, m_Fe = 1 g × 100 / 100 and n_Fe = m_Fe / M_Fe. Fe remains elemental metal in the derived
+          slag-metal charge and is not dropped or converted to an oxide.
   note: Oil-quenched after 12 h. The samples were sealed in MgO crucibles with lids; pO2 in the sample was not reported.
 - experiment_id: vickerfalt_thesis_s1_9_synthetic_slag
   method: melt_equilibration_quench
@@ -257,6 +284,33 @@ experiments:
       locator: *id002
   sample:
     sample_id: S1.9
+    initial_composition:
+      state:
+        tag: value
+        value:
+          slag_oxide_wt_pct:
+            FeO: '20.2'
+            Al2O3: '5.6'
+            CaO: '23.2'
+            MgO: '14.6'
+            SiO2: '25.7'
+            TiO2: '5.0'
+            V2O3: '5.6'
+          metal_element_wt_pct:
+            Fe: '100'
+          slag_mass_g: '5'
+          metal_mass_g: '1'
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        record: S1.9
+        note: >-
+          Assumptions: Table 2 prints each oxide as wt% of the 5 g synthetic slag, and Section 2.2.2 states that
+          1 g metallic Fe was added separately. For each oxide, m_i = 5 g × wt_i / 100 and n_i = m_i / M_i;
+          for Fe, m_Fe = 1 g × 100 / 100 and n_Fe = m_Fe / M_Fe. Fe remains elemental metal in the derived
+          slag-metal charge and is not dropped or converted to an oxide.
   note: Oil-quenched after 12 h. The samples were sealed in MgO crucibles with lids; pO2 in the sample was not reported.
 - experiment_id: vickerfalt_thesis_s1_10_synthetic_slag
   method: melt_equilibration_quench
@@ -282,6 +336,33 @@ experiments:
       locator: *id002
   sample:
     sample_id: S1.10
+    initial_composition:
+      state:
+        tag: value
+        value:
+          slag_oxide_wt_pct:
+            FeO: '40.4'
+            Al2O3: '4.2'
+            CaO: '17.4'
+            MgO: '10.9'
+            SiO2: '19.2'
+            TiO2: '3.8'
+            V2O3: '4.2'
+          metal_element_wt_pct:
+            Fe: '100'
+          slag_mass_g: '5'
+          metal_mass_g: '1'
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        record: S1.10
+        note: >-
+          Assumptions: Table 2 prints each oxide as wt% of the 5 g synthetic slag, and Section 2.2.2 states that
+          1 g metallic Fe was added separately. For each oxide, m_i = 5 g × wt_i / 100 and n_i = m_i / M_i;
+          for Fe, m_Fe = 1 g × 100 / 100 and n_Fe = m_Fe / M_Fe. Fe remains elemental metal in the derived
+          slag-metal charge and is not dropped or converted to an oxide.
   note: Oil-quenched after 12 h. The samples were sealed in MgO crucibles with lids; pO2 in the sample was not reported.
 species:
   SiO2:
