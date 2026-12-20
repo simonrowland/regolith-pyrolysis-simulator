@@ -6855,13 +6855,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         self, '_melt_redox_gate_runtime_redox_state', None,
                     ),
                 )
-            # Use the admitted floor as the authority supplied to the shared
-            # predicate. This records the same curve that makes the decision
-            # and avoids resolving a second gate curve.
+            # Recheck a tick pin through the shared predicate. A locally
+            # admitted floor has no pin to refresh.
             is_liquid = self._melt_redox_temperature_shift_is_liquid(
                 T_K,
                 gate_authority=fallback,
-                gate_authority_is_resolved=True,
+                gate_authority_is_resolved=fallback is not getattr(
+                    self, '_melt_redox_gate_authority_this_tick', None,
+                ),
             )
             notice = {
                 'type': 'kress91_floor_liquidus_presumption',

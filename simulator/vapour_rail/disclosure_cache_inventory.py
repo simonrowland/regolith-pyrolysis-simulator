@@ -34,7 +34,6 @@ DISCLOSURE_CARRYING = frozenset({
     "store:simulator/core.py:_freeze_gate_liquid_fraction_cache",
     "store:simulator/core.py:_freeze_gate_held_curve_record",
     "store:simulator/core.py:_freeze_gate_liquid_fraction_curve_memo",
-    "store:simulator/core.py:held_curve",
     "store:simulator/evaporation.py:_freeze_gate_liquid_fraction_cache",
     "store:simulator/evaporation.py:_freeze_gate_held_curve_record",
     "attr:simulator/evaporation.py:_freeze_gate_shared_curve_cache",
@@ -226,18 +225,6 @@ def scan_cache_sites(root: Path | None = None) -> dict[str, dict[str, Any]]:
     return found
 
 
-def _source_literal_line(path: str, literal: str) -> int:
-    source = (_repo_root() / path).read_text(encoding="utf-8")
-    matches = [
-        node.lineno
-        for node in ast.walk(ast.parse(source))
-        if isinstance(node, ast.Constant) and node.value == literal
-    ]
-    if not matches:
-        raise RuntimeError(f"cache inventory source literal is missing: {literal}")
-    return min(matches)
-
-
 def _source_assignment_line(path: str, name: str) -> int:
     source = (_repo_root() / path).read_text(encoding="utf-8")
     matches = []
@@ -348,7 +335,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'attr:simulator/evaporation.py:_freeze_gate_shared_curve_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 8330,
+        "line": 8325,
         "kind": 'attr',
         "name": '_freeze_gate_shared_curve_cache',
         "carries_disclosure": True,
@@ -812,7 +799,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/reduced_real_determinism.py:_source_module_digest': {
         "path": 'simulator/reduced_real_determinism.py',
-        "line": 9820,
+        "line": 9830,
         "kind": 'lru',
         "name": '_source_module_digest',
         "carries_disclosure": False,
@@ -1015,8 +1002,8 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "line": _source_assignment_line('simulator/core.py', 'held_curve'),
         "kind": 'store',
         "name": 'held_curve',
-        "carries_disclosure": True,
-        "how": 'Transient copy of the validated held gate curve; it preserves the curve’s law disclosures while removing only the refused provider marker for the Fe liquid predicate.',
+        "carries_disclosure": False,
+        "how": 'Local copy passed directly to the Fe liquid predicate without caching.',
     },
     'store:simulator/core.py:_freeze_gate_liquid_fraction_curve_memo': {
         "path": 'simulator/core.py',
@@ -1036,7 +1023,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:rates_cache': {
         "path": 'simulator/core.py',
-        "line": 9850,
+        "line": 9851,
         "kind": 'store',
         "name": 'rates_cache',
         "carries_disclosure": False,
@@ -1084,7 +1071,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:_freeze_gate_held_curve_record': {
         "path": 'simulator/evaporation.py',
-        "line": 7902,
+        "line": 7897,
         "kind": 'store',
         "name": '_freeze_gate_held_curve_record',
         "carries_disclosure": True,
@@ -1092,7 +1079,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:_freeze_gate_liquid_fraction_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 8393,
+        "line": 8388,
         "kind": 'store',
         "name": '_freeze_gate_liquid_fraction_cache',
         "carries_disclosure": True,
@@ -1100,7 +1087,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:computing_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 8421,
+        "line": 8416,
         "kind": 'store',
         "name": 'computing_cache',
         "carries_disclosure": False,

@@ -4,6 +4,7 @@ import copy
 
 import pytest
 
+from simulator.core import _RESOLVE_MELT_REDOX_GATE_AUTHORITY
 from simulator.fe_redox import RedoxState
 from simulator.melt_backend.magemin import MAGEMinDomainIdentity
 from simulator.oxygen_buffers import FE_FEO_BUFFER_STANDARD
@@ -74,7 +75,7 @@ def _d497_case(
     monkeypatch.setattr(
         sim,
         '_resolved_melt_redox_gate_authority',
-        lambda authority: authority,
+        lambda gate_authority=_RESOLVE_MELT_REDOX_GATE_AUTHORITY, *, redox_state=None: gate_authority,
     )
     return sim, floor_curve, held_composition
 
@@ -138,7 +139,7 @@ def test_changed_magemin_identity_withholds_respeciation_but_keeps_evaporation_f
     monkeypatch.setattr(
         sim,
         '_resolved_melt_redox_gate_authority',
-        lambda authority: authority,
+        lambda gate_authority=_RESOLVE_MELT_REDOX_GATE_AUTHORITY, *, redox_state=None: gate_authority,
     )
 
     before_ledger = copy.deepcopy(sim.atom_ledger.mol_by_account())
@@ -413,7 +414,10 @@ def test_r42_fe_authority_uses_instance_liquid_predicate(monkeypatch) -> None:
     }
     calls = []
 
-    def instance_predicate(T_K, *, gate_authority):
+    def instance_predicate(
+        T_K, *, gate_authority=_RESOLVE_MELT_REDOX_GATE_AUTHORITY,
+        gate_authority_is_resolved=False,
+    ):
         calls.append((T_K, gate_authority))
         return True
 
@@ -425,7 +429,7 @@ def test_r42_fe_authority_uses_instance_liquid_predicate(monkeypatch) -> None:
     monkeypatch.setattr(
         sim,
         '_resolved_melt_redox_gate_authority',
-        lambda _authority: certified_curve,
+        lambda gate_authority=_RESOLVE_MELT_REDOX_GATE_AUTHORITY, *, redox_state=None: certified_curve,
     )
 
     selected, is_liquid = sim._resolve_fe_redox_respeciation_authority(
