@@ -2902,7 +2902,6 @@ class ExtractionMixin:
         self._apply_transition_redox_source_terms(
             transition,
             label='redox_source:c3_k_shuttle_reduction',
-            target_oxides=('FeO',),
             exchange_direction='redox_source:c3_k_shuttle_reduction',
         )
 
@@ -3023,7 +3022,6 @@ class ExtractionMixin:
         self._apply_transition_redox_source_terms(
             transition,
             label='redox_source:c3_na_shuttle_reduction',
-            target_oxides=('FeO', 'Cr2O3', 'TiO2'),
             exchange_direction='redox_source:c3_na_shuttle_reduction',
         )
 
@@ -3269,7 +3267,6 @@ class ExtractionMixin:
         self._apply_transition_redox_source_terms(
             primary_transition,
             label='redox_source:c6_mg_thermite_primary',
-            target_oxides=('Al2O3', 'MgO'),
             exchange_direction='redox_source:c6_mg_thermite_primary',
         )
 

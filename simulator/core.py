@@ -55,7 +55,7 @@ import logging
 import math
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Dict, Literal, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Literal, Mapping, Optional, Sequence, Tuple, TypedDict
 
 from engines.antoine import (
     _AntoineCoefficientRefusal,
@@ -70,6 +70,12 @@ from simulator.backend_names import (
 from simulator.run_diagnostics import (
     guard_run_diagnostic,
 )
+
+class _FeFeOSaturationNotice(TypedDict):
+    context: Literal['fe_feo_saturation']
+    candidate_fO2_log: float
+    unapplied_mol_o2_equiv: float
+
 
 class RefusalStateSnapshotError(TypeError):
     """Typed refusal when rollback state contains an unsupported proxy graph."""
@@ -3071,23 +3077,28 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         transition: LedgerTransition,
         *,
         label: str,
-        target_oxides: Tuple[str, ...],
     ) -> Dict[str, float]:
-        target_set = {str(species) for species in target_oxides}
+        # Metallothermy transfers O between oxides. Count the whole melt
+        # transition: sum(n_i * O_i) / 2 on credits minus debits [mol O2].
+        # For 2 Na + FeO -> Na2O + Fe this is +n_Na/4 - n_Fe/2 = 0.
+        # Equivalently metal input costs n_Na/4 and Fe export frees n_Fe/2.
+        # K, Cr/Ti targets and Mg -> MgO cancel by the same atom balance.
+        # Only oxygen crossing the melt boundary survives this difference.
+        # Evaporation has separate cation and oxygen export terms.
         debit_o2_equiv_mol = self._transition_account_o2_equiv_mol(
             transition,
             side='debits',
             account='process.cleaned_melt',
-            species_filter=target_set,
         )
         credit_o2_equiv_mol = self._transition_account_o2_equiv_mol(
             transition,
             side='credits',
             account='process.cleaned_melt',
-            species_filter=target_set,
         )
-        o2_equiv_mol = -(debit_o2_equiv_mol - credit_o2_equiv_mol)
-        if abs(o2_equiv_mol) <= OXYGEN_RESERVOIR_NOOP_MOL:
+        o2_equiv_mol = credit_o2_equiv_mol - debit_o2_equiv_mol
+        if self._o2_equivalent_residual_is_roundoff(
+            o2_equiv_mol, debit_o2_equiv_mol + credit_o2_equiv_mol,
+        ):
             return {}
         return {str(label): o2_equiv_mol}
 
@@ -3097,7 +3108,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         *,
         side: str,
         account: str,
-        species_filter: set[str] | None = None,
     ) -> float:
         if side not in {'debits', 'credits'}:
             raise ValueError(f"transition side must be 'debits' or 'credits', got {side!r}")
@@ -3108,8 +3118,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 continue
             for species, kg in lot.species_kg.items():
                 species_name = str(species)
-                if species_filter is not None and species_name not in species_filter:
-                    continue
                 formula = resolve_species_formula(
                     species_name,
                     self.species_formula_registry,
@@ -3535,13 +3543,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         transition: LedgerTransition,
         *,
         label: str,
-        target_oxides: Tuple[str, ...],
         exchange_direction: str,
     ) -> OxygenReservoirState | None:
         terms = self._cleaned_melt_reduction_source_terms_from_transition(
             transition,
             label=label,
-            target_oxides=target_oxides,
         )
         if not terms:
             return None
@@ -6132,10 +6138,34 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             x_m = base_fO2_log * math.log(10.0)
             upper_bound = self._melt_redox_fO2_upper_bound_log()
             delta_to_bound = (upper_bound - base_fO2_log) * math.log(10.0)
+            lower_bound = None
+            if net_o2_equiv_mol < 0.0:
+                extent = self._compute_native_fe_saturation_extent(
+                    T_K=T_K, fO2_log=base_fO2_log,
+                )
+                activity = extent['native_fe_state'].get('native_fe_activity')
+                if extent['feo_available_mol'] > 0.0 and activity:
+                    # At Fe saturation further reduction makes Fe metal.
+                    # A reducing tangent cannot raise an already lower state.
+                    lower_bound = min(
+                        base_fO2_log, feo_iw_log10_fO2_bar(T_K, a_feo=activity),
+                    )
+                    delta_to_floor = (lower_bound - base_fO2_log) * math.log(10.0)
             # Compare in mol BEFORE division: even a finite oxygen source
             # divided by a collapsing C_m can overflow. The finite Kress
             # ledger split below owns the actual uptake, not this tangent.
-            if net_o2_equiv_mol >= C_m * delta_to_bound:
+            if lower_bound is not None and net_o2_equiv_mol < C_m * delta_to_floor:
+                applied_delta_ln = delta_to_floor
+                candidate_fO2_log = lower_bound
+                unapplied = net_o2_equiv_mol - C_m * applied_delta_ln
+                notice = _FeFeOSaturationNotice(
+                    context='fe_feo_saturation',
+                    candidate_fO2_log=candidate_fO2_log,
+                    unapplied_mol_o2_equiv=unapplied,
+                )
+                skip_reason = notice['context']
+                refusal_context = dict(notice)
+            elif net_o2_equiv_mol >= C_m * delta_to_bound:
                 applied_delta_ln = delta_to_bound
                 candidate_fO2_log = upper_bound
             else:
@@ -6180,21 +6210,26 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     )
                 )
         if terms:
-            if skip_reason:
+            skipped = terms if skip_reason else {}
+            if skip_reason == 'fe_feo_saturation':
+                # Attribute the unspent reduction to the negative legs in
+                # proportion to their doses. Oxidizing legs still apply fully.
+                reducing = sum(mol for mol in terms.values() if mol < 0.0)
+                skipped = {
+                    label: mol * (unapplied / reducing)
+                    for label, mol in terms.items() if mol < 0.0
+                }
+            if skipped:
                 self._accumulate_redox_source_terms_for_hour(
-                    '_redox_source_skipped_terms_this_hr',
-                    terms,
+                    '_redox_source_skipped_terms_this_hr', skipped,
                 )
-                self._record_redox_source_skip_reasons_for_hour(
-                    terms,
-                    skip_reason,
-                )
+                self._record_redox_source_skip_reasons_for_hour(skipped, skip_reason)
                 if refusal_context:
                     self._redox_source_refusal_context_this_hr = refusal_context
-            else:
+            if not skip_reason or skip_reason == 'fe_feo_saturation':
                 self._accumulate_redox_source_terms_for_hour(
                     '_redox_source_applied_terms_this_hr',
-                    terms,
+                    {k: v - skipped.get(k, 0.0) for k, v in terms.items()},
                 )
             reservoir.exchange_direction = (
                 self._composed_oxygen_reservoir_direction(

@@ -40,6 +40,7 @@ from simulator.fe_redox import (
     KRESS91_LN_FO2_COEFFICIENT,
 )
 from simulator.melt_backend.base import InternalAnalyticalBackend
+from simulator.oxygen_buffers import feo_iw_log10_fO2_bar
 from simulator.physical_constants import (
     CELSIUS_TO_KELVIN_OFFSET,
     GAS_CONSTANT,
@@ -3289,14 +3290,22 @@ def test_nonfinite_reservoir_fo2_raises_accounting_error_with_attribution() -> N
 
 
 def test_c3_na_source_term_comes_from_committed_transition() -> None:
-    sim = _make_sim(additives_kg={"Na": 12.0})
+    # One hour withdraws one third of the shuttle inventory.
+    sim = _make_sim(additives_kg={"Na": 3 * 649.2 * MOLAR_MASS["Na"] / 1000})
+    account = "process.cleaned_melt"
+    initial = sim.atom_ledger.physical_mol_by_account(account)["FeO"]
+    sim.atom_ledger.load_external_mol(
+        account, {"FeO": 2359.0 - initial},
+        source="C3 dose fixture", material_origin="feedstock",
+    )
+    sim._project_extraction_melt()
     sim._init_shuttle_inventory(CampaignPhase.C3_NA)
     sim.melt.campaign = CampaignPhase.C3_NA
     sim.melt.temperature_C = 1150.0
-    sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = -11.0
+    reservoir = sim.melt.oxygen_reservoir
+    reservoir.melt_intrinsic_fO2_log = -11.0
+    reservoir.reference_T_K = 1423.15
     sim._sync_oxygen_reservoir_mirror()
-    before_fO2 = sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log
-    before_native = sim._compute_fe_redox_split_diagnostic()["native_fe_frac"]
     transitions_before = len(sim.atom_ledger.transitions)
 
     sim._shuttle_inject_Na(target_stage="feo_cleanup", liquid_fraction=1.0)
@@ -3304,36 +3313,41 @@ def test_c3_na_source_term_comes_from_committed_transition() -> None:
     transition = sim.atom_ledger.transitions[-1]
     assert len(sim.atom_ledger.transitions) == transitions_before + 1
     assert transition.name == "c3_na_shuttle_reduction"
-    feo_mol = _cleaned_melt_debit_mol(sim, transition, "FeO")
-    expected_source = -0.5 * feo_mol
-    label = "redox_source:c3_na_shuttle_reduction"
+    transition.validate_conservation(sim.species_formula_registry)
+    assert _cleaned_melt_debit_mol(sim, transition, "FeO") == pytest.approx(324.6)
+    assert _transition_account_species_mol(
+        sim, transition, side="credits", account=account, species="Na2O",
+    ) == pytest.approx(324.6)
+    assert sim.atom_ledger.physical_mol_by_account(account)["FeO"] == pytest.approx(
+        2359.0 - 324.6
+    )
     reservoir = sim.melt.oxygen_reservoir
-    breakdown = sim._redox_source_breakdown_diagnostic()
+    assert reservoir.redox_source_net_mol_o2_equiv == 0.0
+    assert reservoir.redox_source_delta_ln_fO2 == 0.0
+    assert reservoir.melt_intrinsic_fO2_log == -11.0
+    state = sim._compute_native_fe_saturation_extent()["native_fe_state"]
+    assert reservoir.melt_intrinsic_fO2_log >= feo_iw_log10_fO2_bar(
+        1423.15, a_feo=state["native_fe_activity"],
+    )
 
-    assert feo_mol > 0.0
-    assert breakdown["terms_mol_o2_equiv_by_label"][label] == pytest.approx(
-        expected_source
-    )
-    assert reservoir.redox_source_terms_mol_o2_equiv[label] == pytest.approx(
-        expected_source
-    )
-    # Continuous freeze-gate liquid_fraction (0.5.9 / 6d72725) gives real mush
-    # capacity at 1150 C for lunar mare (solidus ~916 C, liquidus ~1370 C), so
-    # the committed C3-Na O2-equiv source term applies through the integrator
-    # (delta_ln = n_O2 / C_m). The bbf0134 inversion to no_melt_redox_capacity
-    # was an env-dependent retune (floor fallback when MAGEMin was unavailable);
-    # with a real liquidus curve the applied path is the correct invariant.
-    assert reservoir.melt_redox_capacity_mol_per_ln_fO2 > OXYGEN_RESERVOIR_NOOP_MOL
-    assert reservoir.redox_source_delta_ln_fO2 == pytest.approx(
-        expected_source / reservoir.melt_redox_capacity_mol_per_ln_fO2
-    )
-    assert reservoir.redox_source_terms_applied is True
-    assert reservoir.redox_source_skipped_terms_mol_o2_equiv == {}
-    assert reservoir.melt_intrinsic_fO2_log < before_fO2
-    assert sim._compute_fe_redox_split_diagnostic()["native_fe_frac"] > before_native
-    assert breakdown["ferric_divergence"]["status"] == "ok"
-    assert breakdown["ferric_divergence"]["sampling_context"] == (
-        "current_ledger_vs_current_reservoir"
+
+def test_reducing_tangent_stops_at_fe_feo_and_reports_excess(monkeypatch):
+    sim = _make_sim()
+    sim.melt.temperature_C = 1150.0
+    sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = -10.0
+    sim.melt.oxygen_reservoir.reference_T_K = 1423.15
+    sim._sync_oxygen_reservoir_mirror()
+    state = sim._compute_native_fe_saturation_extent()["native_fe_state"]
+    floor = feo_iw_log10_fO2_bar(1423.15, a_feo=state["native_fe_activity"])
+    monkeypatch.setattr(sim, "_melt_redox_source_capacity_mol_per_ln_fO2", lambda **_: 1.0)
+    label = "redox_source:test_reductant_sink"
+    reservoir = sim._apply_oxygen_reservoir_redox_source_terms({label: -162.3})
+    applied = (floor + 10.0) * math.log(10.0)
+    assert reservoir.melt_intrinsic_fO2_log == pytest.approx(floor)
+    assert reservoir.redox_source_applied_terms_mol_o2_equiv[label] == pytest.approx(applied)
+    assert reservoir.redox_source_skip_reason == "fe_feo_saturation"
+    assert reservoir.redox_source_refusal_context["unapplied_mol_o2_equiv"] == pytest.approx(
+        -162.3 - applied
     )
 
 
@@ -3374,10 +3388,7 @@ def test_c3_na_source_terms_preserve_same_hour_exchange_observables() -> None:
     reservoir = snapshot.oxygen_reservoir
     label = "redox_source:c3_na_shuttle_reduction"
 
-    # Same-hour exchange observables must survive the subsequent C3-Na source
-    # term: k_O / tau / exchange mol / headspace pO2 are frozen from the
-    # earlier passive exchange; only exchange_direction is composed with the
-    # applied redox-source label.
+    # The balanced shuttle leaves all earlier exchange observables intact.
     assert reservoir["k_O_m_s"] == pytest.approx(k_O_m_s)
     assert reservoir["tau_hr"] == pytest.approx(tau_hr)
     assert reservoir["exchange_o2_mol"] == pytest.approx(exchange_o2_mol)
@@ -3386,12 +3397,10 @@ def test_c3_na_source_terms_preserve_same_hour_exchange_observables() -> None:
     assert reservoir["headspace_transport_pO2_bar"] == pytest.approx(
         transport_pO2
     )
-    assert reservoir["exchange_direction"].split("|")[0] == exchange_direction
-    assert label in reservoir["exchange_direction"].split("|")
-    assert label in reservoir["redox_source_terms_mol_o2_equiv"]
-    assert label in reservoir["redox_source_applied_terms_mol_o2_equiv"]
+    assert reservoir["exchange_direction"] == exchange_direction
+    assert label not in reservoir["redox_source_terms_mol_o2_equiv"]
+    assert label not in reservoir["redox_source_applied_terms_mol_o2_equiv"]
     assert reservoir["redox_source_skipped_terms_mol_o2_equiv"] == {}
-    assert reservoir["redox_source_terms_applied"] is True
 
 
 def test_c3_k_source_term_comes_from_committed_transition() -> None:
@@ -3408,9 +3417,7 @@ def test_c3_k_source_term_comes_from_committed_transition() -> None:
     feo_mol = _cleaned_melt_debit_mol(sim, transition, "FeO")
     label = "redox_source:c3_k_shuttle_reduction"
     assert feo_mol > 0.0
-    assert sim._redox_source_breakdown_diagnostic()[
-        "terms_mol_o2_equiv_by_label"
-    ][label] == pytest.approx(-0.5 * feo_mol)
+    assert label not in sim.melt.oxygen_reservoir.redox_source_terms_mol_o2_equiv
 
 
 def test_c3_na_cr_ti_source_term_scales_each_target_oxide() -> None:
@@ -3432,34 +3439,14 @@ def test_c3_na_cr_ti_source_term_scales_each_target_oxide() -> None:
     feo_mol = _cleaned_melt_debit_mol(sim, transition, "FeO")
     cr2o3_mol = _cleaned_melt_debit_mol(sim, transition, "Cr2O3")
     tio2_mol = _cleaned_melt_debit_mol(sim, transition, "TiO2")
-    expected_cr2o3_source = -1.5 * cr2o3_mol
-    expected_tio2_source = -1.0 * tio2_mol
-    expected_total_source = (
-        (-0.5 * feo_mol)
-        + expected_cr2o3_source
-        + expected_tio2_source
-    )
-    cr2o3_terms = sim._cleaned_melt_reduction_source_terms_from_transition(
-        transition,
-        label="cr2o3_component",
-        target_oxides=("Cr2O3",),
-    )
-    tio2_terms = sim._cleaned_melt_reduction_source_terms_from_transition(
-        transition,
-        label="tio2_component",
-        target_oxides=("TiO2",),
-    )
-
-    assert transition.name == "c3_na_shuttle_reduction"
     assert cr2o3_mol > 0.0
     assert tio2_mol == pytest.approx(0.0)
-    assert cr2o3_terms["cr2o3_component"] == pytest.approx(
-        expected_cr2o3_source
-    )
-    assert tio2_terms == {}
-    assert sim._redox_source_breakdown_diagnostic()[
-        "terms_mol_o2_equiv_by_label"
-    ][label] == pytest.approx(expected_total_source)
+    assert _transition_account_species_mol(
+        sim, transition, side="credits", account="process.cleaned_melt", species="Na2O",
+    ) == pytest.approx(feo_mol + 3 * cr2o3_mol + 2 * tio2_mol)
+    assert sim._cleaned_melt_reduction_source_terms_from_transition(
+        transition, label=label,
+    ) == {}
 
 
 def test_runner_reads_redox_source_breakdown() -> None:
@@ -3467,13 +3454,13 @@ def test_runner_reads_redox_source_breakdown() -> None:
     sim._init_shuttle_inventory(CampaignPhase.C3_NA)
     sim.melt.campaign = CampaignPhase.C3_NA
     sim.melt.temperature_C = 1150.0
-    sim._shuttle_inject_Na(target_stage="feo_cleanup", liquid_fraction=1.0)
+    sim._apply_oxygen_reservoir_redox_source_terms({"redox_source:test": -0.01})
     snapshot = sim._make_snapshot()
     snapshot.fe_redox_split = sim._compute_fe_redox_split_diagnostic()
 
     summary = build_per_hour_summary(sim, snapshot, include_fe_redox_split=True)
 
-    label = "redox_source:c3_na_shuttle_reduction"
+    label = "redox_source:test"
     breakdown = summary["redox_source_breakdown"]
     assert label in breakdown["terms_mol_o2_equiv_by_label"]
     assert breakdown["terms_mol_o2_equiv_by_label"][label] < 0.0
@@ -3499,7 +3486,7 @@ def test_redox_source_breakdown_stamp_survives_campaign_transition_seam() -> Non
     sim._sync_oxygen_reservoir_mirror()
 
     sim._reset_redox_source_diagnostics_for_hour()
-    sim._shuttle_inject_Na(target_stage="feo_cleanup", liquid_fraction=1.0)
+    sim._apply_oxygen_reservoir_redox_source_terms({"redox_source:test": -0.01})
     sim.melt.hour += 1
     sim.melt.campaign_hour += 1
     sim._stamp_redox_source_context_for_current_state(force=True)
@@ -3617,7 +3604,6 @@ def test_c6_primary_source_term_from_transition_and_back_reduction_nets_zero(
     assert sim._cleaned_melt_reduction_source_terms_from_transition(
         primary,
         label=primary_label,
-        target_oxides=("Al2O3", "MgO"),
     ) == {}
     assert primary_label not in breakdown.get(
         "terms_mol_o2_equiv_by_label", {}
@@ -3632,7 +3618,7 @@ def test_c6_primary_source_term_from_transition_and_back_reduction_nets_zero(
     )
 
 
-def test_c3_na_melt_credit_does_not_cancel_reduction_source() -> None:
+def test_c3_na_melt_credit_cancels_reduction_source() -> None:
     sim = _make_sim(additives_kg={"Na": 12.0})
     sim._init_shuttle_inventory(CampaignPhase.C3_NA)
     sim.melt.campaign = CampaignPhase.C3_NA
@@ -3667,9 +3653,7 @@ def test_c3_na_melt_credit_does_not_cancel_reduction_source() -> None:
     assert feo_mol > 0.0
     assert residue_na2o_mol == pytest.approx(0.0)
     assert cleaned_na2o_mol == pytest.approx(feo_mol)
-    assert sim._redox_source_breakdown_diagnostic()[
-        "terms_mol_o2_equiv_by_label"
-    ][label] == pytest.approx(-0.5 * feo_mol)
+    assert label not in sim.melt.oxygen_reservoir.redox_source_terms_mol_o2_equiv
 
 
 @pytest.mark.parametrize(
