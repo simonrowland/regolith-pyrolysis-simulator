@@ -1165,7 +1165,7 @@ def test_tier_c_ood_without_uncertainty_preserves_value_or_missing_input_refusal
     assert notice["certified_band"] is None
 
 
-@pytest.mark.parametrize("temperature_K", [1673.15, 498.15])
+@pytest.mark.parametrize("temperature_K", [1673.15, 1523.15, 498.15])
 def test_fe_shadow_below_liquidus_keeps_the_liquid_number_and_the_notice(temperature_K) -> None:
     composition = {
         "SiO2": 50.0,
@@ -1201,6 +1201,11 @@ def test_fe_shadow_below_liquidus_keeps_the_liquid_number_and_the_notice(tempera
         state=state,
     )
     result = shadow.results_by_component["FeO"]
+    if temperature_K == 498.15:
+        # C0 is outside the shadow calibration. No liquid number is consumed.
+        assert result.refusal_code is ActivityRefusalCode.REDOX_MODEL_OUT_OF_DOMAIN
+        assert result.value is None
+        return
     expected = kress91_ferrous_feo_activity(
         comp_wt=composition,
         fO2_log=intrinsic_log10,
