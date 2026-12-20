@@ -6767,8 +6767,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'sampling_context': 'current_ledger_vs_current_reservoir',
                 'warning': False,
             }
-        split = self._compute_fe_redox_split_diagnostic()
-        implied = max(0.0, min(1.0, float(split.get('ferric_frac', 0.0) or 0.0)))
+        # Snapshot bookkeeping runs after the liquidus gate hour advances.
+        # Ferric divergence needs only Kress, never native Fe saturation.
+        comp, T_K, pressure_bar, fO2_log = self._fe_redox_diagnostic_inputs()
+        implied = 0.0
+        if T_K > 0.0 and self._feot_equivalent_wt_pct(comp) > 0.0:
+            fraction = self._fe3_over_sigma_fe_at_fO2(
+                comp, T_K=T_K, pressure_bar=pressure_bar, fO2_log=fO2_log,
+            )
+            implied = max(0.0, min(1.0, fraction))
         ledger = (2.0 * fe2o3_mol) / oxidized_fe_mol
         delta = implied - ledger
         warning = abs(delta) > threshold
@@ -7846,10 +7853,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             vacuum_floor_bar=self._oxygen_numerical_floor_bar(),
         )
 
-    def _compute_fe_redox_split_diagnostic(
-        self,
-        temperature_K: Optional[float] = None,
-    ) -> Dict[str, Any]:
+    def _fe_redox_diagnostic_inputs(
+        self, temperature_K: Optional[float] = None,
+    ) -> tuple[Mapping[str, float], float, float, float]:
         T_K = (
             float(temperature_K)
             if temperature_K is not None
@@ -7874,6 +7880,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         pressure_bar = floor_vacuum_pressure_bar(
             diagnostic_pressure_bar,
             floor_bar=self._vacuum_floor_bar(),
+        )
+        return comp, T_K, pressure_bar, fO2_log
+
+    def _compute_fe_redox_split_diagnostic(
+        self,
+        temperature_K: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        comp, T_K, pressure_bar, fO2_log = (
+            PyrolysisSimulator._fe_redox_diagnostic_inputs(self, temperature_K)
         )
         log_iw = legacy_iw_log10_fO2_bar(
             T_K,

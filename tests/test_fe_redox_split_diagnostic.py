@@ -341,3 +341,32 @@ def test_kress91_extreme_reducing_fo2_does_not_underflow_crash() -> None:
     oxidising = kress91_fe3_over_sigma_fe(fO2_log=-2.0, **kwargs)
     assert 0.0 <= mild <= 1.0
     assert oxidising > mild
+
+
+def test_c0_all_cold_feo_evaluations_carry_liquid_notice(monkeypatch):
+    from simulator import fe_redox
+
+    sim = _make_sim("lunar_mare_low_ti", temperature_C=25.0)
+    sim.start_campaign(CampaignPhase.C0)
+    original = fe_redox._calphad_feo_activity_components
+    cold = []
+
+    def observe(**kwargs):
+        result = original(**kwargs)
+        if kwargs["T_K"] == pytest.approx(498.15) and "gamma_FeO" in result:
+            cold.append(result)
+        return result
+
+    monkeypatch.setattr(fe_redox, "_calphad_feo_activity_components", observe)
+    snapshot = sim.step()
+    assert snapshot.temperature_C == pytest.approx(225.0)
+    assert cold
+    for result in cold:
+        band = result["gamma_FeO"]["holzheid"]
+        assert band["central"] == pytest.approx(49.2, rel=0.001)
+        assert band["authority_level"] == "extrapolated"
+        assert any(
+            notice["kind"] == "liquid_model_below_liquidus"
+            and notice["authority"] == "extrapolated"
+            for notice in result["notices"]
+        )
