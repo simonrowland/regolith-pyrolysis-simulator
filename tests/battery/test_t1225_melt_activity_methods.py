@@ -340,7 +340,9 @@ def test_activity_notice_follows_selected_point(tmp_path, point_basis, identity_
         point_conditions={**row.point_conditions, "composition": replace(point, state=state)},
     )
     request = activity_request_for_engine(
-        migrated.experiments[row.experiment_id], row, Engine.INTERNAL_ANALYTICAL.value
+        migrated.experiments[row.experiment_id],
+        fusion_comparison_reference(row, engine=Engine.INTERNAL_ANALYTICAL),
+        Engine.INTERNAL_ANALYTICAL.value,
     )
     context = ScoreContext(
         migrated.works, migrated.experiments, {row.observation_id: row}, benches=migrated.benches
