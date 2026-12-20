@@ -234,6 +234,7 @@ def test_isolated_migration_scores_numeric_glass_components_and_preserves_condit
         assert row.identity.species.phase.is_value and row.identity.species.phase.value.value == "glass"
         assert row.identity.subtype.is_value and row.identity.subtype.value == "wt_percent"
         assert row.identity.temperature_K.is_value and row.identity.temperature_K.value == Decimal("1713.15")
+        assert row.identity.composition is not None and row.identity.composition.is_unknown
         assert row.locator.page == 41 and row.locator.pdf_page_index == 40
         assert row.experiment_id is not None
         experiment_ids.setdefault(sample, set()).add(row.experiment_id)
@@ -298,6 +299,55 @@ def test_isolated_migration_scores_numeric_glass_components_and_preserves_condit
     assert len(experiment_ids) == 12
     assert all(len(ids) == 1 for ids in experiment_ids.values())
     assert len({next(iter(ids)) for ids in experiment_ids.values()}) == 12
+
+    table1_values = {
+        name: dict(zip(TABLE1_COLUMNS, cells, strict=True))
+        for name, cells in TABLE1_GRID
+    }
+    material_rows = {
+        "Chr-MORB": (
+            ("S2 chromite (31 analyses)", "S2 chromite"),
+            ("MORB 3786/3 (Emission-ICP)", "MORB 3786/3"),
+        ),
+        "Chr-DiAn": (
+            ("S2 chromite (31 analyses)", "S2 chromite"),
+            ("Di63An37 glass (15 analyses)", "Di63An37 glass"),
+        ),
+        "Cr2O3-MORB": (
+            ("Cr2O3 crystals (19 analyses)", "Cr2O3 crystals"),
+            ("MORB 3786/3 (Emission-ICP)", "MORB 3786/3"),
+        ),
+        "Cr2O3-DiAn": (
+            ("Cr2O3 crystals (19 analyses)", "Cr2O3 crystals"),
+            ("Di63An37 glass (15 analyses)", "Di63An37 glass"),
+        ),
+    }
+    experiments_by_local_id = {
+        experiment.experiment_id.rsplit("::", 1)[-1]: experiment
+        for experiment in migrator.result.experiments.values()
+    }
+    for sample, system, _buffer, _cells in TABLE3_GRID:
+        experiment = experiments_by_local_id[f"zagrtdenov_2020_{sample}"]
+        initial = experiment.sample.initial_composition
+        assert initial is not None and initial.state.is_unknown
+        assert initial.locator is not None
+        assert initial.locator.page == 39
+        assert initial.locator.published_page == 39
+        assert initial.locator.pdf_page_index == 38
+        assert initial.locator.table == "1"
+        reason = initial.state.reason or ""
+        note = initial.locator.note or ""
+        assert f"row {sample}" in note
+        assert "no complete vector is derived" in note
+        for material, short_name in material_rows[system]:
+            missing = [
+                formula
+                for formula in FORMULAS
+                if table1_values[material][formula] is None
+            ]
+            assert missing
+            assert f"Table 1 {short_name} omits" in reason
+            assert all(formula in reason for formula in missing)
     assert observations["zagrtdenov_2020_E23_na2o"].uncertainty.verbatim["sigma"] == "0.03"
     assert observations["zagrtdenov_2020_E23_k2o"].uncertainty.verbatim["sigma"] == "0.02"
     assert observations["zagrtdenov_2020_E23_cr2o3"].uncertainty.verbatim["sigma"] == "0.01"
