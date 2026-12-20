@@ -5953,11 +5953,11 @@ class PT1PersistentEquilibriumStore:
                             scope="full",
                         )
                     except PT1PersistentStoreCorrupt as exc:
-                        # A decoded equilibrium neighbour with incompatible
-                        # authority cannot contribute to this interpolation.
-                        # Stored-byte and index corruption remain fatal.
-                        if artifact == "equilibrium_post_record" and isinstance(
-                            exc.__cause__, PT0CacheCollision
+                        collision = exc.__cause__
+                        if (
+                            artifact == "equilibrium_post_record"
+                            and isinstance(collision, PT0CacheCollision)
+                            and isinstance(collision.__cause__, _ReducedRealAuthorityMismatch)
                         ):
                             continue
                         raise
@@ -8210,6 +8210,10 @@ def physics_control_rung_error_budget(
     return result
 
 
+class _ReducedRealAuthorityMismatch(RuntimeError):
+    """A valid authority belongs to a different replay namespace."""
+
+
 def validate_reduced_real_equilibrium_record_key(
     artifact: str,
     key: Mapping[str, Any],
@@ -8253,22 +8257,25 @@ def validate_reduced_real_equilibrium_record_key(
     }[typed_family]
     evidence_class = str(authority.get("evidence_class") or "")
     backend_family = str(authority.get("backend_family") or "")
-    if (
-        evidence_class != expected_evidence
-        or backend_family != typed_family.value
-        or namespace_family != typed_family.value
-    ):
-        raise RuntimeError(
+    provider = authority.get("provider", {})
+    if not isinstance(provider, Mapping):
+        provider = {}
+    provider_matches = _row_provider_matches_family(provider, typed_family)
+    labels_match = (
+        evidence_class == expected_evidence and backend_family == typed_family.value
+    )
+    if not labels_match or namespace_family != typed_family.value:
+        message = (
             "PT-1 reduced-real equilibrium_post_record authority/namespace "
             "mismatch: "
             f"evidence={evidence_class!r}, backend_family={backend_family!r}, "
             f"validated_backend_family={typed_family.value!r}, "
             f"namespace={namespace_id!r}."
         )
-    provider = authority.get("provider", {})
-    if not isinstance(provider, Mapping):
-        provider = {}
-    if not _row_provider_matches_family(provider, typed_family):
+        if labels_match and provider_matches:
+            raise _ReducedRealAuthorityMismatch(message)
+        raise RuntimeError(message)
+    if not provider_matches:
         resolved_provider_id = str(
             provider.get("resolved_provider_id") or ""
         ).strip()

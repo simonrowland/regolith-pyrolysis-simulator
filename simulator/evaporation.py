@@ -4276,6 +4276,14 @@ class EvaporationMixin:
                 'catalog_continuation_flux_species', ()
             ) or ()
         )
+
+        def clear_catalog_continuation(species: str) -> None:
+            continued = flux_overlay_report['catalog_continuation_flux_species']
+            if species in continued:
+                continued.remove(species)
+            sources = flux_overlay_report.get('selected_pressure_source_by_species', {})
+            sources.pop(species, None)
+
         # Preserve input-side membership and notices before the first
         # surface closure. Each capacity trial re-evaluates cap proofs
         # against its own pressure vector from this uncapped baseline.
@@ -4925,16 +4933,12 @@ class EvaporationMixin:
                             fresh_evaluation_id
                         )
                         if species in catalog_continuation_species:
-                            continued = flux_overlay_report['catalog_continuation_flux_species']
-                            if species in continued:
-                                continued.remove(species)
-                            sources = flux_overlay_report.setdefault(
-                                'selected_pressure_source_by_species', {}
-                            )
+                            clear_catalog_continuation(species)
                             if isinstance(response_sources, Mapping) and species in response_sources:
+                                sources = flux_overlay_report.setdefault(
+                                    'selected_pressure_source_by_species', {}
+                                )
                                 sources[species] = response_sources[species]
-                            else:
-                                sources.pop(species, None)
                     unknown_absence_snapshot_species.discard(species)
                     continue
                 if (
@@ -5012,9 +5016,7 @@ class EvaporationMixin:
                 )
                 evaluation_id_by_species.pop(species, None)
                 if species in catalog_continuation_species:
-                    flux_overlay_report.get(
-                        'selected_pressure_source_by_species', {}
-                    ).pop(species, None)
+                    clear_catalog_continuation(species)
             if provider_result is None and iteration_snapshots:
                 # Green closes a retained batch publication with the source
                 # fO2 that accompanied that same evaluation. When no provider

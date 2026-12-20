@@ -436,6 +436,48 @@ def test_pt1_put_writes_missing_authority_shape_then_reader_misses(
     ) is None
 
 
+def test_pt1_neighbor_skips_foreign_authority_but_raises_on_invalid_schema(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "neighbor-authority.sqlite"
+    query = _interpolation_key("query", feo_fraction=0.20, temperature_K=1500.0)
+    low = _interpolation_key("low", feo_fraction=0.20, temperature_K=1490.0)
+    high = _interpolation_key("high", feo_fraction=0.20, temperature_K=1510.0)
+    foreign = _interpolation_key("foreign", feo_fraction=0.20, temperature_K=1499.0)
+    _put_interpolation_row(db_path, low, liquid_fraction=0.7, sio_pa=7.0)
+    _put_interpolation_row(db_path, high, liquid_fraction=0.71, sio_pa=7.05)
+    _put_interpolation_row(db_path, foreign, liquid_fraction=0.7, sio_pa=7.0)
+    payload = _interpolation_payload(liquid_fraction=0.7, sio_pa=7.0)
+    payload["authority"]["backend_family"] = "thermoengine"
+    payload["authority"]["backend"] = {
+        "backend_name": "ThermoEngineBackend",
+        "backend_class": "simulator.melt_backend.thermoengine.ThermoEngineBackend",
+    }
+    store = PT1PersistentEquilibriumStore(db_path)
+
+    def scan():
+        data = canonical_json_bytes(payload)
+        key_hash = hashlib.sha256(canonical_json_bytes(foreign)).hexdigest()
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+                (data, hashlib.sha256(data).hexdigest(), key_hash),
+            )
+        return store._list_interpolation_candidates(
+            artifact="equilibrium_post_record",
+            replay_scope_sha256=rci.replay_scope_for_interpolation(query),
+            query_key=query,
+        )
+
+    candidates = scan()
+    assert len(candidates) == 2
+    assert rci.attempt_cached_interpolation(query, candidates) is not None
+    payload["authority"]["schema"] = "invalid-schema"
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt, match="reduced-real-authority-v1"):
+        scan()
+
+
 def test_pt1_invalid_stored_authority_schema_is_loud_and_not_replaceable(
     tmp_path: Path,
 ) -> None:

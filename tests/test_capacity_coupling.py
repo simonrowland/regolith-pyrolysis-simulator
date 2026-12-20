@@ -1643,6 +1643,7 @@ def test_interval_transport_without_closure_uses_only_recorded_refresh(
         'mixed-ok',
         'catalog-continuation',
         'catalog-replaced',
+        'catalog-refused',
         'mixed-unavailable',
         'mixed-missing-map',
         'mixed-partial-ok',
@@ -1682,7 +1683,9 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
     if dropped:
         sim._last_vapor_pressure_diagnostic['pO2_bar'] = 0.001
         sim._evaluated_transport_pO2_bar = 0.001
-    catalog_admitted = publication_case in {'catalog-continuation', 'catalog-replaced'}
+    catalog_admitted = publication_case in {
+        'catalog-continuation', 'catalog-replaced', 'catalog-refused',
+    }
     if catalog_admitted:
         equilibrium.vapor_pressures_Pa.pop('Na')
         sim._last_vapor_pressure_diagnostic['vapor_pressures_Pa'] = dict(
@@ -1786,7 +1789,7 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             prices = partial_final_pressures
         elif response_index >= 3:
             prices = provider_prices[3]
-        elif publication_case == 'catalog-continuation':
+        elif publication_case in {'catalog-continuation', 'catalog-refused'}:
             prices = {'Fe': 1200.0, 'SiO': 300.0}
         elif response_index == 0 and dropped:
             prices = {
@@ -1831,6 +1834,8 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             'source_reaction_fO2_bar': 0.001,
             'pO2_bar': final_pO2_bar,
         }
+        if publication_case == 'catalog-refused':
+            diagnostic['provider_outcomes_by_species'] = {'Na': {'status': 'refused'}}
         if diagnostic['status'] == 'out_of_domain':
             diagnostic['flags'] = {'calibration': 'extrapolated'}
         result = SimpleNamespace(
@@ -1865,6 +1870,7 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         classify_calls += 1
         if classify_calls == 1 and publication_case not in {
             'catalog-continuation',
+            'catalog-refused',
             'single-evaluation',
             'single-evaluation-out-of-domain',
             'single-evaluation-out-of-domain-partial',
@@ -1913,6 +1919,12 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         assert pressures['Na'] == 300.0
         assert equilibrium.vapor_pressures_Pa == {'Fe': 1200.0, 'SiO': 300.0}
         assert not notices
+        return
+
+    if publication_case == 'catalog-refused':
+        assert 'Na' not in pressures
+        assert report['catalog_continuation_flux_species'] == []
+        assert 'Na' not in report['selected_pressure_source_by_species']
         return
 
     if publication_case == 'catalog-replaced':
