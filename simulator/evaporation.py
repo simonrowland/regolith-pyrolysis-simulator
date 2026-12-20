@@ -4486,6 +4486,7 @@ class EvaporationMixin:
             and snapshot.pressure_Pa is not None
         }
         provider_evaluations: dict[int, tuple[Any, ...]] = {}
+        unclosed_species: set[str] = set()
         next_evaluation_id = 1
         closure_transport_pO2_bar = None
         closure_succeeded = False
@@ -5063,6 +5064,8 @@ class EvaporationMixin:
                 for species, pressure in langmuir_surface.pressures_Pa.items()
                 if str(species) in active_species
             }
+            # A cap can prove zero without closing the raw carrier price.
+            unclosed_species.update(active_species.difference(closed_pressures))
             (
                 closed_pressures,
                 closure_failures,
@@ -5261,7 +5264,8 @@ class EvaporationMixin:
             closure_evaluation_ids = {
                 evaluation_id_by_species[species]
                 for species in current_publication.keys() | cap_proofs
-                if species in evaluation_id_by_species
+                if species not in unclosed_species
+                and species in evaluation_id_by_species
                 and (evaluation_id_by_species[species] != 0
                      or species not in catalog_continuation_species)
             }
@@ -5277,6 +5281,12 @@ class EvaporationMixin:
                     species for species in current_publication.keys() | cap_proofs
                     if evaluation_id_by_species.get(species) in fresh_ids
                 }
+
+            def can_publish(diagnostic: Mapping[str, Any] | None) -> bool:
+                # Publication copies the whole map, including non-contributing peers.
+                return diagnostic is not None and unclosed_species.isdisjoint(
+                    diagnostic['vapor_pressures_Pa']
+                )
 
             if len(closure_evaluation_ids) == 1:
                 evaluation_id = next(iter(closure_evaluation_ids))
@@ -5297,7 +5307,7 @@ class EvaporationMixin:
                             expected_publication_species(),
                         )
                     )
-                    if publishable_diagnostic is not None:
+                    if can_publish(publishable_diagnostic):
                         vapor_pressure_diagnostic = (
                             _publish_vapor_pressure_kernel_result(
                                 self,
@@ -5343,7 +5353,7 @@ class EvaporationMixin:
                             expected_publication_species(),
                         )
                     )
-                    if publishable_diagnostic is not None:
+                    if can_publish(publishable_diagnostic):
                         final_consumed_pO2_bar = (
                             pressure_vapour_evaluation_consumed(
                                 publishable_diagnostic,
@@ -5377,7 +5387,8 @@ class EvaporationMixin:
             differences = {
                 species: {'closure_Pa': price, 'published_Pa': published.get(species)}
                 for species, price in sorted(current_publication.items())
-                if price != published.get(species)
+                if species not in unclosed_species
+                and price != published.get(species)
                 and not (
                     species in catalog_continuation_species
                     and evaluation_id_by_species.get(species) == 0

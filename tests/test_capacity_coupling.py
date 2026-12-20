@@ -1021,7 +1021,8 @@ def test_failed_root_cap_needs_only_condensed_reference_and_film(
     assert controls["vapour_batch_flux_pressures_Pa"] == {}
 
 
-def test_live_failed_root_never_publishes_unclosed_carrier(monkeypatch):
+@pytest.mark.parametrize("sole_carrier", [False, True])
+def test_live_failed_root_never_publishes_unclosed_carrier(monkeypatch, sole_carrier):
     from simulator.langmuir_surface_oxygen import (
         _SurfaceOxygenBalanceNoRoot,
     )
@@ -1035,6 +1036,22 @@ def test_live_failed_root_never_publishes_unclosed_carrier(monkeypatch):
         "evaporation_series_resistance"
     ] = {"gas_resistance_enabled": True}
     _install_b1318_cap_zero_input(sim, "Fe")
+    if sole_carrier:
+        _restrict_real_capacity_catalog(sim, equilibrium, {"Fe"})
+        original = dict(equilibrium.vapor_pressures_Pa)
+        original_stamp = sim._evaluated_transport_pO2_bar
+        fresh = copy.deepcopy(sim._last_vapor_pressure_diagnostic)
+        fresh.update(status="ok", pO2_bar=1.0e-7, vapor_pressures_Pa={"Fe": 0.75})
+        assert original["Fe"] != 0.75
+        dispatches = []
+
+        def fresh_price(**kwargs):
+            dispatches.append(kwargs)
+            return SimpleNamespace(status="ok", diagnostic=fresh), fresh["pO2_bar"]
+
+        sim._dispatch_vapor_pressure_kernel_at_current_state = fresh_price
+        sim._vapor_pressure_dispatch_pO2_bar = lambda: fresh["pO2_bar"]
+        assert original_stamp != fresh["pO2_bar"]
     # Pin a failed-root film with two physical carriers. The literal total is
     # independent of the production projection: 60 kPa Fe + 50 kPa SiO.
     expected_partials = {"Fe": 60000.0, "SiO": 50000.0}
@@ -1111,6 +1128,13 @@ def test_live_failed_root_never_publishes_unclosed_carrier(monkeypatch):
     provider_rates = sim._last_evaporation_flux_diagnostic[
         "evaporation_flux_kg_hr"
     ]
+    if sole_carrier:
+        assert len(dispatches) == 1
+        assert equilibrium.vapor_pressures_Pa == original
+        assert sim._evaluated_transport_pO2_bar == original_stamp
+        assert provider_rates == {}
+        assert flux.species_kg_hr == {}
+        return
     assert provider_rates["Si"] > 0.0
     assert flux.species_kg_hr["Si"] == pytest.approx(provider_rates["Si"])
     assert "Fe" not in flux.species_kg_hr
