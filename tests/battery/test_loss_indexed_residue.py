@@ -1961,3 +1961,169 @@ def test_duration_pressure_interval_pin():
     assert decision.pressure_endpoint_low_Pa == 0.0025
     assert decision.pressure_endpoint_high_Pa == 0.01
     assert any("geometric_mean_Pa=0.005" in flag for flag in decision.flags)
+
+
+@pytest.mark.engine_cache_off
+def test_later_solver_failure_preserves_an_independently_callable_earlier_row(monkeypatch):
+    import scipy.integrate
+    from simulator.battery import residue
+
+    low, _high, rows = _isothermal_rows()
+    experiment = _experiment(
+        State.unknown("method unprinted"), regime="vacuum_chamber_pyrolysis"
+    )
+    _stub_fe_o2_engine(monkeypatch)
+    real_solve = scipy.integrate.solve_ivp
+    intervals = []
+
+    def fail_late(derivative, span, initial_state, **kwargs):
+        intervals.append(span)
+        if span[1] > 0.05:
+            return SimpleNamespace(success=False, message="injected failure after 5% loss")
+        return real_solve(derivative, span, initial_state, **kwargs)
+
+    monkeypatch.setattr(scipy.integrate, "solve_ivp", fail_late)
+
+    def predict(cache):
+        return residue.predict_knudsen_residue_composition(
+            "internal-analytical", low, experiment, rows, trajectory_cache=cache
+        )
+
+    expected = predict(None)
+    assert intervals == [(0.0, 0.05)]
+    intervals.clear()
+    cache = {}
+    early = predict(cache)
+    assert early["composition_wt_pct"] == pytest.approx(expected["composition_wt_pct"])
+    assert early["notices"] == expected["notices"]
+    with pytest.raises(residue.ResidueInventoryRefusal) as error:
+        residue.predict_knudsen_residue_composition(
+            "internal-analytical", _high, experiment, rows, trajectory_cache=cache
+        )
+    assert error.value.reason == "knudsen_extent_nonconvergence"
+    assert error.value.detail == "injected failure after 5% loss"
+    assert intervals == [(0.0, 0.05), (0.05, 0.2), (0.0, 0.2)]
+
+
+@pytest.mark.engine_cache_off
+def test_sharing_disabled_mutation_makes_the_existing_counter_assertion_fail(monkeypatch):
+    from simulator.battery import residue
+
+    monkeypatch.setattr(residue, "_isothermal_loss_series_targets", lambda *_: ())
+    assertion_line = "assert len(integrations) == 1"
+    with pytest.raises(AssertionError) as error:
+        test_isothermal_loss_series_shares_one_trajectory(monkeypatch)
+    assert assertion_line in str(error.traceback[-1].statement)
+
+
+@pytest.mark.engine_cache_off
+def test_below_ferric_release_sibling_preserves_valid_high_loss(monkeypatch):
+    from simulator.battery import residue
+
+    high, experiment, rows = _mass_percent_experiment(
+        (("SiO2", "50"), ("Fe2O3", "50")), "0.20"
+    )
+    low_loss = _observation(
+        "other-point::mass_loss_fraction",
+        Quantity.MASS_LOSS_FRACTION,
+        "2000",
+        "0.001",
+        evidence=EvidenceClass.FIGURE_ONLY,
+    )
+    _record_openimcc_integration(monkeypatch)
+
+    def predict(observations):
+        return residue.predict_knudsen_residue_composition(
+            "openimcc", high, experiment, observations, trajectory_cache={}
+        )
+
+    expected = predict(rows)
+    shared = predict((*rows, low_loss))
+    assert shared["composition_wt_pct"] == pytest.approx(expected["composition_wt_pct"])
+    assert shared["notices"] == expected["notices"]
+    low = replace(high, observation_id="other-point")
+    with pytest.raises(residue.ResidueInventoryRefusal) as error:
+        residue.predict_knudsen_residue_composition(
+            "openimcc", low, experiment, (*rows, low, low_loss), trajectory_cache={}
+        )
+    assert error.value.reason == "measured_mass_loss_fraction_missing_or_invalid"
+    assert error.value.detail == "ferric oxygen release meets or exceeds the printed loss"
+
+
+@pytest.mark.engine_cache_off
+def test_late_pressure_disclosure_stays_off_the_earlier_row(monkeypatch):
+    from simulator.battery.enums import NoticeKind, Quantity
+    from simulator.battery.records import Notice
+
+    import scipy.integrate
+    from simulator.battery import residue
+
+    low, _high, rows = _isothermal_rows()
+    experiment = _experiment(
+        State.unknown("method unprinted"), regime="vacuum_chamber_pyrolysis"
+    )
+    _stub_fe_o2_engine(monkeypatch)
+    make_pressure_model = residue._make_residue_pressure_model
+    solve_ivp = scipy.integrate.solve_ivp
+    late = False
+    late_notice = Notice(
+        kind=NoticeKind.INPUT_OMITTED,
+        affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+        reason="pressure channel reached the reporting threshold after 5% loss",
+        origin="review probe",
+    )
+
+    def mark_segment(derivative, span, initial_state, **kwargs):
+        nonlocal late
+        late = span[0] >= 0.05
+        return solve_ivp(derivative, span, initial_state, **kwargs)
+
+    def pressure_factory(*args, **kwargs):
+        pressures = make_pressure_model(*args, **kwargs)
+        omissions = []
+
+        def record(inventory, logp):
+            if late and not omissions:
+                omissions.append(late_notice)
+            return pressures(inventory, logp)
+
+        record.below_threshold_omission_notices = omissions
+        return record
+
+    monkeypatch.setattr(scipy.integrate, "solve_ivp", mark_segment)
+    monkeypatch.setattr(residue, "_make_residue_pressure_model", pressure_factory)
+
+    def predict(cache):
+        return residue.predict_knudsen_residue_composition(
+            "internal-analytical", low, experiment, rows, trajectory_cache=cache
+        )
+
+    assert late_notice not in predict(None)["notices"]
+    cache = {}
+    assert late_notice not in predict(cache)["notices"]
+    later = residue.predict_knudsen_residue_composition(
+        "internal-analytical", _high, experiment, rows, trajectory_cache=cache
+    )
+    assert late_notice in later["notices"]
+
+
+@pytest.mark.engine_cache_off
+def test_invalid_sibling_extent_refuses_only_its_own_row(monkeypatch):
+    low, high, rows = _isothermal_rows()
+    invalid = replace(rows[-1], value=Value.point_of("1.01"))
+    experiment = _experiment(
+        State.unknown("method unprinted"), regime="vacuum_chamber_pyrolysis"
+    )
+    _stub_fe_o2_engine(monkeypatch)
+    cache = {}
+
+    def predict(row):
+        return predict_knudsen_residue_composition(
+            "internal-analytical", row, experiment, (*rows[:-1], invalid),
+            trajectory_cache=cache,
+        )
+
+    assert predict(low)["composition_wt_pct"]
+    with pytest.raises(ResidueInventoryRefusal) as error:
+        predict(high)
+    assert error.value.reason == "printed_temperature_path_missing_or_invalid"

@@ -1547,6 +1547,9 @@ def integrate_knudsen_residue_inventory(
                 state = [max(0.0, v) for v in state]
             if segment_stop in capture_targets:
                 snapshots[segment_stop] = snapshot_from_state(state)
+                capture = getattr(pressure_model, "on_capture", None)
+                if capture is not None:
+                    capture(segment_stop, snapshots[segment_stop])
         previous_endpoint, previous_temperature = endpoint, temperature
         if xi >= target:
             break
@@ -3494,7 +3497,7 @@ def _anchor_uncertainty_record(row: object) -> dict[str, object] | None:
 
 
 def _anchor_candidates(reference, rows, evidence_values: frozenset) -> list[tuple[float, float, object]]:
-    """Admitted loss points for one evidence set. A bad number is a typed refusal."""
+    """Admitted loss points for one evidence set. Validate loss only on the selected path."""
 
     from simulator.battery.enums import AdmissionStatus, Quantity, ValueKind
     from simulator.battery.identity import quantity_token
@@ -3518,18 +3521,16 @@ def _anchor_candidates(reference, rows, evidence_values: frozenset) -> list[tupl
         if temperature is None or not temperature.is_value:
             continue
         t, x = float(temperature.value), float(row.value.point)
-        # A printed zero is the start. x < 0 and x >= 1 stay invalid.
-        # The integrator path still requires 0 < x < 1.
-        if (
-            not math.isfinite(x)
-            or not math.isfinite(t)
-            or x < 0.0
-            or x >= 1.0
-            or t <= 0.0
-        ):
+        if not math.isfinite(t) or t <= 0.0:
             raise ResidueInventoryRefusal("printed_temperature_path_missing_or_invalid")
         found.append((t, x, row))
     return found
+
+
+def _validate_printed_loss(loss: float) -> None:
+    # Zero describes the start. Only positive targets require integration.
+    if not 0.0 <= loss < 1.0:
+        raise ResidueInventoryRefusal("printed_temperature_path_missing_or_invalid")
 
 
 def _extent_from_temperature_map(reference, rows, candidates, *, figure_read: bool) -> _LossIndexedExtent:
@@ -3543,6 +3544,7 @@ def _extent_from_temperature_map(reference, rows, candidates, *, figure_read: bo
 
     anchors: dict[float, tuple[float, object]] = {}
     for t, x, row in candidates:
+        _validate_printed_loss(x)
         if t in anchors and anchors[t][0] != x:
             raise ResidueInventoryRefusal("measured_mass_loss_fraction_ambiguous")
         anchors[t] = (x, row)
@@ -3634,6 +3636,7 @@ def _isothermal_loss_extent(reference, rows, pool: list[tuple[float, float, obje
     else:
         raise ResidueInventoryRefusal("measured_mass_loss_fraction_ambiguous")
     t, x, row = chosen
+    _validate_printed_loss(x)
     is_figure = _row_is_figure_read(row)
     return _LossIndexedExtent(
         [(x, t)],
@@ -3724,7 +3727,7 @@ def _isothermal_loss_series_targets(reference, observations) -> tuple[float, ...
             if any(token in str(name).lower() for token in ("fo2", "oxygen", "pressure"))
         ):
             return ()
-    targets = tuple(sorted({x for _t, x, _row in anchors if x > 0.0}))
+    targets = tuple(sorted({x for _t, x, _row in anchors if 0.0 < x < 1.0}))
     return targets if len(targets) > 1 else ()
 
 
@@ -4154,6 +4157,12 @@ def predict_knudsen_residue_composition(
     pressure_callbacks: dict[float, Callable[..., Mapping[str, float]]] = {}
     flags: set[str] = set()
     metadata: dict[str, str] = {}
+
+    def attach_solver_notices(destination):
+        _append_omission_notices(destination, pressure_callbacks)
+        _attach_unsupported_component_notices(destination, flags)
+        _attach_ferric_fold_notices(destination, pressure_callbacks)
+
     # Printed path and target stay on the returned row. OpenIMCC may pass
     # a credited copy to the integrator after the ferric oxygen release.
     integrator_path: Sequence[tuple[float, float]] = path
@@ -4211,7 +4220,8 @@ def predict_knudsen_residue_composition(
                         for loss, temperature in path
                     )
                     credited_series_targets = tuple(
-                        credit(float(loss)) for loss in series_targets
+                        credited for loss in series_targets
+                        if 0.0 < (credited := credit(float(loss))) < 1.0
                     )
                     if (
                         not math.isfinite(oxygen_fraction)
@@ -4221,10 +4231,6 @@ def predict_knudsen_residue_composition(
                         or any(
                             not math.isfinite(loss) or not 0.0 < loss < 1.0
                             for loss, _temperature in credited_path
-                        )
-                        or any(
-                            not math.isfinite(loss) or not 0.0 < loss < 1.0
-                            for loss in credited_series_targets
                         )
                     ):
                         raise ResidueInventoryRefusal(
@@ -4348,6 +4354,7 @@ def predict_knudsen_residue_composition(
             near_saturated=True,
             source_fO2_log_by_interval=source_logs,
         )
+        primary = None
         if integrator_series_targets:
             series_path = ((max(integrator_series_targets), target_temperature),)
             series_logs = (source_logs[0],)
@@ -4377,87 +4384,74 @@ def predict_knudsen_residue_composition(
             # This per-score cache key carries every input to the ODE on this
             # isothermal path: engine, folded start, channels/alphas, pressure,
             # temperature, oxygen potential, and requested loss coordinates.
-            cached_trajectory = trajectory_cache.get(trajectory_key)
-            if cached_trajectory is None:
-                series_kwargs = {
-                    **kwargs,
-                    "temperature_path": series_path,
-                    "measured_mass_loss_fraction": max(integrator_series_targets),
-                    "source_fO2_log_by_interval": series_logs,
-                    "capture_mass_loss_fractions": integrator_series_targets,
-                }
-                series_result = integrate_knudsen_residue_inventory(
-                    initial, channels, pressure_model, **series_kwargs
-                )
-                cached_trajectory = {
-                    "result": series_result,
-                    "flags": tuple(sorted(flags)),
-                    "metadata": dict(metadata),
-                    "pressure_callbacks": dict(pressure_callbacks),
-                }
-                trajectory_cache[trajectory_key] = cached_trajectory
-            elif isinstance(cached_trajectory, Mapping):
-                flags.update(cached_trajectory.get("flags", ()))
-                metadata.update(cached_trajectory.get("metadata", {}))
-                pressure_callbacks.update(
-                    cached_trajectory.get("pressure_callbacks", {})
-                )
-            if not isinstance(cached_trajectory, Mapping) or not isinstance(
-                cached_trajectory.get("result"), KnudsenResidueResult
-            ):
-                raise ResidueInventoryRefusal("loss_indexed_series_cache_invalid")
-            series_result = cached_trajectory["result"]
-            snapshots = series_result.snapshots or {}
-            primary = snapshots.get(integrator_target)
-            if primary is None:
-                raise ResidueInventoryRefusal(
-                    "loss_indexed_series_snapshot_missing",
-                    format(integrator_target, ".17g"),
-                )
-            composition = _compared_residue_wt_pct(primary.residue_mol)
+            initial_flags = flags.copy()
+            outcomes = trajectory_cache.get(trajectory_key)
+            if outcomes is None:
+                outcomes = {}
+
+                def capture(loss, snapshot):
+                    # Freeze only solver disclosures. Anchor, oxygen and input
+                    # notices are built afresh for each row, even on a hit.
+                    prefix = []
+                    attach_solver_notices(prefix)
+                    outcomes[loss] = (snapshot, tuple(prefix), flags - initial_flags, metadata.copy())
+
+                pressure_model.on_capture = capture
+                try:
+                    integrate_knudsen_residue_inventory(
+                        initial, channels, pressure_model,
+                        temperature_path=series_path,
+                        measured_mass_loss_fraction=max(integrator_series_targets),
+                        near_saturated=True,
+                        source_fO2_log_by_interval=series_logs,
+                        capture_mass_loss_fractions=integrator_series_targets,
+                    )
+                except (ResidueInventoryRefusal, ResidueEngineNonconvergence):
+                    # A failed segment says nothing about uncaptured rows.
+                    # Price each of those on its own path below.
+                    flags = initial_flags
+                    metadata = {}
+                pressure_callbacks.clear()
+                trajectory_cache[trajectory_key] = outcomes
+            if integrator_target in outcomes:
+                primary, prefix, solver_flags, metadata = outcomes[integrator_target]
+                flags = initial_flags | solver_flags
+                notices.extend(notice for notice in prefix if notice not in notices)
+        if primary is None:
+            primary = integrate_knudsen_residue_inventory(
+                initial, channels, pressure_model, **kwargs
+            )
+        composition = _compared_residue_wt_pct(primary.residue_mol)
+        if len({temperature for _loss, temperature in integrator_path}) == 1:
+            linear_composition = composition
             diagnostic = {
-                "composition_wt_pct": dict(composition),
+                "composition_wt_pct": dict(linear_composition),
                 "difference_from_step_hold_wt_pct": {
                     name: 0.0 for name in composition
                 },
             }
         else:
-            primary = integrate_knudsen_residue_inventory(
-                initial, channels, pressure_model, **kwargs
-            )
-            composition = _compared_residue_wt_pct(primary.residue_mol)
-            if len({temperature for _loss, temperature in integrator_path}) == 1:
-                linear_composition = composition
+            try:
+                linear = integrate_knudsen_residue_inventory(
+                    initial,
+                    channels,
+                    pressure_model,
+                    **kwargs,
+                    linear_temperature=True,
+                )
+                linear_composition = _compared_residue_wt_pct(
+                    linear.residue_mol
+                )
                 diagnostic = {
-                    "composition_wt_pct": dict(linear_composition),
+                    "composition_wt_pct": linear_composition,
                     "difference_from_step_hold_wt_pct": {
-                        name: 0.0 for name in composition
+                        name: linear_composition[name] - value
+                        for name, value in composition.items()
                     },
                 }
-            else:
-                try:
-                    linear = integrate_knudsen_residue_inventory(
-                        initial,
-                        channels,
-                        pressure_model,
-                        **kwargs,
-                        linear_temperature=True,
-                    )
-                    linear_composition = _compared_residue_wt_pct(
-                        linear.residue_mol
-                    )
-                    diagnostic = {
-                        "composition_wt_pct": linear_composition,
-                        "difference_from_step_hold_wt_pct": {
-                            name: linear_composition[name] - value
-                            for name, value in composition.items()
-                        },
-                    }
-                except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
-                    diagnostic = {"refusal": getattr(exc, "reason", str(exc))}
-        _append_omission_notices(notices, pressure_callbacks)
-        _attach_unsupported_component_notices(notices, flags)
-        _attach_ferric_fold_notices(notices, pressure_callbacks)
+            except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
+                diagnostic = {"refusal": getattr(exc, "reason", str(exc))}
+        attach_solver_notices(notices)
         formula_oxygen_atoms_mol = math.fsum(
             amount * _formula_terms(oxide)[0].get("O", 0.0)
             for oxide, amount in primary.residue_mol.items()
@@ -4474,7 +4468,7 @@ def predict_knudsen_residue_composition(
             ) * _formula_terms("O")[1],
             "atom_closure_mol": dict(primary.atom_closure_mol),
             "escaped_mass_fraction": math.fsum(n * _formula_terms(s)[1] for s, n in primary.evaporated_mol.items()) / math.fsum(n * _formula_terms(s)[1] for s, n in initial.items()),
-            "engine_flags": tuple(sorted(flags)), "engine_metadata": metadata,
+            "engine_flags": tuple(sorted(flags)), "engine_metadata": dict(metadata),
             **(
                 {
                     "anchor_from_figure_read": True,
@@ -4489,9 +4483,7 @@ def predict_knudsen_residue_composition(
             ),
         }
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
-        _append_omission_notices(notices, pressure_callbacks)
-        _attach_unsupported_component_notices(notices, flags)
-        _attach_ferric_fold_notices(notices, pressure_callbacks)
+        attach_solver_notices(notices)
         exc.provenance = provenance
         exc.notices = tuple(notices)
         raise
