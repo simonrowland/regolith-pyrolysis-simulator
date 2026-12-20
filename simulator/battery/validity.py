@@ -75,6 +75,7 @@ from simulator.battery.identity import (
 )
 from simulator.battery.records import (
     ApparatusGeometry,
+    charge_value,
     INITIAL_CHARGE_ONLY_PROXY_FLAG,
     Composition,
     Experiment,
@@ -439,15 +440,80 @@ def _invalid_kems_geometry_fields(
     return tuple(invalid)
 
 
-def _calibration_grounded(calibration: object) -> bool:
-    if not calibration or not isinstance(calibration, dict):
+def _calibration_entries_for_observation(
+    calibration: object,
+    *,
+    observation: Observation | None,
+    experiment_id: str | None,
+) -> Mapping[str, object] | None:
+    """Resolve scoped apparatus fields to the linked run and gas channel.
+
+    ``field@all_species`` is the shared fallback; ``field@species=<formula>``
+    applies to one identity channel and takes precedence, including when that
+    channel explicitly records an unknown.
+    """
+
+    if not isinstance(calibration, Mapping):
+        return None
+    scoped = any(isinstance(key, str) and "@" in key for key in calibration)
+    if not scoped:
+        return None
+    if (
+        observation is None
+        or not experiment_id
+        or observation.experiment_id != experiment_id
+        or not isinstance(observation.identity, Identity)
+        or observation.identity.species is None
+    ):
+        return {}
+
+    species = observation.identity.species
+    charge = charge_value(species)
+    if charge not in (-1, 0, 1):
+        return {}
+    suffix = {0: "", 1: "+", -1: "-"}[charge]
+    channel_scope = f"species={species.formula}{suffix}"
+    fields = {
+        key.rsplit("@", 1)[0] if "@" in key else key
+        for key in calibration
+        if isinstance(key, str)
+    }
+    resolved: dict[str, object] = {}
+    for field in fields:
+        channel_key = f"{field}@{channel_scope}"
+        shared_key = f"{field}@all_species"
+        if channel_key in calibration:
+            resolved[field] = calibration[channel_key]
+        elif shared_key in calibration:
+            resolved[field] = calibration[shared_key]
+    return resolved
+
+
+def _calibration_grounded(
+    calibration: object,
+    *,
+    observation: Observation | None = None,
+    experiment_id: str | None = None,
+) -> bool:
+    if not calibration or not isinstance(calibration, Mapping):
         return False
+    scoped_entries = _calibration_entries_for_observation(
+        calibration, observation=observation, experiment_id=experiment_id
+    )
+    if scoped_entries is not None:
+        standards = _CALIBRATION_STANDARD_FIELDS.intersection(scoped_entries)
+        if len(standards) != 1 or not _calibration_standard_is_recorded(scoped_entries):
+            return False
+        calibration = scoped_entries
+
     for located in calibration.values():
-        if not isinstance(located, Located):
+        if not isinstance(located, Located) or not isinstance(located.state, State):
             return False
         if (
-            not located.state.is_value
-            or located.state.value is None
+            not (
+                (located.state.is_value and located.state.value is not None)
+                or (scoped_entries is not None and located.state.is_unknown)
+            )
             or located.locator is None
             or not located.locator.has_location()
             or located.inference is not None
@@ -460,7 +526,9 @@ def _calibration_standard_is_recorded(calibration: object) -> bool:
     return isinstance(calibration, Mapping) and any(
         field in _CALIBRATION_STANDARD_FIELDS
         and isinstance(located, Located)
+        and isinstance(located.state, State)
         and located.state.is_value
+        and located.state.value is not None
         for field, located in calibration.items()
     )
 
@@ -472,14 +540,42 @@ def _calibration_record_is_absent(experiment: Experiment) -> bool:
     return not _calibration_standard_is_recorded(calibration)
 
 
-def _calibration_not_grounded_detail(calibration: object) -> dict[str, str] | None:
+def _calibration_not_grounded_detail(
+    calibration: object,
+    *,
+    observation: Observation | None = None,
+    experiment_id: str | None = None,
+) -> dict[str, str] | None:
     if calibration is None or (isinstance(calibration, dict) and not calibration):
         return {
             "flag": "calibration_not_grounded",
             "calibration_record_status": "not_recorded",
             "calibration_notice": "No calibration entry has been recorded yet.",
         }
-    if isinstance(calibration, dict):
+    scoped_entries = _calibration_entries_for_observation(
+        calibration, observation=observation, experiment_id=experiment_id
+    )
+    if scoped_entries is not None:
+        calibration = scoped_entries
+    if isinstance(calibration, Mapping):
+        procedure = calibration.get("procedure_kind")
+        standard = calibration.get("standard")
+        if (
+            isinstance(procedure, Located)
+            and procedure.state.is_value
+            and procedure.state.value == "conditional_o_o2"
+            and isinstance(standard, Located)
+            and standard.state.is_unknown
+        ):
+            return {
+                "flag": "calibration_not_grounded",
+                "calibration_record_status": "conditional_procedure_unverified",
+                "calibration_notice": (
+                    "Conditional O/O2 calibration applied as the stated default."
+                ),
+                "calibration_default": "conditional_o_o2_applied",
+                "reason": standard.state.reason or "conditional calibration use is unverified",
+            }
         printed_standard = _calibration_standard_is_recorded(calibration)
         for field, located in calibration.items():
             if not isinstance(located, Located) or located.state.is_value:
@@ -500,6 +596,13 @@ def _calibration_not_grounded_detail(calibration: object) -> dict[str, str] | No
                 "calibration_record_status": record_status,
                 "calibration_notice": notice,
             }
+    if scoped_entries is not None:
+        return {
+            "flag": "calibration_not_grounded",
+            "calibration_record_status": "channel_unverified",
+            "calibration_notice": "No unique located calibration for this run and channel.",
+            "calibration_default": "author_reported_pressure",
+        }
     return None
 
 
@@ -731,12 +834,22 @@ def underdetermined_apparatus(
         # Hertz-Knudsen weight-loss route:
         # p = (dm/dt)/(A W) * sqrt(2 pi R T / M).
         calibration = None if experiment.apparatus is None else experiment.apparatus.calibration
-        calibrated = _calibration_grounded(calibration)
+        calibrated = _calibration_grounded(
+            calibration,
+            observation=observation,
+            experiment_id=experiment.experiment_id,
+        )
         ungrounded_detail = (
-            None if calibrated else _calibration_not_grounded_detail(calibration)
+            None
+            if calibrated
+            else _calibration_not_grounded_detail(
+                calibration,
+                observation=observation,
+                experiment_id=experiment.experiment_id,
+            )
         )
         calibration_flagged = (
-            quantity is Quantity.P_PARTIAL and ungrounded_detail is not None
+            quantity in {Quantity.P_SAT, Quantity.P_PARTIAL} and ungrounded_detail is not None
         )
         checks.append(
             GateCheck(
@@ -1085,7 +1198,15 @@ def effusion_regime_unverified(
 
     calibration = None if experiment.apparatus is None else experiment.apparatus.calibration
     total_bounds = _pressure_bounds(experiment.pressure_environment.total_pressure_Pa)
-    if _calibration_grounded(calibration) and total_bounds is not None:
+    calibration_observation = (
+        observation if quantity in {Quantity.P_PARTIAL, Quantity.P_SAT} else None
+    )
+    calibration_grounded = _calibration_grounded(
+        calibration,
+        observation=calibration_observation,
+        experiment_id=experiment.experiment_id,
+    )
+    if calibration_grounded and total_bounds is not None:
         _lower, upper, pressure_kind = total_bounds
         if (
             pressure_kind in {"interval", "upper_bound"}
@@ -1111,8 +1232,12 @@ def effusion_regime_unverified(
         # printed in-cell sum, which is the independent fallback evidence.
 
     ungrounded_detail = (
-        _calibration_not_grounded_detail(calibration)
-        if not _calibration_grounded(calibration)
+        _calibration_not_grounded_detail(
+            calibration,
+            observation=calibration_observation,
+            experiment_id=experiment.experiment_id,
+        )
+        if not calibration_grounded
         and quantity
         in {
             Quantity.P_PARTIAL,

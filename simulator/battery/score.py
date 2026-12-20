@@ -2391,7 +2391,7 @@ def _unverified_apparatus_notices(
         experiment.method.is_value
         and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
         and reference.evidence.original_method_class
-        in {"measured", "measured_direct", "measured_tabulated"}
+        in {"measured", "measured_direct", "measured_reduced", "measured_tabulated"}
     )
     author_reported_activity = (
         (
@@ -3042,7 +3042,10 @@ def _is_band_preserved_unverified_apparatus_notice(
         kind = notice.get("kind")
         reason = notice.get("reason")
     return kind == NoticeKind.UNVERIFIED_APPARATUS.value and (
-        _is_calibration_not_grounded_reason(reason)
+        (
+            _is_calibration_not_grounded_reason(reason)
+            and "calibration_default" not in reason
+        )
         or (
             isinstance(reason, str)
             and reason.startswith(("method_unknown:", "apparatus_unverified:"))
@@ -7130,7 +7133,9 @@ def _has_ungrounded_kems_partial_pressure_calibration(
     calibration = (
         None if experiment.apparatus is None else experiment.apparatus.calibration
     )
-    return not _calibration_grounded(calibration)
+    return not _calibration_grounded(
+        calibration, observation=observation, experiment_id=experiment.experiment_id
+    )
 
 
 def _kems_replicate_groups(
