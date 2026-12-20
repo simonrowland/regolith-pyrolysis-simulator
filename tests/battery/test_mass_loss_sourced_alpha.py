@@ -1129,7 +1129,6 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
         segment_temperatures[0], 1.0e-3,
         tuple((temperature, 60.0) for temperature in segment_temperatures[1:]),
     ))
-    monkeypatch.setattr(binary_pot_battery, "_new_internal_analytical_core", lambda: object())
     state = {"missing": ()}
 
     def adapter(**kwargs):

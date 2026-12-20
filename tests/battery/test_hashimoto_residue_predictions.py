@@ -791,9 +791,6 @@ def test_hashimoto_internal_probe_diagnostic_does_not_survive_channel_refusal(
         )
 
     monkeypatch.setattr(
-        binary_pot_battery, "_new_internal_analytical_core", lambda: object()
-    )
-    monkeypatch.setattr(
         binary_pot_battery,
         "_internal_analytical_vapor_pressure_adapter",
         report_floor_diagnostic,
