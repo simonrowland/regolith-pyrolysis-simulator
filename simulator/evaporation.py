@@ -5377,10 +5377,12 @@ class EvaporationMixin:
                     )
                 }
                 retained = requested_candidates.intersection(published)
-                return retained.union(current_publication, cap_proofs)
+                fresh_ids = closure_evaluation_ids - {0}
+                return retained | {
+                    species for species in current_publication.keys() | cap_proofs
+                    if evaluation_id_by_species.get(species) in fresh_ids
+                }
 
-            publishable_diagnostic = None
-            candidate_pressures = {}
             if len(closure_evaluation_ids) == 1:
                 evaluation_id = next(iter(closure_evaluation_ids))
                 if evaluation_id != 0:
@@ -5393,13 +5395,11 @@ class EvaporationMixin:
                     ) = provider_evaluations[evaluation_id]
                     evaluation_diagnostic = dict(evaluation_diagnostic)
                     evaluation_diagnostic['status'] = evaluation_status
-                    candidate_pressures = evaluation_diagnostic['vapor_pressures_Pa']
-                    expected_species = expected_publication_species()
                     publishable_diagnostic = (
                         _complete_publishable_vapor_pressure_diagnostic(
                             evaluation_result,
                             evaluation_diagnostic,
-                            expected_species,
+                            expected_publication_species(),
                         )
                     )
                     if publishable_diagnostic is not None:
@@ -5417,7 +5417,6 @@ class EvaporationMixin:
                             )
                         )
             elif len(closure_evaluation_ids) > 1:
-                expected_species = expected_publication_species()
                 final_dispatch_kwargs = dict(dispatch_kwargs)
                 if closure_transport_pO2_bar is not None:
                     final_dispatch_kwargs['observation_pO2_bar'] = (
@@ -5442,16 +5441,11 @@ class EvaporationMixin:
                         if isinstance(final_raw_diagnostic, Mapping)
                         else {}
                     )
-                    candidate_pressures = final_diagnostic.get('vapor_pressures_Pa')
-                    if not isinstance(candidate_pressures, Mapping):
-                        candidate_pressures = getattr(
-                            final_result, 'vapor_pressures_Pa', None
-                        )
                     publishable_diagnostic = (
                         _complete_publishable_vapor_pressure_diagnostic(
                             final_result,
                             final_diagnostic,
-                            expected_species,
+                            expected_publication_species(),
                         )
                     )
                     if publishable_diagnostic is not None:
@@ -5476,25 +5470,29 @@ class EvaporationMixin:
                                 backend_sources=initial_backend_sources,
                             )
                         )
-            if closure_evaluation_ids - {0} and publishable_diagnostic is None:
-                prices = (
-                    candidate_pressures
-                    if isinstance(candidate_pressures, Mapping) else {}
+            with compatibility_pressure_read_context('reporting_projection'):
+                published, _ = _finite_live_map(
+                    getattr(equilibrium, 'vapor_pressures_Pa', None)
                 )
-                missing = sorted(
-                    species for species in expected_species
-                    if not isinstance(prices.get(species), Real)
-                    or isinstance(prices[species], bool)
-                    or not math.isfinite(float(prices[species]))
-                    or prices[species] < 0
+            differences = {
+                species: {'closure_Pa': price, 'published_Pa': published.get(species)}
+                for species, price in sorted(current_publication.items())
+                if price != published.get(species)
+                and not (
+                    species in catalog_continuation_species
+                    and evaluation_id_by_species.get(species) == 0
                 )
+            }
+            if differences:
                 _append_overlay_notice(
                     flux_overlay_report.setdefault('notices', []),
                     {
                         'kind': 'vapour_closure_prices_unpublished',
                         'detail': 'Hourly flux used unpublished closure prices.',
-                        'missing_species': missing,
-                        'published_pO2_bar': initial_transport_pO2,
+                        'prices_by_species': differences,
+                        'published_pO2_bar': getattr(
+                            self, '_evaluated_transport_pO2_bar', initial_transport_pO2
+                        ),
                         'closure_pO2_bar': closure_transport_pO2_bar,
                     },
                 )

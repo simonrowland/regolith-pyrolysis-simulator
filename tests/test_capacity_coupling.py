@@ -1641,6 +1641,7 @@ def test_interval_transport_without_closure_uses_only_recorded_refresh(
     'publication_case',
     (
         'mixed-ok',
+        'catalog-continuation',
         'mixed-unavailable',
         'mixed-missing-map',
         'mixed-partial-ok',
@@ -1680,6 +1681,11 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
     if dropped:
         sim._last_vapor_pressure_diagnostic['pO2_bar'] = 0.001
         sim._evaluated_transport_pO2_bar = 0.001
+    if publication_case == 'catalog-continuation':
+        equilibrium.vapor_pressures_Pa.pop('Na')
+        sim._last_vapor_pressure_diagnostic['vapor_pressures_Pa'] = dict(
+            equilibrium.vapor_pressures_Pa
+        )
     initial_equilibrium_pressures = dict(equilibrium.vapor_pressures_Pa)
     initial_equilibrium_sources = dict(equilibrium.vapor_pressures_source)
     initial_equilibrium_diagnostic = dict(
@@ -1702,6 +1708,10 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         'net_driving_force_by_species': {},
         'notices': [],
     }
+    if publication_case == 'single-evaluation':
+        initial_prices = {name: initial_equilibrium_pressures[name] for name in species}
+    if publication_case == 'catalog-continuation':
+        overlay['catalog_continuation_flux_species'] = ['Na']
     for name in dropped:
         assert name in initial_equilibrium_pressures
         overlay['batch_channel_states'][name] = 'upper_bound'
@@ -1771,6 +1781,8 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             prices = partial_final_pressures
         elif response_index >= 3:
             prices = provider_prices[3]
+        elif publication_case == 'catalog-continuation':
+            prices = {'Fe': 1200.0, 'SiO': 300.0}
         elif response_index == 0 and dropped:
             prices = {
                 name: value for name, value in provider_prices[0].items()
@@ -1847,6 +1859,7 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         nonlocal classify_calls
         classify_calls += 1
         if classify_calls == 1 and publication_case not in {
+            'catalog-continuation',
             'single-evaluation',
             'single-evaluation-out-of-domain',
             'single-evaluation-out-of-domain-partial',
@@ -1882,7 +1895,19 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         **resolution_kwargs,
     )
 
+    notices = [
+        notice for notice in report['notices']
+        if notice.get('kind') == 'vapour_closure_prices_unpublished'
+    ]
+    if publication_case == 'catalog-continuation':
+        assert len(provider_calls) == 2  # Initial Na and fresh peers require final publication.
+        assert pressures['Na'] == 300.0
+        assert equilibrium.vapor_pressures_Pa == {'Fe': 1200.0, 'SiO': 300.0}
+        assert not notices
+        return
+
     if publication_case == 'single-evaluation':
+        assert not notices
         # The initial batch is the single closure evaluation: zero fresh
         # dispatches are independently expected, including no final publish.
         assert len(provider_calls) == 0
@@ -1895,6 +1920,7 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         return
 
     if publication_case == 'single-evaluation-out-of-domain':
+        assert not notices
         expected_prices = provider_prices[0]
         expected_sources = {
             name: 'fresh-provider' for name in expected_prices
@@ -1915,12 +1941,11 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
     if dropped:
         assert provider_calls == [{}]
         assert pressures['Fe'] == 1200.0
-        notices = [
-            notice for notice in report['notices']
-            if notice.get('kind') == 'vapour_closure_prices_unpublished'
-        ]
         assert len(notices) == 1
-        assert notices[0]['missing_species'] == dropped
+        assert notices[0]['prices_by_species'] == {
+            name: {'closure_Pa': price, 'published_Pa': initial_equilibrium_pressures[name]}
+            for name, price in provider_prices[0].items() if name not in dropped
+        }
         assert notices[0]['published_pO2_bar'] == pytest.approx(0.001)
         assert notices[0]['closure_pO2_bar'] == pytest.approx(0.025)
         assert equilibrium.vapor_pressures_Pa == initial_equilibrium_pressures
@@ -2043,6 +2068,16 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
     assert sim._evaluated_transport_pO2_bar == pytest.approx(
         expected_publication_operand
     )
+    assert len(notices) == 1
+    assert notices[0]['published_pO2_bar'] == expected_publication_operand
+    assert notices[0]['closure_pO2_bar'] == 0.025
+    assert notices[0]['prices_by_species'] == {
+        'SiO': {'closure_Pa': 350.0, 'published_Pa': 20.0},
+        'Na': {
+            'closure_Pa': 450.0 if publication_case == 'mixed-cap-zero-proof' else 400.0,
+            'published_Pa': 30.0,
+        },
+    }
     if publication_case == 'mixed-publication-different-operand':
         from simulator.evaporation import attach_evaluated_transport_pO2
 
