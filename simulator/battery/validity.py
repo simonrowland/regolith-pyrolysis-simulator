@@ -75,7 +75,6 @@ from simulator.battery.identity import (
 )
 from simulator.battery.records import (
     ApparatusGeometry,
-    charge_value,
     INITIAL_CHARGE_ONLY_PROXY_FLAG,
     Composition,
     Experiment,
@@ -86,6 +85,7 @@ from simulator.battery.records import (
     Value,
     _bound_operator_semantics,
     as_decimal,
+    charge_value,
 )
 from simulator.reference_data.janaf import formula_composition
 from simulator.physical_constants import TABLE_SELF_CHECK_FINDING_DEX
@@ -195,6 +195,8 @@ def _missing_apparatus_fact(
     if check.name == "orifice_pressure_to_diameter":
         return "orifice_pressure_to_diameter"
     if check.name == "kems_calibration":
+        if detail.get("calibration_default"):
+            return "calibration_not_grounded"
         missing = detail.get("missing")
         calibration = (
             None
@@ -450,18 +452,19 @@ def _calibration_entries_for_observation(
 
     ``field@all_species`` is the shared fallback; ``field@species=<formula>``
     applies to one identity channel and takes precedence, including when that
-    channel explicitly records an unknown.
+    channel explicitly records an unknown. None means a legacy experiment-wide
+    record, while an empty mapping means the binding failed.
     """
 
     if not isinstance(calibration, Mapping):
         return None
-    scoped = any(isinstance(key, str) and "@" in key for key in calibration)
-    if not scoped:
+    if observation is not None and observation.experiment_id != experiment_id:
+        return {}
+    if not any(isinstance(key, str) and "@" in key for key in calibration):
         return None
     if (
         observation is None
         or not experiment_id
-        or observation.experiment_id != experiment_id
         or not isinstance(observation.identity, Identity)
         or observation.identity.species is None
     ):
@@ -474,9 +477,9 @@ def _calibration_entries_for_observation(
     suffix = {0: "", 1: "+", -1: "-"}[charge]
     channel_scope = f"species={species.formula}{suffix}"
     fields = {
-        key.rsplit("@", 1)[0] if "@" in key else key
+        key.rsplit("@", 1)[0]
         for key in calibration
-        if isinstance(key, str)
+        if isinstance(key, str) and "@" in key
     }
     resolved: dict[str, object] = {}
     for field in fields:
@@ -556,12 +559,15 @@ def _calibration_not_grounded_detail(
         calibration, observation=observation, experiment_id=experiment_id
     )
     if scoped_entries is not None:
-        calibration = scoped_entries
-    if isinstance(calibration, Mapping):
-        procedure = calibration.get("procedure_kind")
-        standard = calibration.get("standard")
+        if experiment_id is None:
+            return None  # No pressure-channel default for activity.
+        procedure = scoped_entries.get("procedure_kind")
+        standard = scoped_entries.get("standard")
         if (
             isinstance(procedure, Located)
+            and procedure.locator is not None
+            and procedure.locator.has_location()
+            and procedure.inference is None
             and procedure.state.is_value
             and procedure.state.value == "conditional_o_o2"
             and isinstance(standard, Located)
@@ -576,6 +582,18 @@ def _calibration_not_grounded_detail(
                 "calibration_default": "conditional_o_o2_applied",
                 "reason": standard.state.reason or "conditional calibration use is unverified",
             }
+        return {
+            "flag": "calibration_not_grounded",
+            "calibration_record_status": "channel_unverified",
+            "calibration_notice": "No unique located calibration for this run and channel.",
+            "calibration_default": "author_reported_pressure",
+            "reason": (
+                standard.state.reason
+                if isinstance(standard, Located) and standard.state.reason
+                else "channel calibration is absent, ambiguous or not grounded"
+            ),
+        }
+    if isinstance(calibration, Mapping):
         printed_standard = _calibration_standard_is_recorded(calibration)
         for field, located in calibration.items():
             if not isinstance(located, Located) or located.state.is_value:
@@ -596,13 +614,6 @@ def _calibration_not_grounded_detail(
                 "calibration_record_status": record_status,
                 "calibration_notice": notice,
             }
-    if scoped_entries is not None:
-        return {
-            "flag": "calibration_not_grounded",
-            "calibration_record_status": "channel_unverified",
-            "calibration_notice": "No unique located calibration for this run and channel.",
-            "calibration_default": "author_reported_pressure",
-        }
     return None
 
 
@@ -849,7 +860,9 @@ def underdetermined_apparatus(
             )
         )
         calibration_flagged = (
-            quantity in {Quantity.P_SAT, Quantity.P_PARTIAL} and ungrounded_detail is not None
+            quantity is Quantity.P_PARTIAL
+            and ungrounded_detail is not None
+            and "calibration_default" not in ungrounded_detail
         )
         checks.append(
             GateCheck(
@@ -1235,7 +1248,7 @@ def effusion_regime_unverified(
         _calibration_not_grounded_detail(
             calibration,
             observation=calibration_observation,
-            experiment_id=experiment.experiment_id,
+            experiment_id=experiment.experiment_id if quantity is Quantity.P_PARTIAL else None,
         )
         if not calibration_grounded
         and quantity

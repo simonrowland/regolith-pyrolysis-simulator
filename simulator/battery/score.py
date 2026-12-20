@@ -2387,25 +2387,20 @@ def _unverified_apparatus_notices(
     formula = identity.species.formula if identity.species is not None else ""
     predict_and_flag = rail_for_quantity(quantity, species_formula=formula) is not None
 
+    original_method = reference.evidence.original_method_class
+    measured_method = original_method == "measured" or original_method in MEASURED_EVIDENCE
     author_reported_pressure = (
         experiment.method.is_value
         and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
-        and reference.evidence.original_method_class
-        in {"measured", "measured_direct", "measured_reduced", "measured_tabulated"}
+        and measured_method
     )
     author_reported_activity = (
         (
             reference.evidence.class_.is_value
             and reference.evidence.class_.value in MEASURED_EVIDENCE
         )
-        or reference.evidence.original_method_class
-        in {
-            "measured",
-            "measured_direct",
-            "measured_reduced",
-            "measured_tabulated",
-            "derived",
-        }
+        or measured_method
+        or original_method == "derived"
     )
     reference_state = identity.reference_state
     typed_condensed_reference = (
@@ -2543,6 +2538,11 @@ def _unverified_apparatus_notices(
     )
     if "calibration_not_grounded" in missing:
         calibration_detail = missing["calibration_not_grounded"]
+        calibration_default = calibration_detail.get("calibration_default")
+        calibration_policy = (
+            f"kems_calibration_by_source: calibration_default={calibration_default}; "
+            if calibration_default else ""
+        )
         original_reason = calibration_notice or "Calibration is not grounded."
         if calibration_reason:
             original_reason += f" ({calibration_reason})"
@@ -2551,7 +2551,7 @@ def _unverified_apparatus_notices(
                 kind=NoticeKind.UNVERIFIED_APPARATUS,
                 affected_quantities=(quantity,),
                 reason=(
-                    f"calibration_not_grounded: original_reason={original_reason}; "
+                    f"calibration_not_grounded: {calibration_policy}original_reason={original_reason}; "
                     "check_detail="
                     f"{json.dumps(calibration_detail, sort_keys=True, default=str)}; "
                     "authority=extrapolated; "
@@ -3042,10 +3042,7 @@ def _is_band_preserved_unverified_apparatus_notice(
         kind = notice.get("kind")
         reason = notice.get("reason")
     return kind == NoticeKind.UNVERIFIED_APPARATUS.value and (
-        (
-            _is_calibration_not_grounded_reason(reason)
-            and "calibration_default" not in reason
-        )
+        _is_calibration_not_grounded_reason(reason)
         or (
             isinstance(reason, str)
             and reason.startswith(("method_unknown:", "apparatus_unverified:"))
@@ -24446,7 +24443,12 @@ def _compile_residual_with_lineage(
     ):
         band_preserving_kinds.add(NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG)
     # d-055 and d-488 preserve the printed band for the ruled apparatus facts.
+    # A default for the channel calibration leaves the pressure scale itself
+    # unverified. Keep its flagged notice for headline and ratchet exclusions.
     has_no_band_flag = any(
+        check.name == "kems_calibration" and check.detail.get("calibration_default")
+        for check in gates.checks
+    ) or any(
         notice.kind not in band_preserving_kinds
         and not (
             _is_band_preserved_unverified_apparatus_notice(notice)

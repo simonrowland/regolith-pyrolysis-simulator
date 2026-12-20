@@ -8054,6 +8054,41 @@ def test_uncalibrated_kems_activity_preserves_calibration_stratum(
     )
 
 
+def test_unbound_pressure_channel_does_not_keep_a_printed_band() -> None:
+    from simulator.battery.score import flagged_strata, headline_rows
+
+    experiment = F.kems_experiment(calibrated=False)
+    experiment = replace(
+        experiment,
+        apparatus=replace(
+            experiment.apparatus,
+            calibration={"standard@species=Fe": F.located("silver")},
+        ),
+    )
+    reference = replace(
+        _uncalibrated_kems_partial_row(experiment, "missing-channel", Decimal("1")),
+        uncertainty=Uncertainty(kind=UncertaintyKind.PRINTED, verbatim="± 0.01 Pa"),
+    )
+    context = _context(F.work(), experiment, reference, review="reviewed")
+    engine = Engine.INTERNAL_ANALYTICAL
+    residual, _ = compile_residual(
+        reference,
+        engine,
+        context=context,
+        comparison_ids={reference.observation_id},
+        prediction=_partial_prediction(engine, reference),
+    )
+    assert residual.status is ResidualStatus.NO_BAND
+    assert residual.numeric is not None and residual.numeric.decision_band is None
+    assert not residual.score_eligible
+    assert flagged_strata(residual.notices) == ("calibration-not-grounded",)
+    for tier in ("measured", "all_numeric"):
+        assert not any(
+            row["n"]
+            for row in headline_rows((residual,), context=context, tier=tier, engines=(engine,))
+        )
+
+
 @pytest.mark.parametrize(
     ("reason", "calibrated", "stratum"),
     (

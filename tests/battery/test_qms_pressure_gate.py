@@ -159,6 +159,19 @@ def test_missing_locator_makes_scoped_calibration_ungrounded() -> None:
     assert _has_ungrounded_kems_partial_pressure_calibration(row, experiment)
 
 
+def test_ambiguous_standards_are_flagged_with_the_author_pressure_default():
+    experiment = _scoped_experiment({
+        "standard@species=Na": _located_state("silver"),
+        "reference_substance@species=Na": _located_state("iron"),
+    })
+    row = _pressure_row(experiment.experiment_id, "ambiguous")
+    gate = underdetermined_apparatus(experiment, Quantity.P_PARTIAL, observation=row)
+    assert not gate.passed
+    assert gate.primary_check == "kems_calibration"
+    (notice,) = _unverified_apparatus_notices(row, experiment, gate)
+    assert "calibration_default=author_reported_pressure" in notice.reason
+
+
 def test_binding_mutation_cannot_clear_another_channel(monkeypatch):
     experiment = _scoped_experiment({"standard@species=Na": _located_state("silver")})
 
@@ -167,7 +180,7 @@ def test_binding_mutation_cannot_clear_another_channel(monkeypatch):
             row = _pressure_row("qms-run", species, species=species)
             gate = underdetermined_apparatus(experiment, Quantity.P_PARTIAL, observation=row)
             check = next(c for c in gate.checks if c.name == "kems_calibration")
-            assert check.passed
+            assert check.passed == (species == "Na")
             assert (check.detail.get("flag") == "calibration_not_grounded") == (species != "Na")
             assert _has_ungrounded_kems_partial_pressure_calibration(row, experiment) == (species != "Na")
 
@@ -266,7 +279,7 @@ def test_demaria_conditional_o_calibration_predicts_with_located_default(
         gate = underdetermined_apparatus(
             experiment, Quantity.P_PARTIAL, observation=row
         )
-        assert gate.passed
+        assert not gate.passed
         check = next(item for item in gate.checks if item.name == "kems_calibration")
         assert check.detail["flag"] == "calibration_not_grounded"
         assert check.detail["calibration_record_status"] == (
@@ -279,6 +292,7 @@ def test_demaria_conditional_o_calibration_predicts_with_located_default(
             notice for notice in notices if "calibration_not_grounded:" in notice.reason
         )
         assert "used whenever possible" in calibration_notice.reason
+        assert "calibration_default=conditional_o_o2_applied" in calibration_notice.reason
         residual, _candidate = compile_residual(
             row,
             Engine.INTERNAL_ANALYTICAL,
@@ -308,9 +322,9 @@ def test_probe_demaria_conditional_default_is_required(
             gate = underdetermined_apparatus(
                 experiment, Quantity.P_PARTIAL, observation=row
             )
-            assert gate.passed
+            assert not gate.passed
             check = next(item for item in gate.checks if item.name == "kems_calibration")
-            assert check.detail["calibration_default"] == "conditional_o_o2_applied"
+            assert check.detail.get("calibration_default") == "conditional_o_o2_applied"
 
     with monkeypatch.context() as patch:
         patch.setattr(validity, "_calibration_not_grounded_detail", lambda *_a, **_k: None)
@@ -429,11 +443,16 @@ def test_de_maria_binding_and_costa_migration_leave_published_pressures_unchange
             for row in demaria_rows
         )
         grounded = prefix != "demaria_1971_o_atomic_psat_table5"
-        assert all(
-            _has_ungrounded_kems_partial_pressure_calibration(row, experiment)
-            == (not grounded)
-            for row in demaria_rows
-        )
+        for row in demaria_rows:
+            conditions = row.point_conditions
+            assert conditions["temperature_K"].state.value == row.identity.temperature_K.value
+            assert conditions["temperature_K"].locator.has_location()
+            assert conditions["composition"].state.value == row.identity.composition.value
+            assert conditions["composition"].locator.has_location()
+            assert _has_ungrounded_kems_partial_pressure_calibration(row, experiment) != grounded
+            gate = underdetermined_apparatus(experiment, Quantity.P_PARTIAL, observation=row)
+            calibration = next(c for c in gate.checks if c.name == "kems_calibration")
+            assert calibration.passed == grounded
         assert {
             row.identity.temperature_K.value: row.value.point for row in demaria_rows
         } == expected
@@ -450,20 +469,6 @@ def test_de_maria_binding_and_costa_migration_leave_published_pressures_unchange
         "demaria_1971_alo_psat_table4": 6,
         "demaria_1971_o_atomic_psat_table5": 13,
     }
-    assert {
-        prefix: sum(
-            not _has_ungrounded_kems_partial_pressure_calibration(
-                row, demaria.experiments[row.experiment_id]
-            )
-            for row in rows
-        )
-        for prefix, (_expected, _actual, rows) in demaria_series.items()
-    } == {
-        "demaria_1971_al2o_psat_table4": 14,
-        "demaria_1971_alo_psat_table4": 6,
-        "demaria_1971_o_atomic_psat_table5": 0,
-    }
-
     costa, costa_series = published_pressure_rows["kems-007-costa-2015"]
     _costa_prefix, (costa_expected, costa_actual, costa_rows) = next(
         iter(costa_series.items())
@@ -477,24 +482,3 @@ def test_de_maria_binding_and_costa_migration_leave_published_pressures_unchange
     )
     assert {row.identity.temperature_K.value: row.value.point for row in costa_rows} == costa_expected
     assert costa_actual == costa_expected
-
-
-@pytest.mark.parametrize(
-    ("factor_field", "factor"),
-    (
-        ("sensitivity_factor", Decimal("2")),
-        ("cross_section_factor", Decimal("3")),
-    ),
-)
-def test_calibration_factor_multiplication_fails_published_pressure_pin(
-    published_pressure_rows, factor_field: str, factor: Decimal
-) -> None:
-    _result, demaria_series = published_pressure_rows["kems-022-demaria-1971"]
-    expected, actual, _rows = next(iter(demaria_series.values()))
-    temperature, published = next(iter(expected.items()))
-    assert actual[temperature] == published
-    mutated_pressure = actual[temperature] * factor
-    with pytest.raises(AssertionError, match="published author pressure"):
-        assert mutated_pressure == published, (
-            f"{factor_field} must not be applied to published author pressure"
-        )
