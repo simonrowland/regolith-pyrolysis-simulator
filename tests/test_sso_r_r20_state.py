@@ -223,6 +223,40 @@ def test_passive_exchange_respeciation_settles_same_buffer_once(absorbing) -> No
     assert after_o == pytest.approx(before_o, rel=0.0, abs=2 * math.ulp(before_o))
 
 
+@pytest.mark.parametrize("supply_mol", [0.0, 0.01, 1000.0])
+def test_surface_oxygen_advances_bulk_only_by_funded_uptake(supply_mol):
+    sim = _make_sim()
+    sim.melt.temperature_C = 1600.0
+    sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
+    sim.melt.pO2_mbar = 1.0
+    sim.melt.p_total_mbar = 2.0
+    sim._surface_backpressure_partials_Pa = {"O2": 1e-3 * PA_PER_BAR}
+    sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = -9.0
+    sim.melt.oxygen_reservoir.reference_T_K = 1873.15
+    sim._sync_oxygen_reservoir_mirror()
+    sim._reset_redox_source_diagnostics_for_hour()
+    if supply_mol:
+        sim.atom_ledger.load_external_mol(
+            "process.overhead_gas", {"O2": supply_mol},
+            source="test funded surface uptake", material_origin="feedstock",
+        )
+    capacity = sim._melt_redox_source_capacity_mol_per_ln_fO2(
+        fO2_log=-9.0, T_K=1873.15,
+    )
+    sim._settle_evaporative_redox_after_batch(same_hour_inlet_o2_mol=0.0)
+    diagnostic = sim._last_fe_redox_respeciation_diagnostic
+    applied = diagnostic["applied_o2_mol"]
+    assert applied == pytest.approx(supply_mol - sim.atom_ledger.mol_by_account(
+        "process.overhead_gas"
+    ).get("O2", 0.0))
+    delta = applied / (capacity * math.log(10.0))
+    if supply_mol == 0.01:
+        assert 0.0 < delta < 6.0
+    if supply_mol == 1000.0:
+        assert delta > 6.0
+    assert sim.melt.melt_fO2_log == pytest.approx(min(-3.0, -9.0 + delta))
+
+
 def test_evaporative_o2_remains_available_for_same_hour_fe_respeciation() -> None:
     sim = _make_sim()
     sim.melt.temperature_C = 1600.0

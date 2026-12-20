@@ -3353,13 +3353,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 oxygen_source=FE_REDOX_OXYGEN_SOURCE_EVAPORATIVE_METAL_LOSS,
             )
         else:
-            # Kress liquid ferric equilibrium reads the same surface gas
-            # pressure whose O2 inventory this transition can debit. Premise:
-            # at the surface fO2 = pO2 for the ideal gas; use the committed
-            # post-batch surface partial before the later bleed. Algebra:
-            # log10(fO2/bar) = log10(pO2_surface/bar). Units: dimensionless.
-            # The provider separately funds 4 FeO + O2 -> 2 Fe2O3 from the
-            # physical overhead ledger, at 0.5 mol O2 per mol Fe2O3.
+            # Ideal-gas fO2 = pO2 sets the surface Kress target. The bulk
+            # can advance only by the O2 actually debited from overhead:
+            # 4 FeO + O2 -> 2 Fe2O3. With C_m in mol O2 per ln(fO2),
+            # delta log10(fO2) = applied mol / (C_m * ln 10). No uptake
+            # leaves the bulk unchanged. Unlimited supply stops at the
+            # surface, and passive buffer exchange already moved the bulk.
             surface_pO2_bar = floor_vacuum_pressure_bar(
                 self._surface_backpressure_pO2_bar(),
                 floor_bar=self._vacuum_floor_bar(),
@@ -3369,10 +3368,38 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     'process.overhead_gas'
                 ).get(OXYGEN_SPECIES, 0.0) or 0.0
             ))
+            surface_log = min(
+                math.log10(surface_pO2_bar), self._melt_redox_fO2_upper_bound_log(),
+            )
+            T_K = float(self.melt.temperature_C) + 273.15
+            gate = self._resolved_melt_redox_gate_authority()
+            bulk_log, reference_T_K = self._melt_fO2_reference_state_at_temperature(
+                T_K, gate_authority=gate,
+            )
+            C_m = self._melt_redox_source_capacity_mol_per_ln_fO2(
+                fO2_log=bulk_log, T_K=T_K, gate_authority=gate,
+            ) if overhead_o2_before_mol > 0.0 and surface_log > bulk_log else 0.0
             diagnostic = self._apply_fe_redox_respeciation(
-                fO2_log_override=math.log10(surface_pO2_bar),
+                fO2_log_override=surface_log,
+                update_reservoir_state=False,
+                gate_authority=gate,
             )
             if diagnostic:
+                applied = float(diagnostic.get('applied_o2_mol') or 0.0)
+                if (
+                    diagnostic.get('oxygen_source') == FE_REDOX_OXYGEN_SOURCE_OVERHEAD
+                    and applied > OXYGEN_RESERVOIR_NOOP_MOL
+                    and C_m > OXYGEN_RESERVOIR_NOOP_MOL
+                ):
+                    reservoir.melt_intrinsic_fO2_log = min(
+                        surface_log, bulk_log + applied / (C_m * math.log(10.0)),
+                    )
+                    reservoir.reference_T_K = reference_T_K
+                    reservoir.melt_redox_capacity_mol_per_ln_fO2 = C_m
+                    self._sync_oxygen_reservoir_mirror()
+                    divergence = self._ledger_ferric_fraction_diagnostic()
+                    diagnostic['ferric_divergence_after'] = divergence
+                    reservoir.ferric_divergence = dict(divergence)
                 diagnostic['same_hour_inlet_o2_mol'] = same_hour_inlet_o2_mol
                 diagnostic['committed_overhead_o2_before_respeciation_mol'] = (
                     overhead_o2_before_mol
