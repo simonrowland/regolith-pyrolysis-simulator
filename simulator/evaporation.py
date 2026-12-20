@@ -4595,7 +4595,7 @@ class EvaporationMixin:
                 zero_trial_o2_observation or 'observation_pO2_bar' in dispatch_kwargs
             )
             no_recorded_batch_pass = (
-                _pass == 0
+                (_pass == 0 or not callable(dispatch_current))
                 and not initial_transport_pO2_recorded
                 and not explicit_trial
                 and not any(
