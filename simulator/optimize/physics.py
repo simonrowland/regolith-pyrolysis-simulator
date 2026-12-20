@@ -1382,7 +1382,10 @@ def _computed_source_activity(
             # An unused ideal prediction cannot tighten a missing flux's
             # activity-one ceiling. Keep genuine activity bounds below.
             if (
-                record.get("is_flux_dormant_by_epoch")
+                (
+                    record.get("is_flux_dormant_by_epoch")
+                    or record.get("refusal_code") == "missing_evidence"
+                )
                 and payload.get("reason") == "missing_evidence"
                 and payload.get("provider") == "declared_ideal_solution_policy"
             ):
