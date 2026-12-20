@@ -11,6 +11,9 @@ import pytest
 import yaml
 
 from simulator.chemistry.langmuir_knudsen import langmuir_molar_flux
+from simulator.diagnostic_helpers import (
+    reproduction_compare as reproduction_compare_module,
+)
 from simulator.diagnostic_helpers.kems import (
     KEMSAdapter,
     KEMSSchemaError,
@@ -153,6 +156,48 @@ def test_numeric_comparison_requires_cited_uncertainty(status_flags: dict) -> No
         _comparison(expected_uncertainty=None, **status_flags)
     with pytest.raises(ValueError, match="uncertainty.value"):
         _comparison(expected_uncertainty={}, **status_flags)
+
+
+@pytest.mark.parametrize(
+    "status_override", ["match", "mismatch", "ordering-pass", "ordering-fail"]
+)
+@pytest.mark.parametrize("band", [None, {}, {"temperature_K": 5.0}])
+def test_scoring_override_on_missing_observation_is_refused(
+    status_override: str, band: dict | None
+) -> None:
+    with pytest.raises(ValueError, match="cited uncertainty|uncertainty.value"):
+        _comparison(
+            expected_value=None,
+            expected_uncertainty=band,
+            status_override=status_override,
+        )
+
+
+def test_metadata_only_band_stays_legal_on_non_scoring_override() -> None:
+    record = _comparison(
+        expected_value=None,
+        expected_uncertainty={"temperature_K": 5.0},
+        status_override="unsupported-observable",
+    )
+    assert record.status == "unsupported-observable"
+
+
+def test_scoring_override_guard_mutation_is_detected(monkeypatch) -> None:
+    def assert_invalid_override_is_refused() -> None:
+        try:
+            _comparison(
+                expected_value=None,
+                expected_uncertainty={"temperature_K": 5.0},
+                status_override="match",
+            )
+        except ValueError:
+            return
+        raise AssertionError("invalid scoring override was accepted")
+
+    assert_invalid_override_is_refused()
+    monkeypatch.setattr(reproduction_compare_module, "SCORING_STATUSES", frozenset())
+    with pytest.raises(AssertionError):
+        assert_invalid_override_is_refused()
 
 
 @pytest.mark.parametrize(

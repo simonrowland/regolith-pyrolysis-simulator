@@ -588,13 +588,20 @@ def compare_values(
         if actual_value is not None and expected_value is not None
         else None
     )
+    scoring_override = (
+        status_override is not None and status_override in SCORING_STATUSES
+    )
     if expected_value is not None and expected_uncertainty is None:
         raise ValueError("numeric observations require cited uncertainty")
-    if expected_value is not None:
+    if scoring_override and expected_value is None:
+        raise ValueError("scoring status overrides require cited uncertainty")
+    if expected_value is not None or scoring_override:
         _validated_uncertainty(expected_uncertainty)
     if status_override is not None:
         if status_override not in COMPARISON_STATUSES:
             raise ValueError(f"unsupported comparison status: {status_override!r}")
+        if scoring_override and expected_uncertainty is None:
+            raise ValueError("scoring status overrides require cited uncertainty")
         status = status_override
     elif out_of_domain:
         status = "out-of-domain"
