@@ -1941,3 +1941,23 @@ def openimcc_subset_tally(extract_name: str, choose) -> str:
     for key in sorted(counts):
         parts.append(f"{key}={counts[key]}")
     return "\t".join(parts)
+
+
+def test_duration_pressure_interval_pin():
+    from simulator.battery.enums import ValueKind
+    from simulator.battery.residue import _mass_loss_method_for_prediction
+
+    experiment = _experiment(
+        State.unknown("method unprinted"), regime="vacuum_chamber_pyrolysis"
+    )
+    pressure = Value(
+        ValueKind.INTERVAL, interval_low=Decimal("0.0025"), interval_high=Decimal("0.01")
+    )
+    experiment = replace(experiment, pressure_environment=replace(
+        experiment.pressure_environment, total_pressure_Pa=Located(State.of(pressure), _locator())
+    ))
+    decision = _mass_loss_method_for_prediction(experiment)
+    assert decision.total_pressure_Pa == 0.005
+    assert decision.pressure_endpoint_low_Pa == 0.0025
+    assert decision.pressure_endpoint_high_Pa == 0.01
+    assert any("geometric_mean_Pa=0.005" in flag for flag in decision.flags)
