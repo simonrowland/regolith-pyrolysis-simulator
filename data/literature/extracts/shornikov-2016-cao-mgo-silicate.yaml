@@ -2195,15 +2195,21 @@
                 "note": "Figure 1 caption: activities in both joins at 1873 K."
             "composition":
               "state":
-                "tag": "unknown"
-                "reason": "Printed composition is mole percent. AmountBasis has no mole-percent token,\
-                  \ so these mole percents are not stored as a mole fraction."
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "3.13"]
+                  - ["MgO", "38.748"]
+                  - ["SiO2", "58.122"]
               "locator":
                 "page": 2
                 "pdf_page_index": 1
+                "published_page": 41
                 "figure": "1"
-                "note": "Printed composition is mole percent. AmountBasis has no mole-percent token, so\
-                  \ these mole percents are not stored as a mole fraction."
+                "panel": "a"
+                "note": "Figure-read CaO x=3.13 mole%; MgO=2(100-3.13)/5=38.748 mole%; SiO2=3(100-3.13)/5=58.122 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2236,7 +2242,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "7.68"]
+                  - ["MgO", "36.928"]
+                  - ["SiO2", "55.392"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "a"
+                "note": "Figure-read CaO x=7.68 mole%; MgO=2(100-7.68)/5=36.928 mole%; SiO2=3(100-7.68)/5=55.392 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2269,7 +2291,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "11.43"]
+                  - ["MgO", "35.428"]
+                  - ["SiO2", "53.142"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "a"
+                "note": "Figure-read CaO x=11.43 mole%; MgO=2(100-11.43)/5=35.428 mole%; SiO2=3(100-11.43)/5=53.142 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2302,7 +2340,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "14.64"]
+                  - ["MgO", "34.144"]
+                  - ["SiO2", "51.216"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "a"
+                "note": "Figure-read CaO x=14.64 mole%; MgO=2(100-14.64)/5=34.144 mole%; SiO2=3(100-14.64)/5=51.216 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2334,7 +2388,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "17.41"]
+                  - ["MgO", "33.036"]
+                  - ["SiO2", "49.554"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "a"
+                "note": "Figure-read CaO x=17.41 mole%; MgO=2(100-17.41)/5=33.036 mole%; SiO2=3(100-17.41)/5=49.554 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2367,7 +2437,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "19.2"]
+                  - ["MgO", "32.32"]
+                  - ["SiO2", "48.48"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "a"
+                "note": "Figure-read CaO x=19.20 mole%; MgO=2(100-19.20)/5=32.32 mole%; SiO2=3(100-19.20)/5=48.48 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2400,7 +2486,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "22.14"]
+                  - ["MgO", "31.144"]
+                  - ["SiO2", "46.716"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "a"
+                "note": "Figure-read CaO x=22.14 mole%; MgO=2(100-22.14)/5=31.144 mole%; SiO2=3(100-22.14)/5=46.716 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2433,7 +2535,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "24.82"]
+                  - ["MgO", "30.072"]
+                  - ["SiO2", "45.108"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "a"
+                "note": "Figure-read CaO x=24.82 mole%; MgO=2(100-24.82)/5=30.072 mole%; SiO2=3(100-24.82)/5=45.108 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2465,7 +2583,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "26.88"]
+                  - ["MgO", "29.248"]
+                  - ["SiO2", "43.872"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "a"
+                "note": "Figure-read CaO x=26.88 mole%; MgO=2(100-26.88)/5=29.248 mole%; SiO2=3(100-26.88)/5=43.872 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2499,7 +2633,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "28.48"]
+                  - ["MgO", "28.608"]
+                  - ["SiO2", "42.912"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "a"
+                "note": "Figure-read CaO x=28.48 mole%; MgO=2(100-28.48)/5=28.608 mole%; SiO2=3(100-28.48)/5=42.912 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2531,7 +2681,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "33.21"]
+                  - ["MgO", "26.716"]
+                  - ["SiO2", "40.074"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "a"
+                "note": "Figure-read CaO x=33.21 mole%; MgO=2(100-33.21)/5=26.716 mole%; SiO2=3(100-33.21)/5=40.074 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2564,7 +2730,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "36.61"]
+                  - ["MgO", "25.356"]
+                  - ["SiO2", "38.034"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "a"
+                "note": "Figure-read CaO x=36.61 mole%; MgO=2(100-36.61)/5=25.356 mole%; SiO2=3(100-36.61)/5=38.034 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2597,7 +2779,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "41.88"]
+                  - ["MgO", "23.248"]
+                  - ["SiO2", "34.872"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "a"
+                "note": "Figure-read CaO x=41.88 mole%; MgO=2(100-41.88)/5=23.248 mole%; SiO2=3(100-41.88)/5=34.872 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2653,7 +2851,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "32.495"]
+                  - ["MgO", "32.495"]
+                  - ["SiO2", "35.01"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "b"
+                "note": "Figure-read SiO2 x=35.01 mole%; CaO=MgO=(100-35.01)/2=32.495 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2686,7 +2900,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "31.095"]
+                  - ["MgO", "31.095"]
+                  - ["SiO2", "37.81"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "b"
+                "note": "Figure-read SiO2 x=37.81 mole%; CaO=MgO=(100-37.81)/2=31.095 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2719,7 +2949,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "29.94"]
+                  - ["MgO", "29.94"]
+                  - ["SiO2", "40.12"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "b"
+                "note": "Figure-read SiO2 x=40.12 mole%; CaO=MgO=(100-40.12)/2=29.94 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2751,7 +2997,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "28.345"]
+                  - ["MgO", "28.345"]
+                  - ["SiO2", "43.31"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "b"
+                "note": "Figure-read SiO2 x=43.31 mole%; CaO=MgO=(100-43.31)/2=28.345 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2784,7 +3046,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "27.16"]
+                  - ["MgO", "27.16"]
+                  - ["SiO2", "45.68"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "b"
+                "note": "Figure-read SiO2 x=45.68 mole%; CaO=MgO=(100-45.68)/2=27.16 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2817,7 +3095,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "26.1"]
+                  - ["MgO", "26.1"]
+                  - ["SiO2", "47.8"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "b"
+                "note": "Figure-read SiO2 x=47.80 mole%; CaO=MgO=(100-47.80)/2=26.1 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2850,7 +3144,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "25.16"]
+                  - ["MgO", "25.16"]
+                  - ["SiO2", "49.68"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "b"
+                "note": "Figure-read SiO2 x=49.68 mole%; CaO=MgO=(100-49.68)/2=25.16 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2883,7 +3193,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "24.38"]
+                  - ["MgO", "24.38"]
+                  - ["SiO2", "51.24"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "b"
+                "note": "Figure-read SiO2 x=51.24 mole%; CaO=MgO=(100-51.24)/2=24.38 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2916,7 +3242,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "23.445"]
+                  - ["MgO", "23.445"]
+                  - ["SiO2", "53.11"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "b"
+                "note": "Figure-read SiO2 x=53.11 mole%; CaO=MgO=(100-53.11)/2=23.445 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2949,7 +3291,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "22.165"]
+                  - ["MgO", "22.165"]
+                  - ["SiO2", "55.67"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "b"
+                "note": "Figure-read SiO2 x=55.67 mole%; CaO=MgO=(100-55.67)/2=22.165 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -2983,7 +3341,23 @@
           "T_K": "1873"
           "point_conditions":
             "temperature_K": *id003
-            "composition": *id004
+            "composition":
+              "state":
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "20.57"]
+                  - ["MgO", "20.57"]
+                  - ["SiO2", "58.86"]
+              "locator":
+                "page": 2
+                "pdf_page_index": 1
+                "published_page": 41
+                "figure": "1"
+                "panel": "b"
+                "note": "Figure-read SiO2 x=58.86 mole%; CaO=MgO=(100-58.86)/2=20.57 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
@@ -3028,15 +3402,21 @@
                 "note": "Figure 1 caption: activities in both joins at 1873 K."
             "composition":
               "state":
-                "tag": "unknown"
-                "reason": "Printed composition is mole percent. AmountBasis has no mole-percent token,\
-                  \ so these mole percents are not stored as a mole fraction."
+                "tag": "value"
+                "value":
+                  "basis": "figure_read_join_mole_percent"
+                  "amount_basis": "mole_percent"
+                  "components":
+                  - ["CaO", "18.76"]
+                  - ["MgO", "18.76"]
+                  - ["SiO2", "62.48"]
               "locator":
                 "page": 2
                 "pdf_page_index": 1
+                "published_page": 41
                 "figure": "1"
-                "note": "Printed composition is mole percent. AmountBasis has no mole-percent token, so\
-                  \ these mole percents are not stored as a mole fraction."
+                "panel": "b"
+                "note": "Figure-read SiO2 x=62.48 mole%; CaO=MgO=(100-62.48)/2=18.76 mole%."
           "locator":
             "page": 2
             "pdf_page_index": 1
