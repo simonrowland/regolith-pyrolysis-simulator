@@ -5011,6 +5011,10 @@ class EvaporationMixin:
                     fresh_required=True,
                 )
                 evaluation_id_by_species.pop(species, None)
+                if species in catalog_continuation_species:
+                    flux_overlay_report.get(
+                        'selected_pressure_source_by_species', {}
+                    ).pop(species, None)
             if provider_result is None and iteration_snapshots:
                 # Green closes a retained batch publication with the source
                 # fO2 that accompanied that same evaluation. When no provider
