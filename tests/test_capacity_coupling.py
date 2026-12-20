@@ -1208,6 +1208,11 @@ def test_invalid_cap_zero_without_pressure_reopens_callable_carrier(
         ]
         assert len(notices) == 1
         assert "SiO" in notices[0]["species"]
+        assert "Si" not in notices[0]["species"]
+        for species in notices[0]["species"]:
+            evidence = sim._last_vapour_carrier_snapshots[species].provenance
+            assert evidence["pO2_source"] == "transport_headspace"
+            assert evidence["pO2_bar"] == operand
         assert "Fe" not in notices[0]["species"]
         assert notices[0]["observation_pO2_bar"] == 0.0
         assert notices[0]["operand_pO2_bar"] == operand

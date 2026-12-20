@@ -5249,22 +5249,13 @@ class EvaporationMixin:
                 'vapour_batch_active_set_did_not_converge', diagnostic
             )
         if closure_succeeded and zero_trial_o2_observation and active_species:
-            from simulator.langmuir_surface_oxygen import (
-                _evaluator, _is_transport_channel, _reaction_exponent,
-            )
-
             transport_species = []
             for species in sorted(active_species):
                 evidence = snapshots[species].provenance or {}
-                evaluator = _evaluator(
-                    getattr(self, 'vapour_rail_catalog', None), species
-                )
-                if _is_transport_channel(
-                    species, evidence, evaluator,
-                    str(evidence.get('pressure_rail') or ''),
-                ) and _reaction_exponent(
-                    species, evidence, evaluator=evaluator,
-                    row=_evaporation_vapor_row(self.vapor_pressures, species),
+                if (
+                    evidence.get('pO2_source') == 'transport_headspace'
+                    and evidence.get('pO2_bar') == closure_transport_pO2_bar
+                    and closure_transport_pO2_bar is not None
                 ):
                     transport_species.append(species)
             if transport_species:
