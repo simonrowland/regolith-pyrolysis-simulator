@@ -1676,7 +1676,8 @@ class PT0DeterminismStore:
         # (controlled-O2 off) is finite and preserved by _sigfig; only NaN/inf
         # is refused.
         commanded_pO2_bar = float(
-            sim._commanded_pO2_bar() if pO2_bar is None else pO2_bar
+            _replay_pressure_view(sim)._commanded_pO2_bar()
+            if pO2_bar is None else pO2_bar
         )
         quantized = _sigfig(
             commanded_pO2_bar,
@@ -7589,6 +7590,32 @@ def _openimcc_fallback_is_uncacheable(sim: Any) -> bool:
     )
 
 
+def _replay_pressure_view(sim: Any) -> Any:
+    # Both commanded pressure and the transport fallback replace the CO2
+    # diagnostic. Keep those assignments (and lazy equipment lookup) local
+    # while reading the same melt and ledger as the live pressure helpers.
+    view = copy.copy(sim)
+
+    enabled = getattr(view, "_overhead_headspace_enabled", lambda: False)()
+    if enabled and view._chem_kernel is not None:
+        from engines.builtin.overhead_gas_equilibrium import (
+            BuiltinOverheadGasEquilibriumProvider as provider,
+        )
+
+        # PT-0 rounds cleaned melt only. The overhead account uses projected
+        # moles, and the live request supplies no melt speciation controls.
+        # Use the provider's nRT/V calculation with the same operation order.
+        partials = provider.compute_partial_pressures_bar(
+            view.atom_ledger.project_account_mol(provider.DECLARED_ACCOUNT),
+            view._headspace_volume_m3(),
+            view._headspace_temperature_K(),
+        )
+        view._overhead_gas_equilibrium_diagnostic = lambda: {
+            "partial_pressures_bar": partials,
+        }
+    return view
+
+
 def canonical_replay_key(
     sim: Any,
     *,
@@ -7664,7 +7691,8 @@ def canonical_replay_key(
     # non-finite input, so a non-finite commanded pO2 would otherwise encode a
     # None straight into the cache key. Commanded 0.0 (controlled-O2 off) is
     # finite and preserved; only NaN/inf is refused.
-    commanded_pO2_bar = float(sim._commanded_pO2_bar())
+    pressure_view = _replay_pressure_view(sim)
+    commanded_pO2_bar = float(pressure_view._commanded_pO2_bar())
     quantized_pO2_bar = _sigfig(
         commanded_pO2_bar,
         quantization.composition_sig_figs,
@@ -7682,7 +7710,7 @@ def canonical_replay_key(
     )
     namespace_id = dependency_vector["namespace_id"]
     include_amount = _namespace_output_is_extensive(namespace_id)
-    transport_getter = getattr(sim, "_vapor_pressure_dispatch_pO2_bar", None)
+    transport_getter = getattr(pressure_view, "_vapor_pressure_dispatch_pO2_bar", None)
     transport_pO2 = (
         float(transport_getter())
         if callable(transport_getter)
