@@ -202,6 +202,7 @@ from simulator.battery.migrate import (
     path_matches_source_tokens,
     _phase_for_sample_description,
     _phase_for_recorded_vapour_sample,
+    _stable_condensed_phase_at_temperature,
     _hold_reason_notice,
     _REFERENCE_CHANGES_INSIDE_SERIES,
     _STANDARD_PRESSURE_UNPRINTED_REASON,
@@ -5706,8 +5707,18 @@ def _decide_unprinted_condensed_phase(
         formula in janaf_owner._FUSION_ENTHALPY_ESTIMATES
         and formula not in _ACCEPTED_MELTING_K
     ):
+        phase_state = _stable_condensed_phase_at_temperature(
+            formula, temperature_K, source_context=None
+        )
+        if not phase_state.is_value or phase_state.value is None:
+            return None
         return _estimate_unprinted_condensed_phase(
-            reference, identity, standard_state, formula, temperature_K
+            reference,
+            identity,
+            standard_state,
+            formula,
+            temperature_K,
+            phase_state,
         )
     if formula not in _ACCEPTED_MELTING_K:
         return None
@@ -5725,8 +5736,13 @@ def _decide_unprinted_condensed_phase(
         )
         return _UnprintedCondensedDecision(with_notices(reference, (notice,)))
 
+    phase_state = _stable_condensed_phase_at_temperature(
+        formula, temperature_K, source_context=None
+    )
+    if not phase_state.is_value or phase_state.value is None:
+        return None
     crossing_K = probe.melting_temperature_K
-    phase = "liquid" if temperature_K >= crossing_K else "solid"
+    phase = "liquid" if phase_state.value is Phase.L else "solid"
     near = (
         abs(temperature_K - crossing_K) <= REFERENCE_POLYMORPH_INFERENCE_MARGIN_K
     )
@@ -5919,12 +5935,13 @@ def _estimate_unprinted_condensed_phase(
     standard_state: StandardState,
     formula: str,
     temperature_K: Decimal,
+    phase_state: State[Phase],
 ) -> _UnprintedCondensedDecision:
     """Solid/liquid choice from a cited dH_fus when JANAF has no pair."""
 
     estimate = janaf_owner._FUSION_ENTHALPY_ESTIMATES[formula]
     melting_K = estimate.melting_K
-    phase = "liquid" if temperature_K >= melting_K else "solid"
+    phase = "liquid" if phase_state.value is Phase.L else "solid"
     near = abs(temperature_K - melting_K) <= REFERENCE_POLYMORPH_INFERENCE_MARGIN_K
     extra = {
         "citation": estimate.citation,
@@ -22873,6 +22890,47 @@ def _compile_residual_with_lineage(
         table_diagnostics=condensed_frame_diagnostics,
     )
     source_reference = reference
+    experiment = context.experiments.get(reference.experiment_id)
+    bench = (
+        None
+        if experiment is None
+        else _bench_for_score(experiment, context.benches)
+    )
+    identity = reference.identity
+    reference_quantity = (
+        quantity_token(identity) if isinstance(identity, Identity) else None
+    )
+    if (
+        experiment is not None
+        and isinstance(identity, Identity)
+        and reference_quantity in MELT_ACTIVITY_QUANTITIES
+    ):
+        from simulator.battery.consumer_inputs import reference_state_for_observation
+        from simulator.battery.waypoints import WaypointAuthority
+
+        reference_resolution = reference_state_for_observation(
+            experiment, reference, bench
+        )
+        if reference_resolution.state is not None:
+            identity = replace(
+                identity, reference_state=State.of(reference_resolution.state)
+            )
+            reference = replace(reference, identity=identity)
+            if reference_resolution.authority is WaypointAuthority.EXTRAPOLATED:
+                default_notice = Notice(
+                    kind=NoticeKind.STATED_DEFAULT_CONDENSED_PHASE,
+                    affected_quantities=(reference_quantity,),
+                    reason=(
+                        reference_resolution.notice
+                        or "reference_state_default: d-460 pure-oxide phase default"
+                    ),
+                    origin=reference.observation_id,
+                    authority=Authority.EXTRAPOLATED,
+                )
+                reference = replace(
+                    reference,
+                    notices=union_notices(reference.notices, (default_notice,)),
+                )
     sample_phase_detail = (
         melt_activity_sample_phase_refusal(reference.identity)
         if isinstance(reference.identity, Identity)
@@ -22911,7 +22969,6 @@ def _compile_residual_with_lineage(
     )
     origin = context.origins.get(reference.observation_id)
     review_status = context.extract_review.get(reference.source_id or "")
-    experiment = context.experiments.get(reference.experiment_id)
     static_equilibrium = (
         experiment is not None
         and experiment.method.is_value
@@ -23056,11 +23113,6 @@ def _compile_residual_with_lineage(
             primary_check="experiment",
         )
 
-    bench = (
-        None
-        if experiment is None
-        else _bench_for_score(experiment, context.benches)
-    )
     flagged_notices = _flagged_stratum_notices(reference, experiment, gates, bench)
     evidence_class_notices: tuple[Notice, ...] = ()
     evidence_class = source_reference.evidence.class_

@@ -289,6 +289,16 @@ species:
         phase: l
         T_K: 1798
         units: dimensionless
+        standard_state:
+          state:
+            tag: value
+            value:
+              convention: raoultian_pure_endmember
+              endmember: {formula: SiO2, phase: {tag: value, value: l}}
+              component_basis: SiO2
+          inferred: false
+          locator: {page: 7, published_page: 3095, pdf_page_index: 6, table: '4'}
+          note: Reference state in this source's Table 4 caption for the cited ref. 5 values.
         standard_state_as_printed: liquid SiO2
         values:
           quantity: activity
@@ -365,6 +375,16 @@ species:
         phase: l
         T_K: 1873
         units: dimensionless
+        standard_state:
+          state:
+            tag: value
+            value:
+              convention: raoultian_pure_endmember
+              endmember: {formula: SiO2, phase: {tag: value, value: l}}
+              component_basis: SiO2
+          inferred: false
+          locator: {page: 7, published_page: 3095, pdf_page_index: 6, table: '4'}
+          note: Reference state in this source's Table 4 caption for the cited ref. 5 values.
         standard_state_as_printed: liquid SiO2
         values:
           quantity: activity

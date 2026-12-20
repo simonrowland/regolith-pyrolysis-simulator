@@ -69,8 +69,18 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: &shugurov_ceo2_reference
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: CeO2
+              phase:
+                tag: unknown
+                reason: The paper identifies individual CeO2 but does not name its condensed phase
+              polymorph:
+                tag: unknown
+                reason: The paper does not name a CeO2 polymorph
+            component_basis: CeO2
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -149,8 +159,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -214,8 +224,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -294,8 +304,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -359,8 +369,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -439,8 +449,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -504,8 +514,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -584,8 +594,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -649,8 +659,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -729,8 +739,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -794,8 +804,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -874,8 +884,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -939,8 +949,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -1019,8 +1029,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -1084,8 +1094,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -1164,8 +1174,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -1229,8 +1239,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify
@@ -1309,8 +1319,8 @@ species:
       phase: unknown
       standard_state:
         state:
-          tag: unknown
-          reason: The paper gives the component reference material but does not specify its condensed polymorph
+          tag: value
+          value: *shugurov_ceo2_reference
         inferred: false
         note: CeO2 activity is referenced to individual CeO2; the paper states Ti3O5 was chosen as the reference
           compound for TiO2 because pure TiO2 is thermally unstable. The paper gives ai = pi/p0i but does not identify

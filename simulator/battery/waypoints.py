@@ -16,6 +16,7 @@ from simulator.battery.enums import (
     MethodToken,
     NoticeKind,
     Quantity,
+    ReferenceStateConvention,
     ValueKind,
 )
 from simulator.battery.composition import (
@@ -37,6 +38,7 @@ from simulator.battery.migrate import (
     _mass_percent_kept_total,
     _printed_mass_percent_map_refusal,
     _printed_composition_map as _migration_printed_composition_map,
+    _stable_condensed_phase_at_temperature,
     _unrecognized_printed_chemical_components,
     invalid_run_composition,
 )
@@ -50,10 +52,12 @@ from simulator.battery.records import (
     Observation,
     StandardState,
     State,
+    Species,
     ThermalSchedule,
     Value,
     as_decimal,
     nominal_pressure_pa,
+    phase_token,
 )
 from simulator.lab_schedule import LAB_SCHEDULE_PRESSURE_FLOOR_MBAR
 from simulator.physical_constants import BAR_PA_DECIMAL, GAS_CONSTANT_DECIMAL
@@ -151,6 +155,14 @@ class WaypointResult:
     name: str
     selected: Waypoint | None
     routes: tuple[Waypoint, ...]
+    absence: WaypointAbsence | None = None
+
+
+@dataclass(frozen=True)
+class MeltActivityReferenceResolution:
+    state: StandardState | None
+    authority: WaypointAuthority | None
+    notice: str | None = None
     absence: WaypointAbsence | None = None
 
 
@@ -1764,22 +1776,148 @@ def normalized_composition(
     return result
 
 
-def reference_state_is_known(observation: Observation | None) -> bool:
-    """A value reference state. Unknown is not a convention the engines can match."""
-    if observation is None:
+def _is_unprinted_oxide_reference_state(state: State[StandardState] | None) -> bool:
+    if state is None:
+        return True
+    if not state.is_unknown:
         return False
-    state = observation.identity.reference_state
-    return state is not None and state.is_value
+    reason = (state.reason or "").casefold()
+    # These labels identify a different reference substance. A vapour phase
+    # used to measure pressure is not such a label; KEMS papers routinely
+    # derive oxide activities from vapour pressures over pure oxides.
+    if any(
+        marker in reason
+        for marker in (
+            "compound reference",
+            "gas reference",
+            "melt reference",
+            "multicomponent melt",
+            "nonoxide",
+            "non-oxide",
+            "nonstoichiometric",
+            "reference melt",
+            "reference-melt",
+            "silicate end member",
+            "standard melt",
+            "vapour reference",
+            "vapor reference",
+            "wuestite",
+        )
+    ):
+        return False
+    return True
 
 
-def reference_state_value(observation: Observation | None) -> StandardState | None:
-    """The printed standard state, when it is a value. Matching is separate."""
-    if not reference_state_is_known(observation):
-        return None
-    assert observation is not None
-    assert observation.identity.reference_state is not None
-    value = observation.identity.reference_state.value
-    return value if isinstance(value, StandardState) else None
+def resolve_melt_activity_reference_state(
+    observation: Observation | None,
+    method: State[MethodToken],
+    temperature: WaypointResult,
+) -> MeltActivityReferenceResolution:
+    """Keep printed references; default only an unprinted pure oxide phase."""
+    method_label = method.value.value if method.is_value else "unreported"
+    missing = ("identity.reference_state",)
+    identity_state = (
+        observation.identity.reference_state if observation is not None else None
+    )
+    standard_state = (
+        identity_state.value
+        if identity_state is not None
+        and identity_state.is_value
+        and isinstance(identity_state.value, StandardState)
+        else None
+    )
+    formula = None
+    reason = identity_state.reason if identity_state is not None else None
+    if standard_state is not None:
+        phase = phase_token(standard_state.endmember)
+        if phase is not None:
+            return MeltActivityReferenceResolution(
+                standard_state, WaypointAuthority.PRINTED
+            )
+        if (
+            standard_state.convention is not ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER
+            or standard_state.component_basis != standard_state.endmember.formula
+        ):
+            return MeltActivityReferenceResolution(
+                standard_state, WaypointAuthority.PRINTED
+            )
+        formula = standard_state.endmember.formula
+        reason = (
+            getattr(standard_state.endmember.phase, "reason", None)
+            or "the printed pure-oxide reference phase is unspecified"
+        )
+    else:
+        if not _is_unprinted_oxide_reference_state(identity_state):
+            return MeltActivityReferenceResolution(
+                None,
+                None,
+                absence=WaypointAbsence(
+                    "reference_state", GapReason.REFERENCE_STATE_MISMATCH, missing
+                ),
+            )
+        formula = (
+            observation.identity.species.formula
+            if observation is not None and observation.identity.species is not None
+            else None
+        )
+        reason = reason or "identity.reference_state is absent"
+
+    try:
+        elements = resolve_species_formula(formula).elements if formula else {}
+    except ValueError:
+        elements = {}
+    non_oxygen = set(elements) - {"O"}
+    if (
+        formula is None
+        or "O" not in elements
+        or not non_oxygen
+        or "H" in non_oxygen
+    ):
+        return MeltActivityReferenceResolution(
+            None,
+            None,
+            absence=WaypointAbsence(
+                "reference_state", GapReason.REFERENCE_STATE_MISMATCH, missing
+            ),
+        )
+    temperature_K = None
+    if temperature.selected is not None:
+        value = temperature.selected.value
+        if isinstance(value, Value) and value.kind is ValueKind.POINT:
+            temperature_K = value.point
+    phase_state = _stable_condensed_phase_at_temperature(
+        formula, temperature_K, source_context=None
+    )
+    if not phase_state.is_value:
+        return MeltActivityReferenceResolution(
+            None,
+            None,
+            absence=WaypointAbsence(
+                "reference_state", GapReason.MISSING_EVIDENCE, missing
+            ),
+        )
+    if standard_state is None:
+        standard_state = StandardState(
+            ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER,
+            Species(formula, phase_state.value),
+            formula,
+        )
+    else:
+        standard_state = replace(
+            standard_state,
+            endmember=replace(standard_state.endmember, phase=phase_state),
+        )
+    notice = (
+        "reference_state_default: d-460 stated pure-oxide default "
+        f"{formula}({phase_state.value.value}) at T={temperature_K} K; "
+        f"JANAF stability rule: {phase_state.reason}; source method: {method_label}; "
+        f"original basis evidence: {reason or 'identity.reference_state is absent'}"
+    )
+    return MeltActivityReferenceResolution(
+        standard_state,
+        WaypointAuthority.EXTRAPOLATED,
+        notice,
+    )
 
 
 def is_melt_activity_observation(observation: Observation | None) -> bool:

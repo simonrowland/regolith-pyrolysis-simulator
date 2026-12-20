@@ -4784,6 +4784,19 @@ species:
           locator: *id002
     - observation_id: terashima_2026_sro_t09_r02_c04
       type: activity_coefficient
+      standard_state: &terashima_sro_solid_reference
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember: {formula: SrO, phase: {tag: value, value: cr}}
+            component_basis: SrO
+        inferred: false
+        locator:
+          page: 6
+          pdf_page_index: 5
+          line_range: '117-119'
+          note: Printed pure solid SrO slag standard state.
       units: dimensionless
       experiment: terashima_2026_b_1
       regime: quench_equilibration
@@ -4857,6 +4870,7 @@ species:
           by the authors.
     - observation_id: terashima_2026_sro_t09_r03_c04
       type: activity_coefficient
+      standard_state: *terashima_sro_solid_reference
       units: dimensionless
       experiment: terashima_2026_b_2
       regime: quench_equilibration
@@ -4930,6 +4944,7 @@ species:
           by the authors.
     - observation_id: terashima_2026_sro_t09_r04_c04
       type: activity_coefficient
+      standard_state: *terashima_sro_solid_reference
       units: dimensionless
       experiment: terashima_2026_b_3
       regime: quench_equilibration
@@ -5003,6 +5018,7 @@ species:
           by the authors.
     - observation_id: terashima_2026_sro_t09_r05_c04
       type: activity_coefficient
+      standard_state: *terashima_sro_solid_reference
       units: dimensionless
       experiment: terashima_2026_b_4
       regime: quench_equilibration
@@ -5076,6 +5092,7 @@ species:
           by the authors.
     - observation_id: terashima_2026_sro_t09_r06_c04
       type: activity_coefficient
+      standard_state: *terashima_sro_solid_reference
       units: dimensionless
       experiment: terashima_2026_b_5
       regime: quench_equilibration
@@ -5149,6 +5166,7 @@ species:
           by the authors.
     - observation_id: terashima_2026_sro_t09_r07_c04
       type: activity_coefficient
+      standard_state: *terashima_sro_solid_reference
       units: dimensionless
       experiment: terashima_2026_b_6
       regime: quench_equilibration
@@ -5222,6 +5240,7 @@ species:
           by the authors.
     - observation_id: terashima_2026_sro_t09_r08_c04
       type: activity_coefficient
+      standard_state: *terashima_sro_solid_reference
       units: dimensionless
       experiment: terashima_2026_b_7
       regime: quench_equilibration
@@ -5295,6 +5314,7 @@ species:
           by the authors.
     - observation_id: terashima_2026_sro_t09_r09_c04
       type: activity_coefficient
+      standard_state: *terashima_sro_solid_reference
       units: dimensionless
       experiment: terashima_2026_b_8
       regime: quench_equilibration
