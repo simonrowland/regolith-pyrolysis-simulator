@@ -891,7 +891,7 @@ def test_evaporation_effective_pressure_mismatch_publishes_notice(
     monkeypatch.setattr(
         EvaporationMixin,
         "_langmuir_film",
-        lambda self, partials_Pa, *, zero_species=(): (dict(partials_Pa), 0.0),
+        lambda self, partials_Pa: (dict(partials_Pa), 0.0),
     )
     monkeypatch.setattr(
         EvaporationMixin,
@@ -956,7 +956,7 @@ def test_post_langmuir_closure_notice_keeps_peer_flux(
     monkeypatch.setattr(
         EvaporationMixin,
         "_langmuir_film",
-        lambda self, partials_Pa, *, zero_species=(): (dict(partials_Pa), 0.0),
+        lambda self, partials_Pa: (dict(partials_Pa), 0.0),
     )
 
     def closure(_self, _pressures, **_kwargs):

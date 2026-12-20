@@ -2704,22 +2704,9 @@ class EvaporationMixin:
                 partials[label] = value
         return partials
 
-    @staticmethod
-    def _langmuir_partials_with_zero_species(
-        partials_Pa: Mapping[str, float] | None,
-        zero_species: Iterable[str],
-    ) -> dict[str, float]:
-        """Add zero-bulk carriers in one place for every film caller."""
-        partials = dict(partials_Pa or {})
-        for species in zero_species:
-            partials.setdefault(str(species), 0.0)
-        return partials
-
     def _langmuir_film(
         self,
         partials_Pa: Mapping[str, float] | None,
-        *,
-        zero_species: Iterable[str] = (),
     ) -> tuple[dict[str, float], float]:
         """The one partial vector and transport pressure for an evaluation.
 
@@ -2742,9 +2729,6 @@ class EvaporationMixin:
                 continue
             if math.isfinite(number) and number >= 0.0:
                 cleaned[str(species)] = number
-        cleaned = EvaporationMixin._langmuir_partials_with_zero_species(
-            cleaned, zero_species
-        )
         reader = getattr(self, "_evaporation_overhead_total_pressure_Pa", None)
         if callable(reader):
             pressure = float(reader(cleaned))
@@ -5997,13 +5981,10 @@ class EvaporationMixin:
                     "evaporation_flux_kg_hr": {},
                 },
             )
-        partials = EvaporationMixin._langmuir_partials_with_zero_species(
-            {
-                species: self._evaporation_bulk_partial_pressure_pa(species)
-                for species in vapor_pressures
-            },
-            vapor_pressures,
-        )
+        partials = {
+            species: self._evaporation_bulk_partial_pressure_pa(species)
+            for species in vapor_pressures
+        }
         _cleaned, pressure = EvaporationMixin._langmuir_film(self, partials)
         return partials, pressure
 
@@ -6365,6 +6346,7 @@ class EvaporationMixin:
         surface_closure_failures = {}
         outcome = _take_vapour_batch_terminal_outcome(self)
         if outcome is None:
+            # A substituted resolver may return only a surface diagnostic.
             langmuir_surface = getattr(
                 self, '_last_langmuir_surface_oxygen', None
             )
@@ -10460,7 +10442,6 @@ class EvaporationMixin:
         from simulator.langmuir_surface_oxygen import (
             LANGMUIR_SURFACE_MISSING_PO2_REFERENCE,
             LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
-            _condensed_cap,
         )
 
         transport_sidecar = getattr(base_controls, 'transport_sidecar', {})
@@ -10603,7 +10584,6 @@ class EvaporationMixin:
             from engines.builtin.evaporation_flux import (
                 _publisher_hkl_upper_bound_transport_species,
                 resolve_gas_resistance_enabled,
-                species_drive_bulk_Pa,
             )
 
             if 'evaporation_series_resistance' in base_controls:
