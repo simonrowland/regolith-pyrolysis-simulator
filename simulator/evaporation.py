@@ -7775,19 +7775,12 @@ class EvaporationMixin:
         from simulator.reduced_real_determinism import _identity_gate_curve
 
         if redox_state is None:
-            # The held-curve identity check requires the same typed redox
-            # input as the live gate dispatch; an omitted helper argument is
-            # the current melt state, not an identity-free curve.
+            # A current melt reading cannot identify a previously solved curve.
             runtime_redox_state = getattr(
                 self, '_melt_redox_gate_runtime_redox_state', None,
             )
             if isinstance(runtime_redox_state, RedoxState):
                 redox_state = runtime_redox_state
-            else:
-                current_fO2_log = self._freeze_gate_liquidus_fO2_log(
-                    float(self._current_melt_redox_fO2_log())
-                )
-                _, redox_state = normalize_redox_state(current_fO2_log)
 
         realized_provider = curve.get('gate_provider_step_down', {}).get(
             'realized_provider'
@@ -7881,7 +7874,18 @@ class EvaporationMixin:
                 previous_composition,
             )
             if identity_decision is None:
-                return None
+                # Curves remembered without a typed control can only hold
+                # on the exact same reusable domain, never a silica edge.
+                if not (
+                    previous.get('redox_state_identity') is None
+                    and redox_state is not None
+                    and redox_state.kind == 'absolute'
+                    and magemin_domain_identity is not None
+                    and magemin_domain_identity.matches(
+                        previous.get('magemin_domain_identity')
+                    )
+                ):
+                    return None
         else:
             if not redox_state_cache_identity_matches(
                 redox_state,
