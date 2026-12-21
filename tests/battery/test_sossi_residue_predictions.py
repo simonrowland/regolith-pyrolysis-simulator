@@ -206,6 +206,31 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     assert "melt_activity_extensions" not in prediction.provenance
 
 
+@pytest.mark.parametrize(
+    ("engine", "mn_ppm", "ti_ppm"),
+    [
+        ("openimcc", "0x1.4993324a9f7d6p+9", "0x1.032f06121ac17p+10"),
+        ("internal-analytical", "0x1.53201472bd0a7p+9", "0x1.0339bd07a4e86p+10"),
+    ],
+)
+def test_sossi_channel_selection_preserves_primary_ppm(engine, mn_ppm, ti_ppm):
+    """First run before the catalog selection move, cedd8b5569."""
+    from simulator.battery.residue import _predict_sossi_residue_cohort
+
+    source = yaml.safe_load(SOURCE.read_text())
+    experiment = source["experiments"][0]
+    run = experiment["experiment_id"]
+    prediction, = _predict_sossi_residue_cohort(
+        [experiment],
+        yaml.safe_load((ROOT / "data/vapor_pressures.yaml").read_text()),
+        starting_trace_ppm_by_experiment={run: _starting_trace_ppm(source)},
+        buffered_fO2_log_by_experiment={run: -10.0},
+        engine=engine,
+    )
+    assert prediction.primary_element_ppm["Mn"].hex() == mn_ppm
+    assert prediction.primary_element_ppm["Ti"].hex() == ti_ppm
+
+
 def _predict_sossi_ti_only_cohort(monkeypatch, *, book_missing_as_zero=False):
     openimcc = pytest.importorskip("openimcc")
 
