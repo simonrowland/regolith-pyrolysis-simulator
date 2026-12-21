@@ -782,7 +782,14 @@ def _sample_conditional_index(
 
 
 def active_sampler_name() -> str:
-    return SCIPY_SOBOL_SAMPLER if _scipy_sobol_available() else DEPENDENCY_FREE_LHC_SAMPLER
+    if _scipy_sobol_available():
+        return SCIPY_SOBOL_SAMPLER
+    warnings.warn(
+        "SciPy is not installed; selecting the dependency-free-lhc sampler",
+        RuntimeWarning,
+        stacklevel=2,
+    )
+    return DEPENDENCY_FREE_LHC_SAMPLER
 
 
 def _unit_hypercube_points(
@@ -857,7 +864,9 @@ def _dependency_free_lhc_points(
 def _scipy_sobol_available() -> bool:
     try:
         from scipy.stats import qmc  # noqa: F401
-    except Exception:
+    except ModuleNotFoundError as exc:
+        if exc.name != "scipy":
+            raise
         return False
     return True
 
