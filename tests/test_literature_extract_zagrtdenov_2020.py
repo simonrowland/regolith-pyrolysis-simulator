@@ -342,12 +342,15 @@ def test_isolated_migration_scores_numeric_glass_components_and_preserves_condit
         for material, short_name in material_rows[system]:
             missing = [
                 formula
-                for formula in FORMULAS
-                if table1_values[material][formula] is None
+                for formula in TABLE1_COLUMNS
+                if formula not in {"Total", "Cr_ppm"}
+                and table1_values[material][formula] is None
             ]
             assert missing
-            assert f"Table 1 {short_name} omits" in reason
-            assert all(formula in reason for formula in missing)
+            _, marker, tail = reason.partition(f"Table 1 {short_name} omit")
+            assert marker
+            omissions = tail.split(";", 1)[0].split(".", 1)[0]
+            assert all(formula in omissions for formula in missing)
     assert observations["zagrtdenov_2020_E23_na2o"].uncertainty.verbatim["sigma"] == "0.03"
     assert observations["zagrtdenov_2020_E23_k2o"].uncertainty.verbatim["sigma"] == "0.02"
     assert observations["zagrtdenov_2020_E23_cr2o3"].uncertainty.verbatim["sigma"] == "0.01"
