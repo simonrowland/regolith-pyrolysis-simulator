@@ -1691,6 +1691,59 @@ def _batch_owned_physical_zero(
     )
 
 
+def _cap_backpressure_Pa(
+    host: Any,
+    species: str,
+    partial: float,
+    *,
+    gas_resistance_enabled: bool | None = None,
+    hkl_upper_bound: bool | None = None,
+    surface_oxygen_bound: bool | None = None,
+) -> float:
+    gas_enabled = (
+        bool(EvaporationMixin._evaporation_gas_resistance_enabled(host))
+        if gas_resistance_enabled is None
+        else bool(gas_resistance_enabled)
+    )
+    if hkl_upper_bound is None:
+        hkl_species = set(
+            _load_hkl_upper_bound_transport_species(
+                getattr(host, 'vapor_pressures', {}) or {}
+            )
+        )
+        availability = _current_vapour_batch_hour_availability(host)
+        transport_eligibility = (
+            availability.get('transport_eligibility_by_species', {})
+            if isinstance(availability, Mapping)
+            else {}
+        )
+        hkl_upper_bound = (
+            str(species) in hkl_species
+            or (
+                isinstance(transport_eligibility, Mapping)
+                and transport_eligibility.get(str(species))
+                == 'hkl_upper_bound'
+            )
+        )
+    if surface_oxygen_bound is None:
+        closure_context = getattr(
+            host, '_langmuir_flux_closure_context', None
+        )
+        surface_oxygen_bound = bool(
+            isinstance(closure_context, Mapping)
+            and closure_context.get('root_closed')
+        )
+    from engines.builtin.evaporation_flux import species_drive_bulk_Pa
+
+    return species_drive_bulk_Pa(
+        str(species),
+        partial,
+        gas_resistance_enabled=gas_enabled,
+        hkl_upper_bound=bool(hkl_upper_bound),
+        surface_oxygen_bound=bool(surface_oxygen_bound),
+    )
+
+
 def _cap_zero_proof_operands(
     species: str,
     published_pressure_Pa: Any,
@@ -1748,47 +1801,11 @@ def _cap_zero_proof_operands(
     if cap is None:
         return None
 
-    gas_enabled = (
-        bool(EvaporationMixin._evaporation_gas_resistance_enabled(host))
-        if gas_resistance_enabled is None
-        else bool(gas_resistance_enabled)
-    )
-    if hkl_upper_bound is None:
-        hkl_species = set(
-            _load_hkl_upper_bound_transport_species(
-                getattr(host, 'vapor_pressures', {}) or {}
-            )
-        )
-        availability = _current_vapour_batch_hour_availability(host)
-        transport_eligibility = (
-            availability.get('transport_eligibility_by_species', {})
-            if isinstance(availability, Mapping)
-            else {}
-        )
-        hkl_upper_bound = (
-            str(species) in hkl_species
-            or (
-                isinstance(transport_eligibility, Mapping)
-                and transport_eligibility.get(str(species))
-                == 'hkl_upper_bound'
-            )
-        )
-    if surface_oxygen_bound is None:
-        closure_context = getattr(
-            host, '_langmuir_flux_closure_context', None
-        )
-        surface_oxygen_bound = bool(
-            isinstance(closure_context, Mapping)
-            and closure_context.get('root_closed')
-        )
-    from engines.builtin.evaporation_flux import species_drive_bulk_Pa
-
-    backpressure = species_drive_bulk_Pa(
-        str(species),
-        partial,
-        gas_resistance_enabled=gas_enabled,
-        hkl_upper_bound=bool(hkl_upper_bound),
-        surface_oxygen_bound=bool(surface_oxygen_bound),
+    backpressure = _cap_backpressure_Pa(
+        host, species, partial,
+        gas_resistance_enabled=gas_resistance_enabled,
+        hkl_upper_bound=hkl_upper_bound,
+        surface_oxygen_bound=surface_oxygen_bound,
     )
     drive = float(cap) - float(backpressure)
     return {
@@ -4400,7 +4417,11 @@ class EvaporationMixin:
                 snapshot is not None
                 and partials.get(species_id, 0.0) > 0.0
                 and (snapshot.provenance or {}).get('pressure_rail') == 'condensed_raoult_psat'
-                and snapshot.temperature_K != temperature_K
+                and (
+                    not isinstance(snapshot.temperature_K, Real)
+                    or not math.isclose(snapshot.temperature_K, temperature_K, rel_tol=1e-12)
+                )
+                and _cap_backpressure_Pa(self, species_id, partials[species_id]) > 0.0
             ):
                 snapshots[species_id] = replace(snapshot, fresh_required=True)
             active_species.add(species_id)
