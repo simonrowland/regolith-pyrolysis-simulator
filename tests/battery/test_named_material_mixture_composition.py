@@ -8,20 +8,21 @@ JSC-1A numbers are Delgado 2015 Table 1 column "JSC-1A [9]".
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
 import yaml
 
 from simulator.battery.composition import mass_weighted_mixture_wt_pct
-from simulator.battery.enums import AdmissionStatus, NoticeKind, RefusalReason
+from simulator.battery.enums import AdmissionStatus, NoticeKind, Quantity, RefusalReason
 from simulator.battery.identity import celsius_to_kelvin
 from simulator.battery.migrate import (
     migrate,
     oxide_molar_mass,
     wt_pct_to_mole_fraction,
 )
-from simulator.battery.records import Composition
+from simulator.battery.records import Composition, derived_composition_notices
 from simulator.battery.score import (
     ScoreContext,
     comparison_candidates,
@@ -313,6 +314,17 @@ def test_named_material_mixture_binds_and_refuses(tmp_path: Path) -> None:
     assert "JSC-1 vs JSC-1A" in lot[0].reason
     assert "JSC-1A" in lot[0].reason
     assert lot[0].source == "fixture-source::jsc1a_table1"
+
+    disclosure, = derived_composition_notices(mixture, Quantity.ACTIVITY, condition)
+    assumed = disclosure.stated_default.assumed_value
+    assert condition.inference.relation in assumed
+    assert lot[0].reason in assumed
+    assert lot[0].source in assumed
+    assert disclosure.reason.index(assumed) < disclosure.reason.index(condition.locator.note)
+    unexplained, = derived_composition_notices(
+        mixture, Quantity.ACTIVITY, replace(condition, inference=None)
+    )
+    assert unexplained.stated_default.assumed_value == "derivation not described by source record"
 
     oxide_mix = row("oxide_plus_jsc1a")
     oxide_bound = oxide_mix.identity.composition.value

@@ -1362,6 +1362,36 @@ def _printed_wt_token(raw: object, amount: Decimal) -> str:
     return decimal_token(amount)
 
 
+_IDENTITY_COMPOSITION_ROUTE = "identity_composition"
+
+
+def _normalized_route(field: str, point: bool) -> str:
+    return ("observation_" if point else "") + "normalized_" + field
+
+
+def _located_run_composition(
+    observation: Observation, selected: State[Composition],
+) -> Located[Composition]:
+    """Recover provenance only for the exact vector the resolver selected."""
+    point = (observation.point_conditions or {}).get("composition")
+    if point is not None and point.state == selected:
+        return point
+    return Located(selected, locator=observation.locator)
+
+
+def _selected_composition_record(
+    route: str, experiment: Experiment, observation: Observation,
+) -> Located[Composition] | None:
+    """Follow the winning request route. Printed maps have no derived vector."""
+    if route == _normalized_route("initial_composition", True):
+        return observation.point_conditions["composition"]
+    if route == _normalized_route("initial_composition", False):
+        return experiment.sample.initial_composition
+    if route == _IDENTITY_COMPOSITION_ROUTE:
+        return _located_run_composition(observation, observation.identity.composition)
+    return None
+
+
 def normalized_composition(
     experiment: Experiment, bench: Bench, observation: Observation | None = None
 ) -> WaypointResult:
@@ -1683,7 +1713,7 @@ def normalized_composition(
                 )
             if basis_notice:
                 notice = f"{notice}; {basis_notice}" if notice else basis_notice
-            route_name = ("observation_" if use_point_composition else "") + "normalized_" + field
+            route_name = _normalized_route(field, use_point_composition)
             # Rank source evidence before normalization makes every output DERIVED.
             # Evidence directness: a printed x_i outranks a printed molar inventory,
             # which outranks a wt%-to-moles derivation (external molar-mass table).
@@ -1789,7 +1819,7 @@ def identity_composition_waypoint(observation: Observation | None) -> Waypoint |
     return Waypoint(
         "normalized_composition",
         {species: amount / total for species, amount in amounts.items()},
-        "identity_composition",
+        _IDENTITY_COMPOSITION_ROUTE,
         WaypointAuthority.DERIVED,
         (f"observation[{observation.observation_id}].identity.composition",),
     )

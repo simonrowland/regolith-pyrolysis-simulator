@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
@@ -281,10 +282,49 @@ def test_table4_cr_vi_percentages_migrate_as_reduced_fraction_points() -> None:
     )
     salt_composition = salt_point["point_conditions"]["composition"]
     assert salt_composition["state"]["tag"] == "unknown"
-    assert salt_composition["state"]["reason"] == "run_starting_composition_not_printed_as_component_vector"
+    assert salt_composition["state"]["reason"] == "salt_anions_not_representable_in_engine_composition"
     assert salt_composition["locator"]["page"] == 4
     assert salt_composition["locator"]["section"] == "2.3 Preparation of Salt-Saturated Glass"
-    assert all(row.point_conditions["composition"].state.is_unknown for row in salted_rows)
+    assert "9 g 161SAS plus 1 g" in salt_composition["locator"]["note"]
+    assert "m_i = 9 g × w_i,base / 100" in salt_composition["locator"]["note"]
+    assert "m_j = 1 g × x_j M_j / Σ_k(x_k M_k)" in salt_composition["locator"]["note"]
+    assert "Cl, SO4, and/or CrO4" in salt_composition["locator"]["note"]
+    assert "no anion is dropped" in salt_composition["locator"]["note"]
+    first_melts = {"S-R1", "Cr-R1", "Cl-R1"}
+    expected_charges = Counter()
+    for observation in table2_observations.values():
+        for point in observation["values"]["points"]:
+            sample = point["sample"]
+            if sample == "BL":
+                continue
+            charge = point["point_conditions"]["composition"]
+            record = charge["locator"]["record"]
+            assert record.startswith(f"{sample} (initial salt ")
+            if sample == "Cl-R2":
+                assert "initial salt NaCl" in record
+            if sample == "S25-Cr75 (R5)":
+                assert "Na2SO4 + Na2CrO4 at 25:75 molar" in record
+            if sample == "S75-Cl25 (R3)":
+                assert "Na2SO4 + NaCl at 75:25 molar" in record
+            reason = (
+                "salt_anions_not_representable_in_engine_composition"
+                if sample in first_melts else "remelt_charge_composition_not_reported"
+            )
+            expected_charges[record, reason] += 1
+
+    migrated_charges = Counter()
+    for row in salted_rows:
+        charge = row.point_conditions["composition"]
+        migrated_charges[charge.locator.record, charge.state.reason] += 1
+        assert charge.locator.pdf_page_index == 3
+        assert "9 g 161SAS plus 1 g" in charge.locator.note
+        if charge.state.reason == "remelt_charge_composition_not_reported":
+            assert "surface salt from the preceding cycle" in charge.locator.note
+            assert "Only chloride-bearing runs received NaCl" in charge.locator.note
+            assert "measured weight loss" in charge.locator.note
+        else:
+            assert charge.locator.note == salt_composition["locator"]["note"]
+    assert migrated_charges == expected_charges
     assert all(
         row.point_conditions["T_C"].locator.section == "2.2 Preparation of Baseline Glass"
         for row in baseline_rows

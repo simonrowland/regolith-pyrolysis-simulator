@@ -360,7 +360,8 @@ def test_standalone_activity_prediction_closes_its_engine_handle(monkeypatch) ->
         score_module,
         "_activity_request_or_contract_refusal",
         lambda *_args, **_kwargs: (
-            SimpleNamespace(
+            F.activity_request(
+                Engine.THERMOENGINE,
                 payload={
                     "composition_mol": {"SiO2": 0.5, "Al2O3": 0.5},
                 }
