@@ -23,7 +23,7 @@ from typing import Any, BinaryIO, Iterator
 ROOT = Path(__file__).resolve().parents[2]
 
 from simulator.accounting import UnknownSpeciesError, resolve_species_formula
-from simulator.battery.enums import MetricOperation, NoticeKind, ResidualStatus
+from simulator.battery.enums import MetricOperation, NoticeKind, ResidualStatus, point_error_eligible
 from simulator.battery.identity import PA_PER_BAR_DEC
 from simulator.config import load_config_bundle
 from simulator.battery.score import (
@@ -1185,7 +1185,7 @@ def _leaderboard_with_panel_report(
                     and float(temperature) > temperature_filter["max"]
                 ):
                     continue
-        if row.get("status") == ResidualStatus.CONSISTENT_WITH_BOUND:
+        if not point_error_eligible(row.get("status")):
             continue
         scored_row = _scored_leaderboard_row(
             row,

@@ -737,6 +737,15 @@ def residual_status_bucket(status: ResidualStatus) -> str:
     return _RESIDUAL_STATUS_BUCKET[status]
 
 
+def point_error_eligible(status: object) -> bool:
+    """Given a numeric residual, may its distance enter point statistics?
+
+    A satisfied inequality records the distance to the bound for audit only.
+    A violated bound retains its signed shortfall as an error.
+    """
+    return status != ResidualStatus.CONSISTENT_WITH_BOUND
+
+
 def residual_status_token(status: object) -> ResidualStatus | None:
     """Resolve stored and legacy status spellings without inventing a default."""
 

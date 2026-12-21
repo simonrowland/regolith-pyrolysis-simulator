@@ -73,6 +73,7 @@ from simulator.battery.enums import (  # noqa: E402
     NoticeKind,
     Rail,
     ResidualStatus,
+    point_error_eligible,
     residual_status_token,
 )
 from simulator.config import load_config_bundle  # noqa: E402
@@ -625,7 +626,7 @@ def _hero_metric_rows_database(
         if (
             not rail
             or not engine
-            or row.get("status") == ResidualStatus.CONSISTENT_WITH_BOUND
+            or not point_error_eligible(row.get("status"))
             or not isinstance(numeric, Mapping)
             or numeric.get("operation") != "dex"
             or numeric.get("value") is None
@@ -988,7 +989,7 @@ def read_scores(
                         raise ValueError(f"{path}: line 1 is not a battery_store_stamp")
                     stamp = row
                     continue
-                if row.get("status") == ResidualStatus.CONSISTENT_WITH_BOUND:
+                if not point_error_eligible(row.get("status")):
                     engine = _engine_name(row)
                     if engine and row.get("rail"):
                         summaries.setdefault(engine, EngineSummary())
@@ -3387,7 +3388,7 @@ def _collection_row_database(
             status = residual_status_token(row.get("status"))
             numeric = row.get("numeric")
             if (
-                status in {ResidualStatus.REFUSED, ResidualStatus.CONSISTENT_WITH_BOUND}
+                status is ResidualStatus.REFUSED or not point_error_eligible(status)
                 or not isinstance(numeric, Mapping)
             ):
                 continue

@@ -104,6 +104,7 @@ from simulator.battery.enums import (
     Rail,
     RefusalReason,
     ResidualStatus,
+    point_error_eligible,
     residual_status_bucket,
     SourceRelation,
     UncertaintyKind,
@@ -26598,7 +26599,7 @@ def measured_engine_rail_records(
                 flagged_numeric = [item for item in numeric if flagged[id(item[0])]]
                 by_metric: dict[tuple[str, str], list[tuple[Mapping[str, object], Decimal]]] = defaultdict(list)
                 for row, metric, value in numeric:
-                    if row.get("status") == ResidualStatus.CONSISTENT_WITH_BOUND:
+                    if not point_error_eligible(row.get("status")):
                         continue
                     by_metric[(str(metric.get("operation") or ""), str(metric.get("unit") or ""))].append((row, value))
                 metrics: list[dict[str, object]] = []
@@ -26647,7 +26648,7 @@ def measured_engine_rail_records(
                     ),
                     "numeric": len(numeric),
                     **_bound_count_fields(sum(
-                        row.get("status") == ResidualStatus.CONSISTENT_WITH_BOUND
+                        not point_error_eligible(row.get("status"))
                         for row, _, _ in numeric
                     )),
                     "certified_numeric": len(certified_numeric),
@@ -26699,7 +26700,7 @@ def _paired_engine_rail_comparisons(
             not rail
             or not reference
             or not isinstance(numeric, Mapping)
-            or row.get("status") == ResidualStatus.CONSISTENT_WITH_BOUND
+            or not point_error_eligible(row.get("status"))
             or numeric.get("operation") != MetricOperation.DEX.value
             or numeric.get("value") is None
         ):
@@ -27732,7 +27733,7 @@ def _battery_hero_deck_records(
         identity = identity if isinstance(identity, Mapping) else {}
         if (
             not isinstance(numeric, Mapping)
-            or row.get("status") == ResidualStatus.CONSISTENT_WITH_BOUND
+            or not point_error_eligible(row.get("status"))
             or numeric.get("operation") != MetricOperation.DEX.value
             or numeric.get("value") is None
         ):
@@ -28551,7 +28552,7 @@ class _FlaggedStats:
 
     def add(self, status: object, dex: Decimal | None) -> None:
         self.count += 1
-        if status == ResidualStatus.CONSISTENT_WITH_BOUND:
+        if not point_error_eligible(status):
             self.consistent_with_bound += 1
         elif dex is not None:
             self.dex_values.append(dex)
@@ -28701,7 +28702,7 @@ def _all_numeric_fact(
         or not isinstance(numeric, Mapping)
         or row.get("status") == ResidualStatus.EXCLUDED.value
         or (
-            row.get("status") != ResidualStatus.CONSISTENT_WITH_BOUND
+            point_error_eligible(row.get("status"))
             and _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
         )
     ):
@@ -28788,9 +28789,9 @@ class _AllNumericHeadline:
     def _record(
         rail: str, engine: str, facts: Sequence[_AllNumericFact]
     ) -> dict[str, object]:
-        n_bounds = sum(fact.status == ResidualStatus.CONSISTENT_WITH_BOUND for fact in facts)
+        n_bounds = sum(not point_error_eligible(fact.status) for fact in facts)
         if n_bounds:
-            facts = [fact for fact in facts if fact.status != ResidualStatus.CONSISTENT_WITH_BOUND]
+            facts = [fact for fact in facts if point_error_eligible(fact.status)]
         dex_values = [
             fact.value for fact in facts if fact.operation == MetricOperation.DEX.value
         ]
@@ -28964,7 +28965,7 @@ class _AllNumericPayloadAccumulator:
             return
         if (
             fact.operation == MetricOperation.DEX.value
-            and fact.status != ResidualStatus.CONSISTENT_WITH_BOUND
+            and point_error_eligible(fact.status)
         ):
             key = (fact.rail, fact.engine)
             self._rms_squares[key] += fact.value * fact.value
