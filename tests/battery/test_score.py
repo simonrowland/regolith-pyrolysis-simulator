@@ -6455,6 +6455,23 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
     assert below.numeric.value == Decimal("-1.0")
     assert below.status is ResidualStatus.MISMATCH
 
+    # A tenfold deficit is -1 dex in all three flagged report paths.
+    engines = (Engine.INTERNAL_ANALYTICAL,)
+    payload = score_mod.residual_to_plain(below)
+    report = score_mod._ScorePayloadAccumulator.from_rows(
+        [payload], context=_context(F.work(), experiment, reference), engines=engines
+    )
+    for rows in (
+        score_mod.flagged_stratum_rows([below]),
+        score_mod.flagged_stratum_payloads([payload], engines),
+        report.flagged_records(),
+    ):
+        assert rows
+        for row in rows:
+            assert row["n"] == 1
+            assert Decimal(row["median_dex"]) == -1
+            assert Decimal(row["rms_dex"]) == 1
+
     original_notice_builder = score_mod._flagged_stratum_notices
 
     def without_regime_notice_token(*args, **kwargs):
