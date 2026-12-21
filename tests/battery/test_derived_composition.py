@@ -6,7 +6,9 @@ from decimal import Decimal
 import pytest
 
 from simulator.battery import score
-from simulator.battery.enums import Engine, NoticeKind, PhaseRole, Quantity, ValenceValueForm
+from simulator.battery.enums import (
+    Engine, EvidenceClass, MethodToken, NoticeKind, PhaseRole, Quantity, RefusalReason, ValenceValueForm,
+)
 from simulator.battery.records import State
 from tests.battery import factories as F
 from tests.battery.test_knudsen_residue_predictions import extent_point
@@ -191,3 +193,70 @@ def test_langmuir_start(source):
             context, reference, Engine.OPENIMCC, {}, congruent_vacuum_preset=True
         )
         _check_prediction(prediction, derived)
+
+
+@pytest.fixture
+def numberless_activity(monkeypatch):
+    composition = _composition(("SiO2", "0.5"), ("CaO", "0.3"), ("Al2O3", "0.2"))
+    experiment, bench, row = _case(
+        composition=_basis(State.of(composition), True).value, formula="SiO2"
+    )
+    experiment = replace(experiment, method=State.of(MethodToken.EMF_CELL))
+    row = replace(row, evidence=replace(row.evidence, class_=State.of(EvidenceClass.MEASURED_DIRECT)))
+    monkeypatch.setattr("simulator.chemistry.melt_activity.melt_oxide_activity", lambda *a, **kw: None)
+
+    def predict():
+        return score.predict_with_engine(
+            Engine.INTERNAL_ANALYTICAL, row, experiment=experiment, bench=bench
+        )
+
+    return row, experiment, predict
+
+
+def test_ready_activity_without_value_has_no_composition_default(numberless_activity):
+    _, _, predict = numberless_activity
+    prediction = predict()
+    assert prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
+    assert prediction.refusal_detail["reason"] == "melt_activity_missing_composition"
+    _check_prediction(prediction, None)
+
+
+def test_composition_disclosure_preserves_measured_refusals(numberless_activity, monkeypatch):
+    row, experiment, predict = numberless_activity
+    context = score.ScoreContext({}, {row.experiment_id: experiment}, {row.observation_id: row})
+
+    def census():
+        residual, _ = score.compile_residual(
+            row, Engine.INTERNAL_ANALYTICAL, context=context, prediction=predict()
+        )
+        assert residual.refusal and residual.numeric is None
+        count = sum(item["n_refused"] for item in score.headline_rows([residual], context=context))
+        assert count == 1, (residual.rail, residual.notices)
+        return count
+
+    disclosed = census()
+    monkeypatch.setattr(score, "derived_composition_notices", lambda *args: ())
+    assert disclosed == census() == 1
+
+
+def test_richter_projection_refusals_do_not_inherit_mass_loss_default(mass_loss_rows):
+    row, experiment, *_ = mass_loss_rows
+    context = score.load_score_context(sources=(row.source_id,))
+    reference = next(
+        r for r in context.observations.values()
+        if r.experiment_id == row.experiment_id
+        and score.quantity_token(r.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and r.identity.species.formula == "MgO"
+    )
+    engine = Engine.OPENIMCC
+    prediction = score.predict_with_engine(
+        engine, row, experiment=_sample(_richter_rep5_run(experiment), True)
+    )
+    _check_prediction(prediction, True)
+    cache = {}
+    for trajectory in ([], [{}], [{"residue_wt_pct": {"MgO": 1}}]):
+        score._residue_prediction_cache_entry(
+            cache, row.source_id, engine,
+            value={row.experiment_id: replace(prediction, refusal_detail={"trajectory": trajectory})},
+        )
+        _check_prediction(score._richter_residue_prediction(context, reference, engine, cache), None)

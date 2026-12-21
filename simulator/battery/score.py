@@ -15349,6 +15349,11 @@ def _richter_residue_prediction(
     ):
         return replace(mass_loss_prediction, identity=identity)
 
+    # The integrated mass loss has a value even when its residue projection fails.
+    refusal_notices = tuple(
+        notice for notice in mass_loss_prediction.notices
+        if notice.stated_default is None or notice.stated_default.axis != "composition"
+    )
     trajectory = mass_loss_prediction.refusal_detail.get("trajectory")
     if not isinstance(trajectory, Sequence) or not trajectory:
         return EnginePrediction(
@@ -15359,7 +15364,7 @@ def _richter_residue_prediction(
             lineage_complete=False,
             refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE,
             refusal_detail={"reason": "richter_residue_trajectory_missing"},
-            notices=mass_loss_prediction.notices,
+            notices=refusal_notices,
             identity=identity,
         )
     endpoint = trajectory[-1]
@@ -15377,7 +15382,7 @@ def _richter_residue_prediction(
                 "reason": "residue_component_not_in_integrated_inventory",
                 "species": formula,
             },
-            notices=mass_loss_prediction.notices,
+            notices=refusal_notices,
             identity=identity,
         )
 
@@ -15399,7 +15404,7 @@ def _richter_residue_prediction(
                 "reason": "richter_residue_interval_missing",
                 "species": formula,
             },
-            notices=mass_loss_prediction.notices,
+            notices=refusal_notices,
             identity=identity,
         )
     detail = {
@@ -17869,6 +17874,17 @@ def _predict_with_engine(
     composition_value: Composition | None = None
     activity_payload: Mapping | None = None
     activity_fo2_bar: float | None = None
+    activity_composition: Located[Composition] | None = None
+
+    def disclose_composition(prediction: EnginePrediction) -> EnginePrediction:
+        if prediction.execution.state is not ExecutionState.PRODUCED or prediction.value is None:
+            return prediction
+        selected = activity_composition if activity_payload is not None else requested
+        disclosure = _consumed_composition_notices(observation, selected)
+        if not disclosure:
+            return prediction
+        return replace(prediction, notices=disclosure + prediction.notices)
+
     if quantity in MELT_ACTIVITY_QUANTITIES and experiment is not None:
         # Activity rows use the melt-activity contract. A gap is a typed
         # refusal. No engine fO2 default is an input on this path.
@@ -17935,8 +17951,7 @@ def _predict_with_engine(
         from simulator.battery.waypoints import _selected_composition_record
 
         route = generated.provenance["output_routes"]["composition_mol"]["route"]
-        selected = _selected_composition_record(route, experiment, observation)
-        input_notices.extend(_consumed_composition_notices(observation, selected))
+        activity_composition = _selected_composition_record(route, experiment, observation)
         activity_payload = generated.payload
         activity_fo2_bar = _payload_fo2_bar(activity_payload)
         moles = dict(activity_payload.get("composition_mol") or {})
@@ -18057,7 +18072,7 @@ def _predict_with_engine(
                 dict.fromkeys((*sources, activity.citation))
             )
             activity_lineage_complete = lineage_complete_for(activity_sources)
-            return EnginePrediction(
+            prediction = EnginePrediction(
                 engine=engine,
                 channel=channel,
                 execution=Execution(
@@ -18082,6 +18097,7 @@ def _predict_with_engine(
                 requested_composition=requested,
                 version=activity.activity_model,
             )
+            return disclose_composition(prediction)
     elif quantity in _VAPOUR_EQUILIBRIUM and invalid_run_composition(
         run_composition := effective_run_composition(
             identity, observation.point_conditions
@@ -18159,9 +18175,6 @@ def _predict_with_engine(
                 f"substance {formula_pot} ({phase_name})",
             )
         )
-
-    if activity_payload is None and requested is not None:
-        input_notices.extend(_consumed_composition_notices(observation, requested))
 
     # Printed Figure 1 identity stays KO0.5. The oxygen ladder and the cell
     # take the oxide formula-unit basis. ``requested`` is the printed map.
@@ -18727,7 +18740,7 @@ def _predict_with_engine(
                 detail=str(exc),
             )
             if bridged is not None:
-                return bridged
+                return disclose_composition(bridged)
             return EnginePrediction(
                 engine=engine,
                 channel=channel,
@@ -18817,7 +18830,7 @@ def _predict_with_engine(
             detail=None,
         )
         if bridged is not None:
-            return bridged
+            return disclose_composition(bridged)
         if engine is Engine.MAGEMIN and quantity is Quantity.ACTIVITY:
             cell_status = str(getattr(cell, "engine_status", "") or "")
             worker_failure = _engine_worker_lifecycle_failure(cell)
@@ -19582,7 +19595,7 @@ def _predict_with_engine(
             and float(solved_bar) > 0.0
         ):
             prediction_fo2_bar = float(solved_bar)
-    return EnginePrediction(
+    prediction = EnginePrediction(
         engine=engine,
         channel=channel,
         execution=Execution(state=ExecutionState.PRODUCED, call_evidence=call_evidence),
@@ -19602,6 +19615,7 @@ def _predict_with_engine(
         requested_composition=requested,
         version=engine_version,
     )
+    return disclose_composition(prediction)
 
 
 def candidate_observation(
