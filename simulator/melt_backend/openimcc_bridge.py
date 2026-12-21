@@ -1368,8 +1368,8 @@ class _GasPressures(dict[str, float]):
 
     def __init__(self, pressures, omitted_channels, domain_flags):
         super().__init__(pressures)
-        self.omitted_channels = omitted_channels
-        self.domain_flags = domain_flags
+        self.omitted_channels = dict(omitted_channels)
+        self.domain_flags = dict(domain_flags)
 
 
 def evaluate_gas(
@@ -1383,7 +1383,7 @@ def evaluate_gas(
     gas_pack_selection: str = DEFAULT_GAS_PACK_SELECTION,
 ) -> dict[str, float]:
     from openimcc import evaluate_gas as openimcc_evaluate_gas
-    from simulator.engine_cache import cached_engine_call, record_engine_open
+    from simulator.engine_cache import EngineCacheValue, cached_engine_call, record_engine_open
 
     record_engine_open("openimcc")
 
@@ -1406,7 +1406,9 @@ def evaluate_gas(
                 parent_oxides=parent_oxides,
                 allow_extrapolation=allow_extrapolation,
             )
-            return dict(gas), dict(gas.omitted_channels), dict(gas.domain_flags)
+            return EngineCacheValue((
+                dict(gas), dict(gas.omitted_channels), dict(gas.domain_flags),
+            ))
         except Exception as exc:
             payload = _cacheable_openimcc_refusal_payload(exc)
             if payload is None:
