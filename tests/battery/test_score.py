@@ -7079,6 +7079,9 @@ def test_unknown_method_prices_residual_with_w1_notice_on_each_gated_rail(
     assert "source does not state method" in notice.reason
     assert notice.authority is Authority.EXTRAPOLATED
     assert notice.band is None
+    if rail in {Rail.MELT_ACTIVITY, Rail.VAPOUR}:
+        # Both unknown-method notice paths compare a half-scale prediction.
+        assert residual.numeric.value == Decimal("-0.3010299956639812")
 
     expected, reason, _detail = score_mod.populate_numeric(
         quantity=quantity_token(reference.identity),
