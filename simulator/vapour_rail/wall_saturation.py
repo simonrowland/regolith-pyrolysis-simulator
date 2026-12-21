@@ -52,6 +52,8 @@ available; otherwise it refuses wall_pO2_required.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import lru_cache
@@ -637,16 +639,39 @@ def _janaf_record_data(
     return _janaf_phase(state, path.stem), points, missing
 
 
+_NASA_ROUTE_SOURCES: ContextVar[dict | None] = ContextVar(
+    "nasa_route_sources", default=None,
+)
+
+
+@contextmanager
+def condensation_route_sources():
+    """Check a NASA source once per route, even across wall temperatures."""
+    source_cache = {}
+    token = _NASA_ROUTE_SOURCES.set(source_cache)
+    try:
+        yield
+    finally:
+        _NASA_ROUTE_SOURCES.reset(token)
+
+
 def _nasa_record_state(
     record_id: str, T_K: float,
 ) -> tuple[float, str, str, tuple[float, float]]:
-    path = COMPILATION_ROOT / "records" / f"{record_id}.json"
-    if not path.is_file():
-        raise WallSaturationLawRefusal(
-            "wall_condensation_thermo_missing",
-            f"NASA record {record_id} is not in the corpus",
-        )
-    return _nasa_state_for_source(path, _source_file_version(path), T_K)
+    sources = _NASA_ROUTE_SOURCES.get()
+    key = COMPILATION_ROOT, record_id
+    source = sources.get(key) if sources is not None else None
+    if source is None:
+        path = COMPILATION_ROOT / "records" / f"{record_id}.json"
+        if not path.is_file():
+            raise WallSaturationLawRefusal(
+                "wall_condensation_thermo_missing",
+                f"NASA record {record_id} is not in the corpus",
+            )
+        source = path, _source_file_version(path)
+        if sources is not None:
+            sources[key] = source
+    return _nasa_state_for_source(*source, T_K)
 
 
 # Many wall reactions share a Gibbs participant at the same T_wall. Keying

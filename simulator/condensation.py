@@ -2434,6 +2434,7 @@ CONDENSATION_TEMPS_C = {
 }
 
 _CONFIG_BUNDLE = load_config_bundle(DATA_DIR)
+from simulator.vapour_rail.wall_saturation import condensation_route_sources
 from simulator.vapour_rail.catalog import (
     VaporPressureCompatibilityView,
     vapor_pressure_legacy_view,
@@ -3667,6 +3668,7 @@ class CondensationModel:
         self.lab_geometry = geometry
         return geometry
 
+    @condensation_route_sources()
     def route(self, evap_flux: EvaporationFlux, melt: MeltState):
         """Route one flux batch with mutation-checked catalog reuse."""
         data = self.vapor_pressure_data

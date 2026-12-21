@@ -706,6 +706,33 @@ def test_collapsed_interval_does_not_change_si_gibbs() -> None:
     assert math.isfinite(nasa_record_g_over_rt("NG-1366", 400.0))
 
 
+def test_condensation_route_reuses_nasa_source_only_until_return(monkeypatch):
+    from simulator.condensation import CondensationModel
+    from simulator.vapour_rail import wall_saturation as wall
+
+    temperatures = (_T_K, 1573.15)
+    expected = tuple(nasa_record_g_over_rt("NG-1858", t) for t in temperatures)
+    checked = []
+    version = wall._source_file_version
+
+    def counted(path):
+        checked.append(path)
+        return version(path)
+
+    def resolve(evap_flux, melt):
+        return tuple(nasa_record_g_over_rt("NG-1858", t) for t in temperatures)
+
+    monkeypatch.setattr(wall, "_source_file_version", counted)
+    model = object.__new__(CondensationModel)
+    model.vapor_pressure_data = {}
+    monkeypatch.setattr(model, "_admit_stage3_route", resolve)
+    for count in (1, 2):
+        assert model.route(None, None) == expected
+        assert len(checked) == count
+    assert resolve(None, None) == expected
+    assert len(checked) == 4
+
+
 @pytest.mark.parametrize(
     ("thermo", "record_id", "source_path", "root_name"),
     (

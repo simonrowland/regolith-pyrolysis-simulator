@@ -1369,9 +1369,17 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "carries_disclosure": False,
         "how": 'Caches JANAF temperatures whose printed formation-Gibbs cells are missing; it stores table coverage, not law results.',
     },
+    'store:simulator/vapour_rail/wall_saturation.py:source_cache': {
+        "path": 'simulator/vapour_rail/wall_saturation.py',
+        "line": 650,
+        "kind": 'store',
+        "name": 'source_cache',
+        "carries_disclosure": False,
+        "how": 'One condensation route shares NASA file paths and versions only. Gibbs values and wall-law disclosures are resolved separately.',
+    },
     'lru:simulator/vapour_rail/wall_saturation.py:_nasa_record_data': {
         "path": 'simulator/vapour_rail/wall_saturation.py',
-        "line": 555,
+        "line": 557,
         "kind": 'lru',
         "name": '_nasa_record_data',
         "carries_disclosure": False,
@@ -1379,7 +1387,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/vapour_rail/wall_saturation.py:_janaf_record_data': {
         "path": 'simulator/vapour_rail/wall_saturation.py',
-        "line": 619,
+        "line": 621,
         "kind": 'lru',
         "name": '_janaf_record_data',
         "carries_disclosure": False,
@@ -1387,7 +1395,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/vapour_rail/wall_saturation.py:_nasa_state_for_source': {
         "path": 'simulator/vapour_rail/wall_saturation.py',
-        "line": 656,
+        "line": 681,
         "kind": 'lru',
         "name": '_nasa_state_for_source',
         "carries_disclosure": False,
@@ -1395,7 +1403,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/vapour_rail/wall_saturation.py:_janaf_state_for_source': {
         "path": 'simulator/vapour_rail/wall_saturation.py',
-        "line": 728,
+        "line": 753,
         "kind": 'lru',
         "name": '_janaf_state_for_source',
         "carries_disclosure": False,
