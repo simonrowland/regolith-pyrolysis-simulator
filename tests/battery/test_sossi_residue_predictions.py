@@ -213,7 +213,7 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
         ("internal-analytical", "0x1.53201472bd0a7p+9", "0x1.0339bd07a4e86p+10"),
     ],
 )
-def test_sossi_channel_selection_preserves_primary_ppm(engine, mn_ppm, ti_ppm):
+def test_sossi_channel_selection_preserves_primary_ppm(engine, mn_ppm, ti_ppm, monkeypatch):
     """First run before the catalog selection move, cedd8b5569."""
     from simulator.battery.residue import _predict_sossi_residue_cohort
 
@@ -229,6 +229,38 @@ def test_sossi_channel_selection_preserves_primary_ppm(engine, mn_ppm, ti_ppm):
     )
     assert prediction.primary_element_ppm["Mn"].hex() == mn_ppm
     assert prediction.primary_element_ppm["Ti"].hex() == ti_ppm
+    if engine == "internal-analytical":
+        return
+
+    from simulator.battery import score
+    from simulator.battery.enums import Engine, NoticeKind, Quantity
+
+    context = score.load_score_context(sources=(SOURCE.stem,))
+    row = next(
+        obs for obs in context.observations.values()
+        if obs.experiment_id.endswith("::" + run)
+        and obs.identity.species.formula == "Mn"
+        and score.quantity_token(obs.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    )
+    cache = {}
+    score._residue_prediction_cache_entry(
+        cache, SOURCE.stem, Engine.OPENIMCC, value={run: prediction}
+    )
+
+    def check_disclosure():
+        scored = score._sossi_residue_prediction(context, row, Engine.OPENIMCC, cache)
+        assert scored.value is not None, scored.refusal_detail
+        omitted = {
+            notice.reason.split()[0] for notice in scored.notices
+            if notice.kind is NoticeKind.INPUT_OMITTED
+        }
+        assert {"AlSiO", "Si2O2"} <= omitted
+        assert omitted.isdisjoint(row["species"] for row in prediction.provenance["alpha_by_channel"])
+
+    check_disclosure()
+    monkeypatch.setattr(score, "_catalog_omission_notices", lambda *args: ())
+    with pytest.raises(AssertionError):
+        check_disclosure()
 
 
 def _predict_sossi_ti_only_cohort(monkeypatch, *, book_missing_as_zero=False):
