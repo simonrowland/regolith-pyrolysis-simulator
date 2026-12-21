@@ -12,7 +12,7 @@ counts:
   sources: 879
   extracts: 872
   pdfs_present_in_worktree: 0
-  extracts_with_private_locators: 103
+  extracts_with_private_locators: 104
   pdfs_tracked_99_kems_langmuir: 0
   pdfs_without_extract: 0
   extracts_without_pdf: 872
@@ -987,6 +987,7 @@ gaps:
   - ta-badro-2021
   - ta-flemetakis-2024
   - thomas-2022-chlorine-bonding-silicate-melts
+  - toguri-1961-mgo-silicon-reduction
   - ulyanov-yakovlev-1981-basalt-isothermal-vacuum
   - van-limpt-2006-sodium-evaporation
   - van-westrenen-1999-garnet-melt-trace-partitioning
@@ -47022,7 +47023,7 @@ sources:
   extracts:
   - path: data/literature/extracts/tachibana-2002-enstatite-evaporation-kinetics.yaml
     review_status: draft
-    rows: 6
+    rows: 30
   battery_datasets: []
   hunt_ids: []
   copies: []
@@ -47665,7 +47666,8 @@ sources:
   extracts:
   - path: data/literature/extracts/toguri-1961-mgo-silicon-reduction.yaml
     review_status: draft
-    rows: 0
+    rows: 3
+    locator_status: private_path
   battery_datasets: []
   hunt_ids: []
   copies: []
