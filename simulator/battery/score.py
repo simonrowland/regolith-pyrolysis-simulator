@@ -24320,25 +24320,6 @@ def _compile_residual_with_lineage(
             band_operation=row_operation,
             reference_interval=reference_interval,
         )
-        regime_unverified_lower_bound = (
-            quantity in {Quantity.P_SAT, Quantity.P_PARTIAL, Quantity.P_REFERENCE}
-            and experiment is not None
-            and experiment.method.is_value
-            and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
-            and any(
-                check.name == "in_cell_partial_pressure_sum" and not check.passed
-                for check in gates.checks
-            )
-        )
-        if numeric is not None and regime_unverified_lower_bound:
-            # Premise: for equilibrium evaporation, Whitman–Motzfeld gives
-            # p_eq = p_meas * (1 + W*a_orifice/(alpha*A_sample)), with
-            # 0 <= W <= 1, a_orifice >= 0, and alpha,A_sample > 0. The
-            # correction is dimensionless, so p_eq and p_meas are both Pa;
-            # p_meas <= p_eq. A positive dex residual means the engine is
-            # above this lower bound, so clamp it to zero. As
-            # a_orifice -> 0, p_eq -> p_meas.
-            numeric = replace(numeric, value=min(numeric.value, Decimal("0")))
         if (
             numeric is None
             and metric_reason is RefusalReason.METRIC_DOMAIN
@@ -24472,7 +24453,25 @@ def _compile_residual_with_lineage(
         }[numeric.verdict or "consistent"]
     else:
         status = match_status(numeric)
-    if loss_interval_excludes_reference:
+    # Whitman–Motzfeld gives p_eq >= p_meas for unverified Knudsen
+    # flow. Keep the signed point distance, but judge this inequality
+    # directly, independently of the presence or width of a two-sided band.
+    if (
+        quantity in {Quantity.P_SAT, Quantity.P_PARTIAL, Quantity.P_REFERENCE}
+        and experiment is not None
+        and experiment.method.is_value
+        and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+        and any(
+            check.name == "in_cell_partial_pressure_sum" and not check.passed
+            for check in gates.checks
+        )
+    ):
+        status = (
+            ResidualStatus.CONSISTENT_WITH_BOUND
+            if metric_candidate >= ref_point
+            else ResidualStatus.MISMATCH
+        )
+    elif loss_interval_excludes_reference:
         status = ResidualStatus.MISMATCH
     elif has_no_band_flag:
         status = ResidualStatus.NO_BAND
@@ -26542,6 +26541,10 @@ def headline_rows(
     return rows
 
 
+def _bound_count_fields(count: int) -> dict[str, int]:
+    return {"n_consistent_with_bound": count} if count else {}
+
+
 def measured_engine_rail_records(
     residuals: Iterable[Mapping[str, object]],
     *,
@@ -26595,6 +26598,8 @@ def measured_engine_rail_records(
                 flagged_numeric = [item for item in numeric if flagged[id(item[0])]]
                 by_metric: dict[tuple[str, str], list[tuple[Mapping[str, object], Decimal]]] = defaultdict(list)
                 for row, metric, value in numeric:
+                    if row.get("status") == ResidualStatus.CONSISTENT_WITH_BOUND:
+                        continue
                     by_metric[(str(metric.get("operation") or ""), str(metric.get("unit") or ""))].append((row, value))
                 metrics: list[dict[str, object]] = []
                 for (operation, unit), metric_rows in sorted(by_metric.items()):
@@ -26641,6 +26646,10 @@ def measured_engine_rail_records(
                         for row in bucket
                     ),
                     "numeric": len(numeric),
+                    **_bound_count_fields(sum(
+                        row.get("status") == ResidualStatus.CONSISTENT_WITH_BOUND
+                        for row, _, _ in numeric
+                    )),
                     "certified_numeric": len(certified_numeric),
                     "flagged_numeric": len(flagged_numeric),
                     "refused": sum(row.get("status") == ResidualStatus.REFUSED.value for row in bucket),
@@ -26690,6 +26699,7 @@ def _paired_engine_rail_comparisons(
             not rail
             or not reference
             or not isinstance(numeric, Mapping)
+            or row.get("status") == ResidualStatus.CONSISTENT_WITH_BOUND
             or numeric.get("operation") != MetricOperation.DEX.value
             or numeric.get("value") is None
         ):
@@ -27722,6 +27732,7 @@ def _battery_hero_deck_records(
         identity = identity if isinstance(identity, Mapping) else {}
         if (
             not isinstance(numeric, Mapping)
+            or row.get("status") == ResidualStatus.CONSISTENT_WITH_BOUND
             or numeric.get("operation") != MetricOperation.DEX.value
             or numeric.get("value") is None
         ):
@@ -28536,10 +28547,13 @@ def _optional_decimal(value: Decimal | None) -> str | None:
 class _FlaggedStats:
     count: int = 0
     dex_values: list[Decimal] = field(default_factory=list)
+    consistent_with_bound: int = 0
 
-    def add(self, dex: Decimal | None) -> None:
+    def add(self, status: object, dex: Decimal | None) -> None:
         self.count += 1
-        if dex is not None:
+        if status == ResidualStatus.CONSISTENT_WITH_BOUND:
+            self.consistent_with_bound += 1
+        elif dex is not None:
             self.dex_values.append(dex)
 
     def record(self, stratum: str, rail: str, engine: str) -> dict[str, object]:
@@ -28548,6 +28562,7 @@ class _FlaggedStats:
             "rail": rail,
             "engine": engine,
             "n": self.count,
+            **_bound_count_fields(self.consistent_with_bound),
             "median_dex": str(_median(self.dex_values)) if self.dex_values else None,
             "rms_dex": str(_rms(self.dex_values)) if self.dex_values else None,
         }
@@ -28568,7 +28583,7 @@ def flagged_stratum_rows(
         numeric = residual.numeric
         dex = numeric.value if numeric.operation is MetricOperation.DEX else None
         for stratum in _residual_flagged_strata(residual):
-            groups[stratum, residual.rail.value, engine].add(dex)
+            groups[stratum, residual.rail.value, engine].add(residual.status, dex)
     return [groups[key].record(*key) for key in sorted(groups)]
 
 
@@ -28628,7 +28643,7 @@ def _residual_key_quantity(key: object) -> str:
 def numeric_comparison_available(status: object) -> bool:
     """Whether this residual status stored a numeric comparison.
 
-    Match, mismatch, and no_band did. Refused and excluded did not. This is
+    Match, mismatch, consistent_with_bound and no_band did. Refused and excluded did not. This is
     not score eligibility.
     """
 
@@ -28685,7 +28700,10 @@ def _all_numeric_fact(
         not rail
         or not isinstance(numeric, Mapping)
         or row.get("status") == ResidualStatus.EXCLUDED.value
-        or _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
+        or (
+            row.get("status") != ResidualStatus.CONSISTENT_WITH_BOUND
+            and _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
+        )
     ):
         return None
     if value is None:
@@ -28770,6 +28788,9 @@ class _AllNumericHeadline:
     def _record(
         rail: str, engine: str, facts: Sequence[_AllNumericFact]
     ) -> dict[str, object]:
+        n_bounds = sum(fact.status == ResidualStatus.CONSISTENT_WITH_BOUND for fact in facts)
+        if n_bounds:
+            facts = [fact for fact in facts if fact.status != ResidualStatus.CONSISTENT_WITH_BOUND]
         dex_values = [
             fact.value for fact in facts if fact.operation == MetricOperation.DEX.value
         ]
@@ -28804,6 +28825,7 @@ class _AllNumericHeadline:
             "rail": rail,
             "engine": engine,
             "n": len(facts),
+            **_bound_count_fields(n_bounds),
             "n_certified": sum(1 for fact in facts if fact.certified),
             "n_flagged": sum(1 for fact in facts if fact.strata),
             "n_score_eligible": sum(1 for fact in facts if fact.score_eligible),
@@ -28940,7 +28962,10 @@ class _AllNumericPayloadAccumulator:
         )
         if fact is None:
             return
-        if fact.operation == MetricOperation.DEX.value:
+        if (
+            fact.operation == MetricOperation.DEX.value
+            and fact.status != ResidualStatus.CONSISTENT_WITH_BOUND
+        ):
             key = (fact.rail, fact.engine)
             self._rms_squares[key] += fact.value * fact.value
             self._rms_counts[key] += 1
@@ -30668,7 +30693,7 @@ def flagged_stratum_payloads(
                 ) else None
             except (TypeError, ValueError, ArithmeticError):
                 value = None
-            groups[key].add(value)
+            groups[key].add(row.get("status"), value)
     return [groups[key].record(*key) for key in sorted(groups)]
 
 
@@ -31322,7 +31347,7 @@ class _ScorePayloadAccumulator:
             )
             for stratum in flags:
                 key = (stratum, rail, engine)
-                self.flagged[key].add(numeric_value if dex is not None else None)
+                self.flagged[key].add(row.get("status"), numeric_value if dex is not None else None)
                 self.headline_hulls.setdefault(
                     (f"flagged:{stratum}", rail, engine), _ConditionHull()
                 ).add(reference, metadata.observation)

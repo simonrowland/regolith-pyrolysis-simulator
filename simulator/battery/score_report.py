@@ -218,6 +218,11 @@ def _e15_markdown_lines(
     return lines
 
 
+def _bound_count_label(row: Mapping[str, object]) -> str:
+    count = row.get("n_consistent_with_bound")
+    return f" ({count} consistent with bound, excluded from dex statistics)" if count else ""
+
+
 def _all_numeric_markdown_lines(
     records: Sequence[Mapping[str, object]],
     engine_counts: Sequence[tuple[str, str, int, int, int | None]],
@@ -279,7 +284,7 @@ def _all_numeric_markdown_lines(
         lines.append(
             f"| {row['rail']} | {row['engine']} | {row['n']} | "
             f"{unique_observations} | {unique_sources_s} | {row['n_certified']} | "
-            f"{row['n_flagged']} | {row['n_dex']} | {row.get('median_dex') or '—'} | "
+            f"{row['n_flagged']} | {row['n_dex']}{_bound_count_label(row)} | {row.get('median_dex') or '—'} | "
             f"{row.get('iqr_dex') or '—'} | {flag_s} | {source_s} |"
         )
         for stratum in row.get("metric_strata") or ():
@@ -498,7 +503,8 @@ def _flagged_table_lines(flagged_rows: Sequence[Mapping[str, object]]) -> list[s
         for row in flagged_rows:
             lines.append(
                 f"| {row['stratum']} | {row['rail']} | {row['engine']} | "
-                f"{row['n']} | {row['median_dex'] or '—'} | {row['rms_dex'] or '—'} |"
+                f"{row['n']}{_bound_count_label(row)} | "
+                f"{row['median_dex'] or '—'} | {row['rms_dex'] or '—'} |"
             )
     return lines
 

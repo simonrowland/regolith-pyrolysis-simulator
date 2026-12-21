@@ -71,6 +71,7 @@ from simulator.battery.enums import (
     RefusalReason,
     ResidualExclusionKind,
     ResidualStatus,
+    residual_status_bucket,
     SourceRelation,
     UncertaintyKind,
     ValueKind,
@@ -2504,20 +2505,17 @@ def _validate_residual_with_indexes(
                     f"candidate {residual.candidate!r} does not resolve",
                 )
             )
-    if residual.status in {
-        ResidualStatus.MATCH,
-        ResidualStatus.MISMATCH,
-        ResidualStatus.NO_BAND,
-    }:
+    numeric_status = residual_status_bucket(residual.status) == "numeric"
+    if numeric_status:
         if residual.numeric is None:
             issues.append(
                 _issue(
                     f"{path}.numeric",
                     RefusalReason.CONDITIONAL_FIELD,
                     (
-                        "no_band requires numeric"
-                        if residual.status is ResidualStatus.NO_BAND
-                        else "match/mismatch requires numeric"
+                        "match/mismatch requires numeric"
+                        if residual.status in {ResidualStatus.MATCH, ResidualStatus.MISMATCH}
+                        else f"{residual.status} requires numeric"
                     ),
                 )
             )
@@ -2676,7 +2674,7 @@ def _validate_residual_with_indexes(
                             f"evidence ({primary_check})",
                         )
                     )
-    if residual.status in {ResidualStatus.MATCH, ResidualStatus.MISMATCH}:
+    if numeric_status and residual.status is not ResidualStatus.NO_BAND:
         if (
             reference is not None
             and candidate is not None

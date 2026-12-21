@@ -185,7 +185,7 @@ def test_huang_2003_vapour_row_reaches_openimcc_with_the_stated_default(
         "huang2003_table1_na_partial_pressure::T=590.6:row=16:h=01aa727ed0ab",
     )
 
-    assert residual.status is ResidualStatus.NO_BAND
+    assert residual.status is ResidualStatus.MISMATCH
     assert residual.numeric is not None
     assert residual.numeric.value == Decimal("-6.839723889433988")
     notice = _apparatus_notice(residual)

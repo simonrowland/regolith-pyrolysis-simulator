@@ -1185,6 +1185,8 @@ def _leaderboard_with_panel_report(
                     and float(temperature) > temperature_filter["max"]
                 ):
                     continue
+        if row.get("status") == ResidualStatus.CONSISTENT_WITH_BOUND:
+            continue
         scored_row = _scored_leaderboard_row(
             row,
             source=source,
@@ -1419,7 +1421,8 @@ def _markdown(
     lines.extend(
         [
             f"Ranking policy: {filters.get('rank_policy')}; each row includes its unit.",
-            "Flagged numeric predictions remain ranked and carry their flags; refusals never enter a rank.",
+            "Refusals and predictions consistent with a lower bound are unranked. "
+            "Other flagged numeric predictions remain ranked and carry their flags.",
             "",
         ]
     )

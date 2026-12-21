@@ -709,6 +709,7 @@ class Authority(StrEnum):
 
 
 class ResidualStatus(StrEnum):
+    CONSISTENT_WITH_BOUND = "consistent_with_bound"
     MATCH = "match"
     MISMATCH = "mismatch"
     NO_BAND = "no_band"
@@ -721,6 +722,7 @@ class ResidualExclusionKind(StrEnum):
 
 
 _RESIDUAL_STATUS_BUCKET = {
+    ResidualStatus.CONSISTENT_WITH_BOUND: "numeric",
     ResidualStatus.MATCH: "numeric",
     ResidualStatus.MISMATCH: "numeric",
     ResidualStatus.NO_BAND: "numeric",

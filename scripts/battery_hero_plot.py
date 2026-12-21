@@ -625,6 +625,7 @@ def _hero_metric_rows_database(
         if (
             not rail
             or not engine
+            or row.get("status") == ResidualStatus.CONSISTENT_WITH_BOUND
             or not isinstance(numeric, Mapping)
             or numeric.get("operation") != "dex"
             or numeric.get("value") is None
@@ -923,6 +924,7 @@ def read_scores(
     hero_refusals: Counter[tuple[str, str, str, str, str]] = Counter()
     hero_refusal_totals: Counter[tuple[str, str, str]] = Counter()
     hero_diagnostics: dict[tuple[str, str], dict[str, object]] = {}
+    bound_counts: Counter[tuple[str, str]] = Counter()
     stamp: Mapping[str, Any] | None = None
 
     if scratch_dir is None:
@@ -985,6 +987,12 @@ def read_scores(
                     if row.get("kind") != "battery_store_stamp":
                         raise ValueError(f"{path}: line 1 is not a battery_store_stamp")
                     stamp = row
+                    continue
+                if row.get("status") == ResidualStatus.CONSISTENT_WITH_BOUND:
+                    engine = _engine_name(row)
+                    if engine and row.get("rail"):
+                        summaries.setdefault(engine, EngineSummary())
+                        bound_counts[str(row["rail"]), engine] += 1
                     continue
                 if _has_band_preserved_unverified_apparatus_flag(
                     row.get("notices") or ()
@@ -1325,6 +1333,9 @@ def read_scores(
                 else None
             ),
         )
+        for key, count in bound_counts.items():
+            if key in hero_all_numeric_metrics:
+                hero_all_numeric_metrics[key]["n_consistent_with_bound"] = count
         hero_comparisons = {
             (str(record["rail"]), str(record["primary_engine"])): record
             for record in _battery_hero_pair_comparison_records_from_database(
@@ -2432,6 +2443,8 @@ def _hero_scorecard_rows(data: ScorePlotData, rail: str) -> list[list[str]]:
                     include_no_temperature=view_name == "all",
                 )
             )
+        if count := metric.get("n_consistent_with_bound"):
+            row[1] += f"\nconsistent with bound n={count}"
         rows.append(row)
     return rows
 
@@ -3373,7 +3386,10 @@ def _collection_row_database(
                 continue
             status = residual_status_token(row.get("status"))
             numeric = row.get("numeric")
-            if status is ResidualStatus.REFUSED or not isinstance(numeric, Mapping):
+            if (
+                status in {ResidualStatus.REFUSED, ResidualStatus.CONSISTENT_WITH_BOUND}
+                or not isinstance(numeric, Mapping)
+            ):
                 continue
             if numeric.get("operation") != "dex":
                 continue
@@ -6388,6 +6404,8 @@ def render_hero_charts(
                 all_numeric_label += (
                     f"; no T n={_compact_count(all_view.get('no_temperature_n'))}"
                 )
+            if metric and (count := metric.get("n_consistent_with_bound")):
+                all_numeric_label += f", consistent with bound n={count}"
             high_view = views.get("temperature_ge_1700", {})
             low_view = views.get("temperature_lt_1700", {})
             if isinstance(high_view, Mapping):
