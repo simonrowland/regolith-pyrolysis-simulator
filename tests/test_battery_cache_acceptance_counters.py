@@ -211,6 +211,7 @@ def test_parallel_warm_worker_counters_are_summed_per_engine(
             # These stand-in rows are not held out.
             self.catalog = {}
             self.panel_rows = []
+            self.panel_withheld_counts: dict[str, int] = {}
             self.panel_identity_resolver = SimpleNamespace(
                 exposures={},
                 source_class=lambda _row: "public",
