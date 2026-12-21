@@ -2530,7 +2530,7 @@ def _capacity_provider_trial_decision(
     )
     whole_response_refusal = _provider_response_refusal(
         status,
-        diagnostic,
+        {**diagnostic, 'vapour_batch_flux_overlay': overlay},
         provider_warnings=provider_warnings,
     )
     if whole_response_refusal is not None:

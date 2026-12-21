@@ -7625,6 +7625,26 @@ def test_capacity_resolution_decision_is_owned_by_evaporation() -> None:
     assert refusal.reason == "vapour_batch_no_debiting_pressure_outcome"
 
 
+def test_capacity_whole_request_refusal_preserves_classified_overlay():
+    from simulator.evaporation import _capacity_provider_trial_decision
+
+    overlay = {"batch_channel_states": {"Na": "eligible", "Si": "refusal"}}
+    decision = _capacity_provider_trial_decision(
+        SimpleNamespace(_analytic_evaporation_depletion_rates=lambda rates, **kw: {}),
+        "refused",
+        {"reason": "invalid_melt_surface_area_m2"},
+        overlay,
+        expected_species={"Na"},
+        selector_overlay={},
+        liquid_fraction_factor=1.0,
+        fe_residual_kg_hr=None,
+        cleaned_melt_kg={},
+        available_o2_kg=0.0,
+    )
+    assert decision.refusal.reason == "invalid_melt_surface_area_m2"
+    assert decision.refusal.diagnostic["vapour_batch_flux_overlay"] == overlay
+
+
 def test_capacity_exclusion_set_ignores_unrequested_notice_and_pressure():
     from simulator.evaporation import _capacity_provider_trial_decision
 
