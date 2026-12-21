@@ -2559,6 +2559,7 @@ def test_openimcc_gas_cache_key_tracks_pack_selection_only(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from openimcc.gas import ImccGasResult
     from simulator import engine_cache
     from simulator.melt_backend.openimcc_bridge import evaluate_gas
 
@@ -2572,10 +2573,13 @@ def test_openimcc_gas_cache_key_tracks_pack_selection_only(
         _pressure_bar: float,
         gas_pack: Any,
         **_kwargs: Any,
-    ) -> dict[str, float]:
+    ) -> ImccGasResult:
         nonlocal calls
         calls += 1
-        return {"CO(g)": {"gas-a.csv": 1.0, "gas-b.csv": 2.0}[gas_pack.gas_path.name]}
+        pressure = {"gas-a.csv": 1.0, "gas-b.csv": 2.0}[gas_pack.gas_path.name]
+        return ImccGasResult(
+            {"CO(g)": pressure}, unit="bar", domain_flags={}, provenance_class={},
+        )
 
     monkeypatch.setitem(
         sys.modules,
