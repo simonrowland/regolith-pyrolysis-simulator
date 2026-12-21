@@ -650,11 +650,6 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
     if not engine_available:
         pytest.skip('shipped curve pins require the MAGEMin engine')
 
-    # Stage 4 now resolves Na and K through separate collectors. In the lunar
-    # staged run, that path records the C3_NA gate curve once; the prior
-    # single-stage capture contained a second identical C3_NA curve record.
-    # The production output therefore moves from two copies to one. The lunar
-    # endpoints below were re-measured on studio-3 (see the lunar comment).
     expected = {
         # Studio-3 actual after the imposed-fO2 liquidus search folds ledger
         # Fe2O3 back onto FeO (the fixed-fO2 solve has an open oxygen budget).
@@ -705,11 +700,12 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
                 1368.75,
                 ((921.875, 0.0), (1368.75, 1.0)),
             ),
-            # Ferric-first C3 shifts FeO/Fe2O3/Na2O in provider composition.
-            # Its quantized oxide fractions, pressure, and fO2 form the cache
-            # key; C4's first gate lookup at hour 21 rebuilds the same bounds.
+            # The 1750 °C hold uses OpenIMCC above the 1950 K switch.
+            # With D066 v4 it leaves 5.36 mol Fe2O3 instead of 6.13.
+            # The ferric-first Na stage now rebuilds at melt hour 19,
+            # one hour earlier, with unchanged solidus and liquidus.
             (
-                'C4',
+                'C3_NA',
                 'gate_liquid_fraction:fallback:magemin-shadow:composition_projected',
                 921.875,
                 1368.75,
