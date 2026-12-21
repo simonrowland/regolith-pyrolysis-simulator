@@ -4881,6 +4881,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             )
 
         diagnostic = {
+            "temperature_K": T_K,
             "vapor_pressures_Pa": vapor_pressures,
             "vapor_pressures_source": vapor_pressure_sources,
             "vapor_pressure_numerator_provenance": vapor_pressure_provenance,

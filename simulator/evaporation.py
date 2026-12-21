@@ -1925,7 +1925,7 @@ def _zero_channel_is_valid(
             closure_K=snapshot.closure_K if snapshot is not None else None,
             evaluation_K=(
                 snapshot.temperature_K if snapshot is not None
-                else diagnostic.get('temperature_K', proof.get('temperature_K'))
+                else diagnostic.get('temperature_K')
             ),
             provider_pressure_Pa=current_pressure,
             gas_resistance_enabled=gas_resistance_enabled,
@@ -4170,10 +4170,6 @@ class EvaporationMixin:
                 if state == 'zero_by_physics'
             )
         vapor_pressures = dict(vapor_pressures)
-        initial_C = getattr(equilibrium, 'temperature_C', None)
-        initial_K = (
-            initial_C + CELSIUS_TO_KELVIN_OFFSET if initial_C is not None else None
-        )
         initial_states = flux_overlay_report.get('batch_channel_states', {})
         initial_forces = flux_overlay_report.get(
             'net_driving_force_by_species', {}
@@ -4224,7 +4220,7 @@ class EvaporationMixin:
                 pressure_Pa=pressure,
                 closed_pressure_Pa=None,
                 closure_K=temperature_K,
-                temperature_K=vapor_pressure_diagnostic.get('temperature_K', initial_K),
+                temperature_K=vapor_pressure_diagnostic.get('temperature_K'),
                 provenance=(dict(provenance) if isinstance(provenance, Mapping) else None),
                 channel_state=state,
                 cap_proof=(dict(proof) if isinstance(proof, Mapping) else None),
@@ -4785,11 +4781,6 @@ class EvaporationMixin:
 
             iteration_snapshots: dict[str, _VapourCarrierSnapshot] = {}
             missing_provider_species: dict[str, str] = {}
-            price_K = initial_K
-            if fresh_evaluation_id is not None:
-                # The current-state dispatcher takes its input from the melt.
-                melt_C = getattr(getattr(self, 'melt', None), 'temperature_C', None)
-                price_K = melt_C + CELSIUS_TO_KELVIN_OFFSET if melt_C is not None else None
             fresh_provider_outcomes = fresh_diagnostic.get(
                 'provider_outcomes_by_species', {}
             )
@@ -4832,7 +4823,7 @@ class EvaporationMixin:
                         pressure_Pa=float(pressure),
                         closed_pressure_Pa=None,
                         closure_K=temperature_K,
-                        temperature_K=fresh_diagnostic.get('temperature_K', price_K),
+                        temperature_K=fresh_diagnostic.get('temperature_K'),
                         provenance=(
                             dict(species_provenance)
                             if isinstance(species_provenance, Mapping)
