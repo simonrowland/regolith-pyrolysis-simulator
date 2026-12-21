@@ -1676,9 +1676,7 @@ _POST_1991_REDOX_SOURCES = (
 
 
 def _kress91_equation7_lineage_context():
-    """1988 and 1991 calibration works plus the later redox extracts.
-
-    """
+    """1988 and 1991 calibration works plus the later redox extracts."""
 
     root = Path(__file__).resolve().parents[2]
     source_paths = tuple(
@@ -1730,9 +1728,9 @@ def test_kress91_equation7_lineage_blocks_insample_1988_rows(monkeypatch):
 
     Kress & Carmichael 1991, published p. 87 (PDF page index 5), fitted
     Eq. (7) on 228 quench data that include Kress & Carmichael 1988 and
-    this study. Those two works are the in-store members of that list.
-    Deleting the alias map in-process returns the 1988 row to unknown,
-    which passes the d-445 gate alone. Other exclusions still apply.
+    this study. This fixture includes those two calibration works.
+    Removing the bibliography returns all 63 rows from 1988 to unknown.
+    Admission still excludes all 63, including the 60 within the band.
     """
 
     from simulator.battery import source_lineage
@@ -1793,6 +1791,10 @@ def test_kress91_equation7_lineage_blocks_insample_1988_rows(monkeypatch):
         == "kress-carmichael-1988-iron-oxidation-stoichiometry"
     ]
     assert {row.reference for row in mutated_1988} == {row.reference for row in calibrated}
+    assert all(
+        not row.score_eligible and "admission_admitted" in row.exclusions
+        for row in mutated_1988
+    )
     assert all(
         residual.source_relation is score_module.SourceRelation.UNKNOWN
         for residual in mutated_1988
