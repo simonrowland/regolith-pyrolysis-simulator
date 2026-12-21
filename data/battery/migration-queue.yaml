@@ -201363,14 +201363,14 @@ entries:
       pdf_page_index: 14
       table: '2'
       note: PDF Table 2, physical page 15; no printed folio appears on this table page.; column=CaO
-  - observation_id: jin-2022-cl-cr-sulfur-glass-solubility::jin_2022_2_cl_composition::T=1423.15:row=cl-r1:h=22d4f0601ace
+  - observation_id: jin-2022-cl-cr-sulfur-glass-solubility::jin_2022_2_cl_composition::T=1423.15:row=cl-r1:h=3041cadf7bdf
     locator:
       page: 15
       published_page: not_printed
       pdf_page_index: 14
       table: '2'
       note: PDF Table 2, physical page 15; no printed folio appears on this table page.; column=Cl
-  - observation_id: jin-2022-cl-cr-sulfur-glass-solubility::jin_2022_2_cr2o3_composition::T=1423.15:row=cr-r1:h=86bd5a4fbe69
+  - observation_id: jin-2022-cl-cr-sulfur-glass-solubility::jin_2022_2_cr2o3_composition::T=1423.15:row=cr-r1:h=151d0fc3f6e7
     locator:
       page: 15
       published_page: not_printed
@@ -377262,6 +377262,1568 @@ entries:
       page: 10
       table: '2'
       section: 4.1 Lagrangian vs. Eulerian particle tracking
+- work_id: 2abc385e21efc47ba4ac422d26583d76df061e767c2e4252d73b619fe008cfb8
+  source: data/literature/extracts/cengizler-thesis-mno-activities.yaml
+  why: source does not state method
+  axes:
+  - method
+  observations:
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_1
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 2-2
+      note: row=1; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_10
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 11-11
+      note: row=10; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_100
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 101-101
+      note: row=100; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_101
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 102-102
+      note: row=101; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_102
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 103-103
+      note: row=102; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_103
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 104-104
+      note: row=103; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_104
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 105-105
+      note: row=104; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_105
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 106-106
+      note: row=105; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_106
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 107-107
+      note: row=106; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_107
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 108-108
+      note: row=107; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_108
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 109-109
+      note: 'DERIVED MnO because the MnO cell is illegible. Assumptions: 100 mass % closure from the four legible equilibrium
+        oxides.; row=108; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621'
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_109
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 110-110
+      note: row=109; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_11
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 12-12
+      note: row=11; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_110
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 111-111
+      note: row=110; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_111
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 112-112
+      note: row=111; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_112
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 113-113
+      note: row=112; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_113
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 114-114
+      note: row=113; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_114
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 115-115
+      note: row=114; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_115
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 116-116
+      note: row=115; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_116
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 117-117
+      note: row=116; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_117
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 118-118
+      note: row=117; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_118
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 119-119
+      note: row=118; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_119
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 120-120
+      note: row=119; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_12
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 13-13
+      note: row=12; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_120
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 121-121
+      note: row=120; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_121
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 122-122
+      note: row=121; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_122
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 123-123
+      note: row=122; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_123
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 124-124
+      note: row=123; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_124
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 125-125
+      note: row=124; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_125
+    locator:
+      page: 47
+      published_page: 139
+      table: X
+      line_range: 126-126
+      note: row=125; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_126
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 127-127
+      note: row=126; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_127
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 128-128
+      note: row=127; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_128
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 129-129
+      note: row=128; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_129
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 130-130
+      note: row=129; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_13
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 14-14
+      note: row=13; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_130
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 131-131
+      note: row=130; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_131
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 132-132
+      note: row=131; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_132
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 133-133
+      note: row=132; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_133
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 134-134
+      note: row=133; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_134
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 135-135
+      note: row=134; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_135
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 136-136
+      note: row=135; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_136
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 137-137
+      note: row=136; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_137
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 138-138
+      note: 'DERIVED SiO2 because the SiO2 cell is illegible. Assumptions: 100 mass % closure from the four legible equilibrium
+        oxides.; row=137; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621'
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_138
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 139-139
+      note: row=138; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_139
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 140-140
+      note: row=139; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_14
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 15-15
+      note: row=14; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_140
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 141-141
+      note: row=140; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_141
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 142-142
+      note: row=141; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_142
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 143-143
+      note: row=142; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_143
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 144-144
+      note: row=143; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_144
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 145-145
+      note: row=144; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_145
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 146-146
+      note: row=145; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_146
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 147-147
+      note: row=146; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_147
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 148-148
+      note: row=147; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_148
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 149-149
+      note: row=148; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_149
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 150-150
+      note: row=149; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_15
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 16-16
+      note: row=15; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_150
+    locator:
+      page: 48
+      published_page: 140
+      table: X
+      line_range: 151-151
+      note: row=150; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_151
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 152-152
+      note: row=151; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_152
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 153-153
+      note: row=152; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_153
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 154-154
+      note: row=153; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_154
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 155-155
+      note: row=154; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_155
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 156-156
+      note: row=155; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_156
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 157-157
+      note: row=156; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_157
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 158-158
+      note: row=157; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_158
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 159-159
+      note: 'DERIVED SiO2 because the SiO2 cell is illegible. Assumptions: 100 mass % closure from the four legible equilibrium
+        oxides.; row=158; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621'
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_159
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 160-160
+      note: row=159; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_16
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 17-17
+      note: row=16; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_160
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 161-161
+      note: row=160; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_161
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 162-162
+      note: row=161; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_162
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 163-163
+      note: row=162; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_163
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 164-164
+      note: row=163; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_164
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 165-165
+      note: row=164; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_165
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 166-166
+      note: row=165; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_166
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 167-167
+      note: row=166; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_167
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 168-168
+      note: row=167; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_168
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 169-169
+      note: row=168; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_169
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 170-170
+      note: row=169; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_17
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 18-18
+      note: row=17; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_170
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 171-171
+      note: row=170; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_171
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 172-172
+      note: row=171; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_172
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 173-173
+      note: row=172; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_173
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 174-174
+      note: row=173; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_174
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 175-175
+      note: row=174; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_175
+    locator:
+      page: 49
+      published_page: 141
+      table: X
+      line_range: 176-176
+      note: row=175; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_176
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 177-177
+      note: row=176; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_177
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 178-178
+      note: row=177; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_178
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 179-179
+      note: row=178; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_179
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 180-180
+      note: row=179; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_18
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 19-19
+      note: row=18; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_180
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 181-181
+      note: row=180; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_181
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 182-182
+      note: 'DERIVED MnO because the MnO cell is illegible. Assumptions: 100 mass % closure from the four legible equilibrium
+        oxides.; row=181; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621'
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_182
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 183-183
+      note: row=182; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_183
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 184-184
+      note: row=183; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_184
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 185-185
+      note: row=184; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_185
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 186-186
+      note: row=185; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_186
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 187-187
+      note: row=186; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_187
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 188-188
+      note: row=187; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_188
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 189-189
+      note: row=188; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_189
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 190-190
+      note: row=189; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_19
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 20-20
+      note: row=19; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_190
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 191-191
+      note: row=190; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_191
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 192-192
+      note: row=191; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_192
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 193-193
+      note: row=192; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_193
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 194-194
+      note: row=193; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_194
+    locator:
+      page: 50
+      published_page: 142
+      table: X
+      line_range: 195-195
+      note: row=194; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_2
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 3-3
+      note: row=2; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_20
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 21-21
+      note: row=20; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_21
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 22-22
+      note: row=21; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_22
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 23-23
+      note: row=22; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_23
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 24-24
+      note: row=23; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_24
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 25-25
+      note: row=24; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_25
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 26-26
+      note: row=25; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_26
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 27-27
+      note: row=26; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_27
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 28-28
+      note: row=27; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_28
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 29-29
+      note: row=28; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_29
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 30-30
+      note: row=29; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_3
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 4-4
+      note: row=3; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_30
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 31-31
+      note: row=30; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_31
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 32-32
+      note: row=31; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_32
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 33-33
+      note: row=32; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_33
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 34-34
+      note: row=33; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_34
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 35-35
+      note: row=34; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_35
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 36-36
+      note: row=35; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_36
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 37-37
+      note: row=36; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_37
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 38-38
+      note: row=37; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_38
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 39-39
+      note: row=38; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_39
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 40-40
+      note: row=39; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_4
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 5-5
+      note: row=4; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_40
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 41-41
+      note: row=40; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_41
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 42-42
+      note: row=41; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_42
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 43-43
+      note: row=42; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_43
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 44-44
+      note: row=43; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_44
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 45-45
+      note: row=44; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_45
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 46-46
+      note: row=45; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_46
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 47-47
+      note: row=46; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_47
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 48-48
+      note: row=47; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_48
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 49-49
+      note: row=48; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_49
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 50-50
+      note: row=49; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_5
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 6-6
+      note: row=5; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_50
+    locator:
+      page: 44
+      published_page: 136
+      table: X
+      line_range: 51-51
+      note: row=50; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_51
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 52-52
+      note: row=51; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_52
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 53-53
+      note: row=52; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_53
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 54-54
+      note: row=53; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_54
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 55-55
+      note: row=54; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_55
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 56-56
+      note: row=55; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_56
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 57-57
+      note: row=56; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_57
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 58-58
+      note: row=57; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_58
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 59-59
+      note: row=58; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_59
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 60-60
+      note: row=59; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_6
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 7-7
+      note: row=6; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_60
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 61-61
+      note: row=60; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_61
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 62-62
+      note: row=61; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_62
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 63-63
+      note: row=62; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_63
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 64-64
+      note: row=63; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_64
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 65-65
+      note: row=64; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_65
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 66-66
+      note: row=65; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_66
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 67-67
+      note: row=66; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_67
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 68-68
+      note: row=67; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_68
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 69-69
+      note: row=68; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_69
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 70-70
+      note: row=69; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_7
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 8-8
+      note: row=7; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_70
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 71-71
+      note: row=70; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_71
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 72-72
+      note: row=71; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_72
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 73-73
+      note: row=72; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_73
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 74-74
+      note: row=73; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_74
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 75-75
+      note: row=74; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_75
+    locator:
+      page: 45
+      published_page: 137
+      table: X
+      line_range: 76-76
+      note: row=75; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_76
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 77-77
+      note: row=76; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_77
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 78-78
+      note: row=77; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_78
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 79-79
+      note: row=78; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_79
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 80-80
+      note: row=79; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_8
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 9-9
+      note: row=8; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_80
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 81-81
+      note: row=80; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_81
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 82-82
+      note: row=81; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_82
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 83-83
+      note: row=82; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_83
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 84-84
+      note: row=83; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_84
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 85-85
+      note: row=84; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_85
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 86-86
+      note: row=85; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_86
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 87-87
+      note: row=86; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_87
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 88-88
+      note: row=87; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_88
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 89-89
+      note: row=88; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_89
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 90-90
+      note: row=89; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_9
+    locator:
+      page: 43
+      published_page: 135
+      table: X
+      line_range: 10-10
+      note: row=9; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_90
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 91-91
+      note: row=90; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_91
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 92-92
+      note: row=91; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_92
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 93-93
+      note: row=92; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_93
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 94-94
+      note: row=93; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_94
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 95-95
+      note: row=94; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_95
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 96-96
+      note: row=95; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_96
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 97-97
+      note: row=96; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_97
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 98-98
+      note: row=97; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_98
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 99-99
+      note: row=98; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
+  - observation_id: cengizler-thesis-mno-activities::cengizler_X_99
+    locator:
+      page: 46
+      published_page: 138
+      table: X
+      line_range: 100-100
+      note: row=99; source_sha256=dc875eec18aa8367a1d0001b332a7270080a8c6e26b15382dd980c78d1549621
+      source_path: tables/cengizler-thesis-mno-activities/tableX_mno_activity_1500C.csv
 - work_id: 2ad3a91187d3057fd19dd66d3f8b8d399bb679f3f805d5fea90f27ba2911ef60
   source: data/literature/extracts/ref-032-al.yaml
   why: absent method_class

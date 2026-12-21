@@ -100,6 +100,23 @@ experiments:
   sample:
     label: E23
     description: Table 3 glass sample E23; starting system Chr-MORB; 50 analyses.
+    initial_composition:
+      state: &zagrt_unknown_chr_morb
+        tag: unknown
+        reason: >-
+          incomplete printed mixture: Table 1 S2 chromite omits Na2O, SiO2, K2O, CaO, and P2O5; Table 1 MORB
+          3786/3 omits NiO. No missing oxide is set to zero.
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        record: S2 chromite and MORB 3786/3
+        note: >-
+          Assumptions: Table 3 page 41 (PDF index 40), row E23, assigns Chr-MORB. Methods §2.2 page 6 (PDF index
+          5) states 5 wt% chromite plus 95 wt% MORB. Table 1 rows S2 chromite and MORB 3786/3 give the input
+          compositions. A complete mixture would use w_i = 0.05 × w_i(S2 chromite) + 0.95 × w_i(MORB 3786/3);
+          the listed cells are missing, so no complete vector is derived and no blank is treated as zero.
   other_facts:
   - name: quench_provenance
     value:
@@ -169,6 +186,19 @@ experiments:
   sample:
     label: E19
     description: Table 3 glass sample E19; starting system Chr-MORB; 50 analyses.
+    initial_composition:
+      state: *zagrt_unknown_chr_morb
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        record: S2 chromite and MORB 3786/3
+        note: >-
+          Assumptions: Table 3 page 41 (PDF index 40), row E19, assigns Chr-MORB. Methods §2.2 page 6 (PDF index
+          5) states 5 wt% chromite plus 95 wt% MORB. Table 1 rows S2 chromite and MORB 3786/3 give the input
+          compositions. A complete mixture would use w_i = 0.05 × w_i(S2 chromite) + 0.95 × w_i(MORB 3786/3);
+          the listed cells are missing, so no complete vector is derived and no blank is treated as zero.
   other_facts:
   - name: quench_provenance
     value:
@@ -238,6 +268,19 @@ experiments:
   sample:
     label: E27
     description: Table 3 glass sample E27; starting system Chr-MORB; 50 analyses.
+    initial_composition:
+      state: *zagrt_unknown_chr_morb
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        record: S2 chromite and MORB 3786/3
+        note: >-
+          Assumptions: Table 3 page 41 (PDF index 40), row E27, assigns Chr-MORB. Methods §2.2 page 6 (PDF index
+          5) states 5 wt% chromite plus 95 wt% MORB. Table 1 rows S2 chromite and MORB 3786/3 give the input
+          compositions. A complete mixture would use w_i = 0.05 × w_i(S2 chromite) + 0.95 × w_i(MORB 3786/3);
+          the listed cells are missing, so no complete vector is derived and no blank is treated as zero.
   other_facts:
   - name: quench_provenance
     value:
@@ -307,6 +350,24 @@ experiments:
   sample:
     label: E24
     description: Table 3 glass sample E24; starting system Chr-DiAn; 50 analyses.
+    initial_composition:
+      state: &zagrt_unknown_chr_dian
+        tag: unknown
+        reason: >-
+          incomplete printed mixture: Table 1 S2 chromite omits Na2O, SiO2, K2O, CaO, and P2O5; Table 1 Di63An37
+          glass omits Na2O, K2O, MnO, FeO, TiO2, P2O5, Cr2O3, and NiO. No missing oxide is set to zero.
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        record: S2 chromite and Di63An37 glass
+        note: >-
+          Assumptions: Table 3 page 41 (PDF index 40), row E24, assigns Chr-DiAn. Methods §2.2 page 6 (PDF index
+          5) states 5 wt% chromite plus 95 wt% Di63An37 glass. Table 1 rows S2 chromite and Di63An37 glass give
+          the input compositions. A complete mixture would use w_i = 0.05 × w_i(S2 chromite) + 0.95 ×
+          w_i(Di63An37 glass); the listed cells are missing, so no complete vector is derived and no blank is
+          treated as zero.
   other_facts:
   - name: quench_provenance
     value:
@@ -376,6 +437,20 @@ experiments:
   sample:
     label: E32
     description: Table 3 glass sample E32; starting system Chr-DiAn; 50 analyses.
+    initial_composition:
+      state: *zagrt_unknown_chr_dian
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        record: S2 chromite and Di63An37 glass
+        note: >-
+          Assumptions: Table 3 page 41 (PDF index 40), row E32, assigns Chr-DiAn. Methods §2.2 page 6 (PDF index
+          5) states 5 wt% chromite plus 95 wt% Di63An37 glass. Table 1 rows S2 chromite and Di63An37 glass give
+          the input compositions. A complete mixture would use w_i = 0.05 × w_i(S2 chromite) + 0.95 ×
+          w_i(Di63An37 glass); the listed cells are missing, so no complete vector is derived and no blank is
+          treated as zero.
   other_facts:
   - name: quench_provenance
     value:
@@ -445,6 +520,20 @@ experiments:
   sample:
     label: E28
     description: Table 3 glass sample E28; starting system Chr-DiAn; 50 analyses.
+    initial_composition:
+      state: *zagrt_unknown_chr_dian
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        record: S2 chromite and Di63An37 glass
+        note: >-
+          Assumptions: Table 3 page 41 (PDF index 40), row E28, assigns Chr-DiAn. Methods §2.2 page 6 (PDF index
+          5) states 5 wt% chromite plus 95 wt% Di63An37 glass. Table 1 rows S2 chromite and Di63An37 glass give
+          the input compositions. A complete mixture would use w_i = 0.05 × w_i(S2 chromite) + 0.95 ×
+          w_i(Di63An37 glass); the listed cells are missing, so no complete vector is derived and no blank is
+          treated as zero.
   other_facts:
   - name: quench_provenance
     value:
@@ -514,6 +603,24 @@ experiments:
   sample:
     label: E25
     description: Table 3 glass sample E25; starting system Cr2O3-MORB; 50 analyses.
+    initial_composition:
+      state: &zagrt_unknown_cr2o3_morb
+        tag: unknown
+        reason: >-
+          incomplete printed mixture: Table 1 Cr2O3 crystals omit Na2O, SiO2, K2O, CaO, MnO, FeO, P2O5, and
+          NiO; Table 1 MORB 3786/3 omits NiO. No missing oxide is set to zero.
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        record: Cr2O3 crystals and MORB 3786/3
+        note: >-
+          Assumptions: Table 3 page 41 (PDF index 40), row E25, assigns Cr2O3-MORB. Methods §2.2 page 6 (PDF
+          index 5) states 3 wt% Cr2O3 crystals plus 97 wt% MORB. Table 1 rows Cr2O3 crystals and MORB 3786/3 give
+          the input compositions. A complete mixture would use w_i = 0.03 × w_i(Cr2O3 crystals) + 0.97 ×
+          w_i(MORB 3786/3); the listed cells are missing, so no complete vector is derived and no blank is
+          treated as zero.
   other_facts:
   - name: quench_provenance
     value:
@@ -583,6 +690,20 @@ experiments:
   sample:
     label: E31
     description: Table 3 glass sample E31; starting system Cr2O3-MORB; 50 analyses.
+    initial_composition:
+      state: *zagrt_unknown_cr2o3_morb
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        record: Cr2O3 crystals and MORB 3786/3
+        note: >-
+          Assumptions: Table 3 page 41 (PDF index 40), row E31, assigns Cr2O3-MORB. Methods §2.2 page 6 (PDF
+          index 5) states 3 wt% Cr2O3 crystals plus 97 wt% MORB. Table 1 rows Cr2O3 crystals and MORB 3786/3 give
+          the input compositions. A complete mixture would use w_i = 0.03 × w_i(Cr2O3 crystals) + 0.97 ×
+          w_i(MORB 3786/3); the listed cells are missing, so no complete vector is derived and no blank is
+          treated as zero.
   other_facts:
   - name: quench_provenance
     value:
@@ -652,6 +773,20 @@ experiments:
   sample:
     label: E29
     description: Table 3 glass sample E29; starting system Cr2O3-MORB; 50 analyses.
+    initial_composition:
+      state: *zagrt_unknown_cr2o3_morb
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        record: Cr2O3 crystals and MORB 3786/3
+        note: >-
+          Assumptions: Table 3 page 41 (PDF index 40), row E29, assigns Cr2O3-MORB. Methods §2.2 page 6 (PDF
+          index 5) states 3 wt% Cr2O3 crystals plus 97 wt% MORB. Table 1 rows Cr2O3 crystals and MORB 3786/3 give
+          the input compositions. A complete mixture would use w_i = 0.03 × w_i(Cr2O3 crystals) + 0.97 ×
+          w_i(MORB 3786/3); the listed cells are missing, so no complete vector is derived and no blank is
+          treated as zero.
   other_facts:
   - name: quench_provenance
     value:
@@ -721,6 +856,25 @@ experiments:
   sample:
     label: E26
     description: Table 3 glass sample E26; starting system Cr2O3-DiAn; 49 analyses.
+    initial_composition:
+      state: &zagrt_unknown_cr2o3_dian
+        tag: unknown
+        reason: >-
+          incomplete printed mixture: Table 1 Cr2O3 crystals omit Na2O, SiO2, K2O, CaO, MnO, FeO, P2O5, and
+          NiO; Table 1 Di63An37 glass omits Na2O, K2O, MnO, FeO, TiO2, P2O5, Cr2O3, and NiO. No missing oxide
+          is set to zero.
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        record: Cr2O3 crystals and Di63An37 glass
+        note: >-
+          Assumptions: Table 3 page 41 (PDF index 40), row E26, assigns Cr2O3-DiAn. Methods §2.2 page 6 (PDF
+          index 5) states 3 wt% Cr2O3 crystals plus 97 wt% Di63An37 glass. Table 1 rows Cr2O3 crystals and
+          Di63An37 glass give the input compositions. A complete mixture would use w_i = 0.03 ×
+          w_i(Cr2O3 crystals) + 0.97 × w_i(Di63An37 glass); the listed cells are missing, so no complete vector
+          is derived and no blank is treated as zero.
   other_facts:
   - name: quench_provenance
     value:
@@ -790,6 +944,20 @@ experiments:
   sample:
     label: E33
     description: Table 3 glass sample E33; starting system Cr2O3-DiAn; 50 analyses.
+    initial_composition:
+      state: *zagrt_unknown_cr2o3_dian
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        record: Cr2O3 crystals and Di63An37 glass
+        note: >-
+          Assumptions: Table 3 page 41 (PDF index 40), row E33, assigns Cr2O3-DiAn. Methods §2.2 page 6 (PDF
+          index 5) states 3 wt% Cr2O3 crystals plus 97 wt% Di63An37 glass. Table 1 rows Cr2O3 crystals and
+          Di63An37 glass give the input compositions. A complete mixture would use w_i = 0.03 ×
+          w_i(Cr2O3 crystals) + 0.97 × w_i(Di63An37 glass); the listed cells are missing, so no complete vector
+          is derived and no blank is treated as zero.
   other_facts:
   - name: quench_provenance
     value:
@@ -859,6 +1027,20 @@ experiments:
   sample:
     label: E30
     description: Table 3 glass sample E30; starting system Cr2O3-DiAn; 50 analyses.
+    initial_composition:
+      state: *zagrt_unknown_cr2o3_dian
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        record: Cr2O3 crystals and Di63An37 glass
+        note: >-
+          Assumptions: Table 3 page 41 (PDF index 40), row E30, assigns Cr2O3-DiAn. Methods §2.2 page 6 (PDF
+          index 5) states 3 wt% Cr2O3 crystals plus 97 wt% Di63An37 glass. Table 1 rows Cr2O3 crystals and
+          Di63An37 glass give the input compositions. A complete mixture would use w_i = 0.03 ×
+          w_i(Cr2O3 crystals) + 0.97 × w_i(Di63An37 glass); the listed cells are missing, so no complete vector
+          is derived and no blank is treated as zero.
   other_facts:
   - name: quench_provenance
     value:

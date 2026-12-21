@@ -17300,13 +17300,16 @@ def test_streamed_scoring_is_byte_identical_to_legacy_fixture(
     )
     assert compilation["band_width_dex"] is None
     scale_stratum = next(
-        (stratum
+        stratum
         for row in summary["records"]
         for stratum in row.get("decision_strata", [])
-        if stratum["quantity"] == Quantity.S.value),
-        None,
+        if stratum["quantity"] == Quantity.S.value
     )
-    assert scale_stratum is None
+    # Internal Analytical does not emit S. Those two fixture rows used to
+    # vanish. The empty route now reaches compile; this stub returns the
+    # authored no-band rows.
+    assert scale_stratum["n"] == 2
+    assert scale_stratum["no_band_count"] == 2
 
     old_report = score_mod.render_score_report(
         legacy_residuals,
@@ -17336,14 +17339,22 @@ def test_streamed_scoring_is_byte_identical_to_legacy_fixture(
         and row["numeric"].get("decision_band")
         for row in rows
     )
-    assert not any(
-        isinstance(row.get("numeric"), dict)
-        and isinstance(row["numeric"].get("decision_band"), dict)
-        and row["numeric"]["decision_band"].get("rule")
-        .startswith("printed_1sigma:")
+    # Empty thermochemistry routes reach this stub. The authored printed
+    # bands and no-band rows are in the ledger; they used to be dropped.
+    printed = sorted(
+        row["reference"]
         for row in rows
+        if isinstance(row.get("numeric"), dict)
+        and isinstance(row["numeric"].get("decision_band"), dict)
+        and str(row["numeric"]["decision_band"].get("rule") or "").startswith(
+            "printed_1sigma:"
+        )
     )
-    assert not any(row.get("status") == ResidualStatus.NO_BAND.value for row in rows)
+    assert printed == [
+        "fixture-non-dex-dimensionless-band",
+        "fixture-printed",
+    ]
+    assert any(row.get("status") == ResidualStatus.NO_BAND.value for row in rows)
     assert any(row.get("status") == ResidualStatus.REFUSED.value for row in rows)
 
 
@@ -23252,8 +23263,6 @@ def test_pure_liquid_silica_activity_converts_to_one_on_liquid_basis() -> None:
 def test_magemin_nonfinite_native_activity_is_one_typed_unavailable_prediction(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from types import SimpleNamespace
-
     from simulator.battery.generators import bench as bench_module
     from simulator.battery.score import predict_with_engine
     from simulator.diagnostic_helpers.binary_pot_battery import EngineHandle
@@ -23279,7 +23288,8 @@ def test_magemin_nonfinite_native_activity_is_one_typed_unavailable_prediction(
     monkeypatch.setattr(
         bench_module,
         "_activity_request_for_engine_with_bench",
-        lambda *_args, **_kwargs: SimpleNamespace(
+        lambda *_args, **_kwargs: F.activity_request(
+            Engine.MAGEMIN,
             payload={
                 "composition_mol": {
                     "SiO2": Decimal("0.55"),
@@ -23372,7 +23382,8 @@ def test_magemin_native_activity_failure_keeps_typed_cause(
     monkeypatch.setattr(
         bench_module,
         "_activity_request_for_engine_with_bench",
-        lambda *_args, **_kwargs: SimpleNamespace(
+        lambda *_args, **_kwargs: F.activity_request(
+            Engine.MAGEMIN,
             payload={
                 "composition_mol": {
                     "SiO2": Decimal("0.55"),
@@ -23763,7 +23774,8 @@ def test_magemin_worker_lifecycle_result_is_transport_refusal_for_activity(
     monkeypatch.setattr(
         bench_module,
         "_activity_request_for_engine_with_bench",
-        lambda *_args, **_kwargs: SimpleNamespace(
+        lambda *_args, **_kwargs: F.activity_request(
+            Engine.MAGEMIN,
             payload={
                 "composition_mol": {
                     "SiO2": Decimal("0.55"),
@@ -23841,8 +23853,6 @@ def test_magemin_worker_lifecycle_result_is_transport_refusal_for_activity(
 def test_magemin_composition_gate_is_a_typed_out_of_domain_refusal(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from types import SimpleNamespace
-
     from simulator.battery.generators import bench as bench_module
     from simulator.battery.score import predict_with_engine
 
@@ -23866,7 +23876,8 @@ def test_magemin_composition_gate_is_a_typed_out_of_domain_refusal(
     monkeypatch.setattr(
         bench_module,
         "_activity_request_for_engine_with_bench",
-        lambda *_args, **_kwargs: SimpleNamespace(
+        lambda *_args, **_kwargs: F.activity_request(
+            Engine.MAGEMIN,
             # Positive SiO2 beyond the calibration window is extrapolated
             # with a notice; zero silica remains a typed domain refusal.
             payload={"composition_mol": {"SiO2": Decimal("0"), "MgO": Decimal("1")}}

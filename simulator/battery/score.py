@@ -222,6 +222,7 @@ from simulator.battery.records import (
     Apparatus,
     ApparatusGeometry,
     composition_proxy_notice,
+    derived_composition_notices,
     INITIAL_CHARGE_ONLY_PROXY_FLAG,
     INITIAL_CHARGE_ONLY_PROXY_NOTICE,
     SOURCE_INTERNALLY_INCONSISTENT_REASON_PREFIX,
@@ -11625,6 +11626,17 @@ def _distin_has_fe_metal_saturation(
     )
 
 
+def _consumed_composition_notices(
+    observation: Observation, selected: State[Composition] | Located[Composition] | None,
+) -> tuple[Notice, ...]:
+    """Preserve the winning sample/point locator or recover it for a run state."""
+    from simulator.battery.waypoints import _located_run_composition
+
+    if isinstance(selected, State):
+        selected = _located_run_composition(observation, selected)
+    return derived_composition_notices(observation, quantity_token(observation.identity), selected)
+
+
 def _predict_closed_fe_metal_saturated_feo_activity(
     engine: Engine,
     observation: Observation,
@@ -11774,7 +11786,7 @@ def _predict_closed_fe_metal_saturated_feo_activity(
         value=as_decimal(str(activity)),
         unit="dimensionless",
         authority=authority,
-        notices=(*notices, oxygen_notice),
+        notices=(*notices, oxygen_notice, *_consumed_composition_notices(observation, composition_state)),
         coefficient_sources=tuple(coefficient_sources),
         lineage_complete=False,
         certified_band={"temperature_K": band},
@@ -11868,6 +11880,7 @@ def _predict_redox(
     if isinstance(material, _FeRedoxRefusal):
         return refused(material.reason, material.detail)
     material_notices.extend(material.notices)
+    composition_notices = _consumed_composition_notices(observation, material.composition_state)
 
     # Offer 20 checks printed fO2 and Fe atoms before any Kress projection.
     # Internal-analytical and MELTS keep the stack's FeOt gate here.
@@ -12037,7 +12050,7 @@ def _predict_redox(
             value=as_decimal(str(prediction_value)),
             unit="dimensionless",
             authority=authority,
-            notices=tuple(material_notices) + notices,
+            notices=tuple(material_notices) + notices + composition_notices,
             coefficient_sources=(
                 f"openimcc-redox-pack:sha256:{result.redox_pack_digest}",
             ),
@@ -12155,7 +12168,7 @@ def _predict_redox(
             value=as_decimal(str(prediction_value)),
             unit="dimensionless",
             authority=authority,
-            notices=tuple(material_notices) + notices,
+            notices=tuple(material_notices) + notices + composition_notices,
             coefficient_sources=_KRESS91_SOURCES,
             lineage_complete=False,
             certified_band=certified_band,
@@ -12302,7 +12315,7 @@ def _predict_redox(
         value=ratio,
         unit="dimensionless",
         authority=authority,
-        notices=tuple(material_notices) + notices,
+        notices=tuple(material_notices) + notices + composition_notices,
         coefficient_sources=expanded,
         lineage_complete=lineage_complete_for(melts_sources),
         certified_band=certified_band,
@@ -15050,7 +15063,7 @@ def _predict_phase_row(
         value=predicted,
         unit=QUANTITY_UNITS[quantity] if quantity is not None else None,
         authority=Authority.BRIDGE,
-        notices=notices,
+        notices=notices + _consumed_composition_notices(observation, composition_state),
         coefficient_sources=sources,
         lineage_complete=False,
         identity=prediction_identity,
@@ -15277,6 +15290,8 @@ def _predict_mass_loss_with_residue(
         if "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
         or flag.startswith(("alpha_extrapolated:", "mass_loss_", "input_field:"))
     ) + omission_notices(result.engine_metadata.get("below_threshold_omissions"))
+    if result.engine_metadata.get("composition_field") == "sample.initial_composition":
+        notices += _consumed_composition_notices(observation, experiment.sample.initial_composition)
     domain_notices = tuple(n for n in notices if n.kind is NoticeKind.OUT_OF_CERTIFIED_BAND)
     diagnostics = {
         key: json.loads(result.engine_metadata[key])
@@ -15374,6 +15389,11 @@ def _richter_residue_prediction(
     ):
         return replace(mass_loss_prediction, identity=identity)
 
+    # The integrated mass loss has a value even when its residue projection fails.
+    refusal_notices = tuple(
+        notice for notice in mass_loss_prediction.notices
+        if notice.stated_default is None or notice.stated_default.axis != "composition"
+    )
     trajectory = mass_loss_prediction.refusal_detail.get("trajectory")
     if not isinstance(trajectory, Sequence) or not trajectory:
         return EnginePrediction(
@@ -15384,7 +15404,7 @@ def _richter_residue_prediction(
             lineage_complete=False,
             refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE,
             refusal_detail={"reason": "richter_residue_trajectory_missing"},
-            notices=mass_loss_prediction.notices,
+            notices=refusal_notices,
             identity=identity,
         )
     endpoint = trajectory[-1]
@@ -15402,7 +15422,7 @@ def _richter_residue_prediction(
                 "reason": "residue_component_not_in_integrated_inventory",
                 "species": formula,
             },
-            notices=mass_loss_prediction.notices,
+            notices=refusal_notices,
             identity=identity,
         )
 
@@ -15424,7 +15444,7 @@ def _richter_residue_prediction(
                 "reason": "richter_residue_interval_missing",
                 "species": formula,
             },
-            notices=mass_loss_prediction.notices,
+            notices=refusal_notices,
             identity=identity,
         )
     detail = {
@@ -15916,7 +15936,7 @@ def _predict_non_fe_oxide_valence(
         value=projected.value,
         unit="dimensionless",
         authority=authority,
-        notices=tuple(notices),
+        notices=tuple(notices) + _consumed_composition_notices(observation, material.composition_state),
         coefficient_sources=tuple(
             f"nist-janaf-4th:{table_id}" for table_id in projected.tables
         ),
@@ -16552,7 +16572,7 @@ def _wall_areal_rate_from_existing_flux(
         value=mass_flux,
         unit=QUANTITY_UNITS[Quantity.WALL_DEPOSIT_AREAL_RATE],
         authority=authority,
-        notices=tuple(notices),
+        notices=tuple(notices) + _consumed_composition_notices(observation, identity.composition),
         coefficient_sources=sources,
         lineage_complete=False,
         identity=identity,
@@ -17142,6 +17162,8 @@ def _catalog_evaluated_prediction(
                 destination=str(evaluation.status),
             ),
         )
+    if quantity is Quantity.P_PARTIAL:
+        notices += _consumed_composition_notices(observation, identity.composition)
     return _catalog_prediction(
         identity,
         execution=ExecutionState.PRODUCED,
@@ -17909,6 +17931,17 @@ def _predict_with_engine(
     composition_value: Composition | None = None
     activity_payload: Mapping | None = None
     activity_fo2_bar: float | None = None
+    activity_composition: Located[Composition] | None = None
+
+    def disclose_composition(prediction: EnginePrediction) -> EnginePrediction:
+        if prediction.execution.state is not ExecutionState.PRODUCED or prediction.value is None:
+            return prediction
+        selected = activity_composition if activity_payload is not None else requested
+        disclosure = _consumed_composition_notices(observation, selected)
+        if not disclosure:
+            return prediction
+        return replace(prediction, notices=disclosure + prediction.notices)
+
     if quantity in MELT_ACTIVITY_QUANTITIES and experiment is not None:
         # Activity rows use the melt-activity contract. A gap is a typed
         # refusal. No engine fO2 default is an input on this path.
@@ -17972,6 +18005,10 @@ def _predict_with_engine(
             return _sample_phase_not_observable_prediction(
                 engine, identity, sample_phase_detail
             )
+        from simulator.battery.waypoints import _selected_composition_record
+
+        route = generated.provenance["output_routes"]["composition_mol"]["route"]
+        activity_composition = _selected_composition_record(route, experiment, observation)
         activity_payload = generated.payload
         activity_fo2_bar = _payload_fo2_bar(activity_payload)
         moles = dict(activity_payload.get("composition_mol") or {})
@@ -18001,6 +18038,7 @@ def _predict_with_engine(
                         "model": "simulator.chemistry.melt_activity.melt_oxide_activity",
                     },
                     identity=identity,
+                    notices=tuple(input_notices),
                     requested_composition=requested,
                 )
         wt = composition_wt_pct(built)
@@ -18014,6 +18052,7 @@ def _predict_with_engine(
                 refusal_reason=RefusalReason.IDENTITY_UNKNOWN,
                 refusal_detail={"reason": "composition_unparsed"},
                 identity=identity,
+                notices=tuple(input_notices),
                 requested_composition=requested,
             )
         if engine is Engine.INTERNAL_ANALYTICAL and quantity is Quantity.ACTIVITY:
@@ -18090,7 +18129,7 @@ def _predict_with_engine(
                 dict.fromkeys((*sources, activity.citation))
             )
             activity_lineage_complete = lineage_complete_for(activity_sources)
-            return EnginePrediction(
+            prediction = EnginePrediction(
                 engine=engine,
                 channel=channel,
                 execution=Execution(
@@ -18115,6 +18154,7 @@ def _predict_with_engine(
                 requested_composition=requested,
                 version=activity.activity_model,
             )
+            return disclose_composition(prediction)
     elif quantity in _VAPOUR_EQUILIBRIUM and invalid_run_composition(
         run_composition := effective_run_composition(
             identity, observation.point_conditions
@@ -18222,6 +18262,7 @@ def _predict_with_engine(
                     "warnings": warnings,
                 },
                 identity=identity,
+                notices=tuple(input_notices),
                 requested_composition=requested,
             )
 
@@ -18756,7 +18797,7 @@ def _predict_with_engine(
                 detail=str(exc),
             )
             if bridged is not None:
-                return bridged
+                return disclose_composition(bridged)
             return EnginePrediction(
                 engine=engine,
                 channel=channel,
@@ -18846,7 +18887,7 @@ def _predict_with_engine(
             detail=None,
         )
         if bridged is not None:
-            return bridged
+            return disclose_composition(bridged)
         if engine is Engine.MAGEMIN and quantity is Quantity.ACTIVITY:
             cell_status = str(getattr(cell, "engine_status", "") or "")
             worker_failure = _engine_worker_lifecycle_failure(cell, engine=engine)
@@ -19625,7 +19666,7 @@ def _predict_with_engine(
             and float(solved_bar) > 0.0
         ):
             prediction_fo2_bar = float(solved_bar)
-    return EnginePrediction(
+    prediction = EnginePrediction(
         engine=engine,
         channel=channel,
         execution=Execution(state=ExecutionState.PRODUCED, call_evidence=call_evidence),
@@ -19645,6 +19686,7 @@ def _predict_with_engine(
         requested_composition=requested,
         version=engine_version,
     )
+    return disclose_composition(prediction)
 
 
 def candidate_observation(
@@ -20493,7 +20535,10 @@ def _knudsen_residue_prediction(
             execution=Execution(state=ExecutionState.PRODUCED, call_evidence=f"{engine.value}:knudsen_residue_extent"),
             value=Decimal(str(value)), unit=QUANTITY_UNITS[reported_quantity],
             coefficient_sources=ENGINE_COEFFICIENT_SOURCES[engine], lineage_complete=False,
-            notices=result["notices"], identity=reference.identity,
+            notices=tuple(result["notices"]) + _consumed_composition_notices(
+                reference, experiment.sample.initial_composition
+            ),
+            identity=reference.identity,
             refusal_detail=provenance,
             law_disclosures=tuple(provenance.get("law_disclosures") or ()),
         )
@@ -22559,6 +22604,11 @@ def _langmuir_residue_prediction(
                 fo2_pa=None if stored_fo2 is None else Decimal(str(stored_fo2)),
                 congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
             )
+        selected = None
+        if composition_field == "identity.composition":
+            selected = reference.identity.composition
+        elif composition_field == "experiment.sample.initial_composition":
+            selected = experiment.sample.initial_composition
         return _langmuir_cell_prediction(
             engine,
             channel,
@@ -22576,7 +22626,7 @@ def _langmuir_residue_prediction(
                 printed_method,
                 geometry_default=bool(cached.get("geometry_default")),
                 congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
-            ),
+            ) + _consumed_composition_notices(reference, selected),
         )
     except ResidueInventoryRefusal as exc:
         return _langmuir_refusal_from_reason(
@@ -25625,6 +25675,19 @@ def dumps_store_stamp(stamp: Mapping[str, object]) -> str:
             for row in stamp["static_refusals"]
             if isinstance(row, Mapping)
         ]
+    withheld = stamp.get("panel_withheld")
+    if withheld:
+        from simulator.battery.reality_panel import panel_withheld_records
+
+        records = panel_withheld_records(
+            {
+                str(row["reason"]): int(row["count"])
+                for row in withheld
+                if isinstance(row, Mapping) and row.get("reason") is not None
+            }
+        )
+        if records:
+            payload["panel_withheld"] = records
     return json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -25717,7 +25780,11 @@ def write_residuals_jsonl(
         catalog=catalog,
         comparison_rows=None,
     )
-    from simulator.battery.reality_panel import partition_panel_rows
+    from simulator.battery.reality_panel import (
+        panel_withheld_records,
+        partition_panel_rows,
+        record_panel_withhold,
+    )
 
     rows = [
         json.loads(
@@ -25727,9 +25794,18 @@ def write_residuals_jsonl(
         )
         for residual in residuals
     ]
-    visible_rows, _held_out_rows = partition_panel_rows(
+    visible_rows, held_out_rows = partition_panel_rows(
         rows, resolver=identity_inputs.resolver, catalog=catalog
     )
+    withheld_counts: dict[str, int] = {}
+    for row in held_out_rows:
+        record_panel_withhold(
+            withheld_counts, identity_inputs.resolver.source_class(row)
+        )
+    withheld_records = panel_withheld_records(withheld_counts)
+    if withheld_records:
+        store_stamp = dict(store_stamp)
+        store_stamp["panel_withheld"] = withheld_records
     public_ids = {id(row) for row in visible_rows}
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [dumps_store_stamp(store_stamp)]
@@ -25795,6 +25871,7 @@ class _ResidualReportMetadata:
     selected_reference_count: int = 0
     selected_reference_ids: frozenset[str] | None = None
     held_out_panel_rows: tuple[Mapping[str, object], ...] = ()
+    panel_withheld_counts: tuple[tuple[str, int], ...] = ()
 
 
 class _ResidualJsonlRows:
@@ -30445,6 +30522,7 @@ class _ResidualJsonlStream:
             else self.panel_identity_resolver.exposures
         )
         self.panel_rows: list[Mapping[str, object]] = []
+        self.panel_withheld_counts: dict[str, int] = {}
         self.partial_path = path.with_name(path.name + ".partial")
         self.compact_static_refusals = compact_static_refusals
         self.static_refusal_counts: Counter[tuple[str, str, str]] = Counter()
@@ -30575,6 +30653,11 @@ class _ResidualJsonlStream:
                 (payload,), resolver=resolver, catalog=self.catalog
             )
             if held_out_rows:
+                from simulator.battery.reality_panel import record_panel_withhold
+
+                record_panel_withhold(
+                    self.panel_withheld_counts, resolver.source_class(payload)
+                )
                 self.panel_rows.append(payload)
                 return
             resolution = resolver.resolve(payload)
@@ -30753,6 +30836,15 @@ class _ResidualJsonlStream:
                     stamp = dict(self.store_stamp)
                     if self.static_refusals:
                         stamp["static_refusals"] = self.static_refusals
+                    from simulator.battery.reality_panel import (
+                        panel_withheld_records,
+                    )
+
+                    withheld_records = panel_withheld_records(
+                        self.panel_withheld_counts
+                    )
+                    if withheld_records:
+                        stamp["panel_withheld"] = withheld_records
                     output.write(
                         (dumps_store_stamp(stamp) + "\n").encode("utf-8")
                     )

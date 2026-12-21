@@ -3059,6 +3059,9 @@ def _composition_from_plain(
                 "mass-percent composition is not usable: "
             )
             raise ValueError(detail)
+        # Mass-to-mole conversion must not relabel a reconstructed analysis as printed.
+        if payload.get("basis") == "derived_composition":
+            metadata["basis"] = "derived_composition"
         # The converter already validated the Composition; only rebuild it
         # when this row contributes non-default source metadata.
         composition = (

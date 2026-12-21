@@ -529,3 +529,61 @@ def test_shilov_1998_migrates_printed_po_pressures() -> None:
     # the migrated pressure values are in Pa.
     assert po_by_x_sno[Decimal("40.0")] == Decimal("0.015300075")
     assert po_by_x_sno[Decimal("46.7")] == Decimal("0.017934525")
+
+
+def test_di_donato_derived_slag_compositions() -> None:
+    name = "di-donato-granati-2000.yaml"
+    document = yaml.safe_load((EXTRACTS / name).read_text())
+    migrated = {
+        row.observation_id.split("::")[-1]: row
+        for row in _migrate(name).observations.values()
+    }
+    # Table 1, p. 14, columns 1–8 in CaO, SiO2, Al2O3 order.
+    masters = {
+        1: (62, 3, 35), 2: (62, 5, 33), 3: (59, 1, 40), 4: (62, 9, 29),
+        5: (58, 5, 37), 6: (59, 7, 34), 7: (60, 9, 31), 8: (60, 15, 25),
+    }
+    amounts = {}
+    for oxide, group in document["species"].items():
+        for row in group["observations"]:
+            key = row["observation_id"]
+            values = row["values"]
+            slag = values["base_slag_id"]
+            c = Decimal(str(values[f"{oxide}_mass_percent"]))
+            condition = row["point_conditions"]["composition"]
+            loc = condition["locator"]
+            assert all(loc[k] == v for k, v in row["locator"].items())
+            assert f"DERIVED from p. 14 Table 1 slag {slag} " in loc["note"]
+            body = condition["state"]["value"]
+            assert body["basis"] == "derived_composition"
+            assert body["amount_basis"] == "mass_percent"
+            wt = {k: Decimal(str(v)) for k, v in body["components"].items()}
+            assert sum(wt.values()) == 100
+            assert wt[oxide] == c
+            for component, percent in zip(("CaO", "SiO2", "Al2O3"), masters[slag]):
+                assert wt[component] * 100 == percent * (100 - c)
+            amounts[key] = wt
+
+            obs = migrated[key]
+            located = obs.point_conditions["composition"]
+            assert located.locator.note == loc["note"]
+            assert located.inference is not None
+            assert obs.identity.temperature_K.value == Decimal("1873.15")
+            composition = obs.identity.composition.value
+            assert composition.basis == located.state.value.basis == "derived_composition"
+            assert dict(composition.components) == dict(wt_pct_to_mole_fraction(wt).components)
+
+    assert amounts.keys() == migrated.keys()
+    # Hand balances per 100 g from Table 2 row 1, Table 4 row 4 and Table 5 row 15.
+    assert amounts["di_donato_2000_t2_slag1_r1"] == {
+        "CaO": Decimal("61.3552"), "SiO2": Decimal("2.9688"),
+        "Al2O3": Decimal("34.636"), "FeO": Decimal("1.04"),
+    }
+    assert amounts["di_donato_2000_t4_slag1_r4"] == {
+        "CaO": Decimal("54.25"), "SiO2": Decimal("2.625"),
+        "Al2O3": Decimal("30.625"), "MnO": Decimal("12.5"),
+    }
+    assert amounts["di_donato_2000_t5_slag3_r6"] == {
+        "CaO": Decimal("46.61"), "SiO2": Decimal("0.79"),
+        "Al2O3": Decimal("31.6"), "Cr2O3": Decimal("21.00"),
+    }

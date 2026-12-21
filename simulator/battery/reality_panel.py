@@ -18,6 +18,44 @@ from simulator.battery.pins import _UNATTRIBUTED_PIN_COUNT_FIELD
 
 
 REALITY_PANEL_ID = "reality-panel-v1"
+PANEL_WITHHOLD_HELD_OUT = "reality-panel-held-out"
+PANEL_WITHHOLD_UNRESOLVABLE = "reality-panel-unresolvable"
+
+
+def panel_withhold_reason(source_class: str) -> str | None:
+    """Typed reason for a row the public residual body must not carry.
+
+    The record names the class and, through ``panel_withheld_records``,
+    the count. It does not name the observation.
+    """
+
+    if source_class == "held-out":
+        return PANEL_WITHHOLD_HELD_OUT
+    if source_class == "unresolvable":
+        return PANEL_WITHHOLD_UNRESOLVABLE
+    return None
+
+
+def record_panel_withhold(counts: dict[str, int], source_class: str) -> str:
+    """Count one withheld row. A public class is a caller bug, not a drop."""
+
+    reason = panel_withhold_reason(source_class)
+    if reason is None:
+        raise ValueError(f"panel row is not withheld: {source_class!r}")
+    counts[reason] = counts.get(reason, 0) + 1
+    return reason
+
+
+def panel_withheld_records(
+    counts: Mapping[str, int],
+) -> list[dict[str, object]]:
+    """Stamp and census shape: reason and count, sorted, ids discarded."""
+
+    return [
+        {"reason": str(reason), "count": int(count)}
+        for reason, count in sorted(counts.items())
+        if int(count) > 0
+    ]
 _MANIFEST_PATH = (
     Path(__file__).resolve().parents[2]
     / "data"
@@ -382,12 +420,19 @@ def _is_count_only_panel_row(row: Any) -> bool:
 def _normalized_identity_values(value: str) -> tuple[str, ...]:
     """Return catalog lookup forms for one row, pin, or alias identity."""
 
+    from simulator.battery.compilation_tier import parent_observation_id
+
     if "::" not in value and ":T=" not in value and not value.startswith(
         "engine:"
     ):
+        # A series cell id is ``parent#t<T>v<value>``. The catalog stores the
+        # parent. Leaving the parent out makes the reference unresolvable and
+        # the residual writer drops the row.
+        parent = parent_observation_id(value)
+        if parent != value:
+            return (value, parent)
         return (value,)
 
-    from simulator.battery.compilation_tier import parent_observation_id
     from simulator.battery.pins import _pin_reference_identities
 
     normalized: list[str] = []
@@ -1260,6 +1305,7 @@ def reality_panel_report_payloads(
         exposure_class: set() for exposure_class in manifest_counts
     }
     unresolved_counts: dict[str, int] = {}
+    withheld_counts: dict[str, int] = {}
     for row in rows:
         if not isinstance(row, Mapping) or is_store_stamp_payload(row):
             continue
@@ -1267,7 +1313,10 @@ def reality_panel_report_payloads(
         if resolution.source_class == "unresolvable":
             reason = "catalog_identity_not_found"
             unresolved_counts[reason] = unresolved_counts.get(reason, 0) + 1
+            record_panel_withhold(withheld_counts, resolution.source_class)
             continue
+        if resolution.source_class == "held-out":
+            record_panel_withhold(withheld_counts, resolution.source_class)
         source_id = resolution.source_id
         exposure_class = (
             "independent"
@@ -1332,12 +1381,18 @@ def reality_panel_report_payloads(
             "refusal_counts": refusal_census_payloads(selected),
         }
 
-    return {
+    payload: dict[str, object] = {
         "panel_id": REALITY_PANEL_ID,
         "classes": classes,
         "headline_rows": headlines,
         "unresolved_counts": unresolved_counts,
     }
+    withheld_records = panel_withheld_records(withheld_counts)
+    if withheld_records:
+        payload["withheld_counts"] = {
+            str(row["reason"]): row["count"] for row in withheld_records
+        }
+    return payload
 
 
 def _suppress_small_independent_statistics(
@@ -1519,5 +1574,12 @@ def reality_panel_markdown_lines(panel: Mapping[str, object] | None) -> list[str
         lines.extend(
             f"- {reason}: {int(count)}"
             for reason, count in sorted(unresolved_counts.items())
+        )
+    withheld_counts = panel.get("withheld_counts")
+    if isinstance(withheld_counts, Mapping) and withheld_counts:
+        lines.extend(["", "Withheld rows by reason:"])
+        lines.extend(
+            f"- `{reason}`: {int(count)}"
+            for reason, count in sorted(withheld_counts.items())
         )
     return lines
