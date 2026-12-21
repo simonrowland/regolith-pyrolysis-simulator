@@ -4,12 +4,12 @@ rows in: 96090
 records out (observations): 196110
 works: 874
 experiments: 8212
-queue size: 126212
-queue backlog: 101938
+queue size: 126018
+queue backlog: 101744
 reference inputs: 24274
 identical-payload dedupe aliases: 342
 metadata files: 51
-index sources: 872
+index sources: 873
 hard issues: 656
 
 ## Unavailable input work census
@@ -19133,7 +19133,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/cacciatore-zajacz-2026-v-sc-oxybarometer.yaml` | 682 | 682 | 682 | 0 |
 | `data/literature/extracts/cardiff-2007-vacuum-pyrolysis-gsfc.yaml` | 7 | 15 | 37 | 0 |
 | `data/literature/extracts/carrillo-sanchez-2020-phosphorus-ablation.yaml` | 13 | 49 | 75 | 0 |
-| `data/literature/extracts/cengizler-thesis-mno-activities.yaml` | 194 | 194 | 388 | 0 |
+| `data/literature/extracts/cengizler-thesis-mno-activities.yaml` | 194 | 194 | 194 | 0 |
 | `data/literature/extracts/centolanzi-1966-tektite-vapour-pressure.yaml` | 8 | 8 | 31 | 0 |
 | `data/literature/extracts/chang-derge-1947-trans-aime-172-90-cao-sio2-emf.yaml` | 24 | 24 | 24 | 0 |
 | `data/literature/extracts/charles-1967-alkali-silicate-activities.yaml` | 120 | 120 | 120 | 0 |

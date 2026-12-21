@@ -8,9 +8,27 @@ work:
   source_files:
     corpus_repo: regolith-corpus
     corpus_commit:
-      tag: unknown
-      reason: INDEX does not give corpus commit
+      tag: value
+      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
     files:
+    - asset_id: pdf:cengizler-thesis-mno-activities
+      role: pdf
+      path: raw/cengizler-thesis-mno-activities/cengizler-thesis-mno-activities.pdf
+      sha256:
+        tag: value
+        value: 51077374084c1dcd3f7f6c31b3b268230022862be190077cf7adb4697822d8f4
+    - asset_id: pdftotext:cengizler-thesis-mno-activities
+      role: pdftotext
+      path: text/cengizler-thesis-mno-activities
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: tables:cengizler-thesis-mno-activities
+      role: table_csv
+      path: tables/cengizler-thesis-mno-activities
+      sha256:
+        tag: unknown
+        reason: INDEX does not give table sha256
     - asset_id: unknown:cengizler-thesis-mno-activities
       role: pdftotext
       path: unknown

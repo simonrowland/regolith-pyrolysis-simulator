@@ -9,7 +9,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
+      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
     files:
     - asset_id: pdf:toguri-1961-mgo-silicon-reduction
       role: pdf
@@ -23,6 +23,12 @@ work:
       sha256:
         tag: unknown
         reason: INDEX does not give text sha256
+    - asset_id: tables:toguri-1961-mgo-silicon-reduction
+      role: table_csv
+      path: tables/toguri-1961-mgo-silicon-reduction
+      sha256:
+        tag: unknown
+        reason: INDEX does not give table sha256
     - asset_id: unknown:toguri-1961-mgo-silicon-reduction
       role: pdftotext
       path: unknown
