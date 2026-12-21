@@ -10722,12 +10722,13 @@ class EvaporationMixin:
             ):
                 proof_pressures = dict(request_pressures)
                 # Only typed oxygen failures leave the cap proof independent.
-                if failed_surface_root and isinstance(refusal_codes_by_species, Mapping):
+                if isinstance(refusal_codes_by_species, Mapping):
                     for species in refused_species:
-                        if refusal_codes_by_species.get(species) in {
-                            LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
-                            LANGMUIR_SURFACE_MISSING_PO2_REFERENCE,
-                        }:
+                        code = refusal_codes_by_species.get(species)
+                        if code == LANGMUIR_SURFACE_MISSING_PO2_REFERENCE or (
+                            failed_surface_root
+                            and code == LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED
+                        ):
                             proof_pressures.setdefault(species, selected.get(species))
                 for species, pressure in proof_pressures.items():
                     species_id = str(species)

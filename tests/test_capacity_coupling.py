@@ -999,10 +999,12 @@ def test_cap_zero_rejects_stale_temperature_and_invalid_reference(evaluation_K, 
     ) is None
 
 
-@pytest.mark.parametrize("missing_reference", [False, True])
+@pytest.mark.parametrize(
+    "missing_reference, surface_po2", [(False, None), (True, None), (True, 1e-7)]
+)
 @pytest.mark.parametrize("missing_operand", ["price", "activity", "both"])
 def test_failed_root_cap_needs_only_condensed_reference_and_film(
-    missing_reference, missing_operand,
+    missing_reference, surface_po2, missing_operand,
 ):
     from simulator.langmuir_surface_oxygen import (
         LANGMUIR_SURFACE_MISSING_PO2_REFERENCE,
@@ -1022,10 +1024,10 @@ def test_failed_root_cap_needs_only_condensed_reference_and_film(
     controls = EvaporationMixin._evaporation_provider_controls_for_state(
         SimpleNamespace(setpoints={}, melt=SimpleNamespace(temperature_C=1600.0)), {},
         overhead_partials_Pa={"Fe": 60000.0}, overhead_pressure_pa=None,
-        flux_pressures={}, flux_overlay=overlay, surface_oxygen_bound=False,
+        flux_pressures={}, flux_overlay=overlay, surface_oxygen_bound=surface_po2 is not None,
         vapor_pressure_diagnostic={"temperature_K": 1873.15, "vapor_pressure_numerator_provenance": {"Fe": provenance}},
         surface={
-            "applied": True, "surface_pO2_bar": None,
+            "applied": True, "surface_pO2_bar": surface_po2,
             "refused_species": {"Fe": "failed root"},
             "refusal_codes_by_species": {"Fe": code},
         },
