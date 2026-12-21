@@ -4894,10 +4894,8 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 if isinstance(capacity_refusal, EvaporationFluxRefusal)
                 else capacity_overlay
             )
-            step_diagnostic = step_sim._last_evaporation_flux_diagnostic
-            step_refusal_overlay = step_diagnostic.get(
-                "vapour_batch_flux_overlay", step_overlay
-            )
+            assert step_refusal is not None
+            step_refusal_overlay = step_refusal.diagnostic["vapour_batch_flux_overlay"]
             for overlay in (
                 live_overlay,
                 capacity_refusal_overlay,
