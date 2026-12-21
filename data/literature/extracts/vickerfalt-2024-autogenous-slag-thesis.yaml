@@ -254,11 +254,12 @@ experiments:
         pdf_page_index: 18
         table: '2'
         record: S1.8
-        note: >-
-          Assumptions: Table 2 prints each oxide as wt% of the 5 g synthetic slag, and Section 2.2.2 states that
-          1 g metallic Fe was added separately. For each oxide, m_i = 5 g × wt_i / 100 and n_i = m_i / M_i;
-          for Fe, m_Fe = 1 g × 100 / 100 and n_Fe = m_Fe / M_Fe. Fe remains elemental metal in the derived
-          slag-metal charge and is not dropped or converted to an oxide.
+        note: &vanadium_8 >-
+          Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2
+          (printed page 8, PDF index 18) names V2O5 for the same mixture. The weighed oxide is unresolved.
+          With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315 g corresponds to approximately
+          2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.
   note: Oil-quenched after 12 h. The samples were sealed in MgO crucibles with lids; pO2 in the sample was not reported.
 - experiment_id: vickerfalt_thesis_s1_9_synthetic_slag
   method: melt_equilibration_quench
@@ -306,11 +307,12 @@ experiments:
         pdf_page_index: 18
         table: '2'
         record: S1.9
-        note: >-
-          Assumptions: Table 2 prints each oxide as wt% of the 5 g synthetic slag, and Section 2.2.2 states that
-          1 g metallic Fe was added separately. For each oxide, m_i = 5 g × wt_i / 100 and n_i = m_i / M_i;
-          for Fe, m_Fe = 1 g × 100 / 100 and n_Fe = m_Fe / M_Fe. Fe remains elemental metal in the derived
-          slag-metal charge and is not dropped or converted to an oxide.
+        note: &vanadium_9 >-
+          Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2
+          (printed page 8, PDF index 18) names V2O5 for the same mixture. The weighed oxide is unresolved.
+          With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280 g corresponds to approximately
+          1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.
   note: Oil-quenched after 12 h. The samples were sealed in MgO crucibles with lids; pO2 in the sample was not reported.
 - experiment_id: vickerfalt_thesis_s1_10_synthetic_slag
   method: melt_equilibration_quench
@@ -358,11 +360,12 @@ experiments:
         pdf_page_index: 18
         table: '2'
         record: S1.10
-        note: >-
-          Assumptions: Table 2 prints each oxide as wt% of the 5 g synthetic slag, and Section 2.2.2 states that
-          1 g metallic Fe was added separately. For each oxide, m_i = 5 g × wt_i / 100 and n_i = m_i / M_i;
-          for Fe, m_Fe = 1 g × 100 / 100 and n_Fe = m_Fe / M_Fe. Fe remains elemental metal in the derived
-          slag-metal charge and is not dropped or converted to an oxide.
+        note: &vanadium_10 >-
+          Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2
+          (printed page 8, PDF index 18) names V2O5 for the same mixture. The weighed oxide is unresolved.
+          With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210 g corresponds to approximately
+          1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.
   note: Oil-quenched after 12 h. The samples were sealed in MgO crucibles with lids; pO2 in the sample was not reported.
 species:
   SiO2:
@@ -5552,6 +5555,20 @@ species:
         - '21'
     - observation_id: vickerfalt_thesis_table6_s1_8_slag_mgo
       experiment: vickerfalt_thesis_s1_8_synthetic_slag
+      notices: &charge_notices_8
+      - kind: source_disagreement
+        affected_quantities: [equilibrium_phase_composition]
+        reason: *vanadium_8
+        origin: vickerfalt_thesis_s1_8_synthetic_slag
+      - kind: stated_default
+        affected_quantities: [equilibrium_phase_composition]
+        reason: *vanadium_8
+        origin: vickerfalt_thesis_s1_8_synthetic_slag
+        stated_default: &vanadium_basis
+          axis: vanadium_oxide_basis
+          assumed_value: V2O3
+          original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+          basis: Table 2 specifies the nominal starting composition for each sample.
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -5597,6 +5614,7 @@ species:
         component_amount: '12'
     - observation_id: vickerfalt_thesis_table6_s1_8_slag_al2o3
       experiment: vickerfalt_thesis_s1_8_synthetic_slag
+      notices: *charge_notices_8
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -5642,6 +5660,7 @@ species:
         component_amount: '5'
     - observation_id: vickerfalt_thesis_table6_s1_8_slag_sio2
       experiment: vickerfalt_thesis_s1_8_synthetic_slag
+      notices: *charge_notices_8
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -5687,6 +5706,7 @@ species:
         component_amount: '30'
     - observation_id: vickerfalt_thesis_table6_s1_8_slag_cao
       experiment: vickerfalt_thesis_s1_8_synthetic_slag
+      notices: *charge_notices_8
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -5732,6 +5752,7 @@ species:
         component_amount: '35'
     - observation_id: vickerfalt_thesis_table6_s1_8_slag_tio2
       experiment: vickerfalt_thesis_s1_8_synthetic_slag
+      notices: *charge_notices_8
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -5777,6 +5798,7 @@ species:
         component_amount: '6'
     - observation_id: vickerfalt_thesis_table6_s1_8_slag_v2o3
       experiment: vickerfalt_thesis_s1_8_synthetic_slag
+      notices: *charge_notices_8
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -5822,6 +5844,7 @@ species:
         component_amount: '2'
     - observation_id: vickerfalt_thesis_table6_s1_8_slag_feo
       experiment: vickerfalt_thesis_s1_8_synthetic_slag
+      notices: *charge_notices_8
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -5867,6 +5890,16 @@ species:
         component_amount: '9'
     - observation_id: vickerfalt_thesis_table6_s1_9_slag_mgo
       experiment: vickerfalt_thesis_s1_9_synthetic_slag
+      notices: &charge_notices_9
+      - kind: source_disagreement
+        affected_quantities: [equilibrium_phase_composition]
+        reason: *vanadium_9
+        origin: vickerfalt_thesis_s1_9_synthetic_slag
+      - kind: stated_default
+        affected_quantities: [equilibrium_phase_composition]
+        reason: *vanadium_9
+        origin: vickerfalt_thesis_s1_9_synthetic_slag
+        stated_default: *vanadium_basis
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -5912,6 +5945,7 @@ species:
         component_amount: '11'
     - observation_id: vickerfalt_thesis_table6_s1_9_slag_al2o3
       experiment: vickerfalt_thesis_s1_9_synthetic_slag
+      notices: *charge_notices_9
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -5957,6 +5991,7 @@ species:
         component_amount: '5'
     - observation_id: vickerfalt_thesis_table6_s1_9_slag_sio2
       experiment: vickerfalt_thesis_s1_9_synthetic_slag
+      notices: *charge_notices_9
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -6002,6 +6037,7 @@ species:
         component_amount: '30'
     - observation_id: vickerfalt_thesis_table6_s1_9_slag_cao
       experiment: vickerfalt_thesis_s1_9_synthetic_slag
+      notices: *charge_notices_9
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -6047,6 +6083,7 @@ species:
         component_amount: '35'
     - observation_id: vickerfalt_thesis_table6_s1_9_slag_tio2
       experiment: vickerfalt_thesis_s1_9_synthetic_slag
+      notices: *charge_notices_9
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -6092,6 +6129,7 @@ species:
         component_amount: '4'
     - observation_id: vickerfalt_thesis_table6_s1_9_slag_v2o3
       experiment: vickerfalt_thesis_s1_9_synthetic_slag
+      notices: *charge_notices_9
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -6137,6 +6175,7 @@ species:
         component_amount: '2'
     - observation_id: vickerfalt_thesis_table6_s1_9_slag_feo
       experiment: vickerfalt_thesis_s1_9_synthetic_slag
+      notices: *charge_notices_9
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -6182,6 +6221,16 @@ species:
         component_amount: '14'
     - observation_id: vickerfalt_thesis_table6_s1_10_slag_mgo
       experiment: vickerfalt_thesis_s1_10_synthetic_slag
+      notices: &charge_notices_10
+      - kind: source_disagreement
+        affected_quantities: [equilibrium_phase_composition]
+        reason: *vanadium_10
+        origin: vickerfalt_thesis_s1_10_synthetic_slag
+      - kind: stated_default
+        affected_quantities: [equilibrium_phase_composition]
+        reason: *vanadium_10
+        origin: vickerfalt_thesis_s1_10_synthetic_slag
+        stated_default: *vanadium_basis
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -6227,6 +6276,7 @@ species:
         component_amount: '8'
     - observation_id: vickerfalt_thesis_table6_s1_10_slag_al2o3
       experiment: vickerfalt_thesis_s1_10_synthetic_slag
+      notices: *charge_notices_10
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -6272,6 +6322,7 @@ species:
         component_amount: '5'
     - observation_id: vickerfalt_thesis_table6_s1_10_slag_sio2
       experiment: vickerfalt_thesis_s1_10_synthetic_slag
+      notices: *charge_notices_10
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -6317,6 +6368,7 @@ species:
         component_amount: '28'
     - observation_id: vickerfalt_thesis_table6_s1_10_slag_cao
       experiment: vickerfalt_thesis_s1_10_synthetic_slag
+      notices: *charge_notices_10
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -6362,6 +6414,7 @@ species:
         component_amount: '32'
     - observation_id: vickerfalt_thesis_table6_s1_10_slag_tio2
       experiment: vickerfalt_thesis_s1_10_synthetic_slag
+      notices: *charge_notices_10
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -6407,6 +6460,7 @@ species:
         component_amount: '5'
     - observation_id: vickerfalt_thesis_table6_s1_10_slag_v2o3
       experiment: vickerfalt_thesis_s1_10_synthetic_slag
+      notices: *charge_notices_10
       type: composition_series
       regime: quench_equilibration
       locator:
@@ -6452,6 +6506,7 @@ species:
         component_amount: '1'
     - observation_id: vickerfalt_thesis_table6_s1_10_slag_feo
       experiment: vickerfalt_thesis_s1_10_synthetic_slag
+      notices: *charge_notices_10
       type: composition_series
       regime: quench_equilibration
       locator:

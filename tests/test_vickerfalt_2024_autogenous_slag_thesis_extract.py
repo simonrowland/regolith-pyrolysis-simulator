@@ -396,6 +396,8 @@ def test_synthetic_slag_charge_keeps_the_printed_iron_addition(tmp_path: Path) -
         SLAG_METAL_CHARGE_BASIS,
         slag_metal_charge_moles,
     )
+    from simulator.battery.enums import Engine, NoticeKind, Quantity
+    from simulator.battery.score import ScoreContext, compile_residual
     from tests.battery.test_migrate import _migrate_real_extract
 
     doc = _read_extract()
@@ -417,7 +419,8 @@ def test_synthetic_slag_charge_keeps_the_printed_iron_addition(tmp_path: Path) -
         experiment.experiment_id.rsplit("::", 1)[-1]: experiment
         for experiment in result.experiments.values()
     }
-    for row in expected_rows:
+    context = ScoreContext(result.works, result.experiments, result.observations)
+    for row, difference in zip(expected_rows, ("0.37", "0.33", "0.25"), strict=True):
         sample_id, *amounts = row
         local_id = f"vickerfalt_thesis_{_sample_key(sample_id)}_synthetic_slag"
         experiment = experiment_by_id[local_id]
@@ -449,8 +452,25 @@ def test_synthetic_slag_charge_keeps_the_printed_iron_addition(tmp_path: Path) -
             if observation.source_id == SID
             and observation.experiment_id == experiment_id
         ]
-        assert sample_rows
+        assert "Table 2 V2O3" in initial.locator.note
+        assert "V2O5" in initial.locator.note
+        assert f"difference of {difference} mmol" in initial.locator.note
+        assert len(sample_rows) == 7
         for observation in sample_rows:
+            conflict, = (
+                notice for notice in observation.notices
+                if notice.kind is NoticeKind.SOURCE_DISAGREEMENT and notice.origin == local_id
+            )
+            assert conflict.reason == initial.locator.note
+            assert conflict.affected_quantities == (Quantity.EQUILIBRIUM_PHASE_COMPOSITION,)
+            default, = (
+                notice for notice in observation.notices
+                if notice.kind is NoticeKind.STATED_DEFAULT and notice.origin == local_id
+            )
+            assert default.stated_default.assumed_value == "V2O3"
+            assert "V2O5" in default.stated_default.original_reason
+            residual, _ = compile_residual(observation, Engine.MAGEMIN, context=context)
+            assert conflict in residual.notices and default in residual.notices
             composition = observation.identity.composition
             assert composition is not None and composition.is_value
             assert composition.value.basis == SLAG_METAL_CHARGE_BASIS
