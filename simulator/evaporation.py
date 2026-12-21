@@ -7397,6 +7397,15 @@ class EvaporationMixin:
             if math.isfinite(value) and value >= 0.0:
                 supply_out[str(species)] = value
 
+        # Each pressure trial has its own parent groups. A carrier that
+        # falls below the debit floor must not survive from an earlier trial.
+        flux_diagnostic = getattr(self, '_last_evaporation_flux_diagnostic', None)
+        if not isinstance(flux_diagnostic, dict):
+            flux_diagnostic = {}
+            self._last_evaporation_flux_diagnostic = flux_diagnostic
+        parent_depletion = {}
+        flux_diagnostic['parent_oxide_depletion'] = parent_depletion
+
         if dt_hr <= 0.0 or not raw_rates_kg_hr:
             kept = {
                 str(species): max(0.0, float(rate))
@@ -7493,18 +7502,6 @@ class EvaporationMixin:
                 and total_parent_draw_kg_hr > 1e-12
             )
             k_hr = total_parent_draw_kg_hr / available_parent_kg
-            flux_diagnostic = getattr(
-                self, '_last_evaporation_flux_diagnostic', None
-            )
-            if not isinstance(flux_diagnostic, dict):
-                flux_diagnostic = {}
-                self._last_evaporation_flux_diagnostic = flux_diagnostic
-            parent_depletion = flux_diagnostic.setdefault(
-                'parent_oxide_depletion', {}
-            )
-            if not isinstance(parent_depletion, dict):
-                parent_depletion = {}
-                flux_diagnostic['parent_oxide_depletion'] = parent_depletion
             group_species = sorted(str(entry['species']) for entry in entries)
             for entry in entries:
                 parent_depletion[str(entry['species'])] = {

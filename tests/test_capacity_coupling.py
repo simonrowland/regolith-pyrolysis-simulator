@@ -1323,7 +1323,7 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     # Premise: 2dd36665f9 routes evaporation coproduct O2 into the same-hour
     # gas, changing surface pO2 and each oxide's P_eq. Algebra: the published
     # carrier law solves q=K(P_eq-p)=C(p-p_sink), hence
-    # q=K*C*(P_eq-p_sink)/(K+C); the committed rate is q_after_inventory times
+    # q=K*C*(P_eq-p_sink)/(K+C). The input to depletion is q_after_inventory times
     # M*3600. Units: K,C are mol/(s Pa), P is Pa, q is mol/s, and M*3600
     # yields kg/hr. Limit: this checks each recorded carrier against the same
     # hour's diagnostic; the aggregate non-P absolute pin remains regen-pending.
@@ -1354,6 +1354,30 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         for record in sim._surface_equilibrium_species_records
     }
     published_oxygen_pa = float(partials.get("O2", 0.0))
+    # A first-order stock with draw D [kg/h] from mass m [kg] loses
+    # m*(1-exp(-x)) in dt hours, x=D*dt/m. Divide by D*dt to get
+    # each carrier's common parent factor, tending to one at zero draw.
+    # CrO2 and CrO3 then share a second such factor for oxygen. This
+    # one-hour tick starts empty, so its stock is the same-hour gas
+    # coproduct (kg/h times 1 h), excluding oxygen sent to the buffer.
+    depletion = flux_diagnostic["parent_oxide_depletion"]
+    parent_factor = {}
+    oxygen_rates = {}
+    for species, row in depletion.items():
+        x = row["total_parent_draw_kg_hr"] * row["interval_hr"] / row["available_parent_kg"]
+        parent_factor[species] = -math.expm1(-x) / x
+        data = (sim.vapor_pressures["metals"].get(species)
+                or sim.vapor_pressures["oxide_vapors"].get(species, {}))
+        stoich = sim._evaporation_stoich(species, data)
+        if stoich.get("oxygen_destination") != "reservoir.fo2_buffer":
+            oxygen_rates[species] = (
+                row["raw_rate_kg_hr"] * parent_factor[species]
+                * stoich.get("O2_per_product_kg", 0.0)
+            )
+    draw = -math.fsum(v for v in oxygen_rates.values() if v < 0)
+    supply = math.fsum(v for v in oxygen_rates.values() if v > 0)
+    assert supply > draw > 0.0
+    oxygen_factor = -math.expm1(-draw / supply) / (draw / supply)
     for species, term in closed_terms.items():
         conductance = float(term["K_mol_s_Pa"])
         escape = float(term["C_mol_s_Pa"])
@@ -1427,9 +1451,12 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
             ).molar_mass_kg_per_mol()
             * 3600.0
         )
+        expected_kg_hr *= parent_factor[species]
+        if oxygen_rates.get(species, 0.0) < 0.0:
+            expected_kg_hr *= oxygen_factor
         # At the coupled leg floor the solved kg/h is wholly withheld.
         # Otherwise it is committed and must appear in the snapshot.
-        if species in ("TiO", "AlO"):
+        if species in withheld:
             assert float(withheld[species]["rate_kg_hr"]) == pytest.approx(
                 expected_kg_hr, rel=1.0e-9, abs=1.0e-18
             )
@@ -1445,9 +1472,22 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     for species, rate in snapshot.evap_flux.species_kg_hr.items():
         if rate > 0.0:
             assert f"evaporate_{species}" in transition_reasons[:settle]
-    assert sim.atom_ledger.project_account_kg("terminal.offgas").get(
-        "Ca", 0.0
-    ) > 0.0
+    # Starting empty, the one-hour Ca input [kg/h times 1 h] splits
+    # into condensate, residual stock and offgas [kg]. When the solved
+    # pV/RT stock consumes the remainder the terminal leg vanishes.
+    condensed_ca = math.fsum(
+        lot.species_kg.get("Ca", 0.0)
+        for transition in sim.atom_ledger.transitions
+        if transition.reason == "condense_Ca"
+        for lot in transition.debits if lot.account == "process.overhead_gas"
+    )
+    assert condensed_ca > 0.0
+    assert snapshot.evap_flux.species_kg_hr["Ca"] == pytest.approx(
+        condensed_ca
+        + sim.atom_ledger.kg_by_account("process.overhead_gas").get("Ca", 0.0)
+        + sim.atom_ledger.kg_by_account("terminal.offgas").get("Ca", 0.0),
+        rel=1.0e-9, abs=1.0e-18,
+    )
     # d-237 retains phosphorus in C0, omitting these carriers from the ledger.
     assert {"evaporate_P2", "evaporate_PO", "evaporate_PO2"}.isdisjoint(
         transition.reason for transition in sim.atom_ledger.transitions
@@ -1757,7 +1797,12 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     """Ca/Ti ceiling flux stays live on a hot campaign the C0 cap does not scale."""
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C4)
-    sim.melt.temperature_C = 1600.0
+    # Al2O3 -> Al2O + O2 gives p_Al2O = K*a_Al2O3/pO2 in standard
+    # pressure units. At 1900 C, lowering the pure O2 cover from 0.2
+    # to 0.05 mbar quadruples the equilibrium pressure and lifts stage
+    # capture above 1e-12 kg. Higher pO2 suppresses this transition.
+    sim.melt.temperature_C = 1900.0
+    sim.melt.p_total_mbar = sim.melt.pO2_mbar = 0.05
     initial_al2o_overhead_kg = sim.atom_ledger.kg_by_account(
         "process.overhead_gas"
     ).get("Al2O", 0.0)
@@ -1841,7 +1886,14 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     assert sim.melt.campaign == CampaignPhase.C4
     bakeout = getattr(sim, "_last_subsolidus_bakeout", None) or {}
     assert "transport_cap" not in bakeout
-    assert snapshot.overhead.transport_saturation_pct > 100.0
+    # A finite outlet carries q=C*(p-p_sink) [mol/s], C in mol/(s Pa).
+    # Inlet / solved throughput tends to one at steady flow. Excess
+    # demand at the command instead requires p_solved > p_command,
+    # with equality when the commanded pressure just carries the load.
+    notice = sim._surface_backpressure_diagnostic["overpressure"]
+    assert notice["solved_Pa"] > notice["commanded_Pa"]
+    assert notice["context"] == "surface_overpressure"
+    assert notice["context"] in snapshot.surface_backpressure_flags
 
     reasons = [transition.reason for transition in sim.atom_ledger.transitions]
     reason_set = set(reasons)
