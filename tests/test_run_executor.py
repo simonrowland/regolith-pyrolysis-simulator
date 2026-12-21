@@ -421,6 +421,23 @@ def test_run_executor_advances_after_c4_acquisition_time_cap_without_c6_mislabel
     assert sim._last_c6_refusal_diagnostic == {}
 
 
+def test_hot_c4_publishes_surface_overpressure_for_hour_and_run() -> None:
+    run = _run(hours=1, feedstock_id="lunar_mare_low_ti", campaign="C4", additives_kg={})
+    session = _started_test_session(run)
+    session.simulator.melt.temperature_C = 1900.0
+    execution = RunExecutor().execute_session(session, hours=1)
+    hour, = execution.per_hour
+    assert "surface_overpressure" in hour["surface_backpressure_flags"]
+    payload = run._build_output(execution)
+    flag, = (
+        row for row in payload["run_metadata"]["run_flags"]
+        if row["code"] == "surface_overpressure"
+    )
+    detail = flag["detail"]
+    assert detail["hour"] == execution.snapshots[0].hour
+    assert detail["solved_Pa"] > detail["commanded_Pa"] > 0.0
+
+
 def test_hour_budget_flag_reports_counts_and_active_campaign() -> None:
     run = _run(hours=1)
     backend = InternalAnalyticalBackend()

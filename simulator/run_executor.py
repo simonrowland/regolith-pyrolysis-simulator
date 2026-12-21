@@ -415,6 +415,15 @@ class RunExecutor:
                 if cache_state is not None:
                     per_hour_summary["reduced_real_cache_state"] = str(cache_state)
                 per_hour.append(per_hour_summary)
+                if "surface_overpressure" in per_hour_summary.get("surface_backpressure_flags", ()):
+                    run_flags.append(guard_run_diagnostic(lambda: {
+                        "kind": "run_diagnostic",
+                        "code": "surface_overpressure",
+                        "detail": {
+                            "hour": result.snapshot.hour,
+                            **sim._surface_backpressure_diagnostic["overpressure"],
+                        },
+                    }))
                 steps_run += 1
                 o2_bubbler_refusal = getattr(
                     result.snapshot,
