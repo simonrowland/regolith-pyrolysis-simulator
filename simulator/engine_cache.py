@@ -468,7 +468,7 @@ def cacheable_refusal(result) -> bool:
 
 ENGINE_CHEMISTRY_VERSION = {
     "openimcc": 2,
-    "internal-analytical": 5,
+    "internal-analytical": 6,
     "vaporock": 1,
     "magemin": 4,
     "alphamelts": 6,
@@ -501,6 +501,7 @@ ENGINE_CHEMISTRY_VERSION = {
 # thermoengine v5: 2026-12-06 ThermoEngine pin unchanged, t-539 Mg boiling seam (0b7973c3b5) - Ellingham-fallback Mg vapour pressure moves in 1363.15-1366 K
 # alphamelts v6: 2026-12-08 alphaMELTS binary pin unchanged, ehkrs2 K2O-SiO2 prelaunch refusal (0e70304cb7, 12ebdddb49, bebbba2f60) - an imposed-fO2 two-component K2O-SiO2 melt now returns the cacheable refusal alphamelts_aborts_k2o_sio2_melt instead of the v5 not_converged/subprocess_fe_free_absolute_fo2_crash row or, for near-binary K2O-SiO2 melts that missed that guard, the v5 subprocess_died/out_of_domain SIGABRT row
 # internal-analytical v5: 2026-12-09 restack combines the separate v4 oxide-admission and t-539 Mg-seam changes; each branch used v4 for different output chemistry
+# internal-analytical v6: 2026-12-21 OpenIMCC D066 v4 changes high-temperature melt activities and vapour pressures
 
 
 _ENGINE_CACHE_ROOT = Path(__file__).resolve().parents[1]
@@ -655,8 +656,8 @@ ENGINE_CHEMISTRY_VERSION_IDENTITY_AT = {
         "date": "2026-12-21",
     },
     "internal-analytical": {
-        "identity": "source-sha256:ac03c54243b61890960158318fb40a52972f301e9ac1dc9c381fa3a495818740",
-        "date": "2026-11-18",
+        "identity": "source-sha256:4d2701255d298a76156074c7645b9b4a0c3961ac13f003f3f5325be2a077ca52",
+        "date": "2026-12-21",
     },
     "vaporock": {
         "identity": "version:1.0.0;record-sha256:89e860e3d6995f542337748019c4f6198f76c127ce3ca90fbbc2063bd401fc5a",

@@ -32,9 +32,8 @@ pytestmark = pytest.mark.engine_cache_off
 # result. Update the pair together after a reviewed numeric engine change.
 ENGINE_GOLDEN_PROBES = {
     "openimcc": (2, "fb0d744f1937ef198d1e615d13df838b39dfa66804a0d8f5513b363de99a1dad"),
-    # t-539 invalidates Mg seam cache rows; this 1700 K probe remains unchanged.
-    # The oxide-admission and Mg-seam changes use separate v4 pins on their source branches.
-    "internal-analytical": (5, "49a558bf28a3703a997732209d5e1b65c14b51671ec0e9add51657932656d932"),
+    # v6 changes high-T OpenIMCC pressures. This 1700 K probe remains unchanged.
+    "internal-analytical": (6, "49a558bf28a3703a997732209d5e1b65c14b51671ec0e9add51657932656d932"),
     "vaporock": (1, "673a8c5ac16725e21c985b585a5320f08bc2bf31f785d9f68e7c1cd3f9753f3b"),
     "magemin": (4, "59eb4ffd0c28195b79b5fdfb1f212fe0f13ed1c1112afa1ae724ce60797cbac8"),
     # t-539 moves the Mg vapour-pressure fallback; these Mg-free 1700 K probes stay unchanged.
