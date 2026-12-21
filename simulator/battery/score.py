@@ -237,6 +237,7 @@ from simulator.battery.records import (
     Located,
     Locator,
     Notice,
+    StatedDefault,
     Observation,
     Residual,
     ResidualExclusion,
@@ -736,7 +737,11 @@ def _resolve_activity_standard(
         )
 
     import openimcc
-    from openimcc.liquid_reference import feo_liquid_standard, feo_liquid_standard_offset
+    from openimcc.liquid_reference import (
+        NoJANAFLiquidReference,
+        parent_liquid_standard,
+        parent_liquid_standard_offset,
+    )
     from simulator.melt_backend.openimcc_bridge import _load_pack
 
     condensate_digest = _source_value(
@@ -791,7 +796,7 @@ def _resolve_activity_standard(
                 },
             )
 
-    standard = feo_liquid_standard()
+    standard = parent_liquid_standard(parent)
     if condensate_digest != standard.condensate_table_digest:
         return None, ResidualRefusal(
             RefusalReason.METRIC_DOMAIN,
@@ -802,62 +807,76 @@ def _resolve_activity_standard(
                 "actual_condensate_table_digest": condensate_digest,
             },
         )
-    if parent != "FeO":
-        from simulator.reference_data.janaf import _FUSION_TABLES
-
-        declared = openimcc.pack_liquid_standards(pack).standards.get(parent)
-        # K-012 is the shared potassium reference without a fusion pair.
-        target = "K-012" if parent == "K2O" else _FUSION_TABLES[parent][1]
-        if declared == target:
-            return _ActivityStandard(declared, Decimal(0)), None
-        return None, ResidualRefusal(
-            RefusalReason.METRIC_DOMAIN,
-            {"reason": "openimcc_liquid_standard_offset_unavailable",
-             "parent": parent, "standard": declared, "target": target},
-        )
     if temperature_K is None or temperature_K <= 0:
         return None, ResidualRefusal(
             RefusalReason.METRIC_DOMAIN,
-            {"reason": "feo_activity_standard_temperature_missing", "engine": engine.value},
+            {"reason": "openimcc_activity_standard_temperature_missing", "parent": parent},
         )
     try:
-        offset = feo_liquid_standard_offset(float(temperature_K))
+        offset = parent_liquid_standard_offset(parent, float(temperature_K))
     except (openimcc.ImccRefusal, ValueError) as exc:
         return None, ResidualRefusal(
             RefusalReason.METRIC_DOMAIN,
             {"reason": "openimcc_liquid_standard_offset_unavailable",
              "parent": parent, "standard": standard.standard_id, "detail": str(exc)},
         )
-    notice = None
-    if offset.authority == "extrapolated":
-        low, high = standard.certified_T_K
-        notice = Notice(
-            kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
-            affected_quantities=(quantity,),
-            reason=f"{standard.standard_id} to JANAF Fe-019 offset extrapolated at {temperature_K} K",
-            origin="openimcc.liquid_reference.feo_liquid_standard_offset",
-            band=f"[{low:g}, {high:g}] K",
-            authority=Authority.EXTRAPOLATED,
+    origin = "openimcc.liquid_reference.parent_liquid_standard_offset"
+    if isinstance(offset, NoJANAFLiquidReference):
+        basis = (
+            f"{standard.standard_id} construction_method={offset.construction_method} "
+            f"crystal_table_id={offset.crystal_table_id}"
         )
-    return _ActivityStandard(standard.standard_id, Decimal(str(offset.value_J_per_mol)), notice), None
+        notice = Notice(
+            kind=NoticeKind.STATED_DEFAULT,
+            affected_quantities=(quantity,),
+            reason=f"basis_unverified: {parent} uses {basis} with zero offset",
+            origin=origin,
+            stated_default=StatedDefault(
+                axis="liquid_standard",
+                assumed_value=standard.standard_id,
+                original_reason="basis_unverified",
+                basis=basis,
+            ),
+        )
+        return _ActivityStandard(standard.standard_id, Decimal(0), notice), None
+
+    notice = None
+    if offset.authority != "identity":
+        extrapolated = offset.authority == "extrapolated"
+        window = standard.certified_T_K
+        notice = Notice(
+            kind=(NoticeKind.OUT_OF_CERTIFIED_BAND if extrapolated
+                  else NoticeKind.ENGINE_MODEL_CAVEAT),
+            affected_quantities=(quantity,),
+            reason=(
+                f"{standard.standard_id} to JANAF {offset.janaf_table_id} "
+                f"offset {offset.authority} at {temperature_K} K"
+            ),
+            origin=origin,
+            band=f"[{window[0]:g}, {window[1]:g}] K" if window else None,
+            authority=Authority.EXTRAPOLATED if extrapolated else None,
+        )
+    return _ActivityStandard(
+        standard.standard_id, Decimal(str(offset.value_J_per_mol)), notice
+    ), None
 
 
-def _canonical_log10_feo_activity(
+def _canonical_log10_activity(
     log10_engine_activity: Decimal,
     temperature_K: Decimal,
     offset_j_mol: Decimal,
 ) -> Decimal:
-    """Convert one FeO activity from its engine standard to JANAF Fe-019."""
+    """Convert activity or gamma on the scored formula unit to its JANAF basis."""
 
     if offset_j_mol == 0:
         return log10_engine_activity
-    # Premise: μ = μ° + RT ln a for the same FeO chemical potential. With
-    # offset = G°(FeO,l | engine) - G°(FeO,l | JANAF Fe-019), equating the two
+    # Premise: μ = μ° + RT ln a for the same chemical potential. With
+    # offset = G°(liquid | engine) - G°(liquid | JANAF), equating the two
     # μ values gives ln(a_canon) = ln(a_engine) + offset/(RT), then dividing
     # by ln(10) gives log10(a_canon) = log10(a_engine) + offset/(RT ln 10).
     # Unit check: J/mol divided by (J/(mol K) × K × ln 10) is dimensionless;
     # the ln-to-log10 conversion is the explicit ln(10) divisor. Sanity:
-    # +9438.6 J/mol at 1673.15 K gives +0.295 dex.
+    # FeO +9438.6 J/mol at 1673.15 K gives +0.295 dex.
     denominator = (
         Decimal(str(GAS_CONSTANT))
         * temperature_K
@@ -888,7 +907,7 @@ def _canonicalize_activity_prediction(
         from simulator.melt_backend.openimcc_bridge import OPENIMCC_PARENT_OXIDES
 
         parent = next(
-            (oxide for oxide in OPENIMCC_PARENT_OXIDES
+            (oxide for oxide in (*OPENIMCC_PARENT_OXIDES, "MnO")
              if formula in (oxide, single_cation_component_formula(oxide))),
             None,
         )
@@ -909,7 +928,7 @@ def _canonicalize_activity_prediction(
         prediction = replace(
             prediction,
             notices=(*prediction.notices, standard.notice),
-            authority=Authority.EXTRAPOLATED,
+            authority=standard.notice.authority or prediction.authority,
         )
     if standard.offset_j_mol == 0:
         return prediction, None
@@ -924,10 +943,17 @@ def _canonicalize_activity_prediction(
         )
     if not prediction.value.is_finite() or prediction.value <= 0:
         return prediction, None
-    log10_canonical = _canonical_log10_feo_activity(
+    offset = standard.offset_j_mol
+    if formula != parent and prediction.engine is Engine.OPENIMCC:
+        from simulator.chemistry.melt_activity import MELT_OXIDE_CATIONS_PER_FORMULA
+
+        # The package reports J/mol of parent oxide. NaO0.5 has half a
+        # Na2O formula unit, so both log(a) and log(gamma) shift by half.
+        offset /= Decimal(str(MELT_OXIDE_CATIONS_PER_FORMULA[parent]))
+    log10_canonical = _canonical_log10_activity(
         prediction.value.log10(),
         temperature_K,
-        standard.offset_j_mol,
+        offset,
     )
     return replace(prediction, value=Decimal(10) ** log10_canonical), None
 

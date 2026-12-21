@@ -125,29 +125,36 @@ def test_openimcc_standard_conversion_and_authority(temperature, shift):
         reference, Engine.OPENIMCC, context=context, prediction=prediction
     )
     assert float(residual.numeric.value) == pytest.approx(shift, abs=0.001)
-    assert any("DG46-MASSON65" in n.reason for n in residual.notices) == (temperature > 1766.15)
+    authority = "anchored" if temperature == 1673.15 else "extrapolated"
+    assert any("DG46-MASSON65" in n.reason and authority in n.reason for n in residual.notices)
 
 
-@pytest.mark.parametrize("formula", ["SiO2", "Na2O", "NaO0.5"])
+@pytest.mark.parametrize("formula, shift, authority", [
+    ("SiO2", 0.0007, "extrapolated"),
+    ("Na2O", 0.00784, "anchored"),
+    ("NaO0.5", 0.00392, "anchored"),
+])
 @pytest.mark.parametrize("quantity", [Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT])
-def test_openimcc_unresolved_liquid_standards_refuse(formula, quantity):
+def test_openimcc_rbt84_offset(formula, shift, authority, quantity):
     sources = _openimcc_sources(
         pack_version=_OPENIMCC_DEFAULT_VERSION,
         pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
         condensate_digest=_CONDENSATE_DIGEST,
     )
-    _, _, _, prediction = _case(Engine.OPENIMCC, sources)
+    _, _, _, prediction = _case(
+        Engine.OPENIMCC, sources, temperature_K=Decimal("1873.15")
+    )
     identity = prediction.identity
     identity = replace(identity, quantity=quantity, species=replace(identity.species, formula=formula))
     converted, refusal = score_module._canonicalize_activity_prediction(
         replace(prediction, identity=identity)
     )
-    assert converted is None
-    assert refusal.detail["reason"] == "openimcc_liquid_standard_offset_unavailable"
-    assert "RBT84" in refusal.detail["standard"]
+    assert refusal is None
+    assert float((converted.value / prediction.value).log10()) == pytest.approx(shift, abs=0.0001)
+    assert any(authority in n.reason for n in converted.notices)
 
 
-@pytest.mark.parametrize("parent", ["MgO", "CaO", "Al2O3", "TiO2", "K2O"])
+@pytest.mark.parametrize("parent", ["MgO", "CaO", "Al2O3", "TiO2"])
 def test_matching_openimcc_janaf_parents_have_zero_offset(parent):
     sources = _openimcc_sources(
         pack_version=_OPENIMCC_DEFAULT_VERSION,
@@ -159,6 +166,29 @@ def test_matching_openimcc_janaf_parents_have_zero_offset(parent):
     )
     assert refusal is None
     assert standard.offset_j_mol == 0
+
+
+@pytest.mark.parametrize("parent", ["K2O", "MnO"])
+def test_no_janaf_liquid_uses_flagged_pack_basis(parent):
+    sources = _openimcc_sources(
+        pack_version=_OPENIMCC_DEFAULT_VERSION,
+        pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
+        condensate_digest=_CONDENSATE_DIGEST,
+    )
+    _, _, _, prediction = _case(Engine.OPENIMCC, sources)
+    identity = prediction.identity
+    prediction = replace(prediction, identity=replace(
+        identity, species=replace(identity.species, formula=parent)
+    ))
+    converted, refusal = score_module._canonicalize_activity_prediction(prediction)
+    assert refusal is None
+    assert converted.value == prediction.value
+    notice = converted.notices[-1]
+    assert score_module._is_flagged_stratum_notice(notice)
+    assert notice.kind is score_module.NoticeKind.STATED_DEFAULT
+    assert notice.stated_default.original_reason == "basis_unverified"
+    assert "construction_method=" in notice.reason
+    assert "crystal_table_id=" in notice.reason
 
 
 def test_declared_zero_offset_feo_standards_preserve_residual_bytes() -> None:
@@ -370,7 +400,7 @@ def test_nondefault_openimcc_profile_refuses_an_undeclared_feo_standard() -> Non
 
 
 def test_nonzero_feo_standard_conversion_matches_hand_value() -> None:
-    converter = getattr(score_module, "_canonical_log10_feo_activity", None)
+    converter = getattr(score_module, "_canonical_log10_activity", None)
     assert callable(converter)
 
     canonical = converter(
