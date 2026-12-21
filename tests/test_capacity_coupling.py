@@ -984,7 +984,9 @@ def test_b1318_disabled_gas_film_does_not_prove_zero_from_partial(monkeypatch):
     )
 
 
-@pytest.mark.parametrize("evaluation_K, reference", [(1773.15, 1.0), (1873.15, math.nan)])
+@pytest.mark.parametrize("evaluation_K, reference", [
+    (None, 1.0), (math.nan, 1.0), (1773.15, 1.0), (1873.15, math.nan),
+])
 def test_cap_zero_rejects_stale_temperature_and_invalid_reference(evaluation_K, reference):
     from simulator.evaporation import _cap_zero_proof_operands
 
@@ -993,8 +995,8 @@ def test_cap_zero_rejects_stale_temperature_and_invalid_reference(evaluation_K, 
         {"pressure_rail": "condensed_raoult_psat", "activity_factor": 1.0,
          "raw_metal_activity_root": 2.0, "P_reference_Antoine_Pa": reference},
         {"Fe": 2.0},
-        host=SimpleNamespace(melt=SimpleNamespace(temperature_C=1600.0)),
-        evaluation_K=evaluation_K, gas_resistance_enabled=True,
+        host=SimpleNamespace(melt=SimpleNamespace(temperature_C=1500.0)),
+        closure_K=1873.15, evaluation_K=evaluation_K, gas_resistance_enabled=True,
         hkl_upper_bound=False, surface_oxygen_bound=False,
     ) is None
 
@@ -1025,7 +1027,7 @@ def test_failed_root_cap_needs_only_condensed_reference_and_film(
         SimpleNamespace(setpoints={}, melt=SimpleNamespace(temperature_C=1600.0)), {},
         overhead_partials_Pa={"Fe": 60000.0}, overhead_pressure_pa=None,
         flux_pressures={}, flux_overlay=overlay, surface_oxygen_bound=surface_po2 is not None,
-        vapor_pressure_diagnostic={"temperature_K": 1873.15, "vapor_pressure_numerator_provenance": {"Fe": provenance}},
+        vapor_pressure_diagnostic={"temperature_K": 1873.15 + 1e-10, "vapor_pressure_numerator_provenance": {"Fe": provenance}},
         surface={
             "applied": True, "surface_pO2_bar": surface_po2,
             "refused_species": {"Fe": "failed root"},
