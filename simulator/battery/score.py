@@ -22655,6 +22655,7 @@ def _langmuir_residue_prediction(
         from simulator.battery.residue import (
             IsolatedOpenImccWorkerError,
             _mass_loss_method_for_prediction,
+            _mass_loss_transport,
             predict_mass_loss_fraction,
         )
         from simulator.melt_backend.openimcc_bridge import (
@@ -22679,6 +22680,11 @@ def _langmuir_residue_prediction(
             decision,
             congruent_vacuum_preset=congruent_vacuum_preset,
         )
+        source_document = _literature_extract(reference.source_id or "")
+        transport = _mass_loss_transport(
+            decision, scoring, scoring_row, source_document,
+            sample_mass_kg=float(mass_kg), area_default=None,
+        )
         # Source and engine are fixed by the outer key. Use the resolved
         # inputs (including range endpoints and disclosure flags) instead
         # of guessing which raw fields supplied the clock or method.
@@ -22687,7 +22693,7 @@ def _langmuir_residue_prediction(
             reference.experiment_id, sample_token, temperature, congruent_vacuum_preset,
             duration_resolution, resolved_mass, area_m2, geometry_default,
             tuple(weights.items()), composition_field, omitted_ppm,
-            decision, pressure_pa, scoring_row.identity.total_pressure_Pa,
+            decision, pressure_pa, transport, scoring_row.identity.total_pressure_Pa,
             getattr(scoring_row.locator, "paragraph", None),
         ))})
         cached = _residue_prediction_cache_entry(
@@ -22709,7 +22715,7 @@ def _langmuir_residue_prediction(
                     engine.value,
                     scoring,
                     temperature_K=None if temperature is None else float(temperature),
-                    source_document=_literature_extract(reference.source_id or ""),
+                    source_document=source_document,
                     observation=scoring_row,
                     project_composition=True,
                 )
@@ -22825,9 +22831,7 @@ def _langmuir_residue_prediction(
                             temperature_K=(
                                 None if temperature is None else float(temperature)
                             ),
-                            source_document=_literature_extract(
-                                reference.source_id or ""
-                            ),
+                            source_document=source_document,
                             observation=scoring_row,
                             project_composition=True,
                         )

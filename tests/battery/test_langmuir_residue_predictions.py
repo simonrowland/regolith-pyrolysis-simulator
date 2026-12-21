@@ -1684,3 +1684,62 @@ def test_duration_cache_tracks_resolved_charge_geometry_clock_and_method(monkeyp
         before = len(calls)
         assert predict(changed).value is not None
         assert len(calls) > before
+
+
+def test_duration_cache_separates_density_with_fixed_exposed_area(monkeypatch):
+    from dataclasses import replace
+
+    from simulator.battery import residue, score
+    from simulator.battery.enums import MethodToken
+    from simulator.battery.records import Located, State, Value
+
+    original = load_score_context(sources=(NEUMAN_SOURCE,))
+    row = original.observations[NEUMAN_CAO]
+    experiment = replace(
+        original.experiments[row.experiment_id], method=State.of(MethodToken.TGA), regime=None,
+    )
+    context = ScoreContext(original.works, {row.experiment_id: experiment}, original.observations)
+    calls = []
+
+    def project(engine, experiment, *, temperature_K, source_document=None,
+                observation=None, project_composition=False):
+        decision = residue._mass_loss_method_for_prediction(
+            experiment, observation=observation, temperature_K=temperature_K
+        )
+        assert decision.regime == "gas_film" and decision.carrier_pressure_Pa > 0
+        # Expose the production transport length as a diagnostic projection.
+        length, flag = residue._mass_loss_gas_film_length_m(
+            experiment, observation, source_document,
+            sample_mass_kg=residue._located_point(experiment.sample.mass_kg),
+            area_default=None,
+        )
+        return _stub(length * 1000, calls, engine_flags=(flag,))(engine, experiment)
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", project)
+
+    def predict(density, cache):
+        observation = replace(row, point_conditions={
+            **(row.point_conditions or {}),
+            "sample_density_kg_m3": Located(
+                State.of(Value.point_of(Decimal(density))), row.locator
+            ),
+        })
+        return score._langmuir_residue_prediction(
+            context, observation, Engine.INTERNAL_ANALYTICAL, cache
+        )
+
+    low, high = predict("2000", {}), predict("4000", {})
+    assert low.value is not None and high.value is not None and low.value != high.value
+    assert low.notices != high.notices
+    cache = {}
+    assert predict("2000", cache) == low
+    assert predict("4000", cache) == high
+    before = len(calls)
+    assert predict("4000", cache) == high
+    assert len(calls) == before
+
+    # Restore the old omission at lookup while leaving the projection intact.
+    monkeypatch.setattr(residue, "_mass_loss_transport", lambda *a, **kw: (None, None))
+    stale = {}
+    assert predict("2000", stale) == low
+    assert predict("4000", stale) == low

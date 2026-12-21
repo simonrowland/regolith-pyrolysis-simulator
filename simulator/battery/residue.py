@@ -3100,6 +3100,28 @@ def _mass_loss_default_area(
     }
 
 
+def _mass_loss_transport(
+    decision: _MassLossMethodDecision,
+    experiment: object,
+    observation: object,
+    source: Mapping[str, Any],
+    *,
+    sample_mass_kg: float,
+    area_default: Mapping[str, object] | None,
+) -> tuple[float | None, str | None]:
+    """Resolve the length and density disclosure together for scoring and integration."""
+    if (
+        decision.regime == "gas_film"
+        and decision.carrier_pressure_Pa is not None
+        and decision.carrier_pressure_Pa > 0.0
+    ):
+        return _mass_loss_gas_film_length_m(
+            experiment, observation, source,
+            sample_mass_kg=sample_mass_kg, area_default=area_default,
+        )
+    return None, None
+
+
 def _mass_loss_gas_film_length_m(
     experiment: object,
     observation: object,
@@ -5938,22 +5960,11 @@ def _predict_mass_loss_fraction_after_duration(
         if pressure_assumption_flag is not None:
             provenance["pressure_assumption"] = pressure_assumption_flag
 
-    gas_film_length_m = None
-    gas_film_length_assumption = None
-    if (
-        method_decision.regime == "gas_film"
-        and method_decision.carrier_pressure_Pa is not None
-        and method_decision.carrier_pressure_Pa > 0.0
-    ):
-        gas_film_length_m, gas_film_length_assumption = (
-            _mass_loss_gas_film_length_m(
-                experiment,
-                observation,
-                source_document or {},
-                sample_mass_kg=sample_mass_kg,
-                area_default=area_default,
-            )
-        )
+    gas_film_length_m, gas_film_length_assumption = _mass_loss_transport(
+        method_decision, experiment, observation, source_document or {},
+        sample_mass_kg=sample_mass_kg, area_default=area_default,
+    )
+    if gas_film_length_m is not None:
         provenance["gas_film_length_assumption"] = gas_film_length_assumption
 
     initial_inventory_mol, remainder_assumption = _mass_loss_initial_inventory_mol(
