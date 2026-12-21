@@ -76,6 +76,18 @@ from simulator.battery.records import (
 )
 
 
+def series_stem(observation_id: str) -> str:
+    """Drop a trailing ``:h=<12 hex>`` extract-row hash."""
+    head, separator, tail = observation_id.rpartition(":h=")
+    if (
+        separator
+        and len(tail) == 12
+        and all(character in "0123456789abcdef" for character in tail)
+    ):
+        return head
+    return observation_id
+
+
 def migrate_one_extract(
     root: Path,
     path: Path,

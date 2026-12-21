@@ -10336,18 +10336,6 @@ def test_e15_production_accumulator_pins_stolyarova_pca(
     assert shape["slope_dex_per_x"].quantize(Decimal("0.01")) == expected_slope
 
 
-def _series_stem(observation_id: str) -> str:
-    """Drop a trailing ``:h=<12 hex>`` extract-row hash."""
-    head, separator, tail = observation_id.rpartition(":h=")
-    if (
-        separator
-        and len(tail) == 12
-        and all(character in "0123456789abcdef" for character in tail)
-    ):
-        return head
-    return observation_id
-
-
 def _context_for_sibling_oxygen(
     context: ScoreContext,
     tmp_path: Path,
@@ -10397,16 +10385,16 @@ def _context_for_sibling_oxygen(
     ):
         return context
     store_stems = {
-        _series_stem(observation_id) for observation_id in context.observations
+        F.series_stem(observation_id) for observation_id in context.observations
     }
     fresh_stems = {
-        _series_stem(observation_id) for observation_id in fresh.observations
+        F.series_stem(observation_id) for observation_id in fresh.observations
     }
     missing = store_stems - fresh_stems
     assert not missing, missing
     extra = fresh_stems - store_stems
     for observation_id, observation in fresh.observations.items():
-        if _series_stem(observation_id) not in extra:
+        if F.series_stem(observation_id) not in extra:
             continue
         evidence = observation.evidence.class_
         assert (

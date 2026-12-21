@@ -48,6 +48,7 @@ from simulator.reference_data.janaf import (
     _janaf_rt_j_per_mol_K,
     interpolated_published_column,
 )
+from tests.battery.factories import series_stem
 from tests.battery.test_melt_activity_requirements import (
     _case,
     _composition,
@@ -991,15 +992,15 @@ _KUME_NONFINITE_IDS = frozenset({
 _PARENT_SAMPLE_ROWS = {
     "FeO": (
         "gaillard-2003-hydrous-silicic-melt-activity::"
-        "gaillard_2003_table4_run1_a_feo::T=1483.15:row=1/2:h=80664875cde7",
+        "gaillard_2003_table4_run1_a_feo::T=1483.15:row=1/2",
         "gaillard-2003-hydrous-silicic-melt-activity::"
-        "gaillard_2003_table4_run1_a_feo::T=1483.15:row=1/4:h=a0b88df38563",
+        "gaillard_2003_table4_run1_a_feo::T=1483.15:row=1/4",
         "gaillard-2003-hydrous-silicic-melt-activity::"
-        "gaillard_2003_table4_run1_a_feo::T=1483.15:row=1/6:h=3037c910af11",
+        "gaillard_2003_table4_run1_a_feo::T=1483.15:row=1/6",
         "gaillard-2003-hydrous-silicic-melt-activity::"
-        "gaillard_2003_table4_run1_a_feo::T=1483.15:row=1/8:h=584477f953dd",
+        "gaillard_2003_table4_run1_a_feo::T=1483.15:row=1/8",
         "gaillard-2003-hydrous-silicic-melt-activity::"
-        "gaillard_2003_table4_run7_a_feo::T=1518.15:row=7/1:h=20c9bc91dfa3",
+        "gaillard_2003_table4_run7_a_feo::T=1518.15:row=7/1",
         "doyle-1988-feo-activity-multicomponent-magma::"
         "doyle_1988_activity_p004_t01_r10_c1",
     ),
@@ -1022,22 +1023,22 @@ _PARENT_SAMPLE_ROWS = {
     "Cr2O3": (
         "wang-2009-cr-slag-kems-original::"
         "wang_2009_table5_cr2o3_sample_01_activities_at_1950_2035_k"
-        "::T=1950:h=83b9b240221e",
+        "::T=1950",
         "wang-2009-cr-slag-kems-original::"
         "wang_2009_table5_cr2o3_sample_01_activities_at_1950_2035_k"
-        "::T=2035:h=b486c87a003c",
+        "::T=2035",
         "wang-2009-cr-slag-kems-original::"
         "wang_2009_table5_cr2o3_sample_02_activities_at_1950_2035_k"
-        "::T=1950:h=b956e2c09eed",
+        "::T=1950",
         "wang-2009-cr-slag-kems-original::"
         "wang_2009_table5_cr2o3_sample_02_activities_at_1950_2035_k"
-        "::T=2035:h=03a3dc6d92b6",
+        "::T=2035",
         "wang-2009-cr-slag-kems-original::"
         "wang_2009_table5_cr2o3_sample_03_activities_at_1950_2035_k"
-        "::T=1950:h=a1bf075772bc",
+        "::T=1950",
         "wang-2009-cr-slag-kems-original::"
         "wang_2009_table5_cr2o3_sample_03_activities_at_1950_2035_k"
-        "::T=2035:h=843ad91080de",
+        "::T=2035",
     ),
 }
 
@@ -1391,7 +1392,10 @@ def test_new_parent_rows_score_on_thermoengine(migrated_rows):
 
     experiments, observations = migrated_rows
     for parent, observation_ids in _PARENT_SAMPLE_ROWS.items():
-        for index, observation_id in enumerate(observation_ids):
+        for index, stem in enumerate(observation_ids):
+            # The row hash changes on regeneration. Keep the printed coordinates
+            # and require one unambiguous observation for each sample.
+            (observation_id,) = (key for key in observations if series_stem(key) == stem)
             observation = observations[observation_id]
             compared = observation
             if parent != "K2O":
