@@ -658,7 +658,6 @@ def _score_store_with_decisions(
                                 context,
                                 point,
                                 engine,
-                                residue_prediction_cache,
                                 trajectory_cache=loss_indexed_trajectory_cache,
                             )
                         if (

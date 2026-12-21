@@ -20264,9 +20264,6 @@ def _knudsen_residue_prediction(
     context,
     reference,
     engine,
-    cache: dict[
-        tuple[str, Engine, frozenset[str] | None], Mapping[str, object]
-    ] | None = None,
     *,
     trajectory_cache: dict[tuple[object, ...], object] | None = None,
 ) -> EnginePrediction:
@@ -20279,7 +20276,6 @@ def _knudsen_residue_prediction(
         _duration_seconds_with_source,
         _printed_fm_definition,
         _projected_element_retention_ratio,
-        loss_indexed_cache_token,
         predict_knudsen_residue_composition,
     )
 
@@ -20287,33 +20283,13 @@ def _knudsen_residue_prediction(
     duration_s = None
     duration_source = None
     try:
-        source_document = None
-        source_id = getattr(reference, "source_id", None)
-        if source_id:
-            source_document = _literature_extract(str(source_id))
-        cache_source_id = (
-            f"knudsen:{reference.experiment_id}:{reference.identity.temperature_K}:"
-            f"{printed_source_pressure(reference)}:"
-            f"{loss_indexed_cache_token(reference, context.observations.values())}"
+        # Only the trajectory owner can tell whether two rows share a solve.
+        # Resolve row-specific inputs and notices even on a trajectory hit.
+        result = predict_knudsen_residue_composition(
+            engine.value, reference, experiment, context.observations.values(),
+            _bench_for_score(experiment, context.benches) if experiment is not None else None,
+            trajectory_cache=trajectory_cache,
         )
-        cached_result = (
-            None
-            if cache is None
-            else _residue_prediction_cache_entry(cache, cache_source_id, engine)
-        )
-        if cached_result is not None:
-            result = cached_result
-        else:
-            result = predict_knudsen_residue_composition(
-                engine.value, reference, experiment, context.observations.values(),
-                _bench_for_score(experiment, context.benches) if experiment is not None else None,
-                source_document=source_document,
-                trajectory_cache=trajectory_cache,
-            )
-            if cache is not None:
-                _residue_prediction_cache_entry(
-                    cache, cache_source_id, engine, value=result
-                )
         provenance = {k: v for k, v in result.items() if k != "notices"}
         if is_retention:
             duration_resolution = _duration_seconds_with_source(

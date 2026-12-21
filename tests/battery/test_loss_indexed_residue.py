@@ -2153,3 +2153,58 @@ def test_ulyanov_printed_pressure_range_reaches_both_residue_paths(monkeypatch):
     monkeypatch.setattr(residue, "_vacuum_loss_indexed_total_pressure", lambda *_: (0.1, None))
     with pytest.raises(AssertionError):
         check_pressure()
+
+
+@pytest.mark.engine_cache_off
+def test_score_keeps_same_loss_rows_at_their_own_total_pressure(monkeypatch):
+    from simulator.battery import residue, score
+    from simulator.diagnostic_helpers import binary_pot_battery
+
+    first, second, rows = _isothermal_rows()
+    first = replace(first, point_conditions=_pressure("0.01"))
+    second = replace(second, point_conditions=_pressure("0.02"))
+    loss = rows[2]
+    other_loss = replace(rows[3], value=loss.value)
+    experiment = _experiment(
+        State.unknown("method unprinted"), regime="vacuum_chamber_pyrolysis"
+    )
+    context = ScoreContext(
+        {}, {first.experiment_id: experiment},
+        {row.observation_id: row for row in (first, second, loss, other_loss)},
+    )
+    _stub_fe_o2_engine(monkeypatch)
+    channels = [
+        ("Fe", ("FeO", 1, 0.5)),
+        ("Mg", ("MgO", 1, 0.5)),
+        ("O2", (None, 1, -1)),
+    ]
+    monkeypatch.setattr(
+        binary_pot_battery, "_openimcc_gas_channels_and_omission_notices",
+        lambda *_args: (channels, ()),
+    )
+
+    def pressure_factory(*_args, total_pressure_Pa, **_kwargs):
+        def pressures(_inventory, logp):
+            return {
+                "Fe": 1e-6 * total_pressure_Pa * 10 ** (-logp / 2),
+                "Mg": 1e-8 * 10 ** (-logp / 2),
+                "O2": 1e5 * 10 ** logp,
+            }
+        return pressures
+
+    monkeypatch.setattr(residue, "_make_residue_pressure_model", pressure_factory)
+    predict = score._knudsen_residue_prediction
+    engine = Engine.INTERNAL_ANALYTICAL
+    expected = {row.observation_id: predict(context, row, engine).value for row in (first, second)}
+    assert None not in expected.values()
+    assert len(set(expected.values())) == 2
+    actual = {}
+
+    def record(context, reference, *args, **kwargs):
+        prediction = predict(context, reference, *args, **kwargs)
+        actual[reference.observation_id] = prediction.value
+        return prediction
+
+    monkeypatch.setattr(score, "_knudsen_residue_prediction", record)
+    score_store(context, engines=(engine,), rail=Rail.RESIDUE_COMPOSITION)
+    assert actual == expected

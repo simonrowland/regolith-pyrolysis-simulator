@@ -1552,7 +1552,7 @@ def test_shared_refusal_table_is_what_the_predictors_use(
 
     monkeypatch.setattr(residue, "predict_knudsen_residue_composition", refuse)
     knudsen = _knudsen_residue_prediction(
-        neuman, cao, Engine.INTERNAL_ANALYTICAL, {}
+        neuman, cao, Engine.INTERNAL_ANALYTICAL
     )
     assert knudsen.refusal_reason is RefusalReason.OUTSIDE_SUPPORTED_SPECIES
 
@@ -1573,7 +1573,7 @@ def test_shared_refusal_table_is_what_the_predictors_use(
     )
     assert mutated.refusal_reason is not RefusalReason.OUTSIDE_SUPPORTED_SPECIES
     mutated_knudsen = _knudsen_residue_prediction(
-        neuman, cao, Engine.INTERNAL_ANALYTICAL, {}
+        neuman, cao, Engine.INTERNAL_ANALYTICAL
     )
     assert mutated_knudsen.refusal_reason is not RefusalReason.OUTSIDE_SUPPORTED_SPECIES
 

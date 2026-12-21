@@ -3681,16 +3681,6 @@ def _select_loss_indexed_extent(reference, rows) -> _LossIndexedExtent:
     raise ResidueInventoryRefusal("measured_mass_loss_fraction_missing_or_invalid")
 
 
-def loss_indexed_cache_token(reference, observations) -> str:
-    """Separate isothermal rows that share a temperature. A refusal is not a loss."""
-
-    try:
-        extent = _select_loss_indexed_extent(reference, observations)
-    except ResidueInventoryRefusal:
-        return "unanchored"
-    return format(extent.target, ".17g")
-
-
 def _isothermal_loss_series_targets(reference, observations) -> tuple[float, ...]:
     """Loss coordinates that share one printed temperature and source condition."""
 
