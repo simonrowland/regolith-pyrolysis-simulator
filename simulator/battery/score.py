@@ -24452,6 +24452,9 @@ def _compile_residual_with_lineage(
             if metric_candidate >= ref_point
             else ResidualStatus.MISMATCH
         )
+        # The printed band is retained for context. It cannot reproduce
+        # the directional decision when a small shortfall lies inside it.
+        numeric = replace(numeric, verdict=status.value)
     elif loss_interval_excludes_reference:
         status = ResidualStatus.MISMATCH
     elif has_no_band_flag:

@@ -7375,6 +7375,7 @@ def compilation_tier_census(
         _has_flagged_decision_notice,
         _score_store_with_decisions,
         _validated_score_engines,
+        match_status,
         comparison_candidates,
         is_compilation_source,
         is_internal_consistency,
@@ -7639,8 +7640,10 @@ def compilation_tier_census(
                 continue
             if residual.status not in {ResidualStatus.MATCH, ResidualStatus.MISMATCH}:
                 continue
-            expected = abs(residual.numeric.value) <= residual.numeric.decision_band.value
-            if expected != (residual.status is ResidualStatus.MATCH):
+            # An explicit compiler verdict takes precedence over a retained
+            # uncertainty band. Audit ordinary comparisons with the metric owner.
+            expected = residual.numeric.verdict or match_status(residual.numeric).value
+            if expected != residual.status.value:
                 raise RuntimeError(
                     f"scored compilation status/band mismatch {residual.reference}"
                 )

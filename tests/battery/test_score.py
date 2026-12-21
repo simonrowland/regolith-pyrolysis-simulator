@@ -6584,9 +6584,7 @@ def test_knudsen_pressure_requires_directional_evidence_for_a_lower_bound(
         assert forbidden not in kn_notice.reason
 
 
-def test_compilation_family_counts_bounds_without_point_error(monkeypatch):
-    from simulator.battery import compilation_tier as tier
-
+def _compilation_bound_pressure(monkeypatch):
     experiment = F.kems_experiment("compilation-bound", kn=None)
     identity = _partial_identity()
     reference = replace(
@@ -6600,7 +6598,52 @@ def test_compilation_family_counts_bounds_without_point_error(monkeypatch):
     monkeypatch.setattr(
         score_mod, "effusion_bias", lambda name, detail: validity_mod.EffusionBias.LOWERS_ONLY
     )
-    row, _ = _compile(reference, experiment, _predict(Decimal("10"), identity))
+    return experiment, reference
+
+
+def test_census_accepts_directional_shortfall_inside_printed_band(monkeypatch):
+    from simulator.battery.compilation_tier import compilation_tier_census
+
+    experiment, reference = _compilation_bound_pressure(monkeypatch)
+    reference = replace(
+        reference,
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED, verbatim="0.10 dex",
+            value=Decimal("0.10"), basis="log10_dex",
+        ),
+    )
+    prediction = _predict(Decimal("0.8"), reference.identity)
+    row, _ = _compile(reference, experiment, prediction)
+    assert row.status is ResidualStatus.MISMATCH
+    assert -row.numeric.decision_band.value < row.numeric.value < 0
+
+    def predict(engine, observation, **kwargs):
+        return prediction
+
+    monkeypatch.setattr(score_mod, "_score_predict_with_engine", predict)
+    context = _context(F.work(), experiment, reference)
+    engines = (Engine.INTERNAL_ANALYTICAL,)
+    result = compilation_tier_census(context, engines=engines)
+    summary, = result["rows"]
+    assert summary["numeric"] == 1
+    assert summary["no_band"] == 0
+    assert summary["match_independent"] == summary["match_same_source"] == 0
+
+    # Without the explicit verdict, this mismatch contradicts the symmetric
+    # band. The ordinary audit must still catch it, even on a flagged row.
+    def without_verdict(context, **kwargs):
+        return (replace(row, numeric=replace(row.numeric, verdict=None)),), {}, []
+
+    monkeypatch.setattr(score_mod, "_score_store_with_decisions", without_verdict)
+    with pytest.raises(RuntimeError, match="scored compilation status/band mismatch"):
+        compilation_tier_census(context, engines=engines)
+
+
+def test_compilation_family_counts_bounds_without_point_error(monkeypatch):
+    from simulator.battery import compilation_tier as tier
+
+    experiment, reference = _compilation_bound_pressure(monkeypatch)
+    row, _ = _compile(reference, experiment, _predict(Decimal("10"), reference.identity))
     assert row.status is ResidualStatus.CONSISTENT_WITH_BOUND
     observations = {reference.observation_id: reference}
     for lines in (
