@@ -15008,8 +15008,7 @@ def _fe_ratio_identity() -> Identity:
     )
 
 
-def _compile_redox(reference):
-    experiment = F.tabulation_experiment()
+def _compile_redox(reference, *, context=None, sources=("nasa-cea-thermo",)):
     prediction = EnginePrediction(
         engine=Engine.INTERNAL_ANALYTICAL,
         channel="internal-analytical",
@@ -15017,18 +15016,45 @@ def _compile_redox(reference):
         value=Decimal("0.4"),
         unit=QUANTITY_UNITS[Quantity.FE3_FE2_RATIO],
         authority=Authority.CERTIFIED,
-        coefficient_sources=("nasa-cea-thermo",),
+        coefficient_sources=sources,
         lineage_complete=True,
         identity=reference.identity,
     )
     return compile_residual(
         reference,
         Engine.INTERNAL_ANALYTICAL,
-        context=_context(F.work(), experiment, reference),
+        context=context or _context(F.work(), F.tabulation_experiment(), reference),
         prediction=prediction,
         comparison_ids={reference.observation_id},
         derived_band=DecisionBand(Decimal("1"), "dimensionless", "test-dex"),
     )
+
+
+def test_kress_training_works_survive_an_unresolved_redox_input():
+    from simulator.battery.score import _KRESS91_SOURCES, _ScoringLineageResolver
+
+    # Store identities from 6b70315157. No attribution on either measured row.
+    works, experiments, observations = {}, {}, {}
+    for doi, sid in (
+        ("10.2475/ajs.246.9.529", "kennedy-1948-ferric-ferrous-silicate-melts"),
+        ("10.1007/bf00373086", "kilinc-carmichael-rivers-sack-1983-ferric-ferrous-air"),
+    ):
+        works[doi] = replace(F.work(doi), citation=sid, source_ids=(sid,), doi=doi)
+        experiments[sid] = F.tabulation_experiment(sid, doi)
+        observations[sid] = F.observation(
+            sid, sid, _fe_ratio_identity(), Decimal("0.4"),
+            evidence=EvidenceClass.MEASURED_DIRECT, source_id=sid,
+        )
+    context = ScoreContext(works, experiments, observations)
+    resolver = _ScoringLineageResolver(context)
+    sources = ("alphamelts", *_KRESS91_SOURCES)
+    for reference in observations.values():
+        assert not reference.evidence.attribution
+        assert resolver.for_reference(reference, sources) == (False, SourceRelation.SAME_INPUT)
+        row, _ = _compile_redox(reference, context=context, sources=sources)
+        assert row.source_relation is SourceRelation.SAME_INPUT
+        assert not row.score_eligible
+        assert "source_relation_not_same_input" in row.exclusions
 
 
 def test_printed_unresolved_redox_reference_stays_unknown() -> None:
@@ -25096,6 +25122,16 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
                     and "regime unverified" in notice.reason
                     for notice in row.notices
                 )
+            elif row.status is ResidualStatus.NO_BAND:
+                # The stable CaO reference needs a fusion conversion. Ca-027
+                # gives no conversion sigma, so the numeric point has no band.
+                assert observations[row.reference].identity.species.formula == "CaO"
+                assert row.numeric is not None and row.numeric.decision_band is None
+                assert row.refusal.reason is RefusalReason.DECISION_RULE_MISSING
+                assert row.refusal.detail == {
+                    "reason": "conversion_uncertainty_unprinted",
+                    "crystal_table": "Ca-027",
+                }
             else:
                 assert row.refusal.reason in {
                     RefusalReason.IDENTITY_INCOMPLETE,
