@@ -3749,7 +3749,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         provider_unavailable_snapshots = []
         closure_publications = []
         closure_publications_by_host = {}
-        late_parent_removed_on_path_by_host = {}
+        publications_before_parent_removal = {}
         evaporated_amounts_by_species = {}
         case_capacity_should_refuse = (
             "provider_global_refusal" in state_by_species.values()
@@ -3763,7 +3763,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             for state in state_by_species.values()
             if state != "not_requested"
         )
-        case_live_should_refuse = "provider_global_refusal" in active_states
         expected_refusal_reason = (
             "invalid_melt_surface_area_m2"
             if "provider_global_refusal" in active_states
@@ -3773,10 +3772,11 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             and "provider_refusal" in state_by_species.values()
             else "vapour_batch_no_debiting_pressure_outcome"
         )
-        case_step_should_refuse = (
-            case_live_should_refuse
-            or expected_refusal_reason == "capacity_member_closure_failure"
+        case_live_should_refuse = (
+            case_capacity_should_refuse
+            and expected_refusal_reason != "capacity_member_closure_failure"
         )
+        case_step_should_refuse = case_capacity_should_refuse
 
         for target in (sim, capacity_sim, step_sim):
             if zero_species_ids:
@@ -3928,8 +3928,10 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                                     if isinstance(row, dict):
                                         row.pop("parent_oxide", None)
                             _removed[0] = True
-                            late_parent_removed_on_path_by_host[id(_target)] = (
-                                active_provider_path[0]
+                            # One resolver call may close again after a cap proof.
+                            key = (id(_target), active_provider_path[0])
+                            publications_before_parent_removal[key] = len(
+                                closure_publications_by_host.get(key, ())
                             )
                         return resolved
 
@@ -4204,6 +4206,13 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 capacity_sim.atom_ledger.transitions
             )
             active_provider_path[0] = "capacity"
+            if "unavailable_parent" in active_states and not step_requestable_species:
+                # No valid stoichiometry remains for the auxiliary map.
+                with pytest.raises(AccountingError, match="requires parent_oxide"):
+                    capacity_sim._compute_capacity_coupling_shadow_impl(case_equilibrium)
+                assert capacity_sim.atom_ledger.mol_by_account() == ledger_before_capacity
+                assert len(capacity_sim.atom_ledger.transitions) == transitions_before_capacity
+                continue
             try:
                 capacity_result = (
                     capacity_sim._compute_capacity_coupling_shadow_impl(
@@ -4246,6 +4255,25 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             live_flux = None
             live_refusal = None
             active_provider_path[0] = "live"
+            if case_name == "selected_peer_omitted":
+                # A refused hour has no returned flux. Observe the authority
+                # written by the provider outcome handler before it raises.
+                import simulator.evaporation as evaporation
+
+                record_channels = evaporation._record_unavailable_provider_flux_channels
+                live_na_authority = {}
+
+                def capture_authority(host, *args, **kwargs):
+                    result = record_channels(host, *args, **kwargs)
+                    if host is sim:
+                        live_na_authority.update(
+                            kwargs["flux"].carrier_authority_by_species["Na"]
+                        )
+                    return result
+
+                local.setattr(
+                    evaporation, "_record_unavailable_provider_flux_channels", capture_authority
+                )
             try:
                 live_flux = sim._calculate_evaporation(case_equilibrium)
             except EvaporationFluxRefusal as exc:
@@ -4800,10 +4828,10 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 capacity_refusal.reason
                 == "vapour_batch_no_debiting_pressure_outcome"
             )
-            assert live_flux is not None, case_name
+            assert live_flux is None and live_refusal is not None, case_name
             assert provider_statuses and provider_statuses[0]["status"] == "ok"
         if case_name == "selected_peer_omitted":
-            assert live_flux is not None, case_name
+            assert live_flux is None and live_refusal is not None, case_name
             assert all(
                 "Na" not in rates
                 for path_rates in provider_rates_by_path.values()
@@ -4814,9 +4842,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 "vapour_batch_no_debiting_pressure_outcome"
             )
             omitted_reason = "provider_omitted_requested_species"
-            live_na_authority = live_flux.carrier_authority_by_species.get(
-                "Na", {}
-            )
             assert live_na_authority.get("flux") == {
                 "kind": "refusal",
                 "code": omitted_reason,
@@ -5049,33 +5074,18 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     (id(host), provider_path), []
                 )
                 assert publications, (case_name, id(host))
-                if host is step_sim and provider_path == "step":
-                    # The fixture removes the injected late parent after
-                    # the host's first resolver call. Step can be that call
-                    # when capacity exits before resolving the batch.
-                    removed_on_path = late_parent_removed_on_path_by_host.get(
-                        id(step_sim)
-                    )
-                    expected_first = (
-                        parent_species.isdisjoint
-                        if removed_on_path == "step_capacity"
-                        else parent_species.issubset
-                    )
-                    assert expected_first(publications[0]), (
-                        case_name,
-                        provider_path,
-                        removed_on_path,
-                        publications,
-                    )
-                else:
-                    assert parent_species.issubset(publications[0]), (
-                        case_name,
-                        provider_path,
-                        publications,
-                    )
+                before_removal = publications_before_parent_removal.get(
+                    (id(host), provider_path), 0
+                )
+                if host is not step_sim or provider_path != "step":
+                    assert before_removal > 0, (case_name, provider_path)
+                assert all(
+                    parent_species.issubset(publication)
+                    for publication in publications[:before_removal]
+                ), (case_name, provider_path, publications)
                 assert all(
                     parent_species.isdisjoint(publication)
-                    for publication in publications[1:]
+                    for publication in publications[before_removal:]
                 ), (case_name, provider_path, publications)
                 availability = (
                     capacity_availability
