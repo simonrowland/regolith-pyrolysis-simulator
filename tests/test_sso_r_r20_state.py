@@ -1104,7 +1104,7 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
     session = run._start_session()
     sim = session.simulator
     hot_hours = set()
-    c6_oxidations = 0
+    c6_oxidation_requests = 0
     initial_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -1147,13 +1147,13 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                     funded = min(required, float(row["available_o2_mol"]),
                                  float(row["current_feo_mol"]) / 4.0)
                     assert required > 0.0
+                    c6_oxidation_requests += 1
                     if 2.0 * funded <= fe_redox_respeciation.NOOP_MOL:
                         assert row["status"] == "refused"
                         assert "transition_name" not in row
                         assert row["applied_o2_mol"] == 0.0
                         assert row["unfunded_o2_mol"] == required
                         continue
-                    c6_oxidations += 1
                     assert row["status"] == "ok"
                     assert row["applied_o2_mol"] == pytest.approx(
                         funded, rel=1e-12, abs=1e-12
@@ -1176,7 +1176,10 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
     )
 
     deterministic_gate_payload(sim)
-    assert c6_oxidations > 0
+    # C6 must exercise oxidation demand. Mg transfers bound oxygen
+    # between oxides, supplying zero free mol O2. Thus min(demand,
+    # available O2, FeO/4) above can be zero even for positive demand.
+    assert c6_oxidation_requests > 0
     final_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -1710,10 +1713,14 @@ def test_melt_fO2_log_is_live_in_vapor_pressure_producer(monkeypatch) -> None:
 def test_reductant_source_term_lowers_fO2_and_raises_native_drive() -> None:
     sim = _make_sim()
     sim.melt.temperature_C = 1600.0
-    sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = -9.0
+    # Start above Fe/FeO. At fixed T the dimensionless saturation
+    # activity is sqrt(fO2/fIW), so a negative mol O2 dose lowers it
+    # toward a_FeO. At equality the tangent stops, with no metal excess.
+    sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = -6.0
+    sim.melt.oxygen_reservoir.reference_T_K = 1873.15
     sim._sync_oxygen_reservoir_mirror()
     before_fO2 = sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log
-    before_native = sim._compute_fe_redox_split_diagnostic()["native_fe_frac"]
+    before = sim._compute_native_fe_saturation_extent()["native_fe_state"]
 
     sim._apply_oxygen_reservoir_redox_source_terms(
         {"test_reductant_sink": -1.0},
@@ -1721,9 +1728,9 @@ def test_reductant_source_term_lowers_fO2_and_raises_native_drive() -> None:
     )
 
     after_fO2 = sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log
-    after_native = sim._compute_fe_redox_split_diagnostic()["native_fe_frac"]
+    after = sim._compute_native_fe_saturation_extent()["native_fe_state"]
     assert after_fO2 < before_fO2
-    assert after_native > before_native
+    assert after["native_fe_saturation_activity"] < before["native_fe_saturation_activity"]
 
 
 def _configure_o2_bubbler(
@@ -3324,15 +3331,14 @@ def test_nonfinite_reservoir_fo2_raises_accounting_error_with_attribution() -> N
 
 
 def test_c3_na_source_term_comes_from_committed_transition() -> None:
-    # One hour withdraws one third of the shuttle inventory.
+    # One hour withdraws one third of the shuttle inventory. For
+    # 2 Na + FeO -> Na2O + Fe, 649.2 mol Na consumes 324.6 mol FeO.
+    # The batch already holds more than this, so the remaining mol are
+    # initial minus the draw. At zero dose the inventory is unchanged.
     sim = _make_sim(additives_kg={"Na": 3 * 649.2 * MOLAR_MASS["Na"] / 1000})
     account = "process.cleaned_melt"
     initial = sim.atom_ledger.physical_mol_by_account(account)["FeO"]
-    sim.atom_ledger.load_external_mol(
-        account, {"FeO": 2359.0 - initial},
-        source="C3 dose fixture", material_origin="feedstock",
-    )
-    sim._project_extraction_melt()
+    assert initial > 324.6
     sim._init_shuttle_inventory(CampaignPhase.C3_NA)
     sim.melt.campaign = CampaignPhase.C3_NA
     sim.melt.temperature_C = 1150.0
@@ -3353,7 +3359,7 @@ def test_c3_na_source_term_comes_from_committed_transition() -> None:
         sim, transition, side="credits", account=account, species="Na2O",
     ) == pytest.approx(324.6)
     assert sim.atom_ledger.physical_mol_by_account(account)["FeO"] == pytest.approx(
-        2359.0 - 324.6
+        initial - 324.6
     )
     reservoir = sim.melt.oxygen_reservoir
     assert reservoir.redox_source_net_mol_o2_equiv == 0.0
@@ -3411,6 +3417,10 @@ def test_reducing_tangent_stops_at_fe_feo_and_reports_excess(monkeypatch):
     assert reservoir.melt_intrinsic_fO2_log == pytest.approx(floor)
     assert reservoir.redox_source_applied_terms_mol_o2_equiv[label] == pytest.approx(applied)
     assert reservoir.redox_source_skip_reason == "fe_feo_saturation"
+    notice, = reservoir.redox_source_refusal_context["notices"]
+    assert notice["type"] == "typed_notice"
+    assert notice["kind"] == "extrapolation_below_calibration_floor"
+    assert notice["temperature_K"] == 1423.15
     assert reservoir.redox_source_refusal_context["unapplied_mol_o2_equiv"] == pytest.approx(
         -162.3 - applied
     )
@@ -3581,7 +3591,12 @@ def test_mre_source_term_comes_from_committed_anode_o2_transition() -> None:
     sim.melt.mre_target_species = "SiO2"
     sim.melt.mre_max_voltage_V = 1.4910580719159003
     sim.melt.temperature_C = 1600.0
-    sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = -9.0
+    # SiO2 -> Si + O2 removes one mol O2 per mol Si from the melt.
+    # Start above Fe/FeO so -n/C_m (mol / (mol per ln)) can lower
+    # ln fO2. At saturation the tangent would stop even as anode O2
+    # continues to leave the melt, with no compensating overhead leg.
+    sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = -6.0
+    sim.melt.oxygen_reservoir.reference_T_K = 1873.15
     sim._sync_oxygen_reservoir_mirror()
     before_fO2 = sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log
 

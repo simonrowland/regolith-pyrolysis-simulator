@@ -736,6 +736,10 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                         origin_amounts = scale_weighted_parts(
                             product_atoms,
                             [source_atoms for _, _, source_atoms in element_sources],
+                            # Attribute already booked debits. Folding a tiny
+                            # Al2O share into O2 here would charge O2 for
+                            # three O atoms per Al2O3 instead of two.
+                            moles_per_unit=None,
                         )
                         origin_rows = [
                             {

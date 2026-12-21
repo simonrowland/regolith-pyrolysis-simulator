@@ -299,11 +299,14 @@ def _kress91_gate_key_referenced_log_fO2(
     redox_reference_T_K = float(reference_T_K)
     if redox_reference_T_K <= CELSIUS_TO_KELVIN_OFFSET:
         return redox_fO2_log
-    return kress91_referenced_log_fO2(
-        redox_fO2_log,
-        reference_T_K=redox_reference_T_K,
-        target_T_K=KRESS91_FO2_KEY_REFERENCE_T_K,
+    # A residual liquid can carry a sub-calibration reference in C3.
+    # This key labels equal Fe3+/Fe2+ states. Extend the same Kress
+    # endpoint difference to that reference, with temperature authority
+    # reported on the split. The calibrated public conversion stays strict.
+    delta_ln = kress91_ln_fO2_temperature_delta(
+        redox_reference_T_K, KRESS91_FO2_KEY_REFERENCE_T_K,
     )
+    return (redox_fO2_log * math.log(10.0) + delta_ln) / math.log(10.0)
 
 
 # Holzheid, Palme & Chakraborty 1997, DOI 10.1016/S0009-2541(97)00030-2:

@@ -660,6 +660,7 @@ from simulator.fe_redox import (
     KRESS91_LIQUID_CALIBRATION_MIN_T_C,
     kress91_ln_fO2_temperature_delta,
     kress91_split,
+    kress91_temperature_band_case,
     melt_mol_fractions_for_kress91,
     normalize_redox_state,
 )
@@ -3360,8 +3361,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
         else:
             # Ideal-gas fO2 = pO2 sets the surface Kress target. The bulk
-            # can advance only by the O2 actually debited from overhead:
-            # 4 FeO + O2 -> 2 Fe2O3. With C_m in mol O2 per ln(fO2),
+            # moves by signed uptake (debits from overhead minus credits):
+            # 4 FeO + O2 <-> 2 Fe2O3. With C_m in mol O2 per ln(fO2),
             # delta log10(fO2) = applied mol / (C_m * ln 10). No uptake
             # leaves the bulk unchanged. Unlimited supply stops at the
             # surface, and passive buffer exchange already moved the bulk.
@@ -3384,20 +3385,25 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
             C_m = self._melt_redox_source_capacity_mol_per_ln_fO2(
                 fO2_log=bulk_log, T_K=T_K, gate_authority=gate,
-            ) if overhead_o2_before_mol > 0.0 and surface_log > bulk_log else 0.0
+            ) if surface_log < bulk_log or overhead_o2_before_mol > 0.0 else 0.0
             diagnostic = self._apply_fe_redox_respeciation(
                 fO2_log_override=surface_log,
                 update_reservoir_state=False,
                 gate_authority=gate,
             )
             if diagnostic:
-                applied = float(diagnostic.get('applied_o2_mol') or 0.0)
+                applied = (
+                    float(diagnostic.get('applied_o2_mol') or 0.0)
+                    - float(diagnostic.get('o2_credit_mol') or 0.0)
+                )
                 if (
                     diagnostic.get('oxygen_source') == FE_REDOX_OXYGEN_SOURCE_OVERHEAD
-                    and applied > OXYGEN_RESERVOIR_NOOP_MOL
+                    and abs(applied) > OXYGEN_RESERVOIR_NOOP_MOL
+                    and applied * (surface_log - bulk_log) > 0.0
                     and C_m > OXYGEN_RESERVOIR_NOOP_MOL
                 ):
-                    reservoir.melt_intrinsic_fO2_log = min(
+                    cap = min if applied > 0.0 else max
+                    reservoir.melt_intrinsic_fO2_log = cap(
                         surface_log, bulk_log + applied / (C_m * math.log(10.0)),
                     )
                     reservoir.reference_T_K = reference_T_K
@@ -3405,15 +3411,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     self._sync_oxygen_reservoir_mirror()
                     divergence = self._ledger_ferric_fraction_diagnostic()
                     diagnostic['ferric_divergence_after'] = divergence
+                    if not divergence.get('warning') and diagnostic.get('direction') == 'reducing':
+                        diagnostic.pop('residual_attribution', None)
                     reservoir.ferric_divergence = dict(divergence)
                 diagnostic['same_hour_inlet_o2_mol'] = same_hour_inlet_o2_mol
                 diagnostic['committed_overhead_o2_before_respeciation_mol'] = (
                     overhead_o2_before_mol
                 )
-                self._last_fe_redox_respeciation_diagnostic.update(diagnostic)
-                self._fe_redox_respeciation_diagnostics_this_hr[-1].update(
-                    diagnostic
-                )
+                self._last_fe_redox_respeciation_diagnostic = diagnostic
+                self._fe_redox_respeciation_diagnostics_this_hr[-1] = dict(diagnostic)
 
     @staticmethod
     def _o2_equivalent_residual_is_roundoff(
@@ -6183,6 +6189,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 skip_reason = notice['context']
                 refusal_context = dict(notice)
+                if T_K < KRESS91_LIQUID_CALIBRATION_MIN_T_C + 273.15:
+                    band = kress91_temperature_band_case(T_K - 273.15)
+                    refusal_context['notices'] = [{
+                        'type': 'typed_notice',
+                        'kind': band['status'],
+                        'authority': 'extrapolated',
+                        'temperature_K': T_K,
+                        'source': band['source'],
+                    }]
             elif net_o2_equiv_mol >= C_m * delta_to_bound:
                 applied_delta_ln = delta_to_bound
                 candidate_fO2_log = upper_bound
