@@ -20948,13 +20948,6 @@ def _residue_sample_token(observation: Observation) -> str | None:
             return token
     return _identity._normalize_sample_token(experiment_id)
 
-def _condition_point_token(observation: Observation, field: str) -> str:
-    located = (observation.point_conditions or {}).get(field)
-    state = getattr(located, "state", None)
-    if state is not None and getattr(state, "is_value", False):
-        return str(state.value)
-    return ""
-
 
 @lru_cache(maxsize=4)
 def _literature_extract(source_id: str) -> Mapping[str, Any]:
@@ -22609,116 +22602,99 @@ def _langmuir_residue_prediction(
             experiment, scoring_row
         )
         temperature = temperature_of(reference.identity)
-        selection = frozenset(
-            {
-                "|".join(
-                    (
-                        reference.experiment_id,
-                        sample_token,
-                        "" if temperature is None else format(temperature, "f"),
-                        _condition_point_token(reference, "duration_s"),
-                        _condition_point_token(reference, "duration_h"),
-                        _condition_point_token(reference, "time_min"),
-                        _condition_point_token(reference, "duration_min"),
-                        str(
-                            getattr(
-                                getattr(experiment, "thermal_schedule", None),
-                                "total_duration_s",
-                                None,
-                            )
-                        ),
-                        "congruent" if congruent_vacuum_preset else "printed-method",
-                        _condition_point_token(reference, "fO2_log"),
-                        _condition_point_token(reference, "fO2_Pa"),
-                        _condition_point_token(reference, "oxygen_partial_pressure_Pa"),
-                        _condition_point_token(reference, "total_pressure_Pa"),
-                    )
-                )
-            }
+        if experiment is None:
+            raise ResidueInventoryRefusal(
+                "experiment_not_stated", reference.experiment_id
+            )
+        resolved_mass = _resolved_mass_kg(
+            reference, sample_token, experiment
         )
+        mass_kg = resolved_mass.amount
+        mass_locator = resolved_mass.locator
+        mass_field = resolved_mass.field
+        input_notices = _residue_input_field_notices(
+            quantity, composition_field, mass_field
+        )
+        try:
+            composition = wt_pct_to_mole_fraction(weights)
+        except ValueError as exc:
+            raise ResidueInventoryRefusal(
+                "initial_composition_invalid", str(exc)
+            ) from exc
+        printed_area = _resolved_printed_area_m2(reference, sample_token)
+        geometry_default = printed_area is None
+        if printed_area is None:
+            from simulator.battery.residue import _sossi_geometry_areas
+
+            area_m2 = Decimal(
+                str(
+                    _sossi_geometry_areas(float(mass_kg))[
+                        "pt_loop_bead_sphere_shrinking"
+                    ]
+                )
+            )
+            area_locator = None
+        else:
+            area_m2, area_locator = printed_area
+        pressure = None
+        if not _pressure_is_usable(
+            experiment.pressure_environment.total_pressure_Pa
+        ):
+            pressure = _located_run_pressure(reference)
+        scoring, printed_method = _langmuir_scoring_experiment(
+            experiment,
+            composition=composition,
+            composition_locator=composition_locator,
+            mass_kg=mass_kg,
+            mass_locator=mass_locator,
+            area_m2=area_m2,
+            area_locator=area_locator,
+            pressure=pressure,
+            congruent_vacuum_preset=congruent_vacuum_preset,
+        )
+        from simulator.battery.residue import (
+            IsolatedOpenImccWorkerError,
+            _mass_loss_method_for_prediction,
+            predict_mass_loss_fraction,
+        )
+        from simulator.melt_backend.openimcc_bridge import (
+            ISOLATED_OPENIMCC_CACHEABLE_ERRORS,
+        )
+
+        decision = _mass_loss_method_for_prediction(
+            scoring,
+            observation=scoring_row,
+            temperature_K=(
+                None if temperature is None else float(temperature)
+            ),
+        )
+        if decision is None:
+            raise ResidueInventoryRefusal(
+                "residue_method_unsupported",
+                "mass-loss method owner returned no decision",
+            )
+        pressure_pa = _langmuir_route_pressure_pa(
+            scoring,
+            scoring_row,
+            decision,
+            congruent_vacuum_preset=congruent_vacuum_preset,
+        )
+        # Source and engine are fixed by the outer key. Use the resolved
+        # inputs (including range endpoints and disclosure flags) instead
+        # of guessing which raw fields supplied the clock or method.
+        # A default area scales with mass at corners, a printed one does not.
+        selection = frozenset({repr((
+            reference.experiment_id, sample_token, temperature, congruent_vacuum_preset,
+            duration_resolution, resolved_mass, area_m2, geometry_default,
+            tuple(weights.items()), composition_field, omitted_ppm,
+            decision, pressure_pa, scoring_row.identity.total_pressure_Pa,
+            getattr(scoring_row.locator, "paragraph", None),
+        ))})
         cached = _residue_prediction_cache_entry(
             cache, reference.source_id or "", engine, selection
         )
         if cached is None:
-            if experiment is None:
-                raise ResidueInventoryRefusal(
-                    "experiment_not_stated", reference.experiment_id
-                )
-            resolved_mass = _resolved_mass_kg(
-                reference, sample_token, experiment
-            )
-            mass_kg = resolved_mass.amount
-            mass_locator = resolved_mass.locator
-            mass_field = resolved_mass.field
-            input_notices = _residue_input_field_notices(
-                quantity, composition_field, mass_field
-            )
             try:
-                composition = wt_pct_to_mole_fraction(weights)
-            except ValueError as exc:
-                raise ResidueInventoryRefusal(
-                    "initial_composition_invalid", str(exc)
-                ) from exc
-            printed_area = _resolved_printed_area_m2(reference, sample_token)
-            geometry_default = printed_area is None
-            if printed_area is None:
-                from simulator.battery.residue import _sossi_geometry_areas
-
-                area_m2 = Decimal(
-                    str(
-                        _sossi_geometry_areas(float(mass_kg))[
-                            "pt_loop_bead_sphere_shrinking"
-                        ]
-                    )
-                )
-                area_locator = None
-            else:
-                area_m2, area_locator = printed_area
-            pressure = None
-            if not _pressure_is_usable(
-                experiment.pressure_environment.total_pressure_Pa
-            ):
-                pressure = _located_run_pressure(reference)
-            scoring, printed_method = _langmuir_scoring_experiment(
-                experiment,
-                composition=composition,
-                composition_locator=composition_locator,
-                mass_kg=mass_kg,
-                mass_locator=mass_locator,
-                area_m2=area_m2,
-                area_locator=area_locator,
-                pressure=pressure,
-                congruent_vacuum_preset=congruent_vacuum_preset,
-            )
-            from simulator.battery.residue import (
-                IsolatedOpenImccWorkerError,
-                _mass_loss_initial_inventory_mol,
-                _mass_loss_method_for_prediction,
-                predict_mass_loss_fraction,
-            )
-            from simulator.melt_backend.openimcc_bridge import (
-                ISOLATED_OPENIMCC_CACHEABLE_ERRORS,
-            )
-
-            try:
-                decision = _mass_loss_method_for_prediction(
-                    scoring,
-                    observation=scoring_row,
-                    temperature_K=(
-                        None if temperature is None else float(temperature)
-                    ),
-                )
-                if decision is None:
-                    raise ResidueInventoryRefusal(
-                        "residue_method_unsupported",
-                        "mass-loss method owner returned no decision",
-                    )
-                pressure_pa = _langmuir_route_pressure_pa(
-                    scoring,
-                    scoring_row,
-                    decision,
-                    congruent_vacuum_preset=congruent_vacuum_preset,
-                )
                 # The retention gate must admit the clock the integrator used.
                 # _duration_seconds_with_source prefers
                 # thermal_schedule.total_duration_s (seconds) and otherwise

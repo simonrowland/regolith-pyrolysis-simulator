@@ -1609,3 +1609,78 @@ def test_unexpected_integrator_exception_is_attempted_unavailable(
     assert failed.refusal_reason is RefusalReason.ATTEMPTED_UNAVAILABLE
     assert failed.execution.state is ExecutionState.ATTEMPTED_UNAVAILABLE
     assert failed.refusal_detail["reason"] == "engine_nonconvergence"
+
+
+def test_duration_cache_tracks_resolved_charge_geometry_clock_and_method(monkeypatch):
+    """Each mutation keeps the sample token, experiment and temperature fixed."""
+    from dataclasses import replace
+    from simulator.battery import residue, score
+
+    context = load_score_context(sources=(NEUMAN_SOURCE,))
+    row = context.observations[NEUMAN_CAO]
+    calls = []
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", _stub(12.5, calls))
+    cache = {}
+
+    def predict(reference=row):
+        return score._langmuir_residue_prediction(
+            context, reference, Engine.INTERNAL_ANALYTICAL, cache,
+            congruent_vacuum_preset=True,
+        )
+
+    # Hold area fixed when changing mass, even if the source defaults geometry.
+    area = Decimal("0.00001")
+    monkeypatch.setattr(score, "_resolved_printed_area_m2", lambda *_: (area, None))
+    assert predict().value is not None
+    assert calls
+    baseline = len(calls)
+    assert predict().value is not None
+    assert len(calls) == baseline
+
+    def check_change(module, name, change):
+        before = len(calls)
+        original = getattr(module, name)
+        with monkeypatch.context() as patch:
+            patch.setattr(module, name, lambda *a, **kw: change(original(*a, **kw)))
+            assert predict().value is not None
+            assert len(calls) > before, name
+
+    check_change(score, "_resolved_mass_kg", lambda m: m._replace(amount=m.amount * 2))
+    check_change(score, "_resolved_mass_kg", lambda m: m._replace(flag="different mass basis"))
+    check_change(score, "_resolved_printed_area_m2", lambda _: (area * 2, None))
+    check_change(score, "_resolved_printed_area_m2", lambda _: None)
+    check_change(
+        score, "_starting_oxide_weights",
+        lambda w: ({**w[0], "CaO": w[0]["CaO"] + 1}, w[1], w[2]),
+    )
+    check_change(score, "_starting_oxide_weights", lambda w: (w[0], w[1], "other start"))
+    check_change(score, "_oxide_charge_omitting_printed_ppm", lambda w: (w[0], ("Nb",)))
+    check_change(
+        residue, "_duration_seconds_with_source", lambda d: replace(d, seconds=d.seconds + 1),
+    )
+    check_change(
+        residue, "_mass_loss_method_for_prediction",
+        lambda d: replace(d, carrier_gas="different carrier"),
+    )
+    check_change(
+        residue, "_mass_loss_method_for_prediction",
+        lambda d: replace(d, buffered_fO2_log=-7.25),
+    )
+    check_change(
+        residue, "_mass_loss_method_for_prediction",
+        lambda d: replace(d, total_pressure_Pa=0.023),
+    )
+    check_change(score, "_langmuir_route_pressure_pa", lambda p: p + 1)
+    check_change(
+        score, "_resolved_mass_kg",
+        lambda m: m._replace(endpoint_low_kg=m.amount / 2, endpoint_high_kg=m.amount * 2),
+    )
+    for changed in (
+        replace(row, locator=replace(row.locator, paragraph="different form row")),
+        replace(row, identity=replace(
+            row.identity, total_pressure_Pa=score.State.of(Decimal("0.03")),
+        )),
+    ):
+        before = len(calls)
+        assert predict(changed).value is not None
+        assert len(calls) > before
