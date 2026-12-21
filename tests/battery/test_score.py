@@ -1282,7 +1282,7 @@ def test_uncalibrated_kems_partial_pressure_scores_with_calibration_notice(
     )
 
     # d-274 keeps uncomputable in-cell sums scoreable with a flagged tier.
-    assert residual.status is ResidualStatus.MISMATCH
+    assert residual.status is ResidualStatus.NO_BAND
     assert residual.numeric is not None
     assert residual.score_eligible is False
     notice = next(
@@ -1360,7 +1360,7 @@ def test_admitted_figure_only_kems_partial_pressure_scores_with_apparatus_flag()
         prediction=_partial_prediction(Engine.INTERNAL_ANALYTICAL, reference),
     )
 
-    assert residual.status is ResidualStatus.MISMATCH
+    assert residual.status is ResidualStatus.NO_BAND
     assert residual.execution.state is ExecutionState.PRODUCED
     assert residual.refusal is None
     assert residual.numeric is not None
@@ -3025,7 +3025,7 @@ def test_kems_inter_source_catalog_excludes_uncalibrated_pressures(
     )
     bad_residual = mixed_by_reference[uncalibrated_row.observation_id]
     assert bad_residual.execution.state is ExecutionState.PRODUCED
-    assert bad_residual.status is ResidualStatus.CONSISTENT_WITH_BOUND
+    assert bad_residual.status is ResidualStatus.NO_BAND
     assert bad_residual.numeric is not None
     assert bad_residual.numeric.decision_band is None
     assert any(
@@ -3035,7 +3035,7 @@ def test_kems_inter_source_catalog_excludes_uncalibrated_pressures(
     )
 
     def assert_no_borrowed_band(residual) -> None:
-        assert residual.status is ResidualStatus.CONSISTENT_WITH_BOUND
+        assert residual.status is ResidualStatus.NO_BAND
         assert residual.numeric is not None
         assert residual.numeric.decision_band is None
 
@@ -3468,7 +3468,7 @@ def test_uncalibrated_kems_partial_pressure_is_excluded_from_band_population() -
             Engine.INTERNAL_ANALYTICAL, flagged_reference
         ),
     )
-    assert residual.status is ResidualStatus.MISMATCH
+    assert residual.status is ResidualStatus.NO_BAND
     assert residual.numeric is not None
     assert residual.numeric.decision_band is None
 
@@ -6402,7 +6402,7 @@ def test_static_phase_target_in_prediction_input_is_typed_and_guard_mutation_bit
 
 
 @pytest.mark.parametrize("formula,rail", [("Na", Rail.VAPOUR), ("SiO", Rail.SIO_EVOLUTION)])
-def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
+def test_knudsen_pressure_requires_directional_evidence_for_a_lower_bound(
     monkeypatch, formula, rail,
 ) -> None:
     experiment = F.kems_experiment("unverified-regime-lower-bound", kn=None)
@@ -6429,7 +6429,27 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
     def compile_at(candidate: Decimal):
         return _compile(reference, experiment, _predict(candidate, identity))[0]
 
+    # Missing evidence leaves the printed two-sided band in force.
     above = compile_at(Decimal("10"))
+    assert above.status is ResidualStatus.MISMATCH
+    assert above.numeric.value == Decimal("1")
+    assert above.score_eligible is False
+    assert _NO_CLAIMED_BIAS in _in_cell_regime_notice(above).reason
+    assert compile_at(Decimal("0.8")).status is ResidualStatus.MATCH
+
+    # None of the current flow checks isolates depletion. Exercise that
+    # decision at the validity seam without inventing a new gate.
+    original_bias = score_mod.effusion_bias
+
+    def isolated_depletion(name, detail):
+        if name == "in_cell_partial_pressure_sum":
+            return validity_mod.EffusionBias.LOWERS_ONLY
+        return original_bias(name, detail)
+
+    monkeypatch.setattr(score_mod, "effusion_bias", isolated_depletion)
+    above = compile_at(Decimal("10"))
+    assert "cell depletion" in _in_cell_regime_notice(above).reason
+    assert "bias direction is not claimed" not in _in_cell_regime_notice(above).reason
     below = compile_at(Decimal("0.1"))
     within_uncertainty = compile_at(Decimal("0.8"))
 
@@ -8881,7 +8901,7 @@ def test_d274_over_limit_pressure_flags_regime_without_run_composition(
         assert residual.refusal.reason is RefusalReason.IDENTITY_UNKNOWN
         assert residual.refusal.detail["fields"] == ["composition"]
     else:
-        assert residual.status is ResidualStatus.MISMATCH
+        assert residual.status is ResidualStatus.NO_BAND
         assert residual.numeric is not None
         assert residual.score_eligible is False
         assert residual.refusal is None
@@ -8938,7 +8958,7 @@ def test_d274_uncalibrated_partial_pressure_over_limit_scores_flagged(
         predict=_partial_prediction,
         point_observations=(reference,),
     )
-    assert residual.status is ResidualStatus.MISMATCH
+    assert residual.status is ResidualStatus.NO_BAND
     assert residual.numeric is not None
     assert residual.score_eligible is False
     assert residual.refusal is None
@@ -8990,7 +9010,7 @@ def test_d274_uncalibrated_kems_psat_missing_sum_scores_with_calibration_flag() 
     )
     # The missing sum and the ungrounded P_SAT calibration are both
     # unverified apparatus. Neither is a reason the engine cannot be called.
-    assert residual.status is ResidualStatus.CONSISTENT_WITH_BOUND
+    assert residual.status is ResidualStatus.NO_BAND
     assert residual.numeric is not None
     assert residual.score_eligible is False
     assert residual.refusal is None
@@ -9048,7 +9068,7 @@ def test_unverified_kems_value_scores_flagged_without_printed_in_cell_pressures(
         prediction=prediction,
     )
     # d-274 scores an uncomputable printed sum with an apparatus notice.
-    assert residual.status is ResidualStatus.CONSISTENT_WITH_BOUND
+    assert residual.status is ResidualStatus.NO_BAND
     assert residual.numeric is not None
     assert residual.score_eligible is False
     assert residual.refusal is None

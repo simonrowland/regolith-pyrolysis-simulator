@@ -350,6 +350,8 @@ from simulator.battery.validate import (
     validate_corpus,
 )
 from simulator.battery.validity import (
+    EffusionBias,
+    effusion_bias,
     GateCheck,
     GateOutcome,
     _missing_apparatus_fact,
@@ -2249,21 +2251,11 @@ def _initial_charge_composition_notice(reference: Observation) -> Notice | None:
     )
 
 
-def _no_sign_sentence(*, over_limit: bool) -> str:
-    """No effusion-regime sign is claimed.
-
-    Drowart, Chatillon, Hastie and Bonnell (Pure Appl. Chem. 77, 2005)
-    keep the Hertz-Knudsen relation inside about ±2.5% for K = λ/(2r)
-    from 0.4 to 8, a two-sided band. A sharp aperture carries more mass
-    than free-molecular flow once it leaves that regime (Liepmann, J.
-    Fluid Mech. 10, 1961, 65), so the molecular inversion can read high.
-    Motzfeldt depletion, p_cell/p_eq = 1 / (1 + W_o A_o / (α A_sample)),
-    is fixed by geometry and α and does not flip at the cell-pressure
-    ceiling. The sign needs L/d, areas and α, which this notice does not
-    have, so it does not assert one.
-    """
-
-    if over_limit:
+def _bias_sentence(name: str, detail: Mapping) -> str:
+    bias = effusion_bias(name, detail)
+    if bias is EffusionBias.LOWERS_ONLY:
+        return "cell depletion makes the measured pressure a lower bound"
+    if bias is EffusionBias.EITHER:
         return "bias direction is not claimed: the ceiling does not fix the sign"
     return (
         "bias direction is not claimed because the in-cell pressure "
@@ -2279,29 +2271,19 @@ def _in_cell_regime_flag_clause(detail: Mapping) -> str:
     limit = detail.get("pressure_limit_Pa")
     if lower_pa is not None and (sum_pa is None or str(sum_pa) == str(lower_pa)):
         reported = f"in_cell_pressure_lower_bound_Pa={lower_pa}"
-        comparable = lower_pa
     elif sum_pa is not None:
         reported = f"in_cell_pressure_sum_Pa={sum_pa}"
-        comparable = sum_pa
     elif lower_pa is not None:
         reported = (
             "in_cell_pressure_sum=unavailable; "
             f"in_cell_pressure_lower_bound_Pa={lower_pa}"
         )
-        comparable = None
     else:
         reported = "in_cell_pressure_sum=unavailable"
-        comparable = None
     limit_text = "unavailable" if limit is None else str(limit)
-    over_limit = False
-    if comparable is not None and limit is not None:
-        try:
-            over_limit = Decimal(str(comparable)) > Decimal(str(limit))
-        except (InvalidOperation, ValueError, ArithmeticError):
-            over_limit = False
     return (
         f"regime unverified; {reported}; pressure_limit_Pa={limit_text}; "
-        f"{_no_sign_sentence(over_limit=over_limit)}"
+        f"{_bias_sentence('in_cell_partial_pressure_sum', detail)}"
     )
 
 
@@ -2317,7 +2299,7 @@ def _published_knudsen_flag_clause(detail: Mapping) -> str | None:
         "regime unverified; "
         f"knudsen_number_orifice={kn}; "
         f"free_molecular_knudsen_min={threshold_text}; "
-        f"{_no_sign_sentence(over_limit=True)}"
+        f"{_bias_sentence('orifice_knudsen', detail)}"
     )
 
 
@@ -2333,7 +2315,7 @@ def _pressure_to_diameter_flag_clause(detail: Mapping) -> str:
         "pressure_to_diameter_Pa_per_mm="
         f"{_text(detail.get('pressure_to_diameter_Pa_per_mm'))}; "
         f"pressure_limit_Pa={_text(detail.get('pressure_limit_Pa'))}; "
-        f"{_no_sign_sentence(over_limit=True)}"
+        f"{_bias_sentence('orifice_pressure_to_diameter', detail)}"
     )
 
 
@@ -24454,16 +24436,14 @@ def _compile_residual_with_lineage(
         }[numeric.verdict or "consistent"]
     else:
         status = match_status(numeric)
-    # Whitman–Motzfeld gives p_eq >= p_meas for unverified Knudsen
-    # flow. Keep the signed point distance, but judge this inequality
-    # directly, independently of the presence or width of a two-sided band.
+    # Keep signed dex even for a one-sided verdict.
     if (
         quantity in {Quantity.P_SAT, Quantity.P_PARTIAL, Quantity.P_REFERENCE}
         and experiment is not None
         and experiment.method.is_value
         and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
         and any(
-            check.name == "in_cell_partial_pressure_sum" and not check.passed
+            not check.passed and effusion_bias(check.name, check.detail) is EffusionBias.LOWERS_ONLY
             for check in gates.checks
         )
     ):

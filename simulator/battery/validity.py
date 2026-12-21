@@ -52,6 +52,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+from enum import StrEnum
 from typing import Any, Iterable, Mapping, Sequence
 
 from simulator.battery.enums import (
@@ -974,6 +975,37 @@ def underdetermined_apparatus(
             RefusalReason.UNDERDETERMINED_APPARATUS, checks, "geometry_determinants"
         )
     return _pass(checks)
+
+
+class EffusionBias(StrEnum):
+    LOWERS_ONLY = "lowers_only"
+    EITHER = "either"
+    UNKNOWN = "unknown"
+
+
+def effusion_bias(name: str, detail: Mapping) -> EffusionBias | None:
+    """Classify a failed regime check, returning None for unrelated gates.
+
+    Whitman–Motzfeldt cell depletion (large orifice relative to evaporating
+    area, incomplete equilibration) alone lowers cell pressure. None of the
+    current checks isolates that effect. Transition or viscous orifice flow
+    and parallel wall flow can raise apparent pressure under molecular-flow
+    inversion. See Drowart et al., IUPAC (2005) §§4.3a and 5.3, and Willis,
+    "Orifice flow at high Knudsen numbers".
+    """
+    if name == "orifice_pressure_to_diameter":
+        return EffusionBias.EITHER
+    if name == "orifice_knudsen":
+        if detail.get("knudsen_number_orifice") is None:
+            return EffusionBias.UNKNOWN
+        return EffusionBias.EITHER
+    if name == "in_cell_partial_pressure_sum":
+        # The gate records a sum on failure only for a proven exceedance,
+        # including an incomplete sum whose lower bound exceeds the ceiling.
+        if detail.get("printed_partial_pressure_sum_Pa") is None:
+            return EffusionBias.UNKNOWN
+        return EffusionBias.EITHER
+    return None
 
 
 def effusion_regime_unverified(
