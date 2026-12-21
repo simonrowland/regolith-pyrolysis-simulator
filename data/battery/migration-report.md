@@ -1,11 +1,11 @@
 # Battery v2.1 migration report
 
-rows in: 95896
-records out (observations): 195916
-works: 873
-experiments: 8211
-queue size: 125824
-queue backlog: 101550
+rows in: 96090
+records out (observations): 196110
+works: 874
+experiments: 8212
+queue size: 126212
+queue backlog: 101938
 reference inputs: 24274
 identical-payload dedupe aliases: 342
 metadata files: 51
@@ -203,9 +203,9 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 
 | count | spec | measured |
 |---|---:|---:|
-| citations | 147 | 866 (mismatch) |
+| citations | 147 | 867 (mismatch) |
 | doi_works | 56 | 465 (mismatch) |
-| no_doi_works | 91 | 408 (mismatch) |
+| no_doi_works | 91 | 409 (mismatch) |
 | admission_statuses | 374 | 32977 (mismatch) |
 | supersedes | 422 | 649 (mismatch) |
 | series | 60 | 2422 (mismatch) |
@@ -213,8 +213,8 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 | gibbs_reference_100000 | 1023 | 1242 (mismatch) |
 | gibbs_reference_101325 | 594 | 659 (mismatch) |
 | formulas | 1625 | 23559 (mismatch) |
-| equipment_payloads | 670 | 940 (mismatch) |
-| absent_admissions | 3511 | 19384 (mismatch) |
+| equipment_payloads | 670 | 1134 (mismatch) |
+| absent_admissions | 3511 | 19578 (mismatch) |
 | absent_classes | 2174 | 2095 (mismatch) |
 | range_only_T | 3125 | 3091 (mismatch) |
 | system_like_phases | 1065 | 2957 (mismatch) |
@@ -19133,6 +19133,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/cacciatore-zajacz-2026-v-sc-oxybarometer.yaml` | 682 | 682 | 682 | 0 |
 | `data/literature/extracts/cardiff-2007-vacuum-pyrolysis-gsfc.yaml` | 7 | 15 | 37 | 0 |
 | `data/literature/extracts/carrillo-sanchez-2020-phosphorus-ablation.yaml` | 13 | 49 | 75 | 0 |
+| `data/literature/extracts/cengizler-thesis-mno-activities.yaml` | 194 | 194 | 388 | 0 |
 | `data/literature/extracts/centolanzi-1966-tektite-vapour-pressure.yaml` | 8 | 8 | 31 | 0 |
 | `data/literature/extracts/chang-derge-1947-trans-aime-172-90-cao-sio2-emf.yaml` | 24 | 24 | 24 | 0 |
 | `data/literature/extracts/charles-1967-alkali-silicate-activities.yaml` | 120 | 120 | 120 | 0 |
@@ -20004,11 +20005,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 311545
+advisory issues: 311431
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 311545 |
+| `identity_incomplete` | 311431 |
 
 ## Notices
 

@@ -35,7 +35,22 @@ experiments:
   method:
     tag: unknown
     reason: experiment method not published
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'incomplete printed mixture: Table 1 S2 chromite omits Na2O, SiO2, K2O, CaO, and P2O5; Table 1 MORB 3786/3
+          omits NiO. No missing oxide is set to zero.'
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        note: 'Assumptions: Table 3 page 41 (PDF index 40), row E19, assigns Chr-MORB. Methods §2.2 page 6 (PDF index 5) states
+          5 wt% chromite plus 95 wt% MORB. Table 1 rows S2 chromite and MORB 3786/3 give the input compositions. A complete
+          mixture would use w_i = 0.05 × w_i(S2 chromite) + 0.95 × w_i(MORB 3786/3); the listed cells are missing, so no complete
+          vector is derived and no blank is treated as zero.'
+        record: S2 chromite and MORB 3786/3
   conditions:
     temperature_K:
       state:
@@ -154,7 +169,22 @@ experiments:
   method:
     tag: unknown
     reason: experiment method not published
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'incomplete printed mixture: Table 1 S2 chromite omits Na2O, SiO2, K2O, CaO, and P2O5; Table 1 MORB 3786/3
+          omits NiO. No missing oxide is set to zero.'
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        note: 'Assumptions: Table 3 page 41 (PDF index 40), row E23, assigns Chr-MORB. Methods §2.2 page 6 (PDF index 5) states
+          5 wt% chromite plus 95 wt% MORB. Table 1 rows S2 chromite and MORB 3786/3 give the input compositions. A complete
+          mixture would use w_i = 0.05 × w_i(S2 chromite) + 0.95 × w_i(MORB 3786/3); the listed cells are missing, so no complete
+          vector is derived and no blank is treated as zero.'
+        record: S2 chromite and MORB 3786/3
   conditions:
     temperature_K:
       state:
@@ -273,7 +303,22 @@ experiments:
   method:
     tag: unknown
     reason: experiment method not published
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'incomplete printed mixture: Table 1 S2 chromite omits Na2O, SiO2, K2O, CaO, and P2O5; Table 1 Di63An37 glass
+          omits Na2O, K2O, MnO, FeO, TiO2, P2O5, Cr2O3, and NiO. No missing oxide is set to zero.'
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        note: 'Assumptions: Table 3 page 41 (PDF index 40), row E24, assigns Chr-DiAn. Methods §2.2 page 6 (PDF index 5) states
+          5 wt% chromite plus 95 wt% Di63An37 glass. Table 1 rows S2 chromite and Di63An37 glass give the input compositions.
+          A complete mixture would use w_i = 0.05 × w_i(S2 chromite) + 0.95 × w_i(Di63An37 glass); the listed cells are missing,
+          so no complete vector is derived and no blank is treated as zero.'
+        record: S2 chromite and Di63An37 glass
   conditions:
     temperature_K:
       state:
@@ -392,7 +437,22 @@ experiments:
   method:
     tag: unknown
     reason: experiment method not published
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'incomplete printed mixture: Table 1 Cr2O3 crystals omit Na2O, SiO2, K2O, CaO, MnO, FeO, P2O5, and NiO; Table
+          1 MORB 3786/3 omits NiO. No missing oxide is set to zero.'
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        note: 'Assumptions: Table 3 page 41 (PDF index 40), row E25, assigns Cr2O3-MORB. Methods §2.2 page 6 (PDF index 5)
+          states 3 wt% Cr2O3 crystals plus 97 wt% MORB. Table 1 rows Cr2O3 crystals and MORB 3786/3 give the input compositions.
+          A complete mixture would use w_i = 0.03 × w_i(Cr2O3 crystals) + 0.97 × w_i(MORB 3786/3); the listed cells are missing,
+          so no complete vector is derived and no blank is treated as zero.'
+        record: Cr2O3 crystals and MORB 3786/3
   conditions:
     temperature_K:
       state:
@@ -511,7 +571,22 @@ experiments:
   method:
     tag: unknown
     reason: experiment method not published
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'incomplete printed mixture: Table 1 Cr2O3 crystals omit Na2O, SiO2, K2O, CaO, MnO, FeO, P2O5, and NiO; Table
+          1 Di63An37 glass omits Na2O, K2O, MnO, FeO, TiO2, P2O5, Cr2O3, and NiO. No missing oxide is set to zero.'
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        note: 'Assumptions: Table 3 page 41 (PDF index 40), row E26, assigns Cr2O3-DiAn. Methods §2.2 page 6 (PDF index 5)
+          states 3 wt% Cr2O3 crystals plus 97 wt% Di63An37 glass. Table 1 rows Cr2O3 crystals and Di63An37 glass give the
+          input compositions. A complete mixture would use w_i = 0.03 × w_i(Cr2O3 crystals) + 0.97 × w_i(Di63An37 glass);
+          the listed cells are missing, so no complete vector is derived and no blank is treated as zero.'
+        record: Cr2O3 crystals and Di63An37 glass
   conditions:
     temperature_K:
       state:
@@ -630,7 +705,22 @@ experiments:
   method:
     tag: unknown
     reason: experiment method not published
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'incomplete printed mixture: Table 1 S2 chromite omits Na2O, SiO2, K2O, CaO, and P2O5; Table 1 MORB 3786/3
+          omits NiO. No missing oxide is set to zero.'
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        note: 'Assumptions: Table 3 page 41 (PDF index 40), row E27, assigns Chr-MORB. Methods §2.2 page 6 (PDF index 5) states
+          5 wt% chromite plus 95 wt% MORB. Table 1 rows S2 chromite and MORB 3786/3 give the input compositions. A complete
+          mixture would use w_i = 0.05 × w_i(S2 chromite) + 0.95 × w_i(MORB 3786/3); the listed cells are missing, so no complete
+          vector is derived and no blank is treated as zero.'
+        record: S2 chromite and MORB 3786/3
   conditions:
     temperature_K:
       state:
@@ -749,7 +839,22 @@ experiments:
   method:
     tag: unknown
     reason: experiment method not published
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'incomplete printed mixture: Table 1 S2 chromite omits Na2O, SiO2, K2O, CaO, and P2O5; Table 1 Di63An37 glass
+          omits Na2O, K2O, MnO, FeO, TiO2, P2O5, Cr2O3, and NiO. No missing oxide is set to zero.'
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        note: 'Assumptions: Table 3 page 41 (PDF index 40), row E28, assigns Chr-DiAn. Methods §2.2 page 6 (PDF index 5) states
+          5 wt% chromite plus 95 wt% Di63An37 glass. Table 1 rows S2 chromite and Di63An37 glass give the input compositions.
+          A complete mixture would use w_i = 0.05 × w_i(S2 chromite) + 0.95 × w_i(Di63An37 glass); the listed cells are missing,
+          so no complete vector is derived and no blank is treated as zero.'
+        record: S2 chromite and Di63An37 glass
   conditions:
     temperature_K:
       state:
@@ -868,7 +973,22 @@ experiments:
   method:
     tag: unknown
     reason: experiment method not published
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'incomplete printed mixture: Table 1 Cr2O3 crystals omit Na2O, SiO2, K2O, CaO, MnO, FeO, P2O5, and NiO; Table
+          1 MORB 3786/3 omits NiO. No missing oxide is set to zero.'
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        note: 'Assumptions: Table 3 page 41 (PDF index 40), row E29, assigns Cr2O3-MORB. Methods §2.2 page 6 (PDF index 5)
+          states 3 wt% Cr2O3 crystals plus 97 wt% MORB. Table 1 rows Cr2O3 crystals and MORB 3786/3 give the input compositions.
+          A complete mixture would use w_i = 0.03 × w_i(Cr2O3 crystals) + 0.97 × w_i(MORB 3786/3); the listed cells are missing,
+          so no complete vector is derived and no blank is treated as zero.'
+        record: Cr2O3 crystals and MORB 3786/3
   conditions:
     temperature_K:
       state:
@@ -987,7 +1107,22 @@ experiments:
   method:
     tag: unknown
     reason: experiment method not published
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'incomplete printed mixture: Table 1 Cr2O3 crystals omit Na2O, SiO2, K2O, CaO, MnO, FeO, P2O5, and NiO; Table
+          1 Di63An37 glass omits Na2O, K2O, MnO, FeO, TiO2, P2O5, Cr2O3, and NiO. No missing oxide is set to zero.'
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        note: 'Assumptions: Table 3 page 41 (PDF index 40), row E30, assigns Cr2O3-DiAn. Methods §2.2 page 6 (PDF index 5)
+          states 3 wt% Cr2O3 crystals plus 97 wt% Di63An37 glass. Table 1 rows Cr2O3 crystals and Di63An37 glass give the
+          input compositions. A complete mixture would use w_i = 0.03 × w_i(Cr2O3 crystals) + 0.97 × w_i(Di63An37 glass);
+          the listed cells are missing, so no complete vector is derived and no blank is treated as zero.'
+        record: Cr2O3 crystals and Di63An37 glass
   conditions:
     temperature_K:
       state:
@@ -1106,7 +1241,22 @@ experiments:
   method:
     tag: unknown
     reason: experiment method not published
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'incomplete printed mixture: Table 1 Cr2O3 crystals omit Na2O, SiO2, K2O, CaO, MnO, FeO, P2O5, and NiO; Table
+          1 MORB 3786/3 omits NiO. No missing oxide is set to zero.'
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        note: 'Assumptions: Table 3 page 41 (PDF index 40), row E31, assigns Cr2O3-MORB. Methods §2.2 page 6 (PDF index 5)
+          states 3 wt% Cr2O3 crystals plus 97 wt% MORB. Table 1 rows Cr2O3 crystals and MORB 3786/3 give the input compositions.
+          A complete mixture would use w_i = 0.03 × w_i(Cr2O3 crystals) + 0.97 × w_i(MORB 3786/3); the listed cells are missing,
+          so no complete vector is derived and no blank is treated as zero.'
+        record: Cr2O3 crystals and MORB 3786/3
   conditions:
     temperature_K:
       state:
@@ -1225,7 +1375,22 @@ experiments:
   method:
     tag: unknown
     reason: experiment method not published
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'incomplete printed mixture: Table 1 S2 chromite omits Na2O, SiO2, K2O, CaO, and P2O5; Table 1 Di63An37 glass
+          omits Na2O, K2O, MnO, FeO, TiO2, P2O5, Cr2O3, and NiO. No missing oxide is set to zero.'
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        note: 'Assumptions: Table 3 page 41 (PDF index 40), row E32, assigns Chr-DiAn. Methods §2.2 page 6 (PDF index 5) states
+          5 wt% chromite plus 95 wt% Di63An37 glass. Table 1 rows S2 chromite and Di63An37 glass give the input compositions.
+          A complete mixture would use w_i = 0.05 × w_i(S2 chromite) + 0.95 × w_i(Di63An37 glass); the listed cells are missing,
+          so no complete vector is derived and no blank is treated as zero.'
+        record: S2 chromite and Di63An37 glass
   conditions:
     temperature_K:
       state:
@@ -1344,7 +1509,22 @@ experiments:
   method:
     tag: unknown
     reason: experiment method not published
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'incomplete printed mixture: Table 1 Cr2O3 crystals omit Na2O, SiO2, K2O, CaO, MnO, FeO, P2O5, and NiO; Table
+          1 Di63An37 glass omits Na2O, K2O, MnO, FeO, TiO2, P2O5, Cr2O3, and NiO. No missing oxide is set to zero.'
+      locator:
+        page: 39
+        published_page: 39
+        pdf_page_index: 38
+        table: '1'
+        note: 'Assumptions: Table 3 page 41 (PDF index 40), row E33, assigns Cr2O3-DiAn. Methods §2.2 page 6 (PDF index 5)
+          states 3 wt% Cr2O3 crystals plus 97 wt% Di63An37 glass. Table 1 rows Cr2O3 crystals and Di63An37 glass give the
+          input compositions. A complete mixture would use w_i = 0.03 × w_i(Cr2O3 crystals) + 0.97 × w_i(Di63An37 glass);
+          the listed cells are missing, so no complete vector is derived and no blank is treated as zero.'
+        record: Cr2O3 crystals and Di63An37 glass
   conditions:
     temperature_K:
       state:
