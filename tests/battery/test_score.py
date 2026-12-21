@@ -6462,7 +6462,7 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
 
     # A tenfold deficit is -1 dex in all three flagged report paths.
     engines = (Engine.INTERNAL_ANALYTICAL,)
-    for pair in ([below], [above, below]):
+    for pair in ([below], [above, below], [compile_at(Decimal("1000")), below]):
         payloads = [score_mod.residual_to_plain(row) for row in pair]
         report = score_mod._ScorePayloadAccumulator.from_rows(
             payloads, context=_context(F.work(), experiment, reference), engines=engines
