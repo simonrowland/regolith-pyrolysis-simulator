@@ -3342,26 +3342,27 @@ class _OpenImccBatteryBackend:
                         "model and oxygen-balance core needed for a reactive cell",
                     ) from exc
 
-                channels, _omission_notices = (
-                    _openimcc_gas_channels_and_omission_notices(
-                        result.parent_oxides, self._gas
-                    )
+                from openimcc.gas import gas_channel_metadata
+
+                # Mixed channels such as AlSiO consume more than one oxide.
+                # Use the engine's reaction metadata for their demand and
+                # exponent, retaining its formula-derived molecular masses.
+                channels = gas_channel_metadata(
+                    result.parent_oxide_activities,
+                    temperature_K,
+                    self._gas,
+                    parent_oxides=result.parent_oxides,
                 )
-                base_species = oxygen_balance_species_metadata(
-                    {name: parent or None for name, (parent, _ng, _no2) in channels}
+                formulas = oxygen_balance_species_metadata(
+                    {name: None for name, channel in channels.items() if channel.available}
                 )
-                for name, (parent, n_gas, n_o2) in channels:
-                    expected = -n_o2 / n_gas if parent else (
-                        1.0 if name == "O2" else 0.5
+                base_species = {
+                    name: formula._replace(
+                        parent_oxygen_demand=channels[name].parent_oxygen_demand,
+                        pO2_exponent=channels[name].neutral_pO2_exponent,
                     )
-                    if not math.isclose(
-                        base_species[name].pO2_exponent, expected, abs_tol=1e-12
-                    ):
-                        raise _OxygenBalanceRefusal(
-                            "imcc_gas_oxygen_balance_failed",
-                            f"openimcc reaction exponent for {name!r} "
-                            "does not match formula metadata",
-                        )
+                    for name, formula in formulas.items()
+                }
 
                 def pressure_model(pO2_bar: float) -> Mapping[str, float]:
                     return evaluate_gas(

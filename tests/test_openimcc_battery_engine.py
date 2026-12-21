@@ -62,23 +62,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PLANTE_HAND_ROWS = REPO_ROOT / "tests/fixtures/openimcc/plante_1979_hand_rows.json"
 
 
-def _vaporock_root() -> Path | None:
-    """VapoRock checkout root: OPENIMCC_VAPOROCK_ROOT, else the installed package's checkout."""
-    configured = os.environ.get("OPENIMCC_VAPOROCK_ROOT")
-    if configured:
-        return Path(configured)
-    import importlib.util
-
-    spec = importlib.util.find_spec("vaporock")
-    if spec is None or spec.origin is None:
-        return None
-    # <root>/src/vaporock/__init__.py -> <root>
-    return Path(spec.origin).resolve().parents[2]
-
-
-VAPOROCK_ROOT = _vaporock_root()
-
-
 def _require_openimcc() -> None:
     pytest.importorskip("openimcc", reason="openimcc is not importable")
 
@@ -413,21 +396,8 @@ def _zhang_k_case(tmp_path: Path, temperature: str):
     return context, reference
 
 
-def _assert_zhang_rb2o_refused(residual, reference) -> None:
-    # The old pin depended on a silent Rb2O drop; follow-up t-1183 adds a
-    # flagged projection so the row predicts with a notice.
-    assert residual.status is ResidualStatus.REFUSED
-    assert residual.refusal is not None
-    assert residual.refusal.reason is RefusalReason.OUTSIDE_SUPPORTED_SPECIES
-    assert residual.refusal.detail["reason"] == "outside_supported_species"
-    assert residual.refusal.detail["engine_reason"] == "imcc_component_outside_domain"
-    weights = composition_wt_pct(reference.identity.composition.value)
-    assert weights is not None
-    assert weights["Rb2O"] == pytest.approx(1.86, abs=0.02)
-
-
 @pytest.mark.parametrize("temperature", ["1473.15", "1673.15"])
-def test_openimcc_zhang_implied_alpha_refuses_unsupported_rb2o(
+def test_openimcc_zhang_implied_alpha_includes_rb2o(
     tmp_path: Path,
     temperature: str,
 ) -> None:
@@ -442,8 +412,11 @@ def test_openimcc_zhang_implied_alpha_refuses_unsupported_rb2o(
         context=context,
         handles={"openimcc": handle},
     )
-    assert candidate is None
-    _assert_zhang_rb2o_refused(residual, reference)
+    weights = composition_wt_pct(reference.identity.composition.value)
+    assert weights["Rb2O"] == pytest.approx(1.86, abs=0.02)
+    assert candidate is not None, residual.refusal
+    assert residual.numeric is not None
+    assert any("basis_unverified" in n.reason for n in residual.notices)
 
 
 @pytest.mark.parametrize(
@@ -644,7 +617,7 @@ def test_openimcc_battery_solves_plante_oxygen_balance_anchor() -> None:
         if row.get("kind") == "fo2_oxygen_balance_effusion_solved"
     )
     ratio = notice["pO2_bar"] * 1.0e5 / cell.gas_partial_pressures_Pa["K"]
-    assert ratio == pytest.approx(0.22444037883428292, abs=1e-8)
+    assert ratio == pytest.approx(0.22446221548960008, abs=1e-8)
     assert notice["relative_residual"] < 1.0e-8
     assert notice["bracket_log10_bar"] == [-30.0, 0.0]
     assert notice["cell_material"] is None
@@ -2166,8 +2139,8 @@ assert all(
     if candidate.observation_id.startswith("engine:openimcc:")
 )
 assert summary["n_inside_band"] == 56
-assert abs(float(summary["median_dex"]) - (-0.193144973432544415)) < 0.00000001
-assert abs(float(summary["rms_dex"]) - 0.2097386994979764836) < 0.00000001
+assert abs(float(summary["median_dex"]) - (-0.19068318829283099)) < 0.00000001
+assert abs(float(summary["rms_dex"]) - 0.2063429411922418) < 0.00000001
 print(json.dumps({"headline": summary, "lineage": "independent"}))
 '''
     env = {
@@ -2191,10 +2164,10 @@ print(json.dumps({"headline": summary, "lineage": "independent"}))
     assert result["headline"]["n_score_eligible"] == 160
     assert result["headline"]["n_inside_band"] == 56
     assert float(result["headline"]["median_dex"]) == pytest.approx(
-        -0.193144973432544415, abs=1e-8
+        -0.19068318829283099, abs=1e-8
     )
     assert float(result["headline"]["rms_dex"]) == pytest.approx(
-        0.2097386994979764836, abs=1e-8
+        0.2063429411922418, abs=1e-8
     )
     assert result["lineage"] == "independent"
 
@@ -2442,7 +2415,16 @@ def test_openimcc_below_floor_real_melt_activity_has_extrapolation_flag(
             strict=True,
         )
     )["SiO2"]
-    assert float(candidate.value.point) == pytest.approx(direct_activity, rel=1e-9)
+    from openimcc.liquid_reference import parent_liquid_standard_offset
+    from simulator.battery.score import _canonical_log10_activity
+
+    offset = parent_liquid_standard_offset("SiO2", call["temperature_K"])
+    converted = _canonical_log10_activity(
+        Decimal(str(direct_activity)).log10(),
+        Decimal(str(call["temperature_K"])),
+        Decimal(str(offset.value_J_per_mol)),
+    )
+    assert float(candidate.value.point) == pytest.approx(10 ** float(converted), rel=1e-9)
     assert "T outside openimcc datapack" in notice.reason
     assert "extrapolated: Delta_r Cp = 0 continuation" in notice.reason
     assert "uncertainty band unavailable" in notice.reason
@@ -2762,10 +2744,10 @@ def test_plante_solved_effusion_uses_the_prediction_engine_notice() -> None:
         0.14612803567823803, abs=1e-12
     )
     assert float(openimcc["median_dex"]) == pytest.approx(
-        -0.193144973432544415, abs=1e-8
+        -0.19068318829283099, abs=1e-8
     )
     assert float(openimcc["rms_dex"]) == pytest.approx(
-        0.209738699497976484, abs=1e-8
+        0.2063429411922418, abs=1e-8
     )
 
     solved_openimcc_notice = next(
@@ -2786,16 +2768,11 @@ def test_plante_solved_effusion_uses_the_prediction_engine_notice() -> None:
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
-def test_openimcc_gas_table_mutation_to_vaporock_changes_prediction(monkeypatch) -> None:
+def test_openimcc_gas_table_mutation_to_vaporock_changes_prediction(
+    monkeypatch, tmp_path
+) -> None:
     _require_openimcc()
-    scratch = _scratch_path()
-    if (
-        scratch is None
-        or VAPOROCK_ROOT is None
-        or not (VAPOROCK_ROOT / "src/vaporock/data/JANAF-vapor-data-full.csv").is_file()
-    ):
-        pytest.skip("Plante scratch data or VapoRock checkout is not present")
-    row = json.loads(scratch.read_text(encoding="utf-8"))["hand_rows"][0]
+    row = json.loads(PLANTE_HAND_ROWS.read_text(encoding="utf-8"))["hand_rows"][0]
     composition_wt = {"K2O": float(row["K2O_wt_pct"]), "SiO2": float(row["SiO2_wt_pct"])}
     composition_kg, composition_mol = composition_kg_and_mol(composition_wt)
     import openimcc
@@ -2803,8 +2780,20 @@ def test_openimcc_gas_table_mutation_to_vaporock_changes_prediction(monkeypatch)
 
     monkeypatch.delenv("OPENIMCC_VAPOROCK_ROOT", raising=False)
     packaged = _OpenImccBatteryBackend("openimcc")
-    monkeypatch.setenv("OPENIMCC_VAPOROCK_ROOT", str(VAPOROCK_ROOT))
+    # Legacy VapoRock CSVs lack the typed validity columns required by v4.
+    # Exercise the same override with valid tables, missing channels and
+    # a perturbed K(g) enthalpy, independent of a local VapoRock checkout.
+    gas_path = tmp_path / "src/vaporock/data/JANAF-vapor-data-full.csv"
+    oxide_path = tmp_path / "data/condensate-thermo-data.csv"
+    gas_path.parent.mkdir(parents=True)
+    oxide_path.parent.mkdir()
+    gas = packaged._gas.gas_df.drop(["Na2O(g)", "K2O(g)"])
+    gas.loc["K(g)", "F"] += 1.0
+    gas.to_csv(gas_path)
+    packaged._gas.oxide_df.drop("TiO2(l)").to_csv(oxide_path)
+    monkeypatch.setenv("OPENIMCC_VAPOROCK_ROOT", str(tmp_path))
     mutated = _OpenImccBatteryBackend("openimcc")
+    assert mutated._gas is not None, mutated._gas_error
     temperature_K = float(row["T_K"])
     evaluate_gas = openimcc.evaluate_gas
     gas_results = []
