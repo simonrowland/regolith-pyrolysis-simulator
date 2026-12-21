@@ -487,16 +487,14 @@ def test_hashimoto_vacuum_oxygen_balance_is_engine_specific_and_alpha_weighted()
             unity.pO2_bar, rel=1.0e-9
         )
 
-    # openimcc 4fe8eaf refit the CaO(l) continuation used by this Hashimoto
-    # probe; at 30c51c8 the alpha=1 and 0.25 results are 0.8286161505495706 Pa
-    # and 0.3003449996328013 Pa, respectively.
+    # OpenIMCC 9afdd1d5, Hashimoto catalog channels on the D066 v4 pack.
     # The two engines still use their own melt channel pressures for both arms.
-    assert solved["openimcc"][1.0].pO2_bar.hex() == "0x1.160995d98f6e4p-17"
+    assert solved["openimcc"][1.0].pO2_bar.hex() == "0x1.351342e83cb7ep-17"
     assert (
         solved["openimcc"][1.0].pO2_bar * PA_PER_BAR
-    ).hex() == "0x1.a8406047187bap-1"
+    ).hex() == "0x1.d79c83f79da61p-1"
     assert solved["openimcc"][0.25].pO2_bar * PA_PER_BAR == pytest.approx(
-        0.3003449996328013, rel=2.0e-5
+        0.33516019400638564, rel=2.0e-5
     )
     assert solved["internal-analytical"][1.0].pO2_bar * PA_PER_BAR == pytest.approx(
         1.025329, rel=2.0e-5
@@ -1141,7 +1139,11 @@ def test_mixed_gas_debits_both_parents_and_shares_silica_with_sio(alumina):
     )
     result = integrate_residue_inventory(
         initial, channels,
-        lambda _, logp: {"AlSiO": 0.1, "SiO": 0.1, "O2": 1.0e5 * 10**logp},
+        lambda _, logp: {
+            "AlSiO": 1e-8 * 10 ** (-1.25 * logp),
+            "SiO": 1e-4 * 10 ** (-0.5 * logp),
+            "O2": 1.0e5 * 10**logp,
+        },
         temperature_K=2073.0, duration_s=100.0, area_evolution_m2=(1.0e-4,),
     )
     gas = result.evaporated_mol
@@ -1185,3 +1187,19 @@ def test_residue_pressure_uses_mixed_reaction_exponent(monkeypatch):
     )
     assert expected["AlSiO"] > 0
     assert model(composition, -4)["AlSiO"] == pytest.approx(expected["AlSiO"] * PA_PER_BAR, abs=0)
+
+
+def test_mixed_pressure_probe_detects_single_parent_regression(monkeypatch):
+    from openimcc import gas
+
+    policy = gas._reaction_oxygen_policy
+
+    def single_parent(species, reaction):
+        decision = policy(species, reaction)
+        if species == "AlSiO":
+            return decision._replace(pO2_exponent=-2.5)
+        return decision
+
+    monkeypatch.setattr(gas, "_reaction_oxygen_policy", single_parent)
+    with pytest.raises(AssertionError):
+        test_residue_pressure_uses_mixed_reaction_exponent(monkeypatch)
