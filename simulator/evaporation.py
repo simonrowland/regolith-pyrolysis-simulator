@@ -2102,24 +2102,24 @@ def _record_unavailable_provider_flux_channels(
             reason = 'provider_omitted_requested_species'
             refusal_code = reason
             extra = {'reason': reason}
-            channel_states = overlay.get('batch_channel_states', {})
-            channel_states = (
-                dict(channel_states)
-                if isinstance(channel_states, Mapping)
-                else {}
-            )
-            channel_states[species_id] = 'refusal'
-            overlay['batch_channel_states'] = channel_states
-            refusal_codes = overlay.get('batch_channel_refusal_codes', {})
-            refusal_codes = (
-                dict(refusal_codes)
-                if isinstance(refusal_codes, Mapping)
-                else {}
-            )
-            refusal_codes[species_id] = refusal_code
-            overlay['batch_channel_refusal_codes'] = refusal_codes
         else:
             continue
+        channel_states = overlay.get('batch_channel_states', {})
+        channel_states = (
+            dict(channel_states)
+            if isinstance(channel_states, Mapping)
+            else {}
+        )
+        channel_states[species_id] = 'refusal'
+        overlay['batch_channel_states'] = channel_states
+        refusal_codes = overlay.get('batch_channel_refusal_codes', {})
+        refusal_codes = (
+            dict(refusal_codes)
+            if isinstance(refusal_codes, Mapping)
+            else {}
+        )
+        refusal_codes[species_id] = refusal_code
+        overlay['batch_channel_refusal_codes'] = refusal_codes
         unavailable[species_id] = reason
         if flux is not None:
             authorities = getattr(flux, 'carrier_authority_by_species', None)
@@ -3464,9 +3464,8 @@ class EvaporationMixin:
                 not provider_was_called and bool(dispatchable_species)
             )
         else:
-            # Live evaporation follows the base's status-based terminal
-            # behavior. A successful dispatch with unavailable species stays
-            # flagged even when no provider rate resolves.
+            # A successful provider status alone cannot authorize empty
+            # live flux when every carrier was refused or unavailable.
             has_resolving_channel = bool(
                 resolved_species
                 or dispatchable_species
@@ -3490,6 +3489,7 @@ class EvaporationMixin:
         if (
             not capacity_solve
             and not error
+            and has_resolving_channel
             and (
                 provider_status_name == 'ok'
                 or (
