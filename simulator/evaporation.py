@@ -4389,6 +4389,16 @@ class EvaporationMixin:
                 else None,
             ):
                 continue
+            # A matching oxygen operand can still refer to a pre-ramp
+            # condensed cap. Reprice it before testing a positive film.
+            snapshot = snapshots.get(species_id)
+            if (
+                snapshot is not None
+                and partials.get(species_id, 0.0) > 0.0
+                and (snapshot.provenance or {}).get('pressure_rail') == 'condensed_raoult_psat'
+                and snapshot.temperature_K != temperature_K
+            ):
+                snapshots[species_id] = replace(snapshot, fresh_required=True)
             active_species.add(species_id)
         # A frozen hour snapshot can exclude a requested species that is no
         # longer an admitted member. Preserve that exclusion as an explicit
