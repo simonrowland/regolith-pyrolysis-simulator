@@ -4660,9 +4660,13 @@ class CondensationModel:
             )
             wall_carrier_authority_by_species: dict[str, dict[str, Any]] = {}
             wall_carrier_lineage_by_deposited_species: dict[str, Any] = {}
-            for species, deposited_kg in wall_deposit_by_species.items():
-                if float(deposited_kg) <= 1e-15:
-                    continue
+            # Preserve deposit order, then add sorted zero-rate, refused
+            # and proven-zero carriers. Build each owned record only once.
+            extra_species = sorted(
+                (set(evap_flux.species_kg_hr) | set(carrier_authority_by_species))
+                - wall_deposit_by_species.keys()
+            )
+            for species in (*wall_deposit_by_species, *extra_species):
                 record = carrier_authority_by_species.get(species)
                 wall_carrier_authority_by_species[species] = (
                     copy.deepcopy(record)
@@ -4673,29 +4677,6 @@ class CondensationModel:
                     }
                 )
                 wall_carrier_lineage_by_deposited_species[species] = species
-            # Audit carriers are a typed channel, not a positive-mass projection.
-            # Preserve exact zero-rate/refused/proven-zero keys so an upstream
-            # refusal cannot disappear merely because no ledger debit followed.
-            for species in sorted(
-                set(evap_flux.species_kg_hr)
-                | set(carrier_authority_by_species)
-            ):
-                record = carrier_authority_by_species.get(species)
-                wall_carrier_authority_by_species.setdefault(
-                    species,
-                    (
-                        copy.deepcopy(dict(record))
-                        if isinstance(record, Mapping)
-                        else {
-                            'species_id': species,
-                            'authority_status': VAPOUR_CARRIER_AUTHORITY_MISSING,
-                        }
-                    ),
-                )
-                wall_carrier_lineage_by_deposited_species.setdefault(
-                    species,
-                    species,
-                )
             prior_carriers = self.last_sticking_alpha_provenance_notice.get(
                 'vapour_carrier_authority_by_species',
                 {},
@@ -4768,7 +4749,7 @@ class CondensationModel:
                     if by_surface:
                         extrapolations[str(species)] = by_surface
             if extrapolations:
-                sticking_notice['wall_saturation_pressure_extrapolations_by_species'] = copy.deepcopy(extrapolations)
+                sticking_notice['wall_saturation_pressure_extrapolations_by_species'] = extrapolations
             transport_notices = self.last_sticking_alpha_provenance_notice.get(
                 'evaporation_transport_notices_by_species', {}
             )
@@ -4806,7 +4787,7 @@ class CondensationModel:
                 sticking_notice[
                     'wall_saturation_pressure_refusals_by_species'
                 ] = wall_saturation_pressure_refusals_by_species
-            geometry_notice = dict(self.stage_area_geometry_provenance_notice)
+            geometry_notice = copy.deepcopy(dict(self.stage_area_geometry_provenance_notice))
             if geometry_notice:
                 sticking_notice = dict(sticking_notice)
                 sticking_notice['surface_geometry_provenance'] = geometry_notice
@@ -4824,7 +4805,9 @@ class CondensationModel:
                 )
             if reactive_alkali:
                 sticking_notice['reactive_alkali_silica_by_species'] = copy.deepcopy(reactive_alkali)
-            self.last_sticking_alpha_provenance_notice = copy.deepcopy(sticking_notice)
+            # The notice now owns its nested records. Only the operating
+            # history and the route result need separate detached copies.
+            self.last_sticking_alpha_provenance_notice = sticking_notice
             if sticking_notice and self.operating_history:
                 self.operating_history[-1][
                     'wall_sticking_alpha_provenance_notice'
@@ -5090,9 +5073,7 @@ class CondensationModel:
             capture_budget_regularizer_notice=copy.deepcopy(capture_notice),
             condensation_refusals_by_species=(
                 copy.deepcopy(condensation_refusals_by_species)),
-            carrier_authority_by_species=copy.deepcopy(
-                carrier_authority_by_species
-            ),
+            carrier_authority_by_species=carrier_authority_by_species,
             condensation_authority_by_species=(
                 copy.deepcopy(condensation_authority_by_species)),
             stage_area_geometry_provenance_notice=copy.deepcopy(
