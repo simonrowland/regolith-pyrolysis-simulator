@@ -810,7 +810,7 @@ def test_engine_binding_identity_refuses_without_path_fallback(
     assert exc_info.value.reason_code == "openimcc_binding_digest_unavailable"
 
 
-def test_bridge_envelope_matches_green_edge_decisions() -> None:
+def test_bridge_envelope_marks_sparse_edge_and_refuses_full_basis() -> None:
     _openimcc_or_skip()
     from openimcc import ImccCompositionOutsideValidatedEnvelopeError
 
@@ -833,9 +833,15 @@ def test_bridge_envelope_matches_green_edge_decisions() -> None:
         temperature_K=1800.0,
     )
     assert within_package_slack.envelope_status == "inside"
+    sparse = bridge_evaluate(
+        composition_mol={"K2O": 0.500006, "SiO2": 0.499994},
+        temperature_K=1800.0,
+    )
+    assert sparse.envelope_status == "outside_validated"
     with pytest.raises(ImccCompositionOutsideValidatedEnvelopeError):
         bridge_evaluate(
-            composition_mol={"K2O": 0.500006, "SiO2": 0.499994},
+            composition_mol={**dict.fromkeys(OPENIMCC_PARENT_OXIDES, 0.001),
+                             "K2O": 0.500006, "SiO2": 0.493994},
             temperature_K=1800.0,
         )
 
@@ -993,7 +999,8 @@ def test_bridge_extrapolation_and_envelope_flags_are_explicit() -> None:
         openimcc.ImccCompositionOutsideValidatedEnvelopeError
     ) as envelope_refusal:
         bridge_evaluate(
-            composition_mol={"SiO2": 0.49, "Na2O": 0.51},
+            composition_mol={**dict.fromkeys(OPENIMCC_PARENT_OXIDES, 0.001),
+                             "SiO2": 0.484, "Na2O": 0.51},
             temperature_K=2200.0,
         )
     assert "bound 0.5" in str(envelope_refusal.value)
@@ -1020,12 +1027,12 @@ def test_bridge_reports_single_cation_gamma_zhang_n_morb_anchor() -> None:
     }
     expected = {
         1473.15: {
-            "KO0.5": 1.6697561241999281e-6,
-            "NaO0.5": 0.00013466805822228952,
+            "KO0.5": 2.1891401806319048e-6,
+            "NaO0.5": 0.00017560125503048718,
         },
         1673.15: {
-            "KO0.5": 9.441799509227296e-6,
-            "NaO0.5": 0.0004922752489405557,
+            "KO0.5": 1.133192718678085e-5,
+            "NaO0.5": 0.0005829856233241274,
         },
     }
     for temperature_K, anchors in expected.items():

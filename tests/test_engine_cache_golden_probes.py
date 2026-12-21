@@ -31,7 +31,7 @@ pytestmark = pytest.mark.engine_cache_off
 # Each value pins the current cache chemistry version with one live solver
 # result. Update the pair together after a reviewed numeric engine change.
 ENGINE_GOLDEN_PROBES = {
-    "openimcc": (1, "0656d169b9fb045ebfc2455b7c725cf716817bfac00247d8406f2d24692ecf5d"),
+    "openimcc": (2, "fb0d744f1937ef198d1e615d13df838b39dfa66804a0d8f5513b363de99a1dad"),
     # t-539 invalidates Mg seam cache rows; this 1700 K probe remains unchanged.
     # The oxide-admission and Mg-seam changes use separate v4 pins on their source branches.
     "internal-analytical": (5, "49a558bf28a3703a997732209d5e1b65c14b51671ec0e9add51657932656d932"),
