@@ -28532,6 +28532,27 @@ def _optional_decimal(value: Decimal | None) -> str | None:
     return None if value is None else str(value)
 
 
+@dataclass
+class _FlaggedStats:
+    count: int = 0
+    dex_values: list[Decimal] = field(default_factory=list)
+
+    def add(self, dex: Decimal | None) -> None:
+        self.count += 1
+        if dex is not None:
+            self.dex_values.append(dex)
+
+    def record(self, stratum: str, rail: str, engine: str) -> dict[str, object]:
+        return {
+            "stratum": stratum,
+            "rail": rail,
+            "engine": engine,
+            "n": self.count,
+            "median_dex": str(_median(self.dex_values)) if self.dex_values else None,
+            "rms_dex": str(_rms(self.dex_values)) if self.dex_values else None,
+        }
+
+
 def flagged_stratum_rows(
     residuals: Sequence[Residual],
     *,
@@ -28539,34 +28560,16 @@ def flagged_stratum_rows(
 ) -> list[dict[str, object]]:
     """Summarize numeric flagged diagnostics without a decision band."""
 
-    groups: dict[tuple[str, str, str], list[Residual]] = {}
+    groups = defaultdict(_FlaggedStats)
     for residual in residuals:
         if residual.rail is None or residual.numeric is None:
             continue
         engine = _engine_of(residual)
+        numeric = residual.numeric
+        dex = numeric.value if numeric.operation is MetricOperation.DEX else None
         for stratum in _residual_flagged_strata(residual):
-            groups.setdefault((stratum, residual.rail.value, engine), []).append(residual)
-    rows: list[dict[str, object]] = []
-    for (stratum, rail, engine), bucket in sorted(groups.items()):
-        dex_values = [
-            residual.numeric.value
-            for residual in bucket
-            if residual.numeric is not None
-            and residual.numeric.operation is MetricOperation.DEX
-        ]
-        rows.append(
-            {
-                "stratum": stratum,
-                "rail": rail,
-                "engine": engine,
-                "n": len(bucket),
-                "median_dex": (
-                    None if not dex_values else str(_median(dex_values))
-                ),
-                "rms_dex": None if not dex_values else str(_rms(dex_values)),
-            }
-        )
-    return rows
+            groups[stratum, residual.rail.value, engine].add(dex)
+    return [groups[key].record(*key) for key in sorted(groups)]
 
 
 def headline_records(
@@ -30634,8 +30637,7 @@ def flagged_stratum_payloads(
     hulls: dict[tuple[str, str, str], _ConditionHull] | None = None,
     observations: Mapping[str, Observation] | None = None,
 ) -> list[dict[str, object]]:
-    groups: dict[tuple[str, str, str], list[Decimal]] = {}
-    counts: dict[tuple[str, str, str], int] = {}
+    groups = defaultdict(_FlaggedStats)
     engine_names = {engine.value for engine in engines}
     for row in rows:
         numeric = row.get("numeric")
@@ -30652,7 +30654,6 @@ def flagged_stratum_payloads(
             continue
         for stratum in _flagged_payload_strata(row):
             key = (stratum, rail, engine)
-            counts[key] = counts.get(key, 0) + 1
             if hulls is not None:
                 from simulator.battery.compilation_tier import reference_observation
 
@@ -30660,33 +30661,15 @@ def flagged_stratum_payloads(
                 hulls.setdefault(
                     (f"flagged:{stratum}", rail, engine), _ConditionHull()
                 ).add(reference, reference_observation(observations or {}, reference))
-            dex = numeric.get("value") if numeric.get("operation") == MetricOperation.DEX.value else None
-            if dex is None:
-                continue
             try:
-                value = as_decimal(dex)
+                value = as_decimal(numeric["value"]) if (
+                    numeric.get("operation") == MetricOperation.DEX.value
+                    and numeric.get("value") is not None
+                ) else None
             except (TypeError, ValueError, ArithmeticError):
-                continue
-            groups.setdefault(key, []).append(value)
-    return [
-        {
-            "stratum": stratum,
-            "rail": rail,
-            "engine": engine,
-            "n": counts[(stratum, rail, engine)],
-            "median_dex": (
-                None
-                if not groups.get((stratum, rail, engine))
-                else str(_median(groups[(stratum, rail, engine)]))
-            ),
-            "rms_dex": (
-                None
-                if not groups.get((stratum, rail, engine))
-                else str(_rms(groups[(stratum, rail, engine)]))
-            ),
-        }
-        for stratum, rail, engine in sorted(counts)
-    ]
+                value = None
+            groups[key].add(value)
+    return [groups[key].record(*key) for key in sorted(groups)]
 
 
 def _redox_source_relation_fields(relation: str) -> dict[str, str]:
@@ -30946,8 +30929,7 @@ class _ScorePayloadAccumulator:
         self.report_engine_names: set[str] = set()
         self.count = 0
         self.scored_count = 0
-        self.flagged_counts: dict[tuple[str, str, str], int] = defaultdict(int)
-        self.flagged_values: dict[tuple[str, str, str], list[Decimal]] = defaultdict(list)
+        self.flagged = defaultdict(_FlaggedStats)
         self.compilation_groups: dict[
             tuple[str, str, str, str, str], dict[str, object]
         ] = {}
@@ -31340,12 +31322,10 @@ class _ScorePayloadAccumulator:
             )
             for stratum in flags:
                 key = (stratum, rail, engine)
-                self.flagged_counts[key] += 1
+                self.flagged[key].add(numeric_value if dex is not None else None)
                 self.headline_hulls.setdefault(
                     (f"flagged:{stratum}", rail, engine), _ConditionHull()
                 ).add(reference, metadata.observation)
-                if dex is not None and numeric_value is not None:
-                    self.flagged_values[key].append(numeric_value)
         exclusions_tuple = tuple(exclusions or ())
         if "admission_admitted" in exclusions_tuple:
             self.admission_with += 1
@@ -31484,25 +31464,7 @@ class _ScorePayloadAccumulator:
             record["decision_strata"] = strata
 
     def flagged_records(self) -> list[dict[str, object]]:
-        return [
-            {
-                "stratum": stratum,
-                "rail": rail,
-                "engine": engine,
-                "n": self.flagged_counts[(stratum, rail, engine)],
-                "median_dex": (
-                    None
-                    if not self.flagged_values.get((stratum, rail, engine))
-                    else str(_median(self.flagged_values[(stratum, rail, engine)]))
-                ),
-                "rms_dex": (
-                    None
-                    if not self.flagged_values.get((stratum, rail, engine))
-                    else str(_rms(self.flagged_values[(stratum, rail, engine)]))
-                ),
-            }
-            for stratum, rail, engine in sorted(self.flagged_counts)
-        ]
+        return [self.flagged[key].record(*key) for key in sorted(self.flagged)]
 
     def condition_hull_lines(self) -> list[str]:
         return _condition_hull_lines(

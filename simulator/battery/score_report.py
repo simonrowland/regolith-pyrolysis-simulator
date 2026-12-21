@@ -487,6 +487,22 @@ def _condition_hull_lines(
     return lines
 
 
+def _flagged_table_lines(flagged_rows: Sequence[Mapping[str, object]]) -> list[str]:
+    lines = [
+        "| stratum | rail | engine | n | median dex | RMS dex |",
+        "|---|---|---|---:|---:|---:|",
+    ]
+    if not flagged_rows:
+        lines.append("| (none) | — | — | 0 | — | — |")
+    else:
+        for row in flagged_rows:
+            lines.append(
+                f"| {row['stratum']} | {row['rail']} | {row['engine']} | "
+                f"{row['n']} | {row['median_dex'] or '—'} | {row['rms_dex'] or '—'} |"
+            )
+    return lines
+
+
 def render_legacy_score_report_markdown(
     *,
     hostname: str,
@@ -640,18 +656,9 @@ def render_legacy_score_report_markdown(
             "flag kinds retain their existing scoring rules. A row carrying both flags "
             "appears in both strata.",
             "",
-            "| stratum | rail | engine | n | median dex | RMS dex |",
-            "|---|---|---|---:|---:|---:|",
+            *_flagged_table_lines(flagged_rows),
         ]
     )
-    if not flagged_rows:
-        lines.append("| (none) | — | — | 0 | — | — |")
-    else:
-        for row in flagged_rows:
-            lines.append(
-                f"| {row['stratum']} | {row['rail']} | {row['engine']} | "
-                f"{row['n']} | {row['median_dex'] or '—'} | {row['rms_dex'] or '—'} |"
-            )
     lines.extend(["", *condition_lines])
     lines.extend(
         [
@@ -869,18 +876,9 @@ def render_payload_score_report_markdown(
             "Flagged numeric diagnostics are excluded from the measured headline, "
             "bands, and band statistics.",
             "",
-            "| stratum | rail | engine | n | median dex | RMS dex |",
-            "|---|---|---|---:|---:|---:|",
+            *_flagged_table_lines(flagged_rows),
         ]
     )
-    if not flagged_rows:
-        lines.append("| (none) | — | — | 0 | — | — |")
-    else:
-        for row in flagged_rows:
-            lines.append(
-                f"| {row['stratum']} | {row['rail']} | {row['engine']} | "
-                f"{row['n']} | {row['median_dex'] or '—'} | {row['rms_dex'] or '—'} |"
-            )
     if condition_lines is not None:
         # Compilation headline hull (t-1110 ROR P1). Only the hull is kept: the
         # compilation statistics are printed by compilation_lines below.
