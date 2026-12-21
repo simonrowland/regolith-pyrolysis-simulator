@@ -123,11 +123,11 @@ ACTIVITY_ANCHORS = {
 }
 _CALIBRATION_WORKS = {
     KRESS91: (
-        ("Kennedy", 1948, "Equilibrium between volatiles and iron oxides in igneous rocks"),
+        ("Kennedy", 1948, "Equilibrium between volatiles and iron oxides in igneous rocks", "10.2475/ajs.246.9.529"),
         ("Fudali", 1965, "Oxygen fugacities of basaltic and andesitic magmas"),
         ("Thornber", 1980, "The effect of composition on the ferric-ferrous ratio in basaltic liquids at atmospheric pressure"),
         ("Sack", 1980, "Ferric-ferrous equilibria in natural silicate liquids at 1 bar"),
-        ("Kilinc", 1983, "The ferric-ferrous ratio of natural silicate liquids equilibrated in air"),
+        ("Kilinc", 1983, "The ferric-ferrous ratio of natural silicate liquids equilibrated in air", "10.1007/bf00373086"),
         ("Kress", 1988, "Stoichiometry of the iron oxidation reaction in silicate melts"),
         ("Kress", 1991, "The compressibility of silicate liquids containing Fe2O3 and the effect of composition, temperature, oxygen fugacity and pressure on their redox states"),
     ),
@@ -149,9 +149,11 @@ def calibration_work_ids(works):
         doi = (work.doi or work.work_id).casefold()
         for alias, articles in _CALIBRATION_WORKS.items():
             if doi == alias.split("doi:")[-1].casefold() or alias in work.source_ids or any(
-                str(year) in citation and _citation_key(author) in citation
-                and _citation_key(title) in citation
-                for author, year, title in articles
+                doi in identifiers or (
+                    str(year) in citation and _citation_key(author) in citation
+                    and _citation_key(title) in citation
+                )
+                for author, year, title, *identifiers in articles
             ):
                 matches.setdefault(alias, []).append(work.work_id)
     return matches

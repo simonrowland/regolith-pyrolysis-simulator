@@ -173,7 +173,7 @@ def test_score_eligible_conjunct_red_then_green(conjunct: str) -> None:
     assert score_eligible_from_conjuncts(green) is True
 
 
-def _d445_o2(coefficient_sources, *, engine=Engine.INTERNAL_ANALYTICAL):
+def _d445_o2(coefficient_sources, *, engine=Engine.INTERNAL_ANALYTICAL, work=None):
     experiment = F.tabulation_experiment()
     identity = F.o2_identity()
     reference = F.observation(
@@ -192,7 +192,7 @@ def _d445_o2(coefficient_sources, *, engine=Engine.INTERNAL_ANALYTICAL):
     residual, candidate = compile_residual(
         reference,
         engine,
-        context=_context(F.work(), experiment, reference),
+        context=_context(work, experiment, reference),
         prediction=prediction,
         comparison_ids={reference.observation_id},
     )
@@ -216,6 +216,22 @@ def test_known_overlap_survives_an_unmapped_source(sources):
         context.experiments, context.works,
     )
     assert any(issue.path == "residual.source_relation" for issue in issues)
+
+
+@pytest.mark.parametrize("doi", ["10.2475/ajs.246.9.529", "10.1007/BF00373086"])
+def test_kress_doi_alone_blocks_an_admitted_contributor(doi, monkeypatch):
+    from simulator.battery import source_lineage
+
+    work = replace(F.work(), citation="Abbreviated citation", doi=doi)
+    sources = (source_lineage.KRESS91,)
+    row, _, reference, _ = _d445_o2(sources, work=work)
+    assert not reference.evidence.attribution
+    assert row.source_relation is SourceRelation.SAME_INPUT
+    assert not row.score_eligible
+    monkeypatch.delitem(source_lineage._CALIBRATION_WORKS, source_lineage.KRESS91)
+    control, *_ = _d445_o2(sources, work=work)
+    assert control.source_relation is SourceRelation.UNKNOWN
+    assert control.score_eligible
 
 
 @pytest.mark.parametrize("citation", [
