@@ -743,6 +743,14 @@ def test_real_provider_partition_changes_across_two_ticks_on_both_paths(
         ) - vented_before
         assert sim.overhead.turbine_flow_mol_hr == pytest.approx(stored_delta)
         assert sim.overhead.O2_vented_mol_hr == pytest.approx(vented_delta)
+        if finite_headspace_enabled:
+            from simulator.overhead import read_hour_wall_oxygen_partial_Pa
+
+            solved = sim._surface_backpressure_partials_Pa["O2"]
+            assert read_hour_wall_oxygen_partial_Pa(sim.melt) == pytest.approx(solved)
+            assert sim._overhead_holdup_mol()["O2"] == pytest.approx(
+                solved / (GAS_CONSTANT * sim._headspace_temperature_K())
+            )
         stored_deltas.append(stored_delta)
         assert refreshed_surface_pO2_bar[-1] == pytest.approx(
             sim._surface_backpressure_partials_Pa.get("O2", 0.0)
@@ -2708,18 +2716,30 @@ def test_c3_na_backpressure_keeps_defaulted_duct():
     assert high_rate["sink_pressures_Pa"]["Na"] == pytest.approx(
         low_rate["sink_pressures_Pa"]["Na"]
     )
-    assert low_rate["conductance_mol_s_Pa"]["Na"] == pytest.approx(
-        1.4132326835e-4, rel=1.0e-6
+    from simulator.transport_regime import (
+        beskok_karniadakis_civan_conductance_m3_s,
+        dynamic_viscosity_sutherland_pa_s,
     )
-    assert high_rate["conductance_mol_s_Pa"]["Na"] == pytest.approx(
-        1.9687253460e-4, rel=1.0e-6
-    )
-    assert low_rate["partial_pressures_Pa"]["Na"] == pytest.approx(
-        1.0387119159, rel=1.0e-6
-    )
-    assert high_rate["partial_pressures_Pa"]["Na"] == pytest.approx(
-        10.0275578740, rel=1.0e-6
-    )
+
+    temperature_K = sim.melt.temperature_C + 273.15
+    for state, rate in ((low_rate, 0.009), (high_rate, 0.159)):
+        sink = state["sink_pressures_Pa"]["Na"]
+        pressure = state["partial_pressures_Pa"]["Na"]
+        # The same cover is present at both ends of the default duct.
+        mean_Pa = sum(cover.values()) + (pressure + sink) / 2.0
+        speed = beskok_karniadakis_civan_conductance_m3_s(
+            sim.overhead_model.pipe_diameter_m,
+            sim.overhead_model.pipe_length_m,
+            mean_Pa,
+            dynamic_viscosity_sutherland_pa_s(temperature_K),
+            knudsen_number=state["knudsen_number"],
+        )
+        conductance = speed / (GAS_CONSTANT * temperature_K)
+        assert state["conductance_mol_s_Pa"]["Na"] == pytest.approx(
+            conductance, rel=1.0e-6
+        )
+        mol_s = rate / (MOLAR_MASS["Na"] / 1000.0) / 3600.0
+        assert pressure == pytest.approx(sink + mol_s / conductance, rel=1.0e-6)
     assert sim.overhead_model.pipe_geometry_defaulted is True
 
 
@@ -3897,15 +3917,11 @@ def test_c4_na_backpressure_closes_in_same_step():
         low_rate["partial_pressures_Pa"]["Na"], rel=1.0e-6
     )
     assert condenser_na_Pa != pytest.approx(19.77)
-    # The cover O2 key is off the condenser inlet. The chamber total
-    # is max(transport pressure, the sum of the keys that remain).
+    # Cover oxygen contributes to chamber pressure even though it is
+    # omitted from the flowing condensable species map.
     assert "O2" not in sim.condensation_model.species_partial_pressures_mbar
-    transport = sim.overhead_model.estimate_transport_state(na_flux, sim.melt)
-    species_sum_mbar = sum(
-        sim.condensation_model.species_partial_pressures_mbar.values()
-    )
     assert sim.condensation_model.overhead_pressure_mbar == pytest.approx(
-        max(float(transport["pressure_mbar"]), species_sum_mbar)
+        (sum(cover.values()) + condenser_na_Pa) / 100.0
     )
 
     sim._apply_analytic_evaporation_depletion = lambda flux: flux
@@ -4418,22 +4434,13 @@ def _load_overhead_oxygen_kg(sim, kg):
     )
 
 
-def _step_wall_hour(sim, species_kg_hr, *, transport_pressure_mbar=None):
+def _step_wall_hour(sim, species_kg_hr):
     """One real step. The evaporation provider is fixed; the walk is not."""
 
     flux = EvaporationFlux(
         species_kg_hr=dict(species_kg_hr),
         total_kg_hr=sum(species_kg_hr.values()),
     )
-    if transport_pressure_mbar is not None:
-        real_estimate = sim.overhead_model.estimate_transport_state
-
-        def _estimate(*args, **kwargs):
-            state = real_estimate(*args, **kwargs)
-            state["pressure_mbar"] = transport_pressure_mbar
-            return state
-
-        sim.overhead_model.estimate_transport_state = _estimate
 
     def _flux(_equilibrium):
         # The step clears the diagnostic before this provider runs.
@@ -4471,17 +4478,17 @@ def _assert_stored_readers(diagnostic, history, expected):
 def test_hourly_controlled_o2_readers_are_the_cover_not_the_gap():
     """C3-like CONTROLLED_O2, 1.0 mbar cover, empty account.
 
-    Every reader is 100 Pa. A transport pressure above the command
+    Every reader is 100 Pa. A chamber command above the O2 cover
     leaves a carrier gap. That gap is not the wall partial, and the
     cover key stays off the condenser species inlet.
     """
 
-    def _hour(*, transport_pressure_mbar=None):
+    def _hour(chamber_mbar=1.0):
         sim = _c4_crown_simulator()
         _hold_hour_wall_controls(sim)
         sim.melt.campaign = CampaignPhase.C2B
         sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
-        sim.melt.p_total_mbar = 1.0
+        sim.melt.p_total_mbar = chamber_mbar
         sim.melt.pO2_mbar = 1.0
         sim.melt.temperature_C = 1500.0
         diagnostic, history = _step_wall_hour(
@@ -4490,14 +4497,13 @@ def test_hourly_controlled_o2_readers_are_the_cover_not_the_gap():
             # overhead account can book the hour. CrO2 would debit O2
             # the account does not hold.
             {"TiO2_gas": 1.0e-3},
-            transport_pressure_mbar=transport_pressure_mbar,
         )
         _assert_stored_readers(diagnostic, history, 100.0)
         assert "O2" not in sim.condensation_model.species_partial_pressures_mbar
         return sim
 
     _hour()
-    gapped = _hour(transport_pressure_mbar=5.0)
+    gapped = _hour(chamber_mbar=5.0)
     assert gapped.condensation_model.overhead_pressure_mbar >= 5.0
 
 
@@ -5681,6 +5687,8 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
         carrier_gas=sim._resolve_condensation_carrier_gas(),
     )
     regime = classify_knudsen_regime(expected_kn)
+    downstream_Pa = sum(cover.values()) + sum(diagnostic["sink_pressures_Pa"].values())
+    mean_Pa = (surface_total_Pa + downstream_Pa) / 2.0
     if regime is KnudsenRegime.FREE_MOLECULAR:
         transmission = min(
             1.0,
@@ -5698,7 +5706,7 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
         escape_speed_m3_s = beskok_karniadakis_civan_conductance_m3_s(
             pipe_diameter_m,
             pipe_length_m,
-            surface_total_Pa,
+            mean_Pa,
             viscosity_Pa_s,
             knudsen_number=expected_kn,
         )
@@ -5706,7 +5714,7 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
         escape_speed_m3_s = poiseuille_conductance_m3_s(
             pipe_diameter_m,
             pipe_length_m,
-            max(1.0e-12, surface_total_Pa),
+            max(1.0e-12, mean_Pa),
             viscosity_Pa_s,
         )
     # The production geometry resolver returns volumetric speed S in m³/s.
@@ -6006,3 +6014,49 @@ def _alkali_duct_solve(monkeypatch, melt_bar, metal, closed_bar=None):
         types.SimpleNamespace(vapor_pressures_Pa=pressures)
     )
     return sim, flux
+
+
+@pytest.mark.parametrize("o2_mol,closed", [(160.0, False), (160.0, True), (0.1, False)])
+def test_h29_surface_outflow_keeps_only_solved_stock(o2_mol, closed):
+    sim = _prepare_c3_duct_hour(_c4_crown_simulator())
+    sim.melt.temperature_C = 1150.0
+    sim.melt.p_total_mbar = 1.039186
+    sim.melt.pO2_mbar = 0.7663
+    sim._configure_overhead_headspace(headspace_config={
+        "enabled": True, "volume_m3": 0.08538, "temperature_offset_K": -512.617,
+        "conductance_kg_s": 0.0 if closed else None,
+    })
+    sim.overhead_model.pipe_diameter_m = 0.12
+    sim.overhead_model.pipe_length_m = 1.0
+    source = {"O2": o2_mol, "Na2": 2 * o2_mol}
+    flux = EvaporationFlux(
+        species_kg_hr=sim._overhead_holdup_species_kg({"Na2": source["Na2"]})
+    )
+    flux.update_totals()
+    capacity, _ = sim._cold_train_capacity_policy()
+    for hour in range(1, 4):
+        partials = sim._surface_backpressure_vector_for_flux(flux)
+        sim.atom_ledger.load_external_mol(
+            "process.overhead_gas", source, source="h29", material_origin="feedstock",
+        )
+        transport = sim._surface_transport(capacity)
+        sim._dispatch_overhead_bleed(effective_transport_capacity=transport)
+        stock = sim._overhead_holdup_mol()
+        for species, terminal in (
+            ("O2", "terminal.oxygen_melt_offgas_stored"), ("Na2", "terminal.offgas"),
+        ):
+            product = sim.atom_ledger.mol_by_account(terminal).get(species, 0.0)
+            assert stock[species] + product == pytest.approx(hour * source[species])
+            if closed:
+                assert product == 0.0
+            else:
+                assert stock[species] == pytest.approx(
+                    partials[species] * 0.08538 / (GAS_CONSTANT * (1423.15 - 512.617))
+                )
+        if not closed:
+            if o2_mol == 160.0:
+                notice = sim._surface_backpressure_diagnostic["overpressure"]
+                assert notice["commanded_Pa"] < 150.0 < notice["solved_Pa"] < 220.0
+            else:
+                assert "overpressure" not in sim._surface_backpressure_diagnostic
+                assert transport.swallowed_flux_kg_hr == transport.demand_flux_kg_hr

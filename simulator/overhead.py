@@ -1872,6 +1872,19 @@ class OverheadGasModel:
                 )
         return resolved
 
+    def _transport_geometry(self):
+        return {
+            'initial_throat_area_m2': self.initial_throat_area_m2,  # m² — user-configured throat cross-section
+            'throat_diameter_m': self.pipe_diameter_m,  # m — circular-equivalent throat diameter
+            'stage_area_m2_by_stage': self.stage_area_m2_by_stage(),  # m² by stage — throat area × ratio
+            'stage_hydraulic_diameter_m_by_stage': dict(
+                self.stage_hydraulic_diameter_m
+            ),  # m by stage — capture-law gas-side length; not the throat
+            'stage_area_geometry_provenance_notice': (
+                self.stage_area_geometry_provenance_notice()
+            ),
+        }
+
     def estimate_transport_state(
         self,
         evap_flux: EvaporationFlux,
@@ -1924,7 +1937,7 @@ class OverheadGasModel:
                 'effective_transport_capacity.effective_capacity_kg_hr',
             )
             conductance = pipe_conductance_kg_hr / 3600.0
-            vapor_pressure_mbar = allowed_pressure_Pa / 100.0
+            vapor_pressure_mbar = effective_transport_capacity.upstream_pressure_bar * 1000.0
         else:
             conductance = self._pipe_conductance(  # kg/s — pipe mass-flow capacity at allowed upstream/downstream pressures
                 allowed_pressure_Pa,
@@ -1978,15 +1991,7 @@ class OverheadGasModel:
             'pipe_temperature_C': pipe_temperature_C,  # °C — active pipe/liner wall temperature
             'conductance_temperature_C': conductance_temperature_C,  # °C — gas temperature used for conductance
             'p_mean_Pa': allowed_pressure_Pa,  # Pa — compatibility field; allowed upstream pressure
-            'initial_throat_area_m2': self.initial_throat_area_m2,  # m² — user-configured throat cross-section
-            'throat_diameter_m': self.pipe_diameter_m,  # m — circular-equivalent throat diameter
-            'stage_area_m2_by_stage': self.stage_area_m2_by_stage(),  # m² by stage — throat area × ratio
-            'stage_hydraulic_diameter_m_by_stage': dict(
-                self.stage_hydraulic_diameter_m
-            ),  # m by stage — capture-law gas-side length; not the throat
-            'stage_area_geometry_provenance_notice': (
-                self.stage_area_geometry_provenance_notice()
-            ),
+            **self._transport_geometry(),
             'conductance_kg_s': conductance,  # kg/s — PIPE-1 capacity at allowed upstream and downstream pressures, not at the arithmetic mean
             'conductance_kg_s_per_bar': conductance,  # kg/s — deprecated compatibility alias; not per-bar
             'pipe_conductance_kg_hr': pipe_conductance_kg_hr,  # kg/hr — pipe mass-flow capacity
@@ -4773,6 +4778,9 @@ class OverheadGasModel:
         # Psat.
         if wall_oxygen_pa is None:
             face_pO2_Pa = None
+        elif getattr(melt, '_hour_wall_oxygen_cache', (None,))[0] == ('surface',):
+            # The solved surface already includes the vent pressure drop.
+            face_pO2_Pa = wall_oxygen_pa
         else:
             oxygen_flow_mol_s = _crown_required_nonnegative(
                 "O2 molar flow",
@@ -5426,9 +5434,16 @@ class OverheadGasModel:
             flags.append('crown_wall_pO2_zero_limit')
         if sink_wall_pO2_unavailable_rows:
             flags.append('sink_wall_pO2_unavailable')
+        # Isothermal laminar flow in a round tube has local speed
+        # S = pi*d^4*p/(128*mu*L) [m^3/s]. Integrating p dp gives
+        # (Pup^2-Pdown^2)/2 = Pmean*(Pup-Pdown). The cover is common
+        # to both ends, and the exhaust retains the condenser sinks.
+        # Thus Pmean tends to Pup/2 for a vacuum exhaust. The same
+        # speed feeds the molar balance below and the ledger withdrawals.
+        downstream_total_Pa = cover_pressure_Pa + sum(sinks.values())
         mean_pressure_Pa = max(
             1.0e-12,
-            upstream_total_guess_Pa,
+            0.5 * (upstream_total_guess_Pa + downstream_total_Pa),
         )
         dynamic_viscosity_Pa_s = dynamic_viscosity_sutherland_pa_s(
             temperature_K

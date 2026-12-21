@@ -71,6 +71,12 @@ from simulator.run_diagnostics import (
     guard_run_diagnostic,
 )
 
+class _SurfaceOverpressureNotice(TypedDict):
+    context: Literal['surface_overpressure']
+    commanded_Pa: float
+    solved_Pa: float
+
+
 class _FeFeOSaturationNotice(TypedDict):
     context: Literal['fe_feo_saturation']
     candidate_fO2_log: float
@@ -3973,21 +3979,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self,
         evap_flux: EvaporationFlux,
     ) -> None:
-        effective_transport_capacity = getattr(
-            self,
-            '_effective_transport_capacity_this_tick',
-            None,
-        )
-        transport_kwargs = {}
-        if effective_transport_capacity is not None:
-            transport_kwargs['effective_transport_capacity'] = (
-                effective_transport_capacity
-            )
-        transport = self.overhead_model.estimate_transport_state(
-            evap_flux,
-            self.melt,
-            **transport_kwargs,
-        )
         condensable_flux_species = {
             str(species)
             for species, rate in evap_flux.species_kg_hr.items()
@@ -3999,6 +3990,23 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         surface_partials_Pa = (
             self._surface_backpressure_vector_for_committed_flux(evap_flux)
         )
+        if self._uses_surface_outflow():
+            self._lock_surface_wall_oxygen(surface_partials_Pa)
+            transport = {
+                **self.overhead_model._transport_geometry(),
+                'pipe_temperature_C': self.overhead_model.resolve_pipe_temperature_C(self.melt),
+                'conductance_temperature_C': self.melt.temperature_C,
+                'pressure_mbar': max(
+                    self.melt.p_total_mbar, math.fsum(surface_partials_Pa.values()) / 100.0,
+                ),
+            }
+        else:
+            transport = self.overhead_model.estimate_transport_state(
+                evap_flux, self.melt,
+                effective_transport_capacity=getattr(
+                    self, '_effective_transport_capacity_this_tick', None,
+                ),
+            )
         surface_partials_mbar = {
             str(species): max(0.0, float(pressure)) / 100.0
             for species, pressure in surface_partials_Pa.items()
@@ -6094,13 +6102,20 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         base_fO2_log = self._current_melt_redox_fO2_log()
         reference_T_K = self._current_melt_redox_reference_T_K()
-        head_o2_mol = max(0.0, float(
-            self.atom_ledger.physical_mol_by_account('process.overhead_gas').get(
-                OXYGEN_SPECIES,
-                0.0,
-            )
-        ))
-        ledger_pO2 = self._headspace_ledger_pO2_bar_from_o2_mol(head_o2_mol)
+        if (
+            exchange_direction == 'redox_source:evaporative_loss'
+            and self._uses_surface_outflow()
+        ):
+            ledger_pO2 = self._surface_backpressure_pO2_bar()
+            head_o2_mol = self._headspace_o2_mol_for_pO2_bar(ledger_pO2)
+        else:
+            head_o2_mol = max(0.0, float(
+                self.atom_ledger.physical_mol_by_account('process.overhead_gas').get(
+                    OXYGEN_SPECIES,
+                    0.0,
+                )
+            ))
+            ledger_pO2 = self._headspace_ledger_pO2_bar_from_o2_mol(head_o2_mol)
         C_m = self._melt_redox_source_capacity_mol_per_ln_fO2(
             fO2_log=base_fO2_log,
             T_K=T_K,
@@ -7357,6 +7372,89 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             return NoColdTrain("runtime_enforcement_disabled"), params.cold_train
         return capacity_from_hardware(params.cold_train), params.cold_train
 
+    def _uses_surface_outflow(self) -> bool:
+        return (
+            self.melt.campaign in EVAPORATION_ROUTE_PHASES
+            and self._overhead_headspace_enabled()
+        )
+
+    def _lock_surface_wall_oxygen(self, partials_Pa: Mapping[str, float]) -> None:
+        # The initial snapshot seeds the sink walk. Once solved, wall
+        # readers use the surface pressure even during ledger staging.
+        # With no flowing oxygen the cover alone is not a solved O2
+        # stream. Keep the pre-credit stock for that stagnant wall.
+        diagnostic = self._surface_backpressure_diagnostic
+        if (OXYGEN_SPECIES in partials_Pa
+                and diagnostic.get('balance_flux_kg_hr', {}).get(OXYGEN_SPECIES, 0.0) > 0.0):
+            pressure = partials_Pa[OXYGEN_SPECIES]
+            self.melt._hour_wall_oxygen_cache = (('surface',), pressure)
+            self.melt._hour_wall_oxygen_locked = True
+            diagnostic['duct_wall_pO2_Pa'] = pressure
+
+    def _surface_transport(self, capacity):
+        from engines.builtin.overhead_bleed import _SurfaceTransport
+        from simulator.overhead import _required_finite_nonnegative_float
+        from simulator.thermal_train import FiniteCapacity
+
+        partials = self._surface_backpressure_partials_Pa
+        solved = math.fsum(partials.values())
+        command = float(self.melt.p_total_mbar or 0.0) * 100.0
+        diagnostic = self._surface_backpressure_diagnostic
+        if solved > command:
+            notice = _SurfaceOverpressureNotice(
+                context='surface_overpressure', commanded_Pa=command, solved_Pa=solved,
+            )
+            diagnostic['overpressure'] = notice
+            diagnostic.setdefault('flags', []).append(notice['context'])
+
+        # The residence time is short compared to one hour. After wall
+        # capture and redox uptake the ledger holds n_start + net source.
+        # Subtract the solved ideal-gas stock p_i [Pa] V [m³] / RT [J/mol].
+        # A cover without enough atoms cannot fund a withdrawal.
+        mol_per_Pa = self._headspace_volume_m3() / (
+            GAS_CONSTANT * self._headspace_temperature_K()
+        )
+        outflow = {
+            sp: max(0.0, amount - partials.get(sp, 0.0) * mol_per_Pa)
+            for sp, amount in self._overhead_holdup_mol().items()
+        }
+        demand = math.fsum(self._overhead_holdup_species_kg(outflow).values())
+        # Report the upstream flow at the solved pressure. Capture and
+        # changes in stock make the terminal withdrawal a different flow.
+        inlet = math.fsum(diagnostic['balance_flux_kg_hr'].values())
+        model = self.overhead_model
+        downstream = model._finite_nonnegative_downstream_pressure_bar(
+            model._downstream_pressure_override or 0.0, 'downstream_pressure_bar',
+        )
+        # Only physical restrictions can withhold the solved withdrawal.
+        # The finite cold train partitions oxygen separately in the bleed.
+        outlet = model._conductance_override
+        if downstream > 0.0 and downstream * PA_PER_BAR >= solved:
+            outlet = 0.0
+        equipment = (
+            capacity.value_kg_hr if isinstance(capacity, FiniteCapacity)
+            else None if capacity.reason == 'runtime_enforcement_disabled' else 0.0
+        )
+        pipe = inlet if outlet is None else 3600.0 * _required_finite_nonnegative_float(
+            outlet, 'overhead_headspace.conductance_kg_s',
+        )
+        limit = min(pipe, equipment) if equipment is not None else pipe
+        withdrawal = demand if outlet is None else min(demand, pipe)
+        if equipment is not None:
+            withdrawal = min(withdrawal, equipment)
+        if withdrawal < demand:
+            outflow = {sp: mol * (withdrawal / demand) for sp, mol in outflow.items()}
+        return _SurfaceTransport(
+            outflow_mol=outflow, pipe_capacity_kg_hr=pipe,
+            equipment_capacity_kg_hr=equipment, effective_capacity_kg_hr=limit,
+            evolved_flux_kg_hr=inlet, retained_holdup_kg=0.0,
+            demand_flux_kg_hr=demand, swallowed_flux_kg_hr=withdrawal,
+            saturation=inlet / limit if limit else (math.inf if inlet else 0.0),
+            upstream_pressure_bar=solved / PA_PER_BAR,
+            downstream_pressure_bar=downstream,
+            binding_cause='controlled_o2_equipment' if limit < pipe else 'pipe',
+        )
+
     def _controlled_o2_transport_capacity(self, evap_flux, *, dt_hr=1.0):
         """Build the live controlled-flow boundary through canonical policy."""
 
@@ -7380,8 +7478,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         capacity_result=None,
         effective_transport_capacity=None,
     ) -> IntentResult:
-        diagnostic = self._overhead_gas_equilibrium_diagnostic()
-        species_kg_for_M_avg = self._overhead_holdup_species_kg()
+        from engines.builtin.overhead_bleed import _SurfaceTransport
+
+        coupled = isinstance(effective_transport_capacity, _SurfaceTransport)
+        p_total_bar = (
+            effective_transport_capacity.upstream_pressure_bar if coupled
+            else self._overhead_gas_equilibrium_diagnostic().get('p_total_bar')
+        )
         configured_downstream_pressure_bar = self._overhead_headspace_config.get(
             'downstream_pressure_bar'
         )
@@ -7392,10 +7495,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 effective_transport_capacity.pipe_capacity_kg_hr / 3600.0
                 if effective_transport_capacity is not None
                 else self._headspace_bleed_conductance_kg_s(
-                    species_kg_for_M_avg=species_kg_for_M_avg,
+                    species_kg_for_M_avg=self._overhead_holdup_species_kg(),
                 )
             ),
-            'p_total_bar': diagnostic.get('p_total_bar'),
+            'p_total_bar': p_total_bar,
             'p_downstream_bar': (
                 configured_downstream_pressure_bar
                 if configured_downstream_pressure_bar is not None
@@ -7451,7 +7554,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         .cavern_capacity_kg
                     ),
                 })
-            if capacity_result is not None:
+            if capacity_result is not None and not coupled:
                 controls['p_total_bar'] = sum(
                     capacity_result.partial_pressures_Pa.values()
                 ) / PA_PER_BAR
@@ -16610,11 +16713,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._surface_backpressure_partials_Pa = {}
         self._surface_backpressure_diagnostic = {}
         self._surface_equilibrium_species_records = []
-        # One wall partial for every reader this hour. It is the
-        # headspace stock of the committed mol, floored by the control
-        # setpoint when the cover is known, and locked before this
-        # hour's vapour credit. A coproduct credited later does not
-        # move route() onto a second value.
+        # Seed the first sink walk with pre-hour stock. Coupled hours
+        # replace this lock with the solved partial before routing.
         from simulator.overhead import (
             clear_hour_wall_oxygen,
             store_hour_wall_oxygen_partial_Pa,
@@ -16769,8 +16869,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         overhead_flux = evap_flux
         inlet_flux = self._c0_capped_transport_inlet(evap_flux)
         self._commit_pending_subsolidus_release()
+        surface_outflow = self._uses_surface_outflow()
         effective_transport_capacity = (
-            self._controlled_o2_transport_capacity(inlet_flux)
+            None if surface_outflow
+            else self._controlled_o2_transport_capacity(inlet_flux)
         )
         self._effective_transport_capacity_this_tick = (
             effective_transport_capacity
@@ -16798,12 +16900,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             overhead_flux = self._route_to_condensation(evap_flux)
             evap_flux = self._ledger_committed_evap_flux_this_tick
             inlet_flux = self._c0_capped_transport_inlet(evap_flux)
-            effective_transport_capacity = (
-                self._controlled_o2_transport_capacity(inlet_flux)
-            )
-            self._effective_transport_capacity_this_tick = (
-                effective_transport_capacity
-            )
+            if not surface_outflow:
+                effective_transport_capacity = (
+                    self._controlled_o2_transport_capacity(inlet_flux)
+                )
+                self._effective_transport_capacity_this_tick = effective_transport_capacity
         if evap_flux.alpha_authority_status_by_species:
             engaged_alpha_authority = dict(
                 getattr(
@@ -16876,11 +16977,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     + same_hour_inlet_o2_mol,
                     max(0.0, float(overhead_o2_mol or 0.0)),
                 )
-        # Re-solve on the producer-committed pipe-inlet flux before Kress reads
-        # pO2. A pre-route solve can match this flux exactly yet still use the
-        # old overhead O2 stock; producer credits and condensation debits have
-        # now changed that stock. Transition stoichiometry supplies O2 to both
-        # this balance and process.overhead_gas, with the inlet already booked.
+        # Re-solve on the committed inlet before Kress. The wall lock
+        # keeps the staged hourly credit out of the pressure calculation.
         surface_partials_Pa = self._surface_backpressure_vector_for_flux(
             inlet_flux
         )
@@ -16893,7 +16991,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             **dict(self._surface_backpressure_diagnostic or {}),
             'committed_flux_balance': True,
             'balance_flux_kg_hr': dict(
-                self._surface_backpressure_source_flux(evap_flux).species_kg_hr
+                self._surface_backpressure_source_flux(inlet_flux).species_kg_hr
             ),
             'partial_pressures_Pa': dict(surface_partials_Pa),
         }
@@ -16902,6 +17000,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             for species, pressure in surface_partials_Pa.items()
             if pressure > 0.0
         }
+        if surface_outflow:
+            self._lock_surface_wall_oxygen(surface_partials_Pa)
         self._settle_evaporative_redox_after_batch(
             same_hour_inlet_o2_mol=same_hour_inlet_o2_mol,
         )
@@ -16925,6 +17025,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         configured_capacity, _cold_train = self._cold_train_capacity_policy()
         bleed_result = None
         if finite_headspace_enabled:
+            if surface_outflow:
+                effective_transport_capacity = self._surface_transport(configured_capacity)
+                self._effective_transport_capacity_this_tick = effective_transport_capacity
             bleed_result = self._dispatch_overhead_bleed(
                 capacity_result=capacity_result,
                 effective_transport_capacity=effective_transport_capacity,

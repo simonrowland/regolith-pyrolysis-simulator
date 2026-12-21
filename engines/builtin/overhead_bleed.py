@@ -55,6 +55,13 @@ class EffectiveTransportCapacity:
     binding_cause: str
 
 
+@dataclass(frozen=True)
+class _SurfaceTransport(EffectiveTransportCapacity):
+    """Species withdrawals from the committed one-hour surface balance."""
+
+    outflow_mol: dict[str, float]
+
+
 def controlled_flow_capacity(
     *,
     pipe_capacity_kg_hr: float,
@@ -511,6 +518,12 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
         conductance = max(0.0, float(conductance_raw or 0.0))
         dt_hr = max(0.0, float(controls.get("dt_hr", 1.0)))
         flow_capacity = controls.get("effective_transport_capacity")
+        if isinstance(flow_capacity, _SurfaceTransport):
+            return {
+                species: min(mol, flow_capacity.outflow_mol[species])
+                for species, mol in holdup_mol.items()
+                if flow_capacity.outflow_mol.get(species, 0.0) > 0.0
+            }
         if isinstance(flow_capacity, EffectiveTransportCapacity):
             # The shared boundary already resolved the one allowed mass flow.
             # Downstream pressure is its diagnostic inversion only; it must
