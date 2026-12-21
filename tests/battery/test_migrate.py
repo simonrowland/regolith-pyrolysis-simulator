@@ -10172,6 +10172,71 @@ def _series_census(
     return census, mismatches, n_numeric, n_unavailable, per_source
 
 
+@pytest.mark.parametrize(
+    "source, count",
+    [
+        ("shornikov-2016-cao-mgo-silicate", 25),
+        ("kems-007-costa-2015", 20),
+        ("kems-022-demaria-1971", 8),
+    ],
+)
+def test_only_located_legacy_points_need_id_continuity(tmp_path, monkeypatch, source, count):
+    from simulator.battery import stable_ids
+
+    table = stable_ids._LOCATED_POINT_CONTINUITY
+    assert sum(map(len, table.values())) == 53
+    legacy = {
+        stable_ids.series_point_id(parent, temperature=t, extra=f"h={suffix}")
+        for parent, entries in table.items() if parent.startswith(source + "::")
+        for (t, _), suffix in entries.items()
+    }
+    assert len(legacy) == count
+
+    def ids(directory):
+        result = _migrate_real_extract(
+            tmp_path / directory, source + ".yaml", use_repository_index_row=True,
+        )
+        return set(result.observations)
+
+    current = ids("current")
+    monkeypatch.setattr(stable_ids, "_LOCATED_POINT_CONTINUITY", {})
+    ordinary = ids("ordinary")
+    assert current - ordinary == legacy
+    assert len(ordinary - current) == count
+
+
+def test_costa_distinct_located_points_keep_distinct_ids():
+    from simulator.battery import migrate, stable_ids
+
+    source = "kems-007-costa-2015"
+    name = "costa_2015_mg_partial_pressure_re_piacente_comparator"
+    path = REPO_ROOT / "data" / "literature" / "extracts" / (source + ".yaml")
+    doc = yaml.safe_load(path.read_text())
+    obs = next(
+        row for _, row in migrate.iter_extract_observations(doc)
+        if row.get("observation_id") == name
+    )
+    original = obs["values"]["points"][0]
+    for parent in (source + "::" + name, "new-source::mg-series"):
+        for temperature in (original["T_K"], 1920):
+            row = dict(original, T_K=temperature)
+            vector = deepcopy(row)
+            vector["point_conditions"]["composition"]["state"]["value"]["components"] = [
+                ["MgO", "0.59"], ["FeO", "0.07"], ["SiO2", "0.34"],
+            ]
+            relocated = deepcopy(row)
+            relocated["point_conditions"]["composition"]["locator"]["table"] = "B"
+            flagged = dict(row, flag="independent flag")
+            ids = {
+                stable_ids.series_point_id(
+                    parent, temperature=temperature,
+                    extra=stable_ids.series_row_extra(point, parent_id=parent),
+                )
+                for point in (row, vector, relocated, flagged)
+            }
+            assert len(ids) == 4
+
+
 def test_candidate_migration_preserves_green_ids_for_related_sources(
     tmp_path: Path,
 ) -> None:
