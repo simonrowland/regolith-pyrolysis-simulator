@@ -1579,8 +1579,21 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     assert abs(
         retained_total_kg - (demand_kg_hr - released_kg_hr)
     ) <= _NONTRIVIAL_FLUX_KG_HR
-    # Overhead bleed credits O2 after the cap. That credit is not in the
-    # admitted vapour flux, and it is the only extra cleaned-melt debit.
+    # The one-hour release counts the full oxide vapour. Condensation
+    # returns O2 to the gas (4 CrO2 -> 2 Cr2O3 + O2 and 4 CrO3 ->
+    # 2 Cr2O3 + 3 O2), which Fe reabsorbs. In kg, melt loss therefore
+    # equals vapour + bleed + gas stock change minus this return. With
+    # no condensation or stock change only vapour and bleed remain.
+    returned_o2_kg = math.fsum(
+        lot.species_kg.get(OXYGEN_SPECIES, 0.0)
+        for transition in sim.atom_ledger.transitions
+        if transition.reason in ("condense_CrO2", "condense_CrO3")
+        for lot in transition.credits if lot.account == "process.overhead_gas"
+    )
+    assert returned_o2_kg > 0.0
+    assert sim.atom_ledger.kg_by_account("process.overhead_gas").get(
+        OXYGEN_SPECIES, 0.0
+    ) == 0.0
     bleed_o2_kg = 0.0
     for transition in sim.atom_ledger.transitions:
         if transition.reason != "overhead_bleed":
@@ -1592,7 +1605,7 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     )
     assert abs(snapshot.melt_mass_kg - source_after_kg) <= _NONTRIVIAL_FLUX_KG_HR
     assert abs(
-        (source_before_kg - source_after_kg) - (released_kg_hr + bleed_o2_kg)
+        (source_before_kg - source_after_kg) - (released_kg_hr + bleed_o2_kg - returned_o2_kg)
     ) <= _NONTRIVIAL_FLUX_KG_HR
     assert sim._subsolidus_pending_release is None
     assert snapshot.mass_balance_error_pct <= 5.0e-12
