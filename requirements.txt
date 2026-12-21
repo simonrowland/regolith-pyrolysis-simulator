@@ -8,7 +8,7 @@ pandas
 psutil
 threadpoolctl>=3.1  # reads and limits the BLAS thread pool (thread policy)
 optuna==4.8.0  # recipe optimizer strategies
-openimcc @ git+https://github.com/simonrowland/openimcc@9afdd1d5c8565215bc5b4df46e209e0cf192915b  # high-temperature melt activities
+openimcc @ git+https://github.com/simonrowland/openimcc@c1ba626c306a74cb6301afcca994338357fe444a  # high-temperature melt activities
 # PetThermoTools, Thermobar, PySulfSat and VapoRock are installed
 # editable by install-engines.py; ThermoEngine requires its native
 # build. Run that provisioning stage after base dependency sync.
