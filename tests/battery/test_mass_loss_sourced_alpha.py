@@ -887,13 +887,13 @@ def test_real_r11_corner_bounds_reach_gate(
     # assumed alpha=1 on the actual point trajectory; the independent corner
     # and preheat rectangle are excluded. Algebra: C = Σ(n_evap × mol oxide /
     # mol gas × kg oxide/mol), and the one-sided interval is [L-C, L]. Units
-    # are mol × kg/mol = kg. The Studio receipt gives L=7.426127593303316e-5 kg
-    # and C=2.3355563984650746e-6 kg, so C/L≈3.145%; [L-C,L]≈[7.19257e-5,
-    # 7.42613e-5] kg. This is below the old 2.54355e-6 kg independent corner.
+    # are mol × kg/mol = kg. The OpenIMCC 9afdd1d5 Studio run on cedd8b5569
+    # gives C/L≈3.161% and [L-C,L]≈[7.08691e-5, 7.31827e-5] kg.
+    # C is below the old 2.54355e-6 kg independent corner.
     # rel=1e-10 allows binary64 summation roundoff while distinguishing those
     # physically different quantities by over 8%.
-    expected_point_loss_kg = 7.426127593303316e-5
-    expected_alpha_loss_kg = 2.3355563984650746e-6
+    expected_point_loss_kg = 7.318266290353814e-5
+    expected_alpha_loss_kg = 2.3135710869426063e-6
     assert bound["point_loss_kg"] == pytest.approx(expected_point_loss_kg, rel=1e-10)
     assert alpha_loss == pytest.approx(expected_alpha_loss_kg, rel=1e-10)
     assert alpha_fraction == pytest.approx(
