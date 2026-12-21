@@ -1472,10 +1472,6 @@ def _pre_rg_effective_pressure_source(
         getattr(equilibrium, 'vapor_pressures_Pa', {}),
         **shadow_kwargs,
     )
-    # A closed peer publication can omit a cap-proven carrier without
-    # changing its pre-RG claim. Its prior value admits it for repricing only.
-    for species, pressure in getattr(equilibrium, '_cap_pressure_claims', {}).items():
-        effective_pressures.setdefault(species, pressure)
     temperature_C = float(getattr(equilibrium, 'temperature_C', math.inf))
     physical_zero_reason = None
     if (
@@ -4243,10 +4239,7 @@ class EvaporationMixin:
                 cap_proof=(dict(proof) if isinstance(proof, Mapping) else None),
                 source_reaction_fO2_bar=initial_source_fO2,
                 transport_pO2_bar=initial_transport_pO2,
-                fresh_required=(
-                    state == 'zero_by_physics'
-                    or species in getattr(equilibrium, '_cap_pressure_claims', {})
-                ),
+                fresh_required=state == 'zero_by_physics',
             )
         self._last_vapour_carrier_snapshots = snapshots
         unknown_absence_snapshot_species = (
@@ -5435,18 +5428,6 @@ class EvaporationMixin:
                     published, _ = _finite_live_map(
                         getattr(equilibrium, 'vapor_pressures_Pa', None)
                     )
-                # Keep the original claim on this equilibrium, never the
-                # unclosed price or a synthetic zero in the published map.
-                claims = dict(getattr(equilibrium, '_cap_pressure_claims', {}))
-                for species in cap_proofs & unclosed_species:
-                    prior = effective_pressure_source.pressure_pa(species)
-                    if prior is not None:
-                        claims[species] = prior
-                if claims:
-                    equilibrium._cap_pressure_claims = {
-                        species: prior for species, prior in claims.items()
-                        if species not in published
-                    }
             else:
                 # Without redispatch the initial effective source is still
                 # the publication from which the batch selected its prices.

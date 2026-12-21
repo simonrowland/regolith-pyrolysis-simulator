@@ -4246,18 +4246,20 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             transitions_before_capacity = len(
                 capacity_sim.atom_ledger.transitions
             )
+            # Keep the step's equilibrium source pristine across independent runs.
             active_provider_path[0] = "capacity"
+            capacity_equilibrium = capacity_sim._get_equilibrium()
             if "unavailable_parent" in active_states and not step_requestable_species:
                 # No valid stoichiometry remains for the auxiliary map.
                 with pytest.raises(AccountingError, match="requires parent_oxide"):
-                    capacity_sim._compute_capacity_coupling_shadow_impl(case_equilibrium)
+                    capacity_sim._compute_capacity_coupling_shadow_impl(capacity_equilibrium)
                 assert capacity_sim.atom_ledger.mol_by_account() == ledger_before_capacity
                 assert len(capacity_sim.atom_ledger.transitions) == transitions_before_capacity
                 continue
             try:
                 capacity_result = (
                     capacity_sim._compute_capacity_coupling_shadow_impl(
-                        case_equilibrium
+                        capacity_equilibrium
                     )
                 )
                 if isinstance(capacity_result, CapacityShadowRefusal):
@@ -4297,7 +4299,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             live_refusal = None
             active_provider_path[0] = "live"
             try:
-                live_flux = sim._calculate_evaporation(case_equilibrium)
+                live_flux = sim._calculate_evaporation(sim._get_equilibrium())
             except EvaporationFluxRefusal as exc:
                 live_refusal = exc
             live_overlay = copy.deepcopy(
