@@ -2,8 +2,8 @@
 
 The free-evaporation integrator is the owner. Oxide rows score through
 score_store. Cr2O3 and MnO are held out of the OpenIMCC activity call and
-flagged. Na2O, K2O and Rb2O are not spectators. A missing NaO, KO or Rb
-channel stays a refusal. A stub is used only where the probe has to move
+flagged. Na2O, K2O and Rb2O are not spectators. Missing IA channels are disclosed.
+Only a cell with no channel for its measured oxide refuses on that basis. A stub is used only where the probe has to move
 the integrator's returned composition or the engine call itself.
 
 In-domain Hashimoto numbers stay on
@@ -212,6 +212,10 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
     }
     assert len(zero_rows) == 36
     silica = zhang_rows[ZHANG_SIO2]
+    rubidium = next(
+        row for row in zhang_rows.values()
+        if row.identity.species.formula == "Rb2O" and row.locator.note == silica.locator.note
+    )
     context = ScoreContext(
         works={**neuman.works, **zhang.works},
         experiments={**neuman.experiments, **zhang.experiments},
@@ -219,6 +223,7 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
             cao.observation_id: cao,
             barium.observation_id: barium,
             silica.observation_id: silica,
+            rubidium.observation_id: rubidium,
             **zero_rows,
         },
         root=ROOT,
@@ -238,10 +243,8 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
     assert "evaporation_negligible_next_to=Na,K,Fe" in openimcc_spectator
     assert "volatile_not_inert" not in openimcc_spectator
     assert "Rb2O" not in openimcc_spectator
-    assert analytical.numeric is None
-    assert analytical.refusal.detail["reason"] == "residue_pressure_channels_missing"
-    analytical_detail = str(analytical.refusal.detail["detail"])
-    assert "NaO" in analytical_detail and "KO" in analytical_detail
+    # IA can now reach the independent pressure-law validation.
+    assert analytical.refusal.detail["reason"] == "residue_pressure_law_exponent_mismatch"
     assert "residue_spectator:" not in "\n".join(
         notice.reason for notice in analytical.notices
     )
@@ -258,18 +261,25 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
     # Rb2O now reaches the package as a registered trace component.
     assert zhang_openimcc.numeric is not None
     assert zhang_openimcc.refusal is None
-    for row in (analytical, zhang_analytical):
-        assert {"AlSiO", "Si2O2"} <= {
-            n.reason.split()[0] for n in row.notices if n.kind is NoticeKind.INPUT_OMITTED
+    assert zhang_analytical.refusal.detail["reason"] == "residue_pressure_law_exponent_mismatch"
+    rb = _by_engine(residuals, rubidium.observation_id)[Engine.INTERNAL_ANALYTICAL.value]
+    assert rb.numeric is None and rb.refusal.detail["reason"] == "channel_missing"
+    assert "Rb2O" in str(rb.refusal.detail)
+    for row in (analytical, zhang_analytical, rb):
+        omitted = {
+            n.reason.split()[0]: n for n in row.notices
+            if n.kind is NoticeKind.INPUT_OMITTED and "omitted from residue flux" in n.reason
         }
-    assert zhang_analytical.numeric is None
-    assert (
-        zhang_analytical.refusal.detail["reason"]
-        == "residue_pressure_channels_missing"
-    )
-    zhang_detail = str(zhang_analytical.refusal.detail["detail"])
-    assert "NaO" in zhang_detail and "KO" in zhang_detail
-    assert "Rb" in zhang_detail
+        assert {"AlSiO", "Si2O2", "NaO", "KO"} <= omitted.keys()
+        assert FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND in flagged_strata(tuple(omitted.values()))
+        if row is analytical:
+            assert "0.00139001" in omitted["NaO"].reason
+        else:
+            assert {"Rb", "RbO", "Rb2O"} <= omitted.keys()
+            assert "OpenIMCC" in omitted["Rb"].reason
+            assert "langmuir" in omitted["Rb"].reason
+            assert "0.195527" in omitted["Rb"].reason
+            assert "0.384679" in omitted["Rb"].reason
     zero_ids = set(zero_rows)
     zero_residuals = [
         residual for residual in residuals if residual.reference in zero_ids
@@ -283,6 +293,21 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
         )
         for residual in zero_residuals
     )
+
+
+def test_printed_method_produces_flagged_ia_residue_with_partial_channels():
+    from simulator.battery.score import _langmuir_residue_prediction
+
+    context = load_score_context(sources=(NEUMAN_SOURCE,))
+    # The printed levitation method supplies buffered oxygen. The congruent
+    # vacuum preset independently fails IA's pressure exponent check above.
+    result = _langmuir_residue_prediction(
+        context, context.observations[NEUMAN_CAO], Engine.INTERNAL_ANALYTICAL, {}
+    )
+    assert result.value is not None and result.value > 0, result.refusal_detail
+    omissions = tuple(n for n in result.notices if n.kind is NoticeKind.INPUT_OMITTED)
+    assert {"NaO", "KO"} <= {n.reason.split()[0] for n in omissions}
+    assert FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND in flagged_strata(omissions)
 
 
 @pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
@@ -1282,7 +1307,7 @@ def test_zero_spectator_matches_the_in_domain_engine_call(
     assert not any(flag.startswith("residue_spectator:") for flag in rubidium_flags)
 
 
-def test_missing_alkali_channels_stay_refusals(
+def test_pressure_callback_rejects_missing_required_keys_after_selection(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from simulator.diagnostic_helpers import binary_pot_battery

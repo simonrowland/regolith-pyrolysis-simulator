@@ -958,6 +958,39 @@ def test_markova_bracket_top_callback_zeroes_recorded_al_omission(
     assert "BuiltinVaporPressureProvider.below_reporting_threshold_omissions" in notice.reason
 
 
+def test_ia_flux_selection_uses_catalog_for_every_package_channel(monkeypatch):
+    import openimcc
+    from simulator.battery import residue, score
+    from simulator.battery.enums import NoticeKind
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    pack = openimcc.load_gas_datapack()
+    parents = ("SiO2", "Al2O3", "Na2O", "K2O", "Rb2O", "ZrO2")
+    channels, _ = battery._openimcc_gas_channels_and_omission_notices(parents, pack)
+    missing = {"AlSiO", "Si2O2", "NaO", "KO", "Rb", "RbO", "Rb2O", "Zr", "ZrO", "ZrO2"}
+    quantity = Quantity.RESIDUE_COMPONENT_COMPOSITION
+
+    def check_selection():
+        notices = []
+        selected = residue._residue_flux_channels("internal-analytical", channels, notices, quantity)
+        assert {name for name, _ in selected} == {name for name, _ in channels} - missing
+        assert {n.reason.split()[0] for n in notices if n.kind is NoticeKind.INPUT_OMITTED} == missing
+        assert score.FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND in score.flagged_strata(notices)
+        assert residue._residue_flux_channels("openimcc", channels, [], quantity) == tuple(channels)
+
+    check_selection()
+    original = residue._residue_catalog_match
+
+    def old_rule(species, *args, **kwargs):
+        if species not in {"Si2O2", "AlSiO"}:
+            return species, {}
+        return original(species, *args, **kwargs)
+
+    monkeypatch.setattr(residue, "_residue_catalog_match", old_rule)
+    with pytest.raises(AssertionError):
+        check_selection()
+
+
 def test_real_callback_refuses_channel_the_provider_did_not_omit():
     """A required key with no omission record is still a missing channel."""
     from simulator.accounting.formulas import parse_formula

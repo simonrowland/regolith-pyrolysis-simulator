@@ -28,6 +28,7 @@ from simulator.battery.records import (
     Value, nominal_pressure_pa,
 )
 from simulator.battery.enums import NoticeKind, Quantity, ValueKind
+from simulator.battery.source_declarations import NEUMAN_2026_SOURCE_ID, ZHANG_2021_SOURCE_ID
 from simulator.source_ids import (
     HASHIMOTO_SOURCE_ID,
     RICHTER_CAI_SOURCE_ID,
@@ -1613,28 +1614,111 @@ def _append_omission_notices(notices: list[Any], callbacks: Mapping[Any, Any]) -
                 notices.append(notice)
 
 
+_RESIDUE_FLUX_OMISSION = " omitted from residue flux: "
+
+# t-2139, cedd8b5569 / OpenIMCC 9afdd1d5. Row-weighted median and maximum
+# of each channel's integrated molar share on the documented trajectory.
+# The Langmuir projection and bulk mass loss have different row populations.
+_FLUX_CENSUS = {
+    (NEUMAN_2026_SOURCE_ID, "langmuir"): {
+        "NaO": (0.000131704, 0.00139001), "KO": (0.0, 0.0),
+    },
+    (ZHANG_2021_SOURCE_ID, "langmuir"): {
+        "NaO": (0.0, 3.00243e-5), "KO": (0.0, 0.0),
+        "Rb": (0.195527, 0.384679), "RbO": (0.0, 3.99004e-5), "Rb2O": (0.0, 0.0),
+    },
+    (ZHANG_2021_SOURCE_ID, "mass-loss"): {
+        "NaO": (1.12562e-5, 3.00243e-5), "KO": (0.0, 0.0),
+        "Rb": (0.180758, 0.384679), "RbO": (1.31194e-5, 3.99004e-5), "Rb2O": (0.0, 0.0),
+    },
+}
+
+
+def _residue_flux_reason(omission: Mapping[str, str]) -> str:
+    return f"{omission['channel']}{_RESIDUE_FLUX_OMISSION}{omission['reason']}"
+
+
+def _residue_flux_notice(
+    omission: Mapping[str, str], quantity: Quantity, origin: str,
+    *, source_id: str | None = None, route: str = "",
+) -> Notice:
+    species = omission["channel"]
+    reason = _residue_flux_reason(omission)
+    fraction = _FLUX_CENSUS.get((source_id, route), {}).get(species)
+    if fraction is not None:
+        median, maximum = fraction
+        reason += (
+            f"; OpenIMCC 9afdd1d5 census ({source_id}, {route}) integrated molar "
+            f"flux fraction median={median:g}, max={maximum:g} (across rows)"
+        )
+    return Notice(
+        kind=NoticeKind.INPUT_OMITTED, affected_quantities=(quantity,),
+        reason=reason, origin=origin,
+    )
+
+
+def _unmodelled_residue_parents(
+    inventory: Mapping[str, float], channels: Sequence[tuple[str, Sequence[Any]]],
+) -> set[str]:
+    parents = {reaction[0] for _, reaction in channels}
+    return {oxide for oxide, n in inventory.items() if n > 0 and oxide not in parents}
+
+
+def _require_residue_channel(
+    engine: str,
+    element: str,
+    initial: Mapping[str, object],
+    not_modelled: frozenset[str],
+) -> None:
+    """Refuse a measured oxide or element retained solely for lack of a channel."""
+
+    if not not_modelled:
+        return
+    hosts: list[str] = []
+    for oxide, amount in initial.items():
+        try:
+            value = float(amount)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(value) or value <= 0.0:
+            continue
+        atoms, _molar_mass = _formula_terms(str(oxide))
+        if atoms.get(element, 0.0) > 0.0:
+            hosts.append(str(oxide))
+    if element in not_modelled or (hosts and all(oxide in not_modelled for oxide in hosts)):
+        raise ResidueInventoryRefusal(
+            "channel_missing", f"no evaporation channel for {element} on {engine}"
+        )
+
+
 def _residue_flux_channels(
     engine: str,
     channels: Sequence[tuple[str, Sequence[Any]]],
     notices: list[Notice],
     quantity: Quantity,
+    *,
+    source_id: str | None = None,
+    route: str = "knudsen",
 ) -> tuple[tuple[str, Sequence[Any]], ...]:
-    """The shared gas pack added two channels without IA pressure laws.
+    """Select before pressure evaluation, oxygen balance and inventory debit."""
+    if engine != "internal-analytical":
+        return tuple(channels)
+    from simulator.chemistry.langmuir_knudsen import _vapor_pressure_data
 
-    Drop these before constructing both the pressure callback and the debit
-    terms. Other missing IA channels retain their existing refusal semantics.
-    """
+    catalog = _residue_catalog_rows(_vapor_pressure_data())
     selected = []
+    omissions: list[dict[str, str]] = []
     for species, reaction in channels:
-        if engine == "internal-analytical" and species in {"Si2O2", "AlSiO"}:
-            notices.append(Notice(
-                kind=NoticeKind.INPUT_OMITTED,
-                affected_quantities=(quantity,),
-                reason=f"{species} omitted from residue flux: no internal-analytical pressure law",
-                origin="residue flux channel selection",
-            ))
-        else:
+        # O and O2 have their own pressure projections, independent of the melt.
+        if species in _OXYGEN_CHANNELS or _residue_catalog_match(
+            species, reaction[0], catalog, omissions, "no internal-analytical pressure law"
+        ) is not None:
             selected.append((species, reaction))
+    notices.extend(
+        _residue_flux_notice(
+            item, quantity, "residue flux channel selection", source_id=source_id, route=route
+        ) for item in omissions
+    )
     return tuple(selected)
 
 
@@ -3287,6 +3371,10 @@ def predict_knudsen_residue_composition(
         gas_channels = _residue_flux_channels(
             engine, gas_channels, notices, Quantity.RESIDUE_COMPONENT_COMPOSITION
         )
+        if engine == "internal-analytical":
+            provenance["not_modelled_oxides"] = sorted(
+                _unmodelled_residue_parents(initial, gas_channels)
+            )
         channels = tuple(ResidueChannel(str(s), str(s), parent, 1.0,
                         "near-saturated molecular effusion; common orifice factor cancels")
                          for s, (parent, _, _) in gas_channels)
@@ -3322,8 +3410,7 @@ def predict_knudsen_residue_composition(
         )
         return {
             "composition_wt_pct": composition, "linear_temperature_diagnostic": diagnostic,
-            "measured_mass_loss_fraction": target, "temperature_path": path,
-            "oxygen_sources": oxygen_sources, "notices": tuple(notices),
+            **provenance, "notices": tuple(notices),
             "initial_inventory_mol": dict(initial),
             "final_inventory_mol": dict(primary.residue_mol),
             "retained_oxygen_atoms_mol": primary.retained_oxygen_atoms_mol,
@@ -4284,7 +4371,9 @@ def _predict_mass_loss_fraction_after_duration(
     )
     omission_notices: list[Notice] = []
     gas_channels = _residue_flux_channels(
-        engine, gas_channels, omission_notices, Quantity.MASS_LOSS_FRACTION
+        engine, gas_channels, omission_notices, Quantity.MASS_LOSS_FRACTION,
+        source_id=getattr(observation, "source_id", None),
+        route="langmuir" if project_composition else "mass-loss",
     )
     if omissions and not use_bounds:
         raise ResidueInventoryRefusal("residue_gas_channel_missing", str(omissions))
@@ -4299,12 +4388,15 @@ def _predict_mass_loss_fraction_after_duration(
         experiment, float(temperature_K), duration_s
     )
     metadata: dict[str, str] = {}
-    modelled_parents = {parent for _species, (parent, *_rest) in gas_channels}
+    unmodelled = _unmodelled_residue_parents(initial_inventory_mol, gas_channels)
     not_modelled = {
         oxide: amount * _formula_terms(oxide)[1]
-        for oxide, amount in initial_inventory_mol.items()
-        if amount > 0.0 and oxide not in modelled_parents
+        for oxide, amount in initial_inventory_mol.items() if oxide in unmodelled
     }
+    if project_composition and engine == "internal-analytical" and unmodelled:
+        # Preserve the per-cell channel decision even if a later root fails
+        # on another species shared by the whole trajectory.
+        provenance["not_modelled_oxides"] = sorted(unmodelled)
     unsupported_mass = math.fsum(not_modelled.values())
     if not_modelled:
         flags.add("mass_loss_not_modelled: missing evaporation channel; retain at initial inventory "
@@ -5166,16 +5258,20 @@ def _residue_catalog_match(
     species: str,
     parent: str,
     catalog_rows: Sequence[tuple[str, Mapping[str, Any]]],
+    omissions: list[dict[str, str]],
+    missing_reason: str,
 ) -> tuple[str, Mapping[str, Any]] | None:
     """Prefer the first active row. A reporting-only row still has a pressure law."""
     dormant = None
     for name, row in catalog_rows:
-        if row.get("formula") != species or row.get("parent_oxide") != parent:
+        if not parent or row.get("formula") != species or row.get("parent_oxide") != parent:
             continue
         if row.get("flux_dormant") is not True:
             return name, row
         if dormant is None:
             dormant = name, row
+    if dormant is None:
+        omissions.append({"channel": species, "reason": missing_reason})
     return dormant
 
 
@@ -5266,12 +5362,10 @@ def _hashimoto_run_setup(
     for species, (parent, _parent_moles, _pO2_exponent) in gas_channels:
         if not parent:
             continue
-        match = _residue_catalog_match(species, parent, catalog_rows)
+        match = _residue_catalog_match(
+            species, parent, catalog_rows, flux_omissions, "hashimoto_runtime_catalog_channel_missing"
+        )
         if match is None:
-            flux_omissions.append({
-                "channel": species,
-                "reason": "hashimoto_runtime_catalog_channel_missing",
-            })
             continue
         catalog_matches[species] = match
 
@@ -6292,8 +6386,8 @@ def _predict_sossi_residue_cohort(
         if not math.isfinite(buffered_logp) or buffered_logp > 0.0:
             raise ResidueInventoryRefusal("oxygen_condition_invalid", experiment_id)
 
+        flux_omissions: list[dict[str, str]] = []
         selected_channels: list[tuple[str, str, float, str]] = []
-        gas_omissions = list(omissions)
         missing_elements: list[str] = []
         for parent in inventory:
             available = [
@@ -6306,16 +6400,15 @@ def _predict_sossi_residue_cohort(
                 and row.get("flux_dormant") is not True
             ]
             for species, channel_parent, _reaction_n, _reaction_o2 in available:
-                match = _residue_catalog_match(species, channel_parent, catalog_rows)
+                match = _residue_catalog_match(
+                    species, channel_parent, catalog_rows, flux_omissions,
+                    f"no active catalog row for {channel_parent}",
+                )
                 if match is None:
-                    gas_omissions.append({
-                        "kind": NoticeKind.INPUT_OMITTED.value,
-                        "reason": f"{species} omitted from residue flux: no active catalog row for {channel_parent}",
-                    })
                     continue
                 catalog_name, catalog_row = match
                 evaluated = _residue_catalog_alpha(
-                    catalog_name, catalog_row, temperature_K, alpha_specs, []
+                    catalog_name, catalog_row, temperature_K, alpha_specs, flux_omissions
                 )
                 if evaluated is None:
                     continue
@@ -6760,7 +6853,10 @@ def _predict_sossi_residue_cohort(
                     ],
                     "geometry_sensitivity_band_ppm": bands,
                     "integration": geometry_refinement,
-                    "gas_channel_omissions": tuple(gas_omissions),
+                    "gas_channel_omissions": tuple(omissions) + tuple(
+                        {"kind": NoticeKind.INPUT_OMITTED.value, "reason": _residue_flux_reason(item)}
+                        for item in flux_omissions
+                    ),
                     "channel_missing_elements": tuple(missing_elements),
                     "not_modelled": not_modelled_by_element,
                     "not_modelled_oxides": not_modelled_oxides,

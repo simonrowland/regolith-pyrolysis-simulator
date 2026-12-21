@@ -3097,6 +3097,15 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE)
     if NoticeKind.STATED_DEFAULT.value in kinds:
         strata.append(FLAGGED_STRATUM_STATED_DEFAULT)
+    if NoticeKind.INPUT_OMITTED.value in kinds:
+        from simulator.battery.residue import _RESIDUE_FLUX_OMISSION
+
+        if any(
+            kind == NoticeKind.INPUT_OMITTED.value
+            and isinstance(reason, str) and _RESIDUE_FLUX_OMISSION in reason
+            for kind, reason, _band in notices
+        ):
+            kinds.add(NoticeKind.OUT_OF_CERTIFIED_BAND.value)
     if NoticeKind.OUT_OF_CERTIFIED_BAND.value in kinds:
         strata.append(FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND)
     if NoticeKind.OUT_OF_GAMMA_DOMAIN.value in kinds:
@@ -19897,6 +19906,20 @@ def _residue_prediction_cache_entry(
     return cache.get(key)
 
 
+def _catalog_omission_notices(
+    provenance: Mapping[str, object], quantity: Quantity, origin: str
+) -> tuple[Notice, ...]:
+    from simulator.battery.residue import _residue_flux_notice
+
+    return tuple(
+        _residue_flux_notice(item, quantity, origin)
+        for item in provenance.get("runtime_catalog_omissions", ())
+    ) + tuple(
+        _omission_notice(quantity, row["reason"])
+        for row in provenance.get("gas_channel_omissions", ())
+    )
+
+
 def _hashimoto_engine_floor_inversion_notices(
     engine: Engine, diagnostics: object
 ) -> tuple[Notice, ...]:
@@ -20190,13 +20213,9 @@ def _hashimoto_residue_prediction(
                 band="1973-2273 K; engine tip 191960ce8",
             )
         ]
-        for omission in primary_provenance.get("runtime_catalog_omissions", ()):
-            notices.append(Notice(
-                kind=NoticeKind.INPUT_OMITTED,
-                affected_quantities=(reported_quantity,),
-                reason=f"{omission['channel']} omitted from residue flux: {omission['reason']}",
-                origin="hashimoto-residue-r4",
-            ))
+        notices.extend(_catalog_omission_notices(
+            primary_provenance, reported_quantity, "hashimoto-residue-r4"
+        ))
         notices.extend(
             _hashimoto_engine_floor_inversion_notices(
                 engine,
@@ -20338,12 +20357,14 @@ def _knudsen_residue_prediction(
         _duration_seconds_with_source,
         _printed_fm_definition,
         _projected_element_retention_ratio,
+        _require_residue_channel,
         predict_knudsen_residue_composition,
     )
 
     experiment = context.experiments.get(reference.experiment_id)
     duration_s = None
     duration_source = None
+    notices = ()
     try:
         cache_source_id = (
             f"knudsen:{reference.experiment_id}:{reference.identity.temperature_K}:"
@@ -20366,6 +20387,15 @@ def _knudsen_residue_prediction(
                     cache, cache_source_id, engine, value=result
                 )
         provenance = {k: v for k, v in result.items() if k != "notices"}
+        # The extent cache is shared by oxide and element-retention cells.
+        notices = tuple(
+            replace(n, affected_quantities=(reported_quantity,))
+            if n.kind is NoticeKind.INPUT_OMITTED else n for n in result["notices"]
+        )
+        _require_residue_channel(
+            engine.value, reference.identity.species.formula, result.get("initial_inventory_mol") or {},
+            frozenset(result.get("not_modelled_oxides", ())),
+        )
         if is_retention:
             duration_s, duration_source = _duration_seconds_with_source(
                 experiment, reference
@@ -20440,7 +20470,7 @@ def _knudsen_residue_prediction(
             execution=Execution(state=ExecutionState.PRODUCED, call_evidence=f"{engine.value}:knudsen_residue_extent"),
             value=Decimal(str(value)), unit=QUANTITY_UNITS[reported_quantity],
             coefficient_sources=ENGINE_COEFFICIENT_SOURCES[engine], lineage_complete=False,
-            notices=tuple(result["notices"]) + _consumed_composition_notices(
+            notices=notices + _consumed_composition_notices(
                 reference, experiment.sample.initial_composition
             ),
             identity=reference.identity,
@@ -20464,7 +20494,7 @@ def _knudsen_residue_prediction(
             coefficient_sources=ENGINE_COEFFICIENT_SOURCES[engine], lineage_complete=False,
             refusal_reason=refusal,
             refusal_detail={**getattr(exc, "provenance", {}), "reason": exc.reason, "detail": exc.detail},
-            notices=getattr(exc, "notices", ()), identity=reference.identity,
+            notices=getattr(exc, "notices", notices), identity=reference.identity,
         )
 
 
@@ -20508,6 +20538,7 @@ def _sossi_residue_prediction(
             },
             identity=reference.identity,
         )
+    flux_notices: tuple[Notice, ...] = ()
     cohort = _residue_prediction_cache_entry(
         cache, _SOSSI_SOURCE_ID, engine, cohort_selection
     )
@@ -20614,6 +20645,9 @@ def _sossi_residue_prediction(
         prediction = cohort.get(short_id)
         if prediction is None:
             raise ValueError("sossi_prediction_row_missing")
+        flux_notices = _catalog_omission_notices(
+            prediction.provenance, reported_quantity, "sossi-residue-r5"
+        )
         run_refusal = prediction.provenance.get("run_refusal")
         if isinstance(run_refusal, Mapping):
             raise ResidueInventoryRefusal(
@@ -20727,10 +20761,6 @@ def _sossi_residue_prediction(
                 ),
             ),
         ]
-        notices.extend(
-            _omission_notice(reported_quantity, row["reason"])
-            for row in provenance.get("gas_channel_omissions", ())
-        )
         if not is_retention:
             interval = provenance.get("residue_interval")
             if formula in prediction.channel_missing_elements:
@@ -20846,7 +20876,7 @@ def _sossi_residue_prediction(
             unit=QUANTITY_UNITS[reported_quantity],
             coefficient_sources=sources,
             lineage_complete=False,
-            notices=tuple(notices),
+            notices=tuple(notices) + flux_notices,
             identity=reference.identity,
             refusal_detail=provenance,
         )
@@ -20874,6 +20904,7 @@ def _sossi_residue_prediction(
             execution=Execution(state=execution_state),
             coefficient_sources=sources,
             refusal_reason=refusal,
+            notices=flux_notices,
             refusal_detail={
                 "reason": str(reason),
                 "engine": engine.value,
@@ -21875,31 +21906,6 @@ def _langmuir_not_modelled_oxides(metadata: object) -> frozenset[str]:
     return frozenset(str(oxide) for oxide in parsed)
 
 
-def _element_oxides_lack_evaporation_channel(
-    element: str,
-    initial_inventory_mol: Mapping[str, object],
-    not_modelled: frozenset[str],
-) -> bool:
-    """True when every positive host oxide of the element has no channel."""
-
-    from simulator.battery.residue import _formula_terms
-
-    if not not_modelled:
-        return False
-    hosts: list[str] = []
-    for oxide, amount in initial_inventory_mol.items():
-        try:
-            moles = float(amount)
-        except (TypeError, ValueError):
-            continue
-        if not math.isfinite(moles) or moles <= 0.0:
-            continue
-        atoms, _molar_mass = _formula_terms(str(oxide))
-        if atoms.get(element, 0.0) > 0.0:
-            hosts.append(str(oxide))
-    return bool(hosts) and all(oxide in not_modelled for oxide in hosts)
-
-
 _ELEMENT_PPM_KEY = re.compile(r"^([A-Z][a-z]?)_ppm$")
 
 
@@ -21947,6 +21953,7 @@ def _langmuir_residue_prediction(
         ResidueEngineNonconvergence,
         ResidueInventoryRefusal,
         _mass_loss_initial_inventory_mol,
+        _require_residue_channel,
     )
 
     channel = ENGINE_CHANNELS[engine]
@@ -22155,19 +22162,14 @@ def _langmuir_residue_prediction(
                     observation=scoring_row,
                     project_composition=True,
                 )
-            except ResidueInventoryRefusal as exc:
+            except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
                 cached = {
                     "error": exc.reason, "detail": str(exc.detail or ""),
                     "omissions": getattr(exc, "below_threshold_omissions", None),
+                    "not_modelled_oxides": _residue_exception_provenance(exc).get("not_modelled_oxides"),
                 }
-            except ResidueEngineNonconvergence as exc:
-                cached = {
-                    "error": exc.reason,
-                    "detail": str(exc.detail or ""),
-                    "engine": str(exc.engine),
-                    "failure": "nonconvergence",
-                    "omissions": getattr(exc, "below_threshold_omissions", None),
-                }
+                if isinstance(exc, ResidueEngineNonconvergence):
+                    cached.update(engine=str(exc.engine), failure="nonconvergence")
             except IsolatedOpenImccWorkerError as exc:
                 cached = {
                     "error": ISOLATED_OPENIMCC_CACHEABLE_ERRORS.get(
@@ -22289,6 +22291,9 @@ def _langmuir_residue_prediction(
             )
         flux_notices = _residue_omission_notices(cached.get("omissions"), quantity)
         input_notices += flux_notices
+        _require_residue_channel(
+            engine.value, formula, weights, frozenset(cached.get("not_modelled_oxides") or ())
+        )
         if cached.get("error"):
             if cached.get("failure") == "nonconvergence":
                 raise ResidueEngineNonconvergence(
@@ -22303,7 +22308,6 @@ def _langmuir_residue_prediction(
         inventory = cached.get("final_inventory_mol")
         if not isinstance(composition_wt, Mapping) or not isinstance(inventory, Mapping):
             raise ResidueInventoryRefusal("residue_metric_domain", formula)
-        not_modelled = frozenset(cached.get("not_modelled_oxides") or ())
         initial_inventory = cached.get("initial_inventory_mol")
         if is_retention:
             from simulator.battery.residue import (
@@ -22322,13 +22326,6 @@ def _langmuir_residue_prediction(
             if not isinstance(initial_inventory, Mapping):
                 raise ResidueInventoryRefusal(
                     "element_inventory_unavailable", "initial inventory is unavailable"
-                )
-            if _element_oxides_lack_evaporation_channel(
-                formula, initial_inventory, not_modelled
-            ):
-                raise ResidueInventoryRefusal(
-                    "channel_missing",
-                    f"no evaporation channel for {formula}",
                 )
             gas_conditions: dict[str, object] = {
                 "regime": str(cached.get("regime") or ""),
@@ -22369,11 +22366,6 @@ def _langmuir_residue_prediction(
             )
             value = Decimal(str(retention))
         elif subtype == "oxide_wt_percent":
-            if formula in not_modelled:
-                raise ResidueInventoryRefusal(
-                    "channel_missing",
-                    f"no evaporation channel for {formula}",
-                )
             predicted = composition_wt.get(formula)
             if (
                 not isinstance(predicted, (int, float))
@@ -22394,15 +22386,6 @@ def _langmuir_residue_prediction(
                 _inventory_bulk_and_element_masses_kg,
             )
 
-            if isinstance(initial_inventory, Mapping) and (
-                _element_oxides_lack_evaporation_channel(
-                    formula, initial_inventory, not_modelled
-                )
-            ):
-                raise ResidueInventoryRefusal(
-                    "channel_missing",
-                    f"no evaporation channel for {formula}",
-                )
             total_kg, masses = _inventory_bulk_and_element_masses_kg(
                 inventory, 0.0, (formula,)
             )
