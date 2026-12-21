@@ -5160,6 +5160,47 @@ def _hashimoto_integrate_geometry(
     )
 
 
+def _residue_catalog_match(
+    species: str,
+    parent: str,
+    catalog_rows: Sequence[tuple[str, Mapping[str, Any]]],
+) -> tuple[str, Mapping[str, Any]] | None:
+    """Prefer the first active row. A reporting-only row still has a pressure law."""
+    dormant = None
+    for name, row in catalog_rows:
+        if row.get("formula") != species or row.get("parent_oxide") != parent:
+            continue
+        if row.get("flux_dormant") is not True:
+            return name, row
+        if dormant is None:
+            dormant = name, row
+    return dormant
+
+
+def _residue_catalog_alpha(
+    name: str,
+    row: Mapping[str, Any],
+    temperature_K: float,
+    alpha_specs: Mapping[str, Any],
+    omissions: list[dict[str, str]],
+) -> tuple[float, dict[str, Any]] | None:
+    from simulator.condensation import alpha_s
+
+    spec = alpha_specs.get(name)
+    if row.get("flux_dormant") is True:
+        reason = "flux_dormant_reporting_only"
+    elif spec is None:
+        reason = "runtime_catalog_alpha_missing"
+    else:
+        context: dict[str, Any] = {"coefficient_spec": spec}
+        try:
+            return float(alpha_s(name, temperature_K, context)), context
+        except (TypeError, ValueError, ArithmeticError) as exc:
+            reason = f"runtime_catalog_alpha_invalid:{exc}"
+    omissions.append({"channel": row["formula"], "reason": reason})
+    return None
+
+
 def _hashimoto_run_setup(
     experiment: Mapping[str, Any],
     *,
@@ -5223,22 +5264,14 @@ def _hashimoto_run_setup(
     for species, (parent, _parent_moles, _pO2_exponent) in gas_channels:
         if not parent:
             continue
-        matches = [
-            (name, row)
-            for name, row in catalog_rows
-            if row.get("formula") == species
-            and row.get("parent_oxide") == parent
-        ]
-        active_matches = [
-            item for item in matches if item[1].get("flux_dormant") is not True
-        ]
-        if not matches:
+        match = _residue_catalog_match(species, parent, catalog_rows)
+        if match is None:
             flux_omissions.append({
                 "channel": species,
                 "reason": "hashimoto_runtime_catalog_channel_missing",
             })
             continue
-        catalog_matches[species] = (active_matches or matches)[0]
+        catalog_matches[species] = match
 
     # Retain all package rows in the gas diagnostics. Only channels with
     # a catalog parent can debit the inventory in either alpha arm.
@@ -5381,7 +5414,6 @@ def _predict_hashimoto_residue_cohort(
     from simulator.melt_backend import openimcc_bridge
     from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
     from simulator.evaporation import _load_evaporation_alpha_by_species
-    from simulator.condensation import alpha_s
 
     gas_pack = load_gas_datapack()
     legacy_catalog = vapor_pressure_legacy_view(runtime_catalog)
@@ -5454,28 +5486,13 @@ def _predict_hashimoto_residue_cohort(
                 continue
 
             catalog_name, catalog_row = setup.catalog_matches[species]
-            if catalog_row.get("flux_dormant") is True:
-                runtime_omissions.append(
-                    {"channel": species, "reason": "flux_dormant_reporting_only"}
-                )
+            evaluated = _residue_catalog_alpha(
+                catalog_name, catalog_row, temperature_K, setup.alpha_specs, runtime_omissions
+            )
+            if evaluated is None:
                 continue
-            alpha_spec = setup.alpha_specs.get(catalog_name)
-            if alpha_spec is None:
-                runtime_omissions.append(
-                    {"channel": species, "reason": "runtime_catalog_alpha_missing"}
-                )
-                continue
-            alpha_context: dict[str, Any] = {"coefficient_spec": alpha_spec}
-            try:
-                runtime_alpha = float(alpha_s(catalog_name, temperature_K, alpha_context))
-            except (TypeError, ValueError, ArithmeticError) as exc:
-                runtime_omissions.append(
-                    {
-                        "channel": species,
-                        "reason": f"runtime_catalog_alpha_invalid:{exc}",
-                    }
-                )
-                continue
+            runtime_alpha, alpha_context = evaluated
+            alpha_spec = setup.alpha_specs[catalog_name]
             raw_alpha = catalog_row.get("evaporation_alpha")
             source = (
                 str(raw_alpha.get("source") or raw_alpha.get("cite") or "runtime catalog")
@@ -6181,7 +6198,6 @@ def _predict_sossi_residue_cohort(
     if engine not in {"openimcc", "internal-analytical"}:
         raise ResidueInventoryRefusal("sossi_engine_unsupported", engine)
     from simulator.battery.oxygen_balance import _OXYGEN_GAS_ALPHA_SOURCE
-    from simulator.condensation import alpha_s
     from simulator.diagnostic_helpers.binary_pot_battery import (
         _openimcc_gas_channels_and_omission_notices,
     )
@@ -6287,24 +6303,16 @@ def _predict_sossi_residue_cohort(
                 and row.get("flux_dormant") is not True
             ]
             for species, channel_parent, _reaction_n, _reaction_o2 in available:
-                matches = [
-                    (name, row)
-                    for name, row in catalog_rows
-                    if str(row.get("formula")) == species
-                    and row.get("parent_oxide") == channel_parent
-                    and row.get("flux_dormant") is not True
-                ]
-                if not matches:
+                match = _residue_catalog_match(species, channel_parent, catalog_rows)
+                if match is None:
                     continue
-                catalog_name, catalog_row = matches[0]
-                alpha_spec = alpha_specs.get(catalog_name)
-                if alpha_spec is None:
+                catalog_name, catalog_row = match
+                evaluated = _residue_catalog_alpha(
+                    catalog_name, catalog_row, temperature_K, alpha_specs, []
+                )
+                if evaluated is None:
                     continue
-                alpha_context: dict[str, Any] = {"coefficient_spec": alpha_spec}
-                try:
-                    alpha = float(alpha_s(catalog_name, temperature_K, alpha_context))
-                except (TypeError, ValueError, ArithmeticError):
-                    continue
+                alpha, _context = evaluated
                 raw_alpha = catalog_row.get("evaporation_alpha")
                 source = (
                     str(raw_alpha.get("source") or raw_alpha.get("cite") or catalog_name)
