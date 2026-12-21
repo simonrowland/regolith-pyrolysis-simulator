@@ -1160,6 +1160,25 @@ def test_live_failed_root_never_publishes_unclosed_carrier(monkeypatch, sole_car
     assert "SiO" in final_overlay.get("selected_runtime_pa_by_species", {})
 
 
+@pytest.mark.parametrize("partial_pa", [0.0, 1500.0, 2000.0])
+def test_step_only_forwards_cap_proof_for_same_partial(partial_pa):
+    proof = {
+        "headspace_partial_pressure_Pa": 1500.0,
+        "capped_equilibrium_pressure_Pa": 1000.0,
+        "driving_force_Pa": -500.0,
+        "driving_force_sign": "non_positive",
+    }
+    host = SimpleNamespace(_last_vapour_batch_flux_overlay={
+        "batch_channel_states": {"Si": "zero_by_physics"},
+        "net_driving_force_by_species": {"Si": proof},
+    })
+    result = SimpleNamespace(partial_pressures_Pa={"Si": partial_pa})
+    proofs, _, _ = EvaporationMixin._reconcile_step_capacity_availability(
+        host, result, (False, None)
+    )
+    assert proofs == ({"Si": proof} if partial_pa == 1500.0 else {})
+
+
 def test_live_fallback_reopens_cap_zero_proof_after_film_evacuates(monkeypatch):
     from simulator.chemistry.kernel import ChemistryIntent
 
