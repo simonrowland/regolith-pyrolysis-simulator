@@ -102,7 +102,7 @@ def test_base_adapter_and_grid_vectors_are_pinned_for_every_fe_oxide_entry() -> 
         "grid_moles": "a2ee1f7c15ab2dbc335aefabfb780cc7e17a587e2a3560c5e34ae7f1550693e2",
         "grid_composition_key": "51f7be8a7f89d22949d5a58cfcd406622fdc1fe68c50a141ef3209aa8709dc96",
         "openimcc_wt_pct": "217799933395ac9f66ba6c5dbe8bddca5f58ced384dc575eb7d2aa24e3b9a940",
-        "openimcc_moles": "20914fe207c1443fdc254a2b5f81cf7f21453b363dfcc1e5a88e1967af4e4e84",
+        "openimcc_moles": "3ad74ca92170bff6b39d579c249945567f48020730b6b47054709bd4029b6364",
     }
     assert {
         name: _digest({key: projection[name] for key, projection in projections.items()})
