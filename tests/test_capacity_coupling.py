@@ -3797,9 +3797,17 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             and "provider_refusal" in state_by_species.values()
             else "vapour_batch_no_debiting_pressure_outcome"
         )
+        # Live follows dispatch status. An ok response with only local
+        # refusals or omissions returns empty flux and flags each refusal.
+        expect_empty_live_dispatch = (
+            case_capacity_should_refuse
+            and "provider_refusal" in active_states
+            and "unavailable_parent" not in active_states
+        )
         case_live_should_refuse = (
             case_capacity_should_refuse
             and expected_refusal_reason != "capacity_member_closure_failure"
+            and not expect_empty_live_dispatch
         )
         case_step_should_refuse = case_capacity_should_refuse
 
@@ -4288,25 +4296,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             live_flux = None
             live_refusal = None
             active_provider_path[0] = "live"
-            if case_name == "selected_peer_omitted":
-                # A refused hour has no returned flux. Observe the authority
-                # written by the provider outcome handler before it raises.
-                import simulator.evaporation as evaporation
-
-                record_channels = evaporation._record_unavailable_provider_flux_channels
-                live_na_authority = {}
-
-                def capture_authority(host, *args, **kwargs):
-                    result = record_channels(host, *args, **kwargs)
-                    if host is sim:
-                        live_na_authority.update(
-                            kwargs["flux"].carrier_authority_by_species["Na"]
-                        )
-                    return result
-
-                local.setattr(
-                    evaporation, "_record_unavailable_provider_flux_channels", capture_authority
-                )
             try:
                 live_flux = sim._calculate_evaporation(case_equilibrium)
             except EvaporationFluxRefusal as exc:
@@ -4863,6 +4852,16 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     ][0], (case_name, provider_driving_forces_by_path["step"])
         if case_capacity_should_refuse:
             assert capacity_refusal.reason == expected_refusal_reason, case_name
+        if expect_empty_live_dispatch:
+            assert live_flux.species_kg_hr == {}, case_name
+            for species, state in state_by_species.items():
+                if state == "provider_refusal":
+                    assert live_overlay["batch_channel_states"][species] == (
+                        "refusal"
+                    ), case_name
+                    assert live_overlay["batch_channel_refusal_codes"][species] == (
+                        "invalid_evaporation_stoichiometry"
+                    ), case_name
         if case_name == "provider_refusal_sole_carrier":
             assert provider_request_maps_by_path["capacity"][0] == {"Fe"}
             assert capacity_refusal is not None
@@ -4870,10 +4869,8 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 capacity_refusal.reason
                 == "vapour_batch_no_debiting_pressure_outcome"
             )
-            assert live_flux is None and live_refusal is not None, case_name
             assert provider_statuses and provider_statuses[0]["status"] == "ok"
         if case_name == "selected_peer_omitted":
-            assert live_flux is None and live_refusal is not None, case_name
             assert all(
                 "Na" not in rates
                 for path_rates in provider_rates_by_path.values()
@@ -4884,6 +4881,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 "vapour_batch_no_debiting_pressure_outcome"
             )
             omitted_reason = "provider_omitted_requested_species"
+            live_na_authority = live_flux.carrier_authority_by_species["Na"]
             assert live_na_authority.get("flux") == {
                 "kind": "refusal",
                 "code": omitted_reason,
