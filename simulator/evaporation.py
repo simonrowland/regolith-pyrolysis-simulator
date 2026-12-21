@@ -4437,13 +4437,14 @@ class EvaporationMixin:
             if (
                 snapshot is not None
                 and snapshot.temperature_K is not None
-                and partials.get(species_id, 0.0) > 0.0
                 and (snapshot.provenance or {}).get('pressure_rail') == 'condensed_raoult_psat'
                 and (
                     not isinstance(snapshot.temperature_K, Real)
                     or not math.isclose(snapshot.temperature_K, dispatch_K, rel_tol=1e-12)
                 )
-                and _cap_backpressure_Pa(self, species_id, partials[species_id]) > 0.0
+                and _cap_backpressure_Pa(
+                    self, species_id, partials.get(species_id, 0.0)
+                ) > 0.0
             ):
                 snapshots[species_id] = replace(snapshot, fresh_required=True)
             active_species.add(species_id)
