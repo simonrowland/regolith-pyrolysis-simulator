@@ -135,10 +135,6 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     import simulator.battery.residue as residue
     from simulator.melt_backend import openimcc_bridge
 
-    monkeypatch.setattr(
-        openimcc_bridge, "DEFAULT_BACKEND_PACK_NAME", "published-core"
-    )
-
     def no_evaporation(inventory, *_args, **_kwargs):
         return SimpleNamespace(
             residue_mol=dict(inventory), buffer_oxygen_exchange_mol=0.0
@@ -186,7 +182,7 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
 
     gas_pack = openimcc.load_gas_datapack()
     package_identity = openimcc.engine_binding_identity(
-        openimcc_bridge._load_pack("published-core"), gas_pack
+        openimcc.load_datapack(), gas_pack
     )
     expected_identity = {
         "engine_binding_digest": package_identity.digest,
@@ -248,7 +244,9 @@ def _predict_sossi_ti_only_cohort(monkeypatch, *, book_missing_as_zero=False):
 
     def evaluate_gas(*_args, **kwargs):
         gas_calls.append(kwargs)
-        return {species: 1.0e-6 for species in selected}
+        return openimcc_bridge._GasPressures(
+            {species: 1.0e-6 for species in selected}, {}, {}
+        )
 
     def isolated(_evaluate, **_kwargs):
         return SimpleNamespace(to_hot=lambda: {"fixture": True})
