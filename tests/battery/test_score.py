@@ -6819,7 +6819,7 @@ def test_published_typed_activity_and_coefficient_flags_pressure(
         assert "check_detail=" in candidate_notice.reason
         assert "source does not state method" in candidate_notice.reason
         assert (
-            "default=engine-native input path on the unchanged row"
+            "default=engine-native equilibrium activity without measurement correction"
             in candidate_notice.reason
         )
         assert candidate_notice.authority is Authority.EXTRAPOLATED
@@ -6900,43 +6900,6 @@ def test_published_typed_activity_and_coefficient_flags_pressure(
         context = _context(F.work(), experiment, pressure, review="reviewed")
         _assert_flagged_residual_is_excluded_from_measured_headline(
             flagged, context, Engine.INTERNAL_ANALYTICAL
-        )
-
-    untyped_identity = replace(
-        identity,
-        reference_state=State.not_applicable("published reference state is absent"),
-    )
-    untyped_activity = F.observation(
-        "published-cao-activity-unknown-method-untyped-reference",
-        experiment.experiment_id,
-        untyped_identity,
-        Decimal("0.4"),
-        evidence=EvidenceClass.MEASURED_DIRECT,
-        source_id="published-activity-work",
-    )
-    untyped_refused, _candidate = _compile(
-        untyped_activity,
-        experiment,
-        _predict(Decimal("0.3"), untyped_identity),
-        review="reviewed",
-    )
-    assert untyped_refused.status is ResidualStatus.REFUSED
-    assert untyped_refused.refusal is not None
-    if quantity is Quantity.ACTIVITY:
-        assert untyped_refused.refusal.reason is RefusalReason.INVALID_IDENTITY
-        assert untyped_refused.refusal.detail["fields"] == ["reference_state"]
-        untyped_notice = next(
-            notice
-            for notice in untyped_refused.notices
-            if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
-        )
-        assert untyped_notice.reason.startswith("method_unknown:")
-    else:
-        assert untyped_refused.refusal.reason is RefusalReason.METHOD_UNKNOWN
-        assert untyped_refused.refusal.detail["primary_check"] == "method"
-        assert not any(
-            notice.kind is NoticeKind.UNVERIFIED_APPARATUS
-            for notice in untyped_refused.notices
         )
 
     nonnumeric_activity = replace(
@@ -26929,22 +26892,16 @@ def test_published_typed_activity_unknown_method_scores_flagged_and_pressure_unk
     )
     assert untyped_refused.status is ResidualStatus.REFUSED
     assert untyped_refused.refusal is not None
-    if quantity is Quantity.ACTIVITY:
-        assert untyped_refused.refusal.reason is RefusalReason.INVALID_IDENTITY
-        assert untyped_refused.refusal.detail["fields"] == ["reference_state"]
-        untyped_notice = next(
-            notice
-            for notice in untyped_refused.notices
-            if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
-        )
-        assert untyped_notice.reason.startswith("method_unknown:")
-    else:
-        assert untyped_refused.refusal.reason is RefusalReason.METHOD_UNKNOWN
-        assert untyped_refused.refusal.detail["primary_check"] == "method"
-        assert not any(
-            notice.kind is NoticeKind.UNVERIFIED_APPARATUS
-            for notice in untyped_refused.notices
-        )
+    # Explicitly inapplicable is invalid on both activity profiles. It
+    # cannot be replaced with the default for an unprinted standard.
+    assert untyped_refused.refusal.reason is RefusalReason.INVALID_IDENTITY
+    assert untyped_refused.refusal.detail["fields"] == ["reference_state"]
+    assert any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        and notice.reason.startswith("method_unknown:")
+        for notice in untyped_refused.notices
+    )
+    assert not any(notice.stated_default for notice in untyped_refused.notices)
 
 
 def test_static_equilibrium_method_is_scoped_to_the_vapour_rail() -> None:

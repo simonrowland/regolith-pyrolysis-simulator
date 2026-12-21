@@ -256,6 +256,7 @@ from simulator.battery.records import (
     polymorph_token,
     Species,
     StandardState,
+    StatedDefault,
     union_notices,
 )
 from simulator.battery.score_report import (
@@ -2362,6 +2363,26 @@ def _has_calibration_not_grounded(checks: Iterable[GateCheck]) -> bool:
     return False
 
 
+_ACTIVITY_METHOD_DEFAULT = "engine-native equilibrium activity without measurement correction"
+
+
+def _method_default_applies(reference: Observation, gates: GateOutcome) -> bool:
+    """A pending comparison needs the same method default as an admitted one."""
+
+    return (
+        gates.reason is RefusalReason.METHOD_UNKNOWN
+        and reference.admission.status in {AdmissionStatus.ADMITTED, AdmissionStatus.PENDING}
+    )
+
+
+def _has_defaulted_activity_reference(reference: Observation) -> bool:
+    return any(
+        notice.stated_default is not None
+        and notice.stated_default.axis == "reference_state"
+        for notice in reference.notices
+    )
+
+
 def _unverified_apparatus_notices(
     reference: Observation,
     experiment: Experiment | None,
@@ -2380,8 +2401,9 @@ def _unverified_apparatus_notices(
         and mass_loss_interval_bounds(quantity, reference.value) is None
     ):
         return ()
-    if not pyrolysis_yield_apparatus_notice_applies(
-        reference.admission.status, quantity
+    if not (
+        _method_default_applies(reference, gates)
+        or pyrolysis_yield_apparatus_notice_applies(reference.admission.status, quantity)
     ):
         return ()
     formula = identity.species.formula if identity.species is not None else ""
@@ -2428,6 +2450,7 @@ def _unverified_apparatus_notices(
         and quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
         and (author_reported_activity or quoted_activity)
         and typed_condensed_reference
+        and not _has_defaulted_activity_reference(reference)
     )
     legacy_method_allowed = unknown_method_melt_activity or (
         experiment.method.is_value
@@ -2513,10 +2536,7 @@ def _unverified_apparatus_notices(
             experiment=experiment,
             allow_calibration=allow_calibration,
             allow_missing_geometry=predict_and_flag or kems_activity,
-            allow_unknown_method=(
-                predict_and_flag and quantity is not Quantity.ACTIVITY_COEFFICIENT
-            )
-            or unknown_method_melt_activity,
+            allow_unknown_method=predict_and_flag or unknown_method_melt_activity,
         )
         if fact is None:
             return ()
@@ -2629,12 +2649,17 @@ def _unverified_apparatus_notices(
                 )
             else:
                 original_reason = str(
-                    detail.get("reason") or "pressure series method is not stated"
+                    detail.get("reason") or "measurement method is not stated"
                 )
+            method_default = (
+                _ACTIVITY_METHOD_DEFAULT
+                if quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+                else stated_default
+            )
             reason = (
                 f"method_unknown: original_reason={original_reason}; "
                 f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
-                f"authority=extrapolated; default={stated_default}"
+                f"authority=extrapolated; default={method_default}"
             )
             band = None
         elif fact == "exposed_area_m2":
@@ -10065,15 +10090,10 @@ def _activity_request_or_contract_refusal(
     )
 
 
-def _eliezer_howald_liquid_silica_reference_default(
-    observation: Observation,
+def _activity_reference_default(
+    observation: Observation, gates: GateOutcome
 ) -> tuple[Observation, Notice | None]:
-    """Apply the source-declared liquid-SiO2 reference-state default.
-
-    The located source context identifies SiO2(l), while the activity rows do
-    not carry its standard state. Keep the assumption in the scorer, where it
-    remains visible as an input-omitted notice.
-    """
+    """Supply a comparison standard only for an unprinted activity reference."""
 
     identity = observation.identity
     if not isinstance(identity, Identity):
@@ -10082,14 +10102,25 @@ def _eliezer_howald_liquid_silica_reference_default(
     species = identity.species
     reference_state = identity.reference_state
     if (
-        not _source_rule_enabled(
+        quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        or species is None
+        or (reference_state is not None and not reference_state.is_unknown)
+    ):
+        return observation, None
+
+    source_default = (
+        species.formula == "SiO2"
+        and phase_token(species) is Phase.L
+        and _source_rule_enabled(
             observation.source_id, "liquid_silica_activity_reference_default"
         )
-        or quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
-        or species is None
-        or species.formula != "SiO2"
-        or phase_token(species) is not Phase.L
-        or (reference_state is not None and not reference_state.is_unknown)
+    )
+    if not source_default and (
+        not _method_default_applies(observation, gates)
+        or (
+            not species.phase.is_unknown
+            and phase_token(species) not in {Phase.L, Phase.GLASS}
+        )
     ):
         return observation, None
 
@@ -10098,24 +10129,40 @@ def _eliezer_howald_liquid_silica_reference_default(
         if reference_state is None
         else reference_state.reason or "source does not state reference_state"
     )
+    endmember = species
+    if phase_token(species) is not Phase.L:
+        endmember = Species(species.formula, Phase.L, charge=species.charge)
+        if species.phase.is_unknown:
+            original_reason += f"; sample phase unknown: {species.phase.reason}"
+        else:
+            original_reason += "; glass sample"
     standard_state = StandardState(
         convention=ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER,
-        endmember=species,
+        endmember=endmember,
         component_basis=species.formula,
     )
+    assumed = f"Raoultian pure liquid {species.formula} reference state"
+    if endmember is not species:
+        assumed += "; sample compared as melt"
     notice = Notice(
-        kind=NoticeKind.INPUT_OMITTED,
+        kind=NoticeKind.INPUT_OMITTED if source_default else NoticeKind.STATED_DEFAULT,
         affected_quantities=(quantity,),
-        reason=(
-            "d-460 stated default: Raoultian pure liquid SiO2 reference state; "
-            f"original reason: {original_reason}"
-        ),
+        reason=f"d-460 stated default: {assumed}; original reason: {original_reason}",
         origin=observation.observation_id,
+        authority=None if source_default else Authority.EXTRAPOLATED,
+        stated_default=None if source_default else StatedDefault(
+            axis="reference_state",
+            assumed_value=assumed,
+            original_reason=original_reason,
+            basis=_ACTIVITY_METHOD_DEFAULT,
+        ),
     )
     return (
         replace(
             observation,
-            identity=replace(identity, reference_state=State.of(standard_state)),
+            identity=replace(
+                identity, species=endmember, reference_state=State.of(standard_state)
+            ),
         ),
         notice,
     )
@@ -10828,9 +10875,11 @@ def _comparison_identity(
         identity, prediction.identity, prediction.notices
     )
     phase_decision_applied = phase_decision_identity is not identity
-    comparison_activity = (
-        quantity_token(identity) in MELT_ACTIVITY_QUANTITIES
-        and comparison_method_cell_constant_cancels(reference.provenance)
+    # A defaulted activity standard still compares at the located series
+    # composition, even when fixed valence needs no oxygen ladder notice.
+    comparison_activity = quantity_token(identity) in MELT_ACTIVITY_QUANTITIES and (
+        comparison_method_cell_constant_cancels(reference.provenance)
+        or _has_defaulted_activity_reference(reference)
     )
     knudsen_total_pressure = _knudsen_total_pressure_details(
         prediction.notices
@@ -22631,14 +22680,6 @@ def _compile_residual_with_lineage(
         reference, applied_fusion_uncertainty = (
             _fusion_comparison_reference_with_verdict(reference, engine=engine)
         )
-    reference, reference_state_notice = (
-        _eliezer_howald_liquid_silica_reference_default(reference)
-    )
-    if reference_state_notice is not None:
-        reference = replace(
-            reference,
-            notices=union_notices(reference.notices, (reference_state_notice,)),
-        )
     identity = reference.identity
     quantity = quantity_token(identity) if isinstance(identity, Identity) else None
     formula = (
@@ -22807,6 +22848,13 @@ def _compile_residual_with_lineage(
         if experiment is None
         else _bench_for_score(experiment, context.benches)
     )
+    reference, reference_state_notice = _activity_reference_default(reference, gates)
+    if reference_state_notice is not None:
+        identity = reference.identity
+        reference = replace(
+            reference,
+            notices=union_notices(reference.notices, (reference_state_notice,)),
+        )
     flagged_notices = _flagged_stratum_notices(reference, experiment, gates, bench)
     evidence_class_notices: tuple[Notice, ...] = ()
     evidence_class = source_reference.evidence.class_

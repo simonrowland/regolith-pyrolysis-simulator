@@ -1,21 +1,28 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
+from simulator.battery import score
 from simulator.battery.enums import (
+    AdmissionStatus,
+    AmountBasis,
+    Authority,
     Engine,
+    EvidenceClass,
     FO2Channel,
     MethodToken,
     NoticeKind,
     Phase,
+    Quantity,
     Rail,
     RefusalReason,
     ResidualStatus,
 )
-from simulator.battery.records import SweepGas
+from simulator.battery.records import Composition, State, SweepGas
 from simulator.battery.score import (
     FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION,
     FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED,
@@ -265,3 +272,112 @@ def test_kume_own_experiments_keep_published_deoxidized_argon_control(
     )
     for experiment_id in excluded_experiments:
         assert experiments[experiment_id].fO2_control is None
+
+
+def test_shornikov_figure_activity_defaults_are_scoring_only(tmp_path, monkeypatch):
+    migrated = _migrate_real_extract(tmp_path, "shornikov-2016-cao-mgo-silicate.yaml")
+    rows = [
+        row for row in migrated.observations.values()
+        if "_SiO2_rein1965_activity::" in row.observation_id
+    ]
+    assert len(rows) == 25
+    context = ScoreContext(
+        migrated.works,
+        migrated.experiments,
+        migrated.observations,
+        benches=migrated.benches,
+    )
+    # Green lacks located mole fractions. Exercise the series point route
+    # with a synthetic ternary melt until the printed compositions land.
+    composition = Composition(
+        "printed_oxides",
+        (("CaO", Decimal("0.2")), ("MgO", Decimal("0.3")), ("SiO2", Decimal("0.5"))),
+        AmountBasis.MOLE_FRACTION,
+    )
+    engine = Engine.INTERNAL_ANALYTICAL
+
+    def check(row):
+        residual, candidate = score.compile_residual(row, engine, context=context)
+        assert residual.numeric is not None, residual.refusal
+        assert candidate.value.point > 0
+        assert not residual.score_eligible
+        assert FLAGGED_STRATUM_UNVERIFIED_APPARATUS in flagged_strata(residual.notices)
+        method = next(n for n in residual.notices if n.reason.startswith("method_unknown:"))
+        assert method.authority is Authority.EXTRAPOLATED
+        assert "engine-native equilibrium activity" in method.reason
+        assert migrated.experiments[row.experiment_id].method.reason in method.reason
+        standard = next(n for n in residual.notices if n.kind is NoticeKind.STATED_DEFAULT)
+        assert standard.authority is Authority.EXTRAPOLATED
+        assert standard.stated_default.original_reason == row.identity.reference_state.reason
+        assert "Raoultian pure liquid SiO2" in standard.stated_default.assumed_value
+        assert candidate.identity.reference_state.value.endmember.phase.value is Phase.L
+        assert row.identity.reference_state.is_unknown
+        return residual
+
+    residuals = []
+    for row in rows:
+        assert row.evidence.class_.value is EvidenceClass.FIGURE_ONLY
+        point = row.point_conditions["composition"]
+        if point.state.is_unknown:
+            missing, _ = score.compile_residual(row, engine, context=context)
+            assert missing.numeric is None
+            assert missing.refusal.reason is RefusalReason.INVALID_SOURCE
+            assert "composition" in str(missing.refusal.detail["gaps"])
+            row = replace(
+                row,
+                point_conditions={
+                    **row.point_conditions,
+                    "composition": replace(point, state=State.of(composition)),
+                },
+            )
+        # Store loading can promote an undecided numeric point to admitted.
+        # Keep the original pending comparison path covered explicitly.
+        row = replace(row, admission=replace(row.admission, status=AdmissionStatus.PENDING))
+        residuals.append(check(row))
+
+    assert all(
+        entry["n"] == 0
+        for entry in headline_rows(residuals, context=context, engines=(engine,))
+    )
+    monkeypatch.setattr(score, "_method_default_applies", lambda *args, **kwargs: False)
+    refused, _ = score.compile_residual(row, engine, context=context)
+    assert refused.refusal.reason is RefusalReason.METHOD_UNKNOWN
+    with pytest.raises(AssertionError):
+        check(row)
+
+
+def test_unknown_method_coefficients_reach_the_engine_contract():
+    sources = {
+        "mathieu-2011-na2o-cms-solubility": 24,
+        "ostrovski-2000-cao-tio2-sio2": 7,
+        "park-2009-tio2-activity-steel-slag": 9,
+    }
+    context = score.load_score_context(sources=tuple(sources))
+    for source, count in sources.items():
+        rows = [
+            row for row in context.observations.values()
+            if row.source_id == source
+            and score.quantity_token(row.identity) is Quantity.ACTIVITY_COEFFICIENT
+            and row.evidence.class_.value is not EvidenceClass.QUOTED_UNATTRIBUTED
+        ]
+        assert len(rows) == count
+        for row in rows:
+            experiment = context.experiments[row.experiment_id]
+            assert experiment.method.is_unknown and row.identity.reference_state.is_unknown
+            residual, _ = score.compile_residual(row, Engine.OPENIMCC, context=context)
+            default = next(n.stated_default for n in residual.notices if n.stated_default)
+            assert default.axis == "reference_state"
+            assert row.identity.reference_state.reason in default.original_reason
+            assert f"Raoultian pure liquid {row.identity.species.formula}" in default.assumed_value
+            assert "sample compared as melt" in default.assumed_value
+            assert not residual.score_eligible
+            if source.startswith("ostrovski"):
+                assert residual.numeric is not None
+                assert FLAGGED_STRATUM_UNVERIFIED_APPARATUS in flagged_strata(residual.notices)
+            else:
+                # No parent Na2O coefficient or supported TiO2 output.
+                assert residual.refusal.detail["reason"] == (
+                    "species_unmatched_in_engine_output"
+                    if source.startswith("mathieu")
+                    else "outside_supported_species"
+                )
