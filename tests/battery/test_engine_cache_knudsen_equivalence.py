@@ -122,7 +122,6 @@ def test_scored_knudsen_residue_uses_the_cache_off_cold_and_warm(
             (),
         ),
     )
-    monkeypatch.setattr(battery, "_new_internal_analytical_core", lambda: SimpleNamespace(_high_t_melt_activity="openimcc"))
     calls = 0
 
     def evaluate_pressure(**_kwargs):

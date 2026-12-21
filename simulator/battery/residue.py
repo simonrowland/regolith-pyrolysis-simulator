@@ -1947,7 +1947,7 @@ def _make_residue_pressure_model(
                     temperature_C=temperature_K - 273.15,
                     pressure_bar=total_pressure_Pa / PA_PER_BAR,
                     composition_kg=None,
-                    composition_mol=dict(engine_inventory),
+                    composition_mol={name: float(mol) for name, mol in engine_inventory},
                     fO2_log=log10_pO2_bar,
                     po2_request=Po2Request(
                         mode=PO2_COMMANDED,

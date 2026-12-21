@@ -2876,7 +2876,6 @@ def test_hashimoto_internal_residue_path_reads_diagnostics_without_cache(
             },
         )
 
-    monkeypatch.setattr(battery, "_new_internal_analytical_core", lambda: SimpleNamespace(_high_t_melt_activity="openimcc"))
     monkeypatch.setattr(
         battery, "_internal_analytical_vapor_pressure_adapter", fake_residue_pressure
     )
