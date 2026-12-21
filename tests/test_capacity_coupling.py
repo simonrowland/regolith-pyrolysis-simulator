@@ -8275,6 +8275,24 @@ def test_flux_activity_operands_retain_every_pressure_carrier(temperature_K):
     assert operands != equilibrium.activity_coefficients
 
 
+def test_ideal_activity_defaults_never_debit_live_flux():
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    equilibrium = sim._get_equilibrium()
+    sim._last_vapor_pressure_diagnostic["activities"].pop("MnO_gas", None)
+    flux = sim._calculate_evaporation(equilibrium)
+
+    defaults = set()
+    for species, record in flux.carrier_authority_by_species.items():
+        activity = record.get("source_reaction_activity") or {}
+        if activity.get("derivation", {}).get("source") != "ideal_solution":
+            continue
+        defaults.add(species)
+        assert flux.species_kg_hr.get(species, 0.0) == 0.0, species
+    assert "MnO_gas" in defaults
+
+
 def test_catalog_probe_is_activity_corrected_while_flux_source_stays_pre_rg():
     """RG-1 gateway: catalog P_eff class without a flux-value cutover.
 

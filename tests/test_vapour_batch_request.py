@@ -1613,6 +1613,45 @@ def test_out_of_domain_k_at_1650c_is_flux_eligible_but_non_authoritative() -> No
     assert in_domain.is_flux_active
 
 
+@pytest.mark.parametrize(
+    ("species_id", "parent_oxide", "is_upper_bound"),
+    (
+        ("MnO_gas", "MnO", True),
+        ("Al2O3_gas", "Al2O3", False),
+        # Like MnO, CoO has a diagnostic alpha ceiling. Only MnO bounds pressure.
+        ("CoO_gas", "CoO", False),
+    ),
+)
+def test_ideal_activity_default_discloses_bound_by_parent_oxide(
+    species_id, parent_oxide, is_upper_bound,
+):
+    catalog = compile_vapour_rail_catalog(
+        _yaml("vapor_pressures.yaml"), u0_manifest=load_u0_manifest()
+    )
+    batch = catalog.resolve_batch(
+        {"process.cleaned_melt": {parent_oxide: 1.0}},
+        VapourResolveState(
+            temperature_K=1800.0,
+            process_phase="stage0",
+            stage="stage0",
+            total_pressure_Pa=1.0e5,
+            fO2_bar=1.0,
+            source_reaction_fO2_bar=1.0e-8,
+            source_reaction_activity_provenance={
+                species_id: {"melt_oxide_X_single_cation": 1.0}
+            },
+        ),
+        flux_activation_context=_pre_rg_activation_context(),
+    )
+    record = serialize_vapour_answer(batch.channel(species_id))
+    default = record["source_reaction_activity"]["derivation"]
+    assert default["flag"] == "activity_stated_default"
+    assert default["source"] == "ideal_solution"
+    assert default["authority_level"] == "extrapolated"
+    assert default["is_upper_bound"] is is_upper_bound
+    assert record["pressure"]["kind"] == ("upper_bound" if is_upper_bound else "value")
+
+
 def test_missing_activity_is_flagged_value_or_declared_henrian_upper_bound() -> None:
     """b-1318/b-1400 d-460 ruling: defaults stay flagged; bounds stay typed."""
     payload = _minimal_family("K")

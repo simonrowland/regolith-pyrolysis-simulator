@@ -1668,7 +1668,11 @@ def refusal_closure(
             alpha_is_diagnostic_bound = (
                 alpha_authority_status == "diagnostic_upper_bound"
             )
-            if activity_is_lower_bound:
+            ideal_without_bound = (
+                source_reaction_activity is not None
+                and source_reaction_activity.derivation.get("is_upper_bound") is False
+            )
+            if activity_is_lower_bound or ideal_without_bound:
                 pressure = PressureValue(pa=float(pressure_pa))
                 if alpha_is_diagnostic_bound:
                     flux = FluxDiagnosticUpperBound(

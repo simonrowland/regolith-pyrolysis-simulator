@@ -772,6 +772,16 @@ def prove_pressure_monotone_nondecreasing_in_activity(
     return float(activity_exponent) >= 0.0
 
 
+def _ideal_solution_default(parent_oxide: str) -> dict[str, Any]:
+    # d-509 amendment 1 limits the gamma <= 1 claim to these silicate oxides.
+    return {
+        "flag": "activity_stated_default",
+        "source": "ideal_solution",
+        "authority_level": "extrapolated",
+        "is_upper_bound": parent_oxide in {"Na2O", "K2O", "CaO", "MgO", "FeO", "MnO"},
+    }
+
+
 def henrian_unknown_gamma_upper_bound(
     *,
     component_id: str,
@@ -896,6 +906,7 @@ def henrian_unknown_gamma_upper_bound(
                 "algebra": "a = gamma*X = X",
                 "units": "gamma, X, and activity are dimensionless",
                 "limiting_case": "X=1 gives a=1",
+                **_ideal_solution_default(coeff.parent_oxide if coeff else component_id),
                 "assumed_mole_fraction": assumed_activity,
                 "missing_inputs": tuple(missing),
                 "activity_model": MELT_OXIDE_IDEAL_SOLUTION_MODEL,
@@ -1442,8 +1453,7 @@ class CondensedPhaseActivityProvider:
             )
             if answer.verdict is ActivityVerdictKind.REFUSAL:
                 return answer
-            derivation = dict(answer.derivation)
-            derivation.update(band_details)
+            derivation = {**band_details, **answer.derivation}
             derivation["missing_evidence"] = (
                 ActivityRefusalCode.MISSING_EVIDENCE.value
             )
@@ -1472,6 +1482,9 @@ class CondensedPhaseActivityProvider:
             "activity_model": MELT_OXIDE_IDEAL_SOLUTION_MODEL,
             "missing_evidence": ActivityRefusalCode.MISSING_EVIDENCE.value,
             **band_details,
+            **_ideal_solution_default(
+                coefficient.parent_oxide if coefficient else component_id
+            ),
         }
         detail = (
             "activity evidence is missing; Raoultian ideal default a=X used"
