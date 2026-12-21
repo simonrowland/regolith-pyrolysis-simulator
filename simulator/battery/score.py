@@ -2616,16 +2616,21 @@ def _unverified_apparatus_notices(
                 if pressure_limit is not None
                 else "free-molecular in-cell pressure limit unavailable"
             )
-        elif fact == "method_unknown" and unknown_method_melt_activity:
-            published_quantity = (
-                "activity coefficient"
-                if quantity is Quantity.ACTIVITY_COEFFICIENT
-                else "activity"
-            )
-            original_reason = (
-                f"published {published_quantity} has a typed condensed reference "
-                "but its experiment method is not stated"
-            )
+        elif fact == "method_unknown":
+            if unknown_method_melt_activity:
+                published_quantity = (
+                    "activity coefficient"
+                    if quantity is Quantity.ACTIVITY_COEFFICIENT
+                    else "activity"
+                )
+                original_reason = (
+                    f"published {published_quantity} has a typed condensed reference "
+                    "but its experiment method is not stated"
+                )
+            else:
+                original_reason = str(
+                    detail.get("reason") or "pressure series method is not stated"
+                )
             reason = (
                 f"method_unknown: original_reason={original_reason}; "
                 f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
@@ -2645,16 +2650,6 @@ def _unverified_apparatus_notices(
                 "default=simulator.battery.residue._mass_loss_area_inputs uses "
                 "located area first, then a source/engine-density equivalent sphere; "
                 "the selected numeric area and sensitivity are attached by the predictor"
-            )
-            band = None
-        elif fact == "method_unknown":
-            original_reason = str(
-                detail.get("reason") or "pressure series method is not stated"
-            )
-            reason = (
-                f"method_unknown: original_reason={original_reason}; "
-                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
-                f"authority=extrapolated; default={stated_default}"
             )
             band = None
         elif fact == "orifice_knudsen" and (
