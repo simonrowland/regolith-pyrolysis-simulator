@@ -281,10 +281,19 @@ def test_table4_cr_vi_percentages_migrate_as_reduced_fraction_points() -> None:
     )
     salt_composition = salt_point["point_conditions"]["composition"]
     assert salt_composition["state"]["tag"] == "unknown"
-    assert salt_composition["state"]["reason"] == "run_starting_composition_not_printed_as_component_vector"
+    assert salt_composition["state"]["reason"] == "salt_anions_not_representable_in_engine_composition"
     assert salt_composition["locator"]["page"] == 4
     assert salt_composition["locator"]["section"] == "2.3 Preparation of Salt-Saturated Glass"
-    assert all(row.point_conditions["composition"].state.is_unknown for row in salted_rows)
+    assert "9 g 161SAS plus 1 g" in salt_composition["locator"]["note"]
+    assert "m_i = 9 g × w_i,base / 100" in salt_composition["locator"]["note"]
+    assert "m_j = 1 g × x_j M_j / Σ_k(x_k M_k)" in salt_composition["locator"]["note"]
+    assert "Cl, SO4, and/or CrO4" in salt_composition["locator"]["note"]
+    assert "no anion is dropped" in salt_composition["locator"]["note"]
+    for row in salted_rows:
+        charge = row.point_conditions["composition"]
+        assert charge.state.reason == salt_composition["state"]["reason"]
+        assert charge.locator.note == salt_composition["locator"]["note"]
+        assert charge.locator.pdf_page_index == 3
     assert all(
         row.point_conditions["T_C"].locator.section == "2.2 Preparation of Baseline Glass"
         for row in baseline_rows
