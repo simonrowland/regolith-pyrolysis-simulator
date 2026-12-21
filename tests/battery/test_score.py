@@ -25123,14 +25123,18 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
                     for notice in row.notices
                 )
             elif row.status is ResidualStatus.NO_BAND:
-                # The stable CaO reference needs a fusion conversion. Ca-027
-                # gives no conversion sigma, so the numeric point has no band.
-                assert observations[row.reference].identity.species.formula == "CaO"
+                # Neither stable crystal has a printed conversion sigma.
+                from simulator.reference_data.janaf import janaf_fusion_energy
+
+                identity = observations[row.reference].identity
+                fusion = janaf_fusion_energy(
+                    identity.species.formula, identity.temperature_K.value
+                )
                 assert row.numeric is not None and row.numeric.decision_band is None
                 assert row.refusal.reason is RefusalReason.DECISION_RULE_MISSING
                 assert row.refusal.detail == {
                     "reason": "conversion_uncertainty_unprinted",
-                    "crystal_table": "Ca-027",
+                    "crystal_table": fusion.crystal_table,
                 }
             else:
                 assert row.refusal.reason in {
