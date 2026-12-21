@@ -939,7 +939,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/validate.py:_cache': {
         "path": 'simulator/battery/validate.py',
-        "line": 2295,
+        "line": 2297,
         "kind": 'store',
         "name": '_cache',
         "carries_disclosure": False,
