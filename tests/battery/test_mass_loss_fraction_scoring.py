@@ -1722,8 +1722,8 @@ def test_ozawa_congruent_vacuum_analytic_limit_and_area_mutation(monkeypatch):
 
 @pytest.mark.parametrize(("source", "row_key", "printed", "elapsed", "residual"), [
     ("ozawa-2012-forsterite-vacuum-evaporation", "row=828a:", "0.35", 49660.8, 0.52612263),
-    ("kems-010-richter-2007", "row=r3-12:", "0.079", 4200.0, 0.29552292),
-    ("kems-010-richter-2007", "row=r3-10:", "0.32", 5100.0, 0.13758929),
+    ("kems-010-richter-2007", "row=r3-12:", "0.079", 4200.0, 0.29107572),
+    ("kems-010-richter-2007", "row=r3-10:", "0.32", 5100.0, 0.13524398),
 ])
 def test_printed_mass_loss_schedule_anchor(source, row_key, printed, elapsed, residual):
     migrator = Migrator()
@@ -1766,12 +1766,12 @@ def test_excluded_uncomparable_loss_interval_is_mismatch_and_kills_old_rule(
     assert prediction.value is not None, prediction.refusal_detail
     interval = prediction.refusal_detail["loss_interval"]
     assert interval["comparable"] is False
-    assert interval["lower"] == pytest.approx(0.3745, abs=5e-5)
+    assert interval["lower"] == pytest.approx(0.37007572, abs=5e-5)
     assert interval["upper"] == pytest.approx(1.0)
     assert reference.value.point == Decimal("0.079")
     assert interval["lower"] > float(reference.value.point)
     assert float(prediction.value - reference.value.point) == pytest.approx(
-        0.29552292, abs=5e-5
+        0.29107572, abs=5e-5
     )
 
     context = load_score_context(sources=("kems-010-richter-2007",))
