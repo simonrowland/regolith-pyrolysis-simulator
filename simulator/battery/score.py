@@ -819,7 +819,7 @@ def _resolve_activity_standard(
         try:
             offset = parent_liquid_standard_offset(parent, float(temperature_K))
         except ImccGasTemperatureOutsideDomainError as exc:
-            if parent != "Na2O" or not standard.certified_T_K:
+            if not standard.certified_T_K:
                 raise
             low, high = standard.certified_T_K
             edge, step = (low, 1.0) if temperature_K < low else (high, -1.0)

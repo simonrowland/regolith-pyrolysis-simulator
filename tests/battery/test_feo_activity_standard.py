@@ -154,7 +154,8 @@ def test_openimcc_rbt84_offset(formula, shift, authority, quantity):
     assert any(authority in n.reason for n in converted.notices)
 
 
-def test_na2o_below_gas_domain_extends_the_certified_edge():
+@pytest.mark.parametrize("parent", ["Na2O", "SiO2"])
+def test_below_gas_domain_extends_the_certified_edge(parent):
     from openimcc.liquid_reference import parent_liquid_standard, parent_liquid_standard_offset
 
     sources = _openimcc_sources(
@@ -163,15 +164,15 @@ def test_na2o_below_gas_domain_extends_the_certified_edge():
         condensate_digest=_CONDENSATE_DIGEST,
     )
     standard, refusal = score_module._resolve_activity_standard(
-        Engine.OPENIMCC, sources, "Na2O", Decimal("1173"), Quantity.ACTIVITY
+        Engine.OPENIMCC, sources, parent, Decimal("1173"), Quantity.ACTIVITY
     )
     assert refusal is None
     assert standard.notice.authority is Authority.EXTRAPOLATED
     assert "outside declared G(T) interval" in standard.notice.reason
-    edge = parent_liquid_standard("Na2O").certified_T_K[0]
+    edge = parent_liquid_standard(parent).certified_T_K[0]
     assert str(edge) in standard.notice.band
-    first = parent_liquid_standard_offset("Na2O", edge).value_J_per_mol
-    second = parent_liquid_standard_offset("Na2O", edge + 1).value_J_per_mol
+    first = parent_liquid_standard_offset(parent, edge).value_J_per_mol
+    second = parent_liquid_standard_offset(parent, edge + 1).value_J_per_mol
     assert (float(standard.offset_j_mol) - first) / (1173 - edge) == pytest.approx(second - first)
 
 
