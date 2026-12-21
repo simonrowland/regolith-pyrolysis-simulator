@@ -16303,6 +16303,9 @@ def test_openimcc_candidate_alias_has_complete_lineage_mapping() -> None:
     assert "openimcc-v1.0.2" in candidate_sources
     assert "sf04-magma-companion-workbook" in expanded
     assert lineage_complete_for(candidate_sources) is True
+    current = openimcc_pack_coefficient_sources("1.0.6-d066-v4")
+    assert "sf04-magma-companion-workbook" in expand_coefficient_sources(current)
+    assert lineage_complete_for(current)
     d066_source = openimcc_pack_coefficient_sources("1.0.3-d066-v1")
     assert d066_source == ("openimcc-v1.0.3-d066-v1",)
     assert "sf04-magma-companion-workbook" in expand_coefficient_sources(

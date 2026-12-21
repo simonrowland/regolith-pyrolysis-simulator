@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path
@@ -14,6 +15,7 @@ from simulator.battery.enums import (
     Engine,
     EvidenceClass,
     ExecutionState,
+    Quantity,
     RefusalReason,
     ResidualStatus,
 )
@@ -29,53 +31,21 @@ import simulator.battery.score as score_module
 from tests.battery import factories as F
 
 
-_JANAF_FE019_CONDENSATE_DIGEST = (
-    "b9c497901404b03b1d1e20bec58f2d4c0903f481af17ae82bfcf97ea7f4bf5e8"
-)
-_OPENIMCC_DEFAULT_VERSION = "1.0.3-d066-v1"
+_CONDENSATE_DIGEST = "493c67d5ba23b75767cc3ce4bd6e571bd2400162b3affdbbc581a7b0ae75362e"
+_OPENIMCC_DEFAULT_VERSION = "1.0.6-d066-v4"
 _OPENIMCC_DEFAULT_PACK_DIGEST = (
-    "02c88c04fe09f8f494adda8a76e1f95fee536d11b2b6d66639aaea097fce5e75"
+    "0879f5a8e94dfd844ed5cfcd900677b496a89e717a85f320b3e0b374ebcdc3b0"
 )
 _OPENIMCC_DEFAULT_REDOX_PACK_DIGEST = (
-    "28ac36dfef019b8f0fe3e11a86030c65dbfdae6733d10532d2bdb942cf3dc67b"
+    "4beed3886a70ddda484fd2da46c1da74c8a0ea23dd8e6125cca4ecdadaf7cdbc"
 )
-# d-443 additive stratum. Both digests stay 0 dex, no_band. Each line gains
-# only assumed_band_details={eligible: false, evidence_class: measured_direct,
-# refusal: method_class_applicability_unknown}. Neither row enters the band.
-# OpenIMCC exclusions stay (source_relation_independent_complete_ancestry,)
-# and score_eligible stays false. Chain Ban-ya Fe_tO (t-1802 Eq. 23 / d-432)
-# does not move these fixtures: cf2a0c7fe and f96f7cace serialize the same bytes.
-# internal-analytical before d-443: eb6b8cce0b5487f44c7f6a0705d92a3f4ffc4a0248af489784610026544f624d
-# openimcc before d-443: 803a03d510720e9d63f7644f9e91546eee250b35d286fadaea69c48bfcd74a24
-_RESIDUAL_SHA256_BEFORE_STANDARD_STEP = {
-    Engine.INTERNAL_ANALYTICAL: (
-        "61b0c0bb1105c233265d2e0175899f2c28bb0db324798c8e850025c8864acac0"
-    ),
-    Engine.OPENIMCC: (
-        "87e4d99db4de9feed4a80902d51b1ef2f8c137b548b07ab44fc768dd6bcee33e"
-    ),
-}
-# b217 pinned the N_Fe2+^0 multiply:
-# sha 3b1518942a5ca7524b6e4be8e2c98fd375db44c5835bd830a4acff0a54e32ce0
-# dex -0.013180332034779389
-# The offer frame is a_D * f from the Darken & Gurry factor.
-# The numeric pin is green; the digest captures the current JANAF and d-333 notices.
-# d-443 adds assumed_band_details only. Dex stays -0.10057837869175247.
-# Provenance value_Pa stays 0.01295993251002745564044143855. Status stays
-# no_band. The row does not enter the band: eligible false, evidence_class
-# measured_reduced, refusal method_class_applicability_unknown. Chain Ban-ya
-# Fe_tO (t-1802 Eq. 23 / d-432) does not move this row: cf2a0c7fe and
-# f96f7cace serialize the same bytes.
-# W1 intentionally applies the apparatus-evidence disclosure to MELT_ACTIVITY
-# as well as vapour rows; test_w1203w1score.py pins that activity-rail case.
-# Distin is an admitted FeO(l) activity measurement whose levitation method is
-# not a closed method token, so its serialized extrapolated-authority notice
-# belongs in this line's pin even though the closed-redox prediction is stable.
-# sha before d-443: 6ca537f3aebbf954650edbfa6a1c2cac43c4daef05def1348711beccf0123a9a
 _DISTIN_1880_RESIDUAL_SHA256 = (
-    "3ab147dae0083f05e2653dccfbdd9944fc774307a30139959d62ffd98cb91b01"
+    "40a59696216c3d9c346388999b29a8fd91e92f52333b97167582628430e90eb0"
 )
-_DISTIN_1880_RESIDUAL_DEX = Decimal("-0.10057837869175247")
+_DISTIN_1880_RESIDUAL_DEX = Decimal("-0.003980084850405924")
+_INTERNAL_RESIDUAL_SHA256 = (
+    "61b0c0bb1105c233265d2e0175899f2c28bb0db324798c8e850025c8864acac0"
+)
 
 
 def _openimcc_sources(
@@ -141,37 +111,66 @@ def _case(
     return context, experiment, reference, prediction
 
 
-@pytest.mark.parametrize(
-    ("engine", "sources", "expected_digest"),
-    (
-        (
-            Engine.INTERNAL_ANALYTICAL,
-            ("nasa-cea-thermo",),
-            _RESIDUAL_SHA256_BEFORE_STANDARD_STEP[Engine.INTERNAL_ANALYTICAL],
-        ),
-        (
-            Engine.OPENIMCC,
-            _openimcc_sources(
-                pack_version=_OPENIMCC_DEFAULT_VERSION,
-                pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
-                condensate_digest=_JANAF_FE019_CONDENSATE_DIGEST,
-            ),
-            _RESIDUAL_SHA256_BEFORE_STANDARD_STEP[Engine.OPENIMCC],
-        ),
-    ),
-)
-def test_declared_zero_offset_feo_standards_preserve_residual_bytes(
-    engine: Engine,
-    sources: tuple[str, ...],
-    expected_digest: str,
-) -> None:
+@pytest.mark.parametrize("temperature, shift", [(1673.15, 0.295), (1873.15, 0.202), (2073.15, 0.127)])
+def test_openimcc_standard_conversion_and_authority(temperature, shift):
+    sources = _openimcc_sources(
+        pack_version=_OPENIMCC_DEFAULT_VERSION,
+        pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
+        condensate_digest=_CONDENSATE_DIGEST,
+    )
+    context, _, reference, prediction = _case(
+        Engine.OPENIMCC, sources, temperature_K=Decimal(str(temperature))
+    )
+    residual, _ = compile_residual(
+        reference, Engine.OPENIMCC, context=context, prediction=prediction
+    )
+    assert float(residual.numeric.value) == pytest.approx(shift, abs=0.001)
+    assert any("DG46-MASSON65" in n.reason for n in residual.notices) == (temperature > 1766.15)
+
+
+@pytest.mark.parametrize("formula", ["SiO2", "Na2O", "NaO0.5"])
+@pytest.mark.parametrize("quantity", [Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT])
+def test_openimcc_unresolved_liquid_standards_refuse(formula, quantity):
+    sources = _openimcc_sources(
+        pack_version=_OPENIMCC_DEFAULT_VERSION,
+        pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
+        condensate_digest=_CONDENSATE_DIGEST,
+    )
+    _, _, _, prediction = _case(Engine.OPENIMCC, sources)
+    identity = prediction.identity
+    identity = replace(identity, quantity=quantity, species=replace(identity.species, formula=formula))
+    converted, refusal = score_module._canonicalize_activity_prediction(
+        replace(prediction, identity=identity)
+    )
+    assert converted is None
+    assert refusal.detail["reason"] == "openimcc_liquid_standard_offset_unavailable"
+    assert "RBT84" in refusal.detail["standard"]
+
+
+@pytest.mark.parametrize("parent", ["MgO", "CaO", "Al2O3", "TiO2", "K2O"])
+def test_matching_openimcc_janaf_parents_have_zero_offset(parent):
+    sources = _openimcc_sources(
+        pack_version=_OPENIMCC_DEFAULT_VERSION,
+        pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
+        condensate_digest=_CONDENSATE_DIGEST,
+    )
+    standard, refusal = score_module._resolve_activity_standard(
+        Engine.OPENIMCC, sources, parent, Decimal("1673.15"), Quantity.ACTIVITY
+    )
+    assert refusal is None
+    assert standard.offset_j_mol == 0
+
+
+def test_declared_zero_offset_feo_standards_preserve_residual_bytes() -> None:
+    engine = Engine.INTERNAL_ANALYTICAL
+    sources = ("nasa-cea-thermo",)
     context, _experiment, reference, prediction = _case(engine, sources)
-    resolver = getattr(score_module, "_resolve_feo_activity_standard", None)
-    converter = getattr(score_module, "_canonicalize_feo_activity_prediction", None)
+    resolver = getattr(score_module, "_resolve_activity_standard", None)
+    converter = getattr(score_module, "_canonicalize_activity_prediction", None)
     assert callable(resolver)
     assert callable(converter)
 
-    standard, refusal = resolver(engine, prediction.coefficient_sources)
+    standard, refusal = resolver(engine, prediction.coefficient_sources, "FeO", None, Quantity.ACTIVITY)
     assert refusal is None
     assert standard is not None
     assert standard.name == "JANAF-type"
@@ -192,7 +191,7 @@ def test_declared_zero_offset_feo_standards_preserve_residual_bytes(
     assert before.numeric is not None
     assert before.numeric.value.as_tuple() == Decimal("0.0").as_tuple()
     assert before_bytes == after_bytes
-    assert sha256(before_bytes).hexdigest() == expected_digest
+    assert sha256(before_bytes).hexdigest() == _INTERNAL_RESIDUAL_SHA256
 
 
 def test_openimcc_feo_row_refuses_a_changed_condensate_digest() -> None:
@@ -213,7 +212,7 @@ def test_openimcc_feo_row_refuses_a_changed_condensate_digest() -> None:
     assert residual.refusal.reason is RefusalReason.METRIC_DOMAIN
     assert residual.refusal.detail == {
         "reason": "openimcc_feo_condensate_table_digest_mismatch",
-        "expected_condensate_table_digest": _JANAF_FE019_CONDENSATE_DIGEST,
+        "expected_condensate_table_digest": _CONDENSATE_DIGEST,
         "actual_condensate_table_digest": actual_digest,
     }
 
@@ -294,7 +293,7 @@ def distin_migration():
     return migrator.result
 
 
-def test_distin_closed_redox_residual_pins_green_value_and_serialized_line(
+def test_distin_closed_redox_residual_pins_converted_value_and_serialized_line(
     distin_migration,
 ) -> None:
     observation = next(
@@ -341,7 +340,7 @@ def test_distin_closed_redox_residual_pins_green_value_and_serialized_line(
             "fo2_tier": 3,
             "physics_rung": None,
             "route": "openimcc_closed_fe_metal_saturation",
-            "value_Pa": "0.01295993251002745564044143855",
+            "value_Pa": "0.02022084627693526699090953590",
         }
     }
     serialized = dumps_residual_line(residual, candidate).encode("utf-8")
@@ -352,7 +351,7 @@ def test_nondefault_openimcc_profile_refuses_an_undeclared_feo_standard() -> Non
     sources = _openimcc_sources(
         pack_version="1.0.3-d066-ext-v1",
         pack_digest="b" * 64,
-        condensate_digest=_JANAF_FE019_CONDENSATE_DIGEST,
+        condensate_digest=_CONDENSATE_DIGEST,
     )
     context, _experiment, reference, prediction = _case(Engine.OPENIMCC, sources)
 
@@ -395,9 +394,9 @@ def test_compile_residual_applies_nonzero_standard_conversion_exactly_once(
     )
     monkeypatch.setattr(
         score_module,
-        "_resolve_feo_activity_standard",
-        lambda _engine, _sources: (
-            score_module._FeOActivityStandard(
+        "_resolve_activity_standard",
+        lambda _engine, _sources, *_args: (
+            score_module._ActivityStandard(
                 name="hand-value test",
                 offset_j_mol=Decimal("9701.7"),
             ),

@@ -608,6 +608,7 @@ COEFFICIENT_SOURCE_STORE_IDS: dict[str, tuple[str, ...]] = {
     "imcc-sf04-ext-v4": (SF04_WORKBOOK_SOURCE_ID,),
     "openimcc-v1.0.2": (SF04_WORKBOOK_SOURCE_ID,),
     "openimcc-v1.0.2-ext-sp-2": (SF04_WORKBOOK_SOURCE_ID,),
+    "openimcc-v1.0.6-d066-v4": (SF04_WORKBOOK_SOURCE_ID,),
     "openimcc-v1.0.3-d066-v1": (SF04_WORKBOOK_SOURCE_ID,),
     "openimcc-v1.0.3-d066-ext-v1": (SF04_WORKBOOK_SOURCE_ID,),
     "openimcc-v1.0.3-d066-v1-kcaalsi2o7": (SF04_WORKBOOK_SOURCE_ID,),
@@ -697,28 +698,18 @@ class EnginePrediction:
 
 
 @dataclass(frozen=True)
-class _FeOActivityStandard:
+class _ActivityStandard:
     name: str
     offset_j_mol: Decimal
+    notice: Notice | None = None
 
 
-_INTERNAL_ANALYTICAL_FEO_STANDARD = _FeOActivityStandard(
+_INTERNAL_ANALYTICAL_FEO_STANDARD = _ActivityStandard(
     name="JANAF-type",
     offset_j_mol=Decimal(0),
-)
-_OPENIMCC_DEFAULT_PACK_VERSION = "1.0.3-d066-v1"
-_OPENIMCC_DEFAULT_PACK_DIGEST = (
-    "02c88c04fe09f8f494adda8a76e1f95fee536d11b2b6d66639aaea097fce5e75"
-)
-_OPENIMCC_DEFAULT_CONDENSATE_TABLE_DIGEST = (
-    "b9c497901404b03b1d1e20bec58f2d4c0903f481af17ae82bfcf97ea7f4bf5e8"
 )
 _OPENIMCC_DEFAULT_REDOX_PACK_DIGEST = (
-    "28ac36dfef019b8f0fe3e11a86030c65dbfdae6733d10532d2bdb942cf3dc67b"
-)
-_OPENIMCC_DEFAULT_FEO_STANDARD = _FeOActivityStandard(
-    name="JANAF-type",
-    offset_j_mol=Decimal(0),
+    "4beed3886a70ddda484fd2da46c1da74c8a0ea23dd8e6125cca4ecdadaf7cdbc"
 )
 
 
@@ -729,39 +720,29 @@ def _source_value(sources: Sequence[str], prefix: str) -> str | None:
     )
 
 
-def _resolve_feo_activity_standard(
+def _resolve_activity_standard(
     engine: Engine,
     coefficient_sources: Sequence[str],
-) -> tuple[_FeOActivityStandard | None, ResidualRefusal | None]:
+    parent: str,
+    temperature_K: Decimal | None,
+    quantity: Quantity,
+) -> tuple[_ActivityStandard | None, ResidualRefusal | None]:
     if engine is Engine.INTERNAL_ANALYTICAL:
         return _INTERNAL_ANALYTICAL_FEO_STANDARD, None
     if engine is not Engine.OPENIMCC:
         return None, ResidualRefusal(
             RefusalReason.METRIC_DOMAIN,
-            {
-                "reason": "feo_activity_standard_not_declared",
-                "engine": engine.value,
-            },
+            {"reason": "feo_activity_standard_not_declared", "engine": engine.value},
         )
+
+    import openimcc
+    from openimcc.liquid_reference import feo_liquid_standard, feo_liquid_standard_offset
+    from simulator.melt_backend.openimcc_bridge import _load_pack
 
     condensate_digest = _source_value(
         coefficient_sources,
         "openimcc-condensate-table:sha256:",
     )
-    if condensate_digest is not None and condensate_digest != (
-        _OPENIMCC_DEFAULT_CONDENSATE_TABLE_DIGEST
-    ):
-        return None, ResidualRefusal(
-            RefusalReason.METRIC_DOMAIN,
-            {
-                "reason": "openimcc_feo_condensate_table_digest_mismatch",
-                "expected_condensate_table_digest": (
-                    _OPENIMCC_DEFAULT_CONDENSATE_TABLE_DIGEST
-                ),
-                "actual_condensate_table_digest": condensate_digest,
-            },
-        )
-
     gas_load_failure = _source_value(
         coefficient_sources,
         "openimcc-gas-datapack-load-failure:",
@@ -783,7 +764,7 @@ def _resolve_feo_activity_standard(
         coefficient_sources,
         "openimcc-redox-pack:sha256:",
     )
-    if redox_pack_digest is not None:
+    if parent == "FeO" and redox_pack_digest is not None:
         if redox_pack_digest != _OPENIMCC_DEFAULT_REDOX_PACK_DIGEST:
             return None, ResidualRefusal(
                 RefusalReason.METRIC_DOMAIN,
@@ -795,31 +776,70 @@ def _resolve_feo_activity_standard(
                     "actual_redox_pack_digest": redox_pack_digest,
                 },
             )
-        return _OPENIMCC_DEFAULT_FEO_STANDARD, None
+    else:
+        pack = _load_pack("default")
+        version = _source_value(coefficient_sources, "openimcc-pack-version:")
+        digest = _source_value(coefficient_sources, "openimcc-pack-digest:")
+        if version != pack.version or digest != pack.binding_digest:
+            return None, ResidualRefusal(
+                RefusalReason.METRIC_DOMAIN,
+                {
+                    "reason": "feo_activity_standard_not_declared" if parent == "FeO"
+                    else "openimcc_activity_standard_not_declared",
+                    "engine": engine.value,
+                    "profile": version or "unknown",
+                },
+            )
 
-    pack_version = _source_value(
-        coefficient_sources,
-        "openimcc-pack-version:",
-    )
-    pack_digest = _source_value(
-        coefficient_sources,
-        "openimcc-pack-digest:",
-    )
-    if (
-        condensate_digest == _OPENIMCC_DEFAULT_CONDENSATE_TABLE_DIGEST
-        and pack_version == _OPENIMCC_DEFAULT_PACK_VERSION
-        and pack_digest == _OPENIMCC_DEFAULT_PACK_DIGEST
-    ):
-        return _OPENIMCC_DEFAULT_FEO_STANDARD, None
+    standard = feo_liquid_standard()
+    if condensate_digest != standard.condensate_table_digest:
+        return None, ResidualRefusal(
+            RefusalReason.METRIC_DOMAIN,
+            {
+                "reason": "openimcc_feo_condensate_table_digest_mismatch" if parent == "FeO"
+                else "openimcc_condensate_table_digest_mismatch",
+                "expected_condensate_table_digest": standard.condensate_table_digest,
+                "actual_condensate_table_digest": condensate_digest,
+            },
+        )
+    if parent != "FeO":
+        from simulator.reference_data.janaf import _FUSION_TABLES
 
-    return None, ResidualRefusal(
-        RefusalReason.METRIC_DOMAIN,
-        {
-            "reason": "feo_activity_standard_not_declared",
-            "engine": engine.value,
-            "profile": pack_version or "unknown",
-        },
-    )
+        declared = openimcc.pack_liquid_standards(pack).standards.get(parent)
+        # K-012 is the shared potassium reference without a fusion pair.
+        target = "K-012" if parent == "K2O" else _FUSION_TABLES[parent][1]
+        if declared == target:
+            return _ActivityStandard(declared, Decimal(0)), None
+        return None, ResidualRefusal(
+            RefusalReason.METRIC_DOMAIN,
+            {"reason": "openimcc_liquid_standard_offset_unavailable",
+             "parent": parent, "standard": declared, "target": target},
+        )
+    if temperature_K is None or temperature_K <= 0:
+        return None, ResidualRefusal(
+            RefusalReason.METRIC_DOMAIN,
+            {"reason": "feo_activity_standard_temperature_missing", "engine": engine.value},
+        )
+    try:
+        offset = feo_liquid_standard_offset(float(temperature_K))
+    except (openimcc.ImccRefusal, ValueError) as exc:
+        return None, ResidualRefusal(
+            RefusalReason.METRIC_DOMAIN,
+            {"reason": "openimcc_liquid_standard_offset_unavailable",
+             "parent": parent, "standard": standard.standard_id, "detail": str(exc)},
+        )
+    notice = None
+    if offset.authority == "extrapolated":
+        low, high = standard.certified_T_K
+        notice = Notice(
+            kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+            affected_quantities=(quantity,),
+            reason=f"{standard.standard_id} to JANAF Fe-019 offset extrapolated at {temperature_K} K",
+            origin="openimcc.liquid_reference.feo_liquid_standard_offset",
+            band=f"[{low:g}, {high:g}] K",
+            authority=Authority.EXTRAPOLATED,
+        )
+    return _ActivityStandard(standard.standard_id, Decimal(str(offset.value_J_per_mol)), notice), None
 
 
 def _canonical_log10_feo_activity(
@@ -837,7 +857,7 @@ def _canonical_log10_feo_activity(
     # by ln(10) gives log10(a_canon) = log10(a_engine) + offset/(RT ln 10).
     # Unit check: J/mol divided by (J/(mol K) × K × ln 10) is dimensionless;
     # the ln-to-log10 conversion is the explicit ln(10) divisor. Sanity:
-    # +9701.7 J/mol at 1649.15 K gives +0.3073 dex.
+    # +9438.6 J/mol at 1673.15 K gives +0.295 dex.
     denominator = (
         Decimal(str(GAS_CONSTANT))
         * temperature_K
@@ -846,7 +866,7 @@ def _canonical_log10_feo_activity(
     return log10_engine_activity + offset_j_mol / denominator
 
 
-def _canonicalize_feo_activity_prediction(
+def _canonicalize_activity_prediction(
     prediction: EnginePrediction,
     *,
     identity: Identity | None = None,
@@ -856,24 +876,44 @@ def _canonicalize_feo_activity_prediction(
     comparison_identity = prediction.identity or identity
     if not isinstance(comparison_identity, Identity):
         return prediction, None
+    quantity = quantity_token(comparison_identity)
     if (
-        quantity_token(comparison_identity) is not Quantity.ACTIVITY
+        quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
         or comparison_identity.species is None
-        or comparison_identity.species.formula.strip().casefold() != "feo"
     ):
         return prediction, None
+    formula = comparison_identity.species.formula.strip()
+    if prediction.engine is Engine.OPENIMCC:
+        from simulator.chemistry.melt_activity import single_cation_component_formula
+        from simulator.melt_backend.openimcc_bridge import OPENIMCC_PARENT_OXIDES
 
-    standard, refusal = _resolve_feo_activity_standard(
-        prediction.engine,
-        prediction.coefficient_sources,
+        parent = next(
+            (oxide for oxide in OPENIMCC_PARENT_OXIDES
+             if formula in (oxide, single_cation_component_formula(oxide))),
+            None,
+        )
+        if parent is None:
+            return prediction, None
+    elif quantity is Quantity.ACTIVITY and formula.casefold() == "feo":
+        parent = "FeO"
+    else:
+        return prediction, None
+    temperature_K = temperature_of(comparison_identity)
+    standard, refusal = _resolve_activity_standard(
+        prediction.engine, prediction.coefficient_sources, parent, temperature_K, quantity
     )
     if refusal is not None:
         return None, refusal
     assert standard is not None
+    if standard.notice is not None:
+        prediction = replace(
+            prediction,
+            notices=(*prediction.notices, standard.notice),
+            authority=Authority.EXTRAPOLATED,
+        )
     if standard.offset_j_mol == 0:
         return prediction, None
 
-    temperature_K = temperature_of(comparison_identity)
     if temperature_K is None or temperature_K <= 0:
         return None, ResidualRefusal(
             RefusalReason.METRIC_DOMAIN,
@@ -11744,11 +11784,19 @@ def _predict_closed_fe_metal_saturated_feo_activity(
         identity,
         fO2_Pa=State.of(log10_fo2_to_pa(Decimal(str(fo2_log)))),
     )
-    # The pinned openimcc/data/packs/openimcc-redox-v1.json:294-318 row names
-    # JANAF Fe-019 and embeds its FeO(l) coefficients; its redox-pack digest
-    # therefore guards the standard used by this closed-redox result.
+    # Closed redox uses the embedded FeO standard. Bind its offset to the
+    # default gas table as well as the redox pack that produced the value.
+    try:
+        gas = openimcc.load_gas_datapack()
+    except (openimcc.ImccRefusal, OSError, ValueError, RuntimeError) as exc:
+        return refused(RefusalReason.METRIC_DOMAIN, {
+            "reason": "openimcc_feo_gas_datapack_load_failed_condensate_identity_missing",
+            "gas_load_failure": f"{type(exc).__name__}: {exc}",
+            "missing_identity": "condensate_table_digest",
+        })
     coefficient_sources = [
-        f"openimcc-redox-pack:sha256:{result.redox_pack_digest}"
+        f"openimcc-redox-pack:sha256:{result.redox_pack_digest}",
+        *openimcc_engine_identity_sources({"condensate_table_digest": gas.condensate_table_digest}),
     ]
     return EnginePrediction(
         engine=engine,
@@ -23567,6 +23615,19 @@ def _compile_residual_with_lineage(
             **predictor_kwargs,
         )
 
+    if quantity in MELT_ACTIVITY_QUANTITIES or implied_alpha_reference is not None:
+        canonical_prediction, standard_refusal = (
+            _canonicalize_activity_prediction(prediction, identity=gate_reference.identity)
+        )
+        if standard_refusal is not None:
+            return _refused(
+                standard_refusal.reason,
+                standard_refusal.detail,
+                execution=prediction.execution,
+                extra_notices=prediction.notices,
+            )
+        assert canonical_prediction is not None
+        prediction = canonical_prediction
     notices = union_notices(notices, prediction.notices)
     identity_composition = (
         reference.identity.composition
@@ -23622,19 +23683,6 @@ def _compile_residual_with_lineage(
         coefficient_sources=expanded_sources,
         lineage_complete=lineage_complete,
     )
-    if quantity is Quantity.ACTIVITY and formula.strip().casefold() == "feo":
-        canonical_prediction, standard_refusal = (
-            _canonicalize_feo_activity_prediction(prediction, identity=identity)
-        )
-        if standard_refusal is not None:
-            return _refused(
-                standard_refusal.reason,
-                standard_refusal.detail,
-                execution=prediction.execution,
-                extra_notices=prediction.notices,
-            )
-        assert canonical_prediction is not None
-        prediction = canonical_prediction
     from simulator.battery.compilation_tier import (
         is_compilation_evidence,
         uncertainty_text,
