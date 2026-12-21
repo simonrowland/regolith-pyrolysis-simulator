@@ -188,7 +188,7 @@ def test_yu_tables_migrate_and_keep_isotope_rows_bound_to_conditions() -> None:
         'V-8': '1.0e-5', 'V-9': '1.0e-5', 'V-10': '1.0e-5', 'V-11': '1.0e-5',
         'V-12': '1.0e-5', 'V-13': '1.0e-5', 'V-43': '1.0e-5', 'V-44': '1.0e-5',
         'V-45': '1.0e-5', 'V-46': '1.0e-5', 'NV-61': '1.0', 'NV-62': '1.0',
-        'NV-63': '1.0', 'V20': '9e-5', 'V21': '9e-5', 'V22': '9e-5',
+        'NV-63': '1.0', 'V20': 9e-5, 'V21': 9e-5, 'V22': 9e-5,
         'V-59': '1.00e-5', 'V-60': '1.00e-5',
         'V-85': '1.8e-5', 'V-86': '1.8e-5', 'V-87': '1.8e-5',
         'V-88': '1.8e-4', 'V-89': '1.8e-4', 'V-90': '1.8e-4',
@@ -240,7 +240,7 @@ def test_yu_tables_migrate_and_keep_isotope_rows_bound_to_conditions() -> None:
             assert conditions['total_pressure_atm'].locator is not None
         else:
             assert conditions['total_pressure_atm'].state.is_value, sample
-            assert Decimal(str(conditions['total_pressure_atm'].state.value)) == Decimal(pressure), sample
+            assert Decimal(str(conditions['total_pressure_atm'].state.value)) == Decimal(str(pressure)), sample
             assert conditions['total_pressure_atm'].locator is not None, sample
         if sample == 'V-54':
             assert conditions['atmosphere'].state.is_unknown
