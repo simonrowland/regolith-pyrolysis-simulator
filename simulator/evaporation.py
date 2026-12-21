@@ -3464,8 +3464,9 @@ class EvaporationMixin:
                 not provider_was_called and bool(dispatchable_species)
             )
         else:
-            # A successful provider status alone cannot authorize empty
-            # live flux when every carrier was refused or unavailable.
+            # Live evaporation follows the base's status-based terminal
+            # behavior. A successful dispatch with unavailable species stays
+            # flagged even when no provider rate resolves.
             has_resolving_channel = bool(
                 resolved_species
                 or dispatchable_species
@@ -3489,7 +3490,6 @@ class EvaporationMixin:
         if (
             not capacity_solve
             and not error
-            and has_resolving_channel
             and (
                 provider_status_name == 'ok'
                 or (
