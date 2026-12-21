@@ -2536,6 +2536,17 @@ def _capacity_provider_trial_decision(
         provider_warnings=provider_warnings,
     )
     if whole_response_refusal is not None:
+        if whole_response_refusal.reason == 'invalid_melt_surface_area_m2':
+            # The area applies to every requested carrier. Classify the
+            # diagnostic copy without changing the trial's selector state.
+            refused_overlay = whole_response_refusal.diagnostic['vapour_batch_flux_overlay']
+            states = refused_overlay.setdefault('batch_channel_states', {})
+            for species in expected_species - resolved_provider_species:
+                if states.get(species, 'eligible') == 'eligible':
+                    states[species] = 'refusal'
+                    refused_overlay.setdefault('batch_channel_refusal_codes', {})[
+                        species
+                    ] = whole_response_refusal.reason
         return _CapacityProviderTrialDecision(
             unavailable_by_species=dict(unavailable),
             late_member_unavailable_by_species={},

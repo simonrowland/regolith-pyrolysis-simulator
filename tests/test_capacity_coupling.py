@@ -4688,9 +4688,11 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 and result["reason"] == "invalid_melt_surface_area_m2"
                 for result in provider_statuses
             ), provider_statuses
-            assert "vapour_batch_flux_overlay" not in (
-                capacity_refusal.diagnostic
-            ), capacity_refusal.diagnostic
+            refusal_overlay = capacity_refusal.diagnostic["vapour_batch_flux_overlay"]
+            assert refusal_overlay["batch_channel_states"]["Fe"] == "refusal"
+            assert refusal_overlay["batch_channel_refusal_codes"]["Fe"] == (
+                "invalid_melt_surface_area_m2"
+            )
         assert all(
             request_species
             for request_maps in provider_request_maps_by_path.values()
@@ -5213,11 +5215,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             )
         if case_capacity_should_refuse:
             if "provider_global_refusal" in active_states:
-                # Capacity returns the provider refusal; live adds its overlay
-                # before raising the same provider outcome.
-                assert "vapour_batch_flux_overlay" not in (
-                    capacity_refusal.diagnostic
-                ), capacity_refusal.diagnostic
                 if case_live_should_refuse:
                     live_refusal_overlay = live_refusal.diagnostic.get(
                         "vapour_batch_flux_overlay"
@@ -7658,7 +7655,11 @@ def test_capacity_whole_request_refusal_preserves_classified_overlay():
         available_o2_kg=0.0,
     )
     assert decision.refusal.reason == "invalid_melt_surface_area_m2"
-    assert decision.refusal.diagnostic["vapour_batch_flux_overlay"] == overlay
+    assert decision.refusal.diagnostic["vapour_batch_flux_overlay"] == {
+        "batch_channel_states": {"Na": "refusal", "Si": "refusal"},
+        "batch_channel_refusal_codes": {"Na": "invalid_melt_surface_area_m2"},
+    }
+    assert overlay["batch_channel_states"]["Na"] == "eligible"
 
 
 def test_capacity_exclusion_set_ignores_unrequested_notice_and_pressure():
