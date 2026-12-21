@@ -11005,16 +11005,6 @@ def _source_oxygen_pressure_for_score(observation: Observation) -> Decimal | Non
 
 _FE_REDOX_RATIO_UNDEFINED = object()
 _KRESS91_SOURCES = ("Kress and Carmichael 1991, doi:10.1007/BF00307328",)
-# Kress & Carmichael 1991 Eq. (7) fitted 228 quench data, including Kennedy
-# (1948), Kilinc et al. (1983), Kress & Carmichael (1988), and this study
-# (p. 87). Resolve every in-store member before treating a redox row as
-# independent of this internal-engine fit.
-COEFFICIENT_SOURCE_STORE_IDS[_KRESS91_SOURCES[0]] = (
-    "10.1007/bf00307328",
-    "17c2de399c5e8a040b2950af856c12e4c625b79f8c976a8812acf98a5704a9ae",
-    "10.2475/ajs.246.9.529",
-    "10.1007/bf00373086",
-)
 _MELTS_FE_REDOX_ENGINES = (Engine.ALPHAMELTS, Engine.THERMOENGINE)
 _FE_REDOX_NO_SPLIT_DETAIL = (
     "no fixed-T/fO2/composition ferric output without phase-equilibrium execution"
