@@ -17,6 +17,7 @@ from simulator.battery.enums import (
 )
 from simulator.battery.identity import celsius_to_kelvin
 from simulator.battery.migrate import REPO_ROOT
+from simulator.battery.residue import _mass_loss_method_for_prediction
 from simulator.battery.score import (
     FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION,
     ScoreContext,
@@ -329,6 +330,17 @@ def test_toguri_figure3_points_score_with_flagged_silicothermic_extension(
     toguri_result,
 ) -> None:
     observations = _mass_loss_observations(toguri_result)
+
+    for observation in observations.values():
+        decision = _mass_loss_method_for_prediction(
+            toguri_result.experiments[observation.experiment_id], observation=observation
+        )
+        assert decision.regime == "free_molecular"
+        assert decision.total_pressure_Pa == pytest.approx(0.133322)
+        assert decision.carrier_gas is None and decision.carrier_pressure_Pa == 0.0
+        assert decision.buffered_fO2_log is None
+        assert "method_bridge_vacuum_chamber_as_langmuir" in decision.assumption
+        assert all("DP-010" not in flag for flag in decision.flags)
     engines = (Engine.INTERNAL_ANALYTICAL, Engine.OPENIMCC)
     context = ScoreContext(
         works=toguri_result.works,
