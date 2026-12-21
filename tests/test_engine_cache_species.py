@@ -765,6 +765,7 @@ def test_refused_open_keeps_the_journal_mode(tmp_path) -> None:
 def test_drop_chemistry_version_commits_hot_before_cold(
     tmp_path, monkeypatch
 ) -> None:
+    version = engine_cache.ENGINE_CHEMISTRY_VERSION["openimcc"]
     path = tmp_path / "drop.sqlite"
     monkeypatch.setenv("REGOLITH_ENGINE_CACHE", str(path))
     monkeypatch.setenv("REGOLITH_ENGINE_CACHE_BOX", "laptop")
@@ -782,7 +783,7 @@ def test_drop_chemistry_version_commits_hot_before_cold(
     cold_path = path.with_name(path.name + ".cold")
     store()
     assert cold_path.is_file()
-    assert engine_cache.drop_chemistry_version("openimcc", 1) == 1
+    assert engine_cache.drop_chemistry_version("openimcc", version) == 1
     with sqlite3.connect(path) as connection:
         assert connection.execute("SELECT COUNT(*) FROM engine_outputs").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM engine_output_species").fetchone()[0] == 0
@@ -800,7 +801,7 @@ def test_drop_chemistry_version_commits_hot_before_cold(
     original = engine_cache._drop_attached_cold
     monkeypatch.setattr(engine_cache, "_drop_attached_cold", boom)
     with pytest.raises(sqlite3.OperationalError, match="injected between hot and cold"):
-        engine_cache.drop_chemistry_version("openimcc", 1)
+        engine_cache.drop_chemistry_version("openimcc", version)
     with sqlite3.connect(path) as connection:
         assert connection.execute("SELECT COUNT(*) FROM engine_outputs").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM engine_output_species").fetchone()[0] == 0
@@ -819,7 +820,7 @@ def test_drop_chemistry_version_commits_hot_before_cold(
         assert connection.execute("SELECT COUNT(*) FROM engine_values").fetchone()[0] == 1
 
     monkeypatch.setattr(engine_cache, "_drop_attached_cold", original)
-    assert engine_cache.drop_chemistry_version("openimcc", 1) == 1
+    assert engine_cache.drop_chemistry_version("openimcc", version) == 1
     with sqlite3.connect(path) as connection:
         assert connection.execute("SELECT COUNT(*) FROM engine_outputs").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM engine_output_species").fetchone()[0] == 0
@@ -835,11 +836,12 @@ def test_known_empty_digest_survives_species_expire(tmp_path, monkeypatch) -> No
     key that named nothing has no side row and also survives.
     """
 
+    version = engine_cache.ENGINE_CHEMISTRY_VERSION["openimcc"]
     path = tmp_path / "empty-digest.sqlite"
     empty_digest = {"label": "x" * 200}
     natural_empty = {"temperature_K": 1700.0}
-    digest_key = engine_cache.engine_cache_key("openimcc", 1, empty_digest)
-    natural_key = engine_cache.engine_cache_key("openimcc", 1, natural_empty)
+    digest_key = engine_cache.engine_cache_key("openimcc", version, empty_digest)
+    natural_key = engine_cache.engine_cache_key("openimcc", version, natural_empty)
     assert digest_key[3] == 0xFF
     assert natural_key[3] == 0x00
     assert engine_cache.cache_request_species(empty_digest) == frozenset()
