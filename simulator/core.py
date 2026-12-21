@@ -625,6 +625,7 @@ from simulator.accounting import (
 from simulator.accounting.ledger import (
     KNOWN_LEDGER_ACCOUNTS,
     KNOWN_LEDGER_ACCOUNT_PREFIXES,
+    _snapshot_ledger_state,
     snapshot_atom_ledger,
 )
 from simulator.condensation_routing import (
@@ -16101,7 +16102,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             # A refused hour leaves no registry trace; restore every mutable
             # provider table before rebuilding the chemistry kernel.
             state['_terminal_refusal_chem_registry_tables'] = registry_tables
-        ledger = snapshot_atom_ledger(self.atom_ledger)
+        ledger = (
+            _snapshot_ledger_state(self.atom_ledger, defer_committed_events=True)
+            if defer_committed_history else snapshot_atom_ledger(self.atom_ledger)
+        )
         cost_state = None
         if hasattr(self, 'cost_ledger'):
             cost_state = {
@@ -16200,7 +16204,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 _materialize_refusal_snapshot_history(terminal_refusal_state)
                 self._restore_terminal_refusal_hour_state(
                     terminal_refusal_state,
-                    terminal_refusal_ledger,
+                    snapshot_atom_ledger(terminal_refusal_ledger),
                     terminal_refusal_cost_state,
                 )
                 # Roll back quantities, but retain the reason the wall channel refused.

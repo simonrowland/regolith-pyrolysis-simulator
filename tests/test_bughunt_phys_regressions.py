@@ -1366,6 +1366,40 @@ def test_terminal_refusal_restores_inserted_yield_rows_and_copies_other_roots() 
     assert sim._unlisted_yield_shape[0] is not unlisted[0]
 
 
+def test_step_shares_committed_flow_events_but_rollback_owns_them():
+    sim = _refusal_step_sim()
+    ledger = sim.atom_ledger = AtomLedger()
+    ledger.load_external(
+        "process.raw_feedstock", {"Na": 1.0},
+        source="feedstock", material_origin="feedstock",
+    )
+
+    def move():
+        ledger.move("transfer", "process.raw_feedstock", "process.condensation_train",
+                    {"Na": 0.1})
+
+    move()
+    events = ledger.gross_account_flow_events()
+    balances = ledger.mol_by_account()
+    _, saved, _ = sim._snapshot_terminal_refusal_hour_state(defer_committed_history=True)
+    assert saved._gross_account_flow_events is not ledger._gross_account_flow_events
+    assert saved._gross_account_flow_events[0] is ledger._gross_account_flow_events[0]
+    _, independent, _ = sim._snapshot_terminal_refusal_hour_state()
+    assert independent._gross_account_flow_events[0] is not ledger._gross_account_flow_events[0]
+
+    def refuse():
+        move()
+        raise EvaporationFluxRefusal("terminal", {"reason": "flow"})
+
+    sim._step_one_hour = refuse
+    with pytest.raises(EvaporationFluxRefusal):
+        sim.step()
+    assert len(ledger.gross_account_flow_events()) > len(events)
+    assert sim.atom_ledger.gross_account_flow_events() == events
+    assert sim.atom_ledger.mol_by_account() == balances
+    assert sim.atom_ledger._gross_account_flow_events[0] is not ledger._gross_account_flow_events[0]
+
+
 def test_refusal_defers_committed_inventory_and_shares_only_frozen_catalog_payload():
     from simulator.condensation import _freeze_catalog_value
     from simulator.vapour_rail.catalog import VaporPressureCompatibilityView
