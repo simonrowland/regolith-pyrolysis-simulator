@@ -24,10 +24,10 @@ from simulator.battery.oxygen_balance import (
     _solve_vacuum_oxygen_balance,
 )
 from simulator.battery.records import (
-    Experiment, Located, Locator, Observation, State, ThermalSchedule, ThermalSetpoint,
+    Experiment, Located, Locator, Notice, Observation, State, ThermalSchedule, ThermalSetpoint,
     Value, nominal_pressure_pa,
 )
-from simulator.battery.enums import ValueKind
+from simulator.battery.enums import NoticeKind, Quantity, ValueKind
 from simulator.source_ids import (
     HASHIMOTO_SOURCE_ID,
     RICHTER_CAI_SOURCE_ID,
@@ -1611,6 +1611,31 @@ def _append_omission_notices(notices: list[Any], callbacks: Mapping[Any, Any]) -
         for notice in getattr(callback, "below_threshold_omission_notices", ()):
             if notice not in notices:
                 notices.append(notice)
+
+
+def _residue_flux_channels(
+    engine: str,
+    channels: Sequence[tuple[str, Sequence[Any]]],
+    notices: list[Notice],
+    quantity: Quantity,
+) -> tuple[tuple[str, Sequence[Any]], ...]:
+    """The shared gas pack added two channels without IA pressure laws.
+
+    Drop these before constructing both the pressure callback and the debit
+    terms. Other missing IA channels retain their existing refusal semantics.
+    """
+    selected = []
+    for species, reaction in channels:
+        if engine == "internal-analytical" and species in {"Si2O2", "AlSiO"}:
+            notices.append(Notice(
+                kind=NoticeKind.INPUT_OMITTED,
+                affected_quantities=(quantity,),
+                reason=f"{species} omitted from residue flux: no internal-analytical pressure law",
+                origin="residue flux channel selection",
+            ))
+        else:
+            selected.append((species, reaction))
+    return tuple(selected)
 
 
 def _make_residue_pressure_model(
@@ -3259,6 +3284,9 @@ def predict_knudsen_residue_composition(
         gas_channels, omissions = _openimcc_gas_channels_and_omission_notices(tuple(initial), gas_pack)
         if omissions:
             raise ResidueInventoryRefusal("residue_gas_channel_missing", str(omissions))
+        gas_channels = _residue_flux_channels(
+            engine, gas_channels, notices, Quantity.RESIDUE_COMPONENT_COMPOSITION
+        )
         channels = tuple(ResidueChannel(str(s), str(s), parent, 1.0,
                         "near-saturated molecular effusion; common orifice factor cancels")
                          for s, (parent, _, _) in gas_channels)
@@ -4254,6 +4282,10 @@ def _predict_mass_loss_fraction_after_duration(
     gas_channels, omissions = _openimcc_gas_channels_and_omission_notices(
         tuple(initial_inventory_mol), gas_pack
     )
+    omission_notices: list[Notice] = []
+    gas_channels = _residue_flux_channels(
+        engine, gas_channels, omission_notices, Quantity.MASS_LOSS_FRACTION
+    )
     if omissions and not use_bounds:
         raise ResidueInventoryRefusal("residue_gas_channel_missing", str(omissions))
     if not gas_channels:
@@ -4332,7 +4364,6 @@ def _predict_mass_loss_fraction_after_duration(
     alpha_records: dict[tuple[str, float], dict[str, Any]] = {}
     # The shared callback names residue composition for Knudsen and Hashimoto.
     # This path keeps those notices and retargets only the mass-loss quantity.
-    omission_notices: list[Any] = []
     omission_records: dict[str, list[dict[str, Any]]] = {}
 
     def retain_omissions(pressure_model: object) -> None:
@@ -6792,13 +6823,11 @@ def _partition_openimcc_residue_composition(
     """Hold Cr2O3 and MnO when they are the only oxides outside the basis.
 
     Premise: the IMCC-SF04 parent basis is the certified composition domain.
-    The kernel raises on any other component, and the activity basis must
-    match the parent-mole sum, so a held oxide cannot be diluted inside the
-    call. Cr2O3 and MnO at the printed Neuman weights have catalog partial
+    This residue approximation is separate from the kernel's accepted
+    trace components. Cr2O3 and MnO at the printed Neuman weights have catalog partial
     pressures orders of magnitude below Na, K and Fe, so holding them does
     not invent a zero for a major flux. Any other positive oxide outside
-    the basis, including Rb2O and Fe2O3, is returned on the original mapping
-    so the engine's own refusal still fires.
+    the basis is passed through for the engine to evaluate or refuse.
 
     Effect on the other components: the activity call sees
     x_i = n_i / sum(n_domain), larger than the true melt fraction by

@@ -619,6 +619,16 @@ def _real_analytical_cmas_pressure(temperature_K, inventory=None, extra_channels
         inventory = {"SiO2": 0.44, "Al2O3": 0.05, "FeO": 0.08, "MgO": 0.36, "CaO": 0.07}
     channels, omissions = battery._openimcc_gas_channels_and_omission_notices(tuple(inventory), pack)
     assert not omissions
+    from simulator.battery.residue import _residue_flux_channels
+    from simulator.battery.enums import NoticeKind, Quantity
+
+    notices = []
+    channels = _residue_flux_channels(
+        "internal-analytical", channels, notices, Quantity.RESIDUE_COMPONENT_COMPOSITION
+    )
+    assert {n.reason.split()[0] for n in notices if n.kind is NoticeKind.INPUT_OMITTED} == {
+        "AlSiO", "Si2O2"
+    }
     channels = tuple(channels) + tuple(extra_channels)
     pressure_model = _make_residue_pressure_model(
         "internal-analytical", channels, pack, temperature_K=temperature_K, total_pressure_Pa=0,

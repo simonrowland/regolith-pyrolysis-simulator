@@ -255,9 +255,13 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
     zhang_by_engine = _by_engine(residuals, ZHANG_SIO2)
     zhang_openimcc = zhang_by_engine[Engine.OPENIMCC.value]
     zhang_analytical = zhang_by_engine[Engine.INTERNAL_ANALYTICAL.value]
-    assert zhang_openimcc.numeric is None
-    assert zhang_openimcc.refusal.detail["reason"] == "imcc_component_outside_domain"
-    assert "Rb2O" in str(zhang_openimcc.refusal.detail["detail"])
+    # Rb2O now reaches the package as a registered trace component.
+    assert zhang_openimcc.numeric is not None
+    assert zhang_openimcc.refusal is None
+    for row in (analytical, zhang_analytical):
+        assert {"AlSiO", "Si2O2"} <= {
+            n.reason.split()[0] for n in row.notices if n.kind is NoticeKind.INPUT_OMITTED
+        }
     assert zhang_analytical.numeric is None
     assert (
         zhang_analytical.refusal.detail["reason"]

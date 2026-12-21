@@ -15124,6 +15124,40 @@ def _residue_exception_provenance(exc: object) -> dict[str, object]:
     return dict(provenance) if isinstance(provenance, Mapping) else {}
 
 
+def _residue_omission_notices(
+    payload: object, quantity: Quantity = Quantity.MASS_LOSS_FRACTION,
+) -> tuple[Notice, ...]:
+    if not isinstance(payload, str) or not payload:
+        return ()
+    parsed = json.loads(payload)
+    if not isinstance(parsed, Mapping):
+        return ()
+    rows = parsed.get("notices")
+    if not isinstance(rows, list):
+        return ()
+    built: list[Notice] = []
+    for item in rows:
+        if not isinstance(item, Mapping):
+            continue
+        if item.get("kind") != NoticeKind.INPUT_OMITTED.value:
+            continue
+        reason = item.get("reason")
+        origin = item.get("origin")
+        if not isinstance(reason, str) or not reason:
+            continue
+        if not isinstance(origin, str) or not origin:
+            continue
+        built.append(
+            Notice(
+                kind=NoticeKind.INPUT_OMITTED,
+                affected_quantities=(quantity,),
+                reason=reason,
+                origin=origin,
+            )
+        )
+    return tuple(built)
+
+
 def _predict_mass_loss_with_residue(
     engine: Engine,
     identity: Identity,
@@ -15139,37 +15173,6 @@ def _predict_mass_loss_with_residue(
         _mass_loss_schedule_preset,
         predict_mass_loss_fraction,
     )
-
-    def omission_notices(payload: object) -> tuple[Notice, ...]:
-        if not isinstance(payload, str) or not payload:
-            return ()
-        parsed = json.loads(payload)
-        if not isinstance(parsed, Mapping):
-            return ()
-        rows = parsed.get("notices")
-        if not isinstance(rows, list):
-            return ()
-        built: list[Notice] = []
-        for item in rows:
-            if not isinstance(item, Mapping):
-                continue
-            if item.get("kind") != NoticeKind.INPUT_OMITTED.value:
-                continue
-            reason = item.get("reason")
-            origin = item.get("origin")
-            if not isinstance(reason, str) or not reason:
-                continue
-            if not isinstance(origin, str) or not origin:
-                continue
-            built.append(
-                Notice(
-                    kind=NoticeKind.INPUT_OMITTED,
-                    affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
-                    reason=reason,
-                    origin=origin,
-                )
-            )
-        return tuple(built)
 
     source_path = (
         REPO_ROOT / "data/literature/extracts" / f"{observation.source_id}.yaml"
@@ -15215,7 +15218,7 @@ def _predict_mass_loss_with_residue(
             lineage_complete=False,
             refusal_reason=refusal,
             refusal_detail=detail,
-            notices=omission_notices(payload)
+            notices=_residue_omission_notices(payload)
             + _mass_loss_assumption_notices(getattr(exc, "provenance", None)),
             identity=identity,
         )
@@ -15237,7 +15240,7 @@ def _predict_mass_loss_with_residue(
             lineage_complete=False,
             refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE,
             refusal_detail=detail,
-            notices=omission_notices(payload)
+            notices=_residue_omission_notices(payload)
             + _mass_loss_assumption_notices(getattr(exc, "provenance", None)),
             identity=identity,
         )
@@ -15331,7 +15334,7 @@ def _predict_mass_loss_with_residue(
         for flag in result.engine_flags
         if "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
         or flag.startswith(("alpha_extrapolated:", "mass_loss_", "input_field:"))
-    ) + omission_notices(result.engine_metadata.get("below_threshold_omissions"))
+    ) + _residue_omission_notices(result.engine_metadata.get("below_threshold_omissions"))
     domain_notices = tuple(n for n in notices if n.kind is NoticeKind.OUT_OF_CERTIFIED_BAND)
     diagnostics = {
         key: json.loads(result.engine_metadata[key])
@@ -22090,13 +22093,17 @@ def _langmuir_residue_prediction(
                     project_composition=True,
                 )
             except ResidueInventoryRefusal as exc:
-                cached = {"error": exc.reason, "detail": str(exc.detail or "")}
+                cached = {
+                    "error": exc.reason, "detail": str(exc.detail or ""),
+                    "omissions": getattr(exc, "below_threshold_omissions", None),
+                }
             except ResidueEngineNonconvergence as exc:
                 cached = {
                     "error": exc.reason,
                     "detail": str(exc.detail or ""),
                     "engine": str(exc.engine),
                     "failure": "nonconvergence",
+                    "omissions": getattr(exc, "below_threshold_omissions", None),
                 }
             except IsolatedOpenImccWorkerError as exc:
                 cached = {
@@ -22173,6 +22180,9 @@ def _langmuir_residue_prediction(
                         float(mass_kg),
                     ),
                     "flags": tuple(flag_list),
+                    "omissions": (getattr(result, "engine_metadata", None) or {}).get(
+                        "below_threshold_omissions"
+                    ),
                     "printed_method": printed_method,
                     "geometry_default": geometry_default,
                     "mass_kg": format(mass_kg, "f"),
@@ -22214,6 +22224,8 @@ def _langmuir_residue_prediction(
                 selection,
                 value=cached,
             )
+        flux_notices = _residue_omission_notices(cached.get("omissions"), quantity)
+        input_notices += flux_notices
         if cached.get("error"):
             if cached.get("failure") == "nonconvergence":
                 raise ResidueEngineNonconvergence(
@@ -22368,7 +22380,7 @@ def _langmuir_residue_prediction(
             refusal=RefusalReason.UNSUPPORTED,
             value=value,
             identity=filled_identity,
-            notices=_langmuir_preset_notices(
+            notices=flux_notices + _langmuir_preset_notices(
                 quantity,
                 flag_tuple,
                 printed_method,
@@ -22411,6 +22423,7 @@ def _langmuir_residue_prediction(
             execution=ExecutionState.ATTEMPTED_UNAVAILABLE,
             refusal=RefusalReason.ATTEMPTED_UNAVAILABLE,
             detail=detail,
+            notices=input_notices,
         )
 
 
