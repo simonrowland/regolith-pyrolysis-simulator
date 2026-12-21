@@ -941,7 +941,10 @@ def test_feo_bridge_notice_is_already_the_janaf_standard():
 # The two terms below are. A parent-μ° change moves reference_dex and
 # leaves activity_ratio_dex. Do not retune either term to the measurement.
 _PRIMARY_DEX = {
-    "FeO": 0.5201000312150635,
+    # d89649a90c uses printed starting glass #3 (added Fe2O3 unspecified)
+    # instead of the measured final composition. Studio 2 at 088ffa443e:
+    # log10(0.17253641687185858 / 0.159), Table 4 sample 1/2, PDF p. 14.
+    "FeO": 0.03548365031952271,
     "CaO": 0.36018748076839396,
 }
 # Studio split at the cited NASA parent. activity_ratio_dex is
