@@ -546,12 +546,17 @@ def test_ambient_default_names_101325_pa() -> None:
     decision = _mass_loss_method_for_prediction(_experiment(MethodToken.DTA_DSC))
 
     assert decision.total_pressure_Pa == pytest.approx(101325.0)
-    published = "\n".join(
-        (decision.pressure_assumption or "", *decision.flags)
-    )
-    assert "pressure_default_applied:" in published
+    published = decision.pressure_assumption
+    assert published is not None
+    assert published.startswith("mass_loss_total_pressure_assumption: ")
+    assert "source total pressure is unstated" in published
     assert "default=101325 Pa" in published
     assert "stated_default_total_pressure:" in published
+    notices = _langmuir_preset_notices(
+        Quantity.RESIDUE_COMPONENT_COMPOSITION, (published,), "unknown",
+        geometry_default=False,
+    )
+    assert FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE in flagged_strata(notices)
 
 
 def test_printed_pressure_wins_over_the_default() -> None:
