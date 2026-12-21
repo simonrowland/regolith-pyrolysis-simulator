@@ -1740,6 +1740,19 @@ def _cap_backpressure_Pa(
     )
 
 
+def _vapour_dispatch_temperature_K(host: Any, closure_K: float) -> float:
+    from simulator.core import _pt0_determinism_store_for
+
+    store = _pt0_determinism_store_for(host)
+    if not getattr(store, 'quantize_live_controls', False):
+        return closure_K
+    from simulator.reduced_real_determinism import _quantize
+
+    grid = store.control_quantization
+    temperature = _quantize(closure_K, grid.t_k_quantum, grid.t_k_decimals)
+    return closure_K if temperature is None else temperature
+
+
 def _cap_zero_proof_operands(
     species: str,
     published_pressure_Pa: Any,
@@ -1773,11 +1786,12 @@ def _cap_zero_proof_operands(
         closure_K = melt_C + CELSIUS_TO_KELVIN_OFFSET if melt_C is not None else None
     if closure_K is None or not math.isfinite(closure_K) or closure_K <= 0.0:
         return None
+    dispatch_K = _vapour_dispatch_temperature_K(host, closure_K)
     if evaluation_K is None:
-        evaluation_K = closure_K
+        evaluation_K = dispatch_K
     for recorded_K in (evaluation_K, provenance.get('temperature_K', evaluation_K)):
         if not isinstance(recorded_K, Real) or not math.isclose(
-            recorded_K, closure_K, rel_tol=1e-12
+            recorded_K, dispatch_K, rel_tol=1e-12
         ):
             return None
     if provenance.get('pressure_rail') != 'condensed_raoult_psat':
@@ -1807,7 +1821,7 @@ def _cap_zero_proof_operands(
     )
     drive = float(cap) - float(backpressure)
     return {
-        'temperature_K': closure_K,
+        'temperature_K': dispatch_K,
         'capped_equilibrium_pressure_Pa': float(cap),
         'headspace_partial_pressure_Pa': partial,
         'bulk_backpressure_Pa': float(backpressure),
@@ -4373,6 +4387,7 @@ class EvaporationMixin:
         requested_candidates = set(str(s) for s in requested_species_ids)
         if not requested_candidates:
             requested_candidates = set(solver_species)
+        dispatch_K = _vapour_dispatch_temperature_K(self, temperature_K)
         for species in requested_candidates:
             species_id = str(species)
             state = (
@@ -4421,11 +4436,12 @@ class EvaporationMixin:
             snapshot = snapshots.get(species_id)
             if (
                 snapshot is not None
+                and snapshot.temperature_K is not None
                 and partials.get(species_id, 0.0) > 0.0
                 and (snapshot.provenance or {}).get('pressure_rail') == 'condensed_raoult_psat'
                 and (
                     not isinstance(snapshot.temperature_K, Real)
-                    or not math.isclose(snapshot.temperature_K, temperature_K, rel_tol=1e-12)
+                    or not math.isclose(snapshot.temperature_K, dispatch_K, rel_tol=1e-12)
                 )
                 and _cap_backpressure_Pa(self, species_id, partials[species_id]) > 0.0
             ):

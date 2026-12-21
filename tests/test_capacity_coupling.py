@@ -984,6 +984,42 @@ def test_b1318_disabled_gas_film_does_not_prove_zero_from_partial(monkeypatch):
     )
 
 
+def test_pt0_off_grid_cap_zero_reuses_current_dispatch(monkeypatch):
+    from simulator.evaporation import _cap_zero_proof_operands
+    from simulator.reduced_real_determinism import PT0DeterminismStore
+
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.003
+    sim.melt.p_total_mbar = 1000.0
+    sim._pt0_determinism_store = PT0DeterminismStore()
+    equilibrium = copy.deepcopy(sim._get_equilibrium())
+    _restrict_real_capacity_catalog(sim, equilibrium, {"Fe"})
+    _install_b1318_cap_zero_input(sim, "Fe")
+    diagnostic = sim._last_vapor_pressure_diagnostic
+    assert diagnostic["temperature_K"] == pytest.approx(1873.15, abs=1e-9)
+    provenance = diagnostic["vapor_pressure_numerator_provenance"]["Fe"]
+    sim.vapor_pressures["metals"]["Fe"].pop("gas_transport_model", None)
+    sim.setpoints.setdefault("chemistry_kernel", {}).setdefault(
+        "evaporation_series_resistance", {}
+    )["gas_resistance_enabled"] = True
+    monkeypatch.setattr(
+        sim, "_dispatch_vapor_pressure_kernel_at_current_state",
+        lambda **kwargs: pytest.fail("redundant vapour-pressure dispatch"),
+    )
+    partials = {"Fe": 2.0}
+    sim._calculate_evaporation(equilibrium, overhead_partials_override_Pa=partials)
+    overlay = sim._last_vapour_batch_flux_overlay
+    assert overlay["batch_channel_states"]["Fe"] == "zero_by_physics"
+    proof = overlay["net_driving_force_by_species"]["Fe"]
+    assert proof["temperature_K"] == pytest.approx(1873.15, abs=1e-9)
+    assert _cap_zero_proof_operands(
+        "Fe", 1.0, provenance, partials, host=sim,
+        closure_K=1873.153, evaluation_K=1873.14, gas_resistance_enabled=True,
+        hkl_upper_bound=False, surface_oxygen_bound=False,
+    ) is None
+
+
 @pytest.mark.parametrize("evaluation_K, reference", [
     (None, 1.0), (math.nan, 1.0), (1773.15, 1.0), (1873.15, math.nan),
 ])
