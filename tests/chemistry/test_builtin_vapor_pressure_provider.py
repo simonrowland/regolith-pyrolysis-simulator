@@ -2358,7 +2358,7 @@ def test_mg_reconstructed_bridge_derivation_and_declared_bounds(
     assert mg_coeff["source_certified_range_K"] == [701, 1361]
     assert mg_coeff["valid_range_K"] == [701, 1361]
     gas_rail = mg_data["gas_rail_standard_reaction"]
-    # b-147: gas_rail retained as dormant provenance; bridge upper is Pref_GF.
+    # The gas rail remains dormant provenance; the bridge upper is Pref_GF.
     assert gas_rail.get("status") == "dormant_non_authoritative"
     assert gas_rail["source_certified_range_K"] == [1366, 2273.15]
     segment = mg_data["reconstructed_vapor_pressure_segment"]
@@ -2368,6 +2368,11 @@ def test_mg_reconstructed_bridge_derivation_and_declared_bounds(
     assert segment["authority_flag"] == (
         VAPOR_PRESSURE_RECONSTRUCTED_AUTHORITY_FLAG
     )
+    assert segment["range_K"] == [1361, 1366]
+    assert "DECLARED RECONSTRUCTION" in segment["provenance"]
+    assert "REF-033 CRC.b/Stull" in segment["provenance"]
+    assert "1361 K, 100000 Pa endpoint" in segment["provenance"]
+    assert "pin at 1366 K" in segment["provenance"]
 
     lower = reconstructed_vapor_pressure_authority_limit(
         "Mg", mg_data, 1361.0, consumer="test"
@@ -2382,7 +2387,6 @@ def test_mg_reconstructed_bridge_derivation_and_declared_bounds(
     expected_upper = 6.020045850530698e-13
     assert upper["pressure_Pa"] == pytest.approx(expected_upper, rel=1e-14)
     assert "Pref_GF" in segment["provenance"]
-    assert "b-147" in segment["provenance"]
 
 
 @pytest.mark.parametrize("temperature_K", [1361.0, 1361.171])
@@ -2392,8 +2396,8 @@ def test_mg_reconstructed_bridge_emits_typed_provider_diagnostic(
 ):
     """Bridge applies on the condensed rail below boil (≤1361 K certified side).
 
-    b-147: above Mg boil (1363.15 K) Builtin uses gas_fugacity (TE gas_rail
-    dormant), so reconstructed-segment diagnostics are condensed-rail only.
+    Above Mg boil (1363.15 K), Builtin uses gas_fugacity; reconstructed-segment
+    diagnostics are therefore condensed-rail only.
     """
     provider = BuiltinVaporPressureProvider(vapor_pressure_data)
 
