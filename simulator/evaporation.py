@@ -4440,62 +4440,53 @@ class EvaporationMixin:
                 )
         proof_hints = dict(cap_proven_zero_proofs or {})
         proof_hint_species: set[str] = set()
-        if isinstance(proof_hints, Mapping):
-            hinted_states = dict(channel_states) if isinstance(channel_states, Mapping) else {}
-            hinted_forces = dict(
-                flux_overlay_report.get('net_driving_force_by_species', {}) or {}
-            )
-            hinted_refusals = dict(
-                flux_overlay_report.get('batch_channel_refusal_codes', {}) or {}
-            )
-            for species, proof in proof_hints.items():
-                species_id = str(species)
-                if not isinstance(proof, Mapping):
-                    continue
-                state = hinted_states.get(species_id)
-                # A capacity cap proof can make a prior cap-zero a candidate
-                # again, but it cannot erase a current catalog, stoichiometry,
-                # or provider refusal from this fresh batch resolution.
-                if state not in {None, 'eligible', 'zero_by_physics'}:
-                    continue
-                if _batch_owned_physical_zero(
-                    flux_overlay_report, species_id
-                ):
-                    # Batch-owned physical zeroes have no cap proof to reopen.
-                    continue
-                if (
-                    state == 'zero_by_physics'
-                    and _zero_channel_is_valid(
-                        species_id,
-                        flux_overlay_report,
-                        partials,
-                        host=self,
-                        flux_pressures=vapor_pressures,
-                        vapor_pressure_diagnostic=vapor_pressure_diagnostic,
-                        carrier_snapshots=snapshots,
-                    )
-                ):
-                    # The current closure already proves this channel at the
-                    # current operands. A prior capacity hint cannot reopen it.
-                    continue
-                requested_candidates.add(species_id)
-                proof_hint_species.add(species_id)
-                if state == 'zero_by_physics':
-                    hinted_states[species_id] = 'eligible'
-                    hinted_forces.pop(species_id, None)
-                    hinted_refusals.pop(species_id, None)
-                    previous_snapshot = snapshots.get(species_id)
-                    if previous_snapshot is not None:
-                        snapshots[species_id] = replace(
-                            previous_snapshot,
-                            channel_state='eligible',
-                            cap_proof=None,
-                            fresh_required=True,
-                        )
-            flux_overlay_report['batch_channel_states'] = hinted_states
-            flux_overlay_report['net_driving_force_by_species'] = hinted_forces
-            flux_overlay_report['batch_channel_refusal_codes'] = hinted_refusals
-            channel_states = hinted_states
+        hinted_states = dict(channel_states) if isinstance(channel_states, Mapping) else {}
+        hinted_forces = dict(
+            flux_overlay_report.get('net_driving_force_by_species', {}) or {}
+        )
+        hinted_refusals = dict(
+            flux_overlay_report.get('batch_channel_refusal_codes', {}) or {}
+        )
+        for species, proof in proof_hints.items():
+            species_id = str(species)
+            if not isinstance(proof, Mapping):
+                continue
+            state = hinted_states.get(species_id)
+            # A capacity cap proof can make a prior cap-zero a candidate
+            # again, but it cannot erase a current catalog, stoichiometry,
+            # or provider refusal from this fresh batch resolution.
+            if state not in {None, 'eligible', 'zero_by_physics'}:
+                continue
+            if _batch_owned_physical_zero(
+                flux_overlay_report, species_id
+            ):
+                # Batch-owned physical zeroes have no cap proof to reopen.
+                continue
+            if (
+                state == 'zero_by_physics'
+                and _zero_channel_is_valid(
+                    species_id,
+                    flux_overlay_report,
+                    partials,
+                    host=self,
+                    flux_pressures=vapor_pressures,
+                    vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+                    carrier_snapshots=snapshots,
+                )
+            ):
+                # The current closure already proves this channel at the
+                # current operands. A prior capacity hint cannot reopen it.
+                continue
+            requested_candidates.add(species_id)
+            proof_hint_species.add(species_id)
+            if state == 'zero_by_physics':
+                hinted_states[species_id] = 'eligible'
+                hinted_forces.pop(species_id, None)
+                hinted_refusals.pop(species_id, None)
+        flux_overlay_report['batch_channel_states'] = hinted_states
+        flux_overlay_report['net_driving_force_by_species'] = hinted_forces
+        flux_overlay_report['batch_channel_refusal_codes'] = hinted_refusals
+        channel_states = hinted_states
         active_species.update(
             str(species)
             for species in proof_hint_species
