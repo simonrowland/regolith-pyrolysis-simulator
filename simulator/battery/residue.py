@@ -592,6 +592,7 @@ class _HashimotoRunSetup:
     steps: int
     geometry_areas: dict[str, float]
     gas_channels: tuple[Any, ...]
+    flux_omissions: tuple[dict[str, str], ...]
     liquid_rows: tuple[dict[str, Any], ...]
     common_channels: tuple[ResidueChannel, ...]
     common_alpha_records: tuple[dict[str, Any], ...]
@@ -5168,6 +5169,7 @@ def _hashimoto_run_setup(
     liquid_rows = _hashimoto_liquid_row_provenance(
         gas_pack, gas_channels, temperature_K
     )
+    flux_omissions = []
     catalog_matches: dict[str, tuple[str, Mapping[str, Any]]] = {}
     for species, (parent, _parent_moles, _pO2_exponent) in gas_channels:
         if not parent:
@@ -5182,12 +5184,19 @@ def _hashimoto_run_setup(
             item for item in matches if item[1].get("flux_dormant") is not True
         ]
         if not matches:
-            raise ResidueInventoryRefusal(
-                "hashimoto_runtime_catalog_channel_missing",
-                f"no catalog row for {species}/{parent}",
-            )
+            flux_omissions.append({
+                "channel": species,
+                "reason": "hashimoto_runtime_catalog_channel_missing",
+            })
+            continue
         catalog_matches[species] = (active_matches or matches)[0]
 
+    # Retain all package rows in the gas diagnostics. Only channels with
+    # a catalog parent can debit the inventory in either alpha arm.
+    gas_channels = tuple(
+        (name, reaction) for name, reaction in gas_channels
+        if not reaction[0] or name in catalog_matches
+    )
     common_channels: list[ResidueChannel] = []
     common_alpha_records: list[dict[str, Any]] = []
     common_liquid_rows: list[dict[str, Any]] = []
@@ -5256,7 +5265,8 @@ def _hashimoto_run_setup(
         initial_inventory_mol=initial_inventory_mol,
         steps=steps,
         geometry_areas=geometry_areas,
-        gas_channels=tuple(gas_channels),
+        gas_channels=gas_channels,
+        flux_omissions=tuple(flux_omissions),
         liquid_rows=tuple(liquid_rows),
         common_channels=tuple(common_channels),
         common_alpha_records=tuple(common_alpha_records),
@@ -5662,9 +5672,9 @@ def _predict_hashimoto_residue_cohort(
                     "active_for_this_arm": alpha_arm == "alpha_common_unity_sensitivity",
                 },
                 "alpha_by_channel": tuple(alpha_records),
-                "runtime_catalog_omissions": tuple(runtime_omissions)
-                if alpha_arm == "alpha_runtime_catalog"
-                else (),
+                "runtime_catalog_omissions": setup.flux_omissions + (
+                    tuple(runtime_omissions) if alpha_arm == "alpha_runtime_catalog" else ()
+                ),
                 "oxygen_model": (
                     f"R1a engine-consistent alpha-weighted congruent vacuum oxygen balance ({engine})"
                 ),

@@ -442,6 +442,19 @@ def _without_activity_reference_polymorph(identity: Identity) -> Identity:
     )
 
 
+def _openimcc_activity_sources():
+    from simulator.diagnostic_helpers.binary_pot_battery import _OpenImccBatteryBackend
+    from simulator.battery.source_lineage import openimcc_engine_identity_sources
+
+    identity = _OpenImccBatteryBackend("openimcc")._identity
+    return (
+        "nasa-cea-thermo",
+        f"openimcc-pack-version:{identity['pack_version']}",
+        f"openimcc-pack-digest:{identity['pack_digest']}",
+        *openimcc_engine_identity_sources(identity["engine_binding_identity"]),
+    )
+
+
 def _predict(value: Decimal, identity, **kwargs) -> EnginePrediction:
     quantity = quantity_token(identity)
     assert quantity is not None
@@ -9998,14 +10011,11 @@ def test_e15_report_rows_cover_three_stolyarova_sources() -> None:
     assert "level anchored to the x(SiO2)=0.25 row" in report
     assert "Table 2 partial pressures only; activities are figure_only" in report
     assert "level tied to the absolute p(Ca) and p(O) scales" in report
-    assert "0.473 ± 0.031 | x(SiO2) | 9 |" in report
+    assert "0.551 ± 0.031 | x(SiO2) | 9 |" in report
     assert "CaO(phase unspecified) -> Ca(g) + O(g)" in report
-    assert (
-        "not computed: reference phase not printed; binding has no CaO(cr) K at 1933 K"
-        in report
-    )
-    assert "not computed: no binding K° for CaO(cr) -> Ca(g) + O(g)" in report
-    assert "not computed: no binding K° for Al2O3(cr) -> 2 Al(g) + 3 O(g)" in report
+    assert "not computed: reference phase not printed" in report
+    assert "not computed: no same-T composition/run pressure pair for CaO(cr) -> Ca(g) + O(g)" in report
+    assert "not computed: no same-T composition/run pressure pair for Al2O3(cr) -> 2 Al(g) + 3 O(g)" in report
 
 
 @pytest.mark.parametrize(
@@ -13907,6 +13917,9 @@ def test_hashimoto_scoring_projects_by_experiment_and_carries_residue_flags(
                 "temperature_K": 1973.15,
                 "duration_s": 48.0,
                 "oxygen_model": f"own oxygen balance: {engine}",
+                "runtime_catalog_omissions": (
+                    {"channel": "Si2O2", "reason": "hashimoto_runtime_catalog_channel_missing"},
+                ),
                 "surface_pO2_balance_floor": (
                     {
                         "steps_at_floor": 2,
@@ -13998,6 +14011,11 @@ def test_hashimoto_scoring_projects_by_experiment_and_carries_residue_flags(
         second_prediction = score._hashimoto_residue_prediction(context, second, engine, cache)
         assert first_prediction.execution.state is ExecutionState.PRODUCED, first_prediction.refusal_detail
         assert second_prediction.execution.state is ExecutionState.PRODUCED
+        for prediction in (first_prediction, second_prediction):
+            assert any(
+                n.kind is NoticeKind.INPUT_OMITTED and "Si2O2" in n.reason
+                for n in prediction.notices
+            )
         assert first_prediction.version is None
         assert "code_revision" not in first_prediction.refusal_detail
         assert first_prediction.value != second_prediction.value
@@ -14192,11 +14210,6 @@ def test_hashimoto_integrator_preserves_failure_reason_for_scorer(
     from simulator.battery import residue, score
     from simulator.battery.enums import Engine, Quantity
     from simulator.battery.score import load_score_context, quantity_token
-    from simulator.melt_backend import openimcc_bridge
-
-    monkeypatch.setattr(
-        openimcc_bridge, "DEFAULT_BACKEND_PACK_NAME", "published-core"
-    )
     context = load_score_context(sources=("kems-015-hashimoto-1983",))
     reference = next(
         row
@@ -14245,7 +14258,7 @@ def test_hashimoto_integrator_preserves_failure_reason_for_scorer(
         context, reference, Engine.OPENIMCC, cache
     )
 
-    assert integration_calls > 0
+    assert integration_calls > 0, prediction.refusal_detail
     assert prediction.value is None
     assert prediction.refusal_detail["reason"] == expected_reason
     assert prediction.execution.state.value == expected_state
@@ -18333,6 +18346,7 @@ def test_imcc_complex_saturation_routes_only_own_prediction() -> None:
         engine=Engine.OPENIMCC,
         channel=Engine.OPENIMCC.value,
         unit="dimensionless",
+        coefficient_sources=_openimcc_activity_sources(),
         notices=notice,
     )
     unaffected_prediction = replace(
@@ -19585,6 +19599,10 @@ def test_cao_mgo_printed_fusion_uncertainty_reaches_conversion_scores(
         _predict(
             converted.value.point * Decimal("1.4125375446227544"),
             converted.identity,
+            coefficient_sources=(
+                _openimcc_activity_sources() if engine is Engine.OPENIMCC
+                else ("nasa-cea-thermo",)
+            ),
         ),
         engine=engine,
         channel=engine.value,
@@ -23962,7 +23980,7 @@ def test_allibert_solid_activity_fusion_conversion_is_diagnostic_only(
         value=converted.value.point,
         unit="dimensionless",
         authority=Authority.CERTIFIED,
-        coefficient_sources=("nasa-cea-thermo",),
+        coefficient_sources=_openimcc_activity_sources(),
         lineage_complete=True,
         identity=converted.identity,
     )
@@ -24904,7 +24922,7 @@ def test_ms2000_admitted_alkali_activities_score_with_liquid_sample_phase(
             value=point.value.point,
             unit=QUANTITY_UNITS[Quantity.ACTIVITY],
             authority=Authority.CERTIFIED,
-            coefficient_sources=("nasa-cea-thermo",),
+            coefficient_sources=_openimcc_activity_sources(),
             lineage_complete=True,
             identity=point.identity,
         )

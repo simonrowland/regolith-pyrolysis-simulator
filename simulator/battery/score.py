@@ -812,8 +812,28 @@ def _resolve_activity_standard(
             RefusalReason.METRIC_DOMAIN,
             {"reason": "openimcc_activity_standard_temperature_missing", "parent": parent},
         )
+    from openimcc.gas import ImccGasTemperatureOutsideDomainError
+
+    explanation = ""
     try:
-        offset = parent_liquid_standard_offset(parent, float(temperature_K))
+        try:
+            offset = parent_liquid_standard_offset(parent, float(temperature_K))
+        except ImccGasTemperatureOutsideDomainError as exc:
+            if parent != "Na2O" or not standard.certified_T_K:
+                raise
+            low, high = standard.certified_T_K
+            edge, step = (low, 1.0) if temperature_K < low else (high, -1.0)
+            # One kelvin into the certified window gives the local slope
+            # in J/(mol K). Extend that tangent only on a typed domain gap.
+            anchor = parent_liquid_standard_offset(parent, edge)
+            inner = parent_liquid_standard_offset(parent, edge + step)
+            slope = (inner.value_J_per_mol - anchor.value_J_per_mol) / step
+            offset = replace(
+                anchor,
+                value_J_per_mol=anchor.value_J_per_mol + slope * (float(temperature_K) - edge),
+                authority="extrapolated",
+            )
+            explanation = f" (linear extension from {edge:g} K: {exc})"
     except (openimcc.ImccRefusal, ValueError) as exc:
         return None, ResidualRefusal(
             RefusalReason.METRIC_DOMAIN,
@@ -850,7 +870,7 @@ def _resolve_activity_standard(
             affected_quantities=(quantity,),
             reason=(
                 f"{standard.standard_id} to JANAF {offset.janaf_table_id} "
-                f"offset {offset.authority} at {temperature_K} K"
+                f"offset {offset.authority} at {temperature_K} K{explanation}"
             ),
             origin=origin,
             band=f"[{window[0]:g}, {window[1]:g}] K" if window else None,
@@ -20111,6 +20131,13 @@ def _hashimoto_residue_prediction(
                 band="1973-2273 K; engine tip 191960ce8",
             )
         ]
+        for omission in primary_provenance.get("runtime_catalog_omissions", ()):
+            notices.append(Notice(
+                kind=NoticeKind.INPUT_OMITTED,
+                affected_quantities=(reported_quantity,),
+                reason=f"{omission['channel']} omitted from residue flux: {omission['reason']}",
+                origin="hashimoto-residue-r4",
+            ))
         notices.extend(
             _hashimoto_engine_floor_inversion_notices(
                 engine,
@@ -26339,10 +26366,7 @@ def _e15_precheck_rows(
                     "x_axis": f"x({component})" if component else "—",
                     "method": method,
                     "reaction": reaction,
-                    "result": (
-                        "not computed: reference phase not printed; "
-                        f"binding has no {oxide}(cr) K at {temperature} K"
-                    ),
+                    "result": "not computed: reference phase not printed",
                     "n": 0,
                 })
                 continue
