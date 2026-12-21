@@ -984,6 +984,21 @@ def test_b1318_disabled_gas_film_does_not_prove_zero_from_partial(monkeypatch):
     )
 
 
+@pytest.mark.parametrize("evaluation_K, reference", [(1773.15, 1.0), (1873.15, math.nan)])
+def test_cap_zero_rejects_stale_temperature_and_invalid_reference(evaluation_K, reference):
+    from simulator.evaporation import _cap_zero_proof_operands
+
+    assert _cap_zero_proof_operands(
+        "Fe", 1.0,
+        {"pressure_rail": "condensed_raoult_psat", "activity_factor": 1.0,
+         "raw_metal_activity_root": 2.0, "P_reference_Antoine_Pa": reference},
+        {"Fe": 2.0},
+        host=SimpleNamespace(melt=SimpleNamespace(temperature_C=1600.0)),
+        evaluation_K=evaluation_K, gas_resistance_enabled=True,
+        hkl_upper_bound=False, surface_oxygen_bound=False,
+    ) is None
+
+
 @pytest.mark.parametrize("missing_reference", [False, True])
 @pytest.mark.parametrize("missing_operand", ["price", "activity", "both"])
 def test_failed_root_cap_needs_only_condensed_reference_and_film(
@@ -1005,10 +1020,10 @@ def test_failed_root_cap_needs_only_condensed_reference_and_film(
         else LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED
     )
     controls = EvaporationMixin._evaporation_provider_controls_for_state(
-        SimpleNamespace(setpoints={}), {},
+        SimpleNamespace(setpoints={}, melt=SimpleNamespace(temperature_C=1600.0)), {},
         overhead_partials_Pa={"Fe": 60000.0}, overhead_pressure_pa=None,
         flux_pressures={}, flux_overlay=overlay, surface_oxygen_bound=False,
-        vapor_pressure_diagnostic={"vapor_pressure_numerator_provenance": {"Fe": provenance}},
+        vapor_pressure_diagnostic={"temperature_K": 1873.15, "vapor_pressure_numerator_provenance": {"Fe": provenance}},
         surface={
             "applied": True, "surface_pO2_bar": None,
             "refused_species": {"Fe": "failed root"},

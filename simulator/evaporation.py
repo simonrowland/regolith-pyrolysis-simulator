@@ -1694,6 +1694,7 @@ def _cap_zero_proof_operands(
     headspace_partials_Pa: Mapping[str, float] | None,
     *,
     host: Any,
+    evaluation_K: float | None,
     provider_pressure_Pa: Any = None,
     gas_resistance_enabled: bool | None = None,
     hkl_upper_bound: bool | None = None,
@@ -1713,6 +1714,14 @@ def _cap_zero_proof_operands(
         return None
     if not math.isfinite(partial) or partial < 0.0:
         return None
+    melt_C = getattr(getattr(host, 'melt', None), 'temperature_C', None)
+    current_K = melt_C + CELSIUS_TO_KELVIN_OFFSET if melt_C is not None else None
+    if (
+        current_K is None or not math.isfinite(current_K) or current_K <= 0.0
+        or evaluation_K != current_K
+        or provenance.get('temperature_K', current_K) != current_K
+    ):
+        return None
     if provenance.get('pressure_rail') != 'condensed_raoult_psat':
         return None
 
@@ -1724,7 +1733,7 @@ def _cap_zero_proof_operands(
     if isinstance(reference, bool):
         return None
     cap = _positive(reference)
-    if cap is None:
+    if cap is None and reference is None:
         for price in (published_pressure_Pa, provider_pressure_Pa):
             if not isinstance(price, bool) and _positive(price) is not None:
                 _, _, cap = _condensed_cap(provenance, float(price))
@@ -1776,6 +1785,7 @@ def _cap_zero_proof_operands(
     )
     drive = float(cap) - float(backpressure)
     return {
+        'temperature_K': current_K,
         'capped_equilibrium_pressure_Pa': float(cap),
         'headspace_partial_pressure_Pa': partial,
         'bulk_backpressure_Pa': float(backpressure),
@@ -1905,6 +1915,10 @@ def _zero_channel_is_valid(
             species_provenance,
             headspace_partials_Pa,
             host=host,
+            evaluation_K=(
+                snapshot.temperature_K if snapshot is not None
+                else diagnostic.get('temperature_K', proof.get('temperature_K'))
+            ),
             provider_pressure_Pa=current_pressure,
             gas_resistance_enabled=gas_resistance_enabled,
             hkl_upper_bound=hkl_upper_bound,
@@ -1930,7 +1944,8 @@ def _zero_channel_is_valid(
         except (TypeError, ValueError, OverflowError):
             return False
         return (
-            current_drive <= 0.0
+            proof.get('temperature_K') == operands['temperature_K']
+            and current_drive <= 0.0
             and recorded_cap == current_cap
             and recorded_drive == current_drive
             and (
@@ -2378,6 +2393,7 @@ class _VapourCarrierSnapshot:
     source_reaction_fO2_bar: float | None
     transport_pO2_bar: float | None
     fresh_required: bool = False
+    temperature_K: float | None = None
 
 
 def _is_cap_proof_evaluation_for_closure(
@@ -4144,6 +4160,10 @@ class EvaporationMixin:
                 if state == 'zero_by_physics'
             )
         vapor_pressures = dict(vapor_pressures)
+        initial_C = getattr(equilibrium, 'temperature_C', None)
+        initial_K = (
+            initial_C + CELSIUS_TO_KELVIN_OFFSET if initial_C is not None else None
+        )
         initial_states = flux_overlay_report.get('batch_channel_states', {})
         initial_forces = flux_overlay_report.get(
             'net_driving_force_by_species', {}
@@ -4193,12 +4213,16 @@ class EvaporationMixin:
             snapshots[species] = _VapourCarrierSnapshot(
                 pressure_Pa=pressure,
                 closed_pressure_Pa=None,
+                temperature_K=initial_K,
                 provenance=(dict(provenance) if isinstance(provenance, Mapping) else None),
                 channel_state=state,
                 cap_proof=(dict(proof) if isinstance(proof, Mapping) else None),
                 source_reaction_fO2_bar=initial_source_fO2,
                 transport_pO2_bar=initial_transport_pO2,
-                fresh_required=state == 'zero_by_physics',
+                fresh_required=(
+                    state == 'zero_by_physics'
+                    or (initial_K is not None and initial_K != temperature_K)
+                ),
             )
         self._last_vapour_carrier_snapshots = snapshots
         unknown_absence_snapshot_species = (
@@ -4780,6 +4804,12 @@ class EvaporationMixin:
                     iteration_snapshots[species] = _VapourCarrierSnapshot(
                         pressure_Pa=float(pressure),
                         closed_pressure_Pa=None,
+                        temperature_K=(
+                            fresh_diagnostic.get(
+                                'temperature_K',
+                                temperature_K if fresh_evaluation_id is not None else initial_K,
+                            )
+                        ),
                         provenance=(
                             dict(species_provenance)
                             if isinstance(species_provenance, Mapping)
@@ -6364,7 +6394,10 @@ class EvaporationMixin:
                         flux_pressures=vapor_pressures,
                         flux_overlay=flux_overlay_report,
                         surface_oxygen_bound=False,
-                        vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+                        vapor_pressure_diagnostic={
+                            'temperature_K': T_K,
+                            **vapor_pressure_diagnostic,
+                        },
                         surface=langmuir_surface,
                         reproof_cap_zero=True,
                     )
@@ -10710,6 +10743,10 @@ class EvaporationMixin:
                         species_provenance,
                         overhead_partials_Pa,
                         host=self,
+                        evaluation_K=(
+                            snapshot.temperature_K if snapshot is not None
+                            else diagnostic.get('temperature_K')
+                        ),
                         provider_pressure_Pa=(
                             getattr(snapshot, 'pressure_Pa', None)
                             if snapshot is not None
