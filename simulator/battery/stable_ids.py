@@ -15,6 +15,7 @@ from enum import StrEnum
 from typing import Any, Mapping
 
 from simulator.battery.enums import Engine, Quantity, Rail
+from simulator.battery.records import INITIAL_CHARGE_ONLY_PROXY_FLAG
 
 
 _ENGINE_ID_VALUES = frozenset(item.value for item in Engine)
@@ -475,12 +476,46 @@ def series_row_extra(
             for key, value in point_conditions.items()
             if key not in ignored_conditions
         }
+        # d89649a90c hashed an unknown join composition for Shornikov,
+        # a source gap for De Maria and no composition for Piacente. Restore
+        # those inputs only in this hash copy. Keep measured x and marker data.
+        match retained_conditions.get("composition"):
+            case {"state": {"value": {"basis": basis}}}:
+                if basis == "figure_read_join_mole_percent" and parent_id in (
+                    "shornikov-2016-cao-mgo-silicate::shornikov_2016_fig1a_SiO2_rein1965_activity",
+                    "shornikov-2016-cao-mgo-silicate::shornikov_2016_fig1b_SiO2_rein1965_activity",
+                ) and "x_mole_pct_read" in residual:
+                    reason = (
+                        "Printed composition is mole percent. AmountBasis has no mole-percent "
+                        "token, so these mole percents are not stored as a mole fraction."
+                    )
+                    retained_conditions["composition"] = {
+                        "state": {"tag": "unknown", "reason": reason},
+                        "locator": {"page": 2, "pdf_page_index": 1, "figure": "1", "note": reason},
+                    }
+                elif raw_item.get("composition_role") == INITIAL_CHARGE_ONLY_PROXY_FLAG:
+                    piacente = (
+                        parent_id == "kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator"
+                        and basis == "oxide_mole_fraction_from_assumed_Fo90Fa10"
+                    )
+                    demaria = (
+                        parent_id == "kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized"
+                        and residual.get("series") == "sample_12065_square_line"
+                        and basis == "natural_bulk_oxide_mass_percent"
+                    )
+                    if piacente or demaria:
+                        residual.pop("flag", None)
+                        del retained_conditions["composition"]
+                    if demaria:
+                        residual["composition_source_gap"] = (
+                            "DeMaria 1971 does not print a bulk composition for sample 12065. "
+                            "The p. 1375 section reports differences in chemical composition "
+                            "without tabulating the charge oxides; no external composition is imported."
+                        )
         if retained_conditions:
             residual["point_conditions"] = retained_conditions
-        elif is_demaria_derived_step:
-            # Only this extract added point-condition annotations after its
-            # legacy IDs were minted. Other sources keep even an empty map in
-            # the content fingerprint, as they did at green.
+        elif is_demaria_derived_step or point_conditions:
+            # Preserve originally empty maps, but omit newly emptied ones.
             residual.pop("point_conditions")
     if residual:
         blob = json.dumps(residual, sort_keys=True, default=str, separators=(",", ":"))
