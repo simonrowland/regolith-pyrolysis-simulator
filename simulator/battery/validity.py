@@ -990,8 +990,11 @@ def effusion_bias(name: str, detail: Mapping) -> EffusionBias | None:
     area, incomplete equilibration) alone lowers cell pressure. None of the
     current checks isolates that effect. Transition or viscous orifice flow
     and parallel wall flow can raise apparent pressure under molecular-flow
-    inversion. See Drowart et al., IUPAC (2005) §§4.3a and 5.3, and Willis,
-    "Orifice flow at high Knudsen numbers".
+    inversion. See Drowart et al., IUPAC (2005) §§4.3a and 5.3. For orifice
+    flow see Narasimha (1961), "Orifice flow at high Knudsen numbers", and
+    Willis (1965), "Mass flow through a circular orifice and a two-dimensional
+    slit at high Knudsen numbers" (doi:10.1017/S0022112065000022), both in
+    J. Fluid Mech.
     """
     if name == "orifice_pressure_to_diameter":
         return EffusionBias.EITHER
