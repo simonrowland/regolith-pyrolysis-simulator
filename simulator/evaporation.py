@@ -4250,14 +4250,15 @@ class EvaporationMixin:
                 carrier_snapshots=snapshots,
             )
         )
-        classified_states = flux_overlay_report.get('batch_channel_states', {})
+        # A capacity restart can replace the state map with restored refusals.
+        channel_states = flux_overlay_report.get('batch_channel_states', {})
         classified_forces = flux_overlay_report.get(
             'net_driving_force_by_species', {}
         )
         for species, snapshot in tuple(snapshots.items()):
             state = (
-                str(classified_states.get(species, snapshot.channel_state))
-                if isinstance(classified_states, Mapping)
+                str(channel_states.get(species, snapshot.channel_state))
+                if isinstance(channel_states, Mapping)
                 else snapshot.channel_state
             )
             proof = (
