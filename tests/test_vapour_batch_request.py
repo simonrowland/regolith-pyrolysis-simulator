@@ -1650,6 +1650,10 @@ def test_ideal_activity_default_discloses_bound_by_parent_oxide(
     assert default["authority_level"] == "extrapolated"
     assert default["is_upper_bound"] is is_upper_bound
     assert record["pressure"]["kind"] == ("upper_bound" if is_upper_bound else "value")
+    if species_id in {"CoO_gas", "MnO_gas"}:
+        assert record["flux"]["kind"] == "diagnostic_upper_bound"
+        assert record["is_refused"] is False
+        assert vapour_carrier_authority_status(record) == VAPOUR_CARRIER_AUTHORITY_STATUS_BEARING
 
 
 def test_missing_activity_is_flagged_value_or_declared_henrian_upper_bound() -> None:

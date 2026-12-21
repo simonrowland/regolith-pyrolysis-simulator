@@ -1672,19 +1672,8 @@ def refusal_closure(
                 source_reaction_activity is not None
                 and source_reaction_activity.derivation.get("is_upper_bound") is False
             )
-            if activity_is_lower_bound or ideal_without_bound:
-                pressure = PressureValue(pa=float(pressure_pa))
-                if alpha_is_diagnostic_bound:
-                    flux = FluxDiagnosticUpperBound(
-                        alpha_ref=alpha_ref,
-                        reaction_id=rule.source_reaction_id,
-                    )
-                else:
-                    flux = FluxEligible(
-                        alpha_ref=alpha_ref,
-                        reaction_id=rule.source_reaction_id,
-                    )
-            elif activity_is_bound or alpha_is_diagnostic_bound:
+            diagnostic_flux = activity_is_bound or alpha_is_diagnostic_bound
+            if diagnostic_flux and not (activity_is_lower_bound or ideal_without_bound):
                 if activity_is_bound:
                     bound_evidence = (
                         source_reaction_activity.evidence_ref
@@ -1700,16 +1689,13 @@ def refusal_closure(
                 pressure = PressureUpperBound(
                     pa=float(pressure_pa), evidence_ref=bound_evidence
                 )
-                flux = FluxDiagnosticUpperBound(
-                    alpha_ref=alpha_ref,
-                    reaction_id=rule.source_reaction_id,
-                )
             else:
                 pressure = PressureValue(pa=float(pressure_pa))
-                flux = FluxEligible(
-                    alpha_ref=alpha_ref,
-                    reaction_id=rule.source_reaction_id,
-                )
+            flux_type = FluxDiagnosticUpperBound if diagnostic_flux else FluxEligible
+            flux = flux_type(
+                alpha_ref=alpha_ref,
+                reaction_id=rule.source_reaction_id,
+            )
         else:
             contract_detail = _channel_contract_refusal(rule)
             if contract_detail is not None:
