@@ -4256,6 +4256,17 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     capacity_sim._compute_capacity_coupling_shadow_impl(capacity_equilibrium)
                 assert capacity_sim.atom_ledger.mol_by_account() == ledger_before_capacity
                 assert len(capacity_sim.atom_ledger.transitions) == transitions_before_capacity
+                for path, target in (("live", sim), ("step", step_sim)):
+                    active_provider_path[0] = path
+                    before = target.atom_ledger.mol_by_account()
+                    transition_count = len(target.atom_ledger.transitions)
+                    with pytest.raises(AccountingError, match="requires parent_oxide"):
+                        if path == "live":
+                            sim._calculate_evaporation(sim._get_equilibrium())
+                        else:
+                            step_sim.step()
+                    assert target.atom_ledger.mol_by_account() == before, (case_name, path)
+                    assert len(target.atom_ledger.transitions) == transition_count, (case_name, path)
                 continue
             try:
                 capacity_result = (
