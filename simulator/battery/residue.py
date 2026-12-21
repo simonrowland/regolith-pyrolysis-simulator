@@ -6263,7 +6263,6 @@ def _predict_sossi_residue_cohort(
         pressure_cache: dict[tuple[tuple[str, float], ...], Mapping[str, float]] = {}
         melt_pack_identity: dict[str, str] = {}
         melt_activity_input_policy: dict[str, Any] = {}
-        melt_activity_extensions: dict[str, dict[str, Any]] = {}
         if engine == "openimcc":
             from simulator.diagnostic_helpers.binary_pot_battery import (
                 _ENGINE_OUTER_TIMEOUT_S,
@@ -6273,10 +6272,6 @@ def _predict_sossi_residue_cohort(
                 species: (1.0 if species == "O2" else -reaction_o2 / reaction_parent)
                 for species, _parent, reaction_parent, reaction_o2 in gas_channels
             }
-            mno_channel_active = any(
-                parent == "MnO"
-                for _species, parent, _reaction_parent, _reaction_o2 in gas_channels
-            )
 
             def pressure_model(
                 composition: Mapping[str, float], log10_pO2_bar: float
@@ -6305,55 +6300,12 @@ def _predict_sossi_residue_cohort(
                             f"Sossi residue cohort OpenIMCC timeout: {exc}",
                             reason="engine_timeout:openimcc:sossi_residue_cohort",
                         ) from exc
-                    gas_parent_oxide_activities = dict(
-                        state.parent_oxide_activities
-                    )
-                    gas_parent_oxides = tuple(state.parent_oxides)
-                    if mno_channel_active:
-                        from simulator.chemistry.melt_activity import (
-                            melt_oxide_activity,
-                        )
-
-                        mno_activity = melt_oxide_activity(
-                            "MnO", composition, temperature_K=temperature_K
-                        )
-                        if mno_activity is None:
-                            raise ResidueInventoryRefusal(
-                                "melt_activity_unavailable",
-                                "OpenIMCC Mn gas channel needs a caller-supplied MnO activity",
-                            )
-                        mno_parent_activity = (
-                            mno_activity.thermodynamic_parent_activity()
-                        )
-                        if (
-                            not math.isfinite(mno_parent_activity)
-                            or mno_parent_activity < 0.0
-                        ):
-                            raise ResidueInventoryRefusal(
-                                "melt_activity_invalid",
-                                f"MnO activity extension returned {mno_parent_activity!r}",
-                            )
-                        gas_parent_oxide_activities["MnO"] = mno_parent_activity
-                        gas_parent_oxides += ("MnO",)
-                        melt_activity_extensions.setdefault(
-                            "MnO",
-                            {
-                                "reason": (
-                                    "MnO is outside the IMCC-SF04 melt-activity domain; "
-                                    "the simulator constant-gamma extension supplies the "
-                                    "activity required by the new Mn gas channel"
-                                ),
-                                "authority_level": mno_activity.evidence_tier,
-                                "certified_band_K": mno_activity.valid_range_K,
-                                "activity_provenance": mno_activity.provenance(),
-                            },
-                        )
                     gas_result = openimcc_bridge.evaluate_gas(
-                        gas_parent_oxide_activities,
+                        state.parent_oxide_activities,
                         temperature_K,
                         1.0,
                         gas_pack,
-                        parent_oxides=gas_parent_oxides,
+                        parent_oxides=state.parent_oxides,
                         allow_extrapolation=True,
                         gas_pack_selection=(
                             openimcc_bridge.DEFAULT_GAS_PACK_SELECTION
@@ -6762,11 +6714,6 @@ def _predict_sossi_residue_cohort(
                         if melt_activity_input_policy
                         else {}
                     ),
-                    **(
-                        {"melt_activity_extensions": dict(melt_activity_extensions)}
-                        if melt_activity_extensions
-                        else {}
-                    ),
                     "assumption_flags": {
                         "pt_wire_loop_bead_geometry_assumed": True,
                         "density_fallback_2700_kg_m3": True,
@@ -6795,9 +6742,6 @@ def _predict_sossi_residue_cohort(
 #   Rb has no analytical vapor-pressure row. OpenIMCC has gas stoichiometry
 #   for Rb but no Rb2O activity, so a positive Rb2O stays on the charge and
 #   the engine refuses. A missing NaO, KO or Rb channel is not set to 0.
-#   Not openimcc_bridge._OPENIMCC_CRMN_RELAXED_OXIDES: that set only exempts
-#   the same names from the cleaned-melt 1 wt% drop gate. This path keeps
-#   the mass and does not call that projection.
 _NEGLIGIBLE_OPENIMCC_SPECTATORS = frozenset({"Cr2O3", "MnO"})
 RESIDUE_SPECTATOR_FLAG_PREFIX = "residue_spectator:"
 

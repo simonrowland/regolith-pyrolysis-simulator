@@ -1571,3 +1571,56 @@ def test_openimcc_canonical_predictions_match_chemistry_version_pin(
         "OpenIMCC predictions changed: bump ENGINE_CHEMISTRY_VERSION[openimcc] "
         "and re-pin"
     )
+
+
+def test_cleaned_melt_passes_every_registered_component(monkeypatch):
+    package = _openimcc_or_skip()
+    from simulator.melt_backend import openimcc_bridge as bridge
+
+    def check():
+        for entry in package.supported_trace_oxides():
+            name = entry.oxide
+            composition = {"SiO2": 0.5, "CaO": 0.3, "FeO": 0.2, name: 1e-4}
+            direct = package.evaluate(composition, 1800.0)
+            cleaned = evaluate_cleaned_melt(composition, 1800.0)
+            assert cleaned.policy["status"] == "direct", name
+            assert name in cleaned.composition_wt_pct
+            assert cleaned.bridge.parent_oxide_activities[name] == pytest.approx(
+                direct.activity(name), rel=1e-12, abs=0
+            )
+            assert name in cleaned.single_cation_activities
+            if name == "Ag2O":
+                assert cleaned.single_cation_activities[name] ** 2 == pytest.approx(
+                    direct.activity(name), rel=1e-12, abs=0
+                )
+                assert "AgO0.5" in cleaned.bridge.activity_coefficients
+
+    check()
+    original = bridge._cleaned_melt_projection
+
+    def parents_only(composition):
+        weights, cleaned = original(composition)
+        return weights, {k: v for k, v in cleaned.items() if k in OPENIMCC_PARENT_OXIDES}
+
+    monkeypatch.setattr(bridge, "_cleaned_melt_projection", parents_only)
+    with pytest.raises(AssertionError):
+        check()
+
+
+def test_gas_preserves_channel_diagnostics_on_cache_hit(monkeypatch, tmp_path):
+    package = _openimcc_or_skip()
+    from simulator.melt_backend.openimcc_bridge import evaluate_gas
+
+    monkeypatch.setenv("REGOLITH_ENGINE_CACHE", str(tmp_path / "gas-cache.sqlite"))
+    gas = package.load_gas_datapack()
+    melt = bridge_evaluate(
+        composition_mol={"SiO2": 0.7, "FeO": 0.3, "P2O5": 0.001},
+        temperature_K=2200.0,
+    )
+    args = melt.parent_oxide_activities, 2200.0, 1e-6, gas
+    expected = package.evaluate_gas(*args, allow_extrapolation=True)
+    for _ in range(2):
+        actual = evaluate_gas(*args, allow_extrapolation=True)
+        assert dict(actual) == dict(expected)
+        assert actual.omitted_channels == expected.omitted_channels
+        assert actual.domain_flags == expected.domain_flags

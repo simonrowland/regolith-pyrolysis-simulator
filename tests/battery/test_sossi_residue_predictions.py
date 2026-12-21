@@ -134,7 +134,6 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
 
     import simulator.battery.residue as residue
     from simulator.melt_backend import openimcc_bridge
-    from simulator.chemistry.melt_activity import melt_oxide_activity
 
     monkeypatch.setattr(
         openimcc_bridge, "DEFAULT_BACKEND_PACK_NAME", "published-core"
@@ -153,13 +152,7 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     initial_inventory, _, _ = residue._sossi_initial_inventory(
         experiment, starting_trace
     )
-    temperature_K = residue._hashimoto_point_value(
-        experiment["thermal_schedule"]["setpoints_and_holds"][0]["temperature_K"]
-    )
-    expected_mno_activity = melt_oxide_activity(
-        "MnO", initial_inventory, temperature_K=temperature_K
-    )
-    assert expected_mno_activity is not None
+    solved_mno = []
     evaluated_compositions: list[dict[str, float]] = []
     gas_activity_inputs: list[dict[str, float]] = []
     original_melt_evaluate = openimcc_bridge._evaluate_uncached
@@ -167,7 +160,9 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
 
     def capture_melt_evaluate(**kwargs):
         evaluated_compositions.append(dict(kwargs["composition_mol"]))
-        return original_melt_evaluate(**kwargs)
+        result = original_melt_evaluate(**kwargs)
+        solved_mno.append(result.parent_oxide_activities["MnO"])
+        return result
 
     def capture_gas_evaluate(activities, *args, **kwargs):
         gas_activity_inputs.append(dict(activities))
@@ -210,16 +205,9 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     assert channel_parents | not_modelled_parents == initial_parents
     assert channel_parents.isdisjoint(not_modelled_parents)
     assert evaluated_compositions
-    assert all("MnO" not in composition for composition in evaluated_compositions)
-    mno_inputs = [activities for activities in gas_activity_inputs if "MnO" in activities]
-    assert mno_inputs
-    assert mno_inputs[0]["MnO"] == pytest.approx(
-        expected_mno_activity.thermodynamic_parent_activity()
-    )
-    mno_extension = prediction.provenance["melt_activity_extensions"]["MnO"]
-    assert mno_extension["authority_level"] == expected_mno_activity.evidence_tier
-    assert mno_extension["certified_band_K"] is None
-    assert mno_extension["activity_provenance"] == expected_mno_activity.provenance()
+    assert evaluated_compositions[0]["MnO"] == initial_inventory["MnO"]
+    assert gas_activity_inputs[0]["MnO"] == solved_mno[0]
+    assert "melt_activity_extensions" not in prediction.provenance
 
 
 def _predict_sossi_ti_only_cohort(monkeypatch, *, book_missing_as_zero=False):

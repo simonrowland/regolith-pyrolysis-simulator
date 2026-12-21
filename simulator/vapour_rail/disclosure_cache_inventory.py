@@ -699,7 +699,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/melt_backend/openimcc_bridge.py:_load_pack': {
         "path": 'simulator/melt_backend/openimcc_bridge.py',
-        "line": 1018,
+        "line": 970,
         "kind": 'lru',
         "name": '_load_pack',
         "carries_disclosure": False,

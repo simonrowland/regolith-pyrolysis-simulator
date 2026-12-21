@@ -193,8 +193,16 @@ OPENIMCC_PARENT_OXIDES = (
     "Al2O3",
     "TiO2",
 )
-_OPENIMCC_CRMN_RELAXED_OXIDES = ("Cr2O3", "MnO")
-_OPENIMCC_CRMN_RELAXED_RULING = "owner 2026-09-27"
+
+
+def _melt_components() -> tuple[str, ...]:
+    """OpenIMCC registers both trace estimates and joint-solve components."""
+    if _openimcc is None:
+        return OPENIMCC_PARENT_OXIDES
+    return OPENIMCC_PARENT_OXIDES + tuple(
+        entry.oxide for entry in _openimcc.supported_trace_oxides()
+    )
+
 
 # Fe2O3 contributes two FeO-equivalent moles. Keep this mass ratio for the
 # policy diagnostic only; the actual projection folds moles directly.
@@ -636,6 +644,7 @@ def _cleaned_melt_projection(
 
     source_mass_kg: dict[str, float] = {}
     cleaned_composition_mol: dict[str, float] = {}
+    supported = _melt_components()
     for raw_name, raw_mol in canonical.items():
         name = str(raw_name)
         if not isinstance(raw_mol, numbers.Real) or isinstance(raw_mol, bool):
@@ -677,7 +686,7 @@ def _cleaned_melt_projection(
             continue
         if mol == 0.0:
             continue
-        if name in OPENIMCC_PARENT_OXIDES:
+        if name in supported:
             cleaned_composition_mol[name] = mol
         try:
             formula = resolve_species_formula(name)
@@ -719,7 +728,7 @@ def _composition_wt_pct_from_moles(
     composition_mol: Mapping[str, float],
 ) -> dict[str, float]:
     masses = {
-        name: float(amount) * float(MOLAR_MASS[name])
+        name: float(amount) * resolve_species_formula(name).molar_mass_g_per_mol()
         for name, amount in composition_mol.items()
         if amount > 0.0
     }
@@ -827,7 +836,7 @@ def _cleaned_melt_policy(
     dropped = {
         name: value
         for name, value in source_wt_pct.items()
-        if name not in OPENIMCC_PARENT_OXIDES and name != "Fe2O3"
+        if name not in cleaned_composition_mol and name != "Fe2O3"
     }
     dropped_mol_per_kg, unavailable_reasons = projected_component_moles_per_kg(
         dropped,
@@ -851,71 +860,14 @@ def _cleaned_melt_policy(
                 PROJECTED_BULK_CLASSIFICATION_KEY: classification_record,
             },
         )
-    relaxed_dropped = {
-        name: value
-        for name, value in dropped.items()
-        if name in _OPENIMCC_CRMN_RELAXED_OXIDES
-    }
-    relaxed_notice: dict[str, Any] | None = None
-    threshold_classification = classification
-    if relaxed_dropped:
-        threshold_dropped = {
-            name: value
-            for name, value in dropped.items()
-            if name not in _OPENIMCC_CRMN_RELAXED_OXIDES
-        }
-        threshold_dropped_mol_per_kg = {
-            name: value
-            for name, value in dropped_mol_per_kg.items()
-            if name not in _OPENIMCC_CRMN_RELAXED_OXIDES
-        }
-        threshold_unavailable_reasons = {
-            name: value
-            for name, value in unavailable_reasons.items()
-            if name not in _OPENIMCC_CRMN_RELAXED_OXIDES
-        }
-        threshold_classification = classify_projected_bulk(
-            threshold_dropped,
-            source_sum_wt_pct=100.0,
-            dropped_component_mol_per_kg=threshold_dropped_mol_per_kg,
-            dropped_component_mol_unavailable_reasons=(
-                threshold_unavailable_reasons
-            ),
-        )
-        classification_record.update(
-            {
-                "projection_verdict": threshold_classification.verdict,
-                "thresholded_dropped_total_wt_pct": (
-                    threshold_classification.dropped_total_wt_pct
-                ),
-                "thresholded_dropped_components": list(
-                    threshold_classification.dropped_components
-                ),
-                "relaxed_dropped_components": list(relaxed_dropped),
-                "relaxed_dropped_component_wt_pct": dict(relaxed_dropped),
-            }
-        )
-        relaxed_notice = {
-            "code": "openimcc_projection_crmn_relaxed",
-            "ruling": _OPENIMCC_CRMN_RELAXED_RULING,
-            "owner_ruling_date": "2026-09-27",
-            "wt_pct": dict(relaxed_dropped),
-            "message": (
-                "Cr2O3 and MnO remain projected from the openimcc input, "
-                "but do not count toward the shared 1.0 wt% gate"
-            ),
-        }
-        classification_record["openimcc_projection_crmn_relaxed"] = dict(
-            relaxed_notice
-        )
-    if threshold_classification.verdict == "over_threshold":
+    if classification.verdict == "over_threshold":
         raise OpenImccCompositionPolicyRefusal(
             "openimcc_projection_over_threshold",
             (
-                "cleaned-melt components outside IMCC parents exceed the "
-                f"{threshold_classification.threshold_wt_pct:g} wt% "
+                "cleaned-melt components outside the OpenIMCC melt model exceed the "
+                f"{classification.threshold_wt_pct:g} wt% "
                 "projected-bulk limit: "
-                f"{threshold_classification.dropped_total_wt_pct:.12g} wt%"
+                f"{classification.dropped_total_wt_pct:.12g} wt%"
             ),
             diagnostics={
                 PROJECTED_BULK_CLASSIFICATION_KEY: classification_record,
@@ -933,8 +885,6 @@ def _cleaned_melt_policy(
                 "components remain visible in the classifier record"
             ),
         }
-    if relaxed_notice is not None:
-        policy["openimcc_projection_crmn_relaxed"] = relaxed_notice
     _feo_wt_pct, fe2o3_wt_pct = iron_oxide_values(source_wt_pct)
     if fe2o3_wt_pct > 0.0:
         fold_notice, redox_notice = ferric_folded_to_feot_notices(
@@ -969,8 +919,10 @@ def evaluate_cleaned_melt(
         allow_out_of_envelope=False,
     )
     single_cation = {}
-    for oxide in OPENIMCC_PARENT_OXIDES:
-        if oxide not in composition_wt_pct:
+    for oxide in composition_wt_pct:
+        # A refused trace estimate retains its typed notice. It must not
+        # invalidate the other activities or become a zero.
+        if oxide not in OPENIMCC_PARENT_OXIDES and oxide not in bridge.parent_oxides:
             continue
         if (
             oxide not in bridge.parent_oxides
@@ -1146,6 +1098,12 @@ def _evaluate_uncached(
         name: float(value)
         for name, value in zip(parent_oxides, result.parent_activity, strict=True)
     }
+    # MnO can already be a coupled parent. Add only available estimates
+    # to the activity basis passed to the gas and battery consumers.
+    for name, estimate in result.trace_activities().items():
+        if estimate.activity is not None and name not in activities:
+            activities[name] = result.activity(name)
+    parent_oxides = tuple(activities)
     if basis_type == "mol":
         composition_mol_for_fraction = composition
     else:
@@ -1405,6 +1363,15 @@ def evaluate(
     )
 
 
+class _GasPressures(dict[str, float]):
+    """Keep the pressure mapping interface and the engine's channel diagnostics."""
+
+    def __init__(self, pressures, omitted_channels, domain_flags):
+        super().__init__(pressures)
+        self.omitted_channels = omitted_channels
+        self.domain_flags = domain_flags
+
+
 def evaluate_gas(
     parent_oxide_activities: Mapping[str, float],
     temperature_K: float,
@@ -1431,14 +1398,15 @@ def evaluate_gas(
     }
     def solve() -> Any:
         try:
-            return dict(openimcc_evaluate_gas(
+            gas = openimcc_evaluate_gas(
                 parent_oxide_activities,
                 temperature_K,
                 pressure_bar,
                 gas_pack,
                 parent_oxides=parent_oxides,
                 allow_extrapolation=allow_extrapolation,
-            ))
+            )
+            return dict(gas), dict(gas.omitted_channels), dict(gas.domain_flags)
         except Exception as exc:
             payload = _cacheable_openimcc_refusal_payload(exc)
             if payload is None:
@@ -1447,7 +1415,7 @@ def evaluate_gas(
 
     payload = cached_engine_call("openimcc", request, solve)
     _reraise_cached_openimcc_refusal(payload)
-    return payload
+    return _GasPressures(*payload)
 
 
 def evaluate_redox(
