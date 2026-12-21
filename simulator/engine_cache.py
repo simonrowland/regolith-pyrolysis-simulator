@@ -652,7 +652,7 @@ def species_from_natural_key(key: bytes) -> frozenset[str] | None:
 ENGINE_CHEMISTRY_VERSION_IDENTITY_AT = {
     "openimcc": {
         "identity": "commit:9afdd1d5c8565215bc5b4df46e209e0cf192915b",
-        "date": "2026-12-20",
+        "date": "2026-12-21",
     },
     "internal-analytical": {
         "identity": "source-sha256:ac03c54243b61890960158318fb40a52972f301e9ac1dc9c381fa3a495818740",
