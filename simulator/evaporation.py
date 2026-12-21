@@ -5284,23 +5284,37 @@ class EvaporationMixin:
                      or species not in catalog_continuation_species)
             }
 
-            def expected_publication_species() -> set[str]:
+            def closed_publication(
+                response: Any, diagnostic: Mapping[str, Any],
+            ) -> dict[str, Any] | None:
                 with compatibility_pressure_read_context('reporting_projection'):
                     published, _ = _finite_live_map(
                         getattr(equilibrium, 'vapor_pressures_Pa', None)
                     )
                 retained = requested_candidates.intersection(published)
                 fresh_ids = closure_evaluation_ids - {0}
-                return retained | {
+                expected = retained | {
                     species for species in current_publication.keys() | cap_proofs
                     if evaluation_id_by_species.get(species) in fresh_ids
                 }
 
-            def can_publish(diagnostic: Mapping[str, Any] | None) -> bool:
-                # Publication copies the whole map, including non-contributing peers.
-                return diagnostic is not None and unclosed_species.isdisjoint(
-                    diagnostic['vapor_pressures_Pa']
+                accepted = _complete_publishable_vapor_pressure_diagnostic(
+                    response, diagnostic, expected - unclosed_species
                 )
+                if accepted is None:
+                    return None
+                # Replace the map and its per-carrier evidence together.
+                for key in (
+                    'vapor_pressures_Pa', 'vapor_pressures_source',
+                    'vapor_pressure_numerator_provenance',
+                ):
+                    values = accepted.get(key)
+                    if isinstance(values, Mapping):
+                        accepted[key] = {
+                            name: value for name, value in values.items()
+                            if name not in unclosed_species
+                        }
+                return accepted
 
             if len(closure_evaluation_ids) == 1:
                 evaluation_id = next(iter(closure_evaluation_ids))
@@ -5314,14 +5328,10 @@ class EvaporationMixin:
                     ) = provider_evaluations[evaluation_id]
                     evaluation_diagnostic = dict(evaluation_diagnostic)
                     evaluation_diagnostic['status'] = evaluation_status
-                    publishable_diagnostic = (
-                        _complete_publishable_vapor_pressure_diagnostic(
-                            evaluation_result,
-                            evaluation_diagnostic,
-                            expected_publication_species(),
-                        )
+                    publishable_diagnostic = closed_publication(
+                        evaluation_result, evaluation_diagnostic
                     )
-                    if can_publish(publishable_diagnostic):
+                    if publishable_diagnostic is not None:
                         vapor_pressure_diagnostic = (
                             _publish_vapor_pressure_kernel_result(
                                 self,
@@ -5360,14 +5370,10 @@ class EvaporationMixin:
                         if isinstance(final_raw_diagnostic, Mapping)
                         else {}
                     )
-                    publishable_diagnostic = (
-                        _complete_publishable_vapor_pressure_diagnostic(
-                            final_result,
-                            final_diagnostic,
-                            expected_publication_species(),
-                        )
+                    publishable_diagnostic = closed_publication(
+                        final_result, final_diagnostic
                     )
-                    if can_publish(publishable_diagnostic):
+                    if publishable_diagnostic is not None:
                         final_consumed_pO2_bar = (
                             pressure_vapour_evaluation_consumed(
                                 publishable_diagnostic,
