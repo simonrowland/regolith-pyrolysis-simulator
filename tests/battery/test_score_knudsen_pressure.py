@@ -101,12 +101,12 @@ def _mock_knudsen_prediction(
         pytest.fail("Knudsen p_partial scoring reached the 1e-6-bar default")
 
     def fake_equilibrate(
-        _handle,
+        handle,
         pot,
         *,
         temperature_K,
         po2,
-        physical_pressure_bar,
+        physical_pressure_bar=None,
         **_kwargs,
     ):
         call_number = len(calls) + 1
