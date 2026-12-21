@@ -6584,6 +6584,37 @@ def test_knudsen_pressure_requires_directional_evidence_for_a_lower_bound(
         assert forbidden not in kn_notice.reason
 
 
+def test_compilation_family_counts_bounds_without_point_error(monkeypatch):
+    from simulator.battery import compilation_tier as tier
+
+    experiment = F.kems_experiment("compilation-bound", kn=None)
+    identity = _partial_identity()
+    reference = replace(
+        F.observation(
+            "compilation-bound-pressure", experiment.experiment_id, identity,
+            Decimal("1"), evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="compilations-review-pressure",
+        ),
+        point_conditions=None,
+    )
+    monkeypatch.setattr(
+        score_mod, "effusion_bias", lambda name, detail: validity_mod.EffusionBias.LOWERS_ONLY
+    )
+    row, _ = _compile(reference, experiment, _predict(Decimal("10"), identity))
+    assert row.status is ResidualStatus.CONSISTENT_WITH_BOUND
+    observations = {reference.observation_id: reference}
+    for lines in (
+        tier.compilation_tier_lines([row], observations),
+        tier.compilation_tier_lines_from_payloads([score_mod.residual_to_plain(row)], observations),
+    ):
+        summary, = (line for line in lines if "`p_partial`" in line)
+        assert [part.strip() for part in summary.split("|")[3:8]] == ["1", "1", "0", "0", "—"]
+        assert any(
+            "consistent with bound" in line for line in lines
+        )
+        assert summary.split("|")[-2].strip() == "1"
+
+
 def test_inoue_sulfur_static_phase_uses_flagged_c_co_point(monkeypatch) -> None:
     from simulator.battery.fo2_ladder import (
         _declared_static_co_pressure,

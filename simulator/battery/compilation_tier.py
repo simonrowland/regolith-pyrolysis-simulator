@@ -58,6 +58,7 @@ from simulator.battery.enums import (
     RefusalReason,
     MetricOperation,
     ResidualStatus,
+    point_error_eligible,
     SourceRelation,
     ValueKind,
     ProprietaryEngineRefusal,
@@ -5943,6 +5944,7 @@ class _TierAggregate:
     count: int = 0
     refused: int = 0
     numeric_count: int = 0
+    bound_count: int = 0
     numeric_values: list[Decimal] = field(default_factory=list)
     same_source_count: int = 0
     independent_count: int = 0
@@ -5967,7 +5969,9 @@ class _TierAggregate:
         if cell.numeric is None:
             return
         self.numeric_count += 1
-        if keep_values:
+        if not point_error_eligible(cell.status):
+            self.bound_count += 1
+        elif keep_values:
             self.numeric_values.append(cell.numeric)
         if cell.relation in {SourceRelation.SAME_INPUT, SourceRelation.TRAINING}:
             self.same_source_count += 1
@@ -6013,6 +6017,7 @@ class _TierMarkdownAccumulator:
             cell.numeric is not None
             and cell.operation is not None
             and cell.derive_eligible
+            and point_error_eligible(cell.status)
         ):
             key = (
                 cell.family,
@@ -6122,11 +6127,12 @@ def _tier_markdown(
             f"{bucket.same_source_count} | {bucket.independent_count} | "
             f"{bucket.matched_same_source} | {bucket.matched_independent} |"
         )
+    show_bounds = any(bucket.bound_count for bucket in by_source.values())
     lines.extend(
         [
             "",
-            "| compilation | quantity | reachable | predicted | definitional | refused | median abs residual | uncertainty |",
-            "|---|---|---:|---:|---:|---:|---:|---|",
+            "| compilation | quantity | reachable | predicted | definitional | refused | median abs residual | uncertainty |" + (" consistent with bound |" if show_bounds else ""),
+            "|---|---|---:|---:|---:|---:|---:|---|" + ("---:|" if show_bounds else ""),
         ]
     )
     if not by_source:
@@ -6134,9 +6140,10 @@ def _tier_markdown(
     for (family, quantity), bucket in sorted(by_source.items()):
         numeric_values = bucket.numeric_values
         lines.append(
-            f"| `{family}` | `{quantity}` | {bucket.count} | {len(numeric_values)} | "
+            f"| `{family}` | `{quantity}` | {bucket.count} | {bucket.numeric_count} | "
             f"{bucket.definitional} | {bucket.refused} | {_median_abs(numeric_values) or '—'} | "
             f"{bucket.uncertainty or ''} |"
+            + (f" {bucket.bound_count} |" if show_bounds else "")
         )
     lines.append("")
     return lines
@@ -7601,7 +7608,7 @@ def compilation_tier_census(
                 row["refused"][key] += 1
             continue
         row["numeric"] += 1
-        if not _has_flagged_decision_notice(residual):
+        if point_error_eligible(residual.status) and not _has_flagged_decision_notice(residual):
             row["residuals"].append(residual.numeric.value)
         # An unbanded decision is the more specific bucket and owns same-source rows.
         if residual.status is ResidualStatus.NO_BAND:
