@@ -535,8 +535,8 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: &salt_charge
-              state:
+            composition: &charge_SR1
+              state: &fresh_state
                 tag: unknown
                 reason: salt_anions_not_representable_in_engine_composition
               locator:
@@ -544,8 +544,9 @@ species:
                 published_page: not_printed
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-                note: >-
-                  Assumptions: Initial charge only, before any NaCl replacement on remelting.
+                record: S-R1 (initial salt Na2SO4)
+                note: &fresh_note >-
+                  Assumptions: Initial charge only. Section 2.3 (pages 4–5, PDF indices 3–4) defines the sample codes.
                   Table 1 (physical page 14, PDF index 13, unnumbered) gives the 161SAS target in mass%.
                   Section 2.3 specifies 9 g 161SAS plus 1 g of NaCl, Na2SO4, Na2CrO4 or a mixture
                   of Na2SO4 with NaCl or Na2CrO4 (25:75, 50:50 or 75:25 molar).
@@ -634,7 +635,22 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_SR2
+              state: &remelt_state
+                tag: unknown
+                reason: remelt_charge_composition_not_reported
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: S-R2 (initial salt Na2SO4)
+                note: &remelt_note >-
+                  Section 2.3 (pages 4–5, PDF indices 3–4) defines the Table 2 sample codes.
+                  The sequence began with 9 g 161SAS plus 1 g of the indicated salt or salt mixture.
+                  This remelt used crushed, sieved glass and surface salt from the preceding cycle.
+                  Only chloride-bearing runs received NaCl equal in mass to the measured weight loss.
+                  The paper gives no complete remelt charge or individual replacement masses.
             phase_assemblage:
               state:
                 tag: value
@@ -716,7 +732,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_SR3
+              state: *remelt_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: S-R3 (initial salt Na2SO4)
+                note: *remelt_note
             phase_assemblage:
               state:
                 tag: value
@@ -798,7 +822,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_CrR1
+              state: *fresh_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: Cr-R1 (initial salt Na2CrO4)
+                note: *fresh_note
             phase_assemblage:
               state:
                 tag: value
@@ -880,7 +912,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_CrR2
+              state: *remelt_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: Cr-R2 (initial salt Na2CrO4)
+                note: *remelt_note
             phase_assemblage:
               state:
                 tag: value
@@ -962,7 +1002,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_CrR3
+              state: *remelt_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: Cr-R3 (initial salt Na2CrO4)
+                note: *remelt_note
             phase_assemblage:
               state:
                 tag: value
@@ -1044,7 +1092,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_CrR4
+              state: *remelt_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: Cr-R4 (initial salt Na2CrO4)
+                note: *remelt_note
             phase_assemblage:
               state:
                 tag: value
@@ -1126,7 +1182,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_CrR5
+              state: *remelt_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: Cr-R5 (initial salt Na2CrO4)
+                note: *remelt_note
             phase_assemblage:
               state:
                 tag: value
@@ -1208,7 +1272,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_ClR1
+              state: *fresh_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: Cl-R1 (initial salt NaCl)
+                note: *fresh_note
             phase_assemblage:
               state:
                 tag: value
@@ -1290,7 +1362,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_ClR2
+              state: *remelt_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: Cl-R2 (initial salt NaCl)
+                note: *remelt_note
             phase_assemblage:
               state:
                 tag: value
@@ -1372,7 +1452,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_ClR3
+              state: *remelt_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: Cl-R3 (initial salt NaCl)
+                note: *remelt_note
             phase_assemblage:
               state:
                 tag: value
@@ -1454,7 +1542,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_S25Cr75R5
+              state: *remelt_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: S25-Cr75 (R5) (initial salt Na2SO4 + Na2CrO4 at 25:75 molar)
+                note: *remelt_note
             phase_assemblage:
               state:
                 tag: value
@@ -1536,7 +1632,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_S50Cr50R5
+              state: *remelt_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: S50-Cr50 (R5) (initial salt Na2SO4 + Na2CrO4 at 50:50 molar)
+                note: *remelt_note
             phase_assemblage:
               state:
                 tag: value
@@ -1618,7 +1722,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_S75Cr25R5
+              state: *remelt_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: S75-Cr25 (R5) (initial salt Na2SO4 + Na2CrO4 at 75:25 molar)
+                note: *remelt_note
             phase_assemblage:
               state:
                 tag: value
@@ -1700,7 +1812,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_S25Cl75R3
+              state: *remelt_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: S25-Cl75 (R3) (initial salt Na2SO4 + NaCl at 25:75 molar)
+                note: *remelt_note
             phase_assemblage:
               state:
                 tag: value
@@ -1782,7 +1902,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_S50Cl50R3
+              state: *remelt_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: S50-Cl50 (R3) (initial salt Na2SO4 + NaCl at 50:50 molar)
+                note: *remelt_note
             phase_assemblage:
               state:
                 tag: value
@@ -1864,7 +1992,15 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: &charge_S75Cl25R3
+              state: *remelt_state
+              locator:
+                page: 4
+                published_page: not_printed
+                pdf_page_index: 3
+                section: 2.3 Preparation of Salt-Saturated Glass
+                record: S75-Cl25 (R3) (initial salt Na2SO4 + NaCl at 75:25 molar)
+                note: *remelt_note
             phase_assemblage:
               state:
                 tag: value
@@ -2106,7 +2242,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR1
             phase_assemblage:
               state:
                 tag: value
@@ -2188,7 +2324,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR2
             phase_assemblage:
               state:
                 tag: value
@@ -2270,7 +2406,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR3
             phase_assemblage:
               state:
                 tag: value
@@ -2352,7 +2488,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR1
             phase_assemblage:
               state:
                 tag: value
@@ -2434,7 +2570,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR2
             phase_assemblage:
               state:
                 tag: value
@@ -2516,7 +2652,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR3
             phase_assemblage:
               state:
                 tag: value
@@ -2598,7 +2734,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR4
             phase_assemblage:
               state:
                 tag: value
@@ -2680,7 +2816,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR5
             phase_assemblage:
               state:
                 tag: value
@@ -2762,7 +2898,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR1
             phase_assemblage:
               state:
                 tag: value
@@ -2844,7 +2980,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR2
             phase_assemblage:
               state:
                 tag: value
@@ -2926,7 +3062,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR3
             phase_assemblage:
               state:
                 tag: value
@@ -3008,7 +3144,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cr75R5
             phase_assemblage:
               state:
                 tag: value
@@ -3090,7 +3226,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cr50R5
             phase_assemblage:
               state:
                 tag: value
@@ -3172,7 +3308,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cr25R5
             phase_assemblage:
               state:
                 tag: value
@@ -3254,7 +3390,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cl75R3
             phase_assemblage:
               state:
                 tag: value
@@ -3336,7 +3472,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cl50R3
             phase_assemblage:
               state:
                 tag: value
@@ -3418,7 +3554,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cl25R3
             phase_assemblage:
               state:
                 tag: value
@@ -3660,7 +3796,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR1
             phase_assemblage:
               state:
                 tag: value
@@ -3742,7 +3878,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR2
             phase_assemblage:
               state:
                 tag: value
@@ -3824,7 +3960,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR3
             phase_assemblage:
               state:
                 tag: value
@@ -3906,7 +4042,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR1
             phase_assemblage:
               state:
                 tag: value
@@ -3988,7 +4124,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR2
             phase_assemblage:
               state:
                 tag: value
@@ -4070,7 +4206,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR3
             phase_assemblage:
               state:
                 tag: value
@@ -4152,7 +4288,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR4
             phase_assemblage:
               state:
                 tag: value
@@ -4234,7 +4370,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR5
             phase_assemblage:
               state:
                 tag: value
@@ -4316,7 +4452,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR1
             phase_assemblage:
               state:
                 tag: value
@@ -4398,7 +4534,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR2
             phase_assemblage:
               state:
                 tag: value
@@ -4480,7 +4616,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR3
             phase_assemblage:
               state:
                 tag: value
@@ -4562,7 +4698,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cr75R5
             phase_assemblage:
               state:
                 tag: value
@@ -4644,7 +4780,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cr50R5
             phase_assemblage:
               state:
                 tag: value
@@ -4726,7 +4862,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cr25R5
             phase_assemblage:
               state:
                 tag: value
@@ -4808,7 +4944,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cl75R3
             phase_assemblage:
               state:
                 tag: value
@@ -4890,7 +5026,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cl50R3
             phase_assemblage:
               state:
                 tag: value
@@ -4972,7 +5108,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cl25R3
             phase_assemblage:
               state:
                 tag: value
@@ -5214,7 +5350,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR1
             phase_assemblage:
               state:
                 tag: value
@@ -5296,7 +5432,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR2
             phase_assemblage:
               state:
                 tag: value
@@ -5378,7 +5514,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR3
             phase_assemblage:
               state:
                 tag: value
@@ -5460,7 +5596,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR1
             phase_assemblage:
               state:
                 tag: value
@@ -5542,7 +5678,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR2
             phase_assemblage:
               state:
                 tag: value
@@ -5624,7 +5760,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR3
             phase_assemblage:
               state:
                 tag: value
@@ -5706,7 +5842,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR4
             phase_assemblage:
               state:
                 tag: value
@@ -5788,7 +5924,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR5
             phase_assemblage:
               state:
                 tag: value
@@ -5870,7 +6006,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR1
             phase_assemblage:
               state:
                 tag: value
@@ -5952,7 +6088,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR2
             phase_assemblage:
               state:
                 tag: value
@@ -6034,7 +6170,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR3
             phase_assemblage:
               state:
                 tag: value
@@ -6116,7 +6252,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cr75R5
             phase_assemblage:
               state:
                 tag: value
@@ -6198,7 +6334,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cr50R5
             phase_assemblage:
               state:
                 tag: value
@@ -6280,7 +6416,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cr25R5
             phase_assemblage:
               state:
                 tag: value
@@ -6362,7 +6498,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cl75R3
             phase_assemblage:
               state:
                 tag: value
@@ -6444,7 +6580,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cl50R3
             phase_assemblage:
               state:
                 tag: value
@@ -6526,7 +6662,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cl25R3
             phase_assemblage:
               state:
                 tag: value
@@ -6768,7 +6904,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR1
             phase_assemblage:
               state:
                 tag: value
@@ -6850,7 +6986,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR2
             phase_assemblage:
               state:
                 tag: value
@@ -6932,7 +7068,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR3
             phase_assemblage:
               state:
                 tag: value
@@ -7014,7 +7150,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR1
             phase_assemblage:
               state:
                 tag: value
@@ -7096,7 +7232,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR2
             phase_assemblage:
               state:
                 tag: value
@@ -7178,7 +7314,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR3
             phase_assemblage:
               state:
                 tag: value
@@ -7260,7 +7396,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR4
             phase_assemblage:
               state:
                 tag: value
@@ -7342,7 +7478,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR5
             phase_assemblage:
               state:
                 tag: value
@@ -7424,7 +7560,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR1
             phase_assemblage:
               state:
                 tag: value
@@ -7506,7 +7642,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR2
             phase_assemblage:
               state:
                 tag: value
@@ -7588,7 +7724,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR3
             phase_assemblage:
               state:
                 tag: value
@@ -7670,7 +7806,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cr75R5
             phase_assemblage:
               state:
                 tag: value
@@ -7752,7 +7888,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cr50R5
             phase_assemblage:
               state:
                 tag: value
@@ -7834,7 +7970,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cr25R5
             phase_assemblage:
               state:
                 tag: value
@@ -7916,7 +8052,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cl75R3
             phase_assemblage:
               state:
                 tag: value
@@ -7998,7 +8134,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cl50R3
             phase_assemblage:
               state:
                 tag: value
@@ -8080,7 +8216,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cl25R3
             phase_assemblage:
               state:
                 tag: value
@@ -8322,7 +8458,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR1
             phase_assemblage:
               state:
                 tag: value
@@ -8404,7 +8540,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR2
             phase_assemblage:
               state:
                 tag: value
@@ -8486,7 +8622,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR3
             phase_assemblage:
               state:
                 tag: value
@@ -8568,7 +8704,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR1
             phase_assemblage:
               state:
                 tag: value
@@ -8650,7 +8786,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR2
             phase_assemblage:
               state:
                 tag: value
@@ -8732,7 +8868,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR3
             phase_assemblage:
               state:
                 tag: value
@@ -8814,7 +8950,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR4
             phase_assemblage:
               state:
                 tag: value
@@ -8896,7 +9032,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR5
             phase_assemblage:
               state:
                 tag: value
@@ -8978,7 +9114,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR1
             phase_assemblage:
               state:
                 tag: value
@@ -9060,7 +9196,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR2
             phase_assemblage:
               state:
                 tag: value
@@ -9142,7 +9278,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR3
             phase_assemblage:
               state:
                 tag: value
@@ -9224,7 +9360,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cr75R5
             phase_assemblage:
               state:
                 tag: value
@@ -9306,7 +9442,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cr50R5
             phase_assemblage:
               state:
                 tag: value
@@ -9388,7 +9524,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cr25R5
             phase_assemblage:
               state:
                 tag: value
@@ -9470,7 +9606,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cl75R3
             phase_assemblage:
               state:
                 tag: value
@@ -9552,7 +9688,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cl50R3
             phase_assemblage:
               state:
                 tag: value
@@ -9634,7 +9770,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cl25R3
             phase_assemblage:
               state:
                 tag: value
@@ -9876,7 +10012,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR1
             phase_assemblage:
               state:
                 tag: value
@@ -9958,7 +10094,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR2
             phase_assemblage:
               state:
                 tag: value
@@ -10040,7 +10176,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR3
             phase_assemblage:
               state:
                 tag: value
@@ -10122,7 +10258,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR1
             phase_assemblage:
               state:
                 tag: value
@@ -10204,7 +10340,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR2
             phase_assemblage:
               state:
                 tag: value
@@ -10286,7 +10422,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR3
             phase_assemblage:
               state:
                 tag: value
@@ -10368,7 +10504,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR4
             phase_assemblage:
               state:
                 tag: value
@@ -10450,7 +10586,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR5
             phase_assemblage:
               state:
                 tag: value
@@ -10532,7 +10668,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR1
             phase_assemblage:
               state:
                 tag: value
@@ -10614,7 +10750,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR2
             phase_assemblage:
               state:
                 tag: value
@@ -10696,7 +10832,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR3
             phase_assemblage:
               state:
                 tag: value
@@ -10778,7 +10914,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cr75R5
             phase_assemblage:
               state:
                 tag: value
@@ -10860,7 +10996,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cr50R5
             phase_assemblage:
               state:
                 tag: value
@@ -10942,7 +11078,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cr25R5
             phase_assemblage:
               state:
                 tag: value
@@ -11024,7 +11160,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cl75R3
             phase_assemblage:
               state:
                 tag: value
@@ -11106,7 +11242,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cl50R3
             phase_assemblage:
               state:
                 tag: value
@@ -11188,7 +11324,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cl25R3
             phase_assemblage:
               state:
                 tag: value
@@ -11430,7 +11566,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR1
             phase_assemblage:
               state:
                 tag: value
@@ -11512,7 +11648,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR2
             phase_assemblage:
               state:
                 tag: value
@@ -11594,7 +11730,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR3
             phase_assemblage:
               state:
                 tag: value
@@ -11676,7 +11812,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR1
             phase_assemblage:
               state:
                 tag: value
@@ -11758,7 +11894,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR2
             phase_assemblage:
               state:
                 tag: value
@@ -11840,7 +11976,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR3
             phase_assemblage:
               state:
                 tag: value
@@ -11922,7 +12058,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR4
             phase_assemblage:
               state:
                 tag: value
@@ -12004,7 +12140,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR5
             phase_assemblage:
               state:
                 tag: value
@@ -12086,7 +12222,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR1
             phase_assemblage:
               state:
                 tag: value
@@ -12168,7 +12304,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR2
             phase_assemblage:
               state:
                 tag: value
@@ -12250,7 +12386,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR3
             phase_assemblage:
               state:
                 tag: value
@@ -12332,7 +12468,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cr75R5
             phase_assemblage:
               state:
                 tag: value
@@ -12414,7 +12550,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cr50R5
             phase_assemblage:
               state:
                 tag: value
@@ -12496,7 +12632,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cr25R5
             phase_assemblage:
               state:
                 tag: value
@@ -12578,7 +12714,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cl75R3
             phase_assemblage:
               state:
                 tag: value
@@ -12660,7 +12796,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cl50R3
             phase_assemblage:
               state:
                 tag: value
@@ -12742,7 +12878,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cl25R3
             phase_assemblage:
               state:
                 tag: value
@@ -12984,7 +13120,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR1
             phase_assemblage:
               state:
                 tag: value
@@ -13066,7 +13202,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR2
             phase_assemblage:
               state:
                 tag: value
@@ -13148,7 +13284,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR3
             phase_assemblage:
               state:
                 tag: value
@@ -13230,7 +13366,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR1
             phase_assemblage:
               state:
                 tag: value
@@ -13312,7 +13448,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR2
             phase_assemblage:
               state:
                 tag: value
@@ -13394,7 +13530,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR3
             phase_assemblage:
               state:
                 tag: value
@@ -13476,7 +13612,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR4
             phase_assemblage:
               state:
                 tag: value
@@ -13558,7 +13694,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR5
             phase_assemblage:
               state:
                 tag: value
@@ -13640,7 +13776,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR1
             phase_assemblage:
               state:
                 tag: value
@@ -13722,7 +13858,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR2
             phase_assemblage:
               state:
                 tag: value
@@ -13804,7 +13940,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR3
             phase_assemblage:
               state:
                 tag: value
@@ -13886,7 +14022,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cr75R5
             phase_assemblage:
               state:
                 tag: value
@@ -13968,7 +14104,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cr50R5
             phase_assemblage:
               state:
                 tag: value
@@ -14050,7 +14186,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cr25R5
             phase_assemblage:
               state:
                 tag: value
@@ -14132,7 +14268,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cl75R3
             phase_assemblage:
               state:
                 tag: value
@@ -14214,7 +14350,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cl50R3
             phase_assemblage:
               state:
                 tag: value
@@ -14296,7 +14432,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cl25R3
             phase_assemblage:
               state:
                 tag: value
@@ -14538,7 +14674,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR1
             phase_assemblage:
               state:
                 tag: value
@@ -14620,7 +14756,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR2
             phase_assemblage:
               state:
                 tag: value
@@ -14702,7 +14838,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_SR3
             phase_assemblage:
               state:
                 tag: value
@@ -14784,7 +14920,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR1
             phase_assemblage:
               state:
                 tag: value
@@ -14866,7 +15002,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR2
             phase_assemblage:
               state:
                 tag: value
@@ -14948,7 +15084,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR3
             phase_assemblage:
               state:
                 tag: value
@@ -15030,7 +15166,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR4
             phase_assemblage:
               state:
                 tag: value
@@ -15112,7 +15248,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR5
             phase_assemblage:
               state:
                 tag: value
@@ -15194,7 +15330,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR1
             phase_assemblage:
               state:
                 tag: value
@@ -15276,7 +15412,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR2
             phase_assemblage:
               state:
                 tag: value
@@ -15358,7 +15494,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR3
             phase_assemblage:
               state:
                 tag: value
@@ -15440,7 +15576,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cr75R5
             phase_assemblage:
               state:
                 tag: value
@@ -15522,7 +15658,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cr50R5
             phase_assemblage:
               state:
                 tag: value
@@ -15604,7 +15740,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cr25R5
             phase_assemblage:
               state:
                 tag: value
@@ -15686,7 +15822,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cl75R3
             phase_assemblage:
               state:
                 tag: value
@@ -15768,7 +15904,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cl50R3
             phase_assemblage:
               state:
                 tag: value
@@ -15850,7 +15986,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cl25R3
             phase_assemblage:
               state:
                 tag: value
@@ -15977,7 +16113,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR1
             phase_assemblage:
               state:
                 tag: value
@@ -16059,7 +16195,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR2
             phase_assemblage:
               state:
                 tag: value
@@ -16141,7 +16277,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR3
             phase_assemblage:
               state:
                 tag: value
@@ -16223,7 +16359,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR4
             phase_assemblage:
               state:
                 tag: value
@@ -16305,7 +16441,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_CrR5
             phase_assemblage:
               state:
                 tag: value
@@ -16387,7 +16523,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cr75R5
             phase_assemblage:
               state:
                 tag: value
@@ -16469,7 +16605,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cr50R5
             phase_assemblage:
               state:
                 tag: value
@@ -16551,7 +16687,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cr25R5
             phase_assemblage:
               state:
                 tag: value
@@ -16678,7 +16814,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR1
             phase_assemblage:
               state:
                 tag: value
@@ -16760,7 +16896,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR2
             phase_assemblage:
               state:
                 tag: value
@@ -16842,7 +16978,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_ClR3
             phase_assemblage:
               state:
                 tag: value
@@ -16924,7 +17060,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S25Cl75R3
             phase_assemblage:
               state:
                 tag: value
@@ -17006,7 +17142,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S50Cl50R3
             phase_assemblage:
               state:
                 tag: value
@@ -17088,7 +17224,7 @@ species:
                 page: 4
                 pdf_page_index: 3
                 section: 2.3 Preparation of Salt-Saturated Glass
-            composition: *salt_charge
+            composition: *charge_S75Cl25R3
             phase_assemblage:
               state:
                 tag: value
