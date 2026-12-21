@@ -6277,6 +6277,7 @@ def _predict_sossi_residue_cohort(
             raise ResidueInventoryRefusal("oxygen_condition_invalid", experiment_id)
 
         selected_channels: list[tuple[str, str, float, str]] = []
+        gas_omissions = list(omissions)
         missing_elements: list[str] = []
         for parent in inventory:
             available = [
@@ -6297,6 +6298,10 @@ def _predict_sossi_residue_cohort(
                     and row.get("flux_dormant") is not True
                 ]
                 if not matches:
+                    gas_omissions.append({
+                        "kind": NoticeKind.INPUT_OMITTED.value,
+                        "reason": f"{species} omitted from residue flux: no active catalog row for {channel_parent}",
+                    })
                     continue
                 catalog_name, catalog_row = matches[0]
                 alpha_spec = alpha_specs.get(catalog_name)
@@ -6747,7 +6752,7 @@ def _predict_sossi_residue_cohort(
                     ],
                     "geometry_sensitivity_band_ppm": bands,
                     "integration": geometry_refinement,
-                    "gas_channel_omissions": omissions,
+                    "gas_channel_omissions": tuple(gas_omissions),
                     "channel_missing_elements": tuple(missing_elements),
                     "not_modelled": not_modelled_by_element,
                     "not_modelled_oxides": not_modelled_oxides,

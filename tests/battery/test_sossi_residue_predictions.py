@@ -132,6 +132,7 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     pytest.importorskip("openimcc")
     import openimcc
 
+    from simulator.battery.enums import NoticeKind
     import simulator.battery.residue as residue
     from simulator.melt_backend import openimcc_bridge
 
@@ -191,6 +192,13 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
         "gas_table_digest": package_identity.gas_table_digest,
     }
     assert prediction.provenance["engine_binding_identity"] == expected_identity
+    omissions = prediction.provenance["gas_channel_omissions"]
+    for species in ("AlSiO", "Si2O2"):
+        assert any(
+            row["kind"] == NoticeKind.INPUT_OMITTED.value
+            and species in row["reason"] and "catalog" in row["reason"]
+            for row in omissions
+        )
     assert "gas_pack_digest" not in prediction.provenance
     assert "liquid_pack_digest" not in prediction.provenance
     initial_parents = set(prediction.provenance["initial_inventory_mol"])
@@ -533,6 +541,10 @@ def test_sossi_scorer_projects_channelled_and_missing_elements(monkeypatch) -> N
                 channel_missing_elements=("Gd",),
                 provenance={
                     "integration": {"primary": {"status": "converged"}},
+                    "gas_channel_omissions": ({
+                        "kind": NoticeKind.INPUT_OMITTED.value,
+                        "reason": "AlSiO omitted from residue flux: no active catalog row",
+                    },),
                     "density_kg_m3": 2700.0,
                     "density_source": _SOSSI_DENSITY_SOURCE,
                     "element_ppm_intervals": {
@@ -591,6 +603,10 @@ def test_sossi_scorer_projects_channelled_and_missing_elements(monkeypatch) -> N
     assert prediction.identity == manganese.identity
     assert prediction.version is None
     assert "code_revision" not in prediction.refusal_detail
+    assert any(
+        notice.kind is NoticeKind.INPUT_OMITTED and "AlSiO" in notice.reason
+        for notice in prediction.notices
+    )
     assert any(
         notice.reason == "bc_open_furnace_langmuir_limit_diagnostic"
         for notice in prediction.notices

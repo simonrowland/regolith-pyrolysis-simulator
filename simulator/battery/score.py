@@ -20736,6 +20736,10 @@ def _sossi_residue_prediction(
                 ),
             ),
         ]
+        notices.extend(
+            _omission_notice(reported_quantity, row["reason"])
+            for row in provenance.get("gas_channel_omissions", ())
+        )
         if not is_retention:
             interval = provenance.get("residue_interval")
             if formula in prediction.channel_missing_elements:
