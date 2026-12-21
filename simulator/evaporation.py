@@ -6117,14 +6117,9 @@ class EvaporationMixin:
                 if isinstance(cap_states, Mapping)
                 and cap_states.get(str(species)) == 'zero_by_physics'
                 and isinstance(force, Mapping)
-                and (
-                    step_partials is None
-                    or (
-                        str(species) in step_partials
-                        and force.get('headspace_partial_pressure_Pa')
-                        == step_partials[str(species)]
-                    )
-                )
+                and step_partials is not None
+                and str(species) in step_partials
+                and force.get('headspace_partial_pressure_Pa') == step_partials[str(species)]
             }
             if isinstance(cap_forces, Mapping)
             else {}
