@@ -7518,9 +7518,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             controls['effective_transport_capacity'] = (
                 effective_transport_capacity
             )
-        from simulator.thermal_train import FiniteCapacity
+        from simulator.thermal_train import FiniteCapacity, NoColdTrain
 
         capacity, cold_train = self._cold_train_capacity_policy()
+        # d-046. Only the outdoor crown opens directly to the environment.
+        # The feedstock supplies the ambient pressure (Mars has 6 mbar).
+        regime = (getattr(self, '_surface_backpressure_diagnostic', None) or {}).get('regime')
+        if regime == 'crown_capture' and self.melt.ambient_pressure_mbar == 0.0:
+            capacity = NoColdTrain(regime)
+            controls['cold_train_capacity'] = capacity
         # Snapshot for _project_overhead_bleed_partition: the policy re-reads
         # config on every call, so the projection must reuse the exact
         # capacity this dispatch partitioned with, never a fresh read.
@@ -7662,7 +7668,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             0.0,
             float(diagnostic.get('physical_o2_debited_mol', 0.0) or 0.0),
         )
-        self.overhead.turbine_limited = any(
+        # Free discharge at the crown does not signal turbine overload.
+        capacity = getattr(self, '_last_bleed_cold_train_capacity', None)
+        self.overhead.turbine_limited = getattr(capacity, 'reason', None) != 'crown_capture' and any(
             float(diagnostic.get(name, 0.0) or 0.0) > 0.0
             for name in ('o2_relieved_mol', 'o2_held_mol')
         )
@@ -7687,7 +7695,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # dispatch partitioned with (the policy re-reads config per call, so
         # a fresh read here could report utilization against a different
         # capacity than the one that produced this partition).
-        capacity = getattr(self, '_last_bleed_cold_train_capacity', None)
         from simulator.thermal_train import FiniteCapacity
         if isinstance(capacity, FiniteCapacity) and capacity.value_kg_hr > 0.0:
             demand_mol = admitted_mol + sum(

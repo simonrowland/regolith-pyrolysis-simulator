@@ -4089,7 +4089,7 @@ def test_c4_na_backpressure_closes_in_same_step():
     )
 
 
-def _c4_crown_simulator():
+def _c4_crown_simulator(feedstock="lunar_mare_low_ti"):
     from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
 
     config = load_config_bundle(DEFAULT_DATA_DIR)
@@ -4101,7 +4101,10 @@ def _c4_crown_simulator():
         config.feedstocks,
         config.vapor_pressures,
     )
-    sim.load_batch("lunar_mare_low_ti", mass_kg=100.0)
+    sim.load_batch(
+        feedstock, mass_kg=100.0,
+        additives_kg={"C": 3.0} if feedstock == "mars_basalt" else None,
+    )
     sim._get_turbine_spec()
     sim.melt.campaign = CampaignPhase.C4
     sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
@@ -4575,6 +4578,42 @@ def test_hourly_zero_cover_is_the_stock_or_exact_zero():
     empty, empty_history, empty_pa = _hour(0.0)
     _assert_stored_readers(empty, empty_history, empty_pa)
     assert empty_pa is None
+
+
+@pytest.mark.parametrize("feedstock, vacuum", [("lunar_mare_low_ti", True), ("mars_basalt", False)])
+def test_crown_oxygen_vents_only_into_vacuum(feedstock, vacuum):
+    sim = _c4_crown_simulator(feedstock)
+    sim.melt.temperature_C = 1500.0
+    sim.melt.pO2_mbar = 0.2
+    sim._configure_overhead_headspace(headspace_config={
+        "enabled": True, "volume_m3": 1.0,
+    })
+    # Isolate the crown outlet from Fe uptake. SiO2 -> SiO + 1/2 O2
+    # supplies a known oxygen parcel through the real melt transition.
+    flux = EvaporationFlux(species_kg_hr={"SiO": 1.0}, total_kg_hr=1.0)
+    sim._surface_backpressure_vector_for_flux(flux)
+    assert sim._surface_backpressure_diagnostic["regime"] == "crown_capture"
+    sim._credit_evaporation_transition(
+        "SiO", 1.0, 1.0, sim.vapor_pressures["oxide_vapors"]["SiO"],
+        apply_evaporative_redox_source_terms=False,
+    )
+    source = sim._overhead_holdup_mol()["O2"]
+    capacity, _ = sim._cold_train_capacity_policy()
+    result = sim._dispatch_overhead_bleed(
+        effective_transport_capacity=sim._surface_transport(capacity)
+    )
+    sim._project_overhead_bleed_partition(result)
+    assert (sim.melt.ambient_pressure_mbar == 0.0) is vacuum
+    stored = sim.atom_ledger.mol_by_account("terminal.oxygen_melt_offgas_stored").get("O2", 0.0)
+    vented = sim.atom_ledger.mol_by_account(
+        "terminal.oxygen_melt_offgas_vented_to_vacuum"
+    ).get("O2", 0.0)
+    assert stored + vented > 0.0
+    assert stored + vented + sim._overhead_holdup_mol()["O2"] == pytest.approx(source)
+    assert (stored if vacuum else vented) == 0.0
+    assert sim.overhead.turbine_flow_mol_hr == pytest.approx(stored)
+    assert sim.overhead.O2_vented_mol_hr == pytest.approx(vented)
+    assert not sim.overhead.turbine_limited
 
 
 def test_hourly_crown_base_is_the_stored_partial():

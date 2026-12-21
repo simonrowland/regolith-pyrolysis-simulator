@@ -303,9 +303,13 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
         physical_o2_accumulated_mol = 0.0
         physical_o2_relieved_mol = 0.0
         accumulator_enabled = controls.get("accumulator_enabled") is True
-        from simulator.thermal_train import FiniteCapacity
+        from simulator.thermal_train import FiniteCapacity, NoColdTrain
 
-        if isinstance(capacity, FiniteCapacity):
+        if isinstance(capacity, NoColdTrain) and capacity.reason == "crown_capture":
+            o2_stored_mol = 0.0
+            melt_o2_vented_mol = physical_o2_relieved_mol = bled_o2_mol
+            external_o2_bled_mol = bled_o2_mol * external_o2_share
+        elif isinstance(capacity, FiniteCapacity):
             if (
                 overhead_o2_mol > 0.0
                 and molar_mass.get(OXYGEN_SPECIES, 0.0) > 0.0
