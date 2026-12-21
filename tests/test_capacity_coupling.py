@@ -990,7 +990,7 @@ def test_b1318_disabled_gas_film_does_not_prove_zero_from_partial(monkeypatch):
 def test_cap_zero_rejects_stale_temperature_and_invalid_reference(evaluation_K, reference):
     from simulator.evaporation import _cap_zero_proof_operands
 
-    assert _cap_zero_proof_operands(
+    proof = _cap_zero_proof_operands(
         "Fe", 1.0,
         {"pressure_rail": "condensed_raoult_psat", "activity_factor": 1.0,
          "raw_metal_activity_root": 2.0, "P_reference_Antoine_Pa": reference},
@@ -998,7 +998,11 @@ def test_cap_zero_rejects_stale_temperature_and_invalid_reference(evaluation_K, 
         host=SimpleNamespace(melt=SimpleNamespace(temperature_C=1500.0)),
         closure_K=1873.15, evaluation_K=evaluation_K, gas_resistance_enabled=True,
         hkl_upper_bound=False, surface_oxygen_bound=False,
-    ) is None
+    )
+    if evaluation_K is None:
+        assert proof["temperature_K"] == 1873.15
+    else:
+        assert proof is None
 
 
 @pytest.mark.parametrize(

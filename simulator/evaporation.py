@@ -1773,6 +1773,8 @@ def _cap_zero_proof_operands(
         closure_K = melt_C + CELSIUS_TO_KELVIN_OFFSET if melt_C is not None else None
     if closure_K is None or not math.isfinite(closure_K) or closure_K <= 0.0:
         return None
+    if evaluation_K is None:
+        evaluation_K = closure_K
     for recorded_K in (evaluation_K, provenance.get('temperature_K', evaluation_K)):
         if not isinstance(recorded_K, Real) or not math.isclose(
             recorded_K, closure_K, rel_tol=1e-12
