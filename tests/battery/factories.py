@@ -90,6 +90,60 @@ def migrate_one_extract(
     return migrator
 
 
+def assert_relative_printed_band(observation: Observation, page: int, quote: str) -> None:
+    """Check the source range through the production migration and scoring path."""
+    from simulator.battery.identity import quantity_token
+    from simulator.battery.score import _convert_uncertainty_width, _printed_uncertainty_band
+
+    quantity = quantity_token(observation.identity)
+    reference = observation.value.point
+    uncertainty = observation.uncertainty
+    assert uncertainty.kind is UncertaintyKind.PRINTED
+    printed = uncertainty.verbatim
+    assert isinstance(printed, Mapping)
+    assert printed["locator"]["page"] == page
+    assert printed["verbatim"] == quote
+    assert printed["confidence_level"] == "not_stated"
+    assert quantity is Quantity.ACTIVITY
+    assert reference is not None
+    resolution = _printed_uncertainty_band(
+        quantity,
+        uncertainty,
+        reference,
+        source_observation=observation,
+    )
+    assert resolution.band is not None
+    # The 3% upper endpoint gives log10(1.03)=0.01284... and
+    # |log10(0.97)|=0.0132282657..., so the activity band is the latter.
+    assert resolution.band.value == Decimal(
+        "0.01322826573375514821563818833"
+    ), f"unexpected activity band {resolution.band.value}"
+    assert resolution.band.unit == "dimensionless"
+    assert resolution.band.band_basis == "row_printed"
+    assert resolution.band.rule.startswith("printed_range:")
+    assert resolution.notice is not None
+    assert resolution.notice.reason == "confidence_level_not_stated"
+    assert resolution.standard_uncertainty_dex is None
+    assert resolution.refusal is None
+    assert _convert_uncertainty_width(
+        quantity, Decimal(printed["value"]), printed["units"], source_observation=observation
+    ) == (Decimal("0.03"), "fraction")
+
+
+def patch_uncertainty_parser_to_lower_range_bound(monkeypatch: Any) -> None:
+    """Mutate the production parser to use the printed range's 1% endpoint."""
+    from simulator.battery import migrate
+
+    original = migrate.uncertainty_for
+
+    def lower_range_bound(raw: object) -> Uncertainty:
+        if isinstance(raw, Mapping) and raw.get("units") == "%" and raw.get("value") == 3:
+            raw = {**raw, "value": 1}
+        return original(raw)
+
+    monkeypatch.setattr(migrate, "uncertainty_for", lower_range_bound)
+
+
 def loc(**kwargs: object) -> Locator:
     if not kwargs:
         return Locator(page=1, table="I")

@@ -358,6 +358,15 @@ species:
           pdf_page_index: 6
           table: '4'
           note: 'Printed error-magnitude quote: “coincided within the experimental error (1-3%)” (PDF p. 3; published p. 531); covers Table 4 experimental Na2O (29 points) and Table 5 this-work Na2O (19 points). Kept as source context pending a decision-band ruling.'
+        # Preserve the original review evidence above. The range now applies to both experimental series.
+        uncertainty: &experimental_na2o_error
+          value: 3
+          units: '%'
+          confidence_level: not_stated
+          scope: every point in this series
+          verbatim: 'coincided within the experimental error (1-3%).'
+          note: Use ±3%, the upper endpoint of the experimental error range for Na2O activities.
+          locator: {page: 3, published_page: 531}
         phase: l
         units: dimensionless activity
         standard_state:
@@ -431,6 +440,7 @@ species:
           pdf_page_index: 8
           table: '5'
           note: 'Printed error-magnitude quote: “coincided within the experimental error (1-3%)” (PDF p. 3; published p. 531); covers Table 4 experimental Na2O (29 points) and Table 5 this-work Na2O (19 points). Kept as source context pending a decision-band ruling.'
+        uncertainty: *experimental_na2o_error
         phase: l
         units: dimensionless activity
         standard_state: pure liquid Na2O

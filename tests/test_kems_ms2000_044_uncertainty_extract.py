@@ -9,15 +9,15 @@ from pathlib import Path
 import pytest
 import yaml
 
-from simulator.battery.enums import UncertaintyKind
-from simulator.battery.identity import quantity_token
-from simulator.battery.score import _printed_uncertainty_band
-from tests.battery.factories import migrate_one_extract
+from tests.battery.factories import (
+    assert_relative_printed_band,
+    migrate_one_extract,
+    patch_uncertainty_parser_to_lower_range_bound,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRACT = ROOT / "data/literature/extracts/kems-ms2000-044.yaml"
-
 NO_UNCERTAINTY_LOCATOR_NOTE = "Table 1 states no uncertainty for this point."
 DISCREPANCY_LOCATOR_NOTE = (
     "Experimental and model entries differ by two decades as printed; "
@@ -121,7 +121,7 @@ def _assert_class_quote_source_pins(target_rows: list[tuple[str, dict]]) -> None
         assert note == expected_note
 
 
-def test_class_quote_table1_activities_migrate_without_decision_bands() -> None:
+def test_class_quote_table1_activities_migrate_with_decision_bands() -> None:
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
     target_rows = _class_quote_activity_rows(document)
     assert len(target_rows) == 48
@@ -134,11 +134,9 @@ def test_class_quote_table1_activities_migrate_without_decision_bands() -> None:
         'PDF p. 6 reports the authors\' aggregate comparison as “do not exceed '
         'the experimental error (1-3%).” Table 1 prints an exception at K2O '
         'x(SiO2)=0.811, 1173 K: 2.50e-15 experimental vs 2.47e-13 model. '
-        "This aggregate range is not a per-row uncertainty statement and "
-        "remains source context pending a ruling on per-row bands."
+        "The upper endpoint supplies the relative band for all 48 Table 1 activity comparisons."
     )
     assert range_context in document["extraction"]["method"]
-    assert "all 48" not in document["extraction"]["method"]
     source_by_id = {
         row["observation_id"]: row for _formula, row in target_rows
     }
@@ -152,7 +150,6 @@ def test_class_quote_table1_activities_migrate_without_decision_bands() -> None:
     )
     _assert_class_quote_source_pins(target_rows)
     for _formula, source in target_rows:
-        assert source.get("uncertainty") is None
         assert source["locator"]["page"] == 22
         assert source["locator"]["table"] == "1"
 
@@ -169,7 +166,6 @@ def test_class_quote_table1_activities_migrate_without_decision_bands() -> None:
         migrated = migrator.result.observations[
             f"{document['source_id']}::{source['observation_id']}"
         ]
-        assert migrated.uncertainty.kind is UncertaintyKind.NONE
         assert migrated.locator is not None
         assert migrated.locator.page == 22
         assert migrated.locator.table == "1"
@@ -177,15 +173,8 @@ def test_class_quote_table1_activities_migrate_without_decision_bands() -> None:
         assert source_note
         assert source_note in migrated.locator.note
         assert migrated.value.point == Decimal(str(source["values"]["activity"]))
-        quantity = quantity_token(migrated.identity)
-        assert quantity is not None
-        resolution = _printed_uncertainty_band(
-            quantity,
-            migrated.uncertainty,
-            migrated.value.point,
-            source_observation=migrated,
-        )
-        assert resolution.band is None
+        assert migrated.identity.temperature_K.value == Decimal(str(source["T_range_K"][0]))
+        assert_relative_printed_band(migrated, 6, "do not exceed the experimental error (1-3%).")
 
 
 def test_source_note_and_measurement_mutations_are_rejected() -> None:
@@ -200,3 +189,9 @@ def test_source_note_and_measurement_mutations_are_rejected() -> None:
     target_rows[0][1]["values"]["activity"] = "deliberately changed"
     with pytest.raises(AssertionError):
         _assert_class_quote_source_pins(target_rows)
+
+
+def test_relative_band_rejects_lower_range_bound_mutation(monkeypatch) -> None:
+    patch_uncertainty_parser_to_lower_range_bound(monkeypatch)
+    with pytest.raises(AssertionError, match="activity band"):
+        test_class_quote_table1_activities_migrate_with_decision_bands()

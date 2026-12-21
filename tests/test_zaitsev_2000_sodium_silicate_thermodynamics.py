@@ -1,13 +1,26 @@
+from collections import Counter
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 import yaml
 
-from simulator.battery.enums import Phase, ReferenceStateConvention, UncertaintyKind
+from simulator.battery.enums import (
+    Engine,
+    Phase,
+    ResidualStatus,
+    Quantity,
+    ReferenceStateConvention,
+    UncertaintyKind,
+)
 from simulator.battery.identity import quantity_token
 from simulator.battery.migrate import Migrator
-from simulator.battery.score import _printed_uncertainty_band
+from simulator.battery.score import ScoreContext, _printed_uncertainty_band, score_store
+from tests.battery.factories import (
+    assert_relative_printed_band,
+    patch_uncertainty_parser_to_lower_range_bound,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -83,8 +96,6 @@ def test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs():
         for row in document["species"]["Na2O"]["observations"]
         if row["observation_id"] == "zaitsev_2000_table5_ref39_na2o_activity"
     )
-    assert table4_na2o.get("uncertainty") is None
-    assert table5_this_work.get("uncertainty") is None
     assert table5_model.get("uncertainty") is None
     assert table4_na2o["locator"]["note"] == range_context
     assert table5_this_work["locator"]["note"] == range_context
@@ -143,6 +154,15 @@ def test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs():
         ]
         assert len(descendants) == expected_count
         for observation in descendants:
+            if parent_id != table5_model["observation_id"]:
+                locator = observation.locator
+                assert (locator.page, locator.published_page, locator.pdf_page_index, locator.table) == (
+                    (7, 535, 6, "4") if parent_id == table4_na2o["observation_id"] else (9, 537, 8, "5")
+                )
+                assert_relative_printed_band(
+                    observation, 3, "coincided within the experimental error (1-3%)."
+                )
+                continue
             assert observation.uncertainty.kind is UncertaintyKind.NONE
             assert observation.value.point is not None
             quantity = quantity_token(observation.identity)
@@ -270,12 +290,10 @@ def test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs():
         assert observation.locator.page == 9
 
 
-def test_zaitsev_2000_reprint_links_72_admitted_1999_activity_cells():
-    from simulator.battery.enums import AdmissionStatus, Quantity
-
+def _migrate_activities(paths):
     documents = {
         path.stem: yaml.safe_load(path.read_text(encoding="utf-8"))
-        for path in (PRIMARY_EXTRACT, EXTRACT)
+        for path in paths
     }
     migrator = Migrator(
         root=ROOT,
@@ -285,11 +303,95 @@ def test_zaitsev_2000_reprint_links_72_admitted_1999_activity_cells():
         },
         aliases={},
     )
-    for path in (PRIMARY_EXTRACT, EXTRACT):
+    for path in paths:
         migrator._migrate_extract(path)
     migrator.finalize()
 
-    observations = migrator.result.observations
+    return ScoreContext(
+        works=migrator.result.works,
+        experiments=migrator.result.experiments,
+        observations=migrator.result.observations,
+        benches=migrator.result.benches,
+        root=ROOT,
+    )
+
+
+def test_migrated_activity_ranges_change_only_the_96_uncertainties(monkeypatch):
+    from copy import deepcopy
+
+    from simulator.battery import migrate
+
+    kems = EXTRACT.with_name("kems-ms2000-044.yaml")
+    paths = (kems, PRIMARY_EXTRACT, EXTRACT)
+    after = _migrate_activities(paths)
+    load = migrate.load_yaml
+    parents = {
+        "zaitsev_2000_table4_na2o_experimental_activity",
+        "zaitsev_2000_table5_this_work_na2o_activity",
+    }
+
+    def before_ranges(path):
+        document = load(path)
+        if path not in (kems, EXTRACT):
+            return document
+        document = deepcopy(document)
+        for body in document["species"].values():
+            for row in body["observations"]:
+                name = row["observation_id"]
+                if (
+                    path == kems
+                    and name.endswith("_class_quote_r2")
+                    and row["type"] == "activity_coefficient"
+                ):
+                    row["uncertainty"] = None
+                elif path == EXTRACT and name in parents:
+                    del row["uncertainty"]
+        return document
+
+    with monkeypatch.context() as patch:
+        patch.setattr(migrate, "load_yaml", before_ranges)
+        before = _migrate_activities(paths)
+
+    assert before.observations.keys() == after.observations.keys()
+    changed = Counter()
+    targets = {kems.stem: set(), EXTRACT.stem: set()}
+    for key, observation in after.observations.items():
+        old = before.observations[key]
+        assert replace(observation, uncertainty=old.uncertainty) == old
+        if observation.uncertainty == old.uncertainty:
+            continue
+        assert old.uncertainty.kind is UncertaintyKind.NONE
+        assert observation.uncertainty.kind is UncertaintyKind.PRINTED
+        changed[observation.source_id] += 1
+        if not (observation.provenance or {}).get("duplicate_of_observation_id"):
+            targets[observation.source_id].add(key)
+    assert changed == {kems.stem: 48, EXTRACT.stem: 48}
+    assert len(targets[kems.stem]) == 48
+    assert len(targets[EXTRACT.stem]) == 5
+
+    for engine, matches in (
+        (Engine.INTERNAL_ANALYTICAL, {kems.stem: 1, EXTRACT.stem: 0}),
+        (Engine.OPENIMCC, {kems.stem: 0, EXTRACT.stem: 1}),
+    ):
+        for context in (before, after):
+            residuals, _ = score_store(context, engines=(engine,))
+            for source, ids in targets.items():
+                rows = [row for row in residuals if row.reference in ids]
+                assert {row.reference for row in rows} == ids
+                expected = {ResidualStatus.NO_BAND: len(ids)}
+                if context is after:
+                    expected = {
+                        ResidualStatus.MATCH: matches[source],
+                        ResidualStatus.MISMATCH: len(ids) - matches[source],
+                    }
+                assert Counter(row.status for row in rows) == Counter(expected)
+
+
+def test_zaitsev_2000_reprint_links_72_admitted_1999_activity_cells():
+    from simulator.battery.enums import AdmissionStatus
+
+    observations = _migrate_activities((PRIMARY_EXTRACT, EXTRACT)).observations
+
     primary_ids = {
         observation_id
         for observation_id, observation in observations.items()
@@ -320,7 +422,7 @@ def test_zaitsev_2000_reprint_links_72_admitted_1999_activity_cells():
     )
     assert all(
         not point.get("duplicate_of_observation_id")
-        for observation in documents[EXTRACT.stem]["species"]["Na2O"][
+        for observation in yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))["species"]["Na2O"][
             "observations"
         ]
         if observation["observation_id"]
@@ -347,3 +449,9 @@ def test_table_activity_mutation_fails_literal_source_pins():
     row["values"]["points"][0]["activity"] = "7.20e-10"
     with pytest.raises(AssertionError):
         _assert_experimental_activity_cells(document)
+
+
+def test_relative_band_rejects_lower_range_bound_mutation(monkeypatch):
+    patch_uncertainty_parser_to_lower_range_bound(monkeypatch)
+    with pytest.raises(AssertionError, match="activity band"):
+        test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs()
