@@ -169,7 +169,10 @@ def _engine_models():
             ) <= 0.0:
                 continue
             match = _catalog_match(catalog_rows, species, parent)
-            assert match is not None, f"runtime catalog has no {species}/{parent} channel"
+            if match is None:
+                # These channels lack a catalog alpha on both Hashimoto arms.
+                assert species in {"Si2O2", "AlSiO"}
+                continue
             catalog_name, row = match
             is_active = row.get("flux_dormant") is not True
             alpha_source = _alpha_source_for_catalog_row(catalog_name, row)
@@ -1125,3 +1128,60 @@ def test_hashimoto_nonconvergence_is_partial_per_run_and_cohort_continues(
     )
     assert len(per_run_results) == 2
     assert per_run_results[1][3] is None
+
+
+@pytest.mark.parametrize("alumina", [0.0, 1.0e-7, 1.0])
+def test_mixed_gas_debits_both_parents_and_shares_silica_with_sio(alumina):
+    from simulator.battery.residue import ResidueChannel, integrate_residue_inventory
+
+    initial = {"Al2O3": alumina, "SiO2": 1.0e-3}
+    channels = tuple(
+        ResidueChannel(gas, gas, parent, 1.0, "unit sticking")
+        for gas, parent in (("AlSiO", "Al2O3"), ("SiO", "SiO2"), ("O2", None))
+    )
+    result = integrate_residue_inventory(
+        initial, channels,
+        lambda _, logp: {"AlSiO": 0.1, "SiO": 0.1, "O2": 1.0e5 * 10**logp},
+        temperature_K=2073.0, duration_s=100.0, area_evolution_m2=(1.0e-4,),
+    )
+    gas = result.evaporated_mol
+    mixed = gas.get("AlSiO", 0.0)
+    assert (mixed > 0) == (alumina > 0)
+    assert gas["SiO"] > 0
+    assert alumina - result.residue_mol.get("Al2O3", 0) == pytest.approx(mixed / 2, abs=1e-15)
+    assert initial["SiO2"] - result.residue_mol["SiO2"] == pytest.approx(mixed + gas["SiO"])
+    assert gas["O2"] == pytest.approx(1.25 * mixed + 0.5 * gas["SiO"])
+    assert all(abs(r) < 1e-15 for r in result.atom_closure_mol.values())
+
+    def mass(amounts):
+        return math.fsum(n * parse_formula(key).molar_mass_kg_per_mol() for key, n in amounts.items())
+
+    assert mass(initial) == pytest.approx(mass(result.residue_mol) + mass(gas), rel=1e-12)
+
+
+def test_residue_pressure_uses_mixed_reaction_exponent(monkeypatch):
+    from simulator.battery import residue
+    from simulator.melt_backend import openimcc_bridge
+    from openimcc import load_gas_datapack
+    from openimcc.gas import _default_reactions
+
+    temperature, _, composition = _hashimoto_start()
+    state = openimcc_bridge.evaluate(
+        temperature_K=temperature, composition_kg=composition,
+        allow_extrapolation=True, allow_out_of_envelope=True,
+    )
+    pack = load_gas_datapack()
+    channels, _ = _default_reactions(state.parent_oxides, pack)
+    monkeypatch.setattr(residue, "_cached_isolated_openimcc_state", lambda *a, **kw: state)
+    model = residue._make_residue_pressure_model(
+        "openimcc", channels, pack, temperature_K=temperature,
+        total_pressure_Pa=1.0, engine_metadata={}, engine_flags=set(),
+        missing_channels_reason="missing", caller="test",
+    )
+    expected = openimcc_bridge.evaluate_gas(
+        state.parent_oxide_activities, temperature, 1e-4, pack,
+        parent_oxides=state.parent_oxides, allow_extrapolation=True,
+        gas_pack_selection=openimcc_bridge.DEFAULT_GAS_PACK_SELECTION,
+    )
+    assert expected["AlSiO"] > 0
+    assert model(composition, -4)["AlSiO"] == pytest.approx(expected["AlSiO"] * PA_PER_BAR, abs=0)

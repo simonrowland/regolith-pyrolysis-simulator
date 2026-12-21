@@ -634,17 +634,22 @@ class _ChannelTerms:
     source: ResidueChannel
     molar_mass_kg_mol: float
     atom_counts: Mapping[str, float]
-    parent_moles_per_product: float
+    parent_moles_per_product: Mapping[str, float]
     parent_oxygen_demand: float
     oxide_per_product_kg: float
     o2_per_product_kg: float
 
     def is_active(self, inventory: Mapping[str, float]) -> bool:
         """Parentless oxygen stays active, including the gas pack's '' token."""
-        return (
-            self.parent_moles_per_product == 0.0
-            or inventory.get(self.source.parent_oxide or "", 0.0) > 0.0
-        )
+        return all(inventory.get(parent, 0.0) > 0 for parent in self.parent_moles_per_product)
+
+    def available_oxide_kg(self, inventory: Mapping[str, float]) -> float:
+        draws = self.parent_moles_per_product
+        if len(draws) == 1:
+            parent = next(iter(draws))
+            return float(inventory.get(parent, 0.0)) * _formula_terms(parent)[1]
+        extent = min(inventory.get(p, 0.0) / n for p, n in draws.items())
+        return extent * self.molar_mass_kg_mol * self.oxide_per_product_kg
 
 
 def _formula_terms(formula_text: str) -> tuple[dict[str, float], float]:
@@ -692,39 +697,48 @@ def _channel_terms(
                 "residue_alpha_source_missing", f"alpha source missing for {channel.species!r}"
             )
         atom_counts, molar_mass = _formula_terms(channel.formula)
-        parent_moles_per_product = 0.0
+        draws: dict[str, float] = {}
         parent_oxygen_demand = 0.0
         oxide_per_product_kg = 0.0
         o2_per_product_kg = 0.0
         if channel.parent_oxide:
-            parent_atoms, parent_molar_mass = _formula_terms(channel.parent_oxide)
-            gas_metals = {
-                element: count
-                for element, count in atom_counts.items()
-                if element != "O"
-            }
-            parent_metals = {
-                element: count
-                for element, count in parent_atoms.items()
-                if element != "O"
-            }
-            if not gas_metals or set(gas_metals) != set(parent_metals):
+            # Each cation comes from exactly one parent. Divide gas atoms
+            # by atoms per parent formula unit, then release excess O as O2:
+            # 1/2 Al2O3 + SiO2 -> AlSiO + 5/4 O2. Check the summed parent
+            # mass against gas plus oxygen independently of cation closure.
+            remaining = set(atom_counts) - {"O"}
+            parents = (channel.parent_oxide,)
+            if len(remaining) > 1:
+                from openimcc.gas import _oxygen_balance_parent
+
+                sources = _oxygen_balance_parent(channel.formula, channel.parent_oxide)
+                if isinstance(sources, tuple):
+                    parents = sources
+            for parent in parents:
+                atoms, mass = _formula_terms(parent)
+                metals = set(atoms) - {"O"}
+                if not metals or not metals <= remaining:
+                    raise ResidueInventoryRefusal(
+                        "residue_stoichiometry_invalid",
+                        f"{channel.species!r} cannot draw cations from {parent!r}",
+                    )
+                ratios = [atom_counts[e] / atoms[e] for e in atoms if e != "O"]
+                amount = ratios[0]
+                if any(not math.isclose(r, amount, rel_tol=1e-12, abs_tol=1e-14)
+                       for r in ratios[1:]):
+                    raise ResidueInventoryRefusal(
+                        "residue_stoichiometry_invalid",
+                        f"{channel.species!r} does not preserve parent non-oxygen atom ratios",
+                    )
+                remaining -= metals
+                draws[parent] = amount
+                parent_oxygen_demand += amount * atoms.get("O", 0.0)
+                oxide_per_product_kg += amount * mass / molar_mass
+            if remaining:
                 raise ResidueInventoryRefusal(
                     "residue_stoichiometry_invalid",
-                    f"{channel.species!r} and parent {channel.parent_oxide!r} do not share the same non-oxygen elements",
+                    f"{channel.species!r} lacks parents for {sorted(remaining)}",
                 )
-            ratios = [gas_metals[element] / parent_metals[element] for element in gas_metals]
-            parent_moles_per_product = ratios[0]
-            if any(
-                not math.isclose(ratio, parent_moles_per_product, rel_tol=1.0e-12, abs_tol=1.0e-14)
-                for ratio in ratios[1:]
-            ):
-                raise ResidueInventoryRefusal(
-                    "residue_stoichiometry_invalid",
-                    f"{channel.species!r} does not preserve parent non-oxygen atom ratios",
-                )
-            parent_oxygen_demand = parent_moles_per_product * parent_atoms.get("O", 0.0)
-            oxide_per_product_kg = parent_moles_per_product * parent_molar_mass / molar_mass
             oxygen_difference = parent_oxygen_demand - atom_counts.get("O", 0.0)
             _oxygen_atoms, oxygen_molar_mass = _formula_terms("O2")
             o2_per_product_kg = (
@@ -750,7 +764,7 @@ def _channel_terms(
                 source=channel,
                 molar_mass_kg_mol=molar_mass,
                 atom_counts=atom_counts,
-                parent_moles_per_product=parent_moles_per_product,
+                parent_moles_per_product=draws,
                 parent_oxygen_demand=parent_oxygen_demand,
                 oxide_per_product_kg=oxide_per_product_kg,
                 o2_per_product_kg=o2_per_product_kg,
@@ -854,7 +868,7 @@ def _finite_step_fluxes(
     include_below_threshold: bool = False,
 ) -> dict[str, float]:
     """Run the authoritative HKL provider at the solved channel pressures."""
-    parent_channels = [term for term in terms if term.parent_moles_per_product > 0.0]
+    parent_channels = [term for term in terms if term.parent_moles_per_product]
     if not parent_channels:
         return {}
     total_carrier_pressure_Pa = (
@@ -896,8 +910,7 @@ def _finite_step_fluxes(
                 for term in parent_channels
             },
             "available_oxide_kg": {
-                term.source.species: float(inventory_mol.get(term.source.parent_oxide or "", 0.0))
-                * _formula_terms(term.source.parent_oxide or "")[1]
+                term.source.species: term.available_oxide_kg(inventory_mol)
                 for term in parent_channels
             },
             "melt_surface_area_m2": area_m2,
@@ -1087,9 +1100,9 @@ def integrate_residue_inventory(
         active_parent_terms = [
             term
             for term in terms
-            if term.parent_moles_per_product > 0.0
+            if term.parent_moles_per_product
             and term.source.alpha > 0.0
-            and inventory.get(term.source.parent_oxide or "", 0.0) > 0.0
+            and term.is_active(inventory)
         ]
         if not active_parent_terms:
             pO2_steps.append(None)
@@ -1177,17 +1190,16 @@ def integrate_residue_inventory(
         channels_by_parent: defaultdict[str, list[tuple[_ChannelTerms, float]]] = defaultdict(list)
         for species, product_rate in requested_product_mol_s.items():
             term = term_by_species[species]
-            parent = term.source.parent_oxide
-            if parent is None or product_rate <= 0.0:
-                continue
-            channels_by_parent[parent].append((term, product_rate))
+            if product_rate > 0.0 and term.is_active(inventory):
+                for parent in term.parent_moles_per_product:
+                    channels_by_parent[parent].append((term, product_rate))
 
         actual_parent_debits: dict[str, float] = {}
         actual_products: dict[str, float] = {}
         for parent, parent_channels in channels_by_parent.items():
             available_parent = float(inventory.get(parent, 0.0))
             requested_parent_rate = math.fsum(
-                product_rate * term.parent_moles_per_product
+                product_rate * term.parent_moles_per_product[parent]
                 for term, product_rate in parent_channels
             )
             if available_parent <= 0.0 or requested_parent_rate <= 0.0:
@@ -1199,17 +1211,27 @@ def integrate_residue_inventory(
             )
             debit = min(available_parent, max(0.0, debit))
             actual_parent_debits[parent] = debit
-            inventory[parent] = max(0.0, available_parent - debit)
             for term, product_rate in parent_channels:
                 share = (
-                    product_rate * term.parent_moles_per_product
+                    product_rate * term.parent_moles_per_product[parent]
                     / requested_parent_rate
                 )
-                product_mol = (
-                    debit * share / term.parent_moles_per_product
+                product_mol = debit * share / term.parent_moles_per_product[parent]
+                species = term.source.species
+                actual_products[species] = min(actual_products.get(species, product_mol), product_mol)
+
+        # A mixed gas can use only the smallest allocation from its parents.
+        # Leave any surplus in the melt. Keep the analytic debit unchanged
+        # for parents that supply only single-parent gases.
+        for parent, parent_channels in channels_by_parent.items():
+            if any(len(term.parent_moles_per_product) > 1 for term, _ in parent_channels):
+                actual_parent_debits[parent] = math.fsum(
+                    actual_products[term.source.species] * term.parent_moles_per_product[parent]
+                    for term, _ in parent_channels
                 )
-                actual_products[term.source.species] = product_mol
-                evaporated[term.source.species] += product_mol
+            inventory[parent] = max(0.0, inventory[parent] - actual_parent_debits[parent])
+        for species, product_mol in actual_products.items():
+            evaporated[species] += product_mol
 
         oxygen_removed_mol = math.fsum(
             debit
@@ -1421,8 +1443,8 @@ def integrate_knudsen_residue_inventory(
             oxygen_draw = 0.0
             for term in terms:
                 rate = products[term.source.species]
-                if term.source.parent_oxide is not None:
-                    parent_draw[term.source.parent_oxide] += rate * term.parent_moles_per_product
+                for parent, amount in term.parent_moles_per_product.items():
+                    parent_draw[parent] += rate * amount
                 oxygen_draw += rate * term.atom_counts.get("O", 0.0)
             if amounts[oxygen_index] == 0.0 and oxygen_draw > 0.0:
                 raise ResidueInventoryRefusal("knudsen_near_saturation_oxygen_exhausted", "oxygen absent from the weighed charge")
@@ -1431,7 +1453,7 @@ def integrate_knudsen_residue_inventory(
 
         while xi < stop:
             event_indices = [i for i, k in enumerate(parents)
-                             if state[i] > 0.0 and any(term.source.parent_oxide == k for term in terms)]
+                             if state[i] > 0.0 and any(k in term.parent_moles_per_product for term in terms)]
             if state[oxygen_index] > 0.0:
                 event_indices.append(oxygen_index)
             events = []
@@ -1605,15 +1627,8 @@ def _make_residue_pressure_model(
     floor_inversion_diagnostics: dict[str, dict[str, object]] | None = None,
 ) -> Callable[[Mapping[str, float], float], Mapping[str, float]]:
     """Build the engine pressure closure shared by the residue cohorts."""
-    pressure_exponents = {
-        str(species): (
-            1.0
-            if str(species) == "O2"
-            else -float(reaction[2]) / float(reaction[1])
-        )
-        for species, reaction in gas_channels
-    }
     if engine == "openimcc":
+        from openimcc.gas import _reaction_oxygen_policy
         from openimcc.kernel import ImccNonconvergenceError
 
         from simulator.diagnostic_helpers.binary_pot_battery import (
@@ -1621,6 +1636,10 @@ def _make_residue_pressure_model(
         )
         from simulator.melt_backend import openimcc_bridge
 
+        pressure_exponents = {
+            str(species): _reaction_oxygen_policy(species, reaction).pO2_exponent
+            for species, reaction in gas_channels
+        }
         pressure_state_cache: dict[
             tuple[tuple[str, float], ...], Mapping[str, float]
         ] = {}
@@ -3073,8 +3092,7 @@ def _mass_loss_corner_bounds(
             # corner. Its physical finite-step ceiling is all available
             # parent, never a zero flux or a clipped logarithmic root.
             inventory_caps[channel.species] = (
-                float(inventory.get(term.source.parent_oxide, 0.0))
-                * _formula_terms(term.source.parent_oxide)[1]
+                term.available_oxide_kg(inventory)
             )
         else:
             selected_pressures[channel.species] = (
@@ -4479,7 +4497,7 @@ def _predict_mass_loss_fraction_after_duration(
             terms = _channel_terms(channels)
             parent_loss = {
                 term.source.species: result.evaporated_mol.get(term.source.species, 0.0)
-                * term.parent_moles_per_product * _formula_terms(term.source.parent_oxide)[1]
+                * math.fsum(n * _formula_terms(p)[1] for p, n in term.parent_moles_per_product.items())
                 for term in terms if term.source.parent_oxide is not None
             }
             if capture_assumed_alpha_loss:
@@ -6278,9 +6296,11 @@ def _predict_sossi_residue_cohort(
                 _ENGINE_OUTER_TIMEOUT_S,
             )
 
+            from openimcc.gas import _reaction_oxygen_policy
+
             pO2_exponents = {
-                species: (1.0 if species == "O2" else -reaction_o2 / reaction_parent)
-                for species, _parent, reaction_parent, reaction_o2 in gas_channels
+                species: _reaction_oxygen_policy(species, (parent, n, o2)).pO2_exponent
+                for species, parent, n, o2 in gas_channels
             }
 
             def pressure_model(
