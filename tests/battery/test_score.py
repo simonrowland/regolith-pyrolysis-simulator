@@ -24385,9 +24385,10 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
         - stolyarova_atomic_oxygen_pressures
         - stolyarova_1996_derived_pressures
     )
-    assert admitted_model_derived <= {
-        obs.observation_id for obs in score_module.comparison_candidates(filtered)
-    }
+    reprints = {key for key in kems_model_derived if "ms2000_044_sio2_activity_na_system_" in key}
+    assert len(reprints) == 12
+    candidate_ids = {obs.observation_id for obs in score_module.comparison_candidates(filtered)}
+    assert admitted_model_derived & candidate_ids == admitted_model_derived - reprints
 
     def typed_test_refusal(engine, point, *, handles, experiment, bench=None, **_kwargs):
         # compile_residual always forwards bench= when a recorded bench exists
@@ -24438,20 +24439,23 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
         if residual.reference in admitted_model_derived
     ]
     assert len(model_derived_residuals) == len(admitted_model_derived)
+    for row in model_derived_residuals:
+        if row.reference in reprints:
+            F.assert_reprint_refusal(row, observations[row.reference], "primary_missing")
     assert all(
         any(
             notice.kind is NoticeKind.FIGURE_ONLY
             and notice.reason == "evidence_class:model_derived"
             for notice in residual.notices
         )
-        for residual in model_derived_residuals
+        for residual in model_derived_residuals if residual.reference not in reprints
     )
     # d-342 leaves the nine Table Ib points quoted_attributed, outside
     # MEASURED_EVIDENCE, so they carry the same measured-evidence exclusion
     # as the other diagnostic references.
     assert all(
         "reference_measured_evidence" in residual.exclusions
-        for residual in headline_diagnostic_residuals
+        for residual in headline_diagnostic_residuals if residual.reference not in reprints
     )
     diagnostic_context = replace(
         filtered,
@@ -24917,9 +24921,19 @@ def test_ms2000_admitted_alkali_activities_score_with_liquid_sample_phase(
         predict=predict_same_activity,
     )
     scored_rows = [row for row in residuals if row.reference in alkali_rows]
+    assert len(scored_rows) == 24
     assert {row.reference for row in scored_rows} == set(alkali_rows)
+    for row in scored_rows:
+        observation = alkali_rows[row.reference]
+        if observation.identity.species.formula == "Na2O":
+            F.assert_reprint_refusal(row, observation, "primary_missing")
+    scored_rows = [row for row in scored_rows if row.numeric is not None]
+    assert len(scored_rows) == 12
     assert all(
-        row.numeric is not None and row.status is ResidualStatus.NO_BAND
+        row.numeric.value == 0
+        and row.numeric.decision_band is not None
+        and row.numeric.decision_band.band_basis == "row_printed"
+        and row.status is ResidualStatus.MATCH
         for row in scored_rows
     )
     assert all(

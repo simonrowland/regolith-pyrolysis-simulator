@@ -22,7 +22,7 @@ from simulator.battery.enums import (
 )
 from simulator.battery.identity import Identity, quantity_token
 from simulator.battery.migrate import Migrator, to_plain
-from simulator.battery.records import Composition, State, Uncertainty
+from simulator.battery.records import Composition, DecisionBand, State, Uncertainty
 from simulator.battery.score import ScoreContext
 from simulator.battery.score_metrics import metric_operation_for_identity
 from tests.battery import factories as F
@@ -497,8 +497,8 @@ def test_real_source_rows_assert_scorer_owned_assumption_outcomes():
     ``unparseable_printed_uncertainty`` (the 6.0% median-misfit note). MS2000
     Table 1 activities were 24 measured and 24 non-measured
     ``unparseable_printed_uncertainty`` (the note "Table 1 states no uncertainty
-    for this point."). The Sossi rows remain bandless. MS2000 now carries
-    the printed experimental range on both measured and derived activities.
+    for this point."). The Sossi rows remain bandless. MS2000 has a printed range
+    for measured alkalis only. Sodium-system reprints are excluded.
     """
 
     context = _survey_context()
@@ -588,21 +588,26 @@ def test_real_source_rows_assert_scorer_owned_assumption_outcomes():
         if (
             observation.source_id == "kems-ms2000-044"
             and token is Quantity.ACTIVITY
-            and observation.uncertainty.kind is UncertaintyKind.PRINTED
             and observation.admission.status is AdmissionStatus.ADMITTED
         ):
-            cohort = (
-                "measured"
-                if evidence.is_value and evidence.value in MEASURED_EVIDENCE
-                else "other"
-            )
-            counts[("ms2000_printed", cohort)] += 1
+            if (observation.provenance or {}).get("duplicate_of_observation_id"):
+                counts["ms2000_reprints"] += 1
+                F.assert_reprint_refusal(residual, observation, "primary_missing")
+                continue
             assert reason is None
             assert residual.assumed_band is None
             assert residual.assumed_band_details is None
             assert residual.numeric is not None
-            assert residual.numeric.decision_band is not None
-            assert residual.numeric.decision_band.band_basis == "row_printed"
+            if evidence.is_value and evidence.value in MEASURED_EVIDENCE:
+                counts["ms2000_measured"] += 1
+                assert observation.uncertainty.kind is UncertaintyKind.PRINTED
+                assert residual.numeric.decision_band is not None
+                assert residual.numeric.decision_band.band_basis == "row_printed"
+            else:
+                counts["ms2000_derived"] += 1
+                assert observation.uncertainty.kind is UncertaintyKind.NONE
+                assert residual.numeric.decision_band is None
+                assert residual.status is score.ResidualStatus.NO_BAND
             continue
         if reason not in {
             "printed_uncertainty_unit_unmapped",
@@ -627,14 +632,15 @@ def test_real_source_rows_assert_scorer_owned_assumption_outcomes():
     assert counts["sossi_residue_none"] == 516
     assert counts[("kems-012-sossi-2019", "printed_uncertainty_unit_unmapped")] == 0
     assert counts[("kems-012-sossi-2019", "unparseable_printed_uncertainty")] == 0
-    assert counts[("ms2000_printed", "measured")] == 24
-    assert counts[("ms2000_printed", "other")] == 24
+    assert counts["ms2000_reprints"] == 24
+    assert counts["ms2000_measured"] == 12
+    assert counts["ms2000_derived"] == 12
     assert counts[("kems-ms2000-044", "unparseable_printed_uncertainty", "measured")] == 0
     assert counts[("kems-ms2000-044", "unparseable_printed_uncertainty", "other")] == 0
 
 
-def test_missing_derived_ms2000_headline_band_fails_the_real_source_survey(monkeypatch):
-    """Dropping the printed range on derived activities must fail the survey."""
+def test_spurious_derived_ms2000_headline_band_fails_the_real_source_survey(monkeypatch):
+    """Applying the alkali range to derived silica must fail the survey."""
     original = score.compile_residual
     mutated = False
 
@@ -649,12 +655,13 @@ def test_missing_derived_ms2000_headline_band_fails_the_real_source_survey(monke
             observation.source_id == "kems-ms2000-044"
             and token is Quantity.ACTIVITY
             and observation.admission.status is AdmissionStatus.ADMITTED
-            and observation.uncertainty.kind is UncertaintyKind.PRINTED
+            and observation.uncertainty.kind is UncertaintyKind.NONE
             and not measured
             and residual.numeric is not None
         ):
             mutated = True
-            numeric = replace(residual.numeric, decision_band=None)
+            band = DecisionBand(Decimal("0.01"), residual.numeric.unit, "mutation")
+            numeric = replace(residual.numeric, decision_band=band)
             residual = replace(
                 residual, numeric=numeric, status=score.match_status(numeric)
             )

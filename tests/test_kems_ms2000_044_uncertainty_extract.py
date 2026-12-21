@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from simulator.battery.enums import UncertaintyKind
 from tests.battery.factories import (
     assert_relative_printed_band,
     migrate_one_extract,
@@ -18,7 +19,8 @@ from tests.battery.factories import (
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRACT = ROOT / "data/literature/extracts/kems-ms2000-044.yaml"
-NO_UNCERTAINTY_LOCATOR_NOTE = "Table 1 states no uncertainty for this point."
+ALKALI_NOTE = "No point-specific error in Table 1. The alkali series range is on p. 4."
+SILICA_NOTE = "No propagated error is stated for the Gibbs-Duhem calculation on p. 4."
 DISCREPANCY_LOCATOR_NOTE = (
     "Experimental and model entries differ by two decades as printed; "
     "neither is altered."
@@ -116,7 +118,7 @@ def _assert_class_quote_source_pins(target_rows: list[tuple[str, dict]]) -> None
         expected_note = (
             DISCREPANCY_LOCATOR_NOTE
             if source["observation_id"] == discrepancy_id
-            else NO_UNCERTAINTY_LOCATOR_NOTE
+            else SILICA_NOTE if formula == "SiO2" else ALKALI_NOTE
         )
         assert note == expected_note
 
@@ -134,7 +136,7 @@ def test_class_quote_table1_activities_migrate_with_decision_bands() -> None:
         'PDF p. 6 reports the authors\' aggregate comparison as “do not exceed '
         'the experimental error (1-3%).” Table 1 prints an exception at K2O '
         'x(SiO2)=0.811, 1173 K: 2.50e-15 experimental vs 2.47e-13 model. '
-        "The upper endpoint supplies the relative band for all 48 Table 1 activity comparisons."
+        "PDF p. 4 gives the 1-3% divergence for Na2O and K2O activities across effusion cells."
     )
     assert range_context in document["extraction"]["method"]
     source_by_id = {
@@ -162,7 +164,7 @@ def test_class_quote_table1_activities_migrate_with_decision_bands() -> None:
     migrator.finalize()
     assert not migrator.result.registry_issues
 
-    for _formula, source in target_rows:
+    for formula, source in target_rows:
         migrated = migrator.result.observations[
             f"{document['source_id']}::{source['observation_id']}"
         ]
@@ -174,7 +176,10 @@ def test_class_quote_table1_activities_migrate_with_decision_bands() -> None:
         assert source_note in migrated.locator.note
         assert migrated.value.point == Decimal(str(source["values"]["activity"]))
         assert migrated.identity.temperature_K.value == Decimal(str(source["T_range_K"][0]))
-        assert_relative_printed_band(migrated, 6, "do not exceed the experimental error (1-3%).")
+        if formula == "SiO2":
+            assert migrated.uncertainty.kind is UncertaintyKind.NONE
+        else:
+            assert_relative_printed_band(migrated, 4, "Divergence never exceeded 1-3 per cent.")
 
 
 def test_source_note_and_measurement_mutations_are_rejected() -> None:

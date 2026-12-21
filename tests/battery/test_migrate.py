@@ -15222,7 +15222,9 @@ def test_tsaplin_gibbs_duhem_sio2_is_not_measured_direct(tmp_path: Path) -> None
         )
     )
     candidate_ids = {obs.observation_id for obs in candidates}
-    assert r2_ids <= candidate_ids
+    reprints = {key for key in r2_ids if "_na_system_" in key}
+    assert len(reprints) == 12
+    assert r2_ids & candidate_ids == r2_ids - reprints
     assert {obs.observation_id for obs in superseded}.isdisjoint(candidate_ids)
     residuals, _ = score_store(
         ScoreContext(
@@ -15236,6 +15238,12 @@ def test_tsaplin_gibbs_duhem_sio2_is_not_measured_direct(tmp_path: Path) -> None
     )
     silica_residuals = [row for row in residuals if row.reference in r2_ids]
     assert len(silica_residuals) == 24
+    assert {row.reference for row in silica_residuals} == r2_ids
+    for row in silica_residuals:
+        if row.reference in reprints:
+            F.assert_reprint_refusal(row, result.observations[row.reference], "primary_missing")
+    silica_residuals = [row for row in silica_residuals if row.reference not in reprints]
+    assert len(silica_residuals) == 12
     assert all(row.status is ResidualStatus.NO_BAND for row in silica_residuals)
     assert all(row.numeric is not None for row in silica_residuals)
     assert all(row.numeric.value.is_finite() for row in silica_residuals if row.numeric)

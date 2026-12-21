@@ -90,6 +90,18 @@ def migrate_one_extract(
     return migrator
 
 
+def assert_reprint_refusal(row: Residual, observation: Observation, resolution: str) -> None:
+    assert row.numeric is None
+    assert not row.score_eligible
+    assert row.refusal is not None
+    assert row.refusal.reason is RefusalReason.REFERENTIAL_INTEGRITY
+    assert row.refusal.detail == {
+        "reason": "duplicate_of",
+        "primary_observation_id": observation.provenance["duplicate_of_observation_id"],
+        "resolution": resolution,
+    }
+
+
 def assert_relative_printed_band(observation: Observation, page: int, quote: str) -> None:
     """Check the source range through the production migration and scoring path."""
     from simulator.battery.identity import quantity_token
