@@ -64,13 +64,14 @@ def _case(
     coefficient_sources: tuple[str, ...],
     *,
     temperature_K: Decimal = Decimal("1643.15"),
+    formula: str = "FeO",
 ):
     temperature = temperature_K
     experiment = F.tabulation_experiment(T_K=temperature)
     identity = F.activity_identity(
-        formula="FeO",
+        formula=formula,
         T_K=temperature,
-        component_basis="FeO",
+        component_basis=formula,
         composition=Composition(
             "oxides",
             (("FeO", Decimal("0.2")), ("SiO2", Decimal("0.8"))),
@@ -397,6 +398,39 @@ def test_distin_closed_redox_residual_pins_converted_value_and_serialized_line(
     }
     serialized = dumps_residual_line(residual, candidate).encode("utf-8")
     assert sha256(serialized).hexdigest() == _DISTIN_1880_RESIDUAL_SHA256
+
+
+@pytest.mark.parametrize("pack_name", [
+    "published-core", "published-ext", "d066-ext", "d066-kca-sensitivity",
+])
+@pytest.mark.parametrize("parent", ["SiO2", "FeO"])
+def test_alternate_pack_activity_uses_its_declared_janaf_standard(pack_name, parent):
+    import openimcc
+    from simulator.melt_backend import openimcc_bridge
+
+    melt = openimcc_bridge.evaluate(
+        composition_mol={"FeO": 0.2, "SiO2": 0.8}, temperature_K=1800.0,
+        pack=pack_name,
+    )
+    activity = Decimal(str(melt.parent_oxide_activities[parent]))
+    assert activity > 0
+    sources = _openimcc_sources(
+        pack_version=melt.pack_version,
+        pack_digest=melt.pack_digest,
+        condensate_digest=openimcc.load_gas_datapack().condensate_table_digest,
+    )
+    context, _, reference, prediction = _case(
+        Engine.OPENIMCC, sources, temperature_K=Decimal(1800), formula=parent,
+    )
+    residual, candidate = compile_residual(
+        reference, Engine.OPENIMCC, context=context,
+        prediction=replace(prediction, value=activity),
+    )
+    # These packs declare O-038 and Fe-019. Neither takes the default
+    # D066 v4 shift, even when the battery uses the default gas table.
+    assert residual.refusal is None
+    assert residual.numeric is not None
+    assert candidate.value.point == activity
 
 
 def test_nondefault_openimcc_profile_refuses_an_undeclared_feo_standard() -> None:

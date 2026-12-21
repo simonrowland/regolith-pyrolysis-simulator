@@ -743,7 +743,8 @@ def _resolve_activity_standard(
         parent_liquid_standard,
         parent_liquid_standard_offset,
     )
-    from simulator.melt_backend.openimcc_bridge import _load_pack
+    from openimcc.profiles import load_profile
+    from simulator.melt_backend.openimcc_bridge import _PACK_RESOURCE_NAMES, _load_pack
 
     condensate_digest = _source_value(
         coefficient_sources,
@@ -770,6 +771,7 @@ def _resolve_activity_standard(
         coefficient_sources,
         "openimcc-redox-pack:sha256:",
     )
+    profile = None
     if parent == "FeO" and redox_pack_digest is not None:
         if redox_pack_digest != _OPENIMCC_DEFAULT_REDOX_PACK_DIGEST:
             return None, ResidualRefusal(
@@ -783,10 +785,17 @@ def _resolve_activity_standard(
                 },
             )
     else:
-        pack = _load_pack("default")
         version = _source_value(coefficient_sources, "openimcc-pack-version:")
         digest = _source_value(coefficient_sources, "openimcc-pack-digest:")
-        if version != pack.version or digest != pack.binding_digest:
+        for name in _PACK_RESOURCE_NAMES:
+            pack = _load_pack(name)
+            if version == pack.version and digest == pack.binding_digest:
+                if name != "default":
+                    # The battery pairs alternate melts with its default gas
+                    # table. Bind the declaration to that actual combination.
+                    profile = replace(load_profile("openimcc"), melt_pack=pack)
+                break
+        else:
             return None, ResidualRefusal(
                 RefusalReason.METRIC_DOMAIN,
                 {
@@ -797,7 +806,14 @@ def _resolve_activity_standard(
                 },
             )
 
-    standard = parent_liquid_standard(parent)
+    try:
+        standard = parent_liquid_standard(parent, profile)
+    except (KeyError, openimcc.ImccRefusal, ValueError) as exc:
+        return None, ResidualRefusal(
+            RefusalReason.METRIC_DOMAIN,
+            {"reason": "openimcc_activity_standard_not_declared",
+             "parent": parent, "detail": str(exc)},
+        )
     if condensate_digest != standard.condensate_table_digest:
         return None, ResidualRefusal(
             RefusalReason.METRIC_DOMAIN,
@@ -815,10 +831,17 @@ def _resolve_activity_standard(
         )
     from openimcc.gas import ImccGasTemperatureOutsideDomainError
 
+    # FeO offsets use the profile's actual condensate coefficients. If
+    # the melt declares the published Fe-019 liquid, evaluate its offset
+    # with that table after checking the producing gas identity above.
+    if profile is not None and parent == "FeO":
+        published = load_profile("published")
+        if standard.standard_id == parent_liquid_standard(parent, published).standard_id:
+            profile = replace(published, melt_pack=profile.melt_pack)
     explanation = ""
     try:
         try:
-            offset = parent_liquid_standard_offset(parent, float(temperature_K))
+            offset = parent_liquid_standard_offset(parent, float(temperature_K), profile)
         except ImccGasTemperatureOutsideDomainError as exc:
             if not standard.certified_T_K:
                 raise
@@ -826,8 +849,8 @@ def _resolve_activity_standard(
             edge, step = (low, 1.0) if temperature_K < low else (high, -1.0)
             # One kelvin into the certified window gives the local slope
             # in J/(mol K). Extend that tangent only on a typed domain gap.
-            anchor = parent_liquid_standard_offset(parent, edge)
-            inner = parent_liquid_standard_offset(parent, edge + step)
+            anchor = parent_liquid_standard_offset(parent, edge, profile)
+            inner = parent_liquid_standard_offset(parent, edge + step, profile)
             slope = (inner.value_J_per_mol - anchor.value_J_per_mol) / step
             offset = replace(
                 anchor,
