@@ -3378,6 +3378,9 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
     import json
 
     from simulator.chemistry.kernel import ChemistryIntent
+    from simulator.langmuir_surface_oxygen import (
+        LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
+    )
     from simulator.vapour_rail.catalog import VapourRailCatalog
     from simulator.vapour_rail.instrumentation import flux_pressures_from_batch
 
@@ -3751,6 +3754,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         provider_unavailable_snapshots = []
         closure_publications = []
         closure_publications_by_host = {}
+        live_zero_surfaces = {}
         publications_before_parent_removal = {}
         evaporated_amounts_by_species = {}
         case_capacity_should_refuse = (
@@ -4191,7 +4195,15 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                         closure_publications_by_host.setdefault(
                             (id(host), active_provider_path[0]), []
                         ).append(set(publication_Pa))
-                    return real_close(host, publication_Pa, **kwargs)
+                    surface = real_close(host, publication_Pa, **kwargs)
+                    if host is step_sim and active_provider_path[0] == "step":
+                        for species in zero_species_ids:
+                            if (
+                                species in publication_Pa
+                                and kwargs["overhead_partials_Pa"].get(species) == 0.0
+                            ):
+                                live_zero_surfaces[species] = surface
+                    return surface
 
                 local.setattr(
                     EvaporationMixin,
@@ -4745,9 +4757,18 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             ):
                 for species in zero_species_ids:
                     if step_partials.get(species) == 0.0:
-                        # Capacity bled this carrier out of the headspace.
-                        # Its prior cap proof is stale at 0 Pa, so the live
-                        # step must re-request it as eligible.
+                        # At vacuum the old cap proof cannot survive. The
+                        # reopened carrier must enter live surface closure.
+                        assert species in live_zero_surfaces, (case_name, species)
+                        surface = live_zero_surfaces[species]
+                        if surface.refusal_codes_by_species.get(
+                            species
+                        ) == LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED:
+                            # The fixture disables the redox buffer. A positive
+                            # drive cannot authorize an unclosed flux price.
+                            assert species not in surface.pressures_Pa
+                            assert provider_states_by_path["step"][0][species] == "refusal"
+                            continue
                         reopened_zero_species.add(species)
                 requestable_species = frozenset(
                     set(requestable_species) | reopened_zero_species
