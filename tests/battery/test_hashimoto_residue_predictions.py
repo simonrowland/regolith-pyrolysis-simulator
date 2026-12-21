@@ -74,6 +74,43 @@ def _no_pO2_balance_floor() -> dict[str, float | int | None]:
     }
 
 
+def _hashimoto_prediction_tuple_digest(
+    predictions, *, include_below_threshold_disclosure: bool = True
+) -> str:
+    records = []
+    for prediction in predictions:
+        record = copy.deepcopy(vars(prediction))
+        # Project onto the pre-trajectory tuple pinned below. The trajectory
+        # and schedule disclosures have separate assertions on the full rows.
+        record.pop("trajectory")
+        provenance = record["provenance"]
+        provenance.pop("trajectory_point_count")
+        provenance.pop("schedule_source")
+        provenance["assumption_flags"].pop("schedule_held_at_printed_target_temperature")
+        provenance["assumption_flags"].pop("unprinted_sample_throw_transient_omitted")
+        if not include_below_threshold_disclosure:
+            provenance.pop("below_threshold_flux_notices_by_geometry", None)
+            provenance["notices"] = tuple(
+                notice
+                for notice in provenance.get("notices", ())
+                if notice.get("origin")
+                != "provider:builtin_hkl:below_threshold_flux_excluded"
+            )
+            integration = provenance["integration"]
+            integration["refinement_notices"] = tuple(
+                notice
+                for notice in integration.get("refinement_notices", ())
+                if notice.get("origin")
+                != "provider:builtin_hkl:below_threshold_flux_excluded"
+            )
+        integration = record["provenance"]["integration"]
+        integration.pop("process_cpu_seconds", None)
+        integration.pop("process_cpu_seconds_by_geometry", None)
+        records.append(record)
+    encoded = json.dumps(records, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(encoded.encode()).hexdigest()
+
+
 pytestmark = pytest.mark.usefixtures("_close_openimcc_worker_between_tests")
 
 
@@ -419,6 +456,51 @@ def test_hashimoto_openimcc_primary_numeric_output_is_pinned() -> None:
     assert _hashimoto_non_numeric_digest(renamed) != identity_digest
     stripped = tuple(replace(row, trajectory=()) for row in predictions)
     assert _hashimoto_non_numeric_digest(stripped) != identity_digest
+    from simulator.battery.enums import NoticeKind
+
+    lower_bound_notices = [
+        notice
+        for row in predictions
+        if row.experiment_id == primary.experiment_id
+        for notices in row.provenance.get(
+            "below_threshold_flux_notices_by_geometry", {}
+        ).values()
+        for notice in notices
+    ]
+    assert lower_bound_notices
+    for notice in lower_bound_notices:
+        assert notice["kind"] == NoticeKind.INPUT_OMITTED.value
+        assert notice["origin"] == (
+            "provider:builtin_hkl:below_threshold_flux_excluded"
+        )
+        reason = notice["reason"]
+        assert reason.startswith("below_threshold_flux_excluded; provider rates")
+        assert "reported total mass loss is a LOWER BOUND" in reason
+        disclosure = json.loads(
+            reason.split("by species=", 1)[1].split(
+                "; reported total mass loss is a LOWER BOUND", 1
+            )[0]
+        )
+        assert disclosure
+        assert all(
+            item["integrated_parent_mass_bound_kg"] > 0.0
+            and item["records"]
+            and all(record["rate_kg_hr"] > 0.0 for record in item["records"])
+            for item in disclosure.values()
+        )
+
+    # b1389-round8 item 6 and the exclude-and-disclose steer add only the
+    # below_threshold_flux_excluded provenance notice to this hashed tuple.
+    # The numeric oxide pins remain unchanged and passed above: FeO
+    # 0x1.10ec3b5604051p+4, MgO 0x1.f179bb173dc7fp+4,
+    # CaO 0x1.c5893f4ff0809p+1, SiO2 0x1.5f0cdac992197p+5,
+    # Al2O3 0x1.1b3cb0566fbffp+2.
+    assert _hashimoto_prediction_tuple_digest(predictions) == (
+        "0c71e95530e0c41d54de1edce16c37ade4d1cf902f6aea65933b2687ae5ac948"
+    )
+    assert _hashimoto_prediction_tuple_digest(
+        predictions, include_below_threshold_disclosure=False
+    ) == "39dbae46857781ccb897002b186aac7241fa99672b9a6583a7b327590073c17e"
 
 
 def test_hashimoto_residue_requires_24_distinct_physical_runs(
@@ -729,6 +811,88 @@ def test_hashimoto_cohort_has_complete_vectors_bands_and_value_provenance(
     assert math.isclose(fe_runtime_alpha, 0.02, rel_tol=1.0e-12)
 
 
+def test_hashimoto_serializes_omission_from_a_nonprimary_geometry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pytest.importorskip("openimcc")
+    import simulator.battery.residue as residue
+
+    experiments, _measured_rows, preform_dimensions_mm = _source_data()
+    experiment = experiments[0]
+    experiment_id = str(experiment["experiment_id"])
+    nonprimary_geometry = next(
+        geometry for geometry in _HASHIMOTO_GEOMETRIES
+        if geometry != _HASHIMOTO_PRIMARY_GEOMETRY
+    )
+
+    def integrate_with_sensitivity_omission(
+        inventory, _channels, pressure_model, *, geometry_policy_id, **_kwargs
+    ):
+        if geometry_policy_id == nonprimary_geometry:
+            from simulator.battery.enums import NoticeKind, Quantity
+            from simulator.battery.records import Notice
+
+            trajectory = pressure_model._residue_omission_trajectory
+            trajectory.omitted_channels.add("Mg")
+            trajectory.omitted_channels_by_parent["MgO"].add("Mg")
+            trajectory.first_by_channel["Mg"] = {"step": 2}
+            trajectory.engine_notice_texts.add("nonprimary geometry omitted Mg")
+            trajectory.below_threshold_flux_omission_notices.append(
+                Notice(
+                    kind=NoticeKind.INPUT_OMITTED,
+                    affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                    reason=(
+                        "below_threshold_flux_excluded; species=Mg; rate_kg_hr=8.5e-14; "
+                        "integrated_parent_mass_bound_kg=1e-16; "
+                        "total mass loss is a LOWER BOUND"
+                    ),
+                    origin="provider:builtin_hkl:below_threshold_flux_excluded",
+                )
+            )
+        return (
+            residue._hashimoto_project_oxide_wt_pct(inventory),
+            (),
+            (),
+            None,
+            {},
+            _no_pO2_balance_floor(),
+        )
+
+    monkeypatch.setattr(
+        residue, "_hashimoto_integrate_geometry", integrate_with_sensitivity_omission
+    )
+    catalog = yaml.safe_load((ROOT / "data/vapor_pressures.yaml").read_text())
+    predictions = residue._predict_hashimoto_residue_cohort(
+        experiments,
+        catalog,
+        preform_dimensions_mm=preform_dimensions_mm,
+        engine="internal-analytical",
+        selected_experiment_ids=frozenset({experiment_id}),
+        _allow_partial_cohort_for_test=True,
+    )
+    primary = next(
+        row for row in predictions
+        if row.alpha_arm == _HASHIMOTO_PRIMARY_ALPHA_ARM
+    )
+
+    assert primary.provenance[
+        "engine_omitted_channels_by_parent_by_geometry"
+    ][nonprimary_geometry] == {"MgO": ("Mg",)}
+    assert primary.provenance[
+        "engine_omitted_channels_by_parent_by_geometry"
+    ][_HASHIMOTO_PRIMARY_GEOMETRY] == {}
+    assert primary.provenance[
+        "engine_omitted_first_by_channel_by_geometry"
+    ][nonprimary_geometry]["Mg"] == {"step": 2}
+    assert "nonprimary geometry omitted Mg" in primary.provenance[
+        "engine_notice_texts_by_geometry"
+    ][nonprimary_geometry]
+    assert "below_threshold_flux_notices_by_geometry" in primary.provenance
+    assert primary.provenance["below_threshold_flux_notices_by_geometry"][
+        nonprimary_geometry
+    ][0]["reason"].startswith("below_threshold_flux_excluded; species=Mg")
+
+
 def test_hashimoto_without_melt_pack_identity_has_no_sf04_fallback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -863,7 +1027,9 @@ def test_hashimoto_refinement_rechecks_activities_for_changed_composition(
         residue._hashimoto_integrate_geometry(
             setup.initial_inventory_mol,
             setup.common_channels,
-            setup.pressure_model,
+            setup.pressure_model_factory(
+                residue._ResidueOmissionTrajectory()
+            ),
             temperature_K=setup.temperature_K,
             duration_s=setup.duration_s,
             steps=setup.steps,
@@ -1100,3 +1266,101 @@ def test_hashimoto_openimcc_timeout_is_typed_and_cohort_continues(
         "Hashimoto residue cohort OpenIMCC timeout" in row.provenance["run_refusal"]["message"]
         for row in predictions
     )
+
+
+@pytest.mark.engine_cache_off
+def test_hashimoto_refinement_pass_keeps_its_own_opening_channel_flux(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pytest.importorskip("openimcc")
+    from types import SimpleNamespace
+
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery
+    from simulator.melt_backend import openimcc_bridge
+
+    experiments, _measured_rows, preform_dimensions_mm = _source_data()
+    experiment = experiments[0]
+    experiment_id = str(experiment["experiment_id"])
+    original_channels = binary_pot_battery._openimcc_gas_channels_and_omission_notices
+    selected_species: dict[str, str] = {}
+
+    def mg_and_oxygen_channels(parent_oxides, datapack, gas_result=None):
+        available, _notices = original_channels(
+            parent_oxides, datapack, gas_result=gas_result
+        )
+        metal = next(row for row in available if row[1][0] == "MgO")
+        oxygen = next(row for row in available if str(row[0]) == "O2")
+        selected_species["Mg"] = str(metal[0])
+        return [metal, oxygen], ()
+
+    monkeypatch.setattr(
+        binary_pot_battery,
+        "_openimcc_gas_channels_and_omission_notices",
+        mg_and_oxygen_channels,
+    )
+    oxides = experiment["sample"]["printed_composition"]["state"]["value"]
+    state = SimpleNamespace(
+        parent_oxide_activities={str(oxide): 0.2 for oxide in oxides},
+        parent_oxides=tuple(str(oxide) for oxide in oxides),
+        flags=(),
+        extrapolated=False,
+        pack_model_id="fixture-model",
+        pack_version="fixture-version",
+        pack_digest="fixture-digest",
+        openimcc_version="fixture-openimcc",
+        notices=("fixture OpenIMCC omission notice",),
+    )
+    initial_engine_composition = None
+    current_engine_composition = None
+
+    def cached_state(composition, *_args, **_kwargs):
+        nonlocal initial_engine_composition, current_engine_composition
+        current_engine_composition = tuple(
+            sorted((str(oxide), float(amount)) for oxide, amount in composition.items())
+        )
+        if initial_engine_composition is None:
+            initial_engine_composition = current_engine_composition
+        return state
+
+    def evaluate_gas(*_args, **_kwargs):
+        pressures = {selected_species["Mg"]: 1.0e-6, "O2": 1.0e-6}
+        if current_engine_composition != initial_engine_composition:
+            pressures.pop(selected_species["Mg"])
+        return pressures
+
+    monkeypatch.setattr(residue, "_cached_isolated_openimcc_state", cached_state)
+    monkeypatch.setattr(openimcc_bridge, "evaluate_gas", evaluate_gas)
+    monkeypatch.setattr(
+        residue,
+        "_finite_step_fluxes",
+        lambda terms, *_args, **_kwargs: {
+            term.source.species: 1.0e-8
+            for term in terms
+            if term.source.parent_oxide is not None
+        },
+    )
+    catalog = yaml.safe_load((ROOT / "data/vapor_pressures.yaml").read_text())
+
+    predictions = residue._predict_hashimoto_residue_cohort(
+        experiments,
+        catalog,
+        preform_dimensions_mm=preform_dimensions_mm,
+        selected_experiment_ids=frozenset({experiment_id}),
+        _allow_partial_cohort_for_test=True,
+    )
+    primary = next(
+        prediction
+        for prediction in predictions
+        if prediction.alpha_arm == _HASHIMOTO_PRIMARY_ALPHA_ARM
+    )
+    primary_refinement = primary.provenance["integration"][
+        "steps_tried_by_geometry"
+    ][_HASHIMOTO_PRIMARY_GEOMETRY]
+
+    assert len(primary_refinement) > 1
+    assert primary.primary_inventory_mol["MgO"] < primary.initial_inventory_mol["MgO"]
+    assert "Mg" in primary.provenance["engine_omitted_channels_by_parent"]["MgO"]
+    assert primary.provenance["engine_omitted_first_by_channel_by_geometry"][
+        _HASHIMOTO_PRIMARY_GEOMETRY
+    ]["Mg"]["step"] > 1

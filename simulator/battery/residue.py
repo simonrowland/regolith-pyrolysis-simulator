@@ -7,8 +7,8 @@ import json
 import math
 import multiprocessing
 from collections import defaultdict
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
 from multiprocessing.util import Finalize
 from pathlib import Path
@@ -47,6 +47,9 @@ from simulator.chemistry.kernel.dto import IntentRequest, ProviderAccountView
 _SECONDS_PER_HOUR = 3_600.0
 _OZAWA_FORSTERITE = "ozawa-2012-forsterite-vacuum-evaporation"
 _OXYGEN_CHANNELS = frozenset({"O", "O2"})
+_OXYGEN_TRAJECTORY_TRUNCATION_REASON = (
+    "residue_trajectory_truncated_oxygen_channels_missing"
+)
 _HASHIMOTO_PRIMARY_ALPHA_ARM = "alpha_common_unity_sensitivity"
 _HASHIMOTO_PRIMARY_GEOMETRY = "sphere_shrinking"
 _HASHIMOTO_GEOMETRIES = (
@@ -89,6 +92,37 @@ class ResidueInventoryRefusal(ValueError):
         super().__init__(detail or reason)
         self.reason = reason
         self.detail = detail or reason
+
+
+def _has_oxygen_channel(species: Iterable[str]) -> bool:
+    return bool(_OXYGEN_CHANNELS.intersection(species))
+
+
+def _classify_residue_step(
+    returned_keys: Iterable[str],
+    active_parent_channels: Iterable[str],
+    has_flux: bool,
+    *,
+    buffered: bool,
+) -> str:
+    """Classify an accepted response against active parent channels and buffer."""
+    returned = {str(species) for species in returned_keys}
+    active_parents = {str(species) for species in active_parent_channels}
+    parent_returned = bool(returned & active_parents)
+    # Configured O/O2 can still carry loss after the last metal disappears.
+    if _has_oxygen_channel(returned) or (parent_returned and buffered):
+        return "CONTINUE"
+    if parent_returned:
+        return "OXYGEN_TRUNCATION" if has_flux else "OXYGEN_MISSING_REFUSE"
+    return "OMITTED_AFTER_FLUX" if has_flux else "OMITTED_NO_FLUX_REFUSE"
+
+
+class _ResidueChannelOmittedDuringRun(RuntimeError):
+    """An active OpenIMCC channel disappeared during integration."""
+
+    def __init__(self, species: str) -> None:
+        super().__init__(species)
+        self.species = species
 
 
 class ResidueEngineNonconvergence(RuntimeError):
@@ -598,8 +632,69 @@ class _HashimotoRunSetup:
     common_liquid_rows: tuple[dict[str, Any], ...]
     catalog_matches: Mapping[str, tuple[str, Mapping[str, Any]]]
     alpha_specs: Mapping[str, Any]
-    pressure_model: Any
+    pressure_model_factory: Callable[
+        [_ResidueOmissionTrajectory], Callable[..., Mapping[str, float]]
+    ]
     engine_floor_inversion_diagnostics: dict[str, dict[str, object]]
+
+
+@dataclass
+class _ResidueOmissionTrajectory:
+    """Mutable omission record owned by one physical residue trajectory."""
+
+    omitted_channels: set[str] = field(default_factory=set)
+    omitted_channels_by_parent: defaultdict[str | None, set[str]] = field(
+        default_factory=lambda: defaultdict(set)
+    )
+    engine_notice_texts: set[str] = field(default_factory=set)
+    omission_notices: list[Any] = field(default_factory=list)
+    below_threshold_flux_omission_notices: list[Any] = field(default_factory=list)
+    below_threshold_flux_records: defaultdict[str, list[dict[str, Any]]] = field(
+        default_factory=lambda: defaultdict(list)
+    )
+    first_by_channel: dict[str, dict[str, object]] = field(default_factory=dict)
+    has_flux: bool = False
+    truncated: bool = False
+    truncation_reason: str | None = None
+    truncation_step: int | None = None
+    knudsen_result: Any | None = None
+
+
+def _residue_any_trajectory_omitted(
+    trajectories: Mapping[str, _ResidueOmissionTrajectory],
+) -> bool:
+    """Whether any accepted sensitivity arm needs omission provenance."""
+    return any(trajectory.omitted_channels for trajectory in trajectories.values())
+
+
+_BELOW_THRESHOLD_FLUX_ORIGIN = "provider:builtin_hkl:below_threshold_flux_excluded"
+
+
+def _below_threshold_flux_notice_records_by_geometry(
+    trajectories: Mapping[str, _ResidueOmissionTrajectory],
+    *,
+    exclude: Sequence[str] = (),
+) -> dict[str, list[dict[str, str]]]:
+    excluded = set(exclude)
+    return {
+        geometry: [
+            {
+                "kind": str(notice.kind.value),
+                "reason": str(notice.reason),
+                "origin": str(notice.origin),
+            }
+            for notice in trajectory.below_threshold_flux_omission_notices
+            if getattr(notice, "origin", None)
+            == _BELOW_THRESHOLD_FLUX_ORIGIN
+        ]
+        for geometry, trajectory in trajectories.items()
+        if geometry not in excluded
+        and any(
+            getattr(notice, "origin", None)
+            == _BELOW_THRESHOLD_FLUX_ORIGIN
+            for notice in trajectory.below_threshold_flux_omission_notices
+        )
+    }
 
 
 @dataclass(frozen=True)
@@ -644,6 +739,24 @@ class _ChannelTerms:
             self.parent_moles_per_product == 0.0
             or inventory.get(self.source.parent_oxide or "", 0.0) > 0.0
         )
+
+
+def _require_active_residue_pressures(
+    pressure_model: Callable[..., Mapping[str, float]],
+    terms: Sequence[_ChannelTerms],
+    inventory: Mapping[str, float],
+    pressures: Mapping[str, float],
+) -> None:
+    missing = tuple(
+        term.source.species
+        for term in terms
+        if term.is_active(inventory) and term.source.species not in pressures
+    )
+    if not missing:
+        return
+    if getattr(pressure_model, "engine", None) == "openimcc":
+        raise _ResidueChannelOmittedDuringRun(missing[0])
+    raise ResidueInventoryRefusal("channel_missing", ",".join(missing))
 
 
 def _formula_terms(formula_text: str) -> tuple[dict[str, float], float]:
@@ -757,7 +870,7 @@ def _channel_terms(
         )
     if not terms:
         raise ResidueInventoryRefusal("residue_channels_missing")
-    if require_oxygen_channels and not _OXYGEN_CHANNELS.intersection(seen):
+    if require_oxygen_channels and not _has_oxygen_channel(seen):
         raise ResidueInventoryRefusal(
             "residue_oxygen_channels_missing", "vacuum closure requires an O or O2 channel"
         )
@@ -851,9 +964,14 @@ def _finite_step_fluxes(
     carrier_gas: str = "N2",
     gas_film_length_m: float | None = None,
     include_below_threshold: bool = False,
+    include_subthreshold_fluxes: bool = True,
+    subthreshold_rates_kg_hr_out: dict[str, float] | None = None,
 ) -> dict[str, float]:
     """Run the authoritative HKL provider at the solved channel pressures."""
-    parent_channels = [term for term in terms if term.parent_moles_per_product > 0.0]
+    parent_channels = [
+        term for term in terms
+        if term.parent_moles_per_product > 0.0 and term.source.alpha > 0.0
+    ]
     if not parent_channels:
         return {}
     total_carrier_pressure_Pa = (
@@ -876,7 +994,7 @@ def _finite_step_fluxes(
         control_inputs={
             "vapour_batch_flux_pressures_Pa": {
                 term.source.species: _net_evaporation_pressure_Pa(
-                    float(pressures_Pa.get(term.source.species, 0.0)), background_pressure_Pa
+                    float(pressures_Pa[term.source.species]), background_pressure_Pa
                 )
                 for term in parent_channels
             },
@@ -934,7 +1052,41 @@ def _finite_step_fluxes(
         )
     rates = dict(diagnostic.get("evaporation_flux_kg_hr") or {})
     if include_below_threshold:
-        rates.update((diagnostic.get("below_threshold_evaporation_flux") or {}).get("fluxes_kg_hr") or {})
+        subthreshold_rates = (
+            (diagnostic.get("below_threshold_evaporation_flux") or {}).get(
+                "fluxes_kg_hr"
+            )
+            or {}
+        )
+        zero_net = diagnostic.get("zero_net_evaporation_flux") or {}
+        recorded_zero_species = {
+            str(species)
+            for species, rate in zero_net.items()
+            if isinstance(rate, (int, float))
+            and not isinstance(rate, bool)
+            and float(rate) == 0.0
+        } if isinstance(zero_net, Mapping) else set()
+        if include_subthreshold_fluxes:
+            rates.update(subthreshold_rates)
+        elif subthreshold_rates_kg_hr_out is not None:
+            for species, rate in subthreshold_rates.items():
+                species_key = str(species)
+                numeric_rate = float(rate)
+                if species_key in rates or species_key in recorded_zero_species:
+                    continue
+                if numeric_rate == 0.0:
+                    rates[species_key] = 0.0
+                elif numeric_rate > 0.0:
+                    subthreshold_rates_kg_hr_out[species_key] = numeric_rate
+        if isinstance(zero_net, Mapping):
+            for species, rate in zero_net.items():
+                if (
+                    isinstance(rate, bool)
+                    or not isinstance(rate, (int, float))
+                    or float(rate) != 0.0
+                ):
+                    continue
+                rates[str(species)] = 0.0
     return {str(species): float(rate) / _SECONDS_PER_HOUR for species, rate in rates.items()}
 
 
@@ -971,7 +1123,7 @@ def _residue_oxygen_balance(
         raise
 
 
-def integrate_residue_inventory(
+def _integrate_residue_inventory_once(
     initial_inventory_mol: Mapping[str, float],
     channels: Sequence[ResidueChannel],
     pressure_model: Callable[[Mapping[str, float], float], Mapping[str, float]],
@@ -1052,17 +1204,189 @@ def integrate_residue_inventory(
         not math.isfinite(buffered_logp) or buffered_logp > 0.0
     ):
         raise ResidueInventoryRefusal("oxygen_condition_invalid")
+    run_context = getattr(pressure_model, "_residue_step_context", None)
+    try:
+        base_step = int(run_context.get("step", 1)) if isinstance(run_context, Mapping) else 1
+        base_time_s = float(run_context.get("time_s", 0.0)) if isinstance(run_context, Mapping) else 0.0
+    except (TypeError, ValueError, OverflowError):
+        base_step, base_time_s = 1, 0.0
+    trajectory = getattr(pressure_model, "_residue_omission_trajectory", None)
+    if not isinstance(trajectory, _ResidueOmissionTrajectory):
+        trajectory = _ResidueOmissionTrajectory()
+    original_channels = tuple(channels)
+
+    def refresh_below_threshold_flux_notice() -> None:
+        if (
+            not isinstance(trajectory, _ResidueOmissionTrajectory)
+            or not trajectory.below_threshold_flux_records
+        ):
+            return
+        from simulator.battery.enums import NoticeKind, Quantity
+        from simulator.battery.records import Notice
+
+        disclosure = {
+            species: {
+                "records": records,
+                "integrated_parent_mass_bound_kg": math.fsum(
+                    record["parent_mass_bound_kg"] for record in records
+                ),
+            }
+            for species, records in sorted(
+                trajectory.below_threshold_flux_records.items()
+            )
+        }
+        total_bound_kg = math.fsum(
+            item["integrated_parent_mass_bound_kg"]
+            for item in disclosure.values()
+        )
+        notice = Notice(
+            kind=NoticeKind.INPUT_OMITTED,
+            affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+            reason=(
+                "below_threshold_flux_excluded; provider rates and integrated "
+                "parent-mass bounds by species="
+                f"{json.dumps(disclosure, sort_keys=True)}; "
+                "reported total mass loss is a LOWER BOUND; excluded rates "
+                f"could add at most {total_bound_kg:.17g} kg"
+            ),
+            origin=_BELOW_THRESHOLD_FLUX_ORIGIN,
+        )
+        pressure_notices = [
+            existing
+            for existing in _residue_below_threshold_omission_notices(
+                pressure_model
+            )
+            if getattr(existing, "origin", None)
+            != _BELOW_THRESHOLD_FLUX_ORIGIN
+        ]
+        pressure_notices.append(notice)
+        trajectory.below_threshold_flux_omission_notices[:] = pressure_notices
+
+    def zero_flux_result() -> ResidueInventoryResult:
+        refresh_below_threshold_flux_notice()
+        totals = _atom_totals(inventory, {})
+        return ResidueInventoryResult(
+            residue_mol=dict(inventory),
+            evaporated_mol={},
+            pO2_bar_by_step=(None,) * len(areas),
+            pO2_balance_bracket_boundary_by_step=(None,) * len(areas),
+            pO2_balance_floor_steps=0,
+            pO2_balance_floor_first_step=None,
+            pO2_balance_floor_time_fraction=0.0,
+            pO2_balance_floor_time_s=0.0,
+            pO2_balance_floor_pO2_bar=None,
+            atom_closure_mol=_residue_atom_closure(totals, totals),
+        )
+
+    if trajectory.truncated:
+        return zero_flux_result()
+
+    def record_openimcc_omissions(species: set[str]) -> None:
+        if not species:
+            return
+        omitted = getattr(pressure_model, "engine_omitted_channels", None)
+        if not isinstance(omitted, set):
+            omitted = set(omitted or ())
+            pressure_model.engine_omitted_channels = omitted
+        omitted.update(species)
+        by_parent = getattr(
+            pressure_model, "engine_omitted_channels_by_parent", None
+        )
+        if not isinstance(by_parent, dict):
+            by_parent = defaultdict(set)
+            pressure_model.engine_omitted_channels_by_parent = by_parent
+        for channel in original_channels:
+            if channel.species in species and channel.parent_oxide is not None:
+                by_parent.setdefault(channel.parent_oxide, set()).add(channel.species)
+        _record_openimcc_residue_omissions(
+            pressure_model, trajectory=trajectory
+        )
+
+    if getattr(pressure_model, "engine", None) == "openimcc":
+        pressure_model._residue_step_context = {
+            "step": base_step,
+            "time_s": base_time_s,
+        }
+        probe_logp = buffered_logp if buffered_logp is not None else -10.0
+        previously_available = getattr(
+            pressure_model, "engine_available_channels", None
+        )
+        known_available = (
+            {str(species) for species in previously_available}
+            if previously_available is not None
+            else {channel.species for channel in original_channels}
+        )
+        available_species = {
+            str(species) for species in pressure_model(inventory, probe_logp)
+        }
+        if previously_available is not None:
+            available_species.intersection_update(previously_available)
+        newly_omitted = known_available - available_species
+        pressure_model.engine_available_channels = available_species
+        record_openimcc_omissions(newly_omitted)
+        channels = tuple(
+            channel for channel in channels if channel.species in available_species
+        )
+        active_parent_channels = {
+            channel.species
+            for channel in original_channels
+            if channel.parent_oxide is not None
+            and inventory.get(channel.parent_oxide, 0.0) > 0.0
+        }
+        classification = _classify_residue_step(
+            available_species,
+            active_parent_channels,
+            trajectory.has_flux,
+            buffered=buffered_logp is not None,
+        )
+        if classification == "OMITTED_AFTER_FLUX":
+            trajectory.truncated = True
+            return zero_flux_result()
+        if classification == "OMITTED_NO_FLUX_REFUSE":
+            refusal = _openimcc_all_channels_omitted_refusal(
+                pressure_model, original_channels
+            )
+            if refusal is None:
+                refusal = ResidueInventoryRefusal(
+                    "engine_omitted_all_channels",
+                    _openimcc_residue_omission_reason(
+                        tuple(sorted(newly_omitted)),
+                        tuple(sorted(
+                            getattr(pressure_model, "engine_notice_texts", ())
+                            or ()
+                        )),
+                        getattr(
+                            pressure_model,
+                            "engine_omitted_first_by_channel",
+                            None,
+                        ),
+                    ),
+                )
+            raise refusal
+        if classification == "OXYGEN_TRUNCATION":
+            _mark_oxygen_trajectory_truncated(
+                pressure_model,
+                trajectory,
+                omitted_oxygen_channels=newly_omitted & _OXYGEN_CHANNELS,
+            )
+            return zero_flux_result()
+        if classification == "OXYGEN_MISSING_REFUSE":
+            raise ResidueInventoryRefusal(
+                "residue_oxygen_channels_missing",
+                "vacuum closure requires an O or O2 channel",
+            )
     terms = _channel_terms(
         channels, require_oxygen_channels=buffered_logp is None
     )
     term_by_species = {term.source.species: term for term in terms}
     dt_s = duration / len(areas)
     evaporated: defaultdict[str, float] = defaultdict(float)
-    trajectory: list[ResidueTrajectoryPoint] = []
+    snapshots: list[ResidueTrajectoryPoint] = []
     elapsed_s = 0.0
     pO2_steps: list[float | None] = []
     bracket_boundary_steps: list[OxygenBalanceBracketBoundary | None] = []
     buffer_oxygen_exchange_mol = 0.0
+    returned_channels: set[str] | None = None
 
     def capture_step() -> None:
         nonlocal elapsed_s
@@ -1070,7 +1394,7 @@ def integrate_residue_inventory(
         # Algebra: elapsed = elapsed + duration / number_of_intervals.
         # Unit check: s + s = s. Limiting case: one interval ends at duration.
         elapsed_s += dt_s
-        trajectory.append(
+        snapshots.append(
             ResidueTrajectoryPoint(
                 elapsed_s=elapsed_s,
                 temperature_K=temperature,
@@ -1080,16 +1404,150 @@ def integrate_residue_inventory(
             )
         )
 
-    # Supplied channels define the supported pressure bundle. Root metadata
-    # uses formula atom counts, matching R1a's (nO_gas - nO_parent) balance.
-    for area_m2 in areas:
-        active_parent_terms = [
+    def record_subthreshold_flux_bounds(
+        rates_kg_hr: Mapping[str, float], area_index: int
+    ) -> None:
+        if not isinstance(trajectory, _ResidueOmissionTrajectory) or not rates_kg_hr:
+            return
+        for species, rate_kg_hr in rates_kg_hr.items():
+            term = term_by_species[species]
+            trajectory.below_threshold_flux_records[species].append(
+                {
+                    "step": base_step + area_index,
+                    "time_s": base_time_s + (area_index + 1) * dt_s,
+                    "rate_kg_hr": float(rate_kg_hr),
+                    "parent_mass_bound_kg": (
+                        float(rate_kg_hr)
+                        / _SECONDS_PER_HOUR
+                        * dt_s
+                        * term.oxide_per_product_kg
+                    ),
+                }
+            )
+
+    def available_active_parent_terms() -> list[_ChannelTerms]:
+        if getattr(pressure_model, "engine", None) == "openimcc":
+            available = getattr(pressure_model, "engine_available_channels", None)
+            omitted = set(
+                getattr(pressure_model, "engine_omitted_channels", ()) or ()
+            )
+        else:
+            available = None
+            omitted = set()
+        return [
             term
             for term in terms
-            if term.parent_moles_per_product > 0.0
+            if term.source.species not in omitted
+            and (available is None or term.source.species in available)
+            and term.parent_moles_per_product > 0.0
             and term.source.alpha > 0.0
             and inventory.get(term.source.parent_oxide or "", 0.0) > 0.0
         ]
+
+    def available_active_parent_channels() -> set[str]:
+        return {
+            channel.species
+            for channel in channels
+            if channel.parent_oxide is not None
+            and inventory.get(channel.parent_oxide, 0.0) > 0.0
+        }
+
+    def omit_channel_for_later_flux(
+        species: str, active_parent_channels: set[str]
+    ) -> None:
+        nonlocal channels, terms, term_by_species
+        available = set(
+            getattr(pressure_model, "engine_available_channels", ()) or ()
+        )
+        if returned_channels is None:
+            newly_omitted = {species}
+            if species not in available:
+                raise ResidueInventoryRefusal("channel_missing", species)
+        else:
+            newly_omitted = available - returned_channels
+            if species not in newly_omitted:
+                raise ResidueInventoryRefusal("channel_missing", species)
+        if not newly_omitted:
+            raise ResidueInventoryRefusal("channel_missing", species)
+        has_flux = trajectory.has_flux or any(
+            amount > 0.0 for amount in evaporated.values()
+        )
+        accepted_returned_channels = (
+            set() if returned_channels is None else returned_channels & available
+        )
+        classification = _classify_residue_step(
+            accepted_returned_channels,
+            active_parent_channels,
+            has_flux,
+            buffered=buffered_logp is not None,
+        )
+        available.difference_update(newly_omitted)
+        pressure_model.engine_available_channels = available
+        record_openimcc_omissions(newly_omitted)
+        channels = tuple(channel for channel in channels if channel.species in available)
+        if classification == "OMITTED_AFTER_FLUX":
+            trajectory.has_flux = True
+            trajectory.truncated = True
+            channels = ()
+            terms = ()
+            term_by_species = {}
+            return
+        if classification == "OMITTED_NO_FLUX_REFUSE":
+            refusal = _openimcc_all_channels_omitted_refusal(
+                pressure_model, original_channels
+            )
+            if refusal is None:
+                refusal = ResidueInventoryRefusal(
+                    "engine_omitted_all_channels",
+                    _openimcc_residue_omission_reason(
+                        tuple(sorted(newly_omitted)),
+                        tuple(sorted(
+                            getattr(pressure_model, "engine_notice_texts", ())
+                            or ()
+                        )),
+                        getattr(
+                            pressure_model,
+                            "engine_omitted_first_by_channel",
+                            None,
+                        ),
+                    ),
+                )
+            raise refusal
+        if classification == "OXYGEN_TRUNCATION":
+            trajectory.has_flux = True
+            _mark_oxygen_trajectory_truncated(
+                pressure_model,
+                trajectory,
+                omitted_oxygen_channels=newly_omitted & _OXYGEN_CHANNELS,
+            )
+            channels = ()
+            terms = ()
+            term_by_species = {}
+            return
+        if classification == "OXYGEN_MISSING_REFUSE":
+            raise ResidueInventoryRefusal(
+                "residue_oxygen_channels_missing",
+                "vacuum closure requires an O or O2 channel",
+            )
+        terms = (
+            _channel_terms(
+                channels, require_oxygen_channels=buffered_logp is None
+            )
+            if channels
+            else ()
+        )
+        term_by_species = {term.source.species: term for term in terms}
+
+    # Supplied channels define the supported pressure bundle. Root metadata
+    # uses formula atom counts, matching R1a's (nO_gas - nO_parent) balance.
+    for area_index, area_m2 in enumerate(areas):
+        returned_channels = None
+        if getattr(pressure_model, "engine", None) == "openimcc":
+            pressure_model._residue_step_context = {
+                "step": base_step + area_index,
+                "time_s": base_time_s + area_index * dt_s,
+            }
+        active_parent_terms = available_active_parent_terms()
         if not active_parent_terms:
             pO2_steps.append(None)
             bracket_boundary_steps.append(None)
@@ -1097,69 +1555,108 @@ def integrate_residue_inventory(
             continue
 
         def pressure_at(log10_pO2_bar: float) -> Mapping[str, float]:
+            nonlocal returned_channels
             engine_inventory = {
                 species: amount
                 for species, amount in inventory.items()
                 if amount > 0.0
             }
-            return pressure_model(engine_inventory, float(log10_pO2_bar))
+            pressures = pressure_model(engine_inventory, float(log10_pO2_bar))
+            if getattr(pressure_model, "engine", None) == "openimcc":
+                returned_channels = {str(species) for species in pressures}
+            _record_openimcc_residue_omissions(
+                pressure_model, trajectory=trajectory
+            )
+            _require_active_residue_pressures(
+                pressure_model, terms, engine_inventory, pressures
+            )
+            return pressures
 
         def accepted_pressure_evaluation(log10_pO2_bar: float) -> None:
             accepted_callback = getattr(
                 pressure_model, "_on_accepted_evaluation", None
             )
             if callable(accepted_callback):
-                accepted_callback(float(log10_pO2_bar))
+                accepted_inventory = {
+                    species: amount
+                    for species, amount in inventory.items()
+                    if amount > 0.0
+                }
+                accepted_callback(float(log10_pO2_bar), accepted_inventory)
 
-        balance = None
-        if buffered_logp is None:
+        pressures: Mapping[str, float] | None = None
+        while True:
             try:
-                balance = _residue_oxygen_balance(
-                    terms,
-                    inventory,
-                    pressure_at,
-                    temperature,
-                    background_pressure_Pa,
-                    on_accepted_evaluation=accepted_pressure_evaluation,
+                balance = None
+                if buffered_logp is None:
+                    try:
+                        balance = _residue_oxygen_balance(
+                            terms,
+                            inventory,
+                            pressure_at,
+                            temperature,
+                            background_pressure_Pa,
+                            on_accepted_evaluation=accepted_pressure_evaluation,
+                        )
+                    except ResidueInventoryRefusal:
+                        raise
+                    except ValueError as exc:
+                        # No positive parent pressure is the zero-flux limit,
+                        # not a fabricated zero oxygen root.
+                        low_pressure = pressure_at(-15.0)
+                        if not any(
+                            float(low_pressure[term.source.species]) > 0.0
+                            for term in active_parent_terms
+                        ):
+                            pO2_steps.append(None)
+                            bracket_boundary_steps.append(None)
+                            break
+                        raise ResidueInventoryRefusal(
+                            "residue_oxygen_balance_failed", str(exc)
+                        ) from exc
+                    pO2_steps.append(balance.pO2_bar)
+                    bracket_boundary_steps.append(balance.bracket_boundary)
+                    pressures = balance.pressures_Pa
+                else:
+                    pressures = pressure_at(buffered_logp)
+                    active_terms = tuple(
+                        term for term in terms if term.is_active(inventory)
+                    )
+                    for term in active_terms:
+                        pressure = float(pressures[term.source.species])
+                        if not math.isfinite(pressure) or pressure < 0.0:
+                            raise ResidueInventoryRefusal(
+                                "residue_buffered_pressure_invalid",
+                                f"invalid pressure for {term.source.species!r}",
+                            )
+                    pO2_steps.append(10.0**buffered_logp)
+                    bracket_boundary_steps.append(None)
+                break
+            except _ResidueChannelOmittedDuringRun as exc:
+                omit_channel_for_later_flux(
+                    exc.species,
+                    available_active_parent_channels(),
                 )
-            except ResidueInventoryRefusal:
-                raise
-            except ValueError as exc:
-                # No positive parent pressure is the zero-flux limit, not a
-                # fabricated zero oxygen root. Other missing roots remain typed.
-                low_pressure = pressure_at(-15.0)
-                if not any(
-                    float(low_pressure.get(term.source.species, 0.0) or 0.0) > 0.0
-                    for term in active_parent_terms
-                ):
+                if isinstance(trajectory, _ResidueOmissionTrajectory) and trajectory.truncated:
+                    pressures = None
                     pO2_steps.append(None)
                     bracket_boundary_steps.append(None)
-                    capture_step()
-                    continue
-                raise ResidueInventoryRefusal(
-                    "residue_oxygen_balance_failed", str(exc)
-                ) from exc
-            pO2_steps.append(balance.pO2_bar)
-            bracket_boundary_steps.append(balance.bracket_boundary)
-            pressures = balance.pressures_Pa
-        else:
-            pressures = pressure_at(buffered_logp)
-            for term in terms:
-                if term.source.species not in pressures:
-                    raise ResidueInventoryRefusal(
-                        "channel_missing", f"no buffered pressure for {term.source.species}"
-                    )
-                pressure = float(pressures[term.source.species])
-                if not math.isfinite(pressure) or pressure < 0.0:
-                    raise ResidueInventoryRefusal(
-                        "residue_buffered_pressure_invalid",
-                        f"invalid pressure for {term.source.species!r}",
-                    )
-            pO2_steps.append(10.0**buffered_logp)
-            bracket_boundary_steps.append(None)
+                    break
+                active_parent_terms = available_active_parent_terms()
+                if not active_parent_terms:
+                    pO2_steps.append(None)
+                    bracket_boundary_steps.append(None)
+                    break
+        if pressures is None:
+            capture_step()
+            continue
 
+        active_flux_terms = tuple(
+            term for term in terms if term.is_active(inventory)
+        )
+        subthreshold_rates_kg_hr: dict[str, float] = {}
         requested_rates_kg_s = _finite_step_fluxes(
-            terms,
+            active_flux_terms,
             inventory,
             temperature_K=temperature,
             area_m2=area_m2,
@@ -1168,7 +1665,27 @@ def integrate_residue_inventory(
             carrier_pressure_Pa=carrier_pressure_Pa,
             carrier_gas=carrier_gas,
             gas_film_length_m=gas_film_length_m,
+            include_below_threshold=True,
+            include_subthreshold_fluxes=False,
+            subthreshold_rates_kg_hr_out=subthreshold_rates_kg_hr,
         )
+        record_subthreshold_flux_bounds(subthreshold_rates_kg_hr, area_index)
+        expected_flux_species = {
+            term.source.species
+            for term in active_flux_terms
+            if term.parent_moles_per_product > 0.0 and term.source.alpha > 0.0
+        }
+        missing_flux_species = (
+            expected_flux_species
+            - set(requested_rates_kg_s)
+            - set(subthreshold_rates_kg_hr)
+        )
+        if missing_flux_species:
+            raise ResidueInventoryRefusal(
+                "residue_flux_channel_missing",
+                "builtin HKL provider omitted active channels: "
+                + ", ".join(sorted(missing_flux_species)),
+            )
         requested_product_mol_s = {
             species: rate_kg_s / term_by_species[species].molar_mass_kg_mol
             for species, rate_kg_s in requested_rates_kg_s.items()
@@ -1251,6 +1768,8 @@ def integrate_residue_inventory(
                     evaporated["O2"] += actual_o2
 
         capture_step()
+        if any(amount > 0.0 for amount in actual_products.values()):
+            trajectory.has_flux = True
 
     initial_totals = _atom_totals(initial_inventory_mol, {})
     final_totals = _atom_totals(inventory, evaporated)
@@ -1265,10 +1784,11 @@ def integrate_residue_inventory(
     floor_steps = len(floor_step_indices)
     floor_time_s = duration * floor_steps / len(areas)
     first_floor_step = floor_step_indices[0] if floor_step_indices else None
+    refresh_below_threshold_flux_notice()
     return ResidueInventoryResult(
         residue_mol=dict(inventory),
         evaporated_mol=dict(evaporated),
-        trajectory=tuple(trajectory),
+        trajectory=tuple(snapshots),
         pO2_bar_by_step=tuple(pO2_steps),
         pO2_balance_bracket_boundary_by_step=tuple(bracket_boundary_steps),
         pO2_balance_floor_steps=floor_steps,
@@ -1282,6 +1802,36 @@ def integrate_residue_inventory(
         ),
         atom_closure_mol=closure,
         buffer_oxygen_exchange_mol=buffer_oxygen_exchange_mol,
+    )
+
+
+def integrate_residue_inventory(
+    initial_inventory_mol: Mapping[str, float],
+    channels: Sequence[ResidueChannel],
+    pressure_model: Callable[[Mapping[str, float], float], Mapping[str, float]],
+    *,
+    temperature_K: float,
+    duration_s: float,
+    area_evolution_m2: Sequence[float] | None = None,
+    buffered_fO2_log: float | None = None,
+    background_pressure_Pa: float = 0.0,
+    carrier_pressure_Pa: float | None = None,
+    carrier_gas: str = "N2",
+    gas_film_length_m: float | None = None,
+) -> ResidueInventoryResult:
+    """Integrate once, dropping omitted channels from all later flux evaluation."""
+    return _integrate_residue_inventory_once(
+        initial_inventory_mol,
+        channels,
+        pressure_model,
+        temperature_K=temperature_K,
+        duration_s=duration_s,
+        area_evolution_m2=area_evolution_m2,
+        buffered_fO2_log=buffered_fO2_log,
+        background_pressure_Pa=background_pressure_Pa,
+        carrier_pressure_Pa=carrier_pressure_Pa,
+        carrier_gas=carrier_gas,
+        gas_film_length_m=gas_film_length_m,
     )
 
 
@@ -1299,7 +1849,7 @@ class KnudsenResidueResult:
     pO2_bar_by_step: tuple[float, ...]
 
 
-def integrate_knudsen_residue_inventory(
+def _integrate_knudsen_residue_inventory_once(
     initial_inventory_mol: Mapping[str, float],
     channels: Sequence[ResidueChannel],
     pressure_model: Callable[[Mapping[str, float], float, float], Mapping[str, float]],
@@ -1351,6 +1901,49 @@ def integrate_knudsen_residue_inventory(
         or path[-1][0] < target
     ):
         raise ResidueInventoryRefusal("printed_temperature_path_missing_or_invalid")
+    trajectory = getattr(pressure_model, "_residue_omission_trajectory", None)
+    if not isinstance(trajectory, _ResidueOmissionTrajectory):
+        trajectory = _ResidueOmissionTrajectory()
+    if trajectory.truncated:
+        previous = trajectory.knudsen_result
+        if isinstance(previous, KnudsenResidueResult):
+            return KnudsenResidueResult(
+                residue_mol=dict(previous.residue_mol),
+                evaporated_mol={},
+                retained_oxygen_atoms_mol=previous.retained_oxygen_atoms_mol,
+                atom_closure_mol=dict(previous.atom_closure_mol),
+                pO2_bar_by_step=(),
+            )
+        preserved_inventory = {
+            str(species): float(amount)
+            for species, amount in initial_inventory_mol.items()
+        }
+        totals = _atom_totals(preserved_inventory, {})
+        return KnudsenResidueResult(
+            residue_mol=preserved_inventory,
+            evaporated_mol={},
+            retained_oxygen_atoms_mol=totals.get("O", 0.0),
+            atom_closure_mol=_residue_atom_closure(totals, totals),
+            pO2_bar_by_step=(),
+        )
+    available = getattr(pressure_model, "engine_available_channels", None)
+    if available is not None:
+        channels = tuple(
+            channel for channel in channels if channel.species in available
+        )
+    if (
+        not channels
+        and getattr(pressure_model, "engine", None) == "openimcc"
+        and getattr(pressure_model, "engine_omitted_channels", ())
+    ):
+        raise ResidueInventoryRefusal(
+            "engine_omitted_all_channels",
+            _openimcc_residue_omission_reason(
+                tuple(pressure_model.engine_omitted_channels),
+                tuple(sorted(getattr(pressure_model, "engine_notice_texts", ()) or ())),
+                getattr(pressure_model, "engine_omitted_first_by_channel", None),
+            ),
+        )
     terms = _channel_terms(channels)
     if any(term.source.alpha != 1.0 for term in terms):
         raise ResidueInventoryRefusal("knudsen_equilibrium_channels_required")
@@ -1361,6 +1954,9 @@ def integrate_knudsen_residue_inventory(
 
     parents = tuple(inventory)
     gases = tuple(term.source.species for term in terms)
+    omitted_during_run: set[str] = set(
+        getattr(pressure_model, "engine_omitted_channels", ()) or ()
+    )
     oxygen_index = len(parents)
     gas_offset = oxygen_index + 1
     state = [inventory[k] for k in parents] + [initial_atoms.get("O", 0.0)] + [0.0] * len(gases)
@@ -1368,51 +1964,251 @@ def integrate_knudsen_residue_inventory(
     xi = 0.0
     previous_endpoint, previous_temperature = 0.0, path[0][1]
     absolute_tolerance = 1e-12 * math.fsum(inventory.values())
-    for (endpoint, temperature), logp in zip(path, source_fO2_log_by_interval):
+    for interval_index, ((endpoint, temperature), logp) in enumerate(
+        zip(path, source_fO2_log_by_interval), start=1
+    ):
+        if getattr(pressure_model, "engine", None) == "openimcc":
+            pressure_model._residue_step_context = {
+                "step": interval_index,
+                "extent": xi,
+                "temperature_K": temperature,
+            }
         if logp is not None and (not math.isfinite(logp) or logp > 0.0):
             raise ResidueInventoryRefusal("oxygen_condition_invalid")
         stop = min(target, endpoint)
+        trial_only_omissions: dict[str, tuple[Mapping[str, float], float]] = {}
 
-        def derivative(extent, amounts):
-            # Adaptive solver trial stages may cross an exhaustion event. Only
-            # nonnegative, active inventories enter the shared pressure path.
+        def current_temperature_at(extent: float) -> float:
+            if not linear_temperature:
+                return temperature
+            fraction = (extent - previous_endpoint) / (endpoint - previous_endpoint)
+            return previous_temperature + fraction * (temperature - previous_temperature)
+
+        def commit_membership(
+            species: set[str], accepted_extent: float, classification: str,
+        ) -> None:
+            if not species:
+                return
+            pressure_model._residue_step_context = {
+                "step": interval_index,
+                "extent": accepted_extent,
+                "temperature_K": current_temperature_at(accepted_extent),
+            }
+            available = set(getattr(pressure_model, "engine_available_channels", ()) or gases)
+            available.difference_update(omitted_during_run)
+            if not species.issubset(available):
+                raise ResidueInventoryRefusal(
+                    "channel_missing", ",".join(sorted(species))
+                )
+            available.difference_update(species)
+            pressure_model.engine_available_channels = available
+            omitted = getattr(pressure_model, "engine_omitted_channels", None)
+            if not isinstance(omitted, set):
+                omitted = set(omitted or ())
+                pressure_model.engine_omitted_channels = omitted
+            omitted.update(species)
+            omitted_during_run.update(species)
+            for channel in species:
+                trial_only_omissions.pop(channel, None)
+            by_parent = getattr(
+                pressure_model, "engine_omitted_channels_by_parent", None
+            )
+            if not isinstance(by_parent, Mapping):
+                by_parent = defaultdict(set)
+                pressure_model.engine_omitted_channels_by_parent = by_parent
+            for term in terms:
+                if (
+                    term.source.species in species
+                    and term.source.parent_oxide is not None
+                ):
+                    by_parent.setdefault(term.source.parent_oxide, set()).add(
+                        term.source.species
+                    )
+            _record_openimcc_residue_omissions(
+                pressure_model, trajectory=trajectory
+            )
+            if classification == "OMITTED_AFTER_FLUX":
+                trajectory.has_flux = True
+                trajectory.truncated = True
+                return
+            if classification == "OMITTED_NO_FLUX_REFUSE":
+                refusal = _openimcc_all_channels_omitted_refusal(
+                    pressure_model, tuple(term.source for term in terms)
+                )
+                if refusal is None:
+                    refusal = ResidueInventoryRefusal(
+                        "engine_omitted_all_channels",
+                        _openimcc_residue_omission_reason(
+                            tuple(sorted(omitted)),
+                            tuple(sorted(
+                                getattr(pressure_model, "engine_notice_texts", ())
+                                or ()
+                            )),
+                            getattr(
+                                pressure_model,
+                                "engine_omitted_first_by_channel",
+                                None,
+                            ),
+                        ),
+                    )
+                raise refusal
+            if classification == "OXYGEN_TRUNCATION":
+                trajectory.has_flux = True
+                _mark_oxygen_trajectory_truncated(
+                    pressure_model,
+                    trajectory,
+                    omitted_oxygen_channels=species & _OXYGEN_CHANNELS,
+                )
+                return
+            if classification == "OXYGEN_MISSING_REFUSE":
+                raise ResidueInventoryRefusal(
+                    "residue_oxygen_channels_missing",
+                    "vacuum closure requires an O or O2 channel",
+                )
+
+        def active_state(amounts: Sequence[float]) -> tuple[dict[str, float], dict[str, float]]:
             current = {k: max(0.0, float(v)) for k, v in zip(parents, amounts)}
             active = {k: v for k, v in current.items() if v > 0.0}
-            current_temperature = temperature
-            if linear_temperature:
-                fraction = (extent - previous_endpoint) / (endpoint - previous_endpoint)
-                current_temperature = previous_temperature + fraction * (temperature - previous_temperature)
+            return current, active
+
+        last_committed = None
+        opening_failure = None
+
+        def state_pressures(extent, amounts, *, accepted):
+            nonlocal opening_failure
+            current, active = active_state(amounts)
+            temperature_here = current_temperature_at(extent)
+            active_terms = tuple(
+                term for term in terms if term.source.species not in omitted_during_run
+            )
+            # This cache lives for just one accepted composition and temperature.
+            # The oxygen solver may revisit its root while validating exponents.
+            samples = {}
+            if accepted and opening_failure is not None:
+                p, raw = opening_failure
+                samples[p] = raw
+                opening_failure = None
 
             def pressure_at(p):
-                return pressure_model(active, p, current_temperature)
-
-            if logp is None:
+                nonlocal opening_failure
+                if p in samples:
+                    pressures = samples[p]
+                else:
+                    pressures = pressure_model(active, p, temperature_here)
+                if accepted:
+                    samples[p] = pressures
+                else:
+                    for species, (prior, prior_extent) in trial_only_omissions.items():
+                        if species not in pressures:
+                            previous = pressure_model(
+                                prior, p, current_temperature_at(prior_extent)
+                            )
+                            if species in previous:
+                                pressures = dict(pressures)
+                                pressures[species] = previous[species]
                 try:
-                    balance = _residue_oxygen_balance(terms, current, pressure_at, current_temperature)
+                    _require_active_residue_pressures(
+                        pressure_model, active_terms, current, pressures
+                    )
+                except _ResidueChannelOmittedDuringRun:
+                    # A missing opening channel can prevent even the first
+                    # derivative. The start is already accepted in that case.
+                    if (
+                        not accepted and extent == xi
+                        and last_committed != (extent, tuple(amounts))
+                    ):
+                        opening_failure = p, pressures
+                    raise
+                return pressures
+
+            def classify(pressures):
+                return _classify_residue_step(
+                    (pressures.keys() & gases) - omitted_during_run,
+                    (term.source.species for term in active_terms
+                     if term.parent_moles_per_product > 0.0 and term.is_active(current)),
+                    trajectory.has_flux or math.fsum(amounts[gas_offset:]) > 0.0,
+                    buffered=False,
+                )
+
+            roots = []
+            classification = None
+            while True:
+                try:
+                    if logp is None:
+                        balance = _residue_oxygen_balance(
+                            active_terms, current, pressure_at, temperature_here,
+                            on_accepted_evaluation=roots.append if accepted else None,
+                        )
+                        pressures = balance.pressures_Pa
+                        if accepted:
+                            pO2_steps.append(balance.pO2_bar)
+                    else:
+                        pressures = pressure_at(logp)
+                        if accepted:
+                            roots.append(logp)
+                    break
+                except _ResidueChannelOmittedDuringRun:
+                    if not accepted:
+                        raise
+                    # OpenIMCC scales returned keys with pO2. A partial loss
+                    # still admits a closure on the returned channels alone.
+                    anchor = next(reversed(samples))
+                    pressures = samples[anchor]
+                    classification = classify(pressures)
+                    if logp is None and classification == "CONTINUE":
+                        active_terms = tuple(
+                            term for term in active_terms if term.source.species in pressures
+                        )
+                        continue
+                    roots.append(anchor)
+                    break
                 except ResidueInventoryRefusal:
                     raise
                 except ValueError as exc:
-                    raise ResidueInventoryRefusal("residue_oxygen_balance_failed", str(exc)) from exc
-                pressures = balance.pressures_Pa
-                pO2_steps.append(balance.pO2_bar)
-            else:
-                pressures = pressure_at(logp)
-                pO2_steps.append(10.0**logp)
+                    raise ResidueInventoryRefusal(
+                        "residue_oxygen_balance_failed", str(exc)
+                    ) from exc
+            if accepted:
+                root = roots[0]
+                returned = samples[root]
+                if logp is not None:
+                    pO2_steps.append(10.0**logp)
+                accept = getattr(pressure_model, "_on_accepted_evaluation", None)
+                if callable(accept):
+                    accept(root, active)
+                missing = {
+                    term.source.species for term in terms
+                    if term.is_active(current)
+                    and term.source.species not in omitted_during_run
+                    and term.source.species not in returned
+                }
+                commit_membership(missing, extent, classification or classify(returned))
+            return pressures
+
+        def derivative(extent, amounts):
+            if trajectory.truncated:
+                return [0.0] * len(amounts)
+            current, _active = active_state(amounts)
+            pressures = state_pressures(extent, amounts, accepted=False)
             rates = {}
             for term in terms:
                 species = term.source.species
-                if not term.is_active(current):
+                if (
+                    species in omitted_during_run
+                    or not term.is_active(current)
+                ):
                     rates[species] = 0.0
                     continue
-                if species not in pressures:
-                    raise ResidueInventoryRefusal("channel_missing", species)
                 pressure = float(pressures[species])
                 if not math.isfinite(pressure) or pressure < 0.0:
                     raise ResidueInventoryRefusal("residue_pressure_invalid", species)
                 rates[species] = knudsen_effusion_relative_weight(
                     pressure, term.molar_mass_kg_mol
                 )
-            denominator = math.fsum(term.molar_mass_kg_mol * rates[term.source.species] for term in terms)
+            denominator = math.fsum(
+                term.molar_mass_kg_mol * rates[term.source.species]
+                for term in terms
+            )
             if not math.isfinite(denominator) or denominator <= 0.0:
                 raise ResidueInventoryRefusal("knudsen_extent_unreachable")
             products = {k: m0 * q / denominator for k, q in rates.items()}
@@ -1421,17 +2217,43 @@ def integrate_knudsen_residue_inventory(
             for term in terms:
                 rate = products[term.source.species]
                 if term.source.parent_oxide is not None:
-                    parent_draw[term.source.parent_oxide] += rate * term.parent_moles_per_product
+                    parent_draw[term.source.parent_oxide] += (
+                        rate * term.parent_moles_per_product
+                    )
                 oxygen_draw += rate * term.atom_counts.get("O", 0.0)
             if amounts[oxygen_index] == 0.0 and oxygen_draw > 0.0:
-                raise ResidueInventoryRefusal("knudsen_near_saturation_oxygen_exhausted", "oxygen absent from the weighed charge")
-            return ([-parent_draw[k] for k in parents] + [-oxygen_draw]
-                    + [products[k] for k in gases])
+                raise ResidueInventoryRefusal(
+                    "knudsen_near_saturation_oxygen_exhausted",
+                    "oxygen absent from the weighed charge",
+                )
+            return (
+                [-parent_draw[k] for k in parents]
+                + [-oxygen_draw]
+                + [products[k] for k in gases]
+            )
 
-        while xi < stop:
-            event_indices = [i for i, k in enumerate(parents)
-                             if state[i] > 0.0 and any(term.source.parent_oxide == k for term in terms)]
-            if state[oxygen_index] > 0.0:
+        def commit_state(extent, amounts):
+            nonlocal last_committed
+            identity = (extent, tuple(amounts))
+            if identity == last_committed:
+                return False
+            before = len(omitted_during_run)
+            state_pressures(extent, amounts, accepted=True)
+            last_committed = identity
+            return len(omitted_during_run) > before
+
+        def solve_extent(
+            start: float, start_state: Sequence[float], bound: float
+        ) -> tuple[list[float], float, tuple[int, ...]]:
+            accepted_state = [float(value) for value in start_state]
+            if bound <= start or trajectory.truncated:
+                return accepted_state, start, ()
+            event_indices = [
+                i for i, parent in enumerate(parents)
+                if accepted_state[i] > 0.0
+                and any(term.source.parent_oxide == parent for term in terms)
+            ]
+            if accepted_state[oxygen_index] > 0.0:
                 event_indices.append(oxygen_index)
             events = []
             for index in event_indices:
@@ -1440,27 +2262,110 @@ def integrate_knudsen_residue_inventory(
                 exhausted.terminal = True
                 exhausted.direction = -1
                 events.append(exhausted)
-            solution = solve_ivp(
-                derivative, (xi, stop), state, method="DOP853", events=events,
-                rtol=1e-8, atol=absolute_tolerance,
+            prefix = []
+
+            def record_accepted(extent, amounts):
+                # SciPy checks events at accepted steps. A constant positive
+                # value never triggers root finding or terminates a step.
+                prefix.append((float(extent), amounts.copy()))
+                return 1.0
+
+            events.append(record_accepted)
+            try:
+                solution = solve_ivp(
+                    derivative,
+                    (start, bound),
+                    accepted_state,
+                    method="DOP853",
+                    events=events,
+                    rtol=1e-8,
+                    atol=absolute_tolerance,
+                )
+            except _ResidueChannelOmittedDuringRun as exc:
+                failure = exc
+                columns = prefix
+            else:
+                if not solution.success:
+                    raise ResidueInventoryRefusal(
+                        "knudsen_extent_nonconvergence", solution.message
+                    )
+                failure = None
+                # Only the returned columns include the interpolated terminal
+                # state in place of the step that crossed the depletion event.
+                columns = zip(solution.t, solution.y.T)
+
+            # Advance the retry origin through the accepted prefix. A restart
+            # either advances extent or removes a channel permanently.
+            for extent, amounts in columns:
+                start = float(extent)
+                accepted_state = list(map(float, amounts))
+                removed = commit_state(start, accepted_state)
+                if trajectory.truncated:
+                    return accepted_state, start, ()
+                if removed and (failure is not None or start < solution.t[-1]):
+                    trial_only_omissions.clear()
+                    return solve_extent(start, accepted_state, bound)
+
+            if failure is not None:
+                # Bisection halves the span to the existing cutoff. Thereafter
+                # each retry removes a channel or adds a previously untried
+                # fallback verified at the accepted opening.
+                if (
+                    opening_failure is not None
+                    or bound - start <= 1.0e-10 * max(1.0, abs(stop))
+                ):
+                    removed = commit_state(start, accepted_state)
+                    if trajectory.truncated:
+                        return accepted_state, start, ()
+                    if not removed:
+                        if failure.species in trial_only_omissions:
+                            # The provider failed even at the verified source.
+                            raise ResidueInventoryRefusal(
+                                "channel_missing", failure.species
+                            ) from failure
+                        _current, accepted_active = active_state(accepted_state)
+                        trial_only_omissions[failure.species] = (accepted_active, start)
+                    return solve_extent(start, accepted_state, bound)
+                midpoint = start + (bound - start) / 2.0
+                middle_state, middle_extent, middle_hits = solve_extent(
+                    start, accepted_state, midpoint
+                )
+                if (
+                    middle_extent < midpoint
+                    or middle_hits
+                    or trajectory.truncated
+                ):
+                    return middle_state, middle_extent, middle_hits
+                return solve_extent(midpoint, middle_state, bound)
+            if math.fsum(accepted_state[gas_offset:]) > 0.0:
+                if isinstance(trajectory, _ResidueOmissionTrajectory):
+                    trajectory.has_flux = True
+            hits = tuple(
+                index
+                for index, values in zip(event_indices, solution.t_events)
+                if len(values)
             )
-            if not solution.success:
-                raise ResidueInventoryRefusal("knudsen_extent_nonconvergence", solution.message)
-            state = [float(v) for v in solution.y[:, -1]]
-            xi = float(solution.t[-1])
-            for index, hits in zip(event_indices, solution.t_events):
-                if len(hits):
-                    if index == oxygen_index and xi < stop:
-                        raise ResidueInventoryRefusal(
-                            "knudsen_near_saturation_oxygen_exhausted",
-                            "source-conditioned effusion requires more oxygen than the weighed charge contains",
-                        )
-                    state[index] = 0.0
-            if any(v < -absolute_tolerance for v in state):
+            trial_only_omissions.clear()
+            return accepted_state, start, hits
+
+        while xi < stop:
+            if trajectory.truncated:
+                break
+            state, xi, exhausted_indices = solve_extent(xi, state, stop)
+            for index in exhausted_indices:
+                if index == oxygen_index and xi < stop:
+                    raise ResidueInventoryRefusal(
+                        "knudsen_near_saturation_oxygen_exhausted",
+                        "source-conditioned effusion requires more oxygen than the weighed charge contains",
+                    )
+                state[index] = 0.0
+            if any(value < -absolute_tolerance for value in state):
                 raise ResidueInventoryRefusal("knudsen_inventory_negative")
-            state = [max(0.0, v) for v in state]
+            state = [max(0.0, value) for value in state]
         previous_endpoint, previous_temperature = endpoint, temperature
         if xi >= target:
+            break
+        if trajectory.truncated:
             break
     inventory = dict(zip(parents, state[:oxygen_index]))
     oxygen = state[oxygen_index]
@@ -1468,7 +2373,35 @@ def integrate_knudsen_residue_inventory(
     final_atoms = _atom_totals(inventory, evaporated)
     final_atoms["O"] = oxygen + _atom_totals({}, evaporated).get("O", 0.0)
     closure = _residue_atom_closure(initial_atoms, final_atoms)
-    return KnudsenResidueResult(dict(inventory), dict(evaporated), oxygen, closure, tuple(pO2_steps))
+    result = KnudsenResidueResult(
+        dict(inventory), dict(evaporated), oxygen, closure, tuple(pO2_steps)
+    )
+    trajectory.knudsen_result = result
+    return result
+
+
+def integrate_knudsen_residue_inventory(
+    initial_inventory_mol: Mapping[str, float],
+    channels: Sequence[ResidueChannel],
+    pressure_model: Callable[[Mapping[str, float], float, float], Mapping[str, float]],
+    *,
+    temperature_path: Sequence[tuple[float, float]],
+    measured_mass_loss_fraction: float,
+    near_saturated: bool,
+    source_fO2_log_by_interval: Sequence[float | None],
+    linear_temperature: bool = False,
+) -> KnudsenResidueResult:
+    """Integrate the measured extent while retaining completed gas flux."""
+    return _integrate_knudsen_residue_inventory_once(
+        initial_inventory_mol,
+        channels,
+        pressure_model,
+        temperature_path=temperature_path,
+        measured_mass_loss_fraction=measured_mass_loss_fraction,
+        near_saturated=near_saturated,
+        source_fO2_log_by_interval=source_fO2_log_by_interval,
+        linear_temperature=linear_temperature,
+    )
 
 
 def _hashimoto_point_value(record: Mapping[str, Any]) -> float:
@@ -1585,9 +2518,406 @@ def _translate_recorded_pressure_omissions(
 
 def _append_omission_notices(notices: list[Any], callbacks: Mapping[Any, Any]) -> None:
     for callback in callbacks.values():
-        for notice in getattr(callback, "below_threshold_omission_notices", ()):
+        for notice in (
+            *_residue_below_threshold_omission_notices(callback),
+            *getattr(callback, "engine_omission_notices", ()),
+        ):
             if notice not in notices:
                 notices.append(notice)
+
+
+def _residue_channel_matches_target(
+    target_formula: str, species: str, parent_oxide: str | None
+) -> bool:
+    if target_formula in {species, parent_oxide}:
+        return True
+    if parent_oxide is None:
+        return False
+    try:
+        target_atoms, _target_mass = _formula_terms(target_formula)
+        parent_atoms, _parent_mass = _formula_terms(parent_oxide)
+    except ResidueInventoryRefusal:
+        return False
+    elements = set(target_atoms)
+    return (
+        len(elements) == 1
+        and "O" not in elements
+        and next(iter(elements)) in parent_atoms
+    )
+
+
+def _openimcc_residue_omission_reason(
+    omitted_channels: Sequence[str],
+    engine_notices: Sequence[str] = (),
+    first_omitted_by_channel: Mapping[str, Mapping[str, object]] | None = None,
+    *,
+    truncation_reason: str | None = None,
+) -> str:
+    detail = (
+        "openimcc omitted gas channels: "
+        + ", ".join(sorted(set(omitted_channels)))
+        + "; total mass loss / O-balance is a LOWER BOUND"
+    )
+    notices = tuple(str(notice) for notice in engine_notices if str(notice))
+    if notices:
+        detail += "; engine notice: " + " | ".join(notices)
+    if truncation_reason:
+        detail += f"; trajectory truncated because {truncation_reason}"
+    if first_omitted_by_channel:
+        timing = []
+        for species in sorted(set(omitted_channels)):
+            record = first_omitted_by_channel.get(species)
+            if not isinstance(record, Mapping):
+                continue
+            try:
+                step = int(record["step"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if "time_s" in record:
+                try:
+                    time_s = float(record["time_s"])
+                except (TypeError, ValueError):
+                    continue
+                timing.append(
+                    f"{species} omitted from step {step} "
+                    f"(t = {time_s:.6g} s) onward"
+                )
+            else:
+                location = []
+                for key, label, unit in (
+                    ("extent", "extent", "kg/kg"),
+                    ("temperature_K", "T", "K"),
+                ):
+                    try:
+                        if key in record:
+                            location.append(
+                                f"{label} = {float(record[key]):.6g} {unit}"
+                            )
+                    except (TypeError, ValueError, OverflowError):
+                        continue
+                suffix = f" ({', '.join(location)})" if location else ""
+                timing.append(
+                    f"{species} omitted from step {step}{suffix} onward"
+                )
+        if timing:
+            detail += "; " + "; ".join(timing)
+    return detail
+
+
+def _record_openimcc_residue_omissions(
+    pressure_model: Callable[..., Mapping[str, float]],
+    *,
+    step_number: int | None = None,
+    time_s: float | None = None,
+    trajectory: _ResidueOmissionTrajectory | None = None,
+) -> None:
+    """Record the first integration step that lost each OpenIMCC channel."""
+    if getattr(pressure_model, "engine", None) != "openimcc":
+        return
+    omitted = tuple(
+        sorted(
+            str(species)
+            for species in (getattr(pressure_model, "engine_omitted_channels", ()) or ())
+        )
+    )
+    if not omitted:
+        return
+    context = getattr(pressure_model, "_residue_step_context", None)
+    if isinstance(context, Mapping):
+        try:
+            step_number = int(context.get("step", step_number or 1))
+            if "time_s" in context:
+                time_s = float(context["time_s"])
+            else:
+                time_s = None
+        except (TypeError, ValueError):
+            pass
+    if step_number is None:
+        step_number = 1
+    if time_s is None and not isinstance(context, Mapping):
+        time_s = 0.0
+    first = getattr(pressure_model, "engine_omitted_first_by_channel", None)
+    if not isinstance(first, dict):
+        first = {}
+        pressure_model.engine_omitted_first_by_channel = first
+    for species in omitted:
+        record: dict[str, object] = {"step": int(step_number)}
+        if time_s is not None:
+            record["time_s"] = float(time_s)
+        if isinstance(context, Mapping):
+            for key in ("extent", "temperature_K"):
+                try:
+                    if key in context:
+                        record[key] = float(context[key])
+                except (TypeError, ValueError, OverflowError):
+                    pass
+        first.setdefault(species, record)
+    if trajectory is None:
+        candidate = getattr(pressure_model, "_residue_omission_trajectory", None)
+        trajectory = (
+            candidate if isinstance(candidate, _ResidueOmissionTrajectory) else None
+        )
+    truncation_reason = (
+        trajectory.truncation_reason
+        if isinstance(trajectory, _ResidueOmissionTrajectory)
+        else None
+    )
+    reason = _openimcc_residue_omission_reason(
+        omitted,
+        tuple(sorted(getattr(pressure_model, "engine_notice_texts", ()) or ())),
+        first,
+        truncation_reason=truncation_reason,
+    )
+    notices = list(getattr(pressure_model, "engine_omission_notices", ()) or ())
+    updated = [replace(notice, reason=reason) for notice in notices]
+    if not updated:
+        from simulator.battery.enums import NoticeKind, Quantity
+        from simulator.battery.records import Notice
+
+        updated.append(
+            Notice(
+                kind=NoticeKind.INPUT_OMITTED,
+                affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                reason=reason,
+                origin="engine:openimcc",
+            )
+        )
+    pressure_model.engine_omission_notices = updated
+    if isinstance(trajectory, _ResidueOmissionTrajectory):
+        trajectory.omission_notices[:] = updated
+
+
+def _residue_trajectory_has_flux(pressure_model: object) -> bool:
+    trajectory = getattr(pressure_model, "_residue_omission_trajectory", None)
+    return bool(getattr(trajectory, "has_flux", False))
+
+
+def _residue_trajectory_is_truncated(pressure_model: object) -> bool:
+    trajectory = getattr(pressure_model, "_residue_omission_trajectory", None)
+    return bool(getattr(trajectory, "truncated", False))
+
+
+def _residue_below_threshold_omission_notices(
+    pressure_model: object,
+) -> tuple[Any, ...]:
+    trajectory = getattr(pressure_model, "_residue_omission_trajectory", None)
+    notices: list[Any] = []
+    for notice in (
+        *(getattr(pressure_model, "below_threshold_omission_notices", ()) or ()),
+        *(
+            getattr(trajectory, "below_threshold_flux_omission_notices", ())
+            or ()
+        ),
+    ):
+        if notice not in notices:
+            notices.append(notice)
+    return tuple(notices)
+
+
+def _residue_trajectory_truncation_record(
+    trajectory: object,
+) -> dict[str, object] | None:
+    if not isinstance(trajectory, _ResidueOmissionTrajectory):
+        return None
+    if trajectory.truncation_reason != _OXYGEN_TRAJECTORY_TRUNCATION_REASON:
+        return None
+    return {
+        "reason": trajectory.truncation_reason,
+        "step": trajectory.truncation_step,
+    }
+
+
+def _mark_oxygen_trajectory_truncated(
+    pressure_model: Callable[..., Mapping[str, float]],
+    trajectory: _ResidueOmissionTrajectory | None = None,
+    *,
+    omitted_oxygen_channels: Iterable[str] = (),
+) -> None:
+    omitted_oxygen = set(omitted_oxygen_channels) & _OXYGEN_CHANNELS
+    omitted = getattr(pressure_model, "engine_omitted_channels", None)
+    if omitted_oxygen:
+        if not isinstance(omitted, set):
+            omitted = set(omitted or ())
+            pressure_model.engine_omitted_channels = omitted
+        omitted.update(omitted_oxygen)
+        first = getattr(pressure_model, "engine_omitted_first_by_channel", None)
+        if not isinstance(first, dict):
+            first = {}
+            pressure_model.engine_omitted_first_by_channel = first
+        context = getattr(pressure_model, "_residue_step_context", None)
+        try:
+            step = int(context.get("step", 1)) if isinstance(context, Mapping) else 1
+            time_s = (
+                float(context["time_s"])
+                if isinstance(context, Mapping) and "time_s" in context
+                else None
+            )
+        except (TypeError, ValueError, OverflowError):
+            step, time_s = 1, None
+        for species in omitted_oxygen:
+            record: dict[str, object] = {"step": step}
+            if time_s is not None:
+                record["time_s"] = time_s
+            if isinstance(context, Mapping):
+                for key in ("extent", "temperature_K"):
+                    try:
+                        if key in context:
+                            record[key] = float(context[key])
+                    except (TypeError, ValueError, OverflowError):
+                        pass
+            first.setdefault(species, record)
+    if trajectory is None:
+        candidate = getattr(pressure_model, "_residue_omission_trajectory", None)
+        trajectory = candidate if isinstance(candidate, _ResidueOmissionTrajectory) else None
+    if trajectory is not None:
+        context = getattr(pressure_model, "_residue_step_context", None)
+        try:
+            step = int(context.get("step", 1)) if isinstance(context, Mapping) else 1
+        except (TypeError, ValueError, OverflowError):
+            step = 1
+        trajectory.truncated = True
+        trajectory.truncation_reason = _OXYGEN_TRAJECTORY_TRUNCATION_REASON
+        trajectory.truncation_step = step
+    _record_openimcc_residue_omissions(pressure_model, trajectory=trajectory)
+
+
+def _residue_trajectory_truncation_target_refusal(
+    target_formula: str, truncation: object
+) -> ResidueInventoryRefusal | None:
+    if not isinstance(truncation, Mapping):
+        return None
+    reason = truncation.get("reason")
+    if reason != _OXYGEN_TRAJECTORY_TRUNCATION_REASON:
+        return None
+    try:
+        step = int(truncation["step"])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        step = None
+    detail = (
+        f"{target_formula} later loss is unknown after oxygen-channel truncation"
+        + (f" at step {step}" if step is not None else "")
+    )
+    return ResidueInventoryRefusal(str(reason), detail)
+
+
+def _openimcc_all_channels_omitted_refusal(
+    pressure_model: Callable[..., Mapping[str, float]],
+    channels: Sequence[ResidueChannel],
+) -> ResidueInventoryRefusal | None:
+    if getattr(pressure_model, "engine", None) != "openimcc":
+        return None
+    if _residue_trajectory_has_flux(pressure_model):
+        return None
+    omitted = {
+        str(species)
+        for species in (getattr(pressure_model, "engine_omitted_channels", ()) or ())
+    }
+    if not omitted:
+        return None
+    requested = {channel.species for channel in channels}
+    available = getattr(pressure_model, "engine_available_channels", None)
+    remaining = (
+        requested & set(available)
+        if available is not None
+        else requested - omitted
+    )
+    if remaining:
+        return None
+    detail = _openimcc_residue_omission_reason(
+        tuple(sorted(omitted)),
+        tuple(sorted(getattr(pressure_model, "engine_notice_texts", ()) or ())),
+        getattr(pressure_model, "engine_omitted_first_by_channel", None),
+    )
+    return ResidueInventoryRefusal("engine_omitted_all_channels", detail)
+
+
+def _residue_engine_omitted_target_refusal(
+    target_formula: str,
+    omitted_by_parent: Mapping[str | None, Sequence[str]],
+    *,
+    engine_notices: Sequence[Any] = (),
+    truncation: object = None,
+) -> ResidueInventoryRefusal | None:
+    """Prefer a direct target omission over a run-wide oxygen truncation."""
+    matching = tuple(
+        (None if parent is None else str(parent), str(species))
+        for parent, species_rows in omitted_by_parent.items()
+        for species in species_rows
+        if _residue_channel_matches_target(target_formula, str(species), parent)
+    )
+    if not matching:
+        return _residue_trajectory_truncation_target_refusal(target_formula, truncation)
+    return ResidueInventoryRefusal(
+        f"engine_omitted_channel:{target_formula}",
+        json.dumps(
+            {
+                "target_formula": target_formula,
+                "omitted_channels": tuple(species for _parent, species in matching),
+                "omitted_parents": tuple(parent for parent, _species in matching),
+                "engine_notices": tuple(engine_notices),
+            },
+            sort_keys=True,
+            default=str,
+        ),
+    )
+
+
+def _mass_loss_residue_target_refusal(
+    formula: str, payload: object
+) -> ResidueInventoryRefusal | None:
+    """Check a cached mass-loss result for this oxide or element on the point arm."""
+    if not isinstance(payload, str) or not payload:
+        return None
+    record = json.loads(payload)
+    if not isinstance(record, Mapping):
+        return None
+    truncations = record.get("trajectory_truncation_by_trajectory", {})
+    return _residue_engine_omitted_target_refusal(
+        formula,
+        record.get("engine_omitted_channels_by_parent", {}),
+        engine_notices=record.get("engine_notice_texts", ()),
+        truncation=truncations.get("point") if isinstance(truncations, Mapping) else None,
+    )
+
+
+def _openimcc_residue_pressure_values(
+    base_pressure_bar: Mapping[str, float],
+    channel_parents: Sequence[tuple[str, str | None]],
+    pressure_exponents: Mapping[str, float],
+    log10_pO2_bar: float,
+    *,
+    target_formula: str | None = None,
+    engine_notices: Sequence[str] = (),
+) -> tuple[dict[str, float], tuple[str, ...]]:
+    """Scale present OpenIMCC pressures while keeping omitted channels absent."""
+    omitted = tuple(
+        species
+        for species, _parent in channel_parents
+        if species not in base_pressure_bar
+    )
+    if target_formula is not None:
+        omitted_by_parent: defaultdict[str | None, list[str]] = defaultdict(list)
+        for species, parent in channel_parents:
+            if species in omitted:
+                omitted_by_parent[parent].append(species)
+        refusal = _residue_engine_omitted_target_refusal(
+            target_formula,
+            omitted_by_parent,
+            engine_notices=engine_notices,
+        )
+        if refusal is not None:
+            raise refusal
+    pO2_bar = 10.0**float(log10_pO2_bar)
+    pressures = {
+        species: (
+            float(base_pressure_bar[species])
+            * pO2_bar ** pressure_exponents[species]
+            * PA_PER_BAR
+        )
+        for species, _parent in channel_parents
+        if species in base_pressure_bar
+    }
+    return pressures, omitted
 
 
 def _make_residue_pressure_model(
@@ -1602,8 +2932,12 @@ def _make_residue_pressure_model(
     missing_channels_reason: str,
     caller: str,
     floor_inversion_diagnostics: dict[str, dict[str, object]] | None = None,
+    target_formula: str | None = None,
+    omission_trajectory: _ResidueOmissionTrajectory | None = None,
+    defer_omission_commit: bool = False,
 ) -> Callable[[Mapping[str, float], float], Mapping[str, float]]:
     """Build the engine pressure closure shared by the residue cohorts."""
+    trajectory = omission_trajectory or _ResidueOmissionTrajectory()
     pressure_exponents = {
         str(species): (
             1.0
@@ -1621,8 +2955,22 @@ def _make_residue_pressure_model(
         from simulator.melt_backend import openimcc_bridge
 
         pressure_state_cache: dict[
-            tuple[tuple[str, float], ...], Mapping[str, float]
+            tuple[tuple[str, float], ...],
+            tuple[Mapping[str, float], tuple[str, ...], Callable[..., None]],
         ] = {}
+        omitted_channels = trajectory.omitted_channels
+        omitted_channels_by_parent = trajectory.omitted_channels_by_parent
+        engine_notice_texts = trajectory.engine_notice_texts
+        omission_notices = trajectory.omission_notices
+        omitted_first_by_channel = trajectory.first_by_channel
+        channel_parents = {
+            str(species): (
+                None
+                if reaction[0] is None or not str(reaction[0]).strip()
+                else str(reaction[0])
+            )
+            for species, reaction in gas_channels
+        }
         # Frozen on the first out-of-domain inventory so later steps, whose
         # in-domain moles have moved, do not mint a second wt% flag.
         frozen_spectator_flag: list[str] = []
@@ -1633,8 +2981,8 @@ def _make_residue_pressure_model(
             key = tuple(
                 sorted((str(oxide), float(amount)) for oxide, amount in inventory.items())
             )
-            base_pressure_bar = pressure_state_cache.get(key)
-            if base_pressure_bar is None:
+            cached = pressure_state_cache.get(key)
+            if cached is None:
                 current_composition = {
                     oxide: amount for oxide, amount in key if amount > 0.0
                 }
@@ -1648,14 +2996,6 @@ def _make_residue_pressure_model(
                         "initial_composition_invalid",
                         "no oxide inside the IMCC-SF04 parent basis",
                     )
-                if spectators:
-                    if not frozen_spectator_flag:
-                        frozen_spectator_flag.append(
-                            _residue_spectator_flag(
-                                current_composition, spectators, gas_channels
-                            )
-                        )
-                    engine_flags.add(frozen_spectator_flag[0])
                 try:
                     timeout_s = _ENGINE_OUTER_TIMEOUT_S["openimcc"]
                     state = _cached_isolated_openimcc_state(
@@ -1673,17 +3013,15 @@ def _make_residue_pressure_model(
                         f"{caller} OpenIMCC timeout: {exc}",
                         reason=f"engine_timeout:openimcc:{caller.lower().replace(' ', '_')}",
                     ) from exc
-                engine_flags.update(str(flag) for flag in state.flags)
+                flags = {str(flag) for flag in state.flags}
                 if state.extrapolated:
-                    engine_flags.add("openimcc_extrapolated")
-                engine_metadata.update(
-                    {
-                        "model_id": state.pack_model_id,
-                        "datapack_version": state.pack_version,
-                        "pack_digest": state.pack_digest,
-                        "openimcc_version": state.openimcc_version,
-                    }
-                )
+                    flags.add("openimcc_extrapolated")
+                metadata = {
+                    "model_id": state.pack_model_id,
+                    "datapack_version": state.pack_version,
+                    "pack_digest": state.pack_digest,
+                    "openimcc_version": state.openimcc_version,
+                }
                 base_pressure_bar = openimcc_bridge.evaluate_gas(
                     state.parent_oxide_activities,
                     temperature_K,
@@ -1695,17 +3033,73 @@ def _make_residue_pressure_model(
                         openimcc_bridge.DEFAULT_GAS_PACK_SELECTION
                     ),
                 )
-                pressure_state_cache[key] = base_pressure_bar
-            pO2_bar = 10.0**float(log10_pO2_bar)
-            return {
-                str(species): (
-                    float(base_pressure_bar.get(species, 0.0))
-                    * pO2_bar ** pressure_exponents[str(species)]
-                    * PA_PER_BAR
+                engine_notices = tuple(
+                    str(notice) for notice in getattr(state, "notices", ()) or ()
                 )
-                for species, _reaction in gas_channels
+
+                def publish_state(_logp, _inventory):
+                    if spectators:
+                        if not frozen_spectator_flag:
+                            frozen_spectator_flag.append(
+                                _residue_spectator_flag(
+                                    current_composition, spectators, gas_channels
+                                )
+                            )
+                        engine_flags.add(frozen_spectator_flag[0])
+                    engine_flags.update(flags)
+                    engine_metadata.update(metadata)
+                    engine_notice_texts.update(engine_notices)
+
+                pressure_state_cache[key] = base_pressure_bar, engine_notices, publish_state
+            else:
+                base_pressure_bar, engine_notices, publish_state = cached
+            if defer_omission_commit:
+                pressure_model._on_accepted_evaluation = publish_state
+            else:
+                publish_state(log10_pO2_bar, inventory)
+            pressures, missing = _openimcc_residue_pressure_values(
+                base_pressure_bar,
+                tuple(channel_parents.items()),
+                pressure_exponents,
+                log10_pO2_bar,
+                target_formula=target_formula,
+                engine_notices=engine_notices,
+            )
+            if not defer_omission_commit:
+                omitted_channels.update(missing)
+                for species in missing:
+                    parent = channel_parents.get(species)
+                    omitted_channels_by_parent[parent].add(species)
+                _record_openimcc_residue_omissions(pressure_model)
+            if missing and not defer_omission_commit:
+                from simulator.battery.enums import NoticeKind, Quantity
+                from simulator.battery.records import Notice
+
+                notice = Notice(
+                    kind=NoticeKind.INPUT_OMITTED,
+                    affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                    reason=_openimcc_residue_omission_reason(
+                        tuple(omitted_channels),
+                        engine_notices,
+                        omitted_first_by_channel,
+                    ),
+                    origin="engine:openimcc",
+                )
+                if notice not in omission_notices:
+                    omission_notices.append(notice)
+            return {
+                species: pressure
+                for species, pressure in pressures.items()
+                if species not in omitted_channels
             }
 
+        pressure_model.engine_omitted_channels = omitted_channels
+        pressure_model.engine_omitted_channels_by_parent = omitted_channels_by_parent
+        pressure_model.engine_omitted_first_by_channel = omitted_first_by_channel
+        pressure_model.engine_notice_texts = engine_notice_texts
+        pressure_model.engine_omission_notices = omission_notices
+        pressure_model.engine = "openimcc"
+        pressure_model._residue_omission_trajectory = trajectory
         return pressure_model
 
     if engine == "internal-analytical":
@@ -1725,14 +3119,58 @@ def _make_residue_pressure_model(
         accepted_diagnostics_by_logp: dict[
             float, tuple[dict[str, object], ...]
         ] = {}
+        pending_omission_diagnostics_by_evaluation: dict[
+            tuple[tuple[tuple[str, float], ...], float],
+            tuple[tuple[Any, ...], dict[str, dict[str, Any]], set[str]],
+        ] = {}
 
-        def accept_pressure_diagnostics(log10_pO2_bar: float) -> None:
-            if floor_inversion_diagnostics is None:
-                return
-            for diagnostic in accepted_diagnostics_by_logp.get(log10_pO2_bar, ()):
-                floor_inversion_diagnostics.setdefault(
-                    str(diagnostic["species"]), diagnostic
+        def accept_pressure_diagnostics(
+            log10_pO2_bar: float,
+            inventory: Mapping[str, float] | None = None,
+        ) -> None:
+            key = float(log10_pO2_bar)
+            if floor_inversion_diagnostics is not None:
+                for diagnostic in accepted_diagnostics_by_logp.get(key, ()):
+                    floor_inversion_diagnostics.setdefault(
+                        str(diagnostic["species"]), diagnostic
+                    )
+            pending_key = None
+            if inventory is not None:
+                inventory_key = tuple(
+                    sorted((str(oxide), float(amount)) for oxide, amount in inventory.items())
                 )
+                exact_key = (inventory_key, key)
+                if exact_key in pending_omission_diagnostics_by_evaluation:
+                    pending_key = exact_key
+                else:
+                    matches = [
+                        candidate
+                        for candidate in pending_omission_diagnostics_by_evaluation
+                        if candidate[0] == inventory_key
+                        and abs(candidate[1] - key) <= 1.0e-10
+                    ]
+                    if matches:
+                        pending_key = min(matches, key=lambda item: abs(item[1] - key))
+            else:
+                matches = [
+                    candidate
+                    for candidate in pending_omission_diagnostics_by_evaluation
+                    if abs(candidate[1] - key) <= 1.0e-10
+                ]
+                if matches:
+                    pending_key = matches[-1]
+            pending = (
+                pending_omission_diagnostics_by_evaluation.pop(pending_key)
+                if pending_key is not None
+                else None
+            )
+            if pending is not None:
+                evaluation_notices, evaluation_records, evaluation_noticed = pending
+                for notice in evaluation_notices:
+                    if notice not in omission_notices:
+                        omission_notices.append(notice)
+                omission_records.update(evaluation_records)
+                noticed_omissions.update(evaluation_noticed)
 
         omission_notices: list[Any] = []
         omission_records: dict[str, dict[str, Any]] = {}
@@ -1777,14 +3215,37 @@ def _make_residue_pressure_model(
                     ) * PA_PER_BAR
                 except (OffgasFO2Unavailable, NasaCeaError, OSError) as exc:
                     raise ResidueInventoryRefusal("residue_oxygen_pressure_unavailable", str(exc)) from exc
-            _translate_recorded_pressure_omissions(
-                pressures,
-                response,
-                required,
-                omission_notices,
-                omission_records,
-                noticed_omissions,
-            )
+            if defer_omission_commit:
+                evaluation_notices: list[Any] = []
+                evaluation_records: dict[str, dict[str, Any]] = {}
+                evaluation_noticed: set[str] = set()
+                _translate_recorded_pressure_omissions(
+                    pressures,
+                    response,
+                    required,
+                    evaluation_notices,
+                    evaluation_records,
+                    evaluation_noticed,
+                )
+                evaluation_key = tuple(
+                    sorted((str(oxide), float(amount)) for oxide, amount in inventory.items())
+                )
+                pending_omission_diagnostics_by_evaluation[
+                    (evaluation_key, float(log10_pO2_bar))
+                ] = (
+                    tuple(evaluation_notices),
+                    evaluation_records,
+                    evaluation_noticed,
+                )
+            else:
+                _translate_recorded_pressure_omissions(
+                    pressures,
+                    response,
+                    required,
+                    omission_notices,
+                    omission_records,
+                    noticed_omissions,
+                )
             if floor_inversion_diagnostics is not None:
                 vapor_diagnostic = response.diagnostics.get(
                     "vapor_pressure_diagnostic"
@@ -1843,10 +3304,11 @@ def _make_residue_pressure_model(
                 for species, _reaction in gas_channels
             }
 
-        if floor_inversion_diagnostics is not None:
+        if floor_inversion_diagnostics is not None or defer_omission_commit:
             pressure_model._on_accepted_evaluation = accept_pressure_diagnostics
         pressure_model.below_threshold_omission_notices = omission_notices
         pressure_model.below_threshold_omission_records = omission_records
+        pressure_model._residue_omission_trajectory = trajectory
         return pressure_model
 
     raise ResidueInventoryRefusal(
@@ -3024,6 +4486,20 @@ def _mass_loss_corner_bounds(
     gas_film_length_m: float | None = None,
     buffered_fO2_log: float | None = None,
 ) -> tuple[dict[str, float], dict[str, Any]]:
+    if _residue_trajectory_is_truncated(pressure_model):
+        return {}, {"omitted_after_flux": True}
+    all_omitted = _openimcc_all_channels_omitted_refusal(
+        pressure_model, channels
+    )
+    if all_omitted is not None:
+        raise all_omitted
+    if (
+        getattr(pressure_model, "engine", None) == "openimcc"
+        and not channels
+        and getattr(pressure_model, "engine_omitted_channels", ())
+        and _residue_trajectory_has_flux(pressure_model)
+    ):
+        return {}, {"omitted_after_flux": True}
     terms = _channel_terms(channels)
     oxygen_channels = _residue_oxygen_channels(terms, inventory)
     # At fixed composition P_i is proportional to pO2**nu_i. The closure is
@@ -3060,11 +4536,20 @@ def _mass_loss_corner_bounds(
         raise ResidueInventoryRefusal("mass_loss_corner_order_invalid", str(roots))
     pressures = [pressure_model(inventory, math.log10(root) if root > 0.0 else 0.0)
                  for root in roots]
+    # The oxygen solver skips zero-alpha terms. Check both returned maps
+    # before selecting fluxes, including the supplier-free corner.
+    for returned in pressures:
+        try:
+            _require_active_residue_pressures(pressure_model, terms, inventory, returned)
+        except _ResidueChannelOmittedDuringRun as exc:
+            raise ResidueInventoryRefusal("channel_missing", exc.species) from exc
     selected_pressures = {}
     inventory_caps = {}
     for term, channel in zip(terms, oxygen_channels):
         if (term.source.parent_oxide is None or not channel.active
                 or (channel.species not in unsourced and not include_sourced)):
+            continue
+        if channel.species not in unsourced and term.source.alpha == 0.0:
             continue
         index = 0 if channel.pO2_exponent <= 0.0 else 1
         if roots[index] == 0.0 and channel.pO2_exponent < 0.0:
@@ -3084,7 +4569,7 @@ def _mass_loss_corner_bounds(
         term.source, alpha=(1.0 if term.source.species in unsourced else term.source.alpha)
         if term.source.species in selected_pressures else 0.0,
         alpha_source="worst-corner envelope; sourced alphas retained",
-    )) for term in terms)
+    )) for term in terms if term.source.species in selected_pressures)
     rates = _finite_step_fluxes(
         bound_terms, inventory, temperature_K=temperature_K, area_m2=area_m2,
         pressures_Pa=selected_pressures, include_below_threshold=True,
@@ -3092,11 +4577,18 @@ def _mass_loss_corner_bounds(
         carrier_gas=carrier_gas,
         gas_film_length_m=gas_film_length_m,
     )
-    bounds = {
-        term.source.species: rates.get(term.source.species, 0.0)
-        * duration_s * term.oxide_per_product_kg
-        for term in terms if term.source.species in selected_pressures
-    }
+    bounds = {}
+    for term in terms:
+        species = term.source.species
+        if species not in selected_pressures:
+            continue
+        if species not in rates:
+            raise ResidueInventoryRefusal(
+                "residue_flux_channel_missing", species
+            )
+        bounds[species] = (
+            rates[species] * duration_s * term.oxide_per_product_kg
+        )
     bounds.update(inventory_caps)
     return bounds, {"pO2_low_bar": low, "pO2_high_bar": high,
                     "inventory_capped_channels": sorted(inventory_caps)}
@@ -3229,6 +4721,7 @@ def predict_knudsen_residue_composition(
         "oxygen_sources": oxygen_sources,
     }
     pressure_callbacks: dict[float, Callable[..., Mapping[str, float]]] = {}
+    diagnostic_pressure_callbacks: dict[float, Callable[..., Mapping[str, float]]] = {}
     try:
         try:
             from openimcc import load_gas_datapack
@@ -3240,39 +4733,181 @@ def predict_knudsen_residue_composition(
         gas_channels, omissions = _openimcc_gas_channels_and_omission_notices(tuple(initial), gas_pack)
         if omissions:
             raise ResidueInventoryRefusal("residue_gas_channel_missing", str(omissions))
+        active_gas_channels = list(gas_channels)
         channels = tuple(ResidueChannel(str(s), str(s), parent, 1.0,
                         "near-saturated molecular effusion; common orifice factor cancels")
                          for s, (parent, _, _) in gas_channels)
         flags, metadata = set(), {}
+        diagnostic_flags, diagnostic_metadata = set(), {}
+        target_formula = reference.identity.species.formula
+        if not any(
+            _residue_channel_matches_target(
+                str(target_formula), str(species), parent
+            )
+            for species, (parent, _n, _o2) in gas_channels
+        ):
+            raise ResidueInventoryRefusal("residue_gas_channels_missing")
 
-        def pressure_model(inventory, logp, temperature_K):
-            if temperature_K not in pressure_callbacks:
-                pressure_callbacks[temperature_K] = _make_residue_pressure_model(
-                    engine, gas_channels, gas_pack, temperature_K=temperature_K,
-                    total_pressure_Pa=_located_point(environment.total_pressure_Pa) or 0.0,
-                    engine_metadata=metadata, engine_flags=flags,
-                    missing_channels_reason="residue_pressure_channels_missing",
-                    caller="Knudsen residue prediction",
+        def make_pressure_model(callbacks, arm_metadata, arm_flags):
+            trajectory = _ResidueOmissionTrajectory()
+
+            def pressure_model(inventory, logp, temperature_K):
+                if temperature_K not in callbacks:
+                    callbacks[temperature_K] = _make_residue_pressure_model(
+                        engine, active_gas_channels, gas_pack,
+                        temperature_K=temperature_K,
+                        total_pressure_Pa=(
+                            _located_point(environment.total_pressure_Pa) or 0.0
+                        ),
+                        engine_metadata=arm_metadata,
+                        engine_flags=arm_flags,
+                        missing_channels_reason="residue_pressure_channels_missing",
+                        caller="Knudsen residue prediction",
+                        target_formula=None,
+                        omission_trajectory=trajectory,
+                        defer_omission_commit=True,
+                    )
+                callback = callbacks[temperature_K]
+                step_context = getattr(
+                    pressure_model, "_residue_step_context", None
                 )
-            return pressure_callbacks[temperature_K](inventory, logp)
+                if isinstance(step_context, Mapping):
+                    callback._residue_step_context = step_context
+                pressures = callback(inventory, logp)
+                accepted_callback = getattr(
+                    callback, "_on_accepted_evaluation", None
+                )
+                if callable(accepted_callback):
+                    pressure_model._on_accepted_evaluation = accepted_callback
+                omitted = getattr(pressure_model, "engine_omitted_channels", None)
+                if omitted is not None:
+                    omitted.update(
+                        getattr(callback, "engine_omitted_channels", ()) or ()
+                    )
+                by_parent = getattr(
+                    pressure_model, "engine_omitted_channels_by_parent", None
+                )
+                for parent, species in (
+                    getattr(callback, "engine_omitted_channels_by_parent", {}) or {}
+                ).items():
+                    if parent is not None:
+                        by_parent.setdefault(parent, set()).update(species)
+                notices = getattr(pressure_model, "engine_notice_texts", None)
+                if notices is not None:
+                    notices.update(
+                        getattr(callback, "engine_notice_texts", ()) or ()
+                    )
+                first = getattr(callback, "engine_omitted_first_by_channel", {}) or {}
+                for species, record in first.items():
+                    if isinstance(record, Mapping):
+                        trajectory.first_by_channel.setdefault(str(species), dict(record))
+                for notice in getattr(callback, "engine_omission_notices", ()) or ():
+                    if notice not in trajectory.omission_notices:
+                        trajectory.omission_notices.append(notice)
+                available = getattr(
+                    pressure_model, "engine_available_channels", None
+                )
+                if available is None:
+                    pressure_model.engine_available_channels = set(pressures)
+                return {
+                    species: pressure
+                    for species, pressure in pressures.items()
+                    if species not in trajectory.omitted_channels
+                }
+
+            if engine == "openimcc":
+                pressure_model.engine = "openimcc"
+                pressure_model.engine_available_channels = {
+                    channel.species for channel in channels
+                }
+                pressure_model.engine_omitted_channels = trajectory.omitted_channels
+                pressure_model.engine_omitted_channels_by_parent = (
+                    trajectory.omitted_channels_by_parent
+                )
+                pressure_model.engine_omitted_first_by_channel = (
+                    trajectory.first_by_channel
+                )
+                pressure_model.engine_notice_texts = trajectory.engine_notice_texts
+                pressure_model.engine_omission_notices = trajectory.omission_notices
+                pressure_model._residue_omission_trajectory = trajectory
+            else:
+                pressure_model._residue_omission_trajectory = trajectory
+            return pressure_model
+
+        primary_pressure_model = make_pressure_model(
+            pressure_callbacks, metadata, flags
+        )
+        diagnostic_pressure_model = make_pressure_model(
+            diagnostic_pressure_callbacks,
+            diagnostic_metadata,
+            diagnostic_flags,
+        )
 
         kwargs = dict(temperature_path=path, measured_mass_loss_fraction=target,
                       near_saturated=True, source_fO2_log_by_interval=source_logs)
-        primary = integrate_knudsen_residue_inventory(initial, channels, pressure_model, **kwargs)
+        primary = integrate_knudsen_residue_inventory(
+            initial, channels, primary_pressure_model, **kwargs
+        )
+        primary_trajectory = primary_pressure_model._residue_omission_trajectory
         composition = _hashimoto_project_oxide_wt_pct(primary.residue_mol)
         diagnostic = {}
         try:
-            linear = integrate_knudsen_residue_inventory(initial, channels, pressure_model, **kwargs, linear_temperature=True)
+            linear = integrate_knudsen_residue_inventory(
+                initial, channels, diagnostic_pressure_model, **kwargs,
+                linear_temperature=True,
+            )
             linear_composition = _hashimoto_project_oxide_wt_pct(linear.residue_mol)
             diagnostic = {"composition_wt_pct": linear_composition,
                           "difference_from_step_hold_wt_pct": {k: linear_composition[k] - v for k, v in composition.items()}}
+            diagnostic_trajectory = (
+                diagnostic_pressure_model._residue_omission_trajectory
+            )
+            diagnostic_by_parent = {
+                str(parent): tuple(sorted(species))
+                for parent, species in diagnostic_trajectory.omitted_channels_by_parent.items()
+                if parent is not None and species
+            }
+            if diagnostic_by_parent:
+                diagnostic["engine_omitted_channels_by_parent"] = diagnostic_by_parent
+            if diagnostic_trajectory.engine_notice_texts:
+                diagnostic["engine_notice_texts"] = tuple(sorted(
+                    diagnostic_trajectory.engine_notice_texts
+                ))
+            if diagnostic_trajectory.first_by_channel:
+                diagnostic["engine_omitted_first_by_channel"] = {
+                    species: dict(record)
+                    for species, record in diagnostic_trajectory.first_by_channel.items()
+                }
         except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
             diagnostic = {"refusal": getattr(exc, "reason", str(exc))}
+            diagnostic_trajectory = diagnostic_pressure_model._residue_omission_trajectory
+            if diagnostic_trajectory.omitted_channels_by_parent:
+                diagnostic["engine_omitted_channels_by_parent"] = {
+                    str(parent): tuple(sorted(species))
+                    for parent, species in diagnostic_trajectory.omitted_channels_by_parent.items()
+                    if parent is not None and species
+                }
+        diagnostic_notices = list(diagnostic_trajectory.omission_notices)
+        _append_omission_notices(diagnostic_notices, diagnostic_pressure_callbacks)
+        if diagnostic_notices:
+            diagnostic["notices"] = tuple(diagnostic_notices)
         _append_omission_notices(notices, pressure_callbacks)
+        for notice in primary_trajectory.omission_notices:
+            if notice not in notices:
+                notices.append(notice)
         formula_oxygen_atoms_mol = math.fsum(
             amount * _formula_terms(oxide)[0].get("O", 0.0)
             for oxide, amount in primary.residue_mol.items()
         )
+        omitted_by_parent = {
+            str(parent): tuple(sorted(species))
+            for parent, species in primary_trajectory.omitted_channels_by_parent.items()
+            if parent is not None and species
+        }
+        trajectory_truncation = _residue_trajectory_truncation_record(
+            primary_trajectory
+        )
+        engine_notice_texts = primary_trajectory.engine_notice_texts
         return {
             "composition_wt_pct": composition, "linear_temperature_diagnostic": diagnostic,
             "measured_mass_loss_fraction": target, "temperature_path": path,
@@ -3286,6 +4921,23 @@ def predict_knudsen_residue_composition(
             "atom_closure_mol": dict(primary.atom_closure_mol),
             "escaped_mass_fraction": math.fsum(n * _formula_terms(s)[1] for s, n in primary.evaporated_mol.items()) / math.fsum(n * _formula_terms(s)[1] for s, n in initial.items()),
             "engine_flags": tuple(sorted(flags)), "engine_metadata": metadata,
+            **(
+                {
+                    "engine_omitted_channels_by_parent": omitted_by_parent
+                }
+                if omitted_by_parent
+                else {}
+            ),
+            **(
+                {"engine_notice_texts": tuple(sorted(engine_notice_texts))}
+                if engine_notice_texts
+                else {}
+            ),
+            **(
+                {"trajectory_truncation": trajectory_truncation}
+                if trajectory_truncation is not None
+                else {}
+            ),
         }
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
         _append_omission_notices(notices, pressure_callbacks)
@@ -4311,30 +5963,123 @@ def _predict_mass_loss_fraction_after_duration(
     corner_records = []
     inventory_capped_channels = set()
     alpha_records: dict[tuple[str, float], dict[str, Any]] = {}
+    trajectory_states = {
+        "preheat": _ResidueOmissionTrajectory(),
+        "point": _ResidueOmissionTrajectory(),
+        "joint": _ResidueOmissionTrajectory(),
+    }
     # The shared callback names residue composition for Knudsen and Hashimoto.
     # This path keeps those notices and retargets only the mass-loss quantity.
     omission_notices: list[Any] = []
+    omission_notices_by_trajectory: dict[str, list[Any]] = {
+        name: [] for name in trajectory_states
+    }
     omission_records: dict[str, list[dict[str, Any]]] = {}
+    omission_records_by_trajectory: dict[
+        str, dict[str, list[dict[str, Any]]]
+    ] = {name: {} for name in trajectory_states}
+    engine_omitted_channels_by_parent: defaultdict[str, set[str]] = defaultdict(set)
+    engine_omitted_first_by_channel: dict[str, dict[str, object]] = {}
+    engine_notice_texts: set[str] = set()
+    engine_notice_texts_by_trajectory: dict[str, set[str]] = {
+        name: set() for name in trajectory_states
+    }
+    trajectory_truncation_by_trajectory: dict[str, dict[str, object]] = {}
+    engine_omitted_channels_by_parent_by_trajectory: dict[
+        str, defaultdict[str, set[str]]
+    ] = {}
+    engine_omitted_first_by_channel_by_trajectory: dict[
+        str, dict[str, dict[str, object]]
+    ] = {}
+    trajectory_clocks = {name: [0, 0.0] for name in trajectory_states}
 
-    def retain_omissions(pressure_model: object) -> None:
+    def retain_omissions(
+        pressure_model: object, trajectory_name: str, *, accepted_point: bool
+    ) -> None:
         from simulator.battery.enums import Quantity
 
-        for notice in getattr(pressure_model, "below_threshold_omission_notices", ()) or ():
+        truncation = _residue_trajectory_truncation_record(
+            getattr(pressure_model, "_residue_omission_trajectory", None)
+        )
+        if truncation is not None:
+            trajectory_truncation_by_trajectory[trajectory_name] = truncation
+
+        trajectory_channels = engine_omitted_channels_by_parent_by_trajectory.setdefault(
+            trajectory_name, defaultdict(set)
+        )
+        trajectory_first = engine_omitted_first_by_channel_by_trajectory.setdefault(
+            trajectory_name, {}
+        )
+
+        for notice in (
+            *_residue_below_threshold_omission_notices(pressure_model),
+            *(getattr(pressure_model, "engine_omission_notices", ()) or ()),
+        ):
             adapted = replace(
                 notice, affected_quantities=(Quantity.MASS_LOSS_FRACTION,)
             )
-            if adapted not in omission_notices:
+            notices = omission_notices_by_trajectory[trajectory_name]
+            if adapted not in notices:
+                notices.append(adapted)
+            if accepted_point and adapted not in omission_notices:
                 omission_notices.append(adapted)
         for formula, record in (
             getattr(pressure_model, "below_threshold_omission_records", {}) or {}
         ).items():
-            bucket = omission_records.setdefault(str(formula), [])
+            formula = str(formula)
             copied = dict(record)
-            if copied not in bucket:
-                bucket.append(copied)
+            trajectory_bucket = omission_records_by_trajectory[
+                trajectory_name
+            ].setdefault(formula, [])
+            if copied not in trajectory_bucket:
+                trajectory_bucket.append(copied)
+            if accepted_point:
+                bucket = omission_records.setdefault(formula, [])
+                if copied not in bucket:
+                    bucket.append(copied)
+        for parent, species in (
+            getattr(pressure_model, "engine_omitted_channels_by_parent", {}) or {}
+        ).items():
+            if parent is not None:
+                trajectory_channels[str(parent)].update(str(item) for item in species)
+                if accepted_point:
+                    engine_omitted_channels_by_parent[str(parent)].update(
+                        str(item) for item in species
+                    )
+        for species, first in (
+            getattr(pressure_model, "engine_omitted_first_by_channel", {}) or {}
+        ).items():
+            if isinstance(first, Mapping):
+                trajectory_first.setdefault(str(species), dict(first))
+                if accepted_point:
+                    engine_omitted_first_by_channel.setdefault(str(species), dict(first))
+        current_notice_texts = {
+            str(notice)
+            for notice in getattr(pressure_model, "engine_notice_texts", ()) or ()
+        }
+        engine_notice_texts_by_trajectory[trajectory_name].update(
+            current_notice_texts
+        )
+        if accepted_point:
+            engine_notice_texts.update(current_notice_texts)
+
+    def omission_notice_records(trajectory_name: str) -> list[dict[str, str]]:
+        return [
+            {
+                "kind": notice.kind.value,
+                "reason": notice.reason,
+                "origin": notice.origin,
+            }
+            for notice in omission_notices_by_trajectory[trajectory_name]
+        ]
 
     def omission_payload() -> str | None:
-        if not omission_notices and not omission_records:
+        if (
+            not any(omission_notices_by_trajectory.values())
+            and not any(omission_records_by_trajectory.values())
+            and not any(engine_omitted_channels_by_parent_by_trajectory.values())
+            and not trajectory_truncation_by_trajectory
+        ):
             return None
         return json.dumps(
             {
@@ -4346,7 +6091,57 @@ def _predict_mass_loss_fraction_after_duration(
                     }
                     for notice in omission_notices
                 ],
+                "notices_by_trajectory": {
+                    name: omission_notice_records(name)
+                    for name in omission_notices_by_trajectory
+                },
                 "records": omission_records,
+                "records_by_trajectory": omission_records_by_trajectory,
+                "engine_omitted_channels_by_parent": {
+                    parent: tuple(sorted(species))
+                    for parent, species in engine_omitted_channels_by_parent.items()
+                },
+                "engine_omitted_channels_by_parent_by_trajectory": {
+                    trajectory: {
+                        parent: tuple(sorted(species))
+                        for parent, species in by_parent.items()
+                    }
+                    for trajectory, by_parent in (
+                        engine_omitted_channels_by_parent_by_trajectory.items()
+                    )
+                },
+                **(
+                    {
+                        "engine_omitted_first_by_channel": (
+                            engine_omitted_first_by_channel
+                        )
+                    }
+                    if engine_omitted_first_by_channel
+                    else {}
+                ),
+                **(
+                    {
+                        "engine_omitted_first_by_channel_by_trajectory": (
+                            engine_omitted_first_by_channel_by_trajectory
+                        )
+                    }
+                    if engine_omitted_first_by_channel_by_trajectory
+                    else {}
+                ),
+                "engine_notice_texts": tuple(sorted(engine_notice_texts)),
+                "engine_notice_texts_by_trajectory": {
+                    name: tuple(sorted(texts))
+                    for name, texts in engine_notice_texts_by_trajectory.items()
+                },
+                **(
+                    {
+                        "trajectory_truncation_by_trajectory": (
+                            trajectory_truncation_by_trajectory
+                        )
+                    }
+                    if trajectory_truncation_by_trajectory
+                    else {}
+                ),
             },
             sort_keys=True,
         )
@@ -4363,6 +6158,12 @@ def _predict_mass_loss_fraction_after_duration(
         rectangle: bool = False, zero_background: bool = False,
         capture_assumed_alpha_loss: bool = False,
     ) -> tuple[Mapping[str, float], float]:
+        trajectory_name = (
+            "preheat" if rectangle else "joint" if zero_background else "point"
+        )
+        omission_trajectory = trajectory_states[trajectory_name]
+        if omission_trajectory.truncated:
+            return inventory, 0.0
         at_fits = _mass_loss_sourced_alphas(experiment, source_document or {}, at_K)
         assumed_alpha_species: set[str] = set()
         for species, fit in at_fits.items():
@@ -4421,7 +6222,14 @@ def _predict_mass_loss_fraction_after_duration(
             total_pressure_Pa=total_pressure_Pa, engine_metadata=metadata,
             engine_flags=flags, missing_channels_reason="residue_pressure_channels_missing",
             caller="Mass-loss residue prediction",
+            omission_trajectory=omission_trajectory,
         )
+        steps = min(
+            _HASHIMOTO_N_CAP,
+            max(1, math.ceil(seconds / float(_SECONDS_PER_MINUTE))),
+        )
+        step_offset, time_offset_s = trajectory_clocks[trajectory_name]
+
         def measure(incoming, active_channels, area, duration):
             segment_unsourced = tuple(
                 channel.species for channel in active_channels
@@ -4436,20 +6244,22 @@ def _predict_mass_loss_fraction_after_duration(
                 gas_film_length_m=gas_film_length_m,
                 buffered_fO2_log=method_decision.buffered_fO2_log,
             )
+            if corners.get("omitted_after_flux"):
+                return
             inventory_capped_channels.update(corners["inventory_capped_channels"])
             target = preheat_bounds_by_channel
             for species, amount in bounds.items():
                 target[species] += amount
             corner_records.append(corners)
 
+        accepted_point = False
         try:
             result = _hashimoto_integrate_geometry(
                 inventory, channels, pressure_model, temperature_K=at_K,
                 duration_s=seconds,
-                steps=min(
-                    _HASHIMOTO_N_CAP,
-                    max(1, math.ceil(seconds / float(_SECONDS_PER_MINUTE))),
-                ),
+                steps=steps,
+                step_offset=step_offset,
+                time_offset_s=time_offset_s,
                 geometry_policy_id="sphere_constant" if rectangle else "sphere_shrinking",
                 initial_area_m2=area_m2, initial_sample_mass_kg=sample_mass_kg,
                 background_pressure_Pa=_species_far_field_background_Pa(
@@ -4475,18 +6285,40 @@ def _predict_mass_loss_fraction_after_duration(
             )
             if result.refusal is not None:
                 raise result.refusal
+            all_omitted = _openimcc_all_channels_omitted_refusal(
+                pressure_model, channels
+            )
+            if all_omitted is not None and not _residue_trajectory_has_flux(
+                pressure_model
+            ):
+                raise all_omitted
+            trajectory_clocks[trajectory_name][0] += steps
+            trajectory_clocks[trajectory_name][1] += seconds
             terms = _channel_terms(channels)
             parent_loss = {
-                term.source.species: result.evaporated_mol.get(term.source.species, 0.0)
+                term.source.species: result.evaporated_mol[term.source.species]
                 * term.parent_moles_per_product * _formula_terms(term.source.parent_oxide)[1]
-                for term in terms if term.source.parent_oxide is not None
+                for term in terms
+                if term.source.parent_oxide is not None
+                and term.source.species in result.evaporated_mol
             }
             if capture_assumed_alpha_loss:
+                omitted_channels = set(
+                    getattr(pressure_model, "engine_omitted_channels", ()) or ()
+                )
                 for species in assumed_alpha_species:
-                    assumed_alpha_loss_by_channel[species] += parent_loss.get(species, 0.0)
+                    if species in parent_loss:
+                        assumed_alpha_loss_by_channel[species] += parent_loss[species]
+                    elif species not in omitted_channels:
+                        assumed_alpha_loss_by_channel[species] += 0.0
+            accepted_point = trajectory_name == "point"
             return result.inventory_mol, math.fsum(parent_loss.values())
         finally:
-            retain_omissions(pressure_model)
+            # Keep attempted diagnostics per arm. Only a completed point
+            # segment contributes observations to the reported trajectory.
+            retain_omissions(
+                pressure_model, trajectory_name, accepted_point=accepted_point
+            )
 
     # The unknown preheat is an upper rectangle only: do not debit it as a
     # measured trajectory. All its removal, not just unsourced channels, joins B.
@@ -4573,9 +6405,11 @@ def _predict_mass_loss_fraction_after_duration(
                 if name in preheat_bounds_by_channel:
                     preheat_bounds_by_channel[name] *= scale
         preheat_bound_kg = math.fsum(preheat_bounds_by_channel.values())
-        if preheat_unavailable is not None:
-            preheat_bound_kg = sample_mass_kg
         point_loss_kg = documented_loss_kg
+        # Every included channel contributes nonnegative mass loss and oxygen
+        # release. An omitted channel's uncomputed mass and O2 share are also
+        # nonnegative, so this sum is a lower bound; the absent channel itself
+        # is never assigned zero.
         assumed_alpha_total_kg = math.fsum(assumed_alpha_loss_by_channel.values())
         assumed_alpha_fraction = (
             assumed_alpha_total_kg / point_loss_kg if point_loss_kg > 0.0 else None
@@ -4615,6 +6449,16 @@ def _predict_mass_loss_fraction_after_duration(
             "joint_arm_loss_kg_non_gating": joint_loss_kg if joint_refusal is None else None,
             "joint_arm_refusal_non_gating": joint_refusal,
             "joint_arm_background_pressure_Pa": 0.0,
+            **(
+                {"joint_arm_omission_notices": omission_notice_records("joint")}
+                if omission_notices_by_trajectory["joint"]
+                else {}
+            ),
+            **(
+                {"preheat_arm_omission_notices": omission_notice_records("preheat")}
+                if omission_notices_by_trajectory["preheat"]
+                else {}
+            ),
             "corner_steps": len(corner_records),
             "corner_ordering_verified": all(c["pO2_low_bar"] <= c["pO2_high_bar"] for c in corner_records),
             "pO2_corner_ranges_bar": {
@@ -4624,6 +6468,46 @@ def _predict_mass_loss_fraction_after_duration(
             "inventory_capped_channels": sorted(inventory_capped_channels),
             "inventory_bound_kg_by_parent": inventory_bounds_by_parent,
         }
+        preheat_trajectory = trajectory_states["preheat"]
+        # Test the retained lower bound before substituting a full-mass
+        # envelope for an unavailable diagnostic.
+        if preheat_trajectory.truncated or preheat_trajectory.omitted_channels:
+            from simulator.battery.enums import NoticeKind, Quantity
+            from simulator.battery.records import Notice
+
+            lower_fraction = (
+                preheat_bound_kg / point_loss_kg if point_loss_kg > 0.0 else None
+            )
+            diagnostics = {
+                "reason": "preheat_bound_not_negligible",
+                "preheat_bound_incomplete_due_to_omission": True,
+                "preheat_bound_lower_kg": preheat_bound_kg,
+                "point_loss_kg": point_loss_kg,
+                "preheat_bound_lower_fraction": lower_fraction,
+                "preheat_trajectory_truncated": preheat_trajectory.truncated,
+                "preheat_omitted_channels": tuple(
+                    sorted(preheat_trajectory.omitted_channels)
+                ),
+                **evidence,
+            }
+            notice = Notice(
+                kind=NoticeKind.INPUT_OMITTED,
+                affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
+                reason=(
+                    "preheat_bound_incomplete_due_to_omission; the retained "
+                    "preheat sum is a lower bound and cannot certify the "
+                    f"1% gate; lower_fraction={lower_fraction!r}"
+                ),
+                origin="residue:mass_loss_preheat_bound",
+            )
+            if notice not in omission_notices:
+                omission_notices.append(notice)
+            raise ResidueInventoryRefusal(
+                "preheat_bound_not_negligible",
+                json.dumps(diagnostics, sort_keys=True),
+            )
+        if preheat_unavailable is not None:
+            preheat_bound_kg = sample_mass_kg
         try:
             diagnostics = _mass_loss_bound_gate(
                 preheat_bound_kg, point_loss_kg, uncertainty_kg,
@@ -4897,6 +6781,8 @@ def _hashimoto_integrate_geometry(
     gas_film_length_m: float | None = None,
     buffered_fO2_log: float | None = None,
     on_step: Callable[[Mapping[str, float], Sequence[ResidueChannel], float, float], None] | None = None,
+    step_offset: int = 0,
+    time_offset_s: float = 0.0,
 ) -> _HashimotoGeometryIntegration:
     inventory = {str(oxide): float(amount) for oxide, amount in initial_inventory_mol.items()}
     sample_total_mol = math.fsum(inventory.values())
@@ -4917,7 +6803,7 @@ def _hashimoto_integrate_geometry(
     exhausted_mol: dict[str, float] = {}
     exhaustion_notices: list[dict[str, float | int | str]] = []
     refusal: ResidueEngineNonconvergence | None = None
-    elapsed_s = 0.0
+    elapsed_s = float(time_offset_s)
     pO2_balance_floor_steps = 0
     pO2_balance_floor_first_step: int | None = None
     pO2_balance_floor_time_s = 0.0
@@ -4974,6 +6860,11 @@ def _hashimoto_integrate_geometry(
             or channel.parent_oxide not in exhausted_mol
         )
         area_m2 = area_for_current_inventory()
+        if getattr(pressure_model, "engine", None) == "openimcc":
+            pressure_model._residue_step_context = {
+                "step": step_number,
+                "time_s": elapsed_s,
+            }
         step = integrate_residue_inventory(
             inventory,
             active_channels,
@@ -5020,12 +6911,27 @@ def _hashimoto_integrate_geometry(
                     ),
                 )
             )
+        available_species = getattr(
+            pressure_model, "engine_available_channels", None
+        )
+        if available_species is not None:
+            active_channels = tuple(
+                channel
+                for channel in active_channels
+                if channel.species in available_species
+            )
         if on_step is not None:
             on_step(inventory, active_channels, area_m2, duration)
         inventory = dict(step.residue_mol)
         for species, amount in step.evaporated_mol.items():
             evaporated_mol[str(species)] += float(amount)
         buffer_oxygen_exchange_mol += float(step.buffer_oxygen_exchange_mol)
+        if any(float(amount) > 0.0 for amount in step.evaporated_mol.values()):
+            omission_state = getattr(
+                pressure_model, "_residue_omission_trajectory", None
+            )
+            if isinstance(omission_state, _ResidueOmissionTrajectory):
+                omission_state.has_flux = True
         pO2_steps.extend(
             float(value) for value in step.pO2_bar_by_step if value is not None
         )
@@ -5038,9 +6944,14 @@ def _hashimoto_integrate_geometry(
             pO2_balance_floor_first_step = step_number
             pO2_balance_floor_pO2_bar = step.pO2_balance_floor_pO2_bar
 
-    for step_number in range(1, steps + 1):
+    for local_step in range(1, steps + 1):
+        step_number = step_offset + local_step
+        if _residue_trajectory_is_truncated(pressure_model):
+            break
         try:
             advance(dt_s, step_number=step_number, substep=0)
+            if _residue_trajectory_is_truncated(pressure_model):
+                break
             elapsed_s += dt_s
         except ResidueEngineNonconvergence as exc:
             # Retry the failed interval at half size, completing both halves
@@ -5050,6 +6961,8 @@ def _hashimoto_integrate_geometry(
             for substep in (1, 2):
                 try:
                     advance(half_dt_s, step_number=step_number, substep=substep)
+                    if _residue_trajectory_is_truncated(pressure_model):
+                        break
                     elapsed_s += half_dt_s
                 except ResidueEngineNonconvergence as retry_exc:
                     exc = retry_exc
@@ -5232,22 +7145,26 @@ def _hashimoto_run_setup(
     if not any(channel.parent_oxide for channel in common_channels):
         raise ResidueInventoryRefusal("hashimoto_common_unity_channels_missing")
     engine_floor_inversion_diagnostics: dict[str, dict[str, object]] = {}
-    pressure_model = _make_residue_pressure_model(
-        engine,
-        gas_channels,
-        gas_pack,
-        temperature_K=temperature_K,
-        total_pressure_Pa=total_pressure_Pa,
-        engine_metadata=engine_metadata,
-        engine_flags=set(),
-        missing_channels_reason="hashimoto_internal_analytical_channels_missing",
-        caller="Hashimoto residue cohort",
-        floor_inversion_diagnostics=(
-            engine_floor_inversion_diagnostics
-            if engine == "internal-analytical"
-            else None
-        ),
-    )
+    def pressure_model_factory(
+        omission_trajectory: _ResidueOmissionTrajectory,
+    ) -> Callable[..., Mapping[str, float]]:
+        return _make_residue_pressure_model(
+            engine,
+            gas_channels,
+            gas_pack,
+            temperature_K=temperature_K,
+            total_pressure_Pa=total_pressure_Pa,
+            engine_metadata=engine_metadata,
+            engine_flags=set(),
+            missing_channels_reason="hashimoto_internal_analytical_channels_missing",
+            caller="Hashimoto residue cohort",
+            floor_inversion_diagnostics=(
+                engine_floor_inversion_diagnostics
+                if engine == "internal-analytical"
+                else None
+            ),
+            omission_trajectory=omission_trajectory,
+        )
     return _HashimotoRunSetup(
         experiment_id=experiment_id,
         temperature_K=temperature_K,
@@ -5265,7 +7182,7 @@ def _hashimoto_run_setup(
         common_liquid_rows=tuple(common_liquid_rows),
         catalog_matches=catalog_matches,
         alpha_specs=alpha_specs,
-        pressure_model=pressure_model,
+        pressure_model_factory=pressure_model_factory,
         engine_floor_inversion_diagnostics=engine_floor_inversion_diagnostics,
     )
 
@@ -5375,7 +7292,7 @@ def _predict_hashimoto_residue_cohort(
         row_by_channel = {str(row["channel"]): dict(row) for row in setup.liquid_rows}
         common_channels = setup.common_channels
         common_alpha_records = setup.common_alpha_records
-        pressure_model = setup.pressure_model
+        pressure_model_factory = setup.pressure_model_factory
         engine_floor_inversion_diagnostics = setup.engine_floor_inversion_diagnostics
         runtime_channels: list[ResidueChannel] = []
         runtime_alpha_records: list[dict[str, Any]] = []
@@ -5476,6 +7393,10 @@ def _predict_hashimoto_residue_cohort(
             refinement_differences_by_geometry: dict[str, tuple[dict[str, float | int], ...]] = {}
             refinement_status_by_geometry: dict[str, str] = {}
             refinement_accepted_steps_by_geometry: dict[str, int] = {}
+            accepted_trajectory_by_geometry: dict[
+                str, _ResidueOmissionTrajectory
+            ] = {}
+            accepted_pressure_model_by_geometry: dict[str, Callable[..., Any]] = {}
             refinement_notices: list[dict[str, str]] = []
             for geometry in _HASHIMOTO_GEOMETRIES:
                 steps = initial_steps
@@ -5491,6 +7412,8 @@ def _predict_hashimoto_residue_cohort(
                 trajectory: tuple[ResidueTrajectoryPoint, ...] = ()
                 refinement_status = "unconverged_at_cap"
                 while True:
+                    pass_trajectory = _ResidueOmissionTrajectory()
+                    pressure_model = pressure_model_factory(pass_trajectory)
                     integration_result = _hashimoto_integrate_geometry(
                         run_initial_mol,
                         channels,
@@ -5501,6 +7424,8 @@ def _predict_hashimoto_residue_cohort(
                         geometry_policy_id=geometry,
                         initial_area_m2=geometry_areas[geometry],
                     )
+                    accepted_trajectory_by_geometry[geometry] = pass_trajectory
+                    accepted_pressure_model_by_geometry[geometry] = pressure_model
                     (
                         values,
                         pO2_steps,
@@ -5568,8 +7493,21 @@ def _predict_hashimoto_residue_cohort(
                 pO2_ranges[geometry] = (
                     [min(pO2_steps), max(pO2_steps)] if pO2_steps else None
                 )
-            for notice in getattr(pressure_model, "below_threshold_omission_notices", ()):
-                row = {"reason": notice.reason, "kind": str(notice.kind.value)}
+            primary_trajectory = accepted_trajectory_by_geometry[primary_geometry]
+            primary_pressure_model = accepted_pressure_model_by_geometry[
+                primary_geometry
+            ]
+            for notice in (
+                *_residue_below_threshold_omission_notices(
+                    primary_pressure_model
+                ),
+                *primary_trajectory.omission_notices,
+            ):
+                row = {
+                    "reason": notice.reason,
+                    "kind": str(notice.kind.value),
+                    "origin": str(notice.origin),
+                }
                 if row not in refinement_notices:
                     refinement_notices.append(row)
             band = {
@@ -5603,6 +7541,36 @@ def _predict_hashimoto_residue_cohort(
                 if row.get("liquid_row")
                 and row["liquid_row"].get("extrapolated_below_floor")
             ]
+            engine_omitted_channels_by_parent_by_geometry = {
+                geometry: {
+                    parent: tuple(sorted(species))
+                    for parent, species in trajectory.omitted_channels_by_parent.items()
+                    if species
+                }
+                for geometry, trajectory in accepted_trajectory_by_geometry.items()
+            }
+            engine_omitted_first_by_channel_by_geometry = {
+                geometry: {
+                    species: dict(record)
+                    for species, record in trajectory.first_by_channel.items()
+                }
+                for geometry, trajectory in accepted_trajectory_by_geometry.items()
+            }
+            engine_omitted_channels_by_parent = {
+                parent: tuple(sorted(species))
+                for parent, species in engine_omitted_channels_by_parent_by_geometry[
+                    primary_geometry
+                ].items()
+            }
+            primary_truncation = _residue_trajectory_truncation_record(
+                accepted_trajectory_by_geometry[primary_geometry]
+            )
+            below_threshold_flux_notices_by_geometry = (
+                _below_threshold_flux_notice_records_by_geometry(
+                    accepted_trajectory_by_geometry,
+                    exclude=(primary_geometry,),
+                )
+            )
             assumption_flags = {
                 "alpha_assumed_unity_ratio_not_measured_alpha": (
                     alpha_arm == "alpha_common_unity_sensitivity"
@@ -5683,6 +7651,44 @@ def _predict_hashimoto_residue_cohort(
                 "engine_floor_inversion_diagnostics": tuple(
                     engine_floor_inversion_diagnostics.values()
                 ),
+                **(
+                    {"engine_omitted_channels_by_parent": engine_omitted_channels_by_parent}
+                    if engine_omitted_channels_by_parent
+                    else {}
+                ),
+                **(
+                    {
+                        "engine_omitted_channels_by_parent_by_geometry": (
+                            engine_omitted_channels_by_parent_by_geometry
+                        ),
+                        "engine_omitted_first_by_channel_by_geometry": (
+                            engine_omitted_first_by_channel_by_geometry
+                        ),
+                        "engine_omitted_first_by_channel": (
+                            engine_omitted_first_by_channel_by_geometry[
+                                primary_geometry
+                            ]
+                        ),
+                        "engine_notice_texts": tuple(sorted(
+                            primary_trajectory.engine_notice_texts
+                        )),
+                        "engine_notice_texts_by_geometry": {
+                            geometry: tuple(sorted(trajectory.engine_notice_texts))
+                            for geometry, trajectory in accepted_trajectory_by_geometry.items()
+                        },
+                    }
+                    if _residue_any_trajectory_omitted(
+                        accepted_trajectory_by_geometry
+                    )
+                    else {}
+                ),
+                **(
+                    {
+                        "below_threshold_flux_notices_by_geometry": (
+                            below_threshold_flux_notices_by_geometry
+                        )
+                    } if below_threshold_flux_notices_by_geometry else {}
+                ),
                 "liquid_rows_used": tuple(active_liquid_rows[row_key]),
                 "d060_pending": True,
                 "openimcc_version": str(getattr(openimcc, "__version__", "unknown")),
@@ -5737,6 +7743,11 @@ def _predict_hashimoto_residue_cohort(
                     geometry_trajectories[primary_geometry]
                 ),
                 "assumption_flags": assumption_flags,
+                **(
+                    {"trajectory_truncation": primary_truncation}
+                    if primary_truncation is not None
+                    else {}
+                ),
             }
             if geometry_inventory_mol[primary_geometry] is not None:
                 provenance["integrated_inventory_mol"] = dict(
@@ -6218,7 +8229,6 @@ def _predict_sossi_residue_cohort(
             raise ResidueInventoryRefusal("oxygen_condition_invalid", experiment_id)
 
         selected_channels: list[tuple[str, str, float, str]] = []
-        missing_elements: list[str] = []
         for parent in inventory:
             available = [
                 item for item in gas_channels if item[1] == parent
@@ -6262,7 +8272,9 @@ def _predict_sossi_residue_cohort(
             ResidueChannel(species, species, parent, alpha, source)
             for species, parent, alpha, source in selected_channels
         )
+        missing_elements: list[str] = []
         pressure_cache: dict[tuple[tuple[str, float], ...], Mapping[str, float]] = {}
+        pressure_notice_cache: dict[tuple[tuple[str, float], ...], tuple[str, ...]] = {}
         melt_pack_identity: dict[str, str] = {}
         melt_activity_input_policy: dict[str, Any] = {}
         melt_activity_extensions: dict[str, dict[str, Any]] = {}
@@ -6279,106 +8291,146 @@ def _predict_sossi_residue_cohort(
                 parent == "MnO"
                 for _species, parent, _reaction_parent, _reaction_o2 in gas_channels
             )
+            parents_by_species = {
+                channel.species: channel.parent_oxide for channel in channels
+            }
 
-            def pressure_model(
-                composition: Mapping[str, float], log10_pO2_bar: float
-            ) -> Mapping[str, float]:
-                key = tuple(sorted((str(k), float(v)) for k, v in composition.items()))
-                base = pressure_cache.get(key)
-                if base is None:
-                    try:
-                        activity_composition, activity_input_policy = (
-                            openimcc_bridge._cleaned_melt_policy(composition)
+            def pressure_model_factory(
+                trajectory: _ResidueOmissionTrajectory,
+            ) -> Callable[..., Mapping[str, float]]:
+                def pressure_model(
+                    composition: Mapping[str, float], log10_pO2_bar: float
+                ) -> Mapping[str, float]:
+                    key = tuple(sorted((str(k), float(v)) for k, v in composition.items()))
+                    base = pressure_cache.get(key)
+                    if base is None:
+                        try:
+                            activity_composition, activity_input_policy = (
+                                openimcc_bridge._cleaned_melt_policy(composition)
+                            )
+                            melt_activity_input_policy.update(activity_input_policy)
+                            timeout_s = _ENGINE_OUTER_TIMEOUT_S["openimcc"]
+                            state = _cached_isolated_openimcc_state(
+                                activity_composition,
+                                temperature_K,
+                                timeout_s=timeout_s,
+                                allow_extrapolation=True,
+                                allow_out_of_envelope=True,
+                            )
+                        except ImccNonconvergenceError as exc:
+                            raise ResidueEngineNonconvergence("openimcc", str(exc)) from exc
+                        except TimeoutError as exc:
+                            raise ResidueEngineNonconvergence(
+                                "openimcc",
+                                f"Sossi residue cohort OpenIMCC timeout: {exc}",
+                                reason="engine_timeout:openimcc:sossi_residue_cohort",
+                            ) from exc
+                        gas_parent_oxide_activities = dict(
+                            state.parent_oxide_activities
                         )
-                        melt_activity_input_policy.update(activity_input_policy)
-                        timeout_s = _ENGINE_OUTER_TIMEOUT_S["openimcc"]
-                        state = _cached_isolated_openimcc_state(
-                            activity_composition,
+                        gas_parent_oxides = tuple(state.parent_oxides)
+                        if mno_channel_active:
+                            from simulator.chemistry.melt_activity import (
+                                melt_oxide_activity,
+                            )
+
+                            mno_activity = melt_oxide_activity(
+                                "MnO", composition, temperature_K=temperature_K
+                            )
+                            if mno_activity is None:
+                                raise ResidueInventoryRefusal(
+                                    "melt_activity_unavailable",
+                                    "OpenIMCC Mn gas channel needs a caller-supplied MnO activity",
+                                )
+                            mno_parent_activity = (
+                                mno_activity.thermodynamic_parent_activity()
+                            )
+                            if (
+                                not math.isfinite(mno_parent_activity)
+                                or mno_parent_activity < 0.0
+                            ):
+                                raise ResidueInventoryRefusal(
+                                    "melt_activity_invalid",
+                                    f"MnO activity extension returned {mno_parent_activity!r}",
+                                )
+                            gas_parent_oxide_activities["MnO"] = mno_parent_activity
+                            gas_parent_oxides += ("MnO",)
+                            melt_activity_extensions.setdefault(
+                                "MnO",
+                                {
+                                    "reason": (
+                                        "MnO is outside the IMCC-SF04 melt-activity domain; "
+                                        "the simulator constant-gamma extension supplies the "
+                                        "activity required by the new Mn gas channel"
+                                    ),
+                                    "authority_level": mno_activity.evidence_tier,
+                                    "certified_band_K": mno_activity.valid_range_K,
+                                    "activity_provenance": mno_activity.provenance(),
+                                },
+                            )
+                        gas_result = openimcc_bridge.evaluate_gas(
+                            gas_parent_oxide_activities,
                             temperature_K,
-                            timeout_s=timeout_s,
+                            1.0,
+                            gas_pack,
+                            parent_oxides=gas_parent_oxides,
                             allow_extrapolation=True,
-                            allow_out_of_envelope=True,
+                            gas_pack_selection=(
+                                openimcc_bridge.DEFAULT_GAS_PACK_SELECTION
+                            ),
                         )
-                    except ImccNonconvergenceError as exc:
-                        raise ResidueEngineNonconvergence("openimcc", str(exc)) from exc
-                    except TimeoutError as exc:
-                        raise ResidueEngineNonconvergence(
-                            "openimcc",
-                            f"Sossi residue cohort OpenIMCC timeout: {exc}",
-                            reason="engine_timeout:openimcc:sossi_residue_cohort",
-                        ) from exc
-                    gas_parent_oxide_activities = dict(
-                        state.parent_oxide_activities
-                    )
-                    gas_parent_oxides = tuple(state.parent_oxides)
-                    if mno_channel_active:
-                        from simulator.chemistry.melt_activity import (
-                            melt_oxide_activity,
+                        state_notices = tuple(
+                            str(notice)
+                            for notice in getattr(state, "notices", ()) or ()
                         )
-
-                        mno_activity = melt_oxide_activity(
-                            "MnO", composition, temperature_K=temperature_K
-                        )
-                        if mno_activity is None:
-                            raise ResidueInventoryRefusal(
-                                "melt_activity_unavailable",
-                                "OpenIMCC Mn gas channel needs a caller-supplied MnO activity",
-                            )
-                        mno_parent_activity = (
-                            mno_activity.thermodynamic_parent_activity()
-                        )
-                        if (
-                            not math.isfinite(mno_parent_activity)
-                            or mno_parent_activity < 0.0
-                        ):
-                            raise ResidueInventoryRefusal(
-                                "melt_activity_invalid",
-                                f"MnO activity extension returned {mno_parent_activity!r}",
-                            )
-                        gas_parent_oxide_activities["MnO"] = mno_parent_activity
-                        gas_parent_oxides += ("MnO",)
-                        melt_activity_extensions.setdefault(
-                            "MnO",
+                        melt_pack_identity.update(
                             {
-                                "reason": (
-                                    "MnO is outside the IMCC-SF04 melt-activity domain; "
-                                    "the simulator constant-gamma extension supplies the "
-                                    "activity required by the new Mn gas channel"
-                                ),
-                                "authority_level": mno_activity.evidence_tier,
-                                "certified_band_K": mno_activity.valid_range_K,
-                                "activity_provenance": mno_activity.provenance(),
-                            },
+                                "model_id": str(state.pack_model_id),
+                                "datapack_version": str(state.pack_version),
+                                "pack_digest": str(state.pack_digest),
+                                "openimcc_version": str(state.openimcc_version),
+                            }
                         )
-                    gas_result = openimcc_bridge.evaluate_gas(
-                        gas_parent_oxide_activities,
-                        temperature_K,
-                        1.0,
-                        gas_pack,
-                        parent_oxides=gas_parent_oxides,
-                        allow_extrapolation=True,
-                        gas_pack_selection=(
-                            openimcc_bridge.DEFAULT_GAS_PACK_SELECTION
-                        ),
+                        base = dict(gas_result)
+                        pressure_cache[key] = base
+                        pressure_notice_cache[key] = state_notices
+                    state_notices = pressure_notice_cache.get(key, ())
+                    trajectory.engine_notice_texts.update(state_notices)
+                    pressures, omitted = _openimcc_residue_pressure_values(
+                        base,
+                        tuple(parents_by_species.items()),
+                        pO2_exponents,
+                        log10_pO2_bar,
+                        engine_notices=state_notices,
                     )
-                    melt_pack_identity.update(
-                        {
-                            "model_id": str(state.pack_model_id),
-                            "datapack_version": str(state.pack_version),
-                            "pack_digest": str(state.pack_digest),
-                            "openimcc_version": str(state.openimcc_version),
-                        }
+                    trajectory.omitted_channels.update(omitted)
+                    for species in omitted:
+                        parent = parents_by_species.get(species)
+                        trajectory.omitted_channels_by_parent[parent].add(species)
+                    available = getattr(
+                        pressure_model, "engine_available_channels", None
                     )
-                    base = dict(gas_result)
-                    pressure_cache[key] = base
-                pO2_bar = 10.0**log10_pO2_bar
-                return {
-                    species: float(base.get(species, 0.0))
-                    * pO2_bar ** pO2_exponents[species]
-                    * PA_PER_BAR
-                    for species, _parent, _n, _o2 in gas_channels
-                    if species in pO2_exponents
-                }
+                    if available is None:
+                        pressure_model.engine_available_channels = set(pressures)
+                    return {
+                        species: pressure
+                        for species, pressure in pressures.items()
+                        if species not in trajectory.omitted_channels
+                    }
+
+                pressure_model.engine = "openimcc"
+                pressure_model.engine_available_channels = None
+                pressure_model.engine_omitted_channels = trajectory.omitted_channels
+                pressure_model.engine_omitted_channels_by_parent = (
+                    trajectory.omitted_channels_by_parent
+                )
+                pressure_model.engine_notice_texts = trajectory.engine_notice_texts
+                pressure_model.engine_omitted_first_by_channel = (
+                    trajectory.first_by_channel
+                )
+                pressure_model.engine_omission_notices = trajectory.omission_notices
+                pressure_model._residue_omission_trajectory = trajectory
+                return pressure_model
         else:
             from simulator.diagnostic_helpers.binary_pot_battery import (
                 PO2_COMMANDED,
@@ -6387,28 +8439,39 @@ def _predict_sossi_residue_cohort(
                 _new_internal_analytical_core,
             )
 
-            analytical_core = _new_internal_analytical_core()
+            def pressure_model_factory(
+                trajectory: _ResidueOmissionTrajectory,
+            ) -> Callable[..., Mapping[str, float]]:
+                analytical_core = _new_internal_analytical_core()
 
-            def pressure_model(
-                composition: Mapping[str, float], log10_pO2_bar: float
-            ) -> Mapping[str, float]:
-                response = internal_analytical_residue_vapor_pressure(
-                    core=analytical_core,
-                    temperature_C=temperature_K - 273.15,
-                    pressure_bar=total_pressure_Pa / PA_PER_BAR,
-                    composition_kg=None,
-                    composition_mol=composition,
-                    fO2_log=log10_pO2_bar,
-                    po2_request=Po2Request(
-                        mode=PO2_COMMANDED,
-                        po2_bar=10.0**log10_pO2_bar,
-                    ),
-                    include_diagnostic_shadows=False,
-                )
-                return response.vapor_pressures_Pa
+                def pressure_model(
+                    composition: Mapping[str, float], log10_pO2_bar: float
+                ) -> Mapping[str, float]:
+                    response = internal_analytical_residue_vapor_pressure(
+                        core=analytical_core,
+                        temperature_C=temperature_K - 273.15,
+                        pressure_bar=total_pressure_Pa / PA_PER_BAR,
+                        composition_kg=None,
+                        composition_mol=composition,
+                        fO2_log=log10_pO2_bar,
+                        po2_request=Po2Request(
+                            mode=PO2_COMMANDED,
+                            po2_bar=10.0**log10_pO2_bar,
+                        ),
+                        include_diagnostic_shadows=False,
+                    )
+                    return response.vapor_pressures_Pa
+
+                pressure_model._residue_omission_trajectory = trajectory
+                return pressure_model
+
+        support_trajectory = _ResidueOmissionTrajectory()
+        pressure_model = pressure_model_factory(support_trajectory)
 
         try:
+            pressure_model._residue_step_context = {"step": 1, "time_s": 0.0}
             initial_pressures = pressure_model(inventory, buffered_logp)
+            _record_openimcc_residue_omissions(pressure_model)
         except ResidueEngineNonconvergence as exc:
             prediction_rows.append(
                 _SossiResiduePrediction(
@@ -6429,6 +8492,32 @@ def _predict_sossi_residue_cohort(
                 )
             )
             continue
+
+        def omission_provenance(
+            trajectory: _ResidueOmissionTrajectory,
+        ) -> tuple[
+            dict[str, tuple[str, ...]], str | None, dict[str, dict[str, object]]
+        ]:
+            grouped = {
+                str(parent): tuple(sorted(species))
+                for parent, species in trajectory.omitted_channels_by_parent.items()
+                if parent is not None and species
+            }
+            first_omitted = {
+                str(species): dict(record)
+                for species, record in trajectory.first_by_channel.items()
+            }
+            notice = (
+                _openimcc_residue_omission_reason(
+                    tuple(trajectory.omitted_channels),
+                    tuple(sorted(trajectory.engine_notice_texts)),
+                    first_omitted,
+                )
+                if trajectory.omitted_channels
+                else None
+            )
+            return grouped, notice, first_omitted
+
         pressure_species = {
             species
             for species, pressure in initial_pressures.items()
@@ -6437,12 +8526,11 @@ def _predict_sossi_residue_cohort(
         channels = tuple(
             channel for channel in channels if channel.species in pressure_species
         )
-        modelled_parents = {
-            str(channel.parent_oxide)
-            for channel in channels
-            if channel.parent_oxide is not None
-        }
-        missing_parent_oxides = set(inventory) - modelled_parents
+        # An OpenIMCC channel missing even on the support probe was
+        # configured. It cannot also be a retained, unmodelled parent.
+        configured_parents = {channel.parent_oxide for channel in channels}
+        configured_parents.update(support_trajectory.omitted_channels_by_parent)
+        missing_parent_oxides = set(inventory) - configured_parents
         missing_elements = [
             element
             for element, parent in _SOSSI_TRACE_PARENTS.items()
@@ -6476,6 +8564,9 @@ def _predict_sossi_residue_cohort(
         geometry_evaporated_mol: dict[str, dict[str, float]] = {}
         geometry_buffer_exchange: dict[str, float] = {}
         geometry_refinement: dict[str, dict[str, Any]] = {}
+        accepted_trajectory_by_geometry: dict[
+            str, _ResidueOmissionTrajectory
+        ] = {}
         run_refusal: ResidueEngineNonconvergence | None = None
         for geometry in _SOSSI_GEOMETRIES:
             steps = min(
@@ -6488,12 +8579,16 @@ def _predict_sossi_residue_cohort(
             differences: list[float] = []
             buffer_exchange = 0.0
             while True:
+                pass_trajectory = (
+                    _ResidueOmissionTrajectory() if channels else support_trajectory
+                )
+                pressure_model = pressure_model_factory(pass_trajectory)
                 current_inventory = dict(inventory)
                 evaporated_mol: defaultdict[str, float] = defaultdict(float)
                 buffer_exchange = 0.0
                 initial_total_mass = initial_melt_mass_kg
                 dt = duration_s / steps
-                for _step in range(steps):
+                for _step in range(steps if channels else 0):
                     current_mass = math.fsum(
                         amount * _formula_terms(oxide)[1]
                         for oxide, amount in current_inventory.items()
@@ -6505,6 +8600,10 @@ def _predict_sossi_residue_cohort(
                     else:
                         area = areas[geometry]
                     try:
+                        pressure_model._residue_step_context = {
+                            "step": _step + 1,
+                            "time_s": _step * dt,
+                        }
                         step_result = integrate_residue_inventory(
                             current_inventory,
                             channels,
@@ -6528,6 +8627,8 @@ def _predict_sossi_residue_cohort(
                 accepted = _sossi_project_element_ppm(
                     current_inventory, buffer_exchange, tracked_elements
                 )
+                if not channels:
+                    break
                 tried.append(steps)
                 if previous is not None:
                     difference = max(
@@ -6544,10 +8645,13 @@ def _predict_sossi_residue_cohort(
                 steps = min(_HASHIMOTO_N_CAP, steps * 2)
             if run_refusal is not None:
                 break
+            accepted_trajectory_by_geometry[geometry] = pass_trajectory
             geometry_predictions[geometry] = accepted
             geometry_inventory_mol[geometry] = dict(current_inventory)
             geometry_evaporated_mol[geometry] = dict(evaporated_mol)
             geometry_buffer_exchange[geometry] = buffer_exchange
+            if not tried:
+                continue
             geometry_refinement[geometry] = {
                 "steps_tried": tried,
                 "max_difference_dex": differences,
@@ -6579,6 +8683,26 @@ def _predict_sossi_residue_cohort(
             )
             continue
 
+        omission_provenance_by_geometry = {
+            geometry: omission_provenance(trajectory)
+            for geometry, trajectory in accepted_trajectory_by_geometry.items()
+        }
+        (
+            omitted_channels_by_parent,
+            engine_omission_notice,
+            engine_omitted_first_by_channel,
+        ) = omission_provenance_by_geometry[_SOSSI_PRIMARY_GEOMETRY]
+        primary_trajectory = accepted_trajectory_by_geometry[
+            _SOSSI_PRIMARY_GEOMETRY
+        ]
+        primary_truncation = _residue_trajectory_truncation_record(
+            primary_trajectory
+        )
+        below_threshold_flux_notices_by_geometry = (
+            _below_threshold_flux_notice_records_by_geometry(
+                accepted_trajectory_by_geometry
+            )
+        )
         bands = {
             element: (
                 min(row[element] for row in geometry_predictions.values()),
@@ -6621,8 +8745,6 @@ def _predict_sossi_residue_cohort(
         )
         for element in missing_elements:
             parent = _SOSSI_TRACE_PARENTS[element]
-            parent_moles = inventory[parent]
-            parent_mass_kg = parent_moles * _formula_terms(parent)[1]
             element_mass_kg = (
                 float(starting_trace_ppm_by_experiment[experiment_id][element])
                 * 1.0e-6
@@ -6630,39 +8752,41 @@ def _predict_sossi_residue_cohort(
             )
             not_modelled_by_element[element] = {
                 "oxide": parent,
-                "initial_mol": parent_moles,
-                "initial_mass_kg": parent_mass_kg,
-                "initial_wt_pct": 100.0 * parent_mass_kg / initial_melt_mass_kg,
-                "initial_mol_pct": 100.0 * parent_moles / initial_moles,
+                **not_modelled_oxides[parent],
                 "initial_element_mass_kg": element_mass_kg,
-                "reason": "no_evaporation_channel_for_parent_oxide",
-                "retention_default": "retained_at_initial_mass",
-                "activity_effect": "second_order_response_to_unknown_retention_not_modelled",
             }
         modelled_mass_at_zero_retention_kg = primary_mass_kg - not_modelled_mass_kg
-        if modelled_mass_at_zero_retention_kg <= 0.0:
+        if configured_parents and modelled_mass_at_zero_retention_kg <= 0.0:
             raise ResidueInventoryRefusal("sossi_residue_mass_invalid")
         element_ppm_intervals: dict[str, dict[str, float | bool | str]] = {}
         primary_element_ppm = dict(geometry_predictions[_SOSSI_PRIMARY_GEOMETRY])
         for element in tracked_elements:
+            if _SOSSI_TRACE_PARENTS[element] in omitted_channels_by_parent:
+                # A lower bound on total loss cannot certify a ppm interval.
+                continue
             point = primary_element_ppm[element]
             if element in missing_elements:
                 parent = _SOSSI_TRACE_PARENTS[element]
-                parent_mass_kg = inventory[parent] * _formula_terms(parent)[1]
+                parent_mass_kg = float(not_modelled_oxides[parent]["initial_mass_kg"])
                 element_mass_kg = float(
                     not_modelled_by_element[element]["initial_element_mass_kg"]
                 )
-                upper = element_mass_kg / (
-                    modelled_mass_at_zero_retention_kg + parent_mass_kg
-                ) * 1.0e6
+                upper = max(
+                    point,
+                    element_mass_kg / (modelled_mass_at_zero_retention_kg + parent_mass_kg)
+                    * 1.0e6,
+                )
                 lower = 0.0
             else:
                 element_mass_kg = primary_element_masses_kg[element]
                 lower = point
                 upper = element_mass_kg / modelled_mass_at_zero_retention_kg * 1.0e6
-            element_ppm_intervals[element] = _residue_interval_record(
+            interval = _residue_interval_record(
                 point, min(lower, upper), max(lower, upper), unit="ppm"
             )
+            if element in missing_elements:
+                interval["comparable"] = False
+            element_ppm_intervals[element] = interval
         trace_oxide_assumptions = {
             element: {
                 "oxide": parent,
@@ -6752,6 +8876,48 @@ def _predict_sossi_residue_cohort(
                     ),
                     "element_ppm_intervals": element_ppm_intervals,
                     "trace_oxide_assumptions": trace_oxide_assumptions,
+                    **(
+                        {"trajectory_truncation": primary_truncation}
+                        if primary_truncation is not None
+                        else {}
+                    ),
+                    **(
+                        {
+                            "engine_omitted_channels_by_parent": omitted_channels_by_parent,
+                            "engine_omitted_first_by_channel": engine_omitted_first_by_channel,
+                            "engine_notice_texts": tuple(sorted(
+                                primary_trajectory.engine_notice_texts
+                            )),
+                            "engine_omitted_channels_by_parent_by_geometry": {
+                                geometry: detail[0]
+                                for geometry, detail in omission_provenance_by_geometry.items()
+                            },
+                            "engine_omitted_first_by_channel_by_geometry": {
+                                geometry: detail[2]
+                                for geometry, detail in omission_provenance_by_geometry.items()
+                            },
+                            "engine_notice_texts_by_geometry": {
+                                geometry: tuple(sorted(trajectory.engine_notice_texts))
+                                for geometry, trajectory in accepted_trajectory_by_geometry.items()
+                            },
+                        }
+                        if _residue_any_trajectory_omitted(
+                            accepted_trajectory_by_geometry
+                        )
+                        else {}
+                    ),
+                    **(
+                        {
+                            "below_threshold_flux_notices_by_geometry": (
+                                below_threshold_flux_notices_by_geometry
+                            )
+                        } if below_threshold_flux_notices_by_geometry else {}
+                    ),
+                    **(
+                        {"engine_omission_notice": engine_omission_notice}
+                        if engine_omission_notice is not None
+                        else {}
+                    ),
                     **(
                         {"engine_binding_identity": engine_binding_identity}
                         if engine_binding_identity is not None

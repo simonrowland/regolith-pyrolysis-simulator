@@ -23,6 +23,7 @@ from simulator.battery.records import (
 from simulator.battery.residue import (
     ResidueChannel, ResidueInventoryRefusal, integrate_knudsen_residue_inventory,
     integrate_residue_inventory, predict_knudsen_residue_composition,
+    _make_residue_pressure_model as _MAKE_RESIDUE_PRESSURE_MODEL,
 )
 
 
@@ -199,6 +200,1210 @@ def extent_point(monkeypatch):
     monkeypatch.setattr(residue, "_make_residue_pressure_model", lambda *a, **k:
                         lambda n, p: {"Fe": 1e-8 * 10**(-p / 2), "O2": 1e5 * 10**p})
     return reference, experiment, rows
+
+
+def _use_openimcc_pressure_stub(monkeypatch, residue, openimcc_bridge, gas_pressures):
+    class ImccNonconvergenceError(Exception):
+        pass
+
+    state = SimpleNamespace(
+        flags=(),
+        extrapolated=False,
+        pack_model_id="fixture-model",
+        pack_version="fixture-version",
+        pack_digest="fixture-digest",
+        openimcc_version="fixture-openimcc",
+        parent_oxide_activities={"FeO": 0.2, "MgO": 0.3},
+        parent_oxides=("FeO", "MgO"),
+        notices=("openimcc gas evaluation omitted a fixture channel",),
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "openimcc.kernel",
+        SimpleNamespace(ImccNonconvergenceError=ImccNonconvergenceError),
+    )
+    monkeypatch.setattr(
+        residue, "_cached_isolated_openimcc_state", lambda *_args, **_kwargs: state
+    )
+    monkeypatch.setattr(
+        residue, "_make_residue_pressure_model", _MAKE_RESIDUE_PRESSURE_MODEL
+    )
+    monkeypatch.setattr(
+        openimcc_bridge, "evaluate_gas", lambda *_args, **_kwargs: gas_pressures
+    )
+
+
+def _install_zero_filled_openimcc_pressure_mutation(monkeypatch, residue):
+    original = residue._openimcc_residue_pressure_values
+
+    def zero_fill(base, channel_parents, exponents, logp, **kwargs):
+        kwargs.pop("target_formula", None)
+        pressures, omitted = original(
+            base, channel_parents, exponents, logp, **kwargs
+        )
+        return pressures | dict.fromkeys(omitted, 0.0), ()
+
+    monkeypatch.setattr(
+        residue, "_openimcc_residue_pressure_values", zero_fill
+    )
+
+
+@pytest.mark.engine_cache_off
+def test_omitted_non_target_openimcc_channel_is_a_lower_bound_in_scored_output(
+    extent_point, monkeypatch
+):
+    import simulator.battery.residue as residue
+    from simulator.battery.score import (
+        ScoreContext,
+        _knudsen_residue_prediction,
+        compile_residual,
+    )
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+    from simulator.melt_backend import openimcc_bridge
+
+    reference, experiment, rows = extent_point
+    channels = [
+        ("Fe", ("FeO", 1.0, 0.5)),
+        ("Mg", ("MgO", 1.0, 0.5)),
+        ("O2", (None, 1.0, -1.0)),
+    ]
+    monkeypatch.setattr(
+        battery, "_openimcc_gas_channels_and_omission_notices",
+        lambda *_args: (channels, ()),
+    )
+    _use_openimcc_pressure_stub(
+        monkeypatch,
+        residue,
+        openimcc_bridge,
+        {"Fe": 1.0e-6, "O2": 1.0e-5},
+    )
+    context = ScoreContext(
+        {},
+        {experiment.experiment_id: experiment},
+        {row.observation_id: row for row in (*rows, reference)},
+    )
+
+    result = predict_knudsen_residue_composition(
+        "openimcc", reference, experiment, (*rows, reference)
+    )
+    notice = next(
+        item for item in result["notices"] if "LOWER BOUND" in item.reason
+    )
+    assert "Mg" in notice.reason
+    assert "total mass loss / O-balance" in notice.reason
+    prediction = _knudsen_residue_prediction(
+        context, reference, Engine.OPENIMCC
+    )
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.OPENIMCC,
+        context=context,
+        prediction=prediction,
+    )
+    assert any("Mg" in item.reason and "LOWER BOUND" in item.reason for item in prediction.notices)
+    assert any("Mg" in item.reason and "LOWER BOUND" in item.reason for item in residual.notices)
+
+    def assert_lower_bound_notice():
+        mutated = predict_knudsen_residue_composition(
+            "openimcc", reference, experiment, (*rows, reference)
+        )
+        assert any(
+            "Mg" in item.reason and "LOWER BOUND" in item.reason
+            for item in mutated["notices"]
+        )
+
+    with monkeypatch.context() as mutation:
+        _install_zero_filled_openimcc_pressure_mutation(mutation, residue)
+        with pytest.raises(AssertionError):
+            assert_lower_bound_notice()
+
+
+@pytest.mark.engine_cache_off
+def test_omitted_target_openimcc_channel_is_a_typed_refusal(extent_point, monkeypatch):
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+    from simulator.melt_backend import openimcc_bridge
+
+    reference, experiment, rows = extent_point
+    channels = [
+        ("Fe", ("FeO", 1.0, 0.5)),
+        ("Mg", ("MgO", 1.0, 0.5)),
+        ("O2", (None, 1.0, -1.0)),
+    ]
+    monkeypatch.setattr(
+        battery, "_openimcc_gas_channels_and_omission_notices",
+        lambda *_args: (channels, ()),
+    )
+    _use_openimcc_pressure_stub(
+        monkeypatch,
+        residue,
+        openimcc_bridge,
+        {"Mg": 1.0e-6, "O2": 1.0e-5},
+    )
+
+    result = predict_knudsen_residue_composition(
+        "openimcc", reference, experiment, (*rows, reference)
+    )
+    assert "Fe" in result["engine_omitted_channels_by_parent"]["FeO"]
+    from simulator.battery.score import ScoreContext, _knudsen_residue_prediction
+
+    context = ScoreContext(
+        {},
+        {experiment.experiment_id: experiment},
+        {row.observation_id: row for row in (*rows, reference)},
+    )
+    prediction = _knudsen_residue_prediction(context, reference, Engine.OPENIMCC)
+    assert prediction.refusal_detail["reason"] == "engine_omitted_channel:FeO"
+    assert "Fe" in prediction.refusal_detail["detail"]
+    assert "openimcc gas evaluation omitted a fixture channel" in prediction.refusal_detail["detail"]
+
+    def assert_target_refusal():
+        candidate = _knudsen_residue_prediction(
+            context, reference, Engine.OPENIMCC
+        )
+        assert candidate.refusal_detail.get("reason") == "engine_omitted_channel:FeO"
+
+    with monkeypatch.context() as mutation:
+        _install_zero_filled_openimcc_pressure_mutation(mutation, residue)
+        with pytest.raises(AssertionError):
+            assert_target_refusal()
+
+
+@pytest.mark.engine_cache_off
+def test_knudsen_linear_temperature_omission_stays_in_diagnostic_arm(
+    extent_point, monkeypatch
+):
+    from types import SimpleNamespace
+
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+    from simulator.battery.enums import NoticeKind
+    from simulator.battery.records import Notice
+
+    reference, experiment, rows = extent_point
+    channels = [
+        ("Fe", ("FeO", 1.0, 0.5)),
+        ("Mg", ("MgO", 1.0, 0.5)),
+        ("O2", (None, 1.0, -1.0)),
+    ]
+    monkeypatch.setattr(
+        battery, "_openimcc_gas_channels_and_omission_notices",
+        lambda *_args: (channels, ()),
+    )
+    callbacks = []
+
+    def pressure_model_factory(
+        _engine, _channels, _gas_pack, *, temperature_K, **_kwargs
+    ):
+        diagnostic_only = temperature_K == 2050.0
+
+        def pressure_model(_inventory, logp):
+            values = {
+                "Fe": 1.0e-8 * 10.0 ** (-logp / 2.0),
+                "Mg": 2.0e-8 * 10.0 ** (-logp / 2.0),
+                "O2": 1.0e5 * 10.0**logp,
+            }
+            if diagnostic_only:
+                values.pop("Mg")
+            return values
+
+        pressure_model.engine = "openimcc"
+        pressure_model.engine_available_channels = None
+        pressure_model.engine_omitted_channels = {"Mg"} if diagnostic_only else set()
+        pressure_model.engine_omitted_channels_by_parent = (
+            {"MgO": {"Mg"}} if diagnostic_only else {}
+        )
+        pressure_model.engine_notice_texts = (
+            {"diagnostic-only OpenIMCC omission"} if diagnostic_only else set()
+        )
+        pressure_model.engine_omission_notices = []
+        if diagnostic_only:
+            pressure_model.engine_omission_notices.append(
+                Notice(
+                    kind=NoticeKind.INPUT_OMITTED,
+                    affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                    reason=(
+                        "diagnostic OpenIMCC omitted Mg; total mass loss / "
+                        "O-balance is a LOWER BOUND"
+                    ),
+                    origin="engine:openimcc",
+                )
+            )
+        callbacks.append((temperature_K, pressure_model))
+        return pressure_model
+
+    monkeypatch.setattr(residue, "_make_residue_pressure_model", pressure_model_factory)
+
+    def integrate(_initial, _channels, pressure_model, **kwargs):
+        if kwargs.get("linear_temperature"):
+            assert "Mg" not in pressure_model(_initial, -10.0, 2050.0)
+        else:
+            assert "Mg" in pressure_model(_initial, -10.0, 2100.0)
+        return SimpleNamespace(
+            residue_mol={"FeO": 0.5, "MgO": 0.5},
+            evaporated_mol={},
+            retained_oxygen_atoms_mol=1.0,
+            atom_closure_mol={"Fe": 0.0, "Mg": 0.0, "O": 0.0},
+        )
+
+    monkeypatch.setattr(residue, "integrate_knudsen_residue_inventory", integrate)
+
+    result = predict_knudsen_residue_composition(
+        "openimcc", reference, experiment, (*rows, reference)
+    )
+
+    assert callbacks
+    assert result["linear_temperature_diagnostic"]["composition_wt_pct"]
+    assert result["linear_temperature_diagnostic"][
+        "engine_omitted_channels_by_parent"
+    ] == {"MgO": ("Mg",)}
+    assert any(
+        "Mg" in notice.reason and "LOWER BOUND" in notice.reason
+        for notice in result["linear_temperature_diagnostic"]["notices"]
+    )
+    assert "engine_omitted_channels_by_parent" not in result
+    assert all("LOWER BOUND" not in notice.reason for notice in result["notices"])
+
+
+def test_knudsen_exports_accepted_linear_below_threshold_notice(extent_point, monkeypatch):
+    import simulator.battery.residue as residue
+    from simulator.battery.enums import NoticeKind
+    from simulator.battery.records import Notice
+
+    reference, experiment, rows = extent_point
+    factory = residue._make_residue_pressure_model
+    notice = Notice(
+        kind=NoticeKind.INPUT_OMITTED,
+        affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+        reason="diagnostic-only below-threshold pressure",
+        origin="engine:internal-analytical",
+    )
+
+    def with_notice(*args, temperature_K, **kwargs):
+        callback = factory(*args, temperature_K=temperature_K, **kwargs)
+        callback.below_threshold_omission_notices = []
+
+        def accept(logp, inventory):
+            if 2000.0 < temperature_K < 2100.0:
+                callback.below_threshold_omission_notices.append(notice)
+
+        callback._on_accepted_evaluation = accept
+        return callback
+
+    monkeypatch.setattr(residue, "_make_residue_pressure_model", with_notice)
+    result = predict_knudsen_residue_composition(
+        "internal-analytical", reference, experiment, (*rows, reference)
+    )
+    assert notice not in result["notices"]
+    assert notice in result["linear_temperature_diagnostic"]["notices"]
+
+
+def test_knudsen_two_temperature_path_keeps_flux_before_channel_omission() -> None:
+    import simulator.battery.residue as residue
+
+    channels = (
+        ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        ResidueChannel("Mg", "Mg", "MgO", 1.0, "fixture"),
+        ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+    evaluations: list[tuple[float, dict[str, float]]] = []
+
+    def pressure_model(inventory, logp, temperature):
+        evaluations.append((temperature, dict(inventory)))
+        pressures = {
+            "Fe": 1.0e-8 * 10.0 ** (-logp / 2.0),
+            "Mg": 2.0e-8 * 10.0 ** (-logp / 2.0),
+            "O2": 1.0e5 * 10.0**logp,
+        }
+        if temperature > 2000.0:
+            pressures.pop("Mg")
+        return pressures
+
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_available_channels = {"Fe", "Mg", "O2"}
+    pressure_model.engine_omitted_channels = set()
+    pressure_model.engine_omitted_channels_by_parent = {"FeO": set(), "MgO": set()}
+    pressure_model.engine_notice_texts = {"fixture omitted Mg at the second temperature"}
+    pressure_model.engine_omitted_first_by_channel = {}
+    pressure_model.engine_omission_notices = []
+
+    result = integrate_knudsen_residue_inventory(
+        {"FeO": 1.0, "MgO": 1.0},
+        channels,
+        pressure_model,
+        temperature_path=((0.1, 2000.0), (0.2, 2100.0)),
+        measured_mass_loss_fraction=0.2,
+        near_saturated=True,
+        source_fO2_log_by_interval=(-10.0, -10.0),
+    )
+
+    assert evaluations
+    assert result.evaporated_mol["Mg"] > 0.0
+    assert result.residue_mol["MgO"] < 1.0
+    omission_record = pressure_model.engine_omitted_first_by_channel["Mg"]
+    assert omission_record["step"] == 2
+    assert omission_record["extent"] == pytest.approx(0.1)
+    assert omission_record["temperature_K"] == pytest.approx(2100.0)
+    reason = residue._openimcc_residue_omission_reason(
+        tuple(pressure_model.engine_omitted_channels),
+        tuple(pressure_model.engine_notice_texts),
+        pressure_model.engine_omitted_first_by_channel,
+    )
+    assert "Mg" in reason and "LOWER BOUND" in reason and "step 2" in reason
+
+
+@pytest.mark.parametrize("channel_order", [("O2", "Fe"), ("Fe", "O2")])
+def test_knudsen_complete_omission_after_flux_is_channel_order_independent(
+    channel_order: tuple[str, str],
+) -> None:
+    import simulator.battery.residue as residue
+
+    channels_by_species = {
+        "Fe": ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        "O2": ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    }
+    channels = tuple(channels_by_species[species] for species in channel_order)
+
+    def pressure_model(_inventory, logp, temperature):
+        if temperature > 2000.0:
+            return {}
+        return {
+            "Fe": 1.0e-8 * 10.0 ** (-logp / 2.0),
+            "O2": 1.0e5 * 10.0**logp,
+        }
+
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_available_channels = {"Fe", "O2"}
+    pressure_model.engine_omitted_channels = set()
+    pressure_model.engine_omitted_channels_by_parent = {"FeO": set()}
+    pressure_model.engine_notice_texts = {"fixture omitted every channel at T2"}
+    pressure_model.engine_omitted_first_by_channel = {}
+    pressure_model.engine_omission_notices = []
+    pressure_model._residue_omission_trajectory = residue._ResidueOmissionTrajectory()
+
+    result = integrate_knudsen_residue_inventory(
+        {"FeO": 1.0},
+        channels,
+        pressure_model,
+        temperature_path=((0.1, 2000.0), (0.2, 2100.0)),
+        measured_mass_loss_fraction=0.2,
+        near_saturated=True,
+        source_fO2_log_by_interval=(-10.0, -10.0),
+    )
+
+    assert result.evaporated_mol["Fe"] > 0.0
+    assert set(pressure_model.engine_omitted_channels) == {"Fe", "O2"}
+    assert all(
+        record["step"] == 2
+        for record in pressure_model.engine_omitted_first_by_channel.values()
+    )
+    assert pressure_model._residue_omission_trajectory.truncated
+    assert pressure_model._residue_omission_trajectory.truncation_reason is None
+    reason = residue._openimcc_residue_omission_reason(
+        tuple(pressure_model.engine_omitted_channels),
+        tuple(pressure_model.engine_notice_texts),
+        pressure_model.engine_omitted_first_by_channel,
+    )
+    assert "LOWER BOUND" in reason and "step 2" in reason
+
+
+@pytest.mark.engine_cache_off
+def test_knudsen_prediction_does_not_preprobe_later_temperature(
+    extent_point, monkeypatch
+) -> None:
+    import sys
+    from types import ModuleType, SimpleNamespace
+
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+    from simulator.melt_backend import openimcc_bridge
+
+    reference, experiment, rows = extent_point
+    channels = [
+        ("Fe", ("FeO", 1.0, 0.5)),
+        ("Mg", ("MgO", 1.0, 0.5)),
+        ("O2", (None, 1.0, -1.0)),
+    ]
+    monkeypatch.setattr(
+        battery,
+        "_openimcc_gas_channels_and_omission_notices",
+        lambda *_args: (channels, ()),
+    )
+    package = ModuleType("openimcc")
+    package.__path__ = []
+    package.load_gas_datapack = lambda: object()
+    monkeypatch.setitem(sys.modules, "openimcc", package)
+
+    class ImccNonconvergenceError(Exception):
+        pass
+
+    monkeypatch.setitem(
+        sys.modules,
+        "openimcc.kernel",
+        SimpleNamespace(ImccNonconvergenceError=ImccNonconvergenceError),
+    )
+    pressure_model_kwargs = []
+
+    def pressure_model_factory(*args, **kwargs):
+        pressure_model_kwargs.append(dict(kwargs))
+        return _MAKE_RESIDUE_PRESSURE_MODEL(*args, **kwargs)
+
+    monkeypatch.setattr(
+        residue, "_make_residue_pressure_model", pressure_model_factory
+    )
+    state = SimpleNamespace(
+        flags=(),
+        extrapolated=False,
+        pack_model_id="fixture-model",
+        pack_version="fixture-version",
+        pack_digest="fixture-digest",
+        openimcc_version="fixture-openimcc",
+        parent_oxide_activities={"FeO": 0.2, "MgO": 0.3},
+        parent_oxides=("FeO", "MgO"),
+        notices=("OpenIMCC omitted Mg at the second temperature",),
+    )
+    evaluated_compositions: list[tuple[float, dict[str, float]]] = []
+
+    def cached_state(composition, temperature, *_args, **_kwargs):
+        evaluated_compositions.append((
+            float(temperature),
+            {str(oxide): float(amount) for oxide, amount in composition.items()},
+        ))
+        return state
+
+    def evaluate_gas(_activities, temperature, *_args, **_kwargs):
+        pressures = {"Fe": 1.0e-6, "Mg": 1.0e-6, "O2": 1.0e-6}
+        if float(temperature) > 2000.0:
+            pressures = {}
+        return pressures
+
+    monkeypatch.setattr(residue, "_cached_isolated_openimcc_state", cached_state)
+    monkeypatch.setattr(openimcc_bridge, "evaluate_gas", evaluate_gas)
+
+    result = predict_knudsen_residue_composition(
+        "openimcc", reference, experiment, (*rows, reference)
+    )
+
+    first_temperature_inventory = next(
+        inventory for temperature, inventory in evaluated_compositions
+        if temperature == 2000.0
+    )
+    second_temperature_inventory = next(
+        inventory for temperature, inventory in evaluated_compositions
+        if temperature == 2100.0
+    )
+    assert second_temperature_inventory != first_temperature_inventory
+    assert second_temperature_inventory["MgO"] < first_temperature_inventory["MgO"]
+    assert result["final_inventory_mol"]["MgO"] < first_temperature_inventory["MgO"]
+    assert any(
+        "Mg" in notice.reason and "LOWER BOUND" in notice.reason
+        for notice in result["notices"]
+    )
+    assert pressure_model_kwargs
+    assert all(kwargs["target_formula"] is None for kwargs in pressure_model_kwargs)
+    assert all(kwargs["defer_omission_commit"] for kwargs in pressure_model_kwargs)
+    from simulator.battery.score import ScoreContext, _knudsen_residue_prediction
+
+    context = ScoreContext(
+        {},
+        {experiment.experiment_id: experiment},
+        {row.observation_id: row for row in (*rows, reference)},
+    )
+    scored = _knudsen_residue_prediction(context, reference, Engine.OPENIMCC)
+    assert scored.refusal_detail["reason"] == "engine_omitted_channel:FeO"
+
+
+@pytest.mark.engine_cache_off
+def test_score_store_knudsen_memo_rechecks_each_rows_target(extent_point, monkeypatch):
+    import simulator.battery.residue as residue
+    from simulator.battery.enums import NoticeKind, Rail
+    from simulator.battery.records import Notice
+    from simulator.battery.score import ScoreContext, score_store
+
+    reference, experiment, rows = extent_point
+    magnesium_oxide = replace(
+        reference,
+        observation_id="residue-mgo",
+        identity=replace(
+            reference.identity, species=Species("MgO", Phase.L)
+        ),
+    )
+    magnesium_retention = replace(
+        reference,
+        observation_id="residue-z-mg-retention",
+        identity=replace(
+            reference.identity,
+            quantity=Quantity.ELEMENT_RETENTION_RATIO,
+            species=Species("Mg", Phase.L),
+        ),
+    )
+    context = ScoreContext(
+        {},
+        {experiment.experiment_id: experiment},
+        {
+            row.observation_id: row
+            for row in (*rows, reference, magnesium_oxide, magnesium_retention)
+        },
+    )
+    calls: list[str] = []
+    notice = Notice(
+        kind=NoticeKind.INPUT_OMITTED,
+        affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+        reason="openimcc omitted Mg; total mass loss / O-balance is a LOWER BOUND",
+        origin="engine:openimcc",
+    )
+
+    def predict(_engine, row, *_args, **_kwargs):
+        calls.append(row.identity.species.formula)
+        return {
+            "composition_wt_pct": {"FeO": 50.0, "MgO": 50.0},
+            "notices": (notice,),
+            "engine_omitted_channels_by_parent": {"MgO": ("Mg",)},
+            "engine_notice_texts": ("openimcc omitted Mg",),
+            "initial_inventory_mol": {"FeO": 1.0, "MgO": 1.0},
+            "final_inventory_mol": {"FeO": 0.9, "MgO": 0.9},
+        }
+
+    monkeypatch.setattr(residue, "predict_knudsen_residue_composition", predict)
+    monkeypatch.setattr(
+        residue, "_require_element_retention_transport_inputs", lambda _inputs: None
+    )
+    monkeypatch.setattr(
+        residue, "_duration_seconds_with_source", lambda *_args: (60.0, "fixture")
+    )
+    monkeypatch.setattr(
+        residue,
+        "_printed_fm_definition",
+        lambda *_args: ("fixture", {"concentration_basis": "mass"}),
+    )
+
+    residuals, _candidates = score_store(
+        context,
+        engines=(Engine.OPENIMCC,),
+        rail=Rail.RESIDUE_COMPOSITION,
+    )
+    by_reference = {row.reference: row for row in residuals}
+
+    assert calls == ["FeO"]
+    assert by_reference[reference.observation_id].numeric is not None
+    for target in (magnesium_oxide, magnesium_retention):
+        residual = by_reference[target.observation_id]
+        assert residual.numeric is None
+        assert residual.refusal.detail["reason"] == "engine_omitted_channel:" + (
+            target.identity.species.formula
+        )
+
+
+@pytest.mark.engine_cache_off
+def test_knudsen_missing_parent_channels_do_not_blame_row_formula(
+    extent_point, monkeypatch
+):
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+    from simulator.melt_backend import openimcc_bridge
+
+    reference, experiment, rows = extent_point
+    aluminum = replace(
+        reference,
+        identity=replace(
+            reference.identity, species=Species("Al2O3", Phase.L)
+        ),
+    )
+    monkeypatch.setattr(
+        battery,
+        "_openimcc_gas_channels_and_omission_notices",
+        lambda *_args: (
+            [
+                ("Fe", ("FeO", 1.0, 0.5)),
+                ("Mg", ("MgO", 1.0, 0.5)),
+                ("O2", (None, 1.0, -1.0)),
+            ],
+            (),
+        ),
+    )
+    _use_openimcc_pressure_stub(
+        monkeypatch,
+        residue,
+        openimcc_bridge,
+        {"O2": 1.0e-5},
+    )
+
+    with pytest.raises(ResidueInventoryRefusal) as missing:
+        predict_knudsen_residue_composition(
+            "openimcc", aluminum, experiment, (*rows, aluminum)
+        )
+
+    assert missing.value.reason == "residue_gas_channels_missing"
+    assert missing.value.reason != "engine_omitted_channel:Al2O3"
+
+
+def test_knudsen_integrator_keeps_channel_flux_before_midrun_omission(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import scipy.integrate
+    import sys
+    from types import ModuleType, SimpleNamespace
+
+    import simulator.battery.residue as residue
+    from simulator.melt_backend import openimcc_bridge
+
+    class ImccNonconvergenceError(Exception):
+        pass
+
+    openimcc_package = ModuleType("openimcc")
+    openimcc_package.__path__ = []
+    monkeypatch.setitem(sys.modules, "openimcc", openimcc_package)
+    monkeypatch.setitem(
+        sys.modules,
+        "openimcc.kernel",
+        SimpleNamespace(ImccNonconvergenceError=ImccNonconvergenceError),
+    )
+    evaluated_mg_activities = []
+    initial_mg_activity = []
+
+    solve = scipy.integrate.solve_ivp
+
+    def with_rejected_trial(fun, interval, start, **kwargs):
+        trial = list(start)
+        # Preserve the fixture’s opening activity ratio.
+        trial[0] = trial[1] = 2.0
+        fun(interval[1], trial)
+        return solve(fun, interval, start, **kwargs)
+
+    monkeypatch.setattr(scipy.integrate, "solve_ivp", with_rejected_trial)
+
+    def cached_state(composition, *_args, **_kwargs):
+        rejected = composition["MgO"] > 1.0
+        total = sum(float(value) for value in composition.values())
+        return SimpleNamespace(
+            flags=("rejected trial",) if rejected else (),
+            extrapolated=False,
+            pack_model_id="fixture-model",
+            pack_version="fixture-version",
+            pack_digest="fixture-digest",
+            openimcc_version="fixture-openimcc",
+            parent_oxide_activities={
+                oxide: float(amount) / total
+                for oxide, amount in composition.items()
+            },
+            parent_oxides=tuple(composition),
+            notices=("rejected trial",) if rejected else ("OpenIMCC fixture omitted Mg gas after the opening probe",),
+        )
+
+    def evaluate_gas(activities, *_args, **_kwargs):
+        mg_activity = float(activities.get("MgO", 0.0))
+        evaluated_mg_activities.append(mg_activity)
+        if not initial_mg_activity:
+            initial_mg_activity.append(mg_activity)
+        pressures = {"Fe": 1.0e-8, "Mg": 1.0e-8, "O2": 1.0e-8}
+        if mg_activity < initial_mg_activity[0] * 0.99:
+            pressures.pop("Mg")
+        return pressures
+
+    monkeypatch.setattr(
+        residue, "_cached_isolated_openimcc_state", cached_state
+    )
+    monkeypatch.setattr(openimcc_bridge, "evaluate_gas", evaluate_gas)
+    flags = set()
+    base_pressure_model = residue._make_residue_pressure_model(
+        "openimcc",
+        [
+            ("Fe", ("FeO", 1.0, 0.5)),
+            ("Mg", ("MgO", 1.0, 0.5)),
+            ("O2", (None, 1.0, -1.0)),
+        ],
+        object(),
+        temperature_K=2073.0,
+        total_pressure_Pa=0.0,
+        engine_metadata={},
+        engine_flags=flags,
+        missing_channels_reason="unused",
+        caller="dynamic Knudsen residue test",
+        defer_omission_commit=True,
+    )
+
+    def pressure_model(inventory, logp, _temperature):
+        pressures = base_pressure_model(inventory, logp)
+        pressure_model._on_accepted_evaluation = getattr(
+            base_pressure_model, "_on_accepted_evaluation", None
+        )
+        return pressures
+
+    pressure_model.engine = base_pressure_model.engine
+    pressure_model.engine_available_channels = {"Fe", "Mg", "O2"}
+    pressure_model.engine_omitted_channels = base_pressure_model.engine_omitted_channels
+    pressure_model.engine_omitted_channels_by_parent = (
+        base_pressure_model.engine_omitted_channels_by_parent
+    )
+    pressure_model.engine_notice_texts = base_pressure_model.engine_notice_texts
+    pressure_model.engine_omission_notices = base_pressure_model.engine_omission_notices
+
+    result = integrate_knudsen_residue_inventory(
+        {"FeO": 1.0, "MgO": 1.0},
+        (
+            ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+            ResidueChannel("Mg", "Mg", "MgO", 1.0, "fixture"),
+            ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+        ),
+        pressure_model,
+        temperature_path=((0.2, 2073.0),),
+        measured_mass_loss_fraction=0.2,
+        near_saturated=True,
+        source_fO2_log_by_interval=(-10.0,),
+    )
+
+    activity_boundary = initial_mg_activity[0] * 0.99
+    assert any(activity >= activity_boundary for activity in evaluated_mg_activities)
+    assert any(activity < activity_boundary for activity in evaluated_mg_activities), (
+        evaluated_mg_activities
+    )
+    assert result.evaporated_mol["Mg"] > 0.0
+    assert pressure_model.engine_available_channels == {"Fe", "O2"}
+    omission = next(
+        notice
+        for notice in pressure_model.engine_omission_notices
+        if "Mg" in notice.reason
+    )
+    assert "LOWER BOUND" in omission.reason
+    assert "after the opening probe" in omission.reason
+    assert "rejected trial" not in omission.reason
+    assert "rejected trial" not in flags
+
+
+def test_knudsen_rejects_trial_stage_omission_without_losing_flux_to_boundary() -> None:
+    channels = (
+        ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        ResidueChannel("Mg", "Mg", "MgO", 1.0, "fixture"),
+        ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+
+    def full_pressures(_inventory, logp, _temperature):
+        return {
+            "Fe": 1.0e-8 * 10.0 ** (-logp / 2.0),
+            "Mg": 2.0e-8 * 10.0 ** (-logp / 2.0),
+            "O2": 1.0e5 * 10.0**logp,
+        }
+
+    boundary = integrate_knudsen_residue_inventory(
+        {"FeO": 1.0, "MgO": 1.0},
+        channels,
+        full_pressures,
+        temperature_path=((0.1, 2000.0),),
+        measured_mass_loss_fraction=0.1,
+        near_saturated=True,
+        source_fO2_log_by_interval=(-10.0,),
+    )
+    boundary_mg_inventory = boundary.residue_mol["MgO"]
+    trial_beyond_boundary = False
+
+    def pressure_model(inventory, logp, temperature):
+        nonlocal trial_beyond_boundary
+        if inventory.get("MgO", 0.0) < boundary_mg_inventory:
+            trial_beyond_boundary = True
+            return {
+                species: value
+                for species, value in full_pressures(inventory, logp, temperature).items()
+                if species != "Mg"
+            }
+        return full_pressures(inventory, logp, temperature)
+
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_available_channels = {"Fe", "Mg", "O2"}
+    pressure_model.engine_omitted_channels = set()
+    pressure_model.engine_omitted_channels_by_parent = {"FeO": set(), "MgO": set()}
+    pressure_model.engine_omitted_first_by_channel = {}
+    pressure_model.engine_notice_texts = {"fixture omits Mg above the extent boundary"}
+    pressure_model.engine_omission_notices = []
+
+    result = integrate_knudsen_residue_inventory(
+        {"FeO": 1.0, "MgO": 1.0},
+        channels,
+        pressure_model,
+        temperature_path=((0.2, 2000.0),),
+        measured_mass_loss_fraction=0.2,
+        near_saturated=True,
+        source_fO2_log_by_interval=(-10.0,),
+    )
+
+    assert trial_beyond_boundary
+    assert result.evaporated_mol["Mg"] == pytest.approx(
+        boundary.evaporated_mol["Mg"], rel=1.0e-6
+    )
+    omission_record = pressure_model.engine_omitted_first_by_channel["Mg"]
+    assert omission_record["step"] == 1
+    assert omission_record["extent"] == pytest.approx(0.1, abs=1.0e-8)
+    assert omission_record["temperature_K"] == pytest.approx(2000.0)
+
+
+def test_knudsen_oxygen_omission_after_metal_flux_truncates_at_that_step() -> None:
+    import simulator.battery.residue as residue
+
+    channels = (
+        ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        ResidueChannel("Mg", "Mg", "MgO", 1.0, "fixture"),
+        ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+    second_step_evaluations = 0
+    pressure_evaluations = 0
+
+    def pressure_model(_inventory, logp, temperature):
+        nonlocal pressure_evaluations, second_step_evaluations
+        pressure_evaluations += 1
+        pressures = {
+            "Fe": 1.0e-8 * 10.0 ** (-logp / 2.0),
+            "Mg": 2.0e-8 * 10.0 ** (-logp / 2.0),
+            "O2": 1.0e5 * 10.0**logp,
+        }
+        if temperature > 2000.0:
+            second_step_evaluations += 1
+            pressures.pop("O2")
+        return pressures
+
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_available_channels = {"Fe", "Mg", "O2"}
+    pressure_model.engine_omitted_channels = set()
+    pressure_model.engine_omitted_channels_by_parent = {"FeO": set(), "MgO": set()}
+    pressure_model.engine_omitted_first_by_channel = {}
+    pressure_model.engine_notice_texts = {"fixture omitted O2 at step 2"}
+    pressure_model.engine_omission_notices = []
+    pressure_model._residue_omission_trajectory = residue._ResidueOmissionTrajectory()
+
+    result = integrate_knudsen_residue_inventory(
+        {"FeO": 1.0, "MgO": 1.0},
+        channels,
+        pressure_model,
+        temperature_path=((0.1, 2000.0), (0.2, 2100.0)),
+        measured_mass_loss_fraction=0.2,
+        near_saturated=True,
+        source_fO2_log_by_interval=(None, None),
+    )
+
+    assert result.evaporated_mol["Fe"] > 0.0
+    assert result.evaporated_mol["Mg"] > 0.0
+    assert pressure_model._residue_omission_trajectory.truncated
+    assert set(pressure_model.engine_omitted_channels) == {"O2"}
+    assert pressure_model.engine_omitted_channels_by_parent == {
+        "FeO": set(), "MgO": set()
+    }
+    assert pressure_model.engine_omitted_first_by_channel["O2"]["step"] == 2
+    assert second_step_evaluations == 1
+    accepted_pressure_evaluations = pressure_evaluations
+    repeated = integrate_knudsen_residue_inventory(
+        {"FeO": 1.0, "MgO": 1.0},
+        channels,
+        pressure_model,
+        temperature_path=((0.1, 2000.0), (0.2, 2100.0)),
+        measured_mass_loss_fraction=0.2,
+        near_saturated=True,
+        source_fO2_log_by_interval=(None, None),
+    )
+    assert pressure_evaluations == accepted_pressure_evaluations
+    assert repeated.residue_mol == result.residue_mol
+    assert repeated.retained_oxygen_atoms_mol == result.retained_oxygen_atoms_mol
+    assert repeated.evaporated_mol == {}
+    assert repeated.pO2_bar_by_step == ()
+    reason = pressure_model.engine_omission_notices[0].reason
+    assert "LOWER BOUND" in reason
+    assert "step 2" in reason
+    assert "trajectory truncated because residue_trajectory_truncated_oxygen_channels_missing" in reason
+    refusal = residue._residue_trajectory_truncation_target_refusal(
+        "FeO",
+        residue._residue_trajectory_truncation_record(
+            pressure_model._residue_omission_trajectory
+        ),
+    )
+    assert refusal is not None
+    assert refusal.reason == "residue_trajectory_truncated_oxygen_channels_missing"
+    assert "step 2" in refusal.detail
+
+
+def test_knudsen_empty_response_after_parent_exhaustion_is_not_oxygen_truncation():
+    import simulator.battery.residue as residue
+
+    channels = (
+        ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        ResidueChannel("Mg", "Mg", "MgO", 1.0, "fixture"),
+        ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+    second_step_evaluations = 0
+
+    def pressure_model(inventory, logp, temperature):
+        nonlocal second_step_evaluations
+        if temperature > 2000.0:
+            second_step_evaluations += 1
+            return {}
+        return {
+            "Fe": 1.0e-8 * 10.0 ** (-logp / 2.0),
+            "Mg": 2.0e-8 * 10.0 ** (-logp / 2.0),
+            "O2": 1.0e5 * 10.0**logp,
+        }
+
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_available_channels = {"Fe", "Mg", "O2"}
+    pressure_model.engine_omitted_channels = set()
+    pressure_model.engine_omitted_channels_by_parent = {"FeO": set(), "MgO": set()}
+    pressure_model.engine_omitted_first_by_channel = {}
+    pressure_model.engine_notice_texts = {"fixture omitted all channels at step 2"}
+    pressure_model.engine_omission_notices = []
+    pressure_model._residue_omission_trajectory = residue._ResidueOmissionTrajectory()
+
+    result = integrate_knudsen_residue_inventory(
+        {"FeO": 0.001, "MgO": 1.0},
+        channels,
+        pressure_model,
+        temperature_path=((0.1, 2000.0), (0.2, 2100.0)),
+        measured_mass_loss_fraction=0.2,
+        near_saturated=True,
+        source_fO2_log_by_interval=(None, None),
+    )
+
+    trajectory = pressure_model._residue_omission_trajectory
+    assert result.residue_mol["FeO"] == 0.0
+    assert result.evaporated_mol["Fe"] > 0.0
+    assert trajectory.truncated
+    assert trajectory.truncation_reason is None
+    assert set(pressure_model.engine_omitted_channels) == {"Mg", "O2"}
+    assert "Fe" not in pressure_model.engine_omitted_first_by_channel
+    assert second_step_evaluations == 1
+
+
+def _run_knudsen_oxygen_channel_omission(
+    temperature_path: tuple[tuple[float, float], ...],
+    *,
+    omitted_from_opening: bool = False,
+    empty_from_opening: bool = False,
+):
+    import simulator.battery.residue as residue
+
+    fe = ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture")
+    oxygen = ResidueChannel("O", "O", None, 1.0, "fixture")
+    oxygen2 = ResidueChannel("O2", "O2", None, 1.0, "fixture")
+    channels = (oxygen2, oxygen, fe) if empty_from_opening else (fe, oxygen, oxygen2)
+
+    def pressure_model(_inventory, _logp, temperature):
+        pressures = {"Fe": 1.0e-8, "O": 1.0e-8, "O2": 1.0e-8}
+        if empty_from_opening:
+            return {}
+        if omitted_from_opening:
+            return {"Fe": pressures["Fe"]}
+        if temperature >= 2100.0:
+            pressures.pop("O")
+        if temperature >= 2200.0:
+            pressures.pop("O2")
+        return pressures
+
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_available_channels = {channel.species for channel in channels}
+    pressure_model.engine_omitted_channels = set()
+    pressure_model.engine_omitted_channels_by_parent = {"FeO": set()}
+    pressure_model.engine_omitted_first_by_channel = {}
+    pressure_model.engine_notice_texts = {"fixture omits oxygen channels by temperature"}
+    pressure_model.engine_omission_notices = []
+    pressure_model._residue_omission_trajectory = residue._ResidueOmissionTrajectory()
+
+    result = integrate_knudsen_residue_inventory(
+        {"FeO": 1.0},
+        channels,
+        pressure_model,
+        temperature_path=temperature_path,
+        measured_mass_loss_fraction=temperature_path[-1][0],
+        near_saturated=True,
+        source_fO2_log_by_interval=(-10.0,) * len(temperature_path),
+    )
+    return result, pressure_model
+
+
+def test_knudsen_continues_when_one_oxygen_channel_is_omitted() -> None:
+    import simulator.battery.residue as residue
+
+    first_step, _ = _run_knudsen_oxygen_channel_omission(((0.1, 2000.0),))
+    result, pressure_model = _run_knudsen_oxygen_channel_omission(
+        ((0.1, 2000.0), (0.2, 2100.0))
+    )
+
+    assert result.evaporated_mol["Fe"] > first_step.evaporated_mol["Fe"]
+    assert pressure_model.engine_omitted_channels == {"O"}
+    assert pressure_model.engine_available_channels == {"Fe", "O2"}
+    assert not pressure_model._residue_omission_trajectory.truncated
+    assert residue._residue_engine_omitted_target_refusal(
+        "FeO", pressure_model.engine_omitted_channels_by_parent
+    ) is None
+
+
+def test_knudsen_truncates_when_the_last_oxygen_channel_is_omitted() -> None:
+    import simulator.battery.residue as residue
+
+    result, pressure_model = _run_knudsen_oxygen_channel_omission(
+        ((0.1, 2000.0), (0.2, 2100.0), (0.3, 2200.0))
+    )
+
+    assert result.evaporated_mol["Fe"] > 0.0
+    assert pressure_model._residue_omission_trajectory.truncated
+    assert pressure_model.engine_omitted_channels == {"O", "O2"}
+    assert pressure_model.engine_omitted_channels_by_parent == {"FeO": set()}
+    assert pressure_model.engine_omitted_first_by_channel["O"]["step"] == 2
+    assert pressure_model.engine_omitted_first_by_channel["O2"]["step"] == 3
+    reason = pressure_model.engine_omission_notices[0].reason
+    assert "LOWER BOUND" in reason
+    assert "step 3" in reason
+    assert "trajectory truncated because residue_trajectory_truncated_oxygen_channels_missing" in reason
+    refusal = residue._residue_trajectory_truncation_target_refusal(
+        "FeO",
+        residue._residue_trajectory_truncation_record(
+            pressure_model._residue_omission_trajectory
+        ),
+    )
+    assert refusal is not None
+    assert refusal.reason == "residue_trajectory_truncated_oxygen_channels_missing"
+    assert "step 3" in refusal.detail
+
+
+def test_knudsen_refuses_when_both_oxygen_channels_are_missing_at_opening() -> None:
+    temperature_path = ((0.1, 2000.0),)
+
+    with pytest.raises(ResidueInventoryRefusal) as refused:
+        _run_knudsen_oxygen_channel_omission(
+            temperature_path, omitted_from_opening=True
+        )
+
+    assert refused.value.reason == "residue_oxygen_channels_missing"
+
+
+def test_knudsen_classifies_an_empty_opening_as_all_channels_omitted() -> None:
+    with pytest.raises(ResidueInventoryRefusal) as refused:
+        _run_knudsen_oxygen_channel_omission(
+            ((0.1, 2000.0),), empty_from_opening=True
+        )
+
+    assert refused.value.reason == "engine_omitted_all_channels"
+
+
+def test_knudsen_does_not_commit_a_rejected_trial_stage_omission(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import scipy.integrate
+    import simulator.battery.residue as residue
+
+    channels = (
+        ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        ResidueChannel("Mg", "Mg", "MgO", 1.0, "fixture"),
+        ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+    evaluated_temperatures = []
+    rejected_trial_stage = False
+
+    def pressure_model(inventory, logp, temperature):
+        evaluated_temperatures.append(float(temperature))
+        pressures = {
+            "Fe": 1.0e-8 * 10.0 ** (-logp / 2.0),
+            "Mg": 2.0e-8 * 10.0 ** (-logp / 2.0),
+            "O2": 1.0e5 * 10.0**logp,
+        }
+        if rejected_trial_stage and inventory.get("MgO", 0.0) < 1.0:
+            pressures.pop("Mg")
+        return pressures
+
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_available_channels = {"Fe", "Mg", "O2"}
+    pressure_model.engine_omitted_channels = set()
+    pressure_model.engine_omitted_channels_by_parent = {"FeO": set(), "MgO": set()}
+    pressure_model.engine_omitted_first_by_channel = {}
+    pressure_model.engine_notice_texts = {"fixture omits Mg at a trial composition"}
+    pressure_model.engine_omission_notices = []
+    pressure_model._residue_omission_trajectory = residue._ResidueOmissionTrajectory()
+
+    real_solve_ivp = scipy.integrate.solve_ivp
+    rejected = False
+
+    def reject_trial_then_solve(fun, interval, start_state, **kwargs):
+        nonlocal rejected, rejected_trial_stage
+        if not rejected:
+            rejected = True
+            trial_state = list(start_state)
+            trial_state[1] = 0.9
+            rejected_trial_stage = True
+            try:
+                with pytest.raises(residue._ResidueChannelOmittedDuringRun) as omitted:
+                    fun(interval[1], trial_state)
+            finally:
+                rejected_trial_stage = False
+            assert omitted.value.species == "Mg"
+            raise omitted.value
+        return real_solve_ivp(fun, interval, start_state, **kwargs)
+
+    monkeypatch.setattr(scipy.integrate, "solve_ivp", reject_trial_then_solve)
+    result = integrate_knudsen_residue_inventory(
+        {"FeO": 1.0, "MgO": 1.0},
+        channels,
+        pressure_model,
+        temperature_path=((1.0e-10, 2000.0), (0.1, 2100.0)),
+        measured_mass_loss_fraction=0.1,
+        near_saturated=True,
+        source_fO2_log_by_interval=(-10.0, -10.0),
+    )
+
+    assert rejected
+    assert 2100.0 in evaluated_temperatures
+    assert result.evaporated_mol["Mg"] > 0.0
+    assert "Mg" not in pressure_model.engine_omitted_channels
+    assert pressure_model.engine_available_channels == {"Fe", "Mg", "O2"}
+
+
+def test_knudsen_shared_oxygen_predicate_kills_either_dropped_mutation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.residue as residue
+
+    monkeypatch.setattr(
+        residue,
+        "_has_oxygen_channel",
+        lambda species: residue._OXYGEN_CHANNELS.issubset(set(species)),
+    )
+    _result, pressure_model = _run_knudsen_oxygen_channel_omission(
+        ((0.1, 2000.0), (0.2, 2100.0))
+    )
+
+    try:
+        assert not pressure_model._residue_omission_trajectory.truncated
+    except AssertionError:
+        pass
+    else:
+        pytest.fail("the either-channel-dropped mutation survived the shared-path invariant")
+
+
+def test_knudsen_score_refuses_oxygen_truncation_with_trajectory_reason(
+    extent_point, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import simulator.battery.residue as residue
+    from simulator.battery.score import ScoreContext, _knudsen_residue_prediction
+
+    reference, experiment, rows = extent_point
+    monkeypatch.setattr(
+        residue,
+        "predict_knudsen_residue_composition",
+        lambda *_args, **_kwargs: {
+            "composition_wt_pct": {"FeO": 50.0},
+            "notices": (),
+            "engine_omitted_channels_by_parent": {},
+            "trajectory_truncation": {
+                "reason": "residue_trajectory_truncated_oxygen_channels_missing",
+                "step": 3,
+            },
+        },
+    )
+    context = ScoreContext(
+        {},
+        {experiment.experiment_id: experiment},
+        {row.observation_id: row for row in (*rows, reference)},
+    )
+
+    prediction = _knudsen_residue_prediction(context, reference, Engine.OPENIMCC)
+
+    assert prediction.value is None
+    assert prediction.refusal_detail["reason"] == (
+        "residue_trajectory_truncated_oxygen_channels_missing"
+    )
+    assert "step 3" in prediction.refusal_detail["detail"]
 
 
 def test_printed_row_duration_fallback_is_mutation_sensitive(extent_point, monkeypatch):
@@ -707,6 +1912,144 @@ def test_internal_analytical_pressure_callback_covers_real_channels_and_oxygen()
     ) * PA_PER_BAR)
 
 
+@pytest.mark.parametrize("scenario", (
+    "solved_pressure", "opening_state", "intermediate", "last_state", "zero_oxygen",
+))
+def test_knudsen_commits_internal_omissions_at_the_used_pressure(
+    monkeypatch, scenario
+):
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery
+
+    monkeypatch.setattr(binary_pot_battery, "_new_internal_analytical_core", lambda: object())
+
+    # Neutral oxide vapours leave no oxygen supplier at the zero boundary.
+    fe, mg_gas = ("FeO", "MgO") if scenario == "zero_oxygen" else ("Fe", "Mg")
+
+    def analytical_response(**kwargs):
+        logp = float(kwargs["fO2_log"])
+        inventory = kwargs["composition_mol"]
+        if scenario == "solved_pressure":
+            fe_pressure = 8.0e-21 * 10.0 ** (-0.5 * logp)
+            omitted = fe_pressure <= 1.0e-15
+            pressures = {} if omitted else {"Fe": fe_pressure}
+        else:
+            mg = inventory.get("MgO", 0.0)
+            if scenario == "intermediate":
+                omitted = 0.97 < mg < 0.99
+            elif scenario == "last_state":
+                omitted = mg < 0.97
+            else:
+                omitted = mg >= 0.99
+            pressures = {mg_gas: 1.0e-4}
+            if not omitted:
+                pressures[fe] = 1.0e-8
+        diagnostics = {}
+        if omitted:
+            omitted_species = fe
+            omitted_pressure = (
+                fe_pressure if scenario == "solved_pressure" else 1.0e-30
+            )
+            diagnostics = {
+                "vapor_pressure_diagnostic": {
+                    "below_reporting_threshold_omissions": {
+                        omitted_species: {
+                            "species": omitted_species,
+                            "reporting_threshold_Pa": 1.0e-15,
+                            "computed_pressure_Pa": omitted_pressure,
+                            "field": "vapor_pressure_Pa",
+                            "pressure_rail": "metal",
+                        }
+                    }
+                }
+            }
+        return SimpleNamespace(
+            vapor_pressures_Pa=pressures,
+            diagnostics=diagnostics,
+        )
+
+    monkeypatch.setattr(
+        binary_pot_battery,
+        "internal_analytical_residue_vapor_pressure",
+        analytical_response,
+    )
+    channels = (
+        ResidueChannel(fe, fe, "FeO", 1.0, "fixture"),
+        *((ResidueChannel(mg_gas, mg_gas, "MgO", 1.0, "fixture"),)
+          if scenario != "solved_pressure" else ()),
+        ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+    gas_channels = (
+        [("Fe", ("FeO", 1.0, 0.5)), ("O2", (None, 1.0, -1.0))]
+        if scenario == "solved_pressure"
+        else [
+            (fe, ("FeO", 1.0, 0.0 if fe == "FeO" else 0.5)),
+            (mg_gas, ("MgO", 1.0, 0.0 if mg_gas == "MgO" else 0.5)),
+            ("O2", (None, 1.0, -1.0)),
+        ]
+    )
+    trajectory = residue._ResidueOmissionTrajectory()
+    callback = _MAKE_RESIDUE_PRESSURE_MODEL(
+        "internal-analytical",
+        gas_channels,
+        None,
+        temperature_K=2000.0,
+        total_pressure_Pa=0.0,
+        engine_metadata={},
+        engine_flags=set(),
+        missing_channels_reason="residue_pressure_channels_missing",
+        caller="Knudsen accepted-boundary fixture",
+        omission_trajectory=trajectory,
+        defer_omission_commit=True,
+    )
+
+    def pressure_model(inventory, logp, _temperature):
+        pressures = callback(inventory, logp)
+        accepted_callback = getattr(callback, "_on_accepted_evaluation", None)
+        if callable(accepted_callback):
+            pressure_model._on_accepted_evaluation = accepted_callback
+        return pressures
+
+    pressure_model._residue_omission_trajectory = trajectory
+    inventory = (
+        {"FeO": 1.0}
+        if scenario == "solved_pressure"
+        else {"FeO": 1.0, "MgO": 1.0}
+    )
+    if scenario == "intermediate":
+        import scipy.integrate
+
+        solve = scipy.integrate.solve_ivp
+
+        def two_steps(*args, **kwargs):
+            # Force an accepted boundary halfway through the measured extent.
+            return solve(*args, first_step=0.005, max_step=0.005, **kwargs)
+
+        monkeypatch.setattr(scipy.integrate, "solve_ivp", two_steps)
+
+    source_logp = None if scenario in {"solved_pressure", "zero_oxygen"} else -10.0
+    result = integrate_knudsen_residue_inventory(
+        inventory,
+        channels,
+        pressure_model,
+        temperature_path=((0.01, 2000.0),),
+        measured_mass_loss_fraction=0.01,
+        near_saturated=True,
+        source_fO2_log_by_interval=(source_logp,),
+    )
+
+    notices = callback.below_threshold_omission_notices
+    if scenario == "solved_pressure":
+        assert min(result.pO2_bar_by_step) < 1.0e-10
+        assert notices == []
+    else:
+        assert result.pO2_bar_by_step
+        expected = 0.0 if scenario == "zero_oxygen" else 1.0e-10
+        assert all(value == pytest.approx(expected) for value in result.pO2_bar_by_step)
+        assert len(notices) == 1
+        assert f"{fe} pressure omitted below reporting threshold" in notices[0].reason
+
+
 @pytest.mark.parametrize("failure_kind", ("domain", "extract"))
 def test_oxygen_projection_failure_has_typed_pressure_reason(monkeypatch, failure_kind):
     from simulator.battery.residue import _make_residue_pressure_model
@@ -973,3 +2316,222 @@ def test_analytical_callback_at_2000k_returns_finite_al():
     assert predicted["Al"] > 0.0
     assert pressure.below_threshold_omission_records == {}
     assert pressure.below_threshold_omission_notices == []
+
+
+@pytest.mark.parametrize("case", ("plain", "rejected", "depletion", "clamp", "truncated", "transient", "successive"))
+def test_knudsen_commits_each_accepted_state_once(monkeypatch, case):
+    import scipy.integrate
+    import simulator.battery.residue as residue
+
+    solve = scipy.integrate.solve_ivp
+    accepted, evaluated, committed, events = [], [], [], []
+    columns = []
+    omitted_at = {}
+    solving = False
+    trajectory = residue._ResidueOmissionTrajectory()
+    initial = {"FeO": 0.001 if case in {"depletion", "clamp"} else 1.0, "MgO": 1.0}
+    gases = [("Fe", "FeO"), ("Mg", "MgO"), ("O2", None)]
+    if case == "successive":
+        initial["CaO"] = 1.0
+        gases.append(("Ca", "CaO"))
+    target = 1.0e-10 if case in {"transient", "truncated", "successive"} else 0.1
+
+    def record_solution(fun, interval, start, **kwargs):
+        nonlocal solving
+        solving = True
+        try:
+            if case == "rejected":
+                trial = list(start)
+                trial[1] = 0.25
+                fun(interval[1], trial)
+            if case == "successive":
+                # Four equal steps leave room for two separate channel losses.
+                kwargs.update(first_step=target / 4, max_step=target / 4)
+            if case in {"truncated", "transient"}:
+                # Two accepted steps put the transient loss at the midpoint.
+                kwargs.update(first_step=target / 2, max_step=target / 2)
+            solution = solve(fun, interval, start, **kwargs)
+        finally:
+            solving = False
+        if case == "clamp" and solution.status == 1:
+            # Force a positive interpolation residual before the driver clamps FeO.
+            solution.y[0, -1] = math.ulp(0.0)
+        # A restart supersedes only the uncommitted suffix of a prior solve.
+        while accepted and accepted[-1][0] > interval[0]:
+            accepted.pop()
+            columns.pop()
+        for extent, column in zip(solution.t, solution.y.T):
+            state = (extent, tuple(column))
+            if columns and state == columns[-1]:
+                continue
+            active = {k: v for k, v in zip(initial, column) if v > 0}
+            columns.append(state)
+            accepted.append((extent, active))
+        if case == "successive":
+            if not omitted_at:
+                omitted_at["Mg"] = accepted[1]
+            elif "Fe" not in omitted_at:
+                omitted_at["Fe"] = accepted[2]
+        if solution.status == 1:
+            events.append(accepted[-1][1])
+        return solution
+
+    monkeypatch.setattr(scipy.integrate, "solve_ivp", record_solution)
+    notices = []
+    pending = []
+    clamp_calls = []
+
+    def pressure(inventory, logp, temperature):
+        if not solving:
+            evaluated.append(dict(inventory))
+        values = {"Fe": 1.0, "Mg": 1.0, "O2": 0.0}
+        if case == "clamp" and events and "FeO" not in inventory:
+            clamp_calls.append(dict(inventory))
+            assert len(clamp_calls) == 1, "retried the already missing clamped state"
+            return {}
+        if case == "successive":
+            values["Ca"] = 1.0
+            for species, (_, boundary) in omitted_at.items():
+                if inventory == boundary:
+                    values.pop(species)
+        if case == "transient" and 0.99999999985 < inventory["MgO"] < 0.99999999995:
+            values.pop("Mg")
+        if case == "truncated" and inventory["MgO"] < 1.0:
+            return {}
+        # Only the interpolated endpoint carries the fixture notice. The
+        # clamped restart can have the same positive parents but a new state.
+        if case == "depletion" and not solving and inventory in events and not notices:
+            values["Mg"] = 0.0
+            pending.append(dict(inventory))
+        return values
+
+    def commit(logp, inventory):
+        committed.append(dict(inventory))
+        if inventory in pending:
+            pending.remove(inventory)
+            notices.append("Mg below threshold at depletion")
+
+    pressure._on_accepted_evaluation = commit
+    pressure._residue_omission_trajectory = trajectory
+    if case in {"transient", "truncated", "clamp", "successive"}:
+        pressure.engine = "openimcc"
+        pressure.engine_available_channels = {s for s, _ in gases}
+        pressure.engine_omitted_channels = trajectory.omitted_channels
+        pressure.engine_omitted_first_by_channel = trajectory.first_by_channel
+        pressure.engine_omission_notices = trajectory.omission_notices
+
+    def run():
+        return integrate_knudsen_residue_inventory(
+            initial,
+            tuple(ResidueChannel(s, s, p, 1.0, "fixture")
+                  for s, p in gases),
+            pressure, temperature_path=((target, 2000.0),),
+            measured_mass_loss_fraction=target, near_saturated=True,
+            source_fO2_log_by_interval=(-10.0,),
+        )
+
+    result = run()
+    if case == "depletion":
+        assert len(events) == 1
+        assert notices == ["Mg below threshold at depletion"]
+    if case == "clamp":
+        assert trajectory.truncated
+        assert len(clamp_calls) == 1
+        assert trajectory.first_by_channel["Mg"]["extent"] == accepted[-1][0]
+        assert committed[-1] == clamp_calls[0]
+        assert "FeO" in committed[-2] and "FeO" not in committed[-1]
+        return
+    if case == "successive":
+        assert set(omitted_at) == {"Fe", "Mg"}
+        for species, (extent, inventory) in omitted_at.items():
+            assert trajectory.first_by_channel[species]["extent"] == extent
+            assert result.residue_mol[species + "O"] == inventory[species + "O"]
+        assert result.residue_mol["CaO"] < omitted_at["Fe"][1]["CaO"]
+    if case == "transient":
+        assert trajectory.first_by_channel["Mg"]["extent"] == accepted[1][0]
+        assert not trajectory.truncated
+        assert result.residue_mol["MgO"] == accepted[1][1]["MgO"]
+        assert result.evaporated_mol["Mg"] == columns[1][1][-2]
+        assert result.residue_mol["FeO"] < accepted[1][1]["FeO"]
+    if case == "truncated":
+        assert trajectory.truncated
+        assert run().residue_mol == result.residue_mol == accepted[1][1]
+        accepted = accepted[:2]
+    assert evaluated == committed == [inventory for _, inventory in accepted]
+    assert len(result.pO2_bar_by_step) == len(accepted)
+
+
+def test_knudsen_keeps_two_accepted_steps_before_third_step_omission(monkeypatch):
+    import scipy.integrate
+    import simulator.battery.residue as residue
+
+    solve = scipy.integrate.solve_ivp
+    prefix, openings, commits = [], [], []
+
+    def track_solver(fun, interval, start, **kwargs):
+        openings.append((interval[0], tuple(start)))
+        if len(openings) == 1:
+            def observe(extent, amounts):
+                prefix.append((extent, tuple(amounts)))
+                return 1.0
+
+            kwargs["events"].append(observe)
+            kwargs.update(first_step=0.01, max_step=0.01)
+        return solve(fun, interval, start, **kwargs)
+
+    monkeypatch.setattr(scipy.integrate, "solve_ivp", track_solver)
+    trajectory = residue._ResidueOmissionTrajectory()
+
+    def pressure(inventory, logp, temperature):
+        values = {"Fe": 1.0, "O2": 0.0}
+        # The third step crosses the availability boundary immediately
+        # after the first two accepted steps (plus the opening).
+        if len(prefix) < 3 or inventory["MgO"] >= prefix[2][1][1]:
+            values["Mg"] = 1.0
+        return values
+
+    pressure.engine = "openimcc"
+    pressure.engine_available_channels = {"Fe", "Mg", "O2"}
+    pressure.engine_omitted_channels = trajectory.omitted_channels
+    pressure.engine_omitted_first_by_channel = trajectory.first_by_channel
+    pressure._residue_omission_trajectory = trajectory
+    pressure._on_accepted_evaluation = lambda p, n: commits.append(tuple(n.values()))
+    result = integrate_knudsen_residue_inventory(
+        {"FeO": 1.0, "MgO": 1.0},
+        (*_channels("Fe"), ResidueChannel("Mg", "Mg", "MgO", 1.0, "fixture")),
+        pressure, temperature_path=((0.1, 2000.0),),
+        measured_mass_loss_fraction=0.1, near_saturated=True,
+        source_fO2_log_by_interval=(-10.0,),
+    )
+    assert len(prefix) == 3
+    assert openings[1] == prefix[-1]
+    assert commits[:3] == [column[:2] for _, column in prefix]
+    assert all(commits.count(column[:2]) == 1 for _, column in prefix)
+    boundary = trajectory.first_by_channel["Mg"]["extent"]
+    assert prefix[-1][0] < boundary <= prefix[-1][0] + 1.0e-10
+    assert result.residue_mol["FeO"] < prefix[-1][1][0]
+
+
+def test_knudsen_oxygen_continues_after_last_metal_omission():
+    import simulator.battery.residue as residue
+
+    trajectory = residue._ResidueOmissionTrajectory()
+
+    def pressure(inventory, logp, temperature):
+        return {"Fe": 1.0, "O2": 0.0} if temperature == 2000.0 else {"O2": 1.0}
+
+    pressure.engine = "openimcc"
+    pressure.engine_available_channels = {"Fe", "O2"}
+    pressure.engine_omitted_channels = trajectory.omitted_channels
+    pressure.engine_omitted_first_by_channel = trajectory.first_by_channel
+    pressure._residue_omission_trajectory = trajectory
+    result = integrate_knudsen_residue_inventory(
+        {"FeO": 1.0}, _channels("Fe"), pressure,
+        temperature_path=((0.1, 2000.0), (0.2, 2100.0)),
+        measured_mass_loss_fraction=0.2, near_saturated=True,
+        source_fO2_log_by_interval=(-10.0, -10.0),
+    )
+    assert trajectory.first_by_channel["Fe"]["step"] == 2
+    assert not trajectory.truncated
+    assert result.evaporated_mol["O2"] > 0.0
+    assert 0.0 < result.retained_oxygen_atoms_mol < 1.0

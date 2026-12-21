@@ -13,6 +13,7 @@ not copy those values.
 
 from __future__ import annotations
 
+import json
 import math
 from decimal import Decimal
 from pathlib import Path
@@ -1141,6 +1142,88 @@ def test_integrator_output_moves_the_production_residual(
     assert silica_row.numeric.value == high_silica.numeric.value
 
 
+def test_langmuir_score_preserves_target_refusal_and_sibling_omission_notice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.residue as residue
+
+    context = load_score_context(sources=(NEUMAN_SOURCE,))
+    source_rows = _residue_rows(context, NEUMAN_SOURCE)
+    rows_by_experiment: dict[str, dict[str, object]] = {}
+    for row in source_rows.values():
+        if (
+            row.identity.subtype.is_value
+            and row.identity.subtype.value == "oxide_wt_percent"
+            and row.identity.species.formula in {"Na2O", "SiO2"}
+        ):
+            rows_by_experiment.setdefault(row.experiment_id, {})[
+                row.identity.species.formula
+            ] = row
+    same_run = next(
+        pair for pair in rows_by_experiment.values()
+        if set(pair) == {"Na2O", "SiO2"}
+    )
+    sodium = same_run["Na2O"]
+    silica = same_run["SiO2"]
+    calls: list[object] = []
+
+    def predict(*_args, **_kwargs):
+        calls.append(_args[0])
+        return SimpleNamespace(
+            composition_wt_pct={"Na2O": 2.0, "SiO2": 45.0},
+            final_inventory_mol={"Na2O": 1.0, "SiO2": 1.0},
+            engine_flags=(),
+            engine_metadata={
+                "below_threshold_omissions": json.dumps(
+                    {
+                        "notices": [
+                            {
+                                "kind": NoticeKind.INPUT_OMITTED.value,
+                                "reason": (
+                                    "openimcc omitted Na; total mass loss / "
+                                    "O-balance is a LOWER BOUND"
+                                ),
+                                "origin": "engine:openimcc",
+                            }
+                        ],
+                        "records": {},
+                        "engine_omitted_channels_by_parent": {
+                            "Na2O": ["Na"]
+                        },
+                        "engine_notice_texts": ("openimcc omitted Na",),
+                    },
+                    sort_keys=True,
+                )
+            },
+        )
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict)
+    residuals, _candidates = score_store(
+        _narrow(
+            context,
+            {sodium.observation_id: sodium, silica.observation_id: silica},
+        ),
+        engines=(Engine.OPENIMCC,),
+        rail=Rail.RESIDUE_COMPOSITION,
+    )
+    by_reference = {row.reference: row for row in residuals}
+
+    assert len(calls) == 1
+    sodium_residual = by_reference[sodium.observation_id]
+    assert sodium_residual.numeric is None
+    assert sodium_residual.refusal.detail["reason"] == (
+        "engine_omitted_channel:Na2O"
+    )
+    silica_residual = by_reference[silica.observation_id]
+    assert silica_residual.numeric is not None
+    assert any(
+        notice.kind is NoticeKind.INPUT_OMITTED
+        and "Na" in notice.reason
+        and "LOWER BOUND" in notice.reason
+        for notice in silica_residual.notices
+    )
+
+
 def _spectator_held(flags, composition_wt_pct, oxide: str) -> bool:
     named = any(
         flag.startswith("residue_spectator:") and f"{oxide}=" in flag
@@ -1536,6 +1619,48 @@ def test_shared_refusal_table_is_what_the_predictors_use(
         neuman, cao, Engine.INTERNAL_ANALYTICAL, {}
     )
     assert mutated_knudsen.refusal_reason is not RefusalReason.OUTSIDE_SUPPORTED_SPECIES
+
+
+def test_langmuir_residue_cache_preserves_typed_refusal_notices(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.residue as residue
+    from simulator.battery.records import Notice
+    from simulator.battery.score import _langmuir_residue_prediction
+
+    context = load_score_context(sources=(NEUMAN_SOURCE,))
+    reference = context.observations[NEUMAN_CAO]
+    notice = Notice(
+        kind=NoticeKind.INPUT_OMITTED,
+        affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
+        reason=(
+            "preheat_bound_incomplete_due_to_omission; retained bound is a "
+            "lower bound and cannot certify the gate"
+        ),
+        origin="residue:mass_loss_preheat_bound",
+    )
+    calls = 0
+
+    def refuse(*_args, **_kwargs):
+        nonlocal calls
+        calls += 1
+        error = residue.ResidueInventoryRefusal(
+            "preheat_bound_not_negligible", "incomplete preheat bound"
+        )
+        error.notices = (notice,)
+        raise error
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", refuse)
+    cache = {}
+    first = _langmuir_residue_prediction(
+        context, reference, Engine.INTERNAL_ANALYTICAL, cache
+    )
+    cached = _langmuir_residue_prediction(
+        context, reference, Engine.INTERNAL_ANALYTICAL, cache
+    )
+
+    assert calls == 1
+    assert first.notices == cached.notices == (notice,)
 
 
 def test_unexpected_integrator_exception_is_attempted_unavailable(

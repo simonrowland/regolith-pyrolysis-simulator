@@ -834,6 +834,403 @@ def test_residue_two_channel_hkl_and_parent_stoichiometric_anchors() -> None:
     )
 
 
+def test_residue_integrator_accepts_a_bound_pressure_callback() -> None:
+    from simulator.battery.residue import integrate_residue_inventory
+
+    class PressureProvider:
+        def pressures(self, _inventory, log10_pO2_bar):
+            pO2_bar = 10.0**log10_pO2_bar
+            return {"Fe": 1.0e-3 / math.sqrt(pO2_bar), "O2": 1.0e5 * pO2_bar}
+
+    result = integrate_residue_inventory(
+        {"FeO": 1.0e-3},
+        (_residue_channels()[0], _residue_channels()[2]),
+        PressureProvider().pressures,
+        temperature_K=2073.0,
+        duration_s=100.0,
+        area_evolution_m2=(1.0e-4,),
+    )
+
+    assert result.evaporated_mol["Fe"] > 0.0
+
+
+def test_openimcc_residue_integrator_filters_omitted_non_target_channel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+    from types import ModuleType, SimpleNamespace
+
+    import simulator.battery.residue as residue
+    from simulator.melt_backend import openimcc_bridge
+
+    class ImccNonconvergenceError(Exception):
+        pass
+
+    openimcc_package = ModuleType("openimcc")
+    openimcc_package.__path__ = []
+    monkeypatch.setitem(sys.modules, "openimcc", openimcc_package)
+    monkeypatch.setitem(
+        sys.modules,
+        "openimcc.kernel",
+        SimpleNamespace(ImccNonconvergenceError=ImccNonconvergenceError),
+    )
+    state = SimpleNamespace(
+        flags=(),
+        extrapolated=False,
+        pack_model_id="fixture-model",
+        pack_version="fixture-version",
+        pack_digest="fixture-digest",
+        openimcc_version="fixture-openimcc",
+        parent_oxide_activities={"FeO": 0.2, "MgO": 0.3},
+        parent_oxides=("FeO", "MgO"),
+        notices=("OpenIMCC fixture omitted Mg gas",),
+    )
+    monkeypatch.setattr(
+        residue, "_cached_isolated_openimcc_state", lambda *_args, **_kwargs: state
+    )
+    monkeypatch.setattr(
+        openimcc_bridge,
+        "evaluate_gas",
+        lambda *_args, **_kwargs: {"Fe": 1.0e-6, "O2": 1.0e-5},
+    )
+    pressure_model = residue._make_residue_pressure_model(
+        "openimcc",
+        [
+            ("Fe", ("FeO", 1.0, 0.5)),
+            ("Mg", ("MgO", 1.0, 0.5)),
+            ("O2", (None, 1.0, 0.0)),
+        ],
+        object(),
+        temperature_K=2073.0,
+        total_pressure_Pa=0.0,
+        engine_metadata={},
+        engine_flags=set(),
+        missing_channels_reason="unused",
+        caller="residue oxygen-balance test",
+    )
+    result = residue.integrate_residue_inventory(
+        {"FeO": 1.0e-3, "MgO": 1.0e-3},
+        (
+            residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+            residue.ResidueChannel("Mg", "Mg", "MgO", 1.0, "fixture"),
+            residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+        ),
+        pressure_model,
+        temperature_K=2073.0,
+        duration_s=60.0,
+        area_evolution_m2=(1.0e-4,),
+        buffered_fO2_log=-10.0,
+    )
+
+    assert pressure_model.engine_available_channels == {"Fe", "O2"}
+    assert "Mg" not in result.evaporated_mol
+    omission = pressure_model.engine_omission_notices[0]
+    assert "Mg" in omission.reason
+    assert "LOWER BOUND" in omission.reason
+    assert "OpenIMCC fixture omitted Mg gas" in omission.reason
+
+
+def test_openimcc_residue_integrator_refuses_all_channels_omitted_at_opening() -> None:
+    import simulator.battery.residue as residue
+
+    channels = (
+        residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+
+    def pressure_model(_inventory, _logp):
+        return {}
+
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_available_channels = None
+    pressure_model.engine_omitted_channels = set()
+    pressure_model.engine_omitted_channels_by_parent = {"FeO": set()}
+    pressure_model.engine_omitted_first_by_channel = {}
+    pressure_model.engine_notice_texts = {"fixture omitted all opening channels"}
+    pressure_model.engine_omission_notices = []
+    pressure_model._residue_omission_trajectory = residue._ResidueOmissionTrajectory()
+
+    with pytest.raises(residue.ResidueInventoryRefusal) as refused:
+        residue.integrate_residue_inventory(
+            {"FeO": 1.0},
+            channels,
+            pressure_model,
+            temperature_K=2000.0,
+            duration_s=60.0,
+            area_evolution_m2=(1.0e-4,),
+            buffered_fO2_log=-10.0,
+        )
+
+    assert refused.value.reason == "engine_omitted_all_channels"
+    assert "Fe" in refused.value.detail and "O2" in refused.value.detail
+
+
+def test_openimcc_residue_integrator_keeps_completed_steps_after_channel_omission(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+    from types import ModuleType, SimpleNamespace
+
+    import simulator.battery.residue as residue
+    from simulator.melt_backend import openimcc_bridge
+
+    class ImccNonconvergenceError(Exception):
+        pass
+
+    openimcc_package = ModuleType("openimcc")
+    openimcc_package.__path__ = []
+    monkeypatch.setitem(sys.modules, "openimcc", openimcc_package)
+    monkeypatch.setitem(
+        sys.modules,
+        "openimcc.kernel",
+        SimpleNamespace(ImccNonconvergenceError=ImccNonconvergenceError),
+    )
+    state = SimpleNamespace(
+        flags=(),
+        extrapolated=False,
+        pack_model_id="fixture-model",
+        pack_version="fixture-version",
+        pack_digest="fixture-digest",
+        openimcc_version="fixture-openimcc",
+        parent_oxide_activities={"FeO": 0.2, "MgO": 0.3},
+        parent_oxides=("FeO", "MgO"),
+        notices=("OpenIMCC fixture omitted Mg gas after the opening probe",),
+    )
+    evaluation_count = 0
+
+    def evaluate_gas(*_args, **_kwargs):
+        nonlocal evaluation_count
+        evaluation_count += 1
+        pressures = {"Fe": 1.0e-8, "Mg": 1.0e-8, "O2": 1.0e-8}
+        if evaluation_count > 1:
+            pressures.pop("Mg")
+        return pressures
+
+    monkeypatch.setattr(
+        residue, "_cached_isolated_openimcc_state", lambda *_args, **_kwargs: state
+    )
+    monkeypatch.setattr(openimcc_bridge, "evaluate_gas", evaluate_gas)
+    pressure_model = residue._make_residue_pressure_model(
+        "openimcc",
+        [
+            ("Fe", ("FeO", 1.0, 0.5)),
+            ("Mg", ("MgO", 1.0, 0.5)),
+            ("O2", (None, 1.0, -1.0)),
+        ],
+        object(),
+        temperature_K=2073.0,
+        total_pressure_Pa=0.0,
+        engine_metadata={},
+        engine_flags=set(),
+        missing_channels_reason="unused",
+        caller="dynamic residue oxygen-balance test",
+    )
+
+    result = residue.integrate_residue_inventory(
+        {"FeO": 1.0e-3, "MgO": 1.0e-3},
+        (
+            residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+            residue.ResidueChannel("Mg", "Mg", "MgO", 1.0, "fixture"),
+            residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+        ),
+        pressure_model,
+        temperature_K=2073.0,
+        duration_s=0.02,
+        area_evolution_m2=(1.0e-4, 1.0e-4),
+        buffered_fO2_log=-10.0,
+    )
+
+    assert evaluation_count >= 2
+    assert result.evaporated_mol["Mg"] > 0.0
+    assert 0.0 < result.residue_mol["MgO"] < 1.0e-3
+    assert pressure_model.engine_available_channels == {"Fe", "O2"}
+    omission_start = pressure_model.engine_omitted_first_by_channel["Mg"]
+    assert omission_start == {"step": 2, "time_s": pytest.approx(0.01)}
+    omission = next(
+        notice
+        for notice in pressure_model.engine_omission_notices
+        if "Mg" in notice.reason
+    )
+    assert "LOWER BOUND" in omission.reason
+    assert "after the opening probe" in omission.reason
+    assert "step 2" in omission.reason
+    assert "t = 0.01 s" in omission.reason
+    refusal = residue._residue_engine_omitted_target_refusal(
+        "MgO",
+        pressure_model.engine_omitted_channels_by_parent,
+        engine_notices=(omission.reason,),
+    )
+    assert refusal is not None
+    assert refusal.reason == "engine_omitted_channel:MgO"
+
+
+def test_hashimoto_geometry_keeps_completed_channel_flux_after_omission() -> None:
+    from simulator.battery.enums import NoticeKind, Quantity
+    from simulator.battery.records import Notice
+    import simulator.battery.residue as residue
+    from simulator.battery.residue import _hashimoto_integrate_geometry
+
+    initial = {"FeO": 1.0e-3, "MgO": 1.0e-3}
+    notice = Notice(
+        kind=NoticeKind.INPUT_OMITTED,
+        affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+        reason="OpenIMCC omitted Mg; total mass loss / O-balance is a LOWER BOUND",
+        origin="engine:openimcc",
+    )
+
+    def pressure_model(inventory, logp):
+        p_o2 = 10.0**logp
+        pressures = {
+            "Fe": 1.0e-8 / math.sqrt(p_o2),
+            "O2": 1.0e5 * p_o2,
+        }
+        if inventory.get("MgO") == initial["MgO"]:
+            pressures["Mg"] = 1.0e-8 / math.sqrt(p_o2)
+        else:
+            pressure_model.engine_omitted_channels.add("Mg")
+            pressure_model.engine_omitted_channels_by_parent["MgO"].add("Mg")
+        return pressures
+
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_available_channels = {"Fe", "Mg", "O2"}
+    pressure_model.engine_omitted_channels = set()
+    pressure_model.engine_omitted_channels_by_parent = {"MgO": set()}
+    pressure_model.engine_notice_texts = {"fixture omitted Mg after step one"}
+    pressure_model.engine_omission_notices = [notice]
+
+    result = _hashimoto_integrate_geometry(
+        initial,
+        (
+            residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+            residue.ResidueChannel("Mg", "Mg", "MgO", 1.0, "fixture"),
+            residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+        ),
+        pressure_model,
+        temperature_K=2073.0,
+        duration_s=0.02,
+        steps=2,
+        geometry_policy_id="sphere_constant",
+        initial_area_m2=1.0e-4,
+    )
+
+    assert result.evaporated_mol["Mg"] > 0.0
+    assert 0.0 < result.inventory_mol["MgO"] < initial["MgO"]
+    assert pressure_model.engine_omitted_first_by_channel["Mg"] == {
+        "step": 2,
+        "time_s": pytest.approx(0.01),
+    }
+    assert "step 2" in pressure_model.engine_omission_notices[0].reason
+    assert "t = 0.01 s" in pressure_model.engine_omission_notices[0].reason
+
+
+def test_hashimoto_oxygen_channel_omission_truncates_after_committed_flux(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.residue as residue
+
+    channels = (
+        residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        residue.ResidueChannel("O", "O", None, 1.0, "fixture"),
+        residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+
+    def make_pressure_model(*, omit_oxygen_after_opening: bool):
+        def pressure_model(_inventory, logp):
+            if (
+                omit_oxygen_after_opening
+                and pressure_model._residue_step_context["step"] > 1
+            ):
+                return {"Fe": 1.0e-8 * 10.0 ** (-logp / 2.0)}
+            return {
+                "Fe": 1.0e-8 * 10.0 ** (-logp / 2.0),
+                "O": 1.0e-8 * 10.0 ** (logp / 2.0),
+                "O2": 1.0e-8 * 10.0**logp,
+            }
+
+        pressure_model.engine = "openimcc"
+        pressure_model.engine_available_channels = None
+        pressure_model.engine_omitted_channels = set()
+        pressure_model.engine_omitted_channels_by_parent = {"FeO": set()}
+        pressure_model.engine_omitted_first_by_channel = {}
+        pressure_model.engine_notice_texts = {"fixture drops O and O2"}
+        pressure_model.engine_omission_notices = []
+        pressure_model._residue_omission_trajectory = residue._ResidueOmissionTrajectory()
+        return pressure_model
+
+    monkeypatch.setattr(
+        residue,
+        "_finite_step_fluxes",
+        lambda terms, *_args, **kwargs: (
+            {"Fe": 1.0e-15}
+            if kwargs.get("include_below_threshold") is True
+            and any(term.source.species == "Fe" for term in terms)
+            else {}
+        ),
+    )
+    pressure_model = make_pressure_model(omit_oxygen_after_opening=True)
+    result = residue._hashimoto_integrate_geometry(
+        {"FeO": 1.0e-3},
+        channels,
+        pressure_model,
+        temperature_K=2073.0,
+        duration_s=0.02,
+        steps=2,
+        geometry_policy_id="sphere_constant",
+        initial_area_m2=1.0e-4,
+    )
+
+    assert result.evaporated_mol["Fe"] > 0.0
+    assert result.inventory_mol["FeO"] < 1.0e-3
+    assert pressure_model.engine_omitted_channels_by_parent["FeO"] == set()
+    assert pressure_model.engine_omitted_channels == {"O", "O2"}
+    assert pressure_model.engine_omitted_first_by_channel["O"] == {
+        "step": 2,
+        "time_s": pytest.approx(0.01),
+    }
+    reason = residue._openimcc_residue_omission_reason(
+        tuple(pressure_model.engine_omitted_channels),
+        tuple(pressure_model.engine_notice_texts),
+        pressure_model.engine_omitted_first_by_channel,
+        truncation_reason=(
+            pressure_model._residue_omission_trajectory.truncation_reason
+        ),
+    )
+    assert "LOWER BOUND" in reason
+    assert "residue_trajectory_truncated_oxygen_channels_missing" in reason
+    assert "step 2" in reason
+    assert "trajectory truncated because residue_trajectory_truncated_oxygen_channels_missing" in reason
+    refusal = residue._residue_trajectory_truncation_target_refusal(
+        "FeO",
+        residue._residue_trajectory_truncation_record(
+            pressure_model._residue_omission_trajectory
+        ),
+    )
+    assert refusal is not None
+    assert refusal.reason == "residue_trajectory_truncated_oxygen_channels_missing"
+    assert "step 2" in refusal.detail
+
+    def missing_at_opening(_inventory, logp):
+        return {"Fe": 1.0e-8 * 10.0 ** (-logp / 2.0)}
+
+    missing_at_opening.engine = "openimcc"
+    missing_at_opening.engine_available_channels = None
+    missing_at_opening.engine_omitted_channels = set()
+    missing_at_opening.engine_omitted_channels_by_parent = {"FeO": set()}
+    missing_at_opening.engine_omitted_first_by_channel = {}
+    missing_at_opening.engine_notice_texts = {"fixture starts without oxygen channels"}
+    missing_at_opening.engine_omission_notices = []
+    with pytest.raises(residue.ResidueInventoryRefusal) as opening_refusal:
+        residue.integrate_residue_inventory(
+            {"FeO": 1.0e-3},
+            channels,
+            missing_at_opening,
+            temperature_K=2073.0,
+            duration_s=0.02,
+            area_evolution_m2=(1.0e-4,),
+        )
+    assert opening_refusal.value.reason == "residue_oxygen_channels_missing"
+
+
 def test_residue_integrator_refuses_root_above_bracket_without_floor_evaporation() -> None:
     from simulator.battery.residue import ResidueInventoryRefusal, integrate_residue_inventory
 
@@ -950,8 +1347,54 @@ def test_residue_zero_alpha_or_zero_pressure_is_no_change(
         area_evolution_m2=(0.01, 0.01),
     )
     assert result.residue_mol == starting
-    assert result.evaporated_mol == {}
-    _assert_residue_atoms_close(starting, dict(result.residue_mol), {})
+    assert all(amount == 0.0 for amount in result.evaporated_mol.values())
+    _assert_residue_atoms_close(
+        starting, dict(result.residue_mol), dict(result.evaporated_mol)
+    )
+
+
+@pytest.mark.parametrize("positive_parent", (False, True))
+def test_openimcc_zero_alpha_parent_is_present_but_not_sent_to_flux(
+    positive_parent: bool,
+) -> None:
+    import simulator.battery.residue as residue
+
+    fe, mg, oxygen = _residue_channels(fe_alpha=0.0)
+    channels = (fe, mg, oxygen) if positive_parent else (fe, oxygen)
+    starting = {"FeO": 0.01, **({"MgO": 0.01} if positive_parent else {})}
+
+    def pressure_model(inventory, log10_pO2_bar):
+        pressures = _residue_pressure_model(inventory, log10_pO2_bar)
+        return {channel.species: pressures[channel.species] for channel in channels}
+
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_available_channels = None
+    pressure_model.engine_omitted_channels = set()
+    pressure_model.engine_omitted_channels_by_parent = {
+        "FeO": set(), "MgO": set()
+    }
+    pressure_model.engine_omitted_first_by_channel = {}
+    pressure_model.engine_notice_texts = set()
+    pressure_model.engine_omission_notices = []
+    pressure_model._residue_omission_trajectory = residue._ResidueOmissionTrajectory()
+
+    result = residue.integrate_residue_inventory(
+        starting,
+        channels,
+        pressure_model,
+        temperature_K=2073.0,
+        duration_s=60.0,
+        area_evolution_m2=(0.01,),
+    )
+
+    assert result.residue_mol["FeO"] == starting["FeO"]
+    assert result.evaporated_mol.get("Fe", 0.0) == 0.0
+    if positive_parent:
+        assert result.residue_mol["MgO"] < starting["MgO"]
+        assert result.evaporated_mol["Mg"] > 0.0
+    else:
+        assert result.residue_mol == starting
+        assert not result.evaporated_mol
 
 
 def test_residue_finite_step_oxygen_tracks_actual_parent_depletion_and_re_solves() -> None:

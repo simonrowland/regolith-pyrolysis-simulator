@@ -126,6 +126,18 @@ def test_sossi_geometry_is_declared_from_bead_mass_without_residue_inputs() -> N
     ]
 
 
+def test_sensitivity_omission_owner_detects_a_nonprimary_arm() -> None:
+    import simulator.battery.residue as residue
+
+    trajectories = {
+        "primary": residue._ResidueOmissionTrajectory(),
+        "sensitivity": residue._ResidueOmissionTrajectory(),
+    }
+    trajectories["sensitivity"].omitted_channels.add("Mn")
+
+    assert residue._residue_any_trajectory_omitted(trajectories)
+
+
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
 def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -> None:
@@ -350,6 +362,258 @@ def test_sossi_ti_only_cohort_still_evaluates_gas(monkeypatch) -> None:
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
+def test_sossi_midrun_omission_keeps_earlier_trace_loss(monkeypatch) -> None:
+    openimcc = pytest.importorskip("openimcc")
+
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+    from simulator.melt_backend import openimcc_bridge
+    from simulator.melt_backend.openimcc_bridge import OpenImccBridgeResult
+
+    source = yaml.safe_load(SOURCE.read_text())
+    experiment = source["experiments"][0]
+    experiment_id = experiment["experiment_id"]
+    starting_trace = _starting_trace_ppm(source)
+    original_channels = battery._openimcc_gas_channels_and_omission_notices
+    selected_by_parent: dict[str, str] = {}
+
+    def ti_and_mn_channels(parent_oxides, datapack, gas_result=None):
+        channels, omissions = original_channels(
+            parent_oxides, datapack, gas_result=gas_result
+        )
+        result = [
+            next(row for row in channels if str(row[1][0]) == parent)
+            for parent in ("MnO", "TiO2")
+        ]
+        selected_by_parent.update(
+            {str(row[1][0]): str(row[0]) for row in result}
+        )
+        return result, omissions
+
+    state = SimpleNamespace(
+        parent_oxide_activities={"SiO2": 0.2, "FeO": 0.1, "TiO2": 0.01},
+        parent_oxides=("SiO2", "FeO", "TiO2"),
+        pack_model_id="fixture-model",
+        pack_version="fixture-version",
+        pack_digest="fixture-digest",
+        openimcc_version="fixture-openimcc",
+        flags=(),
+        extrapolated=False,
+        notices=("openimcc gas evaluation omitted Mn",),
+    )
+    gas_calls: list[dict[str, object]] = []
+    omit_all_channels = {"value": False}
+    omit_after_first_evaluation = {"value": False}
+    record_step_sequence = {"value": False}
+    integrated_inventories: list[dict[str, float]] = []
+    step_calls_by_trajectory: dict[int, list[tuple[int, bool, bool, bool]]] = {}
+    trajectory_refs: dict[int, object] = {}
+    gas_evaluations = 0
+
+    def evaluate_gas(*_args, **kwargs):
+        nonlocal gas_evaluations
+        gas_calls.append(kwargs)
+        if omit_all_channels["value"]:
+            return {}
+        gas_evaluations += 1
+        if omit_after_first_evaluation["value"] and gas_evaluations > 1:
+            return {}
+        pressures = {
+            selected_by_parent["MnO"]: 1.0e-6,
+            selected_by_parent["TiO2"]: 1.0e-6,
+        }
+        if gas_evaluations > 1:
+            pressures.pop(selected_by_parent["MnO"])
+        return pressures
+
+    def isolated(_evaluate, **_kwargs):
+        return SimpleNamespace(to_hot=lambda: {"fixture": True})
+
+    integrate = residue.integrate_residue_inventory
+
+    def record_integrated_inventory(inventory, *args, **kwargs):
+        integrated_inventories.append(dict(inventory))
+        pressure_model = args[1]
+        trajectory = getattr(
+            pressure_model, "_residue_omission_trajectory", None
+        )
+        before = bool(getattr(trajectory, "truncated", False))
+        context = getattr(pressure_model, "_residue_step_context", {})
+        result = integrate(inventory, *args, **kwargs)
+        if record_step_sequence["value"] and trajectory is not None:
+            key = id(trajectory)
+            trajectory_refs[key] = trajectory
+            step_calls_by_trajectory.setdefault(key, []).append(
+                (
+                    int(context.get("step", 0)),
+                    before,
+                    bool(trajectory.truncated),
+                    any(float(amount) > 0.0 for amount in result.evaporated_mol.values()),
+                )
+            )
+        return result
+
+    monkeypatch.setattr(
+        residue,
+        "_finite_step_fluxes",
+        lambda terms, *_args, **_kwargs: {
+            term.source.species: 1.0e-15
+            for term in terms
+            if term.source.parent_oxide is not None
+        },
+    )
+
+    monkeypatch.setattr(
+        battery, "_openimcc_gas_channels_and_omission_notices",
+        ti_and_mn_channels,
+    )
+    monkeypatch.setattr(residue, "_evaluate_openimcc_isolated", isolated)
+    monkeypatch.setattr(openimcc, "evaluate_gas", evaluate_gas)
+    monkeypatch.setattr(
+        OpenImccBridgeResult,
+        "from_hot",
+        classmethod(lambda _cls, _payload: state),
+    )
+    monkeypatch.setattr(
+        residue, "integrate_residue_inventory", record_integrated_inventory
+    )
+    catalog = yaml.safe_load((ROOT / "data/vapor_pressures.yaml").read_text())
+
+    prediction = residue._predict_sossi_residue_cohort(
+        [experiment],
+        catalog,
+        starting_trace_ppm_by_experiment={experiment_id: starting_trace},
+        buffered_fO2_log_by_experiment={experiment_id: -10.0},
+        engine="openimcc",
+    )[0]
+
+    assert gas_calls
+    assert prediction.provenance.get("run_refusal") is None
+    assert prediction.primary_element_ppm["Ti"] > 0.0
+    assert any(
+        len(record["steps_tried"]) > 1
+        for record in prediction.provenance["integration"].values()
+    )
+    assert prediction.provenance["engine_omitted_channels_by_parent"]["MnO"]
+    assert "Mn" not in prediction.channel_missing_elements
+    assert "MnO" not in prediction.provenance["not_modelled_oxides"]
+    assert "Mn" not in prediction.provenance["element_ppm_intervals"]
+    assert "Gd" in prediction.provenance["not_modelled"]
+    assert "LOWER BOUND" in prediction.provenance["engine_omission_notice"]
+    assert gas_evaluations >= 2
+    assert (
+        prediction.provenance["integrated_inventory_mol"]["MnO"]
+        < prediction.provenance["initial_inventory_mol"]["MnO"]
+    )
+    assert prediction.provenance["engine_omitted_first_by_channel"][
+        selected_by_parent["MnO"]
+    ]["step"] > 1
+    assert prediction.provenance[
+        "engine_omitted_channels_by_parent_by_geometry"
+    ][_SOSSI_GEOMETRIES[0]]["MnO"]
+    assert prediction.provenance["engine_notice_texts_by_geometry"][_SOSSI_GEOMETRIES[0]]
+    assert "omitted from step" in prediction.provenance["engine_omission_notice"]
+    assert integrated_inventories
+    assert integrated_inventories[0]["MnO"] > 0.0
+
+    def assert_sossi_omission_contract(candidate):
+        omitted_by_parent = candidate.provenance.get(
+            "engine_omitted_channels_by_parent", {}
+        )
+        assert "Mn" in omitted_by_parent.get("MnO", ())
+        refusal = residue._residue_engine_omitted_target_refusal(
+            "Mn",
+            omitted_by_parent,
+            engine_notices=(
+                candidate.provenance.get("engine_omission_notice", ""),
+                *candidate.provenance.get("engine_notice_texts", ()),
+            ),
+        )
+        assert refusal is not None
+        assert refusal.reason == "engine_omitted_channel:Mn"
+
+    assert_sossi_omission_contract(prediction)
+
+    original_pressure_values = residue._openimcc_residue_pressure_values
+
+    def zero_fill(base, channel_parents, exponents, logp, **kwargs):
+        pressures, omitted = original_pressure_values(
+            base, channel_parents, exponents, logp, **kwargs
+        )
+        return pressures | dict.fromkeys(omitted, 0.0), ()
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(residue, "_openimcc_residue_pressure_values", zero_fill)
+        mutated_prediction = residue._predict_sossi_residue_cohort(
+            [experiment],
+            catalog,
+            starting_trace_ppm_by_experiment={experiment_id: starting_trace},
+            buffered_fO2_log_by_experiment={experiment_id: -10.0},
+            engine="openimcc",
+        )[0]
+        with pytest.raises(AssertionError):
+            assert_sossi_omission_contract(mutated_prediction)
+
+    omit_all_channels["value"] = True
+    all_omitted = residue._predict_sossi_residue_cohort(
+        [experiment],
+        catalog,
+        starting_trace_ppm_by_experiment={experiment_id: starting_trace},
+        buffered_fO2_log_by_experiment={experiment_id: -10.0},
+        engine="openimcc",
+    )[0]
+    omitted_by_parent = all_omitted.provenance.get(
+        "engine_omitted_channels_by_parent", {}
+    )
+    assert all_omitted.provenance.get("run_refusal") is None
+    assert {"Mn", "Ti"}.isdisjoint(all_omitted.channel_missing_elements)
+    assert all_omitted.provenance["element_ppm_intervals"]["Gd"]["comparable"] is False
+    assert all_omitted.provenance["initial_inventory_mol"]["MnO"] > 0.0
+    assert omitted_by_parent["MnO"]
+    assert omitted_by_parent["TiO2"]
+    refusal = residue._residue_engine_omitted_target_refusal(
+        "Mn",
+        omitted_by_parent,
+        engine_notices=(
+            all_omitted.provenance.get("engine_omission_notice", ""),
+            *all_omitted.provenance.get("engine_notice_texts", ()),
+        ),
+    )
+    assert refusal is not None
+    assert refusal.reason == "engine_omitted_channel:Mn"
+
+    omit_all_channels["value"] = False
+    omit_after_first_evaluation["value"] = True
+    gas_evaluations = 0
+    record_step_sequence["value"] = True
+    step_calls_by_trajectory.clear()
+    trajectory_refs.clear()
+    complete_omission = residue._predict_sossi_residue_cohort(
+        [experiment],
+        catalog,
+        starting_trace_ppm_by_experiment={experiment_id: starting_trace},
+        buffered_fO2_log_by_experiment={experiment_id: -10.0},
+        engine="openimcc",
+    )[0]
+
+    assert complete_omission.provenance.get("run_refusal") is None
+    assert gas_evaluations >= 2
+    assert any(
+        any(
+            calls[index : index + 3]
+            == [
+                (1, False, False, True),
+                (2, False, True, False),
+                (3, True, True, False),
+            ]
+            for index in range(len(calls) - 2)
+        )
+        for calls in step_calls_by_trajectory.values()
+    )
+
+
+# engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
+@pytest.mark.engine_cache_off
 def test_sossi_openimcc_timeout_is_typed_and_later_runs_continue(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -498,6 +762,7 @@ def test_sossi_scorer_projects_channelled_and_missing_elements(monkeypatch) -> N
         Engine,
         MetricOperation,
         NoticeKind,
+        RefusalReason,
         ResidualStatus,
     )
     from simulator.battery.score import (
@@ -574,6 +839,12 @@ def test_sossi_scorer_projects_channelled_and_missing_elements(monkeypatch) -> N
                             "flag": "trace_oxide_valence_default",
                         }
                     },
+                    "engine_omitted_channels_by_parent": {"TiO2": ("Ti",)},
+                    "engine_omission_notice": (
+                        "openimcc omitted gas channels: Ti; total mass loss / "
+                        "O-balance is a LOWER BOUND"
+                    ),
+                    "engine_notice_texts": ("openimcc gas notice",),
                     "melt_activity_extensions": {
                         "MnO": {
                             "reason": "MnO is outside the IMCC-SF04 melt-activity domain",
@@ -616,11 +887,21 @@ def test_sossi_scorer_projects_channelled_and_missing_elements(monkeypatch) -> N
         and "certified_band_K=none" in notice.band
         for notice in prediction.notices
     )
+    assert any(
+        notice.kind is NoticeKind.INPUT_OMITTED
+        and "Ti" in notice.reason
+        and "LOWER BOUND" in notice.reason
+        for notice in prediction.notices
+    )
     assert metric_operation_for_identity(manganese.identity) is MetricOperation.DEX
     # Rendered Table 2, physical p.54, run 2M-15-07-16c, Gd column.
     assert point_magnitude(gadolinium.value) == pytest.approx(1276.0)
     assert gadolinium_prediction.execution.state.value == "produced"
     assert gadolinium_prediction.value == Decimal("1060.6")
+    assert any(
+        notice.kind is NoticeKind.INPUT_OMITTED and "Ti" in notice.reason
+        for notice in gadolinium_prediction.notices
+    )
     assert gadolinium_prediction.refusal_detail["residue_interval"]["comparable"] is False
     assert any(
         notice.reason == "sossi_trace_element_not_modelled"
@@ -674,6 +955,34 @@ def test_sossi_scorer_projects_channelled_and_missing_elements(monkeypatch) -> N
     )
     assert scored_interval.numeric is not None
     assert scored_interval.numeric.value == Decimal("0")
+
+    def target_omitted_cohort(experiments, *_args, **_kwargs):
+        return tuple(
+            SimpleNamespace(
+                experiment_id=item["experiment_id"],
+                primary_element_ppm={},
+                sensitivity_band_ppm={},
+                channel_missing_elements=(),
+                provenance={
+                    "engine_omitted_channels_by_parent": {
+                        "MnO": ("Mn",), "TiO2": ("Ti",)
+                    },
+                    "engine_notice_texts": ("openimcc gas notice",),
+                },
+            )
+            for item in experiments
+        )
+
+    monkeypatch.setattr(
+        residue, "_predict_sossi_residue_cohort", target_omitted_cohort
+    )
+    target_refusal = _sossi_residue_prediction(
+        context, manganese, Engine.OPENIMCC, {}
+    )
+    assert target_refusal.refusal_reason is RefusalReason.ATTEMPTED_UNAVAILABLE
+    assert target_refusal.execution.state.value == "attempted_unavailable"
+    assert target_refusal.refusal_detail["reason"] == "engine_omitted_channel:Mn"
+    assert "openimcc gas notice" in target_refusal.refusal_detail["detail"]
 
 
 def test_sossi_old_missing_element_refusal_mutation_fails_the_prediction_pin(

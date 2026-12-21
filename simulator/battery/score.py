@@ -15043,6 +15043,60 @@ def _residue_exception_provenance(exc: object) -> dict[str, object]:
     return dict(provenance) if isinstance(provenance, Mapping) else {}
 
 
+def _residue_omission_notices(
+    payload: object,
+    affected_quantity: Quantity,
+) -> tuple[Notice, ...]:
+    if not isinstance(payload, str) or not payload:
+        return ()
+    parsed = json.loads(payload)
+    if not isinstance(parsed, Mapping):
+        return ()
+    return _residue_omission_rows(parsed.get("notices"), affected_quantity)
+
+
+def _residue_omission_rows(
+    rows: object, affected_quantity: Quantity, *, geometry: str | None = None
+) -> tuple[Notice, ...]:
+    if not isinstance(rows, list):
+        return ()
+    built: list[Notice] = []
+    for item in rows:
+        if not isinstance(item, Mapping):
+            continue
+        if item.get("kind") != NoticeKind.INPUT_OMITTED.value:
+            continue
+        reason = item.get("reason")
+        origin = item.get("origin")
+        if not isinstance(reason, str) or not reason:
+            continue
+        if not isinstance(origin, str) or not origin:
+            continue
+        built.append(
+            Notice(
+                kind=NoticeKind.INPUT_OMITTED,
+                affected_quantities=(affected_quantity,),
+                reason=reason if geometry is None else f"{reason}; sensitivity geometry={geometry}",
+                origin=origin,
+            )
+        )
+    return tuple(built)
+
+
+def _residue_geometry_omission_notices(
+    notices_by_geometry: object,
+    affected_quantity: Quantity,
+) -> tuple[Notice, ...]:
+    if not isinstance(notices_by_geometry, Mapping):
+        return ()
+    return tuple(
+        notice
+        for geometry, rows in notices_by_geometry.items()
+        if isinstance(geometry, str)
+        for notice in _residue_omission_rows(rows, affected_quantity, geometry=geometry)
+    )
+
+
 def _predict_mass_loss_with_residue(
     engine: Engine,
     identity: Identity,
@@ -15058,37 +15112,6 @@ def _predict_mass_loss_with_residue(
         _mass_loss_schedule_preset,
         predict_mass_loss_fraction,
     )
-
-    def omission_notices(payload: object) -> tuple[Notice, ...]:
-        if not isinstance(payload, str) or not payload:
-            return ()
-        parsed = json.loads(payload)
-        if not isinstance(parsed, Mapping):
-            return ()
-        rows = parsed.get("notices")
-        if not isinstance(rows, list):
-            return ()
-        built: list[Notice] = []
-        for item in rows:
-            if not isinstance(item, Mapping):
-                continue
-            if item.get("kind") != NoticeKind.INPUT_OMITTED.value:
-                continue
-            reason = item.get("reason")
-            origin = item.get("origin")
-            if not isinstance(reason, str) or not reason:
-                continue
-            if not isinstance(origin, str) or not origin:
-                continue
-            built.append(
-                Notice(
-                    kind=NoticeKind.INPUT_OMITTED,
-                    affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
-                    reason=reason,
-                    origin=origin,
-                )
-            )
-        return tuple(built)
 
     source_path = (
         REPO_ROOT / "data/literature/extracts" / f"{observation.source_id}.yaml"
@@ -15134,7 +15157,10 @@ def _predict_mass_loss_with_residue(
             lineage_complete=False,
             refusal_reason=refusal,
             refusal_detail=detail,
-            notices=omission_notices(payload)
+            notices=_residue_omission_notices(
+                payload,
+                Quantity.MASS_LOSS_FRACTION,
+            )
             + _mass_loss_assumption_notices(getattr(exc, "provenance", None)),
             identity=identity,
         )
@@ -15156,7 +15182,10 @@ def _predict_mass_loss_with_residue(
             lineage_complete=False,
             refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE,
             refusal_detail=detail,
-            notices=omission_notices(payload)
+            notices=_residue_omission_notices(
+                payload,
+                Quantity.MASS_LOSS_FRACTION,
+            )
             + _mass_loss_assumption_notices(getattr(exc, "provenance", None)),
             identity=identity,
         )
@@ -15186,8 +15215,9 @@ def _predict_mass_loss_with_residue(
             identity=identity,
         )
 
+    result_metadata = getattr(result, "engine_metadata", {})
     alpha_assumed_contributions = json.loads(
-        result.engine_metadata.get("alpha_assumed_contributions", "{}")
+        result_metadata.get("alpha_assumed_contributions", "{}")
     )
 
     def alpha_assumed_notice_reason(flag: str) -> str:
@@ -15250,22 +15280,27 @@ def _predict_mass_loss_with_residue(
         for flag in result.engine_flags
         if "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
         or flag.startswith(("alpha_extrapolated:", "mass_loss_", "input_field:"))
-    ) + omission_notices(result.engine_metadata.get("below_threshold_omissions"))
-    if result.engine_metadata.get("composition_field") == "sample.initial_composition":
+    ) + _residue_omission_notices(
+        result_metadata.get("below_threshold_omissions"),
+        Quantity.MASS_LOSS_FRACTION,
+    )
+    if result_metadata.get("composition_field") == "sample.initial_composition":
         notices += _consumed_composition_notices(observation, experiment.sample.initial_composition)
     domain_notices = tuple(n for n in notices if n.kind is NoticeKind.OUT_OF_CERTIFIED_BAND)
     diagnostics = {
-        key: json.loads(result.engine_metadata[key])
+        key: json.loads(result_metadata[key])
         for key in (
             "loss_interval",
             "trajectory",
             "not_modelled",
             "residue_identity_conditions",
         )
-        if key in result.engine_metadata
+        if key in result_metadata
     }
-    if "thermochemistry_authority" in result.engine_metadata:
-        diagnostics["thermochemistry_authority"] = result.engine_metadata["thermochemistry_authority"]
+    if "trajectory" in diagnostics and "below_threshold_omissions" in result_metadata:
+        diagnostics["below_threshold_omissions"] = result_metadata["below_threshold_omissions"]
+    if "thermochemistry_authority" in result_metadata:
+        diagnostics["thermochemistry_authority"] = result_metadata["thermochemistry_authority"]
     return EnginePrediction(
         engine=engine,
         channel=channel,
@@ -15277,15 +15312,15 @@ def _predict_mass_loss_with_residue(
             Authority.EXTRAPOLATED if domain_notices else Authority.BRIDGE
         ),
         notices=notices,
-        coefficient_sources=(*sources, *json.loads(result.engine_metadata.get("alpha_sources", "[]"))),
+        coefficient_sources=(*sources, *json.loads(result_metadata.get("alpha_sources", "[]"))),
         lineage_complete=False,
         identity=identity,
         refusal_detail={
             **diagnostics,
-            "duration_s": result.engine_metadata.get("duration_s"),
-            "duration_source": result.engine_metadata.get("duration_source"),
+            "duration_s": result_metadata.get("duration_s"),
+            "duration_source": result_metadata.get("duration_source"),
             "alpha_by_channel": json.loads(
-                result.engine_metadata.get("alpha_by_channel", "[]")
+                result_metadata.get("alpha_by_channel", "[]")
             ),
         },
         version=(
@@ -15354,6 +15389,23 @@ def _richter_residue_prediction(
         notice for notice in mass_loss_prediction.notices
         if notice.stated_default is None or notice.stated_default.axis != "composition"
     )
+    from simulator.battery.residue import _mass_loss_residue_target_refusal
+
+    omission = _mass_loss_residue_target_refusal(
+        formula, mass_loss_prediction.refusal_detail.get("below_threshold_omissions")
+    )
+    if omission is not None:
+        refusal, execution = _residue_reason_classification(omission.reason)
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=execution),
+            coefficient_sources=mass_loss_prediction.coefficient_sources,
+            refusal_reason=refusal,
+            refusal_detail={"reason": omission.reason, "detail": omission.detail},
+            notices=refusal_notices,
+            identity=identity,
+        )
     trajectory = mass_loss_prediction.refusal_detail.get("trajectory")
     if not isinstance(trajectory, Sequence) or not trajectory:
         return EnginePrediction(
@@ -19983,9 +20035,18 @@ def _hashimoto_residue_prediction(
             _hashimoto_project_oxide_wt_pct,
             _printed_fm_definition,
             _projected_element_retention_ratio,
+            _residue_engine_omitted_target_refusal,
         )
 
         formula = reference.identity.species.formula
+        omission_refusal = _residue_engine_omitted_target_refusal(
+            formula,
+            primary_provenance.get("engine_omitted_channels_by_parent", {}),
+            engine_notices=primary_provenance.get("notices", ()),
+            truncation=primary_provenance.get("trajectory_truncation"),
+        )
+        if omission_refusal is not None:
+            raise omission_refusal
         if is_retention:
             definition, definition_record = _printed_fm_definition(
                 (reference.point_conditions or {}).get("fm_definition")
@@ -20079,6 +20140,32 @@ def _hashimoto_residue_prediction(
                 band="1973-2273 K; engine tip 191960ce8",
             )
         ]
+        for omitted_notice in primary_provenance.get("notices", ()):
+            if (
+                isinstance(omitted_notice, Mapping)
+                and omitted_notice.get("kind") == NoticeKind.INPUT_OMITTED.value
+            ):
+                origin = omitted_notice.get("origin")
+                notices.append(
+                    Notice(
+                        kind=NoticeKind.INPUT_OMITTED,
+                        affected_quantities=(reported_quantity,),
+                        reason=str(omitted_notice.get("reason") or ""),
+                        origin=(
+                            origin
+                            if isinstance(origin, str) and origin
+                            else f"engine:{engine.value}"
+                        ),
+                    )
+                )
+        notices.extend(
+            _residue_geometry_omission_notices(
+                primary_provenance.get(
+                    "below_threshold_flux_notices_by_geometry"
+                ),
+                reported_quantity,
+            )
+        )
         notices.extend(
             _hashimoto_engine_floor_inversion_notices(
                 engine,
@@ -20220,6 +20307,7 @@ def _knudsen_residue_prediction(
         _duration_seconds_with_source,
         _printed_fm_definition,
         _projected_element_retention_ratio,
+        _residue_engine_omitted_target_refusal,
         predict_knudsen_residue_composition,
     )
 
@@ -20247,6 +20335,14 @@ def _knudsen_residue_prediction(
                 _residue_prediction_cache_entry(
                     cache, cache_source_id, engine, value=result
                 )
+        omission_refusal = _residue_engine_omitted_target_refusal(
+            reference.identity.species.formula,
+            result.get("engine_omitted_channels_by_parent", {}),
+            engine_notices=result.get("engine_notice_texts", ()),
+            truncation=result.get("trajectory_truncation"),
+        )
+        if omission_refusal is not None:
+            raise omission_refusal
         provenance = {k: v for k, v in result.items() if k != "notices"}
         if is_retention:
             duration_s, duration_source = _duration_seconds_with_source(
@@ -20399,6 +20495,7 @@ def _sossi_residue_prediction(
             _printed_fm_definition,
             _predict_sossi_residue_cohort,
             _projected_element_retention_ratio,
+            _residue_engine_omitted_target_refusal,
         )
 
         if engine not in {Engine.INTERNAL_ANALYTICAL, Engine.OPENIMCC}:
@@ -20502,6 +20599,20 @@ def _sossi_residue_prediction(
                 str(run_refusal.get("reason") or "sossi_run_refused"),
                 json.dumps(run_refusal, sort_keys=True, default=str),
             )
+        engine_omissions = prediction.provenance.get(
+            "engine_omitted_channels_by_parent", {}
+        )
+        omission_refusal = _residue_engine_omitted_target_refusal(
+            formula,
+            engine_omissions,
+            engine_notices=(
+                prediction.provenance.get("engine_omission_notice", ""),
+                *prediction.provenance.get("engine_notice_texts", ()),
+            ),
+            truncation=prediction.provenance.get("trajectory_truncation"),
+        )
+        if omission_refusal is not None:
+            raise omission_refusal
         if is_retention and formula in prediction.channel_missing_elements:
             raise ResidueInventoryRefusal(
                 "element_unavailable",
@@ -20667,6 +20778,22 @@ def _sossi_residue_prediction(
                         band=json.dumps(interval, sort_keys=True, default=str),
                     )
                 )
+        omission_notice = provenance.get("engine_omission_notice")
+        if isinstance(omission_notice, str) and omission_notice:
+            notices.append(
+                Notice(
+                    kind=NoticeKind.INPUT_OMITTED,
+                    affected_quantities=(reported_quantity,),
+                    reason=omission_notice,
+                    origin=f"engine:{engine.value}",
+                )
+            )
+        notices.extend(
+            _residue_geometry_omission_notices(
+                provenance.get("below_threshold_flux_notices_by_geometry"),
+                reported_quantity,
+            )
+        )
         activity_extensions = provenance.get("melt_activity_extensions")
         mno_activity_extension = (
             activity_extensions.get("MnO")
@@ -21213,6 +21340,11 @@ def _residue_reason_classification(
     that branches on the string again would put the same reason in two enums.
     """
 
+    if reason.startswith("engine_omitted_channel:"):
+        return (
+            RefusalReason.ATTEMPTED_UNAVAILABLE,
+            ExecutionState.ATTEMPTED_UNAVAILABLE,
+        )
     if reason in {
         "element_unavailable",
         "oxide_not_in_starting_charge",
@@ -21825,6 +21957,7 @@ def _langmuir_residue_prediction(
         ResidueEngineNonconvergence,
         ResidueInventoryRefusal,
         _mass_loss_initial_inventory_mol,
+        _mass_loss_residue_target_refusal,
     )
 
     channel = ENGINE_CHANNELS[engine]
@@ -22034,7 +22167,11 @@ def _langmuir_residue_prediction(
                     project_composition=True,
                 )
             except ResidueInventoryRefusal as exc:
-                cached = {"error": exc.reason, "detail": str(exc.detail or "")}
+                cached = {
+                    "error": exc.reason,
+                    "detail": str(exc.detail or ""),
+                    "notices": tuple(getattr(exc, "notices", ()) or ()),
+                }
             except ResidueEngineNonconvergence as exc:
                 cached = {
                     "error": exc.reason,
@@ -22109,6 +22246,7 @@ def _langmuir_residue_prediction(
                     )
                     if ppm_token not in flag_list:
                         flag_list.append(ppm_token)
+                result_metadata = getattr(result, "engine_metadata", {})
                 cached = {
                     "composition_wt_pct": dict(result.composition_wt_pct or {}),
                     "final_inventory_mol": dict(result.final_inventory_mol or {}),
@@ -22149,6 +22287,9 @@ def _langmuir_residue_prediction(
                             )
                         )
                     ),
+                    "below_threshold_omissions": result_metadata.get(
+                        "below_threshold_omissions"
+                    ),
                     "error": None,
                 }
             _residue_prediction_cache_entry(
@@ -22165,9 +22306,20 @@ def _langmuir_residue_prediction(
                     str(cached.get("detail") or ""),
                     reason=str(cached["error"]),
                 )
-            raise ResidueInventoryRefusal(
+            refusal = ResidueInventoryRefusal(
                 str(cached["error"]), str(cached.get("detail") or "")
             )
+            notices = cached.get("notices")
+            if isinstance(notices, tuple) and notices:
+                refusal.notices = notices
+            raise refusal
+        omission_payload = cached.get("below_threshold_omissions")
+        omission_refusal = _mass_loss_residue_target_refusal(formula, omission_payload)
+        if omission_refusal is not None:
+            raise omission_refusal
+        omission_notices = _residue_omission_notices(
+            omission_payload, quantity
+        )
         composition_wt = cached.get("composition_wt_pct")
         inventory = cached.get("final_inventory_mol")
         if not isinstance(composition_wt, Mapping) or not isinstance(inventory, Mapping):
@@ -22317,13 +22469,17 @@ def _langmuir_residue_prediction(
             refusal=RefusalReason.UNSUPPORTED,
             value=value,
             identity=filled_identity,
-            notices=_langmuir_preset_notices(
-                quantity,
-                flag_tuple,
-                printed_method,
-                geometry_default=bool(cached.get("geometry_default")),
-                congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
-            ) + _consumed_composition_notices(reference, selected),
+            notices=(
+                *_langmuir_preset_notices(
+                    quantity,
+                    flag_tuple,
+                    printed_method,
+                    geometry_default=bool(cached.get("geometry_default")),
+                    congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
+                ),
+                *omission_notices,
+                *_consumed_composition_notices(reference, selected),
+            ),
         )
     except ResidueInventoryRefusal as exc:
         return _langmuir_refusal_from_reason(
@@ -22339,7 +22495,7 @@ def _langmuir_residue_prediction(
                 and reference.identity.species is not None
                 else None
             ),
-            notices=input_notices,
+            notices=input_notices + tuple(getattr(exc, "notices", ()) or ()),
         )
     except Exception as exc:
         # An unexpected failure, including nonconvergence, was attempted.

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from copy import deepcopy
 from dataclasses import replace
 from decimal import Decimal
@@ -10,7 +11,13 @@ import pytest
 import yaml
 
 import simulator.battery.score as score_module
-from simulator.battery.enums import Engine, NoticeKind, Quantity
+from simulator.battery.enums import (
+    Engine,
+    ExecutionState,
+    NoticeKind,
+    Quantity,
+    RefusalReason,
+)
 from simulator.battery.migrate import LITERATURE, Migrator
 from simulator.battery.residue import ResidueInventoryRefusal, _mass_loss_sourced_alphas
 from simulator.battery.score import (
@@ -205,6 +212,8 @@ def test_r11_supplier_free_corner_has_zero_oxygen_limit(monkeypatch):
                 "O": 0.00174657993789618 * (10.0**logp)**0.5,
                 "O2": 100000.0 * 10.0**logp}
 
+    trajectory = residue._ResidueOmissionTrajectory()
+    pressure._residue_omission_trajectory = trajectory
     balances = []
     original = residue._solve_vacuum_oxygen_balance
 
@@ -214,19 +223,28 @@ def test_r11_supplier_free_corner_has_zero_oxygen_limit(monkeypatch):
         return balance
 
     monkeypatch.setattr(residue, "_solve_vacuum_oxygen_balance", record_balance)
+    area_m2 = 9.13e-5
+    duration_s = 60.0
     result = integrate_residue_inventory(
         inventory, channels, pressure, temperature_K=1183.15,
-        duration_s=60.0, area_evolution_m2=(9.13e-5,),
+        duration_s=duration_s, area_evolution_m2=(area_m2,),
     )
     assert result.pO2_bar_by_step == (0.0,)
-    # Independent HKL flux; all oxygen leaves in MgO(g). The existing flux
-    # provider threshold suppresses this tiny rate, so the inventory stays put.
+    # The oxygen root has a positive MgO channel flux, but the provider records
+    # its rate below the reporting threshold, so it stays out of the inventory
+    # update and carries a timed lower-bound disclosure.
     assert balances[0].channel_fluxes_mol_m2_s["MgO"] == pytest.approx(
         3.711994573534765e-18, rel=1e-10, abs=0.0
     )
     assert balances[0].channel_fluxes_mol_m2_s["O"] == 0.0
     assert balances[0].channel_fluxes_mol_m2_s["O2"] == 0.0
     assert result.evaporated_mol == {}
+    assert len(trajectory.below_threshold_flux_omission_notices) == 1
+    lower_bound_notice = trajectory.below_threshold_flux_omission_notices[0]
+    assert "below_threshold_flux_excluded" in lower_bound_notice.reason
+    assert "MgO" in lower_bound_notice.reason
+    assert "parent_mass_bound_kg" in lower_bound_notice.reason
+    assert "reported total mass loss is a LOWER BOUND" in lower_bound_notice.reason
     assert result.residue_mol == inventory
     assert result.buffer_oxygen_exchange_mol == 0.0
     assert max(abs(value) for value in result.atom_closure_mol.values()) < 1e-14
@@ -608,6 +626,1077 @@ def prescribed_pressure_engine(monkeypatch, fig3_source, request):
     return state
 
 
+@pytest.mark.engine_cache_off
+def test_openimcc_midrun_omission_keeps_earlier_mass_loss_and_marks_lower_bound(
+    r11_inputs, fig3_source, monkeypatch,
+):
+    import sys
+    from types import ModuleType, SimpleNamespace
+
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery
+    from simulator.melt_backend import openimcc_bridge
+
+    row, experiment = r11_inputs
+    temperature = 2073.15
+    package = ModuleType("openimcc")
+    package.__path__ = []
+    package.load_gas_datapack = lambda: object()
+    monkeypatch.setitem(sys.modules, "openimcc", package)
+
+    class ImccNonconvergenceError(Exception):
+        pass
+
+    monkeypatch.setitem(
+        sys.modules,
+        "openimcc.kernel",
+        SimpleNamespace(ImccNonconvergenceError=ImccNonconvergenceError),
+    )
+    channels = (
+        ("Mg", ("MgO", 1.0, 0.5)),
+        ("Ca", ("CaO", 1.0, 0.5)),
+        ("O2", (None, 0.0, 1.0)),
+    )
+    monkeypatch.setattr(
+        binary_pot_battery,
+        "_openimcc_gas_channels_and_omission_notices",
+        lambda *_args: (channels, ()),
+    )
+    monkeypatch.setattr(
+        residue, "_initial_oxide_wt_percent", lambda sample, observation=None: {"MgO": 50.0, "CaO": 50.0}
+    )
+    monkeypatch.setattr(
+        residue,
+        "_mass_loss_thermal_segments",
+        lambda _experiment, temperature, _duration: (
+            temperature, 0.0, ((temperature, 120.0), (temperature + 20.0, 60.0))
+        ),
+    )
+    state = SimpleNamespace(
+        flags=(),
+        extrapolated=False,
+        pack_model_id="fixture-model",
+        pack_version="fixture-version",
+        pack_digest="fixture-digest",
+        openimcc_version="fixture-openimcc",
+        parent_oxide_activities={"MgO": 0.2, "CaO": 0.1},
+        parent_oxides=("MgO", "CaO"),
+        notices=("OpenIMCC omitted Ca gas",),
+    )
+    initial_engine_composition = None
+    current_engine_composition = None
+    current_engine_temperature = None
+    omitted_compositions = []
+    evaluated_temperatures = []
+
+    def cached_state(composition, temperature, *_args, **_kwargs):
+        nonlocal initial_engine_composition, current_engine_composition
+        nonlocal current_engine_temperature
+        current_engine_composition = tuple(
+            sorted((str(oxide), float(amount)) for oxide, amount in composition.items())
+        )
+        current_engine_temperature = float(temperature)
+        if initial_engine_composition is None:
+            initial_engine_composition = current_engine_composition
+        return state
+
+    monkeypatch.setattr(residue, "_cached_isolated_openimcc_state", cached_state)
+
+    def evaluate_gas(*_args, **_kwargs):
+        evaluated_temperatures.append(current_engine_temperature)
+        # At step 1, pO2≈0.648 bar and Mg/Ca≈0.124 Pa, O2≈0.065 Pa;
+        # all exceed the 0.000133 Pa ceiling.
+        pressures = {"Mg": 1.0e-6, "Ca": 1.0e-6, "O2": 1.0e-6}
+        if current_engine_temperature > temperature:
+            # The engine returns Ca again at the second segment temperature,
+            # but omits Mg there. Ca must remain omitted for this trajectory.
+            pressures.pop("Mg")
+            omitted_compositions.append(current_engine_composition)
+        elif current_engine_composition != initial_engine_composition:
+            pressures.pop("Ca")
+            omitted_compositions.append(current_engine_composition)
+        return pressures
+
+    monkeypatch.setattr(
+        openimcc_bridge,
+        "evaluate_gas",
+        evaluate_gas,
+    )
+    # The point and joint diagnostic arms build separate pressure models.
+    # Tie omission to a composition change so each arm integrates its opening
+    # state before Ca disappears.
+    production_fluxes = residue._finite_step_fluxes
+    step_fluxes = []
+
+    def capture_step_fluxes(terms, *args, **kwargs):
+        rates = production_fluxes(terms, *args, **kwargs)
+        step_fluxes.append((float(kwargs["temperature_K"]), rates))
+        return rates
+
+    monkeypatch.setattr(residue, "_finite_step_fluxes", capture_step_fluxes)
+
+    result = residue.predict_mass_loss_fraction(
+        "openimcc",
+        experiment,
+        temperature_K=temperature,
+        source_document=fig3_source,
+        observation=row,
+    )
+    omission = json.loads(result.engine_metadata["below_threshold_omissions"])
+    alpha_loss = json.loads(result.engine_metadata["alpha_assumed_contributions"])
+    first_segment_fluxes = [
+        rates for at_K, rates in step_fluxes if at_K == pytest.approx(temperature)
+    ]
+    second_segment_fluxes = [
+        rates for at_K, rates in step_fluxes if at_K == pytest.approx(temperature + 20.0)
+    ]
+
+    assert result.mass_loss_fraction > 0.0
+    assert first_segment_fluxes and first_segment_fluxes[0]["Ca"] > 0.0
+    assert any(at_K > temperature for at_K in evaluated_temperatures)
+    assert second_segment_fluxes == []
+    assert omitted_compositions
+    assert all(
+        composition != initial_engine_composition
+        for composition in omitted_compositions
+    )
+    assert omission["engine_omitted_channels_by_parent"]["CaO"] == ["Ca"]
+    target_refusal = residue._residue_engine_omitted_target_refusal(
+        "CaO",
+        omission["engine_omitted_channels_by_parent"],
+        engine_notices=omission.get("engine_notice_texts", ()),
+    )
+    assert target_refusal is not None
+    assert target_refusal.reason == "engine_omitted_channel:CaO"
+    assert "Ca" in target_refusal.detail
+    omission_reasons = [notice["reason"] for notice in omission["notices"]]
+    assert all("LOWER BOUND" in reason for reason in omission_reasons)
+    assert any("step 2" in reason and "t = 60 s" in reason for reason in omission_reasons)
+    assert any("step 3" in reason and "t = 120 s" in reason for reason in omission_reasons)
+    assert omission["engine_omitted_first_by_channel"]["Ca"] == {
+        "step": 2,
+        "time_s": pytest.approx(60.0),
+    }
+    assert omission["engine_omitted_first_by_channel"]["Mg"] == {
+        "step": 3,
+        "time_s": pytest.approx(120.0),
+    }
+    assert alpha_loss["channels"]["Ca"]["contribution_kg"] > 0.0
+    assert alpha_loss["channels"]["Ca"]["fraction_of_point"] > 0.0
+
+    # Richter projects the same cached trajectory onto different oxide rows.
+    context = score_module.load_score_context(sources=(row.source_id,))
+    targets = {
+        ref.identity.species.formula: ref
+        for ref in context.observations.values()
+        if ref.experiment_id == row.experiment_id
+        and quantity_token(ref.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    }
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", lambda *a, **kw: result)
+    cache = {}
+    for formula in ("CaO", "MgO"):
+        projected = score_module._richter_residue_prediction(
+            context, targets[formula], Engine.OPENIMCC, cache
+        )
+        assert projected.value is None
+        assert projected.refusal_reason is RefusalReason.ATTEMPTED_UNAVAILABLE
+        assert projected.refusal_detail["reason"] == f"engine_omitted_channel:{formula}"
+
+
+@pytest.mark.engine_cache_off
+@pytest.mark.parametrize(
+    "scenario", ("preheat_notice", "point_recorded_zero", "preheat_truncated")
+)
+def test_mass_loss_omissions_stay_on_their_trajectory(
+    scenario, r11_inputs, fig3_source, monkeypatch,
+):
+    import sys
+    from types import ModuleType, SimpleNamespace
+
+    import simulator.battery.residue as residue
+    from simulator.battery.enums import NoticeKind
+    from simulator.battery.records import Notice
+    from simulator.diagnostic_helpers import binary_pot_battery
+
+    row, experiment = r11_inputs
+    package = ModuleType("openimcc")
+    package.__path__ = []
+    package.load_gas_datapack = lambda: object()
+    monkeypatch.setitem(sys.modules, "openimcc", package)
+
+    class ImccNonconvergenceError(Exception):
+        pass
+
+    monkeypatch.setitem(
+        sys.modules,
+        "openimcc.kernel",
+        SimpleNamespace(ImccNonconvergenceError=ImccNonconvergenceError),
+    )
+    channels = (
+        ("Mg", ("MgO", 1.0, 0.5)),
+        ("O2", (None, 0.0, 1.0)),
+    )
+    monkeypatch.setattr(
+        binary_pot_battery,
+        "_openimcc_gas_channels_and_omission_notices",
+        lambda *_args: (channels, ()),
+    )
+    monkeypatch.setattr(
+        residue, "_initial_oxide_wt_percent", lambda sample, observation=None: {"MgO": 100.0}
+    )
+    monkeypatch.setattr(
+        residue,
+        "_mass_loss_thermal_segments",
+        lambda _experiment, _temperature, _duration: (
+            1800.0, 60.0, ((2000.0, 60.0),)
+        ),
+    )
+    monkeypatch.setattr(residue, "_mass_loss_sourced_alphas", lambda *_args: {})
+    trajectory_order = []
+
+    def pressure_model_factory(
+        engine,
+        gas_channels,
+        gas_pack,
+        *,
+        temperature_K,
+        total_pressure_Pa,
+        engine_metadata,
+        engine_flags,
+        missing_channels_reason,
+        caller,
+        floor_inversion_diagnostics=None,
+        target_formula=None,
+        omission_trajectory=None,
+        defer_omission_commit=False,
+    ):
+        trajectory_order.append(omission_trajectory)
+
+        def pressure_model(_inventory, _logp):
+            return {"Mg": 1.0, "O2": 1.0}
+
+        pressure_model.engine = "openimcc"
+        pressure_model.engine_available_channels = {"Mg", "O2"}
+        pressure_model.engine_omitted_channels = omission_trajectory.omitted_channels
+        pressure_model.engine_omitted_channels_by_parent = (
+            omission_trajectory.omitted_channels_by_parent
+        )
+        pressure_model.engine_omitted_first_by_channel = (
+            omission_trajectory.first_by_channel
+        )
+        pressure_model.engine_notice_texts = omission_trajectory.engine_notice_texts
+        pressure_model.engine_omission_notices = omission_trajectory.omission_notices
+        if scenario == "point_recorded_zero" and len(trajectory_order) == 2:
+            omission_trajectory.omitted_channels.update({"Mg", "O2"})
+            omission_trajectory.omitted_channels_by_parent["MgO"].add("Mg")
+            omission_trajectory.first_by_channel.update(
+                {"Mg": {"step": 1}, "O2": {"step": 1}}
+            )
+            pressure_model.engine_available_channels.clear()
+        if len(trajectory_order) == 1:
+            omission_trajectory.omission_notices.append(
+                Notice(
+                    kind=NoticeKind.INPUT_OMITTED,
+                    affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                    reason="preheat-only OpenIMCC omission; total mass loss is a LOWER BOUND",
+                    origin="engine:openimcc",
+                )
+            )
+        pressure_model._residue_omission_trajectory = omission_trajectory
+        return pressure_model
+
+    monkeypatch.setattr(
+        residue, "_make_residue_pressure_model", pressure_model_factory
+    )
+    point_loss_kg = 1.0e-8 * residue._formula_terms("MgO")[1]
+    corner_calls = 0
+
+    def corner_bounds(*_args, **_kwargs):
+        nonlocal corner_calls
+        corner_calls += 1
+        if corner_calls == 1:
+            return {"Mg": 0.005 * point_loss_kg}, {
+                "pO2_low_bar": 1.0e-6,
+                "pO2_high_bar": 1.0e-5,
+                "inventory_capped_channels": [],
+            }
+        return {}, {"omitted_after_flux": True}
+
+    if scenario == "preheat_truncated":
+        monkeypatch.setattr(residue, "_mass_loss_corner_bounds", corner_bounds)
+
+    def integrate_geometry(inventory, active_channels, pressure_model, **kwargs):
+        if scenario == "preheat_truncated" and len(trajectory_order) == 1:
+            on_step = kwargs["on_step"]
+            on_step(dict(inventory), active_channels, 0.01, 30.0)
+            trajectory = pressure_model._residue_omission_trajectory
+            trajectory.has_flux = True
+            trajectory.truncated = True
+            trajectory.omitted_channels.update({"Mg", "O2"})
+            trajectory.omitted_channels_by_parent["MgO"].add("Mg")
+            trajectory.first_by_channel.update(
+                {"Mg": {"step": 2}, "O2": {"step": 2}}
+            )
+            pressure_model.engine_available_channels.clear()
+            on_step(dict(inventory), active_channels, 0.01, 30.0)
+        return SimpleNamespace(
+            inventory_mol=dict(inventory),
+            evaporated_mol=(
+                {"Mg": 0.0}
+                if pressure_model.engine_omitted_channels
+                else {"Mg": 1.0e-8}
+            ),
+            refusal=None,
+        )
+
+    monkeypatch.setattr(residue, "_hashimoto_integrate_geometry", integrate_geometry)
+
+    if scenario == "point_recorded_zero":
+        with pytest.raises(ResidueInventoryRefusal) as refused:
+            residue.predict_mass_loss_fraction(
+                "openimcc",
+                experiment,
+                temperature_K=2000.0,
+                source_document=fig3_source,
+                observation=row,
+            )
+        assert refused.value.reason == "engine_omitted_all_channels"
+        return
+
+    if scenario == "preheat_truncated":
+        prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
+        assert prediction.value is None
+        assert prediction.refusal_reason is RefusalReason.UNDERDETERMINED_APPARATUS
+        assert prediction.execution.state is ExecutionState.NOT_PROBED
+        detail = json.loads(prediction.refusal_detail["detail"])
+        assert detail["preheat_bound_incomplete_due_to_omission"] is True
+        assert detail["preheat_bound_lower_fraction"] == pytest.approx(0.005)
+        assert any(
+            notice.kind is NoticeKind.INPUT_OMITTED
+            and "preheat_bound_incomplete_due_to_omission" in notice.reason
+            for notice in prediction.notices
+        )
+        return
+
+    result = residue.predict_mass_loss_fraction(
+        "openimcc", experiment, temperature_K=2000.0,
+        source_document=fig3_source, observation=row,
+    )
+    payload = json.loads(result.engine_metadata["below_threshold_omissions"])
+    bound = json.loads(result.engine_metadata["mass_loss_bound"])
+
+    assert len(trajectory_order) == 3
+    assert payload["notices"] == []
+    assert "preheat-only" in payload["notices_by_trajectory"]["preheat"][0]["reason"]
+    assert "preheat-only" in bound["preheat_arm_omission_notices"][0]["reason"]
+    scored_point_notices = score_module._residue_omission_notices(
+        result.engine_metadata["below_threshold_omissions"], Quantity.MASS_LOSS_FRACTION
+    )
+    assert not any("preheat-only" in notice.reason for notice in scored_point_notices)
+
+
+def test_mass_loss_corner_bounds_types_an_all_omitted_total() -> None:
+    import simulator.battery.residue as residue
+
+    def pressure_model(_inventory, _logp):
+        return {}
+
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_omitted_channels = {"Fe", "O2"}
+    pressure_model.engine_notice_texts = {"OpenIMCC returned no gas keys"}
+
+    with pytest.raises(residue.ResidueInventoryRefusal) as refused:
+        residue._mass_loss_corner_bounds(
+            {"FeO": 1.0},
+            (),
+            pressure_model,
+            unsourced=(),
+            temperature_K=2000.0,
+            area_m2=1.0e-4,
+            duration_s=60.0,
+        )
+
+    assert refused.value.reason == "engine_omitted_all_channels"
+    assert "LOWER BOUND" in refused.value.detail
+    assert "Fe" in refused.value.detail and "O2" in refused.value.detail
+
+
+def test_mass_loss_corner_bounds_refuses_an_unreported_flux_channel(monkeypatch) -> None:
+    import simulator.battery.residue as residue
+
+    # A neutral parent gas keeps this bound on the provider-rate path instead
+    # of the inventory cap used for a supplier-free divergent releaser.
+    channels = (
+        residue.ResidueChannel("FeO", "FeO", "FeO", 1.0, "fixture"),
+        residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+
+    def pressure_model(_inventory, logp):
+        p_o2 = 10.0**logp
+        return {"FeO": 1.0e-5, "O2": 1.0e5 * p_o2}
+
+    monkeypatch.setattr(residue, "_finite_step_fluxes", lambda *_args, **_kwargs: {})
+    with pytest.raises(residue.ResidueInventoryRefusal) as refused:
+        residue._mass_loss_corner_bounds(
+            {"FeO": 1.0},
+            channels,
+            pressure_model,
+            unsourced=("FeO",),
+            temperature_K=2000.0,
+            area_m2=1.0e-4,
+            duration_s=60.0,
+        )
+    assert refused.value.reason == "residue_flux_channel_missing"
+    assert "FeO" in refused.value.detail
+
+
+def test_mass_loss_corner_refuses_absent_sourced_zero_alpha() -> None:
+    from simulator.battery.residue import (
+        ResidueChannel, ResidueInventoryRefusal, _mass_loss_corner_bounds,
+    )
+
+    with pytest.raises(ResidueInventoryRefusal) as exc:
+        _mass_loss_corner_bounds(
+            {"FeO": 1.0},
+            (
+                ResidueChannel("Fe", "Fe", "FeO", 0.0, "printed zero alpha"),
+                ResidueChannel("O2", "O2", None, 1.0, "oxygen coproduct"),
+            ),
+            lambda inventory, logp: {"O2": 1.0e5 * 10.0**logp},
+            unsourced=(), temperature_K=2000.0, area_m2=1.0e-4,
+            duration_s=60.0, include_sourced=True,
+        )
+    assert exc.value.reason == "channel_missing"
+    assert exc.value.detail == "Fe"
+
+
+def test_mass_loss_corner_does_not_request_flux_for_sourced_zero_alpha() -> None:
+    from simulator.battery.residue import ResidueChannel, _mass_loss_corner_bounds
+
+    channels = (
+        ResidueChannel("Fe", "Fe", "FeO", 0.0, "printed zero alpha"),
+        ResidueChannel("O2", "O2", None, 1.0, "oxygen coproduct"),
+    )
+
+    def pressure_model(_inventory, logp):
+        p_o2 = 10.0**logp
+        return {"Fe": 1.0e-8 / math.sqrt(p_o2), "O2": 1.0e5 * p_o2}
+
+    bounds, _corners = _mass_loss_corner_bounds(
+        {"FeO": 1.0},
+        channels,
+        pressure_model,
+        unsourced=(),
+        temperature_K=2000.0,
+        area_m2=1.0e-4,
+        duration_s=60.0,
+        include_sourced=True,
+    )
+
+    assert bounds == {}
+
+
+def test_mass_loss_preheat_corner_keeps_prior_flux_after_complete_omission(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.residue as residue
+
+    channels = (
+        residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+    pressure_model = None
+
+    def pressures(inventory, logp):
+        if inventory["FeO"] < 1.0:
+            pressure_model.engine_omitted_channels.update({"Fe", "O2"})
+            pressure_model.engine_omitted_channels_by_parent["FeO"].add("Fe")
+            pressure_model.engine_notice_texts.add(
+                "OpenIMCC omitted the remaining preheat channels"
+            )
+            return {}
+        p_o2 = 10.0**logp
+        return {"Fe": 1.0e-6 * p_o2**-0.5 * 100_000.0,
+                "O2": 1.0e-6 * p_o2 * 100_000.0}
+
+    pressure_model = pressures
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_available_channels = None
+    pressure_model.engine_omitted_channels = set()
+    pressure_model.engine_omitted_channels_by_parent = {"FeO": set()}
+    pressure_model.engine_notice_texts = set()
+    pressure_model.engine_omitted_first_by_channel = {}
+    pressure_model.engine_omission_notices = []
+    pressure_model._residue_omission_trajectory = residue._ResidueOmissionTrajectory()
+    monkeypatch.setattr(
+        residue,
+        "_finite_step_fluxes",
+        lambda terms, *_args, **_kwargs: {
+            term.source.species: 1.0e-15
+            for term in terms
+            if term.source.parent_oxide is not None
+        },
+    )
+    corner_bounds = []
+
+    def measure_preheat_corner(inventory, active_channels, area_m2, duration_s):
+        bounds, _diagnostic = residue._mass_loss_corner_bounds(
+            inventory,
+            active_channels,
+            pressure_model,
+            unsourced=("Fe",),
+            temperature_K=2000.0,
+            area_m2=area_m2,
+            duration_s=duration_s,
+        )
+        corner_bounds.append(bounds)
+
+    result = residue._hashimoto_integrate_geometry(
+        {"FeO": 1.0},
+        channels,
+        pressure_model,
+        temperature_K=2000.0,
+        duration_s=120.0,
+        steps=2,
+        geometry_policy_id="sphere_constant",
+        initial_area_m2=1.0e-4,
+        on_step=measure_preheat_corner,
+    )
+
+    assert result.refusal is None
+    assert result.evaporated_mol["Fe"] > 0.0
+    assert corner_bounds[0]["Fe"] > 0.0
+    assert corner_bounds[1] == {}
+    assert pressure_model.engine_omitted_first_by_channel["Fe"]["step"] == 2
+
+
+def test_mass_loss_preheat_corner_does_not_resolve_after_oxygen_truncation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.residue as residue
+
+    channels = (
+        residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+
+    def pressure_model(_inventory, logp):
+        pressures = {
+            "Fe": 1.0e-8 * 10.0 ** (-logp / 2.0),
+            "O2": 1.0e-8 * 10.0**logp,
+        }
+        if pressure_model._residue_step_context["step"] > 1:
+            pressures.pop("O2")
+        return pressures
+
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_available_channels = None
+    pressure_model.engine_omitted_channels = set()
+    pressure_model.engine_omitted_channels_by_parent = {"FeO": set()}
+    pressure_model.engine_omitted_first_by_channel = {}
+    pressure_model.engine_notice_texts = {"fixture drops O2 on step 2"}
+    pressure_model.engine_omission_notices = []
+    pressure_model._residue_omission_trajectory = residue._ResidueOmissionTrajectory()
+    monkeypatch.setattr(
+        residue,
+        "_finite_step_fluxes",
+        lambda terms, *_args, **_kwargs: {
+            term.source.species: 1.0e-15
+            for term in terms
+            if term.source.species == "Fe"
+        },
+    )
+    corner_bounds = []
+
+    def measure_preheat_corner(inventory, active_channels, area_m2, duration_s):
+        bounds, diagnostics = residue._mass_loss_corner_bounds(
+            inventory,
+            active_channels,
+            pressure_model,
+            unsourced=("Fe",),
+            temperature_K=2000.0,
+            area_m2=area_m2,
+            duration_s=duration_s,
+        )
+        corner_bounds.append((bounds, diagnostics))
+
+    result = residue._hashimoto_integrate_geometry(
+        {"FeO": 1.0},
+        channels,
+        pressure_model,
+        temperature_K=2000.0,
+        duration_s=120.0,
+        steps=2,
+        geometry_policy_id="sphere_constant",
+        initial_area_m2=1.0e-4,
+        on_step=measure_preheat_corner,
+    )
+
+    trajectory = pressure_model._residue_omission_trajectory
+    assert result.refusal is None
+    assert result.evaporated_mol["Fe"] > 0.0
+    assert corner_bounds[0][0]["Fe"] > 0.0
+    assert corner_bounds[1] == ({}, {"omitted_after_flux": True})
+    assert trajectory.truncated
+    assert trajectory.truncation_reason == (
+        "residue_trajectory_truncated_oxygen_channels_missing"
+    )
+    assert "LOWER BOUND" in pressure_model.engine_omission_notices[0].reason
+    assert "trajectory truncated because" in pressure_model.engine_omission_notices[0].reason
+
+
+def test_finite_step_fluxes_keeps_a_provider_recorded_zero(monkeypatch) -> None:
+    import simulator.battery.residue as residue
+
+    class ZeroFluxProvider:
+        def dispatch(self, _request):
+            return SimpleNamespace(
+                status="ok",
+                diagnostic={
+                    "evaporation_flux_kg_hr": {},
+                    "below_threshold_evaporation_flux": {
+                        "fluxes_kg_hr": {"Fe": 8.5e-14}
+                    },
+                    "zero_net_evaporation_flux": {"Fe": 0.0},
+                },
+            )
+
+    monkeypatch.setattr(
+        residue, "BuiltinEvaporationFluxProvider", ZeroFluxProvider
+    )
+    terms = residue._channel_terms(
+        (
+            residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+            residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+        )
+    )
+
+    fluxes = residue._finite_step_fluxes(
+        terms,
+        {"FeO": 1.0},
+        temperature_K=2000.0,
+        area_m2=1.0e-4,
+        pressures_Pa={"Fe": 1.0, "O2": 0.0},
+        include_below_threshold=True,
+    )
+
+    assert fluxes == {"Fe": 0.0}
+
+
+@pytest.mark.parametrize(
+    ("returned", "active_parents", "has_flux", "buffered", "expected"),
+    (
+        ({"Fe", "O2"}, {"Fe"}, False, False, "CONTINUE"),
+        ({"Fe"}, {"Fe"}, False, False, "OXYGEN_MISSING_REFUSE"),
+        ({"Fe"}, {"Fe"}, True, False, "OXYGEN_TRUNCATION"),
+        ({"Fe"}, {"Fe"}, True, True, "CONTINUE"),
+        (set(), {"Fe"}, False, False, "OMITTED_NO_FLUX_REFUSE"),
+        (set(), {"Fe"}, True, False, "OMITTED_AFTER_FLUX"),
+        # Returned oxygen can still carry loss after all parents exhaust.
+        ({"Fe", "O2"}, set(), True, False, "CONTINUE"),
+        ({"O2"}, {"Fe"}, True, False, "CONTINUE"),
+    ),
+)
+def test_residue_step_classifier_uses_returned_active_parent_channels(
+    returned, active_parents, has_flux, buffered, expected
+) -> None:
+    import simulator.battery.residue as residue
+
+    assert residue._classify_residue_step(
+        returned, active_parents, has_flux, buffered=buffered
+    ) == expected
+
+
+@pytest.mark.parametrize(
+    ("buffered_fO2_log", "expected_truncated"),
+    ((None, True), (-10.0, False)),
+)
+def test_finite_step_oxygen_omission_respects_buffered_boundary(
+    monkeypatch, buffered_fO2_log, expected_truncated
+) -> None:
+    import simulator.battery.residue as residue
+
+    channels = (
+        residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        residue.ResidueChannel("O", "O", None, 1.0, "fixture"),
+        residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+
+    def pressure_model(_inventory, logp):
+        pressures = {"Fe": 1.0e-8 * 10.0 ** (-logp / 2.0)}
+        if pressure_model._residue_step_context["step"] == 1:
+            pressures["O"] = 1.0e-8 * 10.0 ** (logp / 2.0)
+            pressures["O2"] = 1.0e-8 * 10.0**logp
+        return pressures
+
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_available_channels = None
+    pressure_model.engine_omitted_channels = set()
+    pressure_model.engine_omitted_channels_by_parent = {"FeO": set()}
+    pressure_model.engine_omitted_first_by_channel = {}
+    pressure_model.engine_notice_texts = {"fixture drops O2 at step 2"}
+    pressure_model.engine_omission_notices = []
+    pressure_model._residue_omission_trajectory = residue._ResidueOmissionTrajectory()
+
+    flux_steps: list[int] = []
+
+    def finite_step_fluxes(terms, *_args, **_kwargs):
+        flux_steps.append(pressure_model._residue_step_context["step"])
+        return {
+            "Fe": 1.0e-15
+            for term in terms
+            if term.source.species == "Fe"
+        }
+
+    monkeypatch.setattr(
+        residue,
+        "_finite_step_fluxes",
+        finite_step_fluxes,
+    )
+
+    result = residue.integrate_residue_inventory(
+        {"FeO": 1.0e-3},
+        channels,
+        pressure_model,
+        temperature_K=2073.0,
+        duration_s=0.02,
+        area_evolution_m2=(1.0e-4, 1.0e-4),
+        buffered_fO2_log=buffered_fO2_log,
+    )
+
+    assert result.evaporated_mol["Fe"] > 0.0
+    assert pressure_model._residue_omission_trajectory.truncated is expected_truncated
+    assert (2 in flux_steps) is not expected_truncated
+    if expected_truncated:
+        assert result.residue_mol["FeO"] < 1.0e-3
+        assert pressure_model._residue_omission_trajectory.truncation_reason == (
+            "residue_trajectory_truncated_oxygen_channels_missing"
+        )
+    else:
+        assert result.residue_mol["FeO"] < 1.0e-3
+
+
+def test_finite_step_fluxes_excludes_and_reports_a_positive_below_threshold_rate(
+    monkeypatch,
+) -> None:
+    import simulator.battery.residue as residue
+
+    class BelowThresholdFluxProvider:
+        def dispatch(self, _request):
+            return SimpleNamespace(
+                status="ok",
+                diagnostic={
+                    "evaporation_flux_kg_hr": {},
+                    "below_threshold_evaporation_flux": {
+                        "fluxes_kg_hr": {"Fe": 8.5e-14}
+                    },
+                },
+            )
+
+    monkeypatch.setattr(
+        residue, "BuiltinEvaporationFluxProvider", BelowThresholdFluxProvider
+    )
+    terms = residue._channel_terms(
+        (
+            residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+            residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+        )
+    )
+
+    below_threshold_rates: dict[str, float] = {}
+    fluxes = residue._finite_step_fluxes(
+        terms,
+        {"FeO": 1.0},
+        temperature_K=2000.0,
+        area_m2=1.0e-4,
+        pressures_Pa={"Fe": 1.0, "O2": 0.0},
+        include_below_threshold=True,
+        include_subthreshold_fluxes=False,
+        subthreshold_rates_kg_hr_out=below_threshold_rates,
+    )
+
+    assert fluxes == {}
+    assert below_threshold_rates == {"Fe": 8.5e-14}
+
+
+def test_residue_integrator_discloses_excluded_below_threshold_mass_bound(
+    monkeypatch,
+) -> None:
+    import simulator.battery.residue as residue
+    from simulator.battery.enums import NoticeKind
+
+    class BelowThresholdFluxProvider:
+        def dispatch(self, _request):
+            return SimpleNamespace(
+                status="ok",
+                diagnostic={
+                    "evaporation_flux_kg_hr": {},
+                    "below_threshold_evaporation_flux": {
+                        "fluxes_kg_hr": {"Fe": 8.5e-14}
+                    },
+                },
+            )
+
+    monkeypatch.setattr(
+        residue, "BuiltinEvaporationFluxProvider", BelowThresholdFluxProvider
+    )
+    channels = (
+        residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+    trajectory = residue._ResidueOmissionTrajectory()
+
+    def pressure_model(_inventory, _logp):
+        return {"Fe": 1.0, "O2": 1.0}
+
+    pressure_model._residue_omission_trajectory = trajectory
+    result = residue.integrate_residue_inventory(
+        {"FeO": 1.0},
+        channels,
+        pressure_model,
+        temperature_K=2000.0,
+        duration_s=60.0,
+        area_evolution_m2=(1.0e-4,),
+        buffered_fO2_log=-10.0,
+    )
+
+    assert result.residue_mol["FeO"] == 1.0
+    assert result.evaporated_mol == {}
+    assert len(trajectory.below_threshold_flux_omission_notices) == 1
+    notice = trajectory.below_threshold_flux_omission_notices[0]
+    assert notice.kind is NoticeKind.INPUT_OMITTED
+    assert notice.origin == "provider:builtin_hkl:below_threshold_flux_excluded"
+    assert "total mass loss is a LOWER BOUND" in notice.reason
+    disclosure = json.loads(
+        notice.reason.split("by species=", 1)[1].split(
+            "; reported total mass loss", 1
+        )[0]
+    )
+    expected_bound_kg = (
+        8.5e-14
+        / residue._SECONDS_PER_HOUR
+        * 60.0
+        * residue._channel_terms(channels)[0].oxide_per_product_kg
+    )
+    assert disclosure["Fe"]["records"][0]["rate_kg_hr"] == 8.5e-14
+    assert disclosure["Fe"]["integrated_parent_mass_bound_kg"] == pytest.approx(
+        expected_bound_kg
+    )
+    geometry_records = residue._below_threshold_flux_notice_records_by_geometry(
+        {"sphere_shrinking": trajectory}
+    )
+    scored_geometry_notices = score_module._residue_geometry_omission_notices(
+        geometry_records, Quantity.RESIDUE_COMPONENT_COMPOSITION
+    )
+    assert len(scored_geometry_notices) == 1
+    assert "sensitivity geometry=sphere_shrinking" in scored_geometry_notices[0].reason
+    mass_loss_payload = json.dumps(
+        {
+            "notices": [
+                {
+                    "kind": notice.kind.value,
+                    "reason": notice.reason,
+                    "origin": notice.origin,
+                }
+            ]
+        }
+    )
+    scored_mass_loss_notices = score_module._residue_omission_notices(
+        mass_loss_payload, Quantity.MASS_LOSS_FRACTION
+    )
+    assert len(scored_mass_loss_notices) == 1
+    assert scored_mass_loss_notices[0].affected_quantities == (
+        Quantity.MASS_LOSS_FRACTION,
+    )
+
+
+def test_residue_integrator_accepts_bound_callback_with_subthreshold_rate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.residue as residue
+
+    positive_rates = []
+
+    class BelowThresholdFluxProvider:
+        def dispatch(self, _request):
+            positive_rates.append(8.5e-14)
+            return SimpleNamespace(
+                status="ok",
+                diagnostic={
+                    "evaporation_flux_kg_hr": {},
+                    "below_threshold_evaporation_flux": {
+                        "fluxes_kg_hr": {"Fe": 8.5e-14}
+                    },
+                },
+            )
+
+    class PressureProvider:
+        def pressures(self, _inventory, _logp):
+            return {"Fe": 1.0, "O2": 1.0}
+
+    monkeypatch.setattr(
+        residue, "BuiltinEvaporationFluxProvider", BelowThresholdFluxProvider
+    )
+    channels = (
+        residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+    result = residue.integrate_residue_inventory(
+        {"FeO": 1.0},
+        channels,
+        PressureProvider().pressures,
+        temperature_K=2000.0,
+        duration_s=60.0,
+        area_evolution_m2=(1.0e-4,),
+        buffered_fO2_log=-10.0,
+    )
+
+    assert result.residue_mol["FeO"] == 1.0
+    assert result.evaporated_mol == {}
+    assert positive_rates and positive_rates[0] > 0.0
+
+
+def test_residue_integrator_consumes_a_provider_recorded_zero(monkeypatch) -> None:
+    import simulator.battery.residue as residue
+    from types import SimpleNamespace
+
+    channels = (
+        residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+
+    class RecordedZeroProvider:
+        def dispatch(self, _request):
+            return SimpleNamespace(
+                status="ok",
+                diagnostic={
+                    "evaporation_flux_kg_hr": {},
+                    "below_threshold_evaporation_flux": {
+                        "fluxes_kg_hr": {"Fe": 8.5e-14}
+                    },
+                    "zero_net_evaporation_flux": {"Fe": 0.0},
+                },
+            )
+
+    monkeypatch.setattr(
+        residue, "BuiltinEvaporationFluxProvider", RecordedZeroProvider
+    )
+    trajectory = residue._ResidueOmissionTrajectory()
+
+    def pressure_model(_inventory, _logp):
+        return {"Fe": 1.0, "O2": 1.0}
+
+    pressure_model._residue_omission_trajectory = trajectory
+    result = residue.integrate_residue_inventory(
+        {"FeO": 1.0},
+        channels,
+        pressure_model,
+        temperature_K=2000.0,
+        duration_s=60.0,
+        area_evolution_m2=(1.0e-4,),
+        buffered_fO2_log=-10.0,
+    )
+
+    assert result.evaporated_mol == {}
+    assert result.residue_mol["FeO"] == 1.0
+    assert not trajectory.has_flux
+    assert trajectory.below_threshold_flux_omission_notices == []
+
+
+def test_finite_integrator_refuses_later_empty_response_after_recorded_zero(
+    monkeypatch,
+) -> None:
+    import simulator.battery.residue as residue
+
+    class RecordedZeroProvider:
+        def dispatch(self, _request):
+            return SimpleNamespace(
+                status="ok",
+                diagnostic={
+                    "evaporation_flux_kg_hr": {},
+                    "below_threshold_evaporation_flux": {
+                        "fluxes_kg_hr": {"Fe": 8.5e-14}
+                    },
+                    "zero_net_evaporation_flux": {"Fe": 0.0},
+                },
+            )
+
+    monkeypatch.setattr(
+        residue, "BuiltinEvaporationFluxProvider", RecordedZeroProvider
+    )
+    responses = []
+    trajectory = residue._ResidueOmissionTrajectory()
+
+    def pressure_model(_inventory, _logp):
+        context = getattr(pressure_model, "_residue_step_context", {})
+        step = context.get("step", 1)
+        pressures = {"Fe": 1.0, "O2": 1.0} if step == 1 else {}
+        responses.append((step, set(pressures)))
+        return pressures
+
+    pressure_model.engine = "openimcc"
+    pressure_model.engine_available_channels = {"Fe", "O2"}
+    pressure_model.engine_omitted_channels = set()
+    pressure_model.engine_omitted_channels_by_parent = {"FeO": set()}
+    pressure_model.engine_omitted_first_by_channel = {}
+    pressure_model.engine_notice_texts = {"fixture omitted all channels at step 2"}
+    pressure_model.engine_omission_notices = []
+    pressure_model._residue_omission_trajectory = trajectory
+
+    with pytest.raises(residue.ResidueInventoryRefusal) as refused:
+        residue.integrate_residue_inventory(
+            {"FeO": 1.0},
+            (
+                residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+                residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+            ),
+            pressure_model,
+            temperature_K=2000.0,
+            duration_s=60.0,
+            area_evolution_m2=(1.0e-4, 1.0e-4),
+            buffered_fO2_log=-10.0,
+        )
+
+    assert refused.value.reason == "engine_omitted_all_channels"
+    assert any(step == 1 and keys == {"Fe", "O2"} for step, keys in responses)
+    assert (2, set()) in responses
+    assert not trajectory.has_flux
+
+
+def test_residue_integrator_flags_a_flux_provider_skipped_channel(monkeypatch) -> None:
+    import simulator.battery.residue as residue
+    from types import SimpleNamespace
+
+    channels = (
+        residue.ResidueChannel("Fe", "Fe", "FeO", 1.0, "fixture"),
+        residue.ResidueChannel("O2", "O2", None, 1.0, "fixture"),
+    )
+    class SkippedFluxProvider:
+        def dispatch(self, _request):
+            return SimpleNamespace(
+                status="ok",
+                diagnostic={"evaporation_flux_kg_hr": {}},
+            )
+
+    monkeypatch.setattr(
+        residue, "BuiltinEvaporationFluxProvider", SkippedFluxProvider
+    )
+
+    with pytest.raises(residue.ResidueInventoryRefusal) as refused:
+        residue.integrate_residue_inventory(
+            {"FeO": 1.0},
+            channels,
+            lambda _inventory, _logp: {"Fe": 1.0, "O2": 1.0},
+            temperature_K=2000.0,
+            duration_s=60.0,
+            area_evolution_m2=(1.0e-4,),
+            buffered_fO2_log=-10.0,
+        )
+
+    assert refused.value.reason == "residue_flux_channel_missing"
+    assert "Fe" in refused.value.detail
+
+
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
 def test_sourced_r11_integrates_schedule_and_exposes_bounds(
@@ -804,9 +1893,9 @@ def test_inventory_ceiling_is_shared_across_steps_segments_preheat_and_gases(
     monkeypatch.setattr(residue, "_mass_loss_thermal_segments", lambda *_: (
         1173.15, 120.0, ((2073.15, 120.0), (2073.15, 120.0)),
     ))
-    # Positive pressures place the high root inside the existing bracket but
-    # below the provider's flux threshold, so all three trajectories retain
-    # the parent. Both gases diverge at the supplier-free maximizing corner.
+    # Positive pressures place the high root inside the existing bracket.
+    # Both gases diverge at the supplier-free maximizing corner, where the
+    # parent inventory cap must hold regardless of the returned rate size.
     monkeypatch.setattr(residue, "_make_residue_pressure_model", lambda *_, **__: (
         lambda _inventory, logp: {"Ca": 1e-25 / (10.0**logp)**0.5,
                                   "Ca2": 1e-40 / 10.0**logp, "O2": 1e5 * 10.0**logp}
@@ -1182,8 +2271,10 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
             in notice.reason
         )
 
-    expected_computed = {
-        1e-30 * (temperature - 273.15) for temperature in segment_temperatures
+    expected_preheat_computed = 1e-30 * (segment_temperatures[0] - 273.15)
+    expected_point_computed = {
+        1e-30 * (temperature - 273.15)
+        for temperature in segment_temperatures[1:]
     }
     result = residue.predict_mass_loss_fraction(
         "internal-analytical", experiment, temperature_K=temperature_K,
@@ -1193,7 +2284,12 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
     recorded = {
         record["computed_pressure_Pa"] for record in payload["records"]["Al"]
     }
-    assert recorded == expected_computed
+    assert recorded == expected_point_computed
+    preheat_recorded = {
+        record["computed_pressure_Pa"]
+        for record in payload["records_by_trajectory"]["preheat"]["Al"]
+    }
+    assert preheat_recorded == {expected_preheat_computed}
     assert payload["records"]["Al"][0]["species"] == "Al"
     assert payload["records"]["Al"][0]["reporting_threshold_Pa"] == 1e-15
     assert payload["records"]["Al"][0]["provenance"] == (
@@ -1202,19 +2298,20 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
     produced = predict_with_engine(
         Engine.INTERNAL_ANALYTICAL, row, experiment=experiment,
     )
+    assert produced.execution.state.value == "produced"
     assert produced.value is not None, produced.refusal_detail
     produced_omissions = [
         notice for notice in produced.notices
         if notice.kind is NoticeKind.INPUT_OMITTED
     ]
     assert {
-        computed for computed in expected_computed
+        computed for computed in expected_point_computed
         for notice in produced_omissions
         if f"{computed!r}" in notice.reason
-    } == expected_computed
+    } == expected_point_computed
     for notice in produced_omissions:
         matched = next(
-            computed for computed in expected_computed
+            computed for computed in expected_point_computed
             if f"{computed!r}" in notice.reason
         )
         assert_omission(notice, matched)
@@ -1227,18 +2324,23 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
         )
     assert failure.value.reason == "residue_pressure_channels_missing"
     assert failure.value.detail == "Zr"
-    preheat_computed = 1e-30 * (segment_temperatures[0] - 273.15)
-    # A failed preheat diagnostic still permits an attempt at the first
-    # documented segment. Preserve both independent engine observations.
-    attempted_computed = [
-        1e-30 * (temperature - 273.15) for temperature in segment_temperatures[:2]
-    ]
-    assert len(failure.value.notices) == len(attempted_computed)
-    for notice, computed in zip(failure.value.notices, attempted_computed):
-        assert_omission(notice, computed)
+    preheat_computed = expected_preheat_computed
+    # Both segments failed before contributing to the accepted point.
+    assert failure.value.notices == ()
     refused_payload = json.loads(failure.value.below_threshold_omissions)
-    assert refused_payload["records"]["Al"][0]["computed_pressure_Pa"] == preheat_computed
-    assert refused_payload["records"]["Al"][0]["provenance"] == (
+    assert refused_payload["records"] == {}
+    assert refused_payload["records_by_trajectory"]["point"]["Al"][0][
+        "computed_pressure_Pa"
+    ] == 1e-30 * (segment_temperatures[1] - 273.15)
+    assert (
+        refused_payload["records_by_trajectory"]["preheat"]["Al"][0][
+            "computed_pressure_Pa"
+        ]
+        == preheat_computed
+    )
+    assert refused_payload["records_by_trajectory"]["preheat"]["Al"][0][
+        "provenance"
+    ] == (
         "BuiltinVaporPressureProvider.below_reporting_threshold_omissions"
     )
     refused = predict_with_engine(
@@ -1251,13 +2353,81 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
         notice for notice in refused.notices
         if notice.kind is NoticeKind.INPUT_OMITTED
     ]
-    assert len(refused_omissions) == len(attempted_computed)
-    for notice, computed in zip(refused_omissions, attempted_computed):
-        assert_omission(notice, computed)
+    assert refused_omissions == []
     scored_payload = json.loads(refused.refusal_detail["below_threshold_omissions"])
-    assert scored_payload["records"]["Al"][0]["species"] == "Al"
-    assert scored_payload["records"]["Al"][0]["reporting_threshold_Pa"] == 1e-15
-    assert scored_payload["records"]["Al"][0]["computed_pressure_Pa"] == preheat_computed
-    assert scored_payload["records"]["Al"][0]["provenance"] == (
+    refused_records = scored_payload["records_by_trajectory"]["preheat"]["Al"]
+    assert refused_records[0]["species"] == "Al"
+    assert refused_records[0]["reporting_threshold_Pa"] == 1e-15
+    assert refused_records[0]["computed_pressure_Pa"] == preheat_computed
+    assert refused_records[0]["provenance"] == (
         "BuiltinVaporPressureProvider.below_reporting_threshold_omissions"
     )
+
+
+@pytest.mark.parametrize("failure_type", ("refusal", "nonconvergence"))
+def test_refused_mass_loss_point_uses_only_point_trajectory_notices(
+    failure_type, monkeypatch, r11_inputs,
+):
+    import simulator.battery.residue as residue
+    from simulator.battery.enums import NoticeKind
+
+    row, experiment = r11_inputs
+    payload = json.dumps({
+        "notices": [{
+            "kind": NoticeKind.INPUT_OMITTED.value,
+            "reason": "point trajectory omission",
+            "origin": "engine:openimcc",
+        }],
+        "notices_by_trajectory": {
+            "preheat": [{
+                "kind": NoticeKind.INPUT_OMITTED.value,
+                "reason": "preheat-only omission",
+                "origin": "engine:openimcc",
+            }],
+            "point": [{
+                "kind": NoticeKind.INPUT_OMITTED.value,
+                "reason": "point trajectory omission",
+                "origin": "engine:openimcc",
+            }],
+            "joint": [{
+                "kind": NoticeKind.INPUT_OMITTED.value,
+                "reason": "joint-only omission",
+                "origin": "engine:openimcc",
+            }],
+        },
+    })
+
+    def refuse(*_args, **_kwargs):
+        if failure_type == "refusal":
+            error = residue.ResidueInventoryRefusal(
+                "residue_oxygen_balance_failed", "fixture refusal"
+            )
+        else:
+            error = residue.ResidueEngineNonconvergence(
+                "openimcc", "fixture nonconvergence"
+            )
+        error.below_threshold_omissions = payload
+        raise error
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", refuse)
+    monkeypatch.setattr(score_module, "load_yaml", lambda _path: {})
+    monkeypatch.setattr(
+        residue, "_mass_loss_schedule_preset", lambda experiment, *_args: experiment
+    )
+
+    prediction = score_module._predict_mass_loss_with_residue(
+        Engine.OPENIMCC,
+        row.identity,
+        "mass_loss_fraction",
+        (),
+        experiment,
+        row,
+    )
+
+    omissions = [
+        notice for notice in prediction.notices
+        if notice.kind is NoticeKind.INPUT_OMITTED
+    ]
+    assert len(omissions) == 1
+    assert omissions[0].reason == "point trajectory omission"
+    assert omissions[0].affected_quantities == (Quantity.MASS_LOSS_FRACTION,)
