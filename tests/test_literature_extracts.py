@@ -5918,6 +5918,9 @@ def test_aithala_locators_resolve_to_their_pdf_asset():
 # newly uncovered rows (green's 52,292 ceiling admits them). The 52 car-new
 # rows are unchanged (rankin-wright-1915 35, shornikov-1997 11, shults-1995 6),
 # so 52,286 + 52 = 52,338.
+# Uncovered extracts: green has 645 (cengizler-thesis-mno-activities is new),
+# and rankin-wright-1915-ajs-cao-al2o3-sio2 is the one car-new uncovered
+# extract (0 -> 35 rows), so 645 + 1 = 646.
 # rankin-wright-1915-ajs-cao-al2o3-sio2: species.CaO.observations[
 #   rankin_wright_1915_tB_r1_invariant, rankin_wright_1915_tB_r2_invariant,
 #   rankin_wright_1915_tB_r3_invariant, rankin_wright_1915_tB_r4_invariant,
@@ -5963,7 +5966,7 @@ def test_aithala_locators_resolve_to_their_pdf_asset():
 #   species.CaAl12O19.observations[
 #     shornikov_1997_cao_al2o3_t3_caal12o19_ref30].values.T_fus_as_printed
 _UNCOVERED_OBSERVATIONS_CEILING = 52338
-_UNCOVERED_EXTRACTS_CEILING = 645
+_UNCOVERED_EXTRACTS_CEILING = 646
 # The seven reviewed pureres reservoir pins add no unattested samples to
 # b280's 3879 census. The two R106zf-3 Shornikov rows add two more; the
 # four t-2067 Richter starting-material pins are source-attested.
