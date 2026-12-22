@@ -199,6 +199,125 @@
         },
         "furnace_heat_status": "partial",
         "hour": 1,
+        "law_disclosures": [
+          {
+            "anchor_gaps_dex": {},
+            "authority": "extrapolated",
+            "certification_route": [],
+            "certified_band_K": [
+              1190.0,
+              1600.0
+            ],
+            "closer": "",
+            "evaluation_count": 3,
+            "law_id": "K2:nasa_cea_9",
+            "provenance": "out_of_range_conservative_continuation"
+          },
+          {
+            "anchor_gaps_dex": {},
+            "authority": "extrapolated",
+            "certification_route": [],
+            "certified_band_K": [
+              1190.0,
+              1600.0
+            ],
+            "closer": "",
+            "evaluation_count": 3,
+            "law_id": "K2O_gas:nasa_cea_9",
+            "provenance": "out_of_range_conservative_continuation"
+          },
+          {
+            "anchor_gaps_dex": {},
+            "authority": "extrapolated",
+            "certification_route": [],
+            "certified_band_K": [
+              1190.0,
+              1600.0
+            ],
+            "closer": "",
+            "evaluation_count": 1,
+            "law_id": "K:standard_reaction_term",
+            "provenance": "out_of_range_conservative_continuation"
+          },
+          {
+            "anchor_gaps_dex": {},
+            "authority": "extrapolated",
+            "certification_route": [],
+            "certified_band_K": [
+              699.0,
+              2500.0
+            ],
+            "closer": "",
+            "evaluation_count": 2,
+            "law_id": "P2:nasa_cea_9",
+            "provenance": "out_of_range_conservative_continuation"
+          },
+          {
+            "anchor_gaps_dex": {},
+            "authority": "extrapolated",
+            "certification_route": [],
+            "certified_band_K": [
+              699.0,
+              2500.0
+            ],
+            "closer": "",
+            "evaluation_count": 2,
+            "law_id": "P4:nasa_cea_9",
+            "provenance": "out_of_range_conservative_continuation"
+          },
+          {
+            "anchor_gaps_dex": {},
+            "authority": "extrapolated",
+            "certification_route": [],
+            "certified_band_K": [
+              699.0,
+              2500.0
+            ],
+            "closer": "",
+            "evaluation_count": 2,
+            "law_id": "P4O10:nasa_cea_9",
+            "provenance": "out_of_range_conservative_continuation"
+          },
+          {
+            "anchor_gaps_dex": {},
+            "authority": "extrapolated",
+            "certification_route": [],
+            "certified_band_K": [
+              699.0,
+              2500.0
+            ],
+            "closer": "",
+            "evaluation_count": 2,
+            "law_id": "P4O6:nasa_cea_9",
+            "provenance": "out_of_range_conservative_continuation"
+          },
+          {
+            "anchor_gaps_dex": {},
+            "authority": "extrapolated",
+            "certification_route": [],
+            "certified_band_K": [
+              699.0,
+              2500.0
+            ],
+            "closer": "",
+            "evaluation_count": 2,
+            "law_id": "PO2:nasa_cea_9",
+            "provenance": "out_of_range_conservative_continuation"
+          },
+          {
+            "anchor_gaps_dex": {},
+            "authority": "extrapolated",
+            "certification_route": [],
+            "certified_band_K": [
+              699.0,
+              2500.0
+            ],
+            "closer": "",
+            "evaluation_count": 2,
+            "law_id": "PO:nasa_cea_9",
+            "provenance": "out_of_range_conservative_continuation"
+          }
+        ],
         "mass_balance_pct": 0.0,
         "mre_current_A": 0.0,
         "mre_voltage_V": 0.0,
@@ -287,6 +406,17 @@
                 },
                 "condensed_phase_reference_pressure_bar": 1.0,
                 "physical_overhead_pressure_bar": 0.001
+              },
+              "authority": "extrapolated",
+              "certified_band": {
+                "sio2_wt_pct": [
+                  30.0,
+                  80.0
+                ],
+                "temperature_K": [
+                  1073.15,
+                  1700.0
+                ]
               },
               "composition_projected_notice": {
                 "authority": "extrapolated",
@@ -445,8 +575,11 @@
                           "retained_basis_melt_mass_kg": 997.8861904708707,
                           "status": "projected"
                         },
-                        "projected_liquidus_diagnostics": {},
-                        "projected_liquidus_status": "ok"
+                        "projected_liquidus_diagnostics": {
+                          "projection_threshold_verdict": "clear"
+                        },
+                        "projected_liquidus_status": "ok",
+                        "projection_threshold_verdict": "clear"
                       },
                       "backend_status": "out_of_domain",
                       "backend_status_reason": "composition_projected",
@@ -469,6 +602,7 @@
                       "liquid_fraction": 1.0,
                       "liquidus_T_C": 1370.3125,
                       "liquidus_T_K": 1643.4625,
+                      "magemin_sourced": true,
                       "mode": "subprocess",
                       "phase_masses_kg": {},
                       "phase_modes_wt_pct": {},
@@ -569,6 +703,7 @@
                     "status": "not_converged"
                   }
                 ],
+                "magemin_sourced": true,
                 "realized_provider": null,
                 "requested_provider_order": [
                   "magemin-shadow",
@@ -970,6 +1105,125 @@
       },
       "furnace_heat_status": "partial",
       "hour": 1,
+      "law_disclosures": [
+        {
+          "anchor_gaps_dex": {},
+          "authority": "extrapolated",
+          "certification_route": [],
+          "certified_band_K": [
+            1190.0,
+            1600.0
+          ],
+          "closer": "",
+          "evaluation_count": 3,
+          "law_id": "K2:nasa_cea_9",
+          "provenance": "out_of_range_conservative_continuation"
+        },
+        {
+          "anchor_gaps_dex": {},
+          "authority": "extrapolated",
+          "certification_route": [],
+          "certified_band_K": [
+            1190.0,
+            1600.0
+          ],
+          "closer": "",
+          "evaluation_count": 3,
+          "law_id": "K2O_gas:nasa_cea_9",
+          "provenance": "out_of_range_conservative_continuation"
+        },
+        {
+          "anchor_gaps_dex": {},
+          "authority": "extrapolated",
+          "certification_route": [],
+          "certified_band_K": [
+            1190.0,
+            1600.0
+          ],
+          "closer": "",
+          "evaluation_count": 1,
+          "law_id": "K:standard_reaction_term",
+          "provenance": "out_of_range_conservative_continuation"
+        },
+        {
+          "anchor_gaps_dex": {},
+          "authority": "extrapolated",
+          "certification_route": [],
+          "certified_band_K": [
+            699.0,
+            2500.0
+          ],
+          "closer": "",
+          "evaluation_count": 2,
+          "law_id": "P2:nasa_cea_9",
+          "provenance": "out_of_range_conservative_continuation"
+        },
+        {
+          "anchor_gaps_dex": {},
+          "authority": "extrapolated",
+          "certification_route": [],
+          "certified_band_K": [
+            699.0,
+            2500.0
+          ],
+          "closer": "",
+          "evaluation_count": 2,
+          "law_id": "P4:nasa_cea_9",
+          "provenance": "out_of_range_conservative_continuation"
+        },
+        {
+          "anchor_gaps_dex": {},
+          "authority": "extrapolated",
+          "certification_route": [],
+          "certified_band_K": [
+            699.0,
+            2500.0
+          ],
+          "closer": "",
+          "evaluation_count": 2,
+          "law_id": "P4O10:nasa_cea_9",
+          "provenance": "out_of_range_conservative_continuation"
+        },
+        {
+          "anchor_gaps_dex": {},
+          "authority": "extrapolated",
+          "certification_route": [],
+          "certified_band_K": [
+            699.0,
+            2500.0
+          ],
+          "closer": "",
+          "evaluation_count": 2,
+          "law_id": "P4O6:nasa_cea_9",
+          "provenance": "out_of_range_conservative_continuation"
+        },
+        {
+          "anchor_gaps_dex": {},
+          "authority": "extrapolated",
+          "certification_route": [],
+          "certified_band_K": [
+            699.0,
+            2500.0
+          ],
+          "closer": "",
+          "evaluation_count": 2,
+          "law_id": "PO2:nasa_cea_9",
+          "provenance": "out_of_range_conservative_continuation"
+        },
+        {
+          "anchor_gaps_dex": {},
+          "authority": "extrapolated",
+          "certification_route": [],
+          "certified_band_K": [
+            699.0,
+            2500.0
+          ],
+          "closer": "",
+          "evaluation_count": 2,
+          "law_id": "PO:nasa_cea_9",
+          "provenance": "out_of_range_conservative_continuation"
+        }
+      ],
       "mass_balance_pct": 0.0,
       "mre_current_A": 0.0,
       "mre_voltage_V": 0.0,
@@ -1058,6 +1312,17 @@
               },
               "condensed_phase_reference_pressure_bar": 1.0,
               "physical_overhead_pressure_bar": 0.001
+            },
+            "authority": "extrapolated",
+            "certified_band": {
+              "sio2_wt_pct": [
+                30.0,
+                80.0
+              ],
+              "temperature_K": [
+                1073.15,
+                1700.0
+              ]
             },
             "composition_projected_notice": {
               "authority": "extrapolated",
@@ -1216,8 +1481,11 @@
                         "retained_basis_melt_mass_kg": 997.8861904708707,
                         "status": "projected"
                       },
-                      "projected_liquidus_diagnostics": {},
-                      "projected_liquidus_status": "ok"
+                      "projected_liquidus_diagnostics": {
+                        "projection_threshold_verdict": "clear"
+                      },
+                      "projected_liquidus_status": "ok",
+                      "projection_threshold_verdict": "clear"
                     },
                     "backend_status": "out_of_domain",
                     "backend_status_reason": "composition_projected",
@@ -1240,6 +1508,7 @@
                     "liquid_fraction": 1.0,
                     "liquidus_T_C": 1370.3125,
                     "liquidus_T_K": 1643.4625,
+                    "magemin_sourced": true,
                     "mode": "subprocess",
                     "phase_masses_kg": {},
                     "phase_modes_wt_pct": {},
@@ -1340,6 +1609,7 @@
                   "status": "not_converged"
                 }
               ],
+              "magemin_sourced": true,
               "realized_provider": null,
               "requested_provider_order": [
                 "magemin-shadow",
@@ -1775,6 +2045,17 @@
                 "condensed_phase_reference_pressure_bar": 1.0,
                 "physical_overhead_pressure_bar": 0.009
               },
+              "authority": "extrapolated",
+              "certified_band": {
+                "sio2_wt_pct": [
+                  30.0,
+                  80.0
+                ],
+                "temperature_K": [
+                  1073.15,
+                  1700.0
+                ]
+              },
               "composition_projected_notice": {
                 "authority": "extrapolated",
                 "certified_band": {
@@ -1932,8 +2213,11 @@
                           "retained_basis_melt_mass_kg": 997.8861904708707,
                           "status": "projected"
                         },
-                        "projected_liquidus_diagnostics": {},
-                        "projected_liquidus_status": "ok"
+                        "projected_liquidus_diagnostics": {
+                          "projection_threshold_verdict": "clear"
+                        },
+                        "projected_liquidus_status": "ok",
+                        "projection_threshold_verdict": "clear"
                       },
                       "backend_status": "out_of_domain",
                       "backend_status_reason": "composition_projected",
@@ -1956,6 +2240,7 @@
                       "liquid_fraction": 1.0,
                       "liquidus_T_C": 1370.3125,
                       "liquidus_T_K": 1643.4625,
+                      "magemin_sourced": true,
                       "mode": "subprocess",
                       "phase_masses_kg": {},
                       "phase_modes_wt_pct": {},
@@ -2056,6 +2341,7 @@
                     "status": "not_converged"
                   }
                 ],
+                "magemin_sourced": true,
                 "realized_provider": null,
                 "requested_provider_order": [
                   "magemin-shadow",
@@ -2546,6 +2832,17 @@
               "condensed_phase_reference_pressure_bar": 1.0,
               "physical_overhead_pressure_bar": 0.009
             },
+            "authority": "extrapolated",
+            "certified_band": {
+              "sio2_wt_pct": [
+                30.0,
+                80.0
+              ],
+              "temperature_K": [
+                1073.15,
+                1700.0
+              ]
+            },
             "composition_projected_notice": {
               "authority": "extrapolated",
               "certified_band": {
@@ -2703,8 +3000,11 @@
                         "retained_basis_melt_mass_kg": 997.8861904708707,
                         "status": "projected"
                       },
-                      "projected_liquidus_diagnostics": {},
-                      "projected_liquidus_status": "ok"
+                      "projected_liquidus_diagnostics": {
+                        "projection_threshold_verdict": "clear"
+                      },
+                      "projected_liquidus_status": "ok",
+                      "projection_threshold_verdict": "clear"
                     },
                     "backend_status": "out_of_domain",
                     "backend_status_reason": "composition_projected",
@@ -2727,6 +3027,7 @@
                     "liquid_fraction": 1.0,
                     "liquidus_T_C": 1370.3125,
                     "liquidus_T_K": 1643.4625,
+                    "magemin_sourced": true,
                     "mode": "subprocess",
                     "phase_masses_kg": {},
                     "phase_modes_wt_pct": {},
@@ -2827,6 +3128,7 @@
                   "status": "not_converged"
                 }
               ],
+              "magemin_sourced": true,
               "realized_provider": null,
               "requested_provider_order": [
                 "magemin-shadow",
