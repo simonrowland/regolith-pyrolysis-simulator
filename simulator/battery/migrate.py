@@ -18351,7 +18351,7 @@ def _fe3_fe2_ratio_selection(
     payload: Mapping[str, Any],
     condition_ranges: tuple[tuple[str, Decimal, Decimal], ...],
 ) -> SourceSelection | None:
-    """Select fe3_fe2_ratio from a printed ratio, ferric fraction, or oxide wt %."""
+    """Select fe3_fe2_ratio from a printed ratio, ferric fraction, oxide wt % or mole ratio."""
 
     for key in FE3_FE2_RATIO_PRINTED_FIELDS:
         if key not in payload:
@@ -18382,10 +18382,7 @@ def _fe3_fe2_ratio_selection(
             ratio, key, "ferric_fraction_to_fe3_fe2_ratio", payload, condition_ranges
         )
         return replace(selection, reduction=(FERRIC_FRACTION_RELATION, ((key, r),)))
-    if KRESS_FE2O3_WT_PCT_FIELD in payload or KRESS_FEO_WT_PCT_FIELD in payload:
-        if KRESS_FE2O3_WT_PCT_FIELD not in payload or KRESS_FEO_WT_PCT_FIELD not in payload:
-            # A lone FeO or Fe2O3 is a composition entry, not a redox statement.
-            return None
+    if KRESS_FE2O3_WT_PCT_FIELD in payload and KRESS_FEO_WT_PCT_FIELD in payload:
         w3 = _numeric_field(payload, KRESS_FE2O3_WT_PCT_FIELD)
         w2 = _numeric_field(payload, KRESS_FEO_WT_PCT_FIELD)
         ratio = (
@@ -18414,6 +18411,22 @@ def _fe3_fe2_ratio_selection(
                 ((KRESS_FE2O3_WT_PCT_FIELD, w3), (KRESS_FEO_WT_PCT_FIELD, w2)),
             ),
         )
+    key = "X_Fe2O3_over_X_FeO"
+    if key in payload:
+        x = _numeric_field(payload, key)
+        if x is None or not x.is_finite() or x <= 0:
+            return _unavailable_selection(
+                f"printed {key}={payload[key]!r} must be a positive number",
+                condition_ranges=condition_ranges,
+                unused_ancillary=_unused_ancillary(payload, key),
+                field_name=key,
+            )
+        # The common mole total cancels in X(Fe2O3)/X(FeO). Each Fe2O3
+        # supplies two Fe3+ and each FeO one Fe2+, so R = 2 n(Fe2O3)/n(FeO).
+        selection = _point_selection(
+            2 * x, key, "oxide_mole_ratio_to_fe3_fe2_ratio", payload, condition_ranges
+        )
+        return replace(selection, reduction=("Fe3+/Fe2+ = 2 X(Fe2O3)/X(FeO)", ((key, x),)))
     return None
 
 

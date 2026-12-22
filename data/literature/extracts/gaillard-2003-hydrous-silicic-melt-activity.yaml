@@ -12046,21 +12046,19 @@ species:
         evidence_class: measured_reduced
         method_class: measured_reduced
         derivation:
-          relation: 'Fe3+/Fe2+ = 2 X(Fe2O3)/X(FeO) from Table 5, last column. The wet oxide cells contain two alternatives.'
+          relation: 'Table 5, last column X(Fe2O3)/X(FeO). The wet oxide cells contain two alternatives.'
           inputs: [gaillard_2003_table5_run6_phase_compositions]
         series:
         - sample: 6/11
           T_C: '1000'
           locator: {page: 19, table: '5', row: '6/11', column: 'X Fe2O3/XFeO'}
           X_Fe2O3_over_X_FeO: '0.45'
-          fe3_fe2_ratio: '0.90'
           starting_products_as_printed: '#9'
           point_conditions: *conditions_6_11
         - sample: 6/12
           T_C: '1000'
           locator: {page: 19, table: '5', row: '6/12', column: 'X Fe2O3/XFeO'}
           X_Fe2O3_over_X_FeO: '0.27'
-          fe3_fe2_ratio: '0.54'
           starting_products_as_printed: '#10'
           point_conditions: *conditions_6_12
     - observation_id: gaillard_2003_table5_run7_redox

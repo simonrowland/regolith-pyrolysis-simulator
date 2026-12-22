@@ -236,9 +236,14 @@ def test_gaillard_2003_migrates_printed_activity_cells() -> None:
     assert first.value.point == fe3_fe2_ratio_from_oxide_wt_pct(Decimal("0.91"), Decimal("9.55"))
     assert first.identity.temperature_K.value == Decimal("1483.15")
     assert sum("delta_NNO" in row.point_conditions for row in ratios) == 42
-    assert sorted(row.value.point for row in ratios if "_redox_mole" in row.observation_id) == [
-        Decimal("0.54"), Decimal("0.90")
-    ]
+    for sample, printed in (("6/11", "0.45"), ("6/12", "0.27")):
+        row = next(row for row in ratios if f":row={sample}:" in row.observation_id)
+        assert row.value.point == 2 * Decimal(printed)
+        (name, parameter), = row.derivation.parameters
+        assert name == "original_X_Fe2O3_over_X_FeO"
+        assert parameter.state.value == Decimal(printed)
+        assert parameter.locator is not None
+        assert row.identity.temperature_K.value == Decimal("1273.15")
     assert result.validation.hard_issues == ()
     table4_rows = [
         observation
