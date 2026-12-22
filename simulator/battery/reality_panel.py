@@ -254,7 +254,9 @@ def decide_reality_panel(
     identity_resolver = resolver or _build_identity_resolver(
         observations,
         comparison_rows=comparison_rows,
-        identity_index={} if identity_index is None else identity_index,
+        identity_index=_resolver_index(
+            observations, catalog=catalog, identity_index=identity_index
+        ),
     )
     scope = rows if scope_rows is None else tuple(scope_rows)
     _public_scope, held_out_scope = partition_panel_rows(
@@ -445,6 +447,25 @@ def _normalized_identity_values(value: str) -> tuple[str, ...]:
     return tuple(normalized)
 
 
+def _evidence_root(
+    observations: Mapping[str, Any] | None,
+    *,
+    catalog: Mapping[str, Any] | None = None,
+    root: Path | None = None,
+    identity_index: Mapping[str, tuple[str, ...]] | None = None,
+) -> Path:
+    """The resolved store owns its evidence, even when the mapping is empty."""
+    from simulator.battery.migrate import REPO_ROOT
+
+    return (
+        getattr(observations, "root", None)
+        or getattr(catalog, "root", None)
+        or root
+        or getattr(identity_index, "root", None)
+        or REPO_ROOT
+    )
+
+
 class _ObservationSourceIndex(dict[str, tuple[str, ...]]):
     """Normalized source lookup with the raw catalog identities beside it."""
 
@@ -452,7 +473,7 @@ class _ObservationSourceIndex(dict[str, tuple[str, ...]]):
         self,
         normalized: Mapping[str, tuple[str, ...]],
         exact: Mapping[str, tuple[str, ...]],
-        root: Path | None,
+        root: Path,
     ) -> None:
         super().__init__(normalized)
         self.exact = exact
@@ -463,6 +484,7 @@ def _observation_source_index(
     observations: Mapping[str, Any] | None,
     *,
     root: Path | None = None,
+    catalog: Mapping[str, Any] | None = None,
 ) -> _ObservationSourceIndex:
     """Index stored identities and their supported stable-id interpretations."""
 
@@ -549,7 +571,7 @@ def _observation_source_index(
         identity: tuple(sources) for identity, sources in sources_by_identity.items()
     }
     return _ObservationSourceIndex(
-        normalized_index, exact_index, root or getattr(observations, "root", None)
+        normalized_index, exact_index, _evidence_root(observations, catalog=catalog, root=root)
     )
 
 
@@ -746,13 +768,10 @@ class _RealityPanelIdentityResolver:
             if registry_check
             else frozenset()
         )
-        self.observation_sources = identity_index
-        exact_index = getattr(identity_index, "exact", None)
-        self.exact_observation_sources = (
-            exact_index
-            if exact_index is not None
-            else _observation_source_index(observations).exact
+        self.observation_sources = _resolver_index(
+            observations, identity_index=identity_index
         )
+        self.exact_observation_sources = self.observation_sources.exact
         self.comparison_sources: dict[str, _IdentityResolution] = {}
         for comparison in resolved_comparison_rows or ():
             resolution = self.resolve(
@@ -799,10 +818,10 @@ class _RealityPanelIdentityResolver:
 
     @cached_property
     def _vapour_aliases(self) -> dict[str, dict[str, str]]:
-        from simulator.battery.migrate import REPO_ROOT, load_yaml
+        from simulator.battery.migrate import load_yaml
         from simulator.battery.pins import _vapour_pin_identities
 
-        root = getattr(self.observation_sources, "root", None) or REPO_ROOT
+        root = self.observation_sources.root
         evidence = root / "data" / "vapour_rail_validation_pins.yaml"
         if not evidence.is_file():
             return {}
@@ -1128,6 +1147,29 @@ class _RealityPanelIdentityInputs:
     resolver: _RealityPanelIdentityResolver
 
 
+def _resolver_index(
+    observations: Mapping[str, Any] | None,
+    *,
+    catalog: Mapping[str, Any] | None = None,
+    identity_index: Mapping[str, tuple[str, ...]] | None = None,
+    root: Path | None = None,
+) -> _ObservationSourceIndex:
+    """Keep precomputed identity matches when a caller supplies a catalog."""
+    if identity_index is None:
+        return _observation_source_index(observations, catalog=catalog, root=root)
+    selected = _evidence_root(
+        observations, catalog=catalog, root=root, identity_index=identity_index
+    )
+    if isinstance(identity_index, _ObservationSourceIndex):
+        if identity_index.root == selected:
+            return identity_index
+        return _ObservationSourceIndex(identity_index, identity_index.exact, selected)
+    index = _observation_source_index(observations, catalog=catalog, root=selected)
+    if identity_index:
+        return _ObservationSourceIndex(identity_index, index.exact, selected)
+    return index
+
+
 def _build_identity_resolver(
     observations: Mapping[str, Any] | None,
     *,
@@ -1137,8 +1179,6 @@ def _build_identity_resolver(
 ) -> _RealityPanelIdentityResolver:
     if observations is None:
         raise TypeError("reality-panel identity resolution requires observations")
-    if not identity_index and not isinstance(identity_index, _ObservationSourceIndex):
-        identity_index = _observation_source_index(observations)
     return _RealityPanelIdentityResolver(
         observations=observations,
         comparison_rows=comparison_rows,
@@ -1150,6 +1190,7 @@ def _build_identity_resolver(
 def _build_reality_panel_identity_inputs(
     observations: Mapping[str, Any] | None,
     *,
+    root: Path | None = None,
     catalog: Mapping[str, Any] | None = None,
     comparison_rows: Iterable[Mapping[str, object]] | None = None,
     identity_index: Mapping[str, tuple[str, ...]] | None = None,
@@ -1162,10 +1203,11 @@ def _build_reality_panel_identity_inputs(
     resolved_comparisons = (
         None if comparison_rows is None else tuple(comparison_rows)
     )
-    resolved_index = (
-        _observation_source_index(resolved_observations)
-        if identity_index is None
-        else identity_index
+    resolved_index = _resolver_index(
+        resolved_observations,
+        catalog=observations,
+        root=root,
+        identity_index=identity_index,
     )
     resolver = _build_identity_resolver(
         resolved_observations,
@@ -1195,7 +1237,9 @@ def partition_panel_rows(
     identity_resolver = resolver or _build_identity_resolver(
         observations,
         comparison_rows=comparison_rows,
-        identity_index={} if identity_index is None else identity_index,
+        identity_index=_resolver_index(
+            observations, catalog=catalog, identity_index=identity_index
+        ),
     )
     public_rows: list[Any] = []
     held_out_rows: list[Any] = []
@@ -1287,7 +1331,9 @@ def public_observations(
         raise TypeError("reality-panel identity resolution requires observations")
     identity_resolver = resolver or _build_identity_resolver(
         observations,
-        identity_index={} if identity_index is None else identity_index,
+        identity_index=_resolver_index(
+            observations, catalog=catalog, identity_index=identity_index
+        ),
     )
     public_rows, _held_out_rows = partition_panel_rows(
         observations.values(), resolver=identity_resolver, catalog=catalog

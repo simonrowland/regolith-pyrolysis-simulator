@@ -493,7 +493,7 @@ def _pin_failures_from_live(
 
     from simulator.battery.reality_panel import (
         _build_identity_resolver,
-        _observation_source_index,
+        _resolver_index,
         partition_panel_rows,
     )
     from simulator.battery.score import _residual_key_parts
@@ -506,7 +506,7 @@ def _pin_failures_from_live(
     identity_resolver = resolver or _build_identity_resolver(
         observations,
         comparison_rows=comparison_rows,
-        identity_index=_observation_source_index(observations or {}),
+        identity_index=_resolver_index(observations, catalog=catalog),
     )
     residual_rows = tuple(rows)
     if comparison_rows is None:

@@ -4504,8 +4504,8 @@ def observation_matches_source_tokens(
 class _StoreObservations(dict[str, Observation]):
     """Keep the evidence root with observations passed to payload writers."""
 
-    def __init__(self, root: Path, observations: Mapping[str, Observation] | None = None):
-        super().__init__(observations or {})
+    def __init__(self, *args, root: Path | None = None, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
         self.root = root
 
 
@@ -4515,7 +4515,7 @@ def _load_migrated_observations(
 ) -> dict[str, Observation]:
     """Load observation records without deserializing unrelated works."""
 
-    observations = _StoreObservations(root)
+    observations = _StoreObservations(root=root)
     for directory in (
         root / "data" / "literature" / "extracts-v2",
         root / "data" / "literature" / "observations-v2",

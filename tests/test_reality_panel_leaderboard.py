@@ -8616,6 +8616,165 @@ def _write_complete_synthetic_panel_store(
     )
 
 
+def test_store_observations_preserve_entries_on_round_trip(tmp_path: Path) -> None:
+    import pickle
+    from copy import copy
+    from dataclasses import asdict, dataclass
+    from simulator.battery.migrate import _StoreObservations
+
+    entries = {"one": 1, "two": 2}
+    store = _StoreObservations(entries, root=tmp_path)
+
+    @dataclass
+    class Payload:
+        observations: dict
+
+    assert asdict(Payload(store))["observations"] == entries
+    assert store.copy() == entries
+    for result in (copy(store), pickle.loads(pickle.dumps(store))):
+        assert result == entries
+        assert result.root == tmp_path
+
+
+@pytest.mark.parametrize("path", [
+    "leaderboard", "payload-summary", "payload-report", "catalog-summary",
+    "catalog-report", "context-summary", "context-report", "legacy-report",
+    "score-cli", "score-fresh", "score-measured", "cache-smoke", "cache-equivalence",
+    "score-inputs", "score-stream", "residual-writer", "score-run",
+    "pin-failures", "empty-store", "empty-catalog", "panel", "partition",
+    "public-observations", "panel-report", "explicit-root", "cached-index", "checker",
+    "plain-index",
+])
+def test_vapour_evidence_root_invariant(tmp_path: Path, monkeypatch, path: str) -> None:
+    from scripts import battery_cache_equivalence, cache_smoke
+    from simulator.battery import reality_panel as panel
+    from simulator.battery.migrate import _StoreObservations
+    from simulator.battery.pins import VAPOUR_PINS
+
+    root = tmp_path / "store"
+    _write_complete_synthetic_panel_store(
+        root, "independent", public_observation_id="kems-012-sossi-2019",
+        public_locator_record="richter-et-al-2007",
+    )
+    context = score_module.load_score_context(root)
+    store = context.observations
+    plain = dict(store)
+    empty = _StoreObservations(root=root)
+    battery = root / "data" / "battery"
+    battery.mkdir(exist_ok=True)
+    (battery / "residuals.jsonl").write_text("")
+    pins = [
+        PinBandRecord(
+            key=f"{ref}::p_sat::vapour::mass_spec", old_key=ref,
+            aliases=(ref, f"{source}::{ref}"), evidence=str(VAPOUR_PINS),
+            expected_outcome="match",
+        )
+        for species, source in (
+            ("K", "kems-012-sossi-2019"), ("Mg", "richter-et-al-2007"),
+            ("SiO", "richter-et-al-2007"),
+        )
+        for ref in (f"vapour_rail_validation_pins::{species}::mass_spec",)
+    ]
+    # Stop at the real constructed resolver, before unrelated scoring or output.
+    class Built(Exception):
+        pass
+
+    init = panel._RealityPanelIdentityResolver.__init__
+
+    def capture(self, *args, **kwargs):
+        init(self, *args, **kwargs)
+        raise Built(self)
+
+    monkeypatch.setattr(panel._RealityPanelIdentityResolver, "__init__", capture)
+    if path == "residual-writer":
+        monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: {})
+    if path in {"score-fresh", "score-measured"}:
+        monkeypatch.setattr(
+            scorer_cli, "_write_compilation_comparisons_jsonl", lambda *_args, **_kwargs: None
+        )
+    spec = tmp_path / "slice.json"
+    if path == "cache-equivalence":
+        spec.write_text(json.dumps({"root": str(root)}))
+    if path == "checker":
+        monkeypatch.setattr(pin_sidecar_cli, "ROOT", root)
+        (battery / "compilation-comparisons.jsonl").write_text("")
+        (battery / "pins.yaml").write_text("{}")
+    payload = (
+        dict(observations=plain, catalog=store)
+        if path.startswith("catalog-") else dict(observations=store)
+    )
+    summary = tmp_path / "summary.json"
+    calls = {
+        "leaderboard": lambda: leaderboard((), catalog=store),
+        "payload-summary": lambda: score_module.write_headline_summary_from_payloads_json(
+            (), summary, engines=(), **payload
+        ),
+        "payload-report": lambda: render_score_report_from_payloads(
+            (), hostname="test", engines=(), output_directory=tmp_path, **payload
+        ),
+        "context-summary": lambda: score_module.write_headline_summary_json(
+            (), summary, context=context, engines=(), root=tmp_path
+        ),
+        "context-report": lambda: score_module.render_score_report(
+            (), context=context, engines=(), root=tmp_path
+        ),
+        "legacy-report": lambda: _render_score_report_from_payloads_legacy(
+            (), context=context, engines=()
+        ),
+        "score-cli": lambda: scorer_cli.main(["--root", str(root), "--report-only"]),
+        "score-fresh": lambda: scorer_cli.main(
+            ["--root", str(root), "--engines", "internal-analytical"]
+        ),
+        "score-measured": lambda: scorer_cli.main(
+            ["--root", str(root), "--measured-headline", "--engines", "internal-analytical"]
+        ),
+        "cache-smoke": lambda: cache_smoke._smoke_identity_inputs(context, root),
+        "cache-equivalence": lambda: battery_cache_equivalence.main([str(spec)]),
+        "score-inputs": lambda: panel._build_reality_panel_identity_inputs(
+            plain, catalog=store, identity_index=_observation_source_index(plain)
+        ),
+        "score-run": lambda: _score_store_to_jsonl(
+            context, summary, root=tmp_path, catalog=store, engines=()
+        ),
+        "checker": lambda: pin_sidecar_cli.main(
+            ["--residuals", str(battery / "residuals.jsonl")]
+        ),
+        "score-stream": lambda: score_module._ResidualJsonlStream(
+            summary, observations=plain, catalog=store, identity_index={}
+        ),
+        "residual-writer": lambda: score_module.write_residuals_jsonl(
+            (), plain, summary, root=root
+        ),
+        "pin-failures": lambda: pin_failures([], pins, observations=store),
+        "empty-store": lambda: pin_failures([], pins, observations=empty),
+        "empty-catalog": lambda: pin_failures([], pins, observations=plain, catalog=empty),
+        "panel": lambda: decide_reality_panel((), observations=plain, catalog=store),
+        "partition": lambda: partition_panel_rows((), observations=plain, catalog=store),
+        "public-observations": lambda: panel.public_observations(plain, catalog=store),
+        "panel-report": lambda: reality_panel_report_payloads((), observations=store, engines=()),
+        "explicit-root": lambda: leaderboard_module._build_default_panel_identity_resolver(
+            root=root, catalog=plain
+        ),
+        "plain-index": lambda: _build_identity_resolver(
+            store, identity_index=_observation_source_index(plain)
+        ),
+        "cached-index": lambda: _build_identity_resolver(
+            plain, identity_index=_load_reality_panel_observation_index(root)[1]
+        ),
+    }
+    evidence = root / "data" / VAPOUR_PINS.name
+    for present in (False, True):
+        evidence.write_bytes(VAPOUR_PINS.read_bytes() if present else b"species: {}\n")
+        with pytest.raises(Built) as caught:
+            calls[path.replace("catalog-", "payload-")]()
+        resolver = caught.value.args[0]
+        assert resolver.observation_sources.root == root
+        assert bool(resolver._vapour_aliases) == present
+        # An empty store has no observation to publish even with valid refs.
+        expected = "public" if present and path != "empty-store" else "unresolvable"
+        assert [resolver.source_class(pin) for pin in pins] == [expected] * 3
+
+
 def test_payload_writers_resolve_vapour_pins_from_store_not_destination(
     tmp_path: Path, monkeypatch
 ) -> None:
