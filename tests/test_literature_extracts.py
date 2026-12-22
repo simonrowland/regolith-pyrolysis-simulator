@@ -16955,8 +16955,9 @@ def test_gaillard_iron_addition_notice_names_the_omitted_default_and_feot_basis(
                     added_points.append((species, source_row, point))
                 elif str(products).startswith("#"):
                     glass_only_points.append((species, source_row, point))
-    assert len(added_points) == 60
-    assert len(glass_only_points) == 36
+    # Table 4 activities plus the Table 5 redox samples with known charges.
+    assert len(added_points) == 60 + 20
+    assert len(glass_only_points) == 36 + 22
 
     result = _migrate_real_extract(tmp_path / "current", name, extract_doc=doc)
     assert result.validation is not None

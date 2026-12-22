@@ -4815,7 +4815,7 @@ species:
         series:
         - sample: 1/1
           T_C: '1210'
-          point_conditions:
+          point_conditions: &conditions_1_1
             delta_NNO:
               state:
                 tag: value
@@ -4860,7 +4860,7 @@ species:
             K2O: '4.23'
         - sample: 1/2
           T_C: '1210'
-          point_conditions:
+          point_conditions: &conditions_1_2
             delta_NNO:
               state:
                 tag: value
@@ -4903,7 +4903,7 @@ species:
             K2O: '4.28'
         - sample: 1/3
           T_C: '1210'
-          point_conditions:
+          point_conditions: &conditions_1_3
             delta_NNO:
               state:
                 tag: value
@@ -4948,7 +4948,7 @@ species:
             K2O: '4.55'
         - sample: 1/4
           T_C: '1210'
-          point_conditions:
+          point_conditions: &conditions_1_4
             delta_NNO:
               state:
                 tag: value
@@ -4991,7 +4991,7 @@ species:
             K2O: '4.49'
         - sample: 1/5
           T_C: '1210'
-          point_conditions:
+          point_conditions: &conditions_1_5
             delta_NNO:
               state:
                 tag: value
@@ -5036,7 +5036,7 @@ species:
             K2O: '4.71'
         - sample: 1/6
           T_C: '1210'
-          point_conditions:
+          point_conditions: &conditions_1_6
             delta_NNO:
               state:
                 tag: value
@@ -5079,7 +5079,7 @@ species:
             K2O: '4.65'
         - sample: 1/7
           T_C: '1210'
-          point_conditions:
+          point_conditions: &conditions_1_7
             delta_NNO:
               state:
                 tag: value
@@ -5124,7 +5124,7 @@ species:
             K2O: '4.80'
         - sample: 1/8
           T_C: '1210'
-          point_conditions:
+          point_conditions: &conditions_1_8
             delta_NNO:
               state:
                 tag: value
@@ -5216,8 +5216,8 @@ species:
         series:
         - sample: 2/1
           T_C: '1160'
-          point_conditions:
-            delta_NNO:
+          point_conditions: &conditions_2_1
+            delta_NNO: &run2_delta_NNO
               state:
                 tag: value
                 value: '-1.25'
@@ -5251,7 +5251,7 @@ species:
                 table: '4'
                 note: 'Printed H2O EMPA weight in the analytical total.'
             composition:
-              state:
+              state: &glass_5
                 tag: value
                 value:
                   basis: printed_mass_percent
@@ -5276,7 +5276,7 @@ species:
           activity: '0.106'
         - sample: 2/3
           T_C: '1160'
-          point_conditions:
+          point_conditions: &conditions_2_3
             delta_NNO:
               state:
                 tag: value
@@ -5336,7 +5336,7 @@ species:
           activity: '0.063'
         - sample: 2/5
           T_C: '1160'
-          point_conditions:
+          point_conditions: &conditions_2_5
             delta_NNO:
               state:
                 tag: value
@@ -5396,7 +5396,7 @@ species:
           activity: '0.119'
         - sample: 2/7
           T_C: '1160'
-          point_conditions:
+          point_conditions: &conditions_2_7
             delta_NNO:
               state:
                 tag: value
@@ -5458,7 +5458,7 @@ species:
           - '0.032'
         - sample: 2/8
           T_C: '1160'
-          point_conditions:
+          point_conditions: &conditions_2_8
             delta_NNO:
               state:
                 tag: value
@@ -6395,7 +6395,7 @@ species:
         series:
         - sample: 4/1
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_4_1
             delta_NNO:
               state:
                 tag: value
@@ -6455,7 +6455,7 @@ species:
           activity: '0.011'
         - sample: 4/2
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_4_2
             delta_NNO:
               state:
                 tag: value
@@ -6515,7 +6515,7 @@ species:
           activity: '0.018'
         - sample: 4/3
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_4_3
             delta_NNO:
               state:
                 tag: value
@@ -6575,7 +6575,7 @@ species:
           activity: '0.025'
         - sample: 4/4
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_4_4
             delta_NNO:
               state:
                 tag: value
@@ -6635,7 +6635,7 @@ species:
           activity: '0.041'
         - sample: 4/5
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_4_5
             delta_NNO:
               state:
                 tag: value
@@ -6695,7 +6695,7 @@ species:
           activity: '0.063'
         - sample: 4/6
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_4_6
             delta_NNO:
               state:
                 tag: value
@@ -6755,7 +6755,7 @@ species:
           activity: '0.085'
         - sample: 4/7
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_4_7
             delta_NNO:
               state:
                 tag: value
@@ -6815,7 +6815,7 @@ species:
           activity: '0.112'
         - sample: 4/8
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_4_8
             delta_NNO:
               state:
                 tag: value
@@ -6924,7 +6924,7 @@ species:
         series:
         - sample: 5/1
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_5_1
             delta_NNO:
               state:
                 tag: value
@@ -6984,7 +6984,7 @@ species:
           activity: '0.159'
         - sample: 5/2
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_5_2
             delta_NNO:
               state:
                 tag: value
@@ -7095,8 +7095,8 @@ species:
         series:
         - sample: 6/1
           T_C: '1000'
-          point_conditions:
-            delta_NNO:
+          point_conditions: &conditions_6_1
+            delta_NNO: &run6_delta_NNO
               state:
                 tag: value
                 value: '+1.4'
@@ -7130,7 +7130,7 @@ species:
                 table: '4'
                 note: 'Printed H2O EMPA weight in the analytical total.'
             composition:
-              state:
+              state: &glass_1
                 tag: value
                 value:
                   basis: printed_mass_percent
@@ -7156,7 +7156,7 @@ species:
           H2O_approximate: true
         - sample: 6/2
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_6_2
             delta_NNO:
               state:
                 tag: value
@@ -7191,7 +7191,7 @@ species:
                 table: '4'
                 note: 'Printed H2O EMPA weight in the analytical total.'
             composition:
-              state:
+              state: &glass_2
                 tag: value
                 value:
                   basis: printed_mass_percent
@@ -7217,7 +7217,7 @@ species:
           H2O_approximate: true
         - sample: 6/3
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_6_3
             delta_NNO:
               state:
                 tag: value
@@ -7278,7 +7278,7 @@ species:
           H2O_approximate: true
         - sample: 6/4
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_6_4
             delta_NNO:
               state:
                 tag: value
@@ -7313,7 +7313,7 @@ species:
                 table: '4'
                 note: 'Printed H2O EMPA weight in the analytical total.'
             composition:
-              state:
+              state: &glass_6
                 tag: value
                 value:
                   basis: printed_mass_percent
@@ -7339,7 +7339,7 @@ species:
           H2O_approximate: true
         - sample: 6/5
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_6_5
             delta_NNO:
               state:
                 tag: value
@@ -7402,7 +7402,7 @@ species:
           H2O_approximate: true
         - sample: 6/6
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_6_6
             delta_NNO:
               state:
                 tag: value
@@ -7465,7 +7465,7 @@ species:
           H2O_approximate: true
         - sample: 6/11
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_6_11
             delta_NNO:
               state:
                 tag: value
@@ -7526,7 +7526,7 @@ species:
           H2O_approximate: true
         - sample: 6/12
           T_C: '1000'
-          point_conditions:
+          point_conditions: &conditions_6_12
             delta_NNO:
               state:
                 tag: value
@@ -7635,7 +7635,7 @@ species:
         series:
         - sample: 7/1
           T_C: '1245'
-          point_conditions:
+          point_conditions: &conditions_7_1
             delta_NNO:
               state:
                 tag: value
@@ -7678,7 +7678,7 @@ species:
             K2O: '3.18'
         - sample: 7/2
           T_C: '1245'
-          point_conditions:
+          point_conditions: &conditions_7_2
             delta_NNO:
               state:
                 tag: value
@@ -7721,7 +7721,7 @@ species:
             K2O: '3.59'
         - sample: 7/3
           T_C: '1245'
-          point_conditions:
+          point_conditions: &conditions_7_3
             delta_NNO:
               state:
                 tag: value
@@ -7764,7 +7764,7 @@ species:
             K2O: '4.15'
         - sample: 7/4
           T_C: '1245'
-          point_conditions:
+          point_conditions: &conditions_7_4
             delta_NNO:
               state:
                 tag: value
@@ -11498,6 +11498,566 @@ species:
 
   Fe:
     observations:
+    - observation_id: gaillard_2003_table5_run1_redox
+      experiment: gaillard-2003-run-1
+      type: composition_series
+      phase: l
+      regime: quench_equilibration
+      units: dimensionless
+      locator: {page: 19, table: '5', note: 'Run 1, glass redox'}
+      derived_from: [gaillard_2003_table5_run1_phase_compositions]
+      values:
+        composition_role: initial_charge_only
+        quantity: fe3_fe2_ratio
+        evidence_class: measured_reduced
+        method_class: measured_reduced
+        series:
+        - sample: 1/1
+          T_C: '1210'
+          locator: {page: 19, table: '5', row: '1/1', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '9.55'
+          Fe2O3_wt_pct: '0.91'
+          starting_products_as_printed: '#3 + Fe2O3'
+          point_conditions: *conditions_1_1
+        - sample: 1/2
+          T_C: '1210'
+          locator: {page: 19, table: '5', row: '1/2', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '10.37'
+          Fe2O3_wt_pct: '1.65'
+          starting_products_as_printed: '#3 + Fe2O3'
+          point_conditions: *conditions_1_2
+        - sample: 1/3
+          T_C: '1210'
+          locator: {page: 19, table: '5', row: '1/3', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '6.99'
+          Fe2O3_wt_pct: '0.40'
+          starting_products_as_printed: '#3 + Fe'
+          point_conditions: *conditions_1_3
+        - sample: 1/4
+          T_C: '1210'
+          locator: {page: 19, table: '5', row: '1/4', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '7.60'
+          Fe2O3_wt_pct: '0.32'
+          starting_products_as_printed: '#3 + Fe2O3'
+          point_conditions: *conditions_1_4
+        - sample: 1/5
+          T_C: '1210'
+          locator: {page: 19, table: '5', row: '1/5', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '4.13'
+          Fe2O3_wt_pct: '0.15'
+          starting_products_as_printed: '#3 + Fe + Fe2O3'
+          point_conditions: *conditions_1_5
+        - sample: 1/6
+          T_C: '1210'
+          locator: {page: 19, table: '5', row: '1/6', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '4.50'
+          Fe2O3_wt_pct: '0.19'
+          starting_products_as_printed: '#3 + Fe2O3'
+          point_conditions: *conditions_1_6
+        - sample: 1/7
+          T_C: '1210'
+          locator: {page: 19, table: '5', row: '1/7', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '2.06'
+          Fe2O3_wt_pct: '0.05'
+          starting_products_as_printed: '#3 + Fe'
+          point_conditions: *conditions_1_7
+        - sample: 1/8
+          T_C: '1210'
+          locator: {page: 19, table: '5', row: '1/8', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '2.20'
+          Fe2O3_wt_pct: '0.10'
+          starting_products_as_printed: '#3 + Fe + Fe2O3'
+          point_conditions: *conditions_1_8
+    - observation_id: gaillard_2003_table5_run2_redox
+      experiment: gaillard-2003-run-2
+      type: composition_series
+      phase: l
+      regime: quench_equilibration
+      units: dimensionless
+      locator: {page: 19, table: '5', note: 'Run 2, glass redox'}
+      derived_from: [gaillard_2003_table5_run2_phase_compositions]
+      values:
+        composition_role: initial_charge_only
+        quantity: fe3_fe2_ratio
+        evidence_class: measured_reduced
+        method_class: measured_reduced
+        series:
+        - sample: 2/1
+          T_C: '1160'
+          locator: {page: 19, table: '5', row: '2/1', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '7.18'
+          Fe2O3_wt_pct: '1.84'
+          starting_products_as_printed: '#5 + Fe + Fe2O3'
+          point_conditions: *conditions_2_1
+        - sample: 2/2
+          T_C: '1160'
+          locator: {page: 19, table: '5', row: '2/2', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '8.40'
+          Fe2O3_wt_pct: '2.49'
+          starting_products_as_printed: '#5 + Fe + Fe2O3'
+          point_conditions:
+            delta_NNO: *run2_delta_NNO
+            composition:
+              state: *glass_5
+              locator: {page: 11, table: '2', column: '5', note: 'Starting glass for Table 4 sample 2/2'}
+            temperature_K:
+              state: {tag: value, value: '1433.15'}
+              locator: {page: 19, table: '5', note: 'Run 2 header'}
+        - sample: 2/3
+          T_C: '1160'
+          locator: {page: 19, table: '5', row: '2/3', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '3.80'
+          Fe2O3_wt_pct: '0.52'
+          starting_products_as_printed: '#5 + Fe + Fe2O3'
+          point_conditions: *conditions_2_3
+        - sample: 2/4
+          T_C: '1160'
+          locator: {page: 19, table: '5', row: '2/4', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '4.50'
+          Fe2O3_wt_pct: '0.81'
+          starting_products_as_printed: '#5 + Fe + Fe2O3'
+          point_conditions:
+            delta_NNO: *run2_delta_NNO
+            composition:
+              state: *glass_5
+              locator: {page: 11, table: '2', column: '5', note: 'Starting glass for Table 4 sample 2/4'}
+            temperature_K:
+              state: {tag: value, value: '1433.15'}
+              locator: {page: 19, table: '5', note: 'Run 2 header'}
+        - sample: 2/5
+          T_C: '1160'
+          locator: {page: 19, table: '5', row: '2/5', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '8.01'
+          Fe2O3_wt_pct: '2.05'
+          starting_products_as_printed: '#5 + Fe + Fe2O3'
+          point_conditions: *conditions_2_5
+        - sample: 2/6
+          T_C: '1160'
+          locator: {page: 19, table: '5', row: '2/6', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '8.00'
+          Fe2O3_wt_pct: '2.01'
+          starting_products_as_printed: '#5 + Fe2O3'
+          point_conditions:
+            delta_NNO: *run2_delta_NNO
+            composition:
+              state: *glass_5
+              locator: {page: 11, table: '2', column: '5', note: 'Starting glass for Table 4 sample 2/6'}
+            temperature_K:
+              state: {tag: value, value: '1433.15'}
+              locator: {page: 19, table: '5', note: 'Run 2 header'}
+        - sample: 2/7
+          T_C: '1160'
+          locator: {page: 19, table: '5', row: '2/7', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '1.62'
+          Fe2O3_wt_pct: '0.18'
+          starting_products_as_printed: '#5 + Fe2O3'
+          point_conditions: *conditions_2_7
+        - sample: 2/8
+          T_C: '1160'
+          locator: {page: 19, table: '5', row: '2/8', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '3.15'
+          Fe2O3_wt_pct: '0.44'
+          starting_products_as_printed: '#5 + Fe + Fe2O3'
+          point_conditions: *conditions_2_8
+    - observation_id: gaillard_2003_table5_run4_redox
+      experiment: gaillard-2003-run-4
+      type: composition_series
+      phase: l
+      regime: quench_equilibration
+      units: dimensionless
+      locator: {page: 19, table: '5', note: 'Run 4, glass redox'}
+      derived_from: [gaillard_2003_table5_run4_phase_compositions]
+      values:
+        composition_role: initial_charge_only
+        quantity: fe3_fe2_ratio
+        evidence_class: measured_reduced
+        method_class: measured_reduced
+        series:
+        - sample: 4/1
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '4/1', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.52'
+          Fe2O3_wt_pct: '0.11'
+          starting_products_as_printed: '#2'
+          point_conditions: *conditions_4_1
+        - sample: 4/2
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '4/2', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.79'
+          Fe2O3_wt_pct: '0.21'
+          starting_products_as_printed: '#3'
+          point_conditions: *conditions_4_2
+        - sample: 4/3
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '4/3', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.97'
+          Fe2O3_wt_pct: '0.28'
+          starting_products_as_printed: '#4'
+          point_conditions: *conditions_4_3
+        - sample: 4/4
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '4/4', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '1.39'
+          Fe2O3_wt_pct: '0.47'
+          starting_products_as_printed: '#5'
+          point_conditions: *conditions_4_4
+        - sample: 4/5
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '4/5', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '2.40'
+          Fe2O3_wt_pct: '0.80'
+          starting_products_as_printed: '#8'
+          point_conditions: *conditions_4_5
+        - sample: 4/6
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '4/6', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '3.68'
+          Fe2O3_wt_pct: '1.08'
+          starting_products_as_printed: '#10'
+          point_conditions: *conditions_4_6
+        - sample: 4/7
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '4/7', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '4.90'
+          Fe2O3_wt_pct: '1.64'
+          starting_products_as_printed: '#11'
+          point_conditions: *conditions_4_7
+        - sample: 4/8
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '4/8', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '5.59'
+          Fe2O3_wt_pct: '1.77'
+          starting_products_as_printed: '#12'
+          point_conditions: *conditions_4_8
+    - observation_id: gaillard_2003_table5_run5_redox
+      experiment: gaillard-2003-run-5
+      type: composition_series
+      phase: l
+      regime: quench_equilibration
+      units: dimensionless
+      locator: {page: 19, table: '5', note: 'Run 5, glass redox'}
+      derived_from: [gaillard_2003_table5_run5_phase_compositions]
+      values:
+        composition_role: initial_charge_only
+        quantity: fe3_fe2_ratio
+        evidence_class: measured_reduced
+        method_class: measured_reduced
+        series:
+        - sample: 5/1
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '5/1', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '4.00'
+          Fe2O3_wt_pct: '1.59'
+          starting_products_as_printed: '#11'
+          point_conditions: *conditions_5_1
+        - sample: 5/2
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '5/2', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '6.15'
+          Fe2O3_wt_pct: '1.97'
+          starting_products_as_printed: '#12'
+          point_conditions: *conditions_5_2
+    - observation_id: gaillard_2003_table5_run6_redox
+      experiment: gaillard-2003-run-6
+      type: composition_series
+      phase: l
+      regime: quench_equilibration
+      units: dimensionless
+      locator: {page: 19, table: '5', note: 'Run 6, glass redox'}
+      derived_from: [gaillard_2003_table5_run6_phase_compositions]
+      values:
+        composition_role: initial_charge_only
+        quantity: fe3_fe2_ratio
+        evidence_class: measured_reduced
+        method_class: measured_reduced
+        series:
+        - sample: 6/1
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '6/1', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.33'
+          Fe2O3_wt_pct: '0.12'
+          starting_products_as_printed: '#1'
+          point_conditions: *conditions_6_1
+        - sample: 6/2
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '6/2', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.55'
+          Fe2O3_wt_pct: '0.25'
+          starting_products_as_printed: '#2'
+          point_conditions: *conditions_6_2
+        - sample: 6/3
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '6/3', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '1.05'
+          Fe2O3_wt_pct: '0.73'
+          starting_products_as_printed: '#5'
+          point_conditions: *conditions_6_3
+        - sample: 6/4
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '6/4', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '1.26'
+          Fe2O3_wt_pct: '1.04'
+          starting_products_as_printed: '#6'
+          point_conditions: *conditions_6_4
+        - sample: 6/5
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '6/5', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '1.46'
+          Fe2O3_wt_pct: '1.39'
+          starting_products_as_printed: '#9'
+          point_conditions: *conditions_6_5
+        - sample: 6/6
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '6/6', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '1.86'
+          Fe2O3_wt_pct: '1.11'
+          starting_products_as_printed: '#10'
+          point_conditions: *conditions_6_6
+        - sample: 6/7
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '6/7', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.31'
+          Fe2O3_wt_pct: '0.12'
+          starting_products_as_printed: '#1'
+          point_conditions:
+            delta_NNO: *run6_delta_NNO
+            composition:
+              state: *glass_1
+              locator: {page: 11, table: '2', column: '1', note: 'Starting glass for Table 4 sample 6/7'}
+            temperature_K:
+              state: {tag: value, value: '1273.15'}
+              locator: {page: 19, table: '5', note: 'Run 6 header'}
+        - sample: 6/8
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '6/8', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.60'
+          Fe2O3_wt_pct: '0.25'
+          starting_products_as_printed: '#2'
+          point_conditions:
+            delta_NNO: *run6_delta_NNO
+            composition:
+              state: *glass_2
+              locator: {page: 11, table: '2', column: '2', note: 'Starting glass for Table 4 sample 6/8'}
+            temperature_K:
+              state: {tag: value, value: '1273.15'}
+              locator: {page: 19, table: '5', note: 'Run 6 header'}
+        - sample: 6/9
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '6/9', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '1.13'
+          Fe2O3_wt_pct: '0.81'
+          starting_products_as_printed: '#5'
+          point_conditions:
+            delta_NNO: *run6_delta_NNO
+            composition:
+              state: *glass_5
+              locator: {page: 11, table: '2', column: '5', note: 'Starting glass for Table 4 sample 6/9'}
+            temperature_K:
+              state: {tag: value, value: '1273.15'}
+              locator: {page: 19, table: '5', note: 'Run 6 header'}
+        - sample: 6/10
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '6/10', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '1.35'
+          Fe2O3_wt_pct: '1.19'
+          starting_products_as_printed: '#6'
+          point_conditions:
+            delta_NNO: *run6_delta_NNO
+            composition:
+              state: *glass_6
+              locator: {page: 11, table: '2', column: '6', note: 'Starting glass for Table 4 sample 6/10'}
+            temperature_K:
+              state: {tag: value, value: '1273.15'}
+              locator: {page: 19, table: '5', note: 'Run 6 header'}
+    - observation_id: gaillard_2003_table5_run6_redox_mole
+      experiment: gaillard-2003-run-6
+      type: composition_series
+      phase: l
+      regime: quench_equilibration
+      units: dimensionless
+      locator: {page: 19, table: '5', note: 'Run 6, glass redox'}
+      derived_from: [gaillard_2003_table5_run6_phase_compositions]
+      values:
+        composition_role: initial_charge_only
+        quantity: fe3_fe2_ratio
+        evidence_class: measured_reduced
+        method_class: measured_reduced
+        derivation:
+          relation: 'Fe3+/Fe2+ = 2 X(Fe2O3)/X(FeO) from Table 5, last column. The wet oxide cells contain two alternatives.'
+          inputs: [gaillard_2003_table5_run6_phase_compositions]
+        series:
+        - sample: 6/11
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '6/11', column: 'X Fe2O3/XFeO'}
+          X_Fe2O3_over_X_FeO: '0.45'
+          fe3_fe2_ratio: '0.90'
+          starting_products_as_printed: '#9'
+          point_conditions: *conditions_6_11
+        - sample: 6/12
+          T_C: '1000'
+          locator: {page: 19, table: '5', row: '6/12', column: 'X Fe2O3/XFeO'}
+          X_Fe2O3_over_X_FeO: '0.27'
+          fe3_fe2_ratio: '0.54'
+          starting_products_as_printed: '#10'
+          point_conditions: *conditions_6_12
+    - observation_id: gaillard_2003_table5_run7_redox
+      experiment: gaillard-2003-run-7
+      type: composition_series
+      phase: l
+      regime: quench_equilibration
+      units: dimensionless
+      locator: {page: 19, table: '5', note: 'Run 7, glass redox'}
+      derived_from: [gaillard_2003_table5_run7_phase_compositions]
+      values:
+        composition_role: initial_charge_only
+        quantity: fe3_fe2_ratio
+        evidence_class: measured_reduced
+        method_class: measured_reduced
+        series:
+        - sample: 7/1-gl
+          T_C: '1245'
+          locator: {page: 19, table: '5', row: '7/1-gl', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.78'
+          Fe2O3_wt_pct: '3.32'
+          starting_products_as_printed: '#Ca3 + Fe + Fe2O3'
+          point_conditions: *conditions_7_1
+        - sample: 7/2-gl
+          T_C: '1245'
+          locator: {page: 19, table: '5', row: '7/2-gl', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.68'
+          Fe2O3_wt_pct: '2.83'
+          starting_products_as_printed: '#Ca2 + Fe2O3'
+          point_conditions: *conditions_7_2
+        - sample: 7/3-gl
+          T_C: '1245'
+          locator: {page: 20, table: '5', row: '7/3-gl', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.54'
+          Fe2O3_wt_pct: '2.43'
+          starting_products_as_printed: '#Ca1 + Fe + Fe2O3'
+          point_conditions: *conditions_7_3
+        - sample: 7/4-gl
+          T_C: '1245'
+          locator: {page: 20, table: '5', row: '7/4-gl', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.52'
+          Fe2O3_wt_pct: '2.14'
+          starting_products_as_printed: '#3 + Fe'
+          point_conditions: *conditions_7_4
+    - observation_id: gaillard_2003_table5_run8_redox
+      experiment: gaillard-2003-run-8
+      type: composition_series
+      phase: l
+      regime: quench_equilibration
+      units: dimensionless
+      locator: {page: 20, table: '5', note: 'Run 8, glass redox'}
+      derived_from: [gaillard_2003_table5_run8_phase_compositions]
+      values:
+        quantity: fe3_fe2_ratio
+        evidence_class: measured_reduced
+        method_class: measured_reduced
+        series:
+        - sample: 8/1-gl
+          T_C: '1300'
+          locator: {page: 20, table: '5', row: '8/1-gl', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.77'
+          Fe2O3_wt_pct: '3.42'
+          point_conditions:
+            temperature_K:
+              state: {tag: value, value: '1573.15'}
+              locator: {page: 20, table: '5', note: 'Run 8 header'}
+        - sample: 8/2-gl
+          T_C: '1300'
+          locator: {page: 20, table: '5', row: '8/2-gl', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '1.07'
+          Fe2O3_wt_pct: '3.57'
+          point_conditions:
+            temperature_K:
+              state: {tag: value, value: '1573.15'}
+              locator: {page: 20, table: '5', note: 'Run 8 header'}
+        - sample: 8/3-gl
+          T_C: '1300'
+          locator: {page: 20, table: '5', row: '8/3-gl', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.73'
+          Fe2O3_wt_pct: '2.69'
+          point_conditions:
+            temperature_K:
+              state: {tag: value, value: '1573.15'}
+              locator: {page: 20, table: '5', note: 'Run 8 header'}
+    - observation_id: gaillard_2003_table5_run9_redox
+      experiment: gaillard-2003-run-9
+      type: composition_series
+      phase: l
+      regime: quench_equilibration
+      units: dimensionless
+      locator: {page: 20, table: '5', note: 'Run 9, glass redox'}
+      derived_from: [gaillard_2003_table5_run9_phase_compositions]
+      values:
+        quantity: fe3_fe2_ratio
+        evidence_class: measured_reduced
+        method_class: measured_reduced
+        series:
+        - sample: 9/1-gl
+          T_C: '1160'
+          locator: {page: 20, table: '5', row: '9/1-gl', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.54'
+          Fe2O3_wt_pct: '1.62'
+          point_conditions:
+            temperature_K:
+              state: {tag: value, value: '1433.15'}
+              locator: {page: 20, table: '5', note: 'Run 9 header'}
+        - sample: 9/2-gl
+          T_C: '1160'
+          locator: {page: 20, table: '5', row: '9/2-gl', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.70'
+          Fe2O3_wt_pct: '2.55'
+          point_conditions:
+            temperature_K:
+              state: {tag: value, value: '1433.15'}
+              locator: {page: 20, table: '5', note: 'Run 9 header'}
+        - sample: 9/3-gl
+          T_C: '1160'
+          locator: {page: 20, table: '5', row: '9/3-gl', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.72'
+          Fe2O3_wt_pct: '2.49'
+          point_conditions:
+            temperature_K:
+              state: {tag: value, value: '1433.15'}
+              locator: {page: 20, table: '5', note: 'Run 9 header'}
+        - sample: 9/4-gl
+          T_C: '1160'
+          locator: {page: 20, table: '5', row: '9/4-gl', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.73'
+          Fe2O3_wt_pct: '2.51'
+          point_conditions:
+            temperature_K:
+              state: {tag: value, value: '1433.15'}
+              locator: {page: 20, table: '5', note: 'Run 9 header'}
+        - sample: 9/5-gl
+          T_C: '1160'
+          locator: {page: 20, table: '5', row: '9/5-gl', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.84'
+          Fe2O3_wt_pct: '2.26'
+          point_conditions:
+            temperature_K:
+              state: {tag: value, value: '1433.15'}
+              locator: {page: 20, table: '5', note: 'Run 9 header'}
+        - sample: 9/6-gl
+          T_C: '1160'
+          locator: {page: 20, table: '5', row: '9/6-gl', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.85'
+          Fe2O3_wt_pct: '2.03'
+          point_conditions:
+            temperature_K:
+              state: {tag: value, value: '1433.15'}
+              locator: {page: 20, table: '5', note: 'Run 9 header'}
+        - sample: 9/7-gl
+          T_C: '1160'
+          locator: {page: 20, table: '5', row: '9/7-gl', column: 'wet FeO and Fe2O3'}
+          FeO_wt_pct: '0.68'
+          Fe2O3_wt_pct: '1.91'
+          point_conditions:
+            temperature_K:
+              state: {tag: value, value: '1433.15'}
+              locator: {page: 20, table: '5', note: 'Run 9 header'}
     - observation_id: gaillard_2003_table5_run1_phase_compositions
       experiment: gaillard-2003-run-1
       type: composition_series
