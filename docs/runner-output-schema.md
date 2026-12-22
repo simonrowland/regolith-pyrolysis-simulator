@@ -258,8 +258,11 @@ set used by `terminal_product_taxonomy.physical_composition.class_kg`
 class and therefore routes to `oxide_unextracted` here.
 
 Every fraction row closes to one within `5.0e-14`, and
-`closure.maximum_residual_fraction` has the same ceiling. Attribution methods
-are `tracked` or `pool_ratio`; terminal species streams may additionally use
+`closure.maximum_residual_fraction` has the same ceiling. New records use
+`tracked` for origin attribution. The ledger stores origin shares for each
+well-mixed pool and assigns withdrawals in proportion to those shares.
+It does not trace individual atoms. Readers also accept `pool_ratio` in
+older records. Terminal species streams may additionally use
 `origin_unattributed` for a typed, bounded unresolved-origin amount. A producer
 refusal emits `yield_disposition: null` without masking the primary run status.
 

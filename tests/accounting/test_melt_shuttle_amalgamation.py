@@ -82,7 +82,6 @@ def test_melt_shuttle_credit_allows_partial_evaporation_with_pro_rata_origins(
         )
 
     ledger.apply(shuttle_transition)
-    ledger.mark_amalgamated_pool("process.cleaned_melt", (element,))
     ledger.apply(partial_evaporation)
 
     origin_debit = partial_evaporation.debits[0].origin_atom_moles
@@ -129,7 +128,6 @@ def test_evaporated_sodium_allows_partial_withdrawal_from_mixed_overhead_gas() -
             ),
         )
     )
-    ledger.mark_amalgamated_pool("process.cleaned_melt", ("Na",))
 
     sodium_data = sim.vapor_pressures["metals"]["Na"]
     stoich = sim._evaporation_stoich("Na", sodium_data)
@@ -222,7 +220,6 @@ def test_evaporated_shuttle_cations_allow_partial_withdrawal_from_overhead_gas(
             ),
         )
     ledger.apply(shuttle_transition)
-    ledger.mark_amalgamated_pool("process.cleaned_melt", (element,))
 
     vapor_data = sim.vapor_pressures["metals"][element]
     stoich = sim._evaporation_stoich(element, vapor_data)

@@ -663,34 +663,6 @@ class AtomLedger:
             _merge_element_amounts(totals, elements)
         return dict(totals)
 
-    def mark_amalgamated_pool(
-        self,
-        account: str,
-        elements: Iterable[str],
-    ) -> None:
-        account_name = str(account).strip()
-        if not account_name:
-            raise AccountingError("amalgamated pool account is required")
-        if account_name not in {
-            "process.cleaned_melt",
-            "reservoir.fo2_buffer",
-        }:
-            raise AccountingError(
-                f"account {account_name!r} does not use pool-ratio provenance"
-            )
-        for raw_element in elements:
-            element = str(raw_element).strip()
-            if not element:
-                raise AccountingError("amalgamated pool element is required")
-            origin_amounts = self.origin_atom_moles_by_account().get(
-                account_name, {}
-            ).get(element, {})
-            if sum(value > 0.0 for value in origin_amounts.values()) > 1:
-                self._origin_attribution_methods.setdefault(
-                    account_name,
-                    {},
-                )[element] = "pool_ratio"
-
     def debit(
         self,
         account: str,
