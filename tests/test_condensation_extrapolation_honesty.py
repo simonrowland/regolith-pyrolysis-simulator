@@ -476,6 +476,31 @@ def test_predict_flag_finite_below_band_wall_input_completes():
                and record["reason"] for record in notices.values())
 
 
+def test_live_al2_wall_extrapolation():
+    # Direct wall inlet at 1e-8 kg/h, above the 1e-15 kg/h gate.
+    # At positive pO2 the saturation law is finite. The cold holder
+    # (25 C + 273.15 = 298.15 K) requires extrapolation even when
+    # the arriving supply limits deposition to at most 1e-8 kg in 1 h.
+    model = condensation.CondensationModel(CondensationTrain.create_default())
+    model.configure_operating_conditions(
+        overhead_pressure_mbar=10.0,
+        species_partial_pressures_mbar={"Al2": 1e-6, "O2": 0.2},
+        gas_temperature_C=2200.0,
+    )
+    deposit = wall_deposit_candidate_for_surface_kg(
+        model, species="Al2", rate_kg_hr=1e-8, T_cond_C=2729.79,
+        melt_temperature_C=2200.0, wall_temperature_C=25.0, surface_area_m2=0.00024,
+    )
+    assert 0.0 < deposit <= 1e-8
+    wall = model.last_sticking_alpha_provenance_notice
+    assert "Al2" not in wall.get("wall_saturation_pressure_refusals_by_species", {})
+    records = wall["wall_saturation_pressure_extrapolations_by_species"]["Al2"]
+    assert records
+    for record in records.values():
+        assert record["authority_level"] == "extrapolated"
+        assert "wall_condensation_thermo_extrapolated" in record["notices"]
+
+
 @pytest.mark.parametrize("hours", [2, 24])
 def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
     from simulator.runner import PyrolysisRun
@@ -508,7 +533,7 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
     assert execution.status == "ok", execution.error_message
     assert len(execution.snapshots) == hours
     document = run._build_output(execution)
-    for row in document["per_hour_summary"]:
+    for snapshot, row in zip(execution.snapshots, document["per_hour_summary"], strict=True):
         if row["T_C"] == 2200.0:
             melt_notice = row["vapour_batch_summary"]["metadata"]["extrapolation_notices_by_species"]["SiO"]
             assert melt_notice["authority_level"] == "extrapolated"
@@ -528,21 +553,18 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
             assert tuple(record["valid_range_K"]) == (864.0, 2499.0)
             assert "24%" in str(record.get("notice") or "")
         assert "Al2" not in refused
-        # Green stored an extrapolated Al2 wall-thermo notice, so the wall
-        # law ran. 5bda and this tip (studio KeyError at this lookup) have
-        # no Al2 key, and the refusal map also has none. The route calls
-        # the wall law only when flowing supply is above 1e-15 kg/h.
-        # Al2's source is 2 AlO1.5(l) -> Al2(g) + 1.5 O2. At fixed melt
-        # activity and temperature its reaction quotient gives
-        # P_Al2 proportional to fO2**(-1.5); lowering the corrected surface
-        # pO2 therefore raises the Al2 wall-supply pressure. If that creates
-        # a flow, the published wall-thermo extrapolation is the required
-        # predict-and-flag result, not a refusal or an unflagged value.
         al2_wall = wall[
             "wall_saturation_pressure_extrapolations_by_species"
         ].get("Al2", {})
         if hours == 2:
-            assert al2_wall
+            # 2 AlO1.5(l) -> Al2(g) + 1.5 O2. At fixed T and activity,
+            # P/P_ref = (pO2_surface/fO2_melt)^-1.5 (both in bar).
+            # 8.66e-4 and 8.09e-4 bar vs ~1.91e-9 bar suppress Al2.
+            # q [mol/s] * 0.053963 kg/mol * 3600 s/h gives 2.64e-16
+            # and 2.93e-16 kg/h. At or below the wall gate the route
+            # skips saturation. Check supply even below the debit floor.
+            assert 0.0 < snapshot.evap_flux.published_species_kg_hr["Al2"] <= 1e-15
+            assert not al2_wall
         for record in al2_wall.values():
             assert record["authority_level"] == "extrapolated"
             assert "wall_condensation_thermo_extrapolated" in record["notices"]
@@ -574,8 +596,7 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
     # extrapolation instead of leaving the flux unavailable. d-460: that
     # cold-wall band is a flagged prediction. Studio receipt at this tip:
     # status extrapolated. Authority stays extrapolated. Band stays
-    # (864.0, 2499.0). The Al2 wall key is still absent on the hours=2
-    # receipt; the failing assert was this Na status.
+    # (864.0, 2499.0).
     na_pareto = pareto["Na"]
     assert na_pareto["status"] == "extrapolated", na_pareto
     assert na_pareto["authority_level"] == "extrapolated", na_pareto

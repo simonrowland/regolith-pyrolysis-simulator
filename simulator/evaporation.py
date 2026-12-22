@@ -2355,23 +2355,16 @@ class EvaporationMixin:
                 )
             depleted = EvaporationFlux(species_kg_hr=actual_rates)
             depleted.update_totals()
-            # route() reads this map before the commit-time publish. The
-            # debit map omits a positive rate at or below 1e-12 kg/h, and
-            # the solve never sees a seed species that missed that floor.
-            # The host map still holds that seed rate. Merge host first,
-            # then this balance's supply, and let the debit layer win so
-            # a committed rate is not replaced by the seed.
+            # The commit and snapshot can replace this flux and publish
+            # from the host again. Retain the solved supply there too.
+            # q [mol/s] * M [kg/mol] * 3600 [s/h] after depletion is
+            # already phase-scaled. Below the debit floor it still
+            # replaces the seed, even at zero. Unsolved seeds survive.
             if not depletion_overridden:
-                computed_supply = wall_supply_rates_kg_hr(
-                    getattr(self, "_wall_supply_computed_kg_hr", None),
-                    supply_out,
+                self._overlay_depleted_wall_supply(supply_out, phase_scale=None)
+                publish_wall_supply_on_flux(
+                    depleted, self._wall_supply_computed_kg_hr,
                 )
-                if computed_supply:
-                    publish_wall_supply_on_flux(
-                        depleted,
-                        computed_supply,
-                        debit_kg_hr=actual_rates,
-                    )
             return depleted
 
         def _stamp_inventory_depletion_notice() -> None:
