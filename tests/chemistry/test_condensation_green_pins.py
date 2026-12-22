@@ -184,6 +184,9 @@ def assert_pin(name, actual, tmp_path, runner_output=None):
     # the uncaptured remainder, so those keys move with stage 4. Cr, Fe
     # and SiO move only in the last digits of the same measurement. The
     # runner digest of that run is 7ce774ecf68a7a743c0b242a60b0ee4e99c07718c4bb8fd29fdee005735e41b7.
+    # b-1307 vs b877d66d69: lunar_24h adds 3,832 disclosure leaves and
+    # c2a_staged adds 3,813. Both have 0 changed and 0 removed leaves.
+    # Removing law, carrier, Pareto and redox disclosures restores both digests.
     expected = json.loads(PINS.read_text())[name]
     # Collect every species before failing: stopping at the first mismatch
     # hid stale Cr/SiO pins behind an Fe miss through two repins.
