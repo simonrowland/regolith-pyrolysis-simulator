@@ -2451,6 +2451,30 @@ def _omission_proof(record: object) -> tuple[float, float] | None:
     return threshold_pa, computed_pa
 
 
+def _residue_pressures_by_formula(
+    published: Mapping[str, float],
+    catalog_formulas: Mapping[str, str] | None = None,
+) -> dict[str, float]:
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        _OxygenBalanceRefusal,
+        _gas_formula_for_oxygen_balance,
+    )
+
+    pressures = {}
+    for channel, pressure in published.items():
+        try:
+            formula = (
+                catalog_formulas.get(channel, channel) if catalog_formulas is not None
+                else _gas_formula_for_oxygen_balance(channel)
+            )
+        except _OxygenBalanceRefusal as exc:
+            raise ResidueInventoryRefusal(exc.reason_code, str(exc)) from exc
+        if formula in pressures:
+            raise ResidueInventoryRefusal("residue_pressure_channels_ambiguous", formula)
+        pressures[formula] = float(pressure)
+    return pressures
+
+
 def _translate_recorded_pressure_omissions(
     pressures: dict[str, float],
     response: object,
@@ -3113,8 +3137,6 @@ def _make_residue_pressure_model(
             PO2_COMMANDED,
             Po2Request,
             _InternalAnalyticalInputRefusal,
-            _OxygenBalanceRefusal,
-            _gas_formula_for_oxygen_balance,
             internal_analytical_residue_vapor_pressure,
             _new_internal_analytical_core,
         )
@@ -3200,15 +3222,7 @@ def _make_residue_pressure_model(
                 )
             except _InternalAnalyticalInputRefusal as exc:
                 raise ResidueInventoryRefusal(exc.code, str(exc)) from exc
-            pressures: dict[str, float] = {}
-            for channel, pressure in response.vapor_pressures_Pa.items():
-                try:
-                    formula = _gas_formula_for_oxygen_balance(channel)
-                except _OxygenBalanceRefusal as exc:
-                    raise ResidueInventoryRefusal(exc.reason_code, str(exc)) from exc
-                if formula in pressures:
-                    raise ResidueInventoryRefusal("residue_pressure_channels_ambiguous", formula)
-                pressures[formula] = float(pressure)
+            pressures = _residue_pressures_by_formula(response.vapor_pressures_Pa)
             required = {str(species) for species, _reaction in gas_channels}
             pO2_bar = 10.0**float(log10_pO2_bar)
             if "O2" in required and "O2" not in pressures:
@@ -8166,6 +8180,7 @@ def _predict_sossi_residue_cohort(
 
     legacy_catalog = vapor_pressure_legacy_view(runtime_catalog)
     catalog_rows = _residue_catalog_rows(legacy_catalog)
+    catalog_formulas = {name: str(row["formula"]) for name, row in catalog_rows}
     alpha_specs = _load_evaporation_alpha_by_species(legacy_catalog)
     experiment_ids = {
         str(experiment.get("experiment_id") or "") for experiment in experiments
@@ -8478,7 +8493,9 @@ def _predict_sossi_residue_cohort(
                         ),
                         include_diagnostic_shadows=False,
                     )
-                    return response.vapor_pressures_Pa
+                    return _residue_pressures_by_formula(
+                        response.vapor_pressures_Pa, catalog_formulas
+                    )
 
                 pressure_model._residue_omission_trajectory = trajectory
                 return pressure_model

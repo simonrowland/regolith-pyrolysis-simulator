@@ -360,23 +360,41 @@ def test_sossi_ti_only_cohort_still_evaluates_gas(monkeypatch) -> None:
     assert interval["comparable"] is False
 
 
-def test_sossi_internal_support_omission_is_not_an_unconfigured_parent(monkeypatch):
+def _sossi_internal_prediction(monkeypatch, response):
     import simulator.battery.residue as residue
     from simulator.diagnostic_helpers import binary_pot_battery as battery
 
     source = yaml.safe_load(SOURCE.read_text())
     experiment = source["experiments"][0]
     experiment_id = experiment["experiment_id"]
-    # Keep Ti active so every geometry integrates after the support probe.
     monkeypatch.setattr(
         battery, "internal_analytical_residue_vapor_pressure",
-        lambda **kwargs: SimpleNamespace(vapor_pressures_Pa={"Ti": 1.0e-8}),
+        lambda **kwargs: response,
     )
     prediction, = residue._predict_sossi_residue_cohort(
         [experiment], yaml.safe_load((ROOT / "data/vapor_pressures.yaml").read_text()),
         starting_trace_ppm_by_experiment={experiment_id: _starting_trace_ppm(source)},
         buffered_fO2_log_by_experiment={experiment_id: -10.0},
         engine="internal-analytical",
+    )
+    return prediction
+
+
+def test_sossi_internal_catalog_id_supplies_tio2_pressure(monkeypatch):
+    # Keep the congruent carrier above the separate HKL flux reporting floor.
+    prediction = _sossi_internal_prediction(monkeypatch, SimpleNamespace(
+        vapor_pressures_Pa={"Ti": 1.0e-8, "TiO": 1.0e-8, "TiO2_gas": 1.0e-4},
+    ))
+    provenance = prediction.provenance
+    assert "TiO2" not in provenance.get("engine_omitted_channels_by_parent", {})
+    assert provenance["evaporated_inventory_mol"]["TiO2"] > 0
+    assert "Ti" in provenance["element_ppm_intervals"]
+
+
+def test_sossi_internal_support_omission_is_not_an_unconfigured_parent(monkeypatch):
+    # Keep Ti active so every geometry integrates after the support probe.
+    prediction = _sossi_internal_prediction(
+        monkeypatch, SimpleNamespace(vapor_pressures_Pa={"Ti": 1.0e-8})
     )
     provenance = prediction.provenance
     assert "Mn" not in prediction.channel_missing_elements
