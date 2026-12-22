@@ -669,7 +669,7 @@ def test_native_fe0_vapor_adds_no_oxygen_when_other_sources_are_off(smoke_payloa
     )
 
 
-def test_exact_full_dose_oxidizing_pn2_row_skips_c3_reduction_without_capacity():
+def test_exact_full_dose_oxidizing_pn2_row_has_redox_neutral_feo_cleanup():
     setpoints, feedstocks, vapor_pressures, calibration = _calibrated_inputs()
 
     row = validation_map.run_row(
@@ -688,12 +688,14 @@ def test_exact_full_dose_oxidizing_pn2_row_skips_c3_reduction_without_capacity()
     assert math.isfinite(row["post_exchange_fO2_log_diagnostic"])
     assert math.isfinite(row["redox_source_delta_ln_fO2"])
     assert "redox_source:evaporative_metal_loss" not in terms
-    assert skipped[
-        "redox_source:c3_na_shuttle_reduction"
-    ] < 0.0
-    assert row["redox_source_skipped_reasons_by_label"][
-        "redox_source:c3_na_shuttle_reduction"
-    ] == "no_melt_redox_capacity"
+    # b-1405 ruling, amendment 4. For 2 Na + FeO -> Na2O + Fe,
+    # the Na dose contributes -2/4 and Fe export +1/2 mol O2 equivalent
+    # per mol FeO. Zero net demand leaves no term to skip at zero capacity.
+    label = "redox_source:c3_na_shuttle_reduction"
+    assert row["dose_feo_reduced_mol"] > 0.0
+    assert label not in terms
+    assert label not in skipped
+    assert label not in row["redox_source_skipped_reasons_by_label"]
     assert row["redox_source_refusal_context"] == {}
 
 
