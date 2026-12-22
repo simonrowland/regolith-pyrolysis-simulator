@@ -205,7 +205,8 @@ def _identity_interpretations(value: object) -> tuple[str, ...]:
             point_id = head
         else:
             wrapped = _LEGACY_WRAPPED_REFERENCE_PATTERN.fullmatch(current)
-            if wrapped is not None:
+            # A synthetic vapour pin wraps a species, not a catalog reference.
+            if wrapped is not None and wrapped["prefix"] != "vapour_rail_validation_pins":
                 reference = wrapped.group("reference")
                 if reference not in identities:
                     identities.append(reference)

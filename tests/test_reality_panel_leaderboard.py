@@ -42,6 +42,7 @@ from simulator.battery.leaderboard import (
 from simulator.battery.reality_panel import (
     _build_identity_resolver,
     _load_reality_panel_observation_index,
+    _normalized_identity_values,
     _observation_source_index,
     _row_identifier_values,
     load_reality_panel_report,
@@ -3891,6 +3892,38 @@ def test_panel_identity_resolution_requires_observation_catalog() -> None:
             assert "requires observations" in str(exc)
         else:
             raise AssertionError("catalog-less panel identity resolution succeeded")
+
+
+def test_vaporock_pins_do_not_resolve_as_species_locators() -> None:
+    # NASA CEA uses bare species locators that collide with stripped pin keys.
+    catalog, index = _load_reality_panel_observation_index(
+        leaderboard_module.ROOT, sources=("nasa-cea-thermo",)
+    )
+    resolver = _build_identity_resolver(catalog, identity_index=index)
+    pins = {
+        record.old_key: record
+        for record in load_pins()["pin_band_records"]
+        if record.key.startswith("vapour_rail_validation_pins::")
+    }
+    vaporock = [
+        pins[f"vapour_rail_validation_pins::{species}::vaporock"]
+        for species in ("Al", "Ca", "Cr", "CrO2", "Fe", "K", "Mg", "Na", "SiO", "Ti")
+    ]
+    for pin in vaporock:
+        assert resolver.resolve(pin).source_class == "unresolvable"
+        assert _normalized_identity_values(pin.key) == (pin.key, pin.old_key)
+        assert _normalized_identity_values(pin.old_key) == (pin.old_key,)
+    panel = reality_panel_report_payloads(
+        [pin_to_plain(pin) for pin in vaporock], resolver=resolver, engines=()
+    )
+    assert panel is not None
+    assert panel["unresolved_counts"] == {"catalog_identity_not_found": 10}
+    failures = pin_failures(
+        [], vaporock, resolver=resolver, observations=catalog, catalog=catalog
+    )
+    assert failures == [
+        {"reason": "no_live_residual_for_reference", "unattributed_unmatched_count": 10}
+    ]
 
 
 def test_committed_public_pin_keys_have_explicit_unresolved_reasons(
