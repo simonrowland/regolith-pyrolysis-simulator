@@ -5470,9 +5470,11 @@ def test_crown_deposit_returns_and_vents_over_three_hours():
     from simulator.account_ids import CROWN_ACCOUNT
 
     sim = _c4_crown_simulator()
+    sim.melt.temperature_C = 1500.0
+    sim._freeze_gate_config["enabled"] = False
     ledger = sim.atom_ledger
     mass = MOLAR_MASS["K"] / 1000
-    accounts = ("process.cleaned_melt", CROWN_ACCOUNT, "terminal.offgas", "process.overhead_gas")
+    accounts = ("process.reagent_inventory", CROWN_ACCOUNT, "terminal.offgas", "process.overhead_gas")
 
     def atoms(account):
         return ledger.physical_mol_by_account(account).get("K", 0.0)
@@ -5492,11 +5494,81 @@ def test_crown_deposit_returns_and_vents_over_three_hours():
         assert sum(map(atoms, accounts)) == pytest.approx(initial)
     assert ledger.assert_balanced()
     assert atoms(CROWN_ACCOUNT) == pytest.approx(0)
-    assert atoms("process.cleaned_melt") == pytest.approx(1.62)
+    assert atoms("process.cleaned_melt") == 0
+    assert atoms("process.reagent_inventory") == pytest.approx(1.62)
+    assert sim._redox_source_notices_this_hr[-1]["kind"] == "crown_return_unreacted"
     assert atoms("terminal.offgas") == pytest.approx(0.38)
     assert atoms("process.condensation_train") == 0
     assert atoms("terminal.oxygen_melt_offgas_vented_to_vacuum") == 0
     assert atoms("terminal.oxygen_melt_offgas_stored") == 0
+
+
+@pytest.mark.parametrize("ferric", [False, True])
+def test_crown_na_return_reduces_iron_from_the_committed_extent(ferric):
+    from simulator.account_ids import CROWN_ACCOUNT
+
+    sim = _c4_crown_simulator()
+    sim.melt.temperature_C = 1150.0
+    sim._freeze_gate_config["enabled"] = False
+    ledger = sim.atom_ledger
+    melt = "process.cleaned_melt"
+    if ferric:
+        ledger.load_external_mol(melt, {"Fe2O3": 2.0}, material_origin="feedstock")
+    before = ledger.mol_by_account(melt)
+    fe = ledger.mol_by_account("process.metal_phase").get("Fe", 0)
+    # A 10 mol stock emits into a depleted source. F=0.9 returns
+    # 9 mol and the one-hour Na law offers 1/3 of that for reduction.
+    ledger.load_external_mol(CROWN_ACCOUNT, {"Na": 10.0}, material_origin="feedstock")
+    sim._book_crown_exchange({"species": "Na", "mol": 1, "capture_mol": -10}, 0.0)
+    after = ledger.mol_by_account(melt)
+    assert after.get("Na", 0) == 0
+    assert after["Na2O"] - before["Na2O"] == pytest.approx(1.5)
+    assert ledger.mol_by_account("process.reagent_inventory")["Na"] == pytest.approx(6)
+    # Ferric reduction produces 2 FeO and consumes half an O2
+    # equivalent per Na2O. FeO reduction produces Fe with no excess.
+    assert after["FeO"] - before["FeO"] == pytest.approx(3 if ferric else -1.5)
+    assert ledger.mol_by_account("process.metal_phase").get("Fe", 0) - fe == pytest.approx(
+        0 if ferric else 1.5
+    )
+    assert sim._redox_source_terms_this_hr.get("redox_source:crown_return_Na", 0) == pytest.approx(
+        -0.75 if ferric else 0
+    )
+    assert ledger.assert_balanced()
+
+
+def test_crown_mg_return_reduces_alumina():
+    from simulator.account_ids import CROWN_ACCOUNT
+
+    sim = _c4_crown_simulator()
+    sim.melt.temperature_C = 1150.0
+    sim._freeze_gate_config["enabled"] = False
+    ledger = sim.atom_ledger
+    before = ledger.mol_by_account("process.cleaned_melt")
+    ledger.load_external_mol(CROWN_ACCOUNT, {"Mg": 10.0}, material_origin="feedstock")
+    sim._book_crown_exchange({"species": "Mg", "mol": 1, "capture_mol": -10}, 0.0)
+    after = ledger.mol_by_account("process.cleaned_melt")
+    # 3 Mg + Al2O3 -> 3 MgO + 2 Al, limited to the returned 9 mol.
+    extent = before["Al2O3"] - after["Al2O3"]
+    assert 0 < extent <= 3
+    assert after.get("Mg", 0) == 0
+    assert after["MgO"] - before["MgO"] == pytest.approx(3 * extent)
+    assert ledger.mol_by_account("process.metal_phase")["Al"] == pytest.approx(2 * extent)
+    assert ledger.mol_by_account("process.reagent_inventory")["Mg"] == pytest.approx(9 - 3 * extent)
+    assert ledger.assert_balanced()
+
+
+def test_crown_return_without_reaction_is_explicitly_held():
+    from simulator.account_ids import CROWN_ACCOUNT
+
+    sim = _c4_crown_simulator()
+    sim.atom_ledger.load_external_mol(CROWN_ACCOUNT, {"Zn": 1.0}, material_origin="feedstock")
+    sim._book_crown_exchange({"species": "Zn", "mol": 0.1, "capture_mol": -1}, 0.0)
+    notice = sim._redox_source_breakdown_diagnostic()["notices"][-1]
+    assert notice["kind"] == "crown_return_unreacted"
+    assert notice["reason"] == "no_reduction_path"
+    assert notice["destination"] == "process.reagent_inventory"
+    assert sim.atom_ledger.mol_by_account(notice["destination"])["Zn"] == pytest.approx(0.9)
+    assert sim.atom_ledger.assert_balanced()
 
 
 def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(

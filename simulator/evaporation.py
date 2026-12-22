@@ -7785,8 +7785,84 @@ class EvaporationMixin:
                     }
         return effective_rates
 
+    def _reduce_crown_return(self, species: str, returned_kg: float) -> None:
+        """Offer the net return to the existing one-hour reduction law.
+
+        L = a A (Jm - F Bc/A) is negative only when F Bc > A Jm.
+        A bare crown cannot supply this. At b=1 both F Jc > Jm
+        and D/3600 > A Jm (1-F²)/F are necessary and sufficient.
+        The reagent debit is bounded by the new parcel in kg, so an
+        earlier inventory cannot increase this hour's reaction extent.
+        Unreacted material stays segregated from the oxide melt.
+        """
+        from engines.builtin.metallothermic_step import (
+            NA_TARGET_FEO_CLEANUP,
+            REACTION_FAMILY_C3_K,
+            REACTION_FAMILY_C3_NA,
+            REACTION_FAMILY_C6_MG,
+        )
+
+        destination = "process.reagent_inventory"
+        self.atom_ledger.move(
+            "crown_return", "process.overhead_gas", destination, {species: returned_kg}
+        )
+        family = {
+            "Na": REACTION_FAMILY_C3_NA,
+            "K": REACTION_FAMILY_C3_K,
+            "Mg": REACTION_FAMILY_C6_MG,
+        }.get(species)
+        remaining = returned_kg
+        reason = "no_reduction_path"
+        if family:
+            controls = {
+                "reaction_family": family,
+                "reagent_available_kg": returned_kg,
+                "true_available_mol_by_species": self._cleaned_melt_available_mol_by_species(
+                    ("Al2O3",) if species == "Mg" else ("FeO", "Fe2O3")
+                ),
+                "liquid_fraction": (
+                    self._freeze_gate_liquid_fraction_factor() if self._freeze_gate_enabled() else None
+                ),
+                "dt_hr": 1.0,
+            }
+            if species == "Na":
+                controls["na_target_stage"] = NA_TARGET_FEO_CLEANUP
+            intent = ChemistryIntent.METALLOTHERMIC_STEP
+            result = self._dispatch_only(intent, control_inputs=controls)
+            diagnostic = result.diagnostic or {}
+            self._redox_source_notices_this_hr.extend(diagnostic.get("notices") or ())
+            if result.transition is None:
+                self._chem_no_op_dispatch_count += 1
+                reason = (
+                    diagnostic.get("reason_refused") or diagnostic.get("reason")
+                    or "no_reduction_extent"
+                )
+            else:
+                transition = self._commit_proposal(
+                    intent, result.transition, diagnostic=diagnostic, control_inputs=controls
+                )
+                # Ferric reduction consumes 0.5 mol O2-equivalent per
+                # Fe2O3. The ferrous exchange conserves reference charge.
+                label = f"redox_source:crown_return_{species}"
+                self._apply_transition_redox_source_terms(
+                    transition, label=label, exchange_direction=label
+                )
+                remaining -= sum(
+                    lot.species_kg.get(species, 0.0)
+                    for lot in transition.debits if lot.account == destination
+                )
+                reason = "partial_reduction"
+        if remaining > 0:
+            self._redox_source_notices_this_hr.append({
+                "kind": "crown_return_unreacted",
+                "species": species,
+                "kg": remaining,
+                "destination": destination,
+                "reason": reason,
+            })
+
     def _book_crown_exchange(self, row: dict[str, Any], committed_kg: float) -> None:
-        """Move this hour's net deposit, return and escape without oxidation."""
+        """Book the net deposit and escape, then reduce any return."""
         from engines.builtin.overhead_bleed import TERMINAL_OFFGAS_ACCOUNT
 
         species = row["species"]
@@ -7807,7 +7883,7 @@ class EvaporationMixin:
                 ledger.move("crown_reevaporation", CROWN_ACCOUNT, gas, {species: released})
             returned = max(0.0, released - vent - committed_kg)
             if returned:
-                ledger.move("crown_return", gas, "process.cleaned_melt", {species: returned})
+                self._reduce_crown_return(species, returned)
             capture = returned - released
         vent = max(0.0, committed_kg - capture)
         if row["capture_mol"] >= 0:
@@ -8095,7 +8171,7 @@ class EvaporationMixin:
                     route_outcome.get('committed_rate_kg_hr', rate_kg_hr)
                 )
                 evaporation_transitions[species] = route_outcome['evaporation_transition']
-            if species in crown_rows:
+            if species in crown_rows and species in committed_species_kg_hr:
                 self._book_crown_exchange(
                     crown_rows.pop(species), committed_species_kg_hr.get(species, 0.0)
                 )
@@ -8115,9 +8191,6 @@ class EvaporationMixin:
             residual_species_kg_hr[species] = max(
                 0.0, overhead_after_kg - overhead_before_kg,
             )
-        # Deposit-only rows have no evaporation transition.
-        for row in crown_rows.values():
-            self._book_crown_exchange(row, 0.0)
 
         # Premise: the finite-capacity redox clamp is sequential and nonlinear;
         # ledger order can change when its bound is reached. Algebra: in general
@@ -8135,6 +8208,10 @@ class EvaporationMixin:
                     exchange_direction='redox_source:evaporative_loss',
                 )
 
+        # Only uncommitted species can have negative net loss. Apply
+        # their reactions after all evaporation debits and redox sources.
+        for row in crown_rows.values():
+            self._book_crown_exchange(row, 0.0)
         self._apply_organic_tar_wall_deposit()
         self._sync_oxygen_kg_counters()
 
