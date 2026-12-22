@@ -37,21 +37,42 @@ fidelity_samples:
     page: 14
     pdf_page_index: 13
     table: '4'
+    row: '7/2'
+    column: a_Fe2O3_liq_as_printed
+    source_path: tables/gaillard-2003-hydrous-silicic-melt-activity/t4.csv
+    line_range: '54'
+    source_sha256: 76c5c4d978e12a3c1c4f542e0404c3e7dc08257d97fe7320449ce7a23786738b
     note: Sample 7/2 aFe2O3 cell
+  reviewed_by: w1221t2141
+  reviewed_on: '2026-12-22'
 - path: species.Fe.observations[gaillard_2003_table5_run9_phase_compositions].values.series[1].H2O_EMPA
   value: '6.06'
   locator:
     page: 20
     pdf_page_index: 19
     table: '5'
+    row: '9/2-gl'
+    column: H2O_EMPA
+    source_path: tables/gaillard-2003-hydrous-silicic-melt-activity/t5.csv
+    line_range: '72'
+    source_sha256: 2b31f85e7b356787b3184daaa606dffa318e7f11279c08735ce527dc25499301
     note: Sample 9/2-gl H2O EMPA cell; model-only Table 1 expression remains located context
+  reviewed_by: w1221t2141
+  reviewed_on: '2026-12-22'
 - path: species.Fe.observations[gaillard_2003_table5_run4_phase_compositions].values.series[7].X_Fe_Ir
   value: '0.165'
   locator:
     page: 19
     pdf_page_index: 18
     table: '5'
+    row: '4/8'
+    column: X_Fe_Ir
+    source_path: tables/gaillard-2003-hydrous-silicic-melt-activity/t5.csv
+    line_range: '38'
+    source_sha256: 2b31f85e7b356787b3184daaa606dffa318e7f11279c08735ce527dc25499301
     note: Sample 4/8 X Fe(Ir)
+  reviewed_by: w1221t2141
+  reviewed_on: '2026-12-22'
 - path: "species.FeO.observations[gaillard_2003_table4_run1_a_feo].values.series[0].point_conditions.composition.state.value.components.SiO2"
   value: "75.77"
   note: "Table 2 row SiO2; starting-glass column glass_3."
@@ -3508,6 +3529,148 @@ fidelity_samples:
   locator: {page: 11, pdf_page_index: 10, table: "2", row: "K2O", column: "glass_3", line_range: "7", source_path: "tables/gaillard-2003-hydrous-silicic-melt-activity/t2.csv", source_sha256: "04a9beba094ef270015782d54196defb668bef02325e5c2e91b3ae82ba7e390c"}
   reviewed_by: "w1206comp"
   reviewed_on: '2026-12-06'
+- path: species.Fe.observations[gaillard_2003_table5_run5_redox].values
+  locator: {page: 19, table: '5', note: 'Run 5 glass samples, wet chemistry FeO and Fe2O3'}
+  value:
+    composition_role: initial_charge_only
+    quantity: fe3_fe2_ratio
+    evidence_class: measured_reduced
+    method_class: measured_reduced
+    series:
+    - sample: 5/1
+      T_C: '1000'
+      locator: {page: 19, table: '5', row: '5/1', column: 'wet FeO and Fe2O3'}
+      FeO_wt_pct: '4.00'
+      Fe2O3_wt_pct: '1.59'
+      starting_products_as_printed: '#11'
+      point_conditions:
+        delta_NNO:
+          state: {tag: value, value: '-0.5'}
+          locator: {page: 14, pdf_page_index: 13, table: '4', note: 'Table 4 run condition; printed ΔNNO -0.5'}
+        printed_composition:
+          state:
+            tag: value
+            value: {SiO2: '68.38', Al2O3: '11.71', FeO: '5.43', CaO: '0.02', Na2O: '3.65', K2O: '4.45'}
+          locator: {page: 14, pdf_page_index: 13, table: '4', note: 'Printed EMPA oxide weights kept located. Not an identity composition: H2O is in the analytical total.'}
+        H2O_EMPA:
+          state: {tag: value, value: '5.10'}
+          locator: {page: 14, pdf_page_index: 13, table: '4', note: 'Printed H2O EMPA weight in the analytical total.'}
+        composition:
+          state:
+            tag: value
+            value:
+              basis: printed_mass_percent
+              amount_basis: mass_percent
+              components: {SiO2: '70.45', Al2O3: '12.26', FeO: '7.32', CaO: '0.00', Na2O: '3.45', K2O: '4.60'}
+          as_printed: 'Table 2 starting glass 11; Table 4 sample 11 starting products: #11; FeO* is total iron reported as FeO.'
+          locator: {page: 11, pdf_page_index: 10, table: '2', row: '11', note: 'Table 2 starting glass 11; Table 4 sample 11 starts with #11.'}
+    - sample: 5/2
+      T_C: '1000'
+      locator: {page: 19, table: '5', row: '5/2', column: 'wet FeO and Fe2O3'}
+      FeO_wt_pct: '6.15'
+      Fe2O3_wt_pct: '1.97'
+      starting_products_as_printed: '#12'
+      point_conditions:
+        delta_NNO:
+          state: {tag: value, value: '-0.5'}
+          locator: {page: 14, pdf_page_index: 13, table: '4', note: 'Table 4 run condition; printed ΔNNO -0.5'}
+        printed_composition:
+          state:
+            tag: value
+            value: {SiO2: '67.16', Al2O3: '11.28', FeO: '7.93', CaO: '0.01', Na2O: '3.51', K2O: '3.97'}
+          locator: {page: 14, pdf_page_index: 13, table: '4', note: 'Printed EMPA oxide weights kept located. Not an identity composition: H2O is in the analytical total.'}
+        H2O_EMPA:
+          state: {tag: value, value: '4.50'}
+          locator: {page: 14, pdf_page_index: 13, table: '4', note: 'Printed H2O EMPA weight in the analytical total.'}
+        composition:
+          state:
+            tag: value
+            value:
+              basis: printed_mass_percent
+              amount_basis: mass_percent
+              components: {SiO2: '69.29', Al2O3: '11.70', FeO: '9.28', CaO: '0.02', Na2O: '3.16', K2O: '4.20'}
+          as_printed: 'Table 2 starting glass 12; Table 4 sample 12 starting products: #12; FeO* is total iron reported as FeO.'
+          locator: {page: 11, pdf_page_index: 10, table: '2', row: '12', note: 'Table 2 starting glass 12; Table 4 sample 12 starts with #12.'}
+- path: species.Fe.observations[gaillard_2003_table5_run8_redox].values
+  locator: {page: 20, table: '5', note: 'Run 8 glass samples, wet chemistry FeO and Fe2O3'}
+  value:
+    quantity: fe3_fe2_ratio
+    evidence_class: measured_reduced
+    method_class: measured_reduced
+    series:
+    - sample: 8/1-gl
+      T_C: '1300'
+      locator: {page: 20, table: '5', row: '8/1-gl', column: 'wet FeO and Fe2O3'}
+      FeO_wt_pct: '0.77'
+      Fe2O3_wt_pct: '3.42'
+      point_conditions: &pin_run8_conditions
+        temperature_K:
+          state: {tag: value, value: '1573.15'}
+          locator: {page: 20, table: '5', note: 'Run 8 header'}
+    - sample: 8/2-gl
+      T_C: '1300'
+      locator: {page: 20, table: '5', row: '8/2-gl', column: 'wet FeO and Fe2O3'}
+      FeO_wt_pct: '1.07'
+      Fe2O3_wt_pct: '3.57'
+      point_conditions: *pin_run8_conditions
+    - sample: 8/3-gl
+      T_C: '1300'
+      locator: {page: 20, table: '5', row: '8/3-gl', column: 'wet FeO and Fe2O3'}
+      FeO_wt_pct: '0.73'
+      Fe2O3_wt_pct: '2.69'
+      point_conditions: *pin_run8_conditions
+- path: species.Fe.observations[gaillard_2003_table5_run9_redox].values
+  locator: {page: 20, table: '5', note: 'Run 9 glass samples, wet chemistry FeO and Fe2O3'}
+  value:
+    quantity: fe3_fe2_ratio
+    evidence_class: measured_reduced
+    method_class: measured_reduced
+    series:
+    - sample: 9/1-gl
+      T_C: '1160'
+      locator: {page: 20, table: '5', row: '9/1-gl', column: 'wet FeO and Fe2O3'}
+      FeO_wt_pct: '0.54'
+      Fe2O3_wt_pct: '1.62'
+      point_conditions: &pin_run9_conditions
+        temperature_K:
+          state: {tag: value, value: '1433.15'}
+          locator: {page: 20, table: '5', note: 'Run 9 header'}
+    - sample: 9/2-gl
+      T_C: '1160'
+      locator: {page: 20, table: '5', row: '9/2-gl', column: 'wet FeO and Fe2O3'}
+      FeO_wt_pct: '0.70'
+      Fe2O3_wt_pct: '2.55'
+      point_conditions: *pin_run9_conditions
+    - sample: 9/3-gl
+      T_C: '1160'
+      locator: {page: 20, table: '5', row: '9/3-gl', column: 'wet FeO and Fe2O3'}
+      FeO_wt_pct: '0.72'
+      Fe2O3_wt_pct: '2.49'
+      point_conditions: *pin_run9_conditions
+    - sample: 9/4-gl
+      T_C: '1160'
+      locator: {page: 20, table: '5', row: '9/4-gl', column: 'wet FeO and Fe2O3'}
+      FeO_wt_pct: '0.73'
+      Fe2O3_wt_pct: '2.51'
+      point_conditions: *pin_run9_conditions
+    - sample: 9/5-gl
+      T_C: '1160'
+      locator: {page: 20, table: '5', row: '9/5-gl', column: 'wet FeO and Fe2O3'}
+      FeO_wt_pct: '0.84'
+      Fe2O3_wt_pct: '2.26'
+      point_conditions: *pin_run9_conditions
+    - sample: 9/6-gl
+      T_C: '1160'
+      locator: {page: 20, table: '5', row: '9/6-gl', column: 'wet FeO and Fe2O3'}
+      FeO_wt_pct: '0.85'
+      Fe2O3_wt_pct: '2.03'
+      point_conditions: *pin_run9_conditions
+    - sample: 9/7-gl
+      T_C: '1160'
+      locator: {page: 20, table: '5', row: '9/7-gl', column: 'wet FeO and Fe2O3'}
+      FeO_wt_pct: '0.68'
+      Fe2O3_wt_pct: '1.91'
+      point_conditions: *pin_run9_conditions
 benches:
 - id: gaillard-2003-1atm-vertical-sic-gas-mixing-furnace
   identity:
