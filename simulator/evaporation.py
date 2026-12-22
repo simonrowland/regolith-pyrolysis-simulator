@@ -56,6 +56,7 @@ from simulator.melt_regime import (
 )
 from simulator.physical_constants import PA_PER_BAR, PA_PER_MBAR
 from simulator.state import (
+    CampaignPhase,
     GAS_CONSTANT,
     OXIDE_TO_METAL,
     PIPE_SEGMENT_WALL_DEPOSIT_ACCOUNT_PREFIX,
@@ -1404,17 +1405,12 @@ def _crown_vent_rows_at_booked_rate(
     committed_kg_hr: Mapping[str, float],
     molar_mass_kg_mol_by_species: Mapping[str, float],
 ) -> list[dict[str, Any]]:
-    """Rewrite vent-row mol to the booked 1-hour debit.
+    """Scale net accumulation with the funded one-hour melt debit.
 
-    The solve row is ``q_vent * 3600``, the undepleted Langmuir mol.
-    Inventory depletion then commits
-    ``committed / raw = -expm1(-k) / k`` of that rate over the 1-hour
-    tick. The ledger books the committed kilograms. The flag mol is
-    ``committed_kg_hr / M``, so the summed flag is the booked quantity.
-    A species whose commit is 0 keeps the row at mol 0. The solve row
-    itself is left as the balance mol; this rewrite is the hour flag.
+    A draw on existing stock is independently funded. In mol per hour
+    V = committed loss - signed capture, including a negative loss
+    when some of the released deposit sticks to the melt.
     """
-
     rewritten: list[dict[str, Any]] = []
     for row in list(rows or []):
         if not isinstance(row, Mapping):
@@ -1434,7 +1430,12 @@ def _crown_vent_rows_at_booked_rate(
             and math.isfinite(mass_value)
             and mass_value > 0.0
         ):
-            updated["mol"] = committed / mass_value
+            capture = float(row.get("capture_mol", 0.0))
+            loss = capture + float(row["mol"])
+            if capture > 0:
+                capture *= (committed / mass_value) / loss
+            updated["capture_mol"] = capture
+            updated["mol"] = max(0.0, min(loss, 0.0) + committed / mass_value - capture)
         rewritten.append(updated)
     return rewritten
 
@@ -1571,10 +1572,14 @@ class EvaporationMixin:
             for species, rate in balance_flux.species_kg_hr.items()
             if float(rate or 0.0) > 0.0
         ))
-        if not species_ids:
+        prior_mapping = prior if isinstance(prior, Mapping) else {}
+        vented_rows = [
+            dict(row) for row in prior_mapping.get("crown_uncaptured_vented", [])
+        ]
+        vented_species = tuple(row["species"] for row in vented_rows)
+        if not species_ids and not vented_rows:
             from simulator.overhead import read_hour_wall_oxygen_partial_Pa
 
-            prior_mapping = prior if isinstance(prior, Mapping) else {}
             prior_wall_rows = [
                 dict(row)
                 for row in list(
@@ -1641,21 +1646,11 @@ class EvaporationMixin:
                     and equilibrium_value >= 0.0
                 ):
                     equilibrium_for_call[str(species)] = equilibrium_value
-        prior_mapping = prior if isinstance(prior, Mapping) else {}
         prior_flags = [
             str(flag)
             for flag in list(prior_mapping.get('flags') or [])
             if isinstance(flag, str)
         ]
-        vented_rows = [
-            dict(row)
-            for row in list(prior_mapping.get('crown_uncaptured_vented') or [])
-            if isinstance(row, Mapping)
-            and str(row.get('species')) in species_ids
-        ]
-        vented_species = tuple(
-            str(row['species']) for row in vented_rows
-        )
         fresh_sink_rows: list[dict[str, Any]] = []
         fresh_peq_rows: list[dict[str, Any]] = []
         fresh_zero_rows: list[dict[str, Any]] = []
@@ -1672,7 +1667,8 @@ class EvaporationMixin:
 
         def _state_at_total(total_pressure_Pa: float):
             excess_Pa = max(0.0, float(total_pressure_Pa) - cover_sum_Pa)
-            guess = {species_ids[0]: excess_Pa} if excess_Pa > 0.0 else {}
+            anchor = (species_ids or vented_species)[0]
+            guess = {anchor: excess_Pa} if excess_Pa > 0.0 else {}
             kwargs: dict[str, Any] = {}
             if duct_sinks:
                 # The probe already chose the duct law. Keep later samples
@@ -1682,7 +1678,7 @@ class EvaporationMixin:
             if equilibrium_for_call:
                 kwargs['equilibrium_pressures_Pa'] = equilibrium_for_call
             if vented_species:
-                kwargs['crown_vented_species'] = vented_species
+                kwargs["crown_vented_species"] = vented_species
             state = self.overhead_model.surface_backpressure_partials(
                 balance_flux,
                 self.melt,
@@ -1696,6 +1692,22 @@ class EvaporationMixin:
                 committed_overhead_mol=committed_overhead_mol,
                 **kwargs,
             )
+            if vented_rows and state["regime"] == "crown_capture":
+                # At the open edges V=(1-F)(Bm+Bc), C=F Bm-Bc.
+                # Recover the impinging mol/s from the funded hour,
+                # including deposit-only emission when melt loss is zero.
+                geometry = state["crown_geometry"]
+                f = geometry["view_factor"]
+                for row in vented_rows:
+                    sp = row["species"]
+                    if f == 1:
+                        # No edge flux from which to infer gross incidence.
+                        state["partial_pressures_Pa"][sp] = row["partial_Pa"]
+                        continue
+                    bm = (row["mol"] / (1 - f) + row["capture_mol"]) / (3600 * (1 + f))
+                    state["partial_pressures_Pa"][sp] = (
+                        geometry["alpha_crown"] * f * bm / state["conductance_mol_s_Pa"][sp]
+                    )
             if (
                 not duct_sinks
                 and state.get('regime') != 'carrier_balance'
@@ -1906,14 +1918,11 @@ class EvaporationMixin:
                 if 'sink_wall_pO2_unavailable' not in published_flags:
                     published_flags.append('sink_wall_pO2_unavailable')
         # The fixed-flux samples do not rerun the radiosity clip.
-        # A crown republish keeps the vent rows and the clip flag
-        # for species still in this flux. A duct hour does not.
+        # Keep deposit-only species when the positive melt flux disappears.
         if str(state.get('regime') or '') == 'crown_capture':
             if vented_rows:
-                # Vent republication uses sink 0, but choosing that branch
-                # required P_eq < P_sat * sqrt(T_melt/T_crown) [Pa].
-                # Retain the extrapolation that decided the clip even
-                # when C_vent -> infinity and the vent partial tends to 0.
+                # A depleted or returning species can disappear from the
+                # positive flux vector. Keep its wall-law warning.
                 from simulator.overhead import _append_crown_sink_flags
 
                 notes = diagnostic.setdefault('sink_extrapolations_by_species', {})
@@ -2145,6 +2154,19 @@ class EvaporationMixin:
             for species, rate in seed_flux.species_kg_hr.items()
             if float(rate or 0.0) > 0.0
         ))
+        # A stocked crown can be the sole source after the parent oxide
+        # is exhausted. Freeze D once, before any pressure trials.
+        deposit = {}
+        if getattr(self.melt, "campaign", None) == CampaignPhase.C4:
+            from simulator.overhead import CROWN_ACCOUNT
+
+            deposit = {
+                sp: mol for sp, mol in self.atom_ledger.physical_mol_by_account(
+                    CROWN_ACCOUNT
+                ).items() if mol > 0
+            }
+        stock_only = set(deposit).difference(species_ids)
+        species_ids = tuple(sorted(set(species_ids) | stock_only))
         balance_species_ids = set(species_ids)
         if self._surface_backpressure_source_flux(seed_flux).species_kg_hr.get(
             'O2', 0.0
@@ -2432,6 +2454,26 @@ class EvaporationMixin:
                     'evaporation_flux_kg_hr': dict(seed_raw_flux.species_kg_hr),
                 },
             )
+        if stock_only and initial_state["regime"] == "crown_capture":
+            from simulator.chemistry.langmuir_knudsen import hertz_knudsen_k_kg_s_m2_pa
+            from simulator.langmuir_surface_oxygen import _flux_alpha
+
+            alphas = _load_evaporation_alpha_by_species(self.vapor_pressures)
+            temperature = initial_state["crown_geometry"]["T_melt_K"]
+            for species in stock_only:
+                mass = resolve_species_formula(
+                    species, self.species_formula_registry
+                ).molar_mass_kg_per_mol()
+                a, _, _ = _flux_alpha(species, alphas, temperature)
+                if not a:
+                    raise _series_refusal(f"missing melt accommodation for {species}")
+                # No melt supply. Only sticking needs the interface
+                # coefficient, 1/r = a sqrt(M/(2 pi R T)) kg/(m² Pa s).
+                series_by_species[species] = {
+                    "P_eq_Pa": 0.0,
+                    "r_interface": 1 / (a * hertz_knudsen_k_kg_s_m2_pa(temperature, mass)),
+                    "r_melt": 0.0, "r_gas": 0.0,
+                }
         for species in species_ids:
             series = dict(series_by_species.get(species, {}) or {})
             if not series:
@@ -2513,8 +2555,8 @@ class EvaporationMixin:
             if raw_sink is None:
                 # Crown no-capture: consume-only at zero face pO2, or a
                 # wall law that returned +inf. The sink is this species'
-                # surface P_eq, so q_i = 0. None is not a pressure and
-                # is not replaced with 0.
+                # surface P_eq as a finite placeholder. The no-capture
+                # marker selects the deposit-limited return.
                 sink_Pa = p_eq_Pa
                 sinks[species] = sink_Pa
             else:
@@ -2522,6 +2564,7 @@ class EvaporationMixin:
             species_records.append({
                 'species': species,
                 'sink_Pa': sink_Pa,
+                'no_capture': raw_sink is None,
                 'p_eq_ref_Pa': p_eq_Pa,
                 'p_o2_exponent': exponent,
                 'p_o2_ref_Pa': p_ref_Pa,
@@ -2546,6 +2589,8 @@ class EvaporationMixin:
             initial_state.get('conductance_mol_s_Pa') or {}
         )
         initial_sinks = dict(initial_state.get('sink_pressures_Pa') or {})
+        if initial_state.get("regime") == "crown_capture":
+            initial_state["crown_geometry"]["deposit_mol"] = deposit
         reuse_crown_conductance = (
             initial_state.get('regime') == 'crown_capture'
             and set(conductance_species).issubset(initial_conductances)
@@ -2762,9 +2807,7 @@ class EvaporationMixin:
                 if isinstance(row, Mapping)
             ]
             if vent_rows:
-                # The solve mol is the undepleted Langmuir tick. The
-                # ledger books the depleted commit. The flag reports
-                # that booking: committed kg / M for the 1-hour tick.
+                # Fund the edge and deposit shares from the depleted debit.
                 vent_rows = _crown_vent_rows_at_booked_rate(
                     vent_rows,
                     committed_kg_hr=flux.species_kg_hr,
@@ -2826,6 +2869,9 @@ class EvaporationMixin:
                 stamped['sink_wall_pO2_unavailable'] = wall_rows
                 if 'sink_wall_pO2_unavailable' not in stamped_flags:
                     stamped_flags.append('sink_wall_pO2_unavailable')
+            if vent_rows:
+                stamped["regime"] = "crown_capture"
+                stamped["crown_geometry"] = initial_state["crown_geometry"]
             stamped['flags'] = stamped_flags
             self._surface_backpressure_diagnostic = stamped
             self._surface_backpressure_vector_for_flux(
@@ -3045,9 +3091,6 @@ class EvaporationMixin:
             },
         )
         if booked_vent_rows:
-            # Identity case: committed kg / M equals q_vent * 3600.
-            # A depleted commit is smaller. Either way the flag is
-            # the quantity the bleed books.
             conductance_state['crown_uncaptured_vented'] = booked_vent_rows
         self._surface_backpressure_partials_Pa = full_partials
         self._stamp_surface_equilibrium_on_flux_diagnostic(
@@ -7743,6 +7786,37 @@ class EvaporationMixin:
                     }
         return effective_rates
 
+    def _book_crown_exchange(self, row: dict[str, Any], committed_kg: float) -> None:
+        """Move this hour's net deposit, return and escape without oxidation."""
+        from simulator.overhead import CROWN_ACCOUNT, TERMINAL_OFFGAS_ACCOUNT
+
+        species = row["species"]
+        mass = resolve_species_formula(
+            species, self.species_formula_registry
+        ).molar_mass_kg_per_mol()
+        capture = row["capture_mol"] * mass
+        vent = row["mol"] * mass
+        gas = "process.overhead_gas"
+        ledger = self.atom_ledger
+        if capture > 0:
+            capture = committed_kg * (capture / (capture + vent))
+            if capture:
+                ledger.move("crown_capture", gas, CROWN_ACCOUNT, {species: capture})
+        elif capture < 0:
+            released = min(-capture, ledger.kg_by_account(CROWN_ACCOUNT).get(species, 0.0))
+            if released:
+                ledger.move("crown_reevaporation", CROWN_ACCOUNT, gas, {species: released})
+            returned = max(0.0, released - vent - committed_kg)
+            if returned:
+                ledger.move("crown_return", gas, "process.cleaned_melt", {species: returned})
+            capture = returned - released
+        vent = max(0.0, committed_kg - capture)
+        if row["capture_mol"] >= 0:
+            row["capture_mol"] = capture / mass
+        if vent:
+            ledger.move("crown_vent", gas, TERMINAL_OFFGAS_ACCOUNT, {species: vent})
+        row["mol"] = vent / mass
+
     def _route_to_condensation(
         self, evap_flux: EvaporationFlux
     ) -> EvaporationFlux:
@@ -7871,8 +7945,21 @@ class EvaporationMixin:
                     getattr(self, '_surface_backpressure_diagnostic', None)
                 )
             )
-        route_result = self.condensation_model.route(
-            evap_flux, self.melt)
+        diagnostic = getattr(self, "_surface_backpressure_diagnostic", None) or {}
+        crown_rows = {
+            row["species"]: row
+            for row in diagnostic.get("crown_uncaptured_vented", [])
+        }
+        if crown_rows:
+            from simulator.condensation import CondensationRouteResult
+
+            # C4 has no train. Fund the ordinary evaporation transition
+            # first, then split only the actual vapour credit.
+            route_result = CondensationRouteResult(
+                remaining_by_species=dict(evap_flux.species_kg_hr)
+            )
+        else:
+            route_result = self.condensation_model.route(evap_flux, self.melt)
 
         antoine_extrapolations = dict(
             getattr(route_result, 'antoine_extrapolations', {}) or {}
@@ -8009,6 +8096,10 @@ class EvaporationMixin:
                     route_outcome.get('committed_rate_kg_hr', rate_kg_hr)
                 )
                 evaporation_transitions[species] = route_outcome['evaporation_transition']
+            if species in crown_rows:
+                self._book_crown_exchange(
+                    crown_rows.pop(species), committed_species_kg_hr.get(species, 0.0)
+                )
             overhead_after_kg = float(
                 self.atom_ledger.kg_by_account('process.overhead_gas').get(
                     species, 0.0,
@@ -8025,6 +8116,9 @@ class EvaporationMixin:
             residual_species_kg_hr[species] = max(
                 0.0, overhead_after_kg - overhead_before_kg,
             )
+        # Deposit-only rows have no evaporation transition.
+        for row in crown_rows.values():
+            self._book_crown_exchange(row, 0.0)
 
         # Premise: the finite-capacity redox clamp is sequential and nonlinear;
         # ledger order can change when its bound is reached. Algebra: in general

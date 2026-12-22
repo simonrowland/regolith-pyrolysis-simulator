@@ -77,7 +77,6 @@ from simulator.chemistry.kernel import (
 from simulator.chemistry.kernel.dto import ProviderAccountView
 from simulator.core import PyrolysisSimulator
 from simulator.melt_backend.magemin import MAGEMinBackend
-from simulator.overhead import CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
 from simulator.state import (
     MOLAR_MASS,
@@ -3282,7 +3281,7 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
     # changing Mg evolution enough to refuse C4 before C6 is offered.
     # Pin the fallback authority for this routing test; optional host engines
     # must not silently choose its reachability premise (b-475).
-    def unavailable_liquidus_curve(self):
+    def unavailable_liquidus_curve(self, *, redox_state=None):
         raise ProviderUnavailableError("C6 routing fixture: liquidus unavailable")
 
     monkeypatch.setattr(
@@ -3337,9 +3336,8 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
     assert sim.is_complete()
     assert (DecisionType.C6_PROCEED, "yes") in sim.record.decisions
     c4_termination = sim.campaign_mgr.last_c4_termination
-    # Na must fall to 0.0005 * 1500.61 = 0.7503 mol-atoms. At the
-    # 20 h hold cap 67.73 remain. Mg never arms: even its peak
-    # 0.000353 kg/h is below the 0.02 kg/h signal threshold.
+    # The signal needs 0.02 kg/h Mg. At the 20 h cap the rate is
+    # 0.000367 kg/h and 1.40 kg Na remains above 0.7503 mol * M_Na.
     assert c4_termination["stop_reason"] == "time_cap"
     assert c4_termination["outcome"] == "max_hold_no_signal"
     assert c4_termination["residual_melt"]["flag"] == "time_cap"
@@ -3353,39 +3351,38 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
     )
     assert residual_na_kg > endpoint_threshold_kg
     assert c4_surface_diagnostics
-    # At 550 K the extrapolated Na saturation is 0.855 Pa. Equal
-    # facing areas and unit crown sticking give q = K(P_eq - P_sat
-    # sqrt(T_m/T_c)) [mol/s]. Negative drive selects the open vent
-    # (C >> K, q -> K P_eq). At 1670 C the crossover is 1.60717 Pa,
-    # so the late capture rate tends to zero with Na still in the melt.
-    na_vent_conductance = CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA * math.sqrt(
-        MOLAR_MASS["O2"] / MOLAR_MASS["Na"]
-    )
+    # Na sticks on both faces. Each side loses 1-F to space.
+    # With a bare hot crown Bc=F Bm and L=(1-F²) Bm. With stock,
+    # C=F Bm-Bc can be negative even while L=Bm-F Bc stays positive.
+    f = 0.9
     na_psat_pa = 1e6 * math.exp(11.9463 - 12633.73 / 550.0 - 0.4672 * math.log(550.0))
     regimes = set()
     for diagnostic in c4_surface_diagnostics:
         assert diagnostic["na_notice"]["temperature_evaluated_K"] == 550.0
         assert set(diagnostic["flags"]) == {
             "crown_geometry_defaulted",
+            "crown_view_factor=0.9",
             "sink_pressure_extrapolation",
             "wall_saturation_pressure_out_of_validated_range",
             "crown_uncaptured_vented",
             "crown_flux_clipped",
             "surface_overpressure",
         }
-        na_term = diagnostic["na_term"]
-        assert na_term is not None
-        drive = na_term["P_eq_Pa"] - na_psat_pa * math.sqrt(diagnostic["temperature_K"] / 550.0)
-        if drive < 0.0:
-            regimes.add("vent")
-            assert na_term["C_mol_s_Pa"] == pytest.approx(na_vent_conductance)
-            assert na_term["p_sink_Pa"] == 0.0
+        term = diagnostic["na_term"]
+        assert term is not None
+        assert term["p_sink_Pa"] == pytest.approx(na_psat_pa)
+        bm = term["K_mol_s_Pa"] * term["P_eq_Pa"]
+        bc = f * bm - term["capture_mol_s"]
+        assert term["vent_mol_s"] == pytest.approx((1-f) * (bm+bc))
+        assert term["q_mol_s"] == pytest.approx(max(0, bm - f*bc))
+        if term["capture_mol_s"] == 0:
+            regimes.add("bare")
         else:
-            regimes.add("capture")
-            assert na_term["p_sink_Pa"] == pytest.approx(na_psat_pa)
-            assert na_term["q_mol_s"] == pytest.approx(na_term["K_mol_s_Pa"] * drive)
-        assert na_term["C_mol_s_Pa"] > na_term["K_mol_s_Pa"]
-    assert regimes == {"vent", "capture"}
+            regimes.add("capture" if term["capture_mol_s"] > 0 else "release")
+            assert bc == pytest.approx(term["K_mol_s_Pa"] * na_psat_pa * math.sqrt(
+                diagnostic["temperature_K"] / 550.0
+            ))
+    assert regimes == {"bare", "capture", "release"}
     fallback = sim._melt_redox_liquidus_gate_fallback_summary()
     assert fallback["engaged"] is True
     assert fallback["total_count"] > 0

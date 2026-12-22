@@ -7,7 +7,7 @@ import pytest
 import simulator.evaporation as evaporation_module
 from simulator.accounting import AccountingError, MaterialLot
 from simulator.campaigns import C2A_STAGED_PN2_SWEEP_MIN_MBAR
-from simulator.condensation import CondensationRouteResult
+from simulator.condensation import CondensationRouteResult, GAS_CONSTANT_J_MOL_K
 from simulator.core import PyrolysisSimulator
 from simulator.melt_backend.base import InternalAnalyticalBackend
 from simulator.physical_constants import PA_PER_BAR
@@ -3822,11 +3822,13 @@ def test_c4_na_backpressure_closes_in_same_step():
     crown = low_rate["crown_geometry"]
     assert crown["alpha_crown"] == 1.0
     assert crown["A_crown_m2"] == pytest.approx(sim.melt.melt_surface_area_m2)
-    assert crown["defaulted_parameters"] == ["A_crown", "alpha_crown", "T_crown"]
+    assert crown["defaulted_parameters"] == ["A_crown", "alpha_crown", "T_crown", "view_factor"]
+    assert crown["view_factor"] == 0.9
+    assert "crown_view_factor=0.9" in low_rate["flags"]
     temperature_K = float(crown["T_crown_K"])
     molar_mass_kg_mol = MOLAR_MASS["Na"] / 1000.0
     expected_conductance = crown["A_crown_m2"] / math.sqrt(
-        2.0 * math.pi * molar_mass_kg_mol * GAS_CONSTANT * temperature_K
+        2.0 * math.pi * molar_mass_kg_mol * GAS_CONSTANT_J_MOL_K * temperature_K
     )
     assert low_rate["conductance_mol_s_Pa"]["Na"] == pytest.approx(
         expected_conductance, rel=1.0e-12
@@ -3966,12 +3968,9 @@ def test_c4_na_backpressure_closes_in_same_step():
         diagnostic = sim._surface_backpressure_diagnostic
         conductance = diagnostic["conductance_mol_s_Pa"]["Na"]
         sink = diagnostic["sink_pressures_Pa"]["Na"]
-        # Facing-plate root at alpha_crown = 1 and A_crown = A_melt.
-        # q = K (P_eq - Psat * sqrt(T_melt/T_crown)), clipped at 0.
-        # K and P_eq are the provider's fixed law. T_melt is the melt
-        # temperature this test set. T_crown is the stated 550 K.
-        # The published partial is p = Psat + q/C, the impinging-flux
-        # equivalent at the crown face, not K (P_eq - p).
+        # The test resistance implies small sticking. Even with
+        # P_eq > Psat, the bare crown receives less than it can emit.
+        # Bm = K P_eq / (1-(1-a) F²), L=(1-F²) Bm [mol/s].
         temperature_melt_K = 1500.0 + 273.15
         temperature_crown_K = 550.0
         assert float(diagnostic["crown_geometry"]["T_crown_K"]) == pytest.approx(
@@ -3980,17 +3979,19 @@ def test_c4_na_backpressure_closes_in_same_step():
         assert float(diagnostic["crown_geometry"]["T_melt_K"]) == pytest.approx(
             temperature_melt_K
         )
-        drive_Pa = equilibrium_Pa - sink * math.sqrt(
-            temperature_melt_K / temperature_crown_K
-        )
-        q_mol_s = surface_K_mol_s_Pa * max(0.0, drive_Pa)
-        expected_p = sink + q_mol_s / conductance
+        a = surface_K_mol_s_Pa * math.sqrt(
+            2 * math.pi * molar_mass_kg_mol * GAS_CONSTANT_J_MOL_K * temperature_melt_K
+        ) / sim.melt.melt_surface_area_m2
+        bm = surface_K_mol_s_Pa * equilibrium_Pa / (1 - (1-a)*0.9**2)
+        assert 0.9 * bm < sink * conductance
+        q_mol_s = (1 - 0.9**2) * bm
+        expected_p = 0.9 * bm / conductance
         assert solved_p == pytest.approx(expected_p, rel=1.0e-9, abs=1.0e-9)
         expected_rate = q_mol_s * molar_mass_kg_mol * 3600.0
         assert flux.species_kg_hr["Na"] == pytest.approx(
             expected_rate, rel=1.0e-9, abs=1.0e-12
         )
-        assert "crown_flux_clipped" not in diagnostic["flags"]
+        assert "crown_flux_clipped" in diagnostic["flags"]
 
     sim._dispatch_only = _dispatch
     equilibrium = types.SimpleNamespace(
@@ -5074,73 +5075,22 @@ def test_crown_facing_plate_flux_clips_and_duct_keeps_series():
             state=regime_state,
         )
 
-    drive_Pa = equilibrium_Pa - sink_Pa * math.sqrt(
-        temperature_melt_K / temperature_crown_K
-    )
-    q_mol_s = surface_K_mol_s_Pa * drive_Pa
-    assert q_mol_s > 0.0
-    solved = _solve(state)
-    assert solved["flows_mol_s"]["Na"] == pytest.approx(q_mol_s, rel=1.0e-12)
-    assert solved["partial_pressures_Pa"]["Na"] == pytest.approx(
-        sink_Pa + q_mol_s / conductance, rel=1.0e-12
-    )
-    assert "crown_flux_clipped" not in solved["state"]["flags"]
-    # A crown that holds the species does not open the vent beside it.
-    assert "crown_uncaptured_vented" not in solved["state"]["flags"]
-    assert not solved["state"].get("crown_uncaptured_vented")
-
-    # Crown emission above the melt emission clips at 0 and flags the hour.
-    clip_record = dict(record)
-    clip_record["sink_Pa"] = 10.0
-    clip_record["p_eq_ref_Pa"] = 1.0
-    clip_state = dict(state)
-    clipped = sim.overhead_model._duct_source_at_pressure(
-        [clip_record],
-        total_pressure_Pa=20.0,
-        oxygen_partial_Pa=0.0,
-        oxygen_species="O2",
-        oxygen_sink_Pa=0.0,
-        area_m2=area_m2,
-        reference_film_pressure_Pa=1.0,
-        state=clip_state,
-    )
-    assert 1.0 - 10.0 * math.sqrt(
-        temperature_melt_K / temperature_crown_K
-    ) < 0.0
-    # Radiosity q is 0. The net flux is the O2 vent, Langmuir-limited.
-    # C_vent,Na = C_vent,O2 * sqrt(M_O2 / M_Na). q = K C P_eq / (K + C).
-    c_vent = 1.0e15 * math.sqrt(MOLAR_MASS["O2"] / MOLAR_MASS["Na"])
-    q_vent = (
-        surface_K_mol_s_Pa * c_vent * 1.0 / (surface_K_mol_s_Pa + c_vent)
-    )
-    assert clipped["flows_mol_s"]["Na"] == pytest.approx(q_vent, rel=1.0e-12)
-    assert clipped["partial_pressures_Pa"]["Na"] == pytest.approx(
-        q_vent / c_vent, rel=1.0e-12
-    )
-    assert "crown_flux_clipped" in clipped["state"]["flags"]
-    assert "crown_uncaptured_vented" in clipped["state"]["flags"]
-    assert "crown_uncaptured_vented" not in DEGRADED_PATH_ENGAGEMENT_KEYS
-    vent_row = clipped["state"]["crown_uncaptured_vented"][0]
-    assert vent_row["species"] == "Na"
-    assert vent_row["account"] == "terminal.offgas"
-    assert vent_row["mol"] == pytest.approx(q_vent * 3600.0, rel=1.0e-12)
-
-    # +inf / consume-only is q = 0 without the finite-Psat clip flag.
-    no_capture_state = dict(state)
-    no_capture_state["crown_wall_pO2_zero_limit"] = [
-        {
-            "species": "Na",
-            "reaction_id": "consume_only",
-            "oxygen_stoichiometry": 0.5,
-            "outcome": "no_capture",
-        }
-    ]
-    quiet = _solve(no_capture_state)
-    assert quiet["flows_mol_s"]["Na"] == 0.0
-    assert quiet["partial_pressures_Pa"]["Na"] == pytest.approx(sink_Pa)
-    assert "crown_flux_clipped" not in quiet["state"]["flags"]
-    assert "crown_uncaptured_vented" not in quiet["state"]["flags"]
-    assert not quiet["state"].get("crown_uncaptured_vented")
+    # Bm = a AJm + (1-a) F AJc. F Bm < AJc for this small a,
+    # so the bare surface returns all arrivals, including at +inf.
+    a = surface_K_mol_s_Pa * math.sqrt(
+        2 * math.pi * molar_mass_kg_mol * GAS_CONSTANT_J_MOL_K * temperature_melt_K
+    ) / area_m2
+    bm = surface_K_mol_s_Pa * equilibrium_Pa / (1 - (1-a)*0.9**2)
+    for limits in ([], [{"species": "Na", "outcome": "no_capture"}]):
+        solved = _solve(dict(state, crown_wall_pO2_zero_limit=limits))
+        q = (1 - 0.9**2) * bm
+        assert solved["flows_mol_s"]["Na"] == pytest.approx(q, rel=1.0e-12)
+        assert solved["partial_pressures_Pa"]["Na"] == pytest.approx(
+            0.9 * bm / conductance, rel=1.0e-12
+        )
+        assert "crown_flux_clipped" in solved["state"]["flags"]
+        row = solved["state"]["crown_uncaptured_vented"][0]
+        assert row["mol"] == pytest.approx(q * 3600, rel=1.0e-12)
 
     duct_state = {
         "regime": "free_molecular",
@@ -5181,9 +5131,7 @@ def test_crown_clip_survives_depletion_of_another_species(monkeypatch):
     surface_k = 5.0e-6
     temperature_melt_k = 1500.0 + 273.15
     temperature_crown_k = 550.0
-    # Na P_eq is below the Browning crown emission, so that species
-    # clips. K P_eq is above the Fiock crown emission, so it flows
-    # and the depletion seam can cut it.
+    # Na is supply limited at the crown. Halving K triggers republication.
     equilibrium_pa = {"Na": 0.1, "K": 100.0}
     browning_na_pa = 1.0e6 * math.exp(
         11.9463
@@ -5265,31 +5213,25 @@ def test_crown_clip_survives_depletion_of_another_species(monkeypatch):
             f"flags={state.get('flags')!r}"
         )
     diagnostic = sim._surface_backpressure_diagnostic
-    sink_k = diagnostic["sink_pressures_Pa"]["K"]
-    molar_k = MOLAR_MASS["K"] / 1000.0
-    raw_k = (
-        surface_k
-        * (equilibrium_pa["K"] - sink_k * thermal)
-        * molar_k
-        * 3600.0
-    )
+    raw_k = diagnostic["closed_form_terms"]["K"]["q_mol_s"] * MOLAR_MASS["K"] * 3.6
     assert diagnostic["committed_flux_balance"] is True
     assert diagnostic["regime"] == "crown_capture"
-    c_vent = 1.0e15 * math.sqrt(MOLAR_MASS["O2"] / MOLAR_MASS["Na"])
-    q_na = (
-        surface_k * c_vent * equilibrium_pa["Na"] / (surface_k + c_vent)
-    )
+    a = surface_k * math.sqrt(
+        2 * math.pi * MOLAR_MASS["Na"] / 1000 * GAS_CONSTANT_J_MOL_K * temperature_melt_k
+    ) / area_m2
+    q_na = surface_k * equilibrium_pa["Na"] * (1 - 0.9**2) / (1 - (1-a)*0.9**2)
     na_kg_hr = q_na * (MOLAR_MASS["Na"] / 1000.0) * 3600.0
     assert flux.species_kg_hr["K"] == pytest.approx(0.5 * raw_k, rel=1.0e-9)
     assert flux.species_kg_hr["Na"] == pytest.approx(na_kg_hr, rel=1.0e-9)
     assert "crown_flux_clipped" in diagnostic["flags"]
     assert "crown_uncaptured_vented" in diagnostic["flags"]
-    na_vent = diagnostic["crown_uncaptured_vented"]
+    na_vent = [r for r in diagnostic["crown_uncaptured_vented"] if r["species"] == "Na"]
     assert na_vent[0]["species"] == "Na"
     assert na_vent[0]["account"] == "terminal.offgas"
     assert na_vent[0]["mol"] == pytest.approx(q_na * 3600.0, rel=1.0e-9)
+    incident = 0.9 * q_na / (1 - 0.9**2)
     assert diagnostic["partial_pressures_Pa"]["Na"] == pytest.approx(
-        q_na / c_vent, rel=1.0e-6, abs=1.0e-18
+        incident / diagnostic["conductance_mol_s_Pa"]["Na"], rel=1.0e-6, abs=1.0e-18
     )
 
 
@@ -5311,6 +5253,7 @@ def test_crown_vent_row_mol_is_committed_kg_over_molar_mass():
     assert booked == [{
         "species": "Na",
         "mol": 1.0,
+        "capture_mol": 0.0,
         "account": "terminal.offgas",
     }]
     zero = _crown_vent_rows_at_booked_rate(
@@ -5327,7 +5270,7 @@ def test_crown_vent_flag_reports_the_depleted_na_commit(monkeypatch):
 
     The gap is the inventory substep, committed/raw = -expm1(-k)/k,
     not a second sample and not a rounding step. The flag mol is
-    committed kilograms over molar mass, the quantity the bleed books.
+    committed kilograms over molar mass for this bare hot crown.
     """
 
     sim = _c4_crown_simulator()
@@ -5411,16 +5354,16 @@ def test_crown_vent_flag_reports_the_depleted_na_commit(monkeypatch):
         sim, equilibrium
     )
     diagnostic = sim._surface_backpressure_diagnostic
-    c_vent = 1.0e15 * math.sqrt(MOLAR_MASS["O2"] / MOLAR_MASS["Na"])
-    q_na = (
-        surface_k * c_vent * equilibrium_pa["Na"] / (surface_k + c_vent)
-    )
+    a = surface_k * math.sqrt(
+        2 * math.pi * MOLAR_MASS["Na"] / 1000 * GAS_CONSTANT_J_MOL_K * temperature_melt_k
+    ) / area_m2
+    q_na = surface_k * equilibrium_pa["Na"] * (1 - 0.9**2) / (1 - (1-a)*0.9**2)
     na_kg_hr = q_na * (MOLAR_MASS["Na"] / 1000.0) * 3600.0
     molar_na = MOLAR_MASS["Na"] / 1000.0
     assert flux.species_kg_hr["Na"] == pytest.approx(0.5 * na_kg_hr, rel=1.0e-9)
     assert "crown_uncaptured_vented" in diagnostic["flags"]
     assert "crown_flux_clipped" in diagnostic["flags"]
-    na_vent = diagnostic["crown_uncaptured_vented"]
+    na_vent = [r for r in diagnostic["crown_uncaptured_vented"] if r["species"] == "Na"]
     assert na_vent[0]["species"] == "Na"
     assert na_vent[0]["account"] == "terminal.offgas"
     assert na_vent[0]["mol"] == pytest.approx(
@@ -5430,151 +5373,82 @@ def test_crown_vent_flag_reports_the_depleted_na_commit(monkeypatch):
     assert abs(na_vent[0]["mol"] - q_na * 3600.0) > 1.0e-6 * q_na * 3600.0
 
 
-def test_crown_uncaptured_species_vents_like_o2_and_closes_mass():
-    """A warm crown vents the clipped species. A capturing species does not.
+def _crown_hour(sim, pressure, saturation, *, a=1.0, f=0.9, stock=0.0):
+    # Normalize AJ to P mol/h at equal temperature and area.
+    mass = MOLAR_MASS["K"] / 1000
+    area = math.sqrt(2 * math.pi * mass * GAS_CONSTANT_J_MOL_K * 1800) / 3600
+    _, incident, term, _ = sim.overhead_model._crown_facing_plate_flux_mol_s(
+        {"species": "K", "p_eq_ref_Pa": pressure, "sink_Pa": saturation,
+         "molar_mass_kg_mol": mass, "r_interface": area * 3600 / (a * mass),
+         "p_o2_exponent": 0.0, "p_o2_ref_Pa": 0.0},
+        oxygen_partial_Pa=0.0, escape_conductance_mol_s_Pa=1/3600,
+        area_m2=area, crown_geometry={
+            "T_melt_K": 1800, "T_crown_K": 1800, "A_crown_m2": area,
+            "alpha_crown": 1.0, "view_factor": f, "deposit_mol": {"K": stock},
+        },
+    )
+    capture = term["capture_mol_s"] * 3600
+    vent = term["vent_mol_s"] * 3600
+    # At unit crown sticking and C=1/3600 mol/(s Pa), the
+    # incident pressure in Pa equals F Bm in mol/h.
+    bm = incident / f
+    bc = min(saturation, incident + stock)
+    assert bm == pytest.approx(a * pressure + (1 - a) * f * bc)
+    loss = bm - f * bc
+    assert vent >= 0
+    assert capture + vent == pytest.approx(loss)
+    assert term["q_mol_s"] * 3600 == pytest.approx(max(loss, 0))
+    return capture, vent, loss
 
-    The vent is the O2 aperture with the free-molecular mass scaling.
-    C_vent is far above K, so q is the Langmuir limit K*P_eq. The
-    published partial is q/C_vent, below every stage Psat, so the train
-    collects nothing. The bleed credits that parcel to terminal.offgas,
-    the non-O2 account of the same vent. O2 keeps its own accounts.
-    """
+
+def test_crown_limits_and_crossover():
+    sim = _c4_crown_simulator()
+    assert _crown_hour(sim, 1, 1, a=0.13, f=1, stock=1) == pytest.approx((0, 0, 0))
+    assert _crown_hour(sim, 2, 1, a=0.13, f=1) == pytest.approx((0.13, 0, 0.13))
+    assert _crown_hour(sim, 1, 0) == pytest.approx((0.9, 0.1, 1))
+    assert _crown_hour(sim, 1, 2) == pytest.approx((0, 0.19, 0.19))
+    assert _crown_hour(sim, 1, 2, f=1) == pytest.approx((0, 0, 0))
+    for a in (0.13, 1):
+        for stock in (0, 0.1):
+            # C = F a Jm - (1-(1-a)F²) Jc = -D/hour.
+            cross = (1 - (1-a)*0.9**2 - stock) / (0.9*a)
+            losses = [_crown_hour(sim, cross + dx, 1, a=a, stock=stock)[2]
+                      for dx in (-1e-8, 0, 1e-8)]
+            assert losses[0] < losses[1] < losses[2]
+            assert losses[2] - losses[0] <= 2.01e-8
+
+
+def test_crown_deposit_returns_and_vents_over_three_hours():
+    from simulator.overhead import CROWN_ACCOUNT
 
     sim = _c4_crown_simulator()
-    sim.melt.temperature_C = 1500.0
-    area_m2 = float(sim.melt.melt_surface_area_m2)
-    molar_mass_kg_mol = MOLAR_MASS["Na"] / 1000.0
-    surface_K = 5.0e-6
-    conductance = 1.0e-3
-    temperature_melt_K = 1500.0 + 273.15
-    temperature_crown_K = 550.0
-    geometry = {
-        "A_crown_m2": area_m2,
-        "alpha_crown": 1.0,
-        "T_crown_K": temperature_crown_K,
-        "T_melt_K": temperature_melt_K,
-    }
-    base_record = {
-        "species": "Na",
-        "p_o2_exponent": 0.0,
-        "p_o2_ref_Pa": 0.0,
-        "r_interface": area_m2 / (surface_K * molar_mass_kg_mol),
-        "r_melt": 0.0,
-        "r_gas": 0.0,
-        "molar_mass_kg_mol": molar_mass_kg_mol,
-        "nu_o2": 0.0,
-    }
-    crown_state = {
-        "regime": "crown_capture",
-        "status": "ok",
-        "conductance_mol_s_Pa": {"Na": conductance},
-        "flags": ["crown_geometry_defaulted"],
-        "crown_geometry": geometry,
-    }
+    ledger = sim.atom_ledger
+    mass = MOLAR_MASS["K"] / 1000
+    accounts = ("process.cleaned_melt", CROWN_ACCOUNT, "terminal.offgas", "process.overhead_gas")
 
-    def _at(record):
-        return sim.overhead_model._duct_source_at_pressure(
-            [record],
-            total_pressure_Pa=20.0,
-            oxygen_partial_Pa=0.0,
-            oxygen_species="O2",
-            oxygen_sink_Pa=0.0,
-            area_m2=area_m2,
-            reference_film_pressure_Pa=1.0,
-            state=dict(crown_state),
-        )
+    def atoms(account):
+        return ledger.physical_mol_by_account(account).get("K", 0.0)
 
-    # The crown holds this partial. Radiosity is unchanged and the vent
-    # stays shut.
-    held = dict(base_record)
-    held["sink_Pa"] = 0.5
-    held["p_eq_ref_Pa"] = 4.0
-    drive_Pa = 4.0 - 0.5 * math.sqrt(temperature_melt_K / temperature_crown_K)
-    assert drive_Pa > 0.0
-    held_result = _at(held)
-    assert held_result["flows_mol_s"]["Na"] == pytest.approx(
-        surface_K * drive_Pa, rel=1.0e-12,
-    )
-    assert "crown_flux_clipped" not in held_result["state"]["flags"]
-    assert "crown_uncaptured_vented" not in held_result["state"]["flags"]
-    assert not held_result["state"].get("crown_uncaptured_vented")
-
-    # Crown Psat above the melt partial. Net flux is the vent.
-    clipped_record = dict(base_record)
-    clipped_record["sink_Pa"] = 10.0
-    clipped_record["p_eq_ref_Pa"] = 1.0
-    assert 1.0 - 10.0 * math.sqrt(
-        temperature_melt_K / temperature_crown_K
-    ) < 0.0
-    c_vent = 1.0e15 * math.sqrt(MOLAR_MASS["O2"] / MOLAR_MASS["Na"])
-    q_vent = surface_K * c_vent * 1.0 / (surface_K + c_vent)
-    clipped = _at(clipped_record)
-    assert clipped["flows_mol_s"]["Na"] == pytest.approx(q_vent, rel=1.0e-12)
-    vent_partial_Pa = clipped["partial_pressures_Pa"]["Na"]
-    assert vent_partial_Pa == pytest.approx(q_vent / c_vent, rel=1.0e-12)
-    assert vent_partial_Pa < 1.0e-12
-    assert "crown_flux_clipped" in clipped["state"]["flags"]
-    assert "crown_uncaptured_vented" in clipped["state"]["flags"]
-    vent_row = clipped["state"]["crown_uncaptured_vented"][0]
-    assert vent_row["species"] == "Na"
-    assert vent_row["account"] == "terminal.offgas"
-    vented_mol = float(vent_row["mol"])
-    assert vented_mol == pytest.approx(q_vent * 3600.0, rel=1.0e-12)
-    vented_kg = vented_mol * molar_mass_kg_mol
-
-    # The cold train sees q/C_vent. Every stage is undersaturated.
-    oxygen_Pa = 20.0
-    total_Pa = vent_partial_Pa + oxygen_Pa
-    sim.condensation_model.configure_operating_conditions(
-        wall_temperature_C=1500.0,
-        overhead_pressure_mbar=total_Pa / 100.0,
-        species_partial_pressures_mbar={
-            "Na": vent_partial_Pa / 100.0,
-            "O2": oxygen_Pa / 100.0,
-        },
-        pipe_diameter_m=sim.overhead_model.pipe_diameter_m,
-        gas_temperature_C=1500.0,
-        stage_area_m2_by_stage=sim.overhead_model.stage_area_m2_by_stage(),
-        carrier_gas="N2",
-        campaign_name="C4",
-    )
-    routed = sim.condensation_model.route(
-        EvaporationFlux(
-            species_kg_hr={"Na": vented_kg},
-            total_kg_hr=vented_kg,
-        ),
-        sim.melt,
-    )
-    condensed, wall, remaining, retained = _route_mass_kg(routed, "Na")
-    assert condensed == 0.0
-    assert wall == 0.0
-    assert retained == 0.0
-    assert remaining == pytest.approx(vented_kg, rel=1.0e-12, abs=1.0e-15)
-    assert condensed + wall + remaining + retained == pytest.approx(
-        vented_kg, rel=1.0e-12, abs=1.0e-15,
-    )
-
-    # The bleed books the uncaptured parcel on terminal.offgas.
-    sim.atom_ledger.load_external(
-        "process.overhead_gas",
-        {"Na": vented_kg},
-        source="crown uncaptured sodium",
-        material_origin="feedstock",
-    )
-    bleed = sim._dispatch_overhead_bleed(force_drain_all=True)
-    assert bleed.status == "ok"
-    assert sim.atom_ledger.kg_by_account("process.overhead_gas").get(
-        "Na", 0.0,
-    ) == pytest.approx(0.0)
-    assert sim.atom_ledger.kg_by_account("terminal.offgas")["Na"] == (
-        pytest.approx(vented_kg, rel=1.0e-12)
-    )
-    assert sim.atom_ledger.kg_by_account(
-        "terminal.oxygen_melt_offgas_vented_to_vacuum"
-    ).get("Na", 0.0) == 0.0
-    assert sim.atom_ledger.kg_by_account(
-        "terminal.oxygen_melt_offgas_stored"
-    ).get("Na", 0.0) == 0.0
+    initial = sum(map(atoms, accounts))
+    for pressure, saturation in [(2, 0), (0, 1), (0, 10)]:
+        before = atoms(CROWN_ACCOUNT)
+        capture, vent, loss = _crown_hour(sim, pressure, saturation, stock=before)
+        debit = max(loss, 0)
+        if debit:
+            ledger.load_external_mol("process.overhead_gas", {"K": debit},
+                                     source="test emission", material_origin="feedstock")
+            initial += debit
+        sim._book_crown_exchange({"species": "K", "mol": vent, "capture_mol": capture},
+                                 debit * mass)
+        assert atoms(CROWN_ACCOUNT) == pytest.approx(before + capture)
+        assert sum(map(atoms, accounts)) == pytest.approx(initial)
+    assert ledger.assert_balanced()
+    assert atoms(CROWN_ACCOUNT) == pytest.approx(0)
+    assert atoms("process.cleaned_melt") == pytest.approx(1.62)
+    assert atoms("terminal.offgas") == pytest.approx(0.38)
+    assert atoms("process.condensation_train") == 0
+    assert atoms("terminal.oxygen_melt_offgas_vented_to_vacuum") == 0
+    assert atoms("terminal.oxygen_melt_offgas_stored") == 0
 
 
 def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(

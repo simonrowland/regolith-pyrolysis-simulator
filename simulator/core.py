@@ -16941,6 +16941,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         if (
             evap_flux.total_kg_hr > 0
             or bool(evap_flux.carrier_authority_by_species)
+            or bool((self._surface_backpressure_diagnostic or {}).get("crown_uncaptured_vented"))
         ):
             # The pinned inlet is the measured mixture at its capacity.
             # The ledger omits species below the commit floor. Estimating

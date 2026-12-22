@@ -132,9 +132,11 @@ CROWN_REGISTERED_SINK_EXTRAPOLATION_REASONS = (
     "wall_saturation_pressure_out_of_validated_range",
     "wall_pO2_unknown_pO2_free_route_used",
 )
-# View factor ~1 and a non-reemitting condenser. Both are uncertified
+# Unit sticking and the equal-disc view factor are uncertified
 # defaults (d-460) and are always flagged crown_geometry_defaulted.
 CROWN_ALPHA = 1.0
+CROWN_VIEW_FACTOR = 0.9
+CROWN_ACCOUNT = "process.wall_deposit_segment_crown"
 # No train stage has a cold-end Psat below the melt partial. The
 # carrier then has the same vacuum sink the no-stage path already
 # uses. The hour flag names this token so the chosen stage is not
@@ -608,9 +610,11 @@ def _crown_capture_conductance_mol_s_Pa(
 ) -> float:
     """C = alpha * A / sqrt(2 * pi * M * R * T), mol/(s·Pa)."""
 
-    return alpha_crown * area_m2 / math.sqrt(
-        2.0 * math.pi * molar_mass_kg_mol * GAS_CONSTANT * temperature_K
-    )
+    from simulator.chemistry.langmuir_knudsen import hertz_knudsen_k_kg_s_m2_pa
+
+    return (alpha_crown * area_m2
+            * hertz_knudsen_k_kg_s_m2_pa(temperature_K, molar_mass_kg_mol)
+            / molar_mass_kg_mol)
 
 
 def _antoine_mapping(block: Any) -> Mapping[str, Any] | None:
@@ -935,33 +939,6 @@ def _crown_species_sink_pa(
             )
         pressure = extended
     return float(pressure)
-
-
-def _crown_species_vent_conductance_mol_s_Pa(
-    molar_mass_kg_mol: float,
-) -> float:
-    """Free-molecular conductance of the crown O2 vent for one species.
-
-    Derivation. An aperture's free-molecular conductance is
-    proportional to the mean molecular speed.
-    v_bar = sqrt(8 R T / (pi M)), so v_bar is proportional to
-    1/sqrt(M). The vent aperture and its temperature are the O2
-    vent's, and that conductance is
-    ``CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA``. Therefore
-
-        C_vent,i = C_vent,O2 * sqrt(M_O2 / M_i).
-
-    Units. C is mol/(s·Pa). M is kg/mol. The mass ratio is
-    dimensionless, so the species conductance has the O2 vent's unit.
-    """
-
-    if not math.isfinite(molar_mass_kg_mol) or molar_mass_kg_mol <= 0.0:
-        raise OverheadConfigurationError(
-            "crown vent conductance requires a positive molar mass"
-        )
-    return CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA * math.sqrt(
-        O2_KG_PER_MOL / molar_mass_kg_mol
-    )
 
 
 def _wall_saturation_refusal_reason(exc: BaseException) -> str:
@@ -3299,43 +3276,22 @@ class OverheadGasModel:
         area_m2: float,
         crown_geometry: Mapping[str, Any],
     ) -> tuple[float, float, dict[str, float], bool]:
-        """Net molar rate between a melt and the crown it views.
+        """Two equal facing areas with diffuse return and open edges.
 
-        Premise. View factor melt→crown is 1, so every molecule that
-        leaves the melt reaches the crown. The crown re-emits the
-        fraction (1 - alpha_crown) and evaporates its own Psat. There
-        is no isotropic gas sitting at one pressure between the two
-        surfaces. The duct series sum 1/alpha_evap + 1/alpha_crown
-        double-counts that gas, and this hour does not use it.
+        J=P/sqrt(2 pi M R T) is mol/(m² s). Below, multiply by area
+        first so all emissions, captures and losses are mol/s. With
+        sticking probabilities a,b and reciprocal view factor F,
+        Bm=a AJm+(1-a) F Bc and Bc=b AJc+(1-b) F Bm. Substitution
+        gives the denominator 1-(1-a)(1-b)F². A deposit D mol can
+        supply at most D/3600 mol/s this hour. At that limit substitute
+        Bc=F Bm+D/3600 instead. Capture F Bm-Bc plus edge escape
+        (1-F)(Bm+Bc) equals signed loss Bm-F Bc. Only positive loss
+        needs a melt evaporation debit. Negative loss returns stock.
 
-        Algebra. Surface resistance (1 - alpha)/(alpha * A), space
-        resistance 1/(A_melt * F) with F = 1. The network denominator
-        is 1/alpha_evap + (A_melt/A_crown) * (1/alpha_crown - 1).
-
-            J = P / sqrt(2 * pi * M * R * T)     mol/(m^2 s)
-            q = A_melt * (J_melt - J_crown) / denominator
-
-        J_melt uses P_eq at T_melt. J_crown uses Psat at T_crown.
-        alpha_evap is the interface coefficient,
-        K = alpha_evap * A_melt / sqrt(2 * pi * M * R * T_melt),
-        with K taken from r_interface alone. The gas film and the
-        melt resistance belong to the duct series and are not in
-        this network. q is mol/s.
-
-        Limits. alpha_crown = 1 and equal areas leave the denominator
-        1/alpha_evap, so q = K * (P_eq - Psat * sqrt(T_melt/T_crown)):
-        Langmuir emission minus the crown's re-emission. Psat → 0
-        gives the open Hertz-Knudsen rate q = K * P_eq. T_crown =
-        T_melt and alpha_crown = 1 gives q = K * (P_eq - Psat).
-
-        The crown does not evaporate onto the melt, so q is clipped
-        at 0. The clip flag is the returned boolean. The published
-        partial is p = p_sink + q/C, the impinging-flux equivalent
-        pressure at the crown face. Downstream consumers see a
-        pressure consistent with this rate and the crown conductance.
-        It is not the series intermediate pressure.
+        F=b=1 recovers a A(Jm-Jc), zero at equal potentials. For
+        a=b=1 a cold crown takes F of emission, a bare hot one
+        returns F² to the melt, leaving zero loss at F=1.
         """
-
         geometry = dict(crown_geometry or {})
         try:
             temperature_melt_K = float(geometry['T_melt_K'])
@@ -3387,42 +3343,40 @@ class OverheadGasModel:
         # r_interface is m^2 Pa s/kg. K = A/(r_interface M) is the
         # Langmuir conductance at T_melt, mol/(s Pa).
         conductance = area_m2 / (r_interface * molar_mass_kg_mol)
-        sqrt_melt = math.sqrt(
-            2.0
-            * math.pi
-            * molar_mass_kg_mol
-            * GAS_CONSTANT
-            * temperature_melt_K
+        # Use the same kinetic coefficient as r_interface. Different
+        # roundings of R perturb a=1 and create a false reflected flux.
+        ideal_melt = _crown_capture_conductance_mol_s_Pa(
+            alpha_crown=1.0, area_m2=area_m2,
+            molar_mass_kg_mol=molar_mass_kg_mol, temperature_K=temperature_melt_K,
         )
-        sqrt_crown = math.sqrt(
-            2.0
-            * math.pi
-            * molar_mass_kg_mol
-            * GAS_CONSTANT
-            * temperature_crown_K
-        )
-        alpha_evap = conductance * sqrt_melt / area_m2
+        alpha_evap = conductance / ideal_melt
         if not math.isfinite(alpha_evap) or alpha_evap <= 0.0:
             raise OverheadConfigurationError(
                 'crown facing-plate evaporation coefficient is not positive'
             )
-        denominator = (1.0 / alpha_evap) + (
-            area_m2 / area_crown_m2
-        ) * (1.0 / alpha_crown - 1.0)
-        if not math.isfinite(denominator) or denominator <= 0.0:
-            raise OverheadConfigurationError(
-                'crown facing-plate denominator is not positive'
-            )
-        emitted_melt = equilibrium_Pa / sqrt_melt
-        emitted_crown = sink_Pa / sqrt_crown
-        raw_flow = area_m2 * (emitted_melt - emitted_crown) / denominator
-        if not math.isfinite(raw_flow):
-            raise OverheadConfigurationError(
-                'crown facing-plate flux left the finite domain'
-            )
-        clipped = raw_flow < 0.0
-        flow = 0.0 if clipped else raw_flow
-        partial_Pa = sink_Pa + flow / escape
+        f = float(geometry.get("view_factor", CROWN_VIEW_FACTOR))
+        if not 0 < f <= 1 or alpha_crown > 1 or area_crown_m2 != area_m2:
+            raise OverheadConfigurationError("invalid equal-area crown geometry")
+        a, b = alpha_evap, alpha_crown
+        stock = float(geometry.get("deposit_mol", {}).get(record["species"], 0.0)) / 3600
+        emission = conductance * equilibrium_Pa
+        thermal = sink_Pa * _crown_capture_conductance_mol_s_Pa(
+            alpha_crown=b, area_m2=area_m2,
+            molar_mass_kg_mol=molar_mass_kg_mol, temperature_K=temperature_crown_K,
+        )
+        bm = (emission + (1 - a) * f * thermal) / (1 - (1 - a) * (1 - b) * f**2)
+        bc = thermal + (1 - b) * f * bm
+        capture = f * bm - bc
+        clipped = capture < -stock or record.get("no_capture", False)
+        if clipped:
+            bm = (emission + (1 - a) * f * stock) / (1 - (1 - a) * f**2)
+            bc = f * bm + stock
+            capture = -stock
+        vent = (1 - f) * (bm + bc)
+        if not math.isfinite(capture + vent) or vent < 0:
+            raise OverheadConfigurationError("invalid crown exchange")
+        flow = max(0.0, capture + vent)
+        partial_Pa = b * f * bm / escape
         term = self._surface_balance_term(
             conductance_mol_s_Pa=conductance,
             escape_mol_s_Pa=escape,
@@ -3433,79 +3387,9 @@ class OverheadGasModel:
             oxygen_partial_Pa=float(oxygen_partial_Pa),
             flow_mol_s=flow,
         )
+        term["capture_mol_s"] = capture
+        term["vent_mol_s"] = vent
         return flow, partial_Pa, term, clipped
-
-    def _crown_uncaptured_vent_mol_s(
-        self,
-        record: Mapping[str, Any],
-        term: Mapping[str, float],
-    ) -> dict[str, Any]:
-        """Vent a species the crown clipped, through the O2 aperture.
-
-        Closure. The two paths are exclusive for one species. A crown
-        that holds the species (radiosity q > 0) is unchanged, so
-        q_vent = 0. Adding the vent in parallel with this conductance
-        would send the Langmuir rate to space on top of capture.
-        A clipped species has radiosity q = 0 because J_crown is at
-        or above J_melt. Its net flux is the vent alone.
-
-        The vent is the O2 aperture with the free-molecular mass
-        scaling. Sink 0, so
-
-            q_vent = K * C_vent * P_eq / (K + C_vent).
-
-        C_vent is 1e15 mol/(s·Pa) times sqrt(M_O2/M_i), far above K,
-        so p_face = q_vent / C_vent tends to 0 and
-        q_vent tends to K * P_eq. That is the Langmuir limit
-        q -> K (P_eq - p_crown-face) with p_crown-face the vent-side
-        partial, not the crown Psat. Crown Psat is above P_eq on this
-        path. Using it as the face partial would make the drive
-        negative and recreate q = 0.
-
-        The published partial is q_vent / C_vent. The cold train sees
-        a stream below every stage Psat and does not condense it.
-        mol on the row is q_vent * 3600, the undepleted moles of one
-        1-hour tick. The hour flag is rewritten at stamp time to the
-        booked mol, committed kilograms over molar mass. This solve
-        row stays the balance mol. The bleed books the committed
-        mass to ``terminal.offgas``, the non-O2 credit of
-        OVERHEAD_BLEED. O2 stays on its own vent account. K is the
-        interface conductance already on the radiosity term,
-        A / (r_interface * M).
-        """
-
-        molar_mass_kg_mol = float(record["molar_mass_kg_mol"])
-        interface_K = float(term["K_mol_s_Pa"])
-        equilibrium_Pa = max(0.0, float(term["P_eq_Pa"]))
-        conductance = _crown_species_vent_conductance_mol_s_Pa(
-            molar_mass_kg_mol
-        )
-        if not math.isfinite(interface_K) or interface_K <= 0.0:
-            raise OverheadConfigurationError(
-                "crown vent requires a positive interface conductance"
-            )
-        flow_mol_s = (
-            interface_K * conductance * equilibrium_Pa
-            / (interface_K + conductance)
-        )
-        if not math.isfinite(flow_mol_s) or flow_mol_s < 0.0:
-            raise OverheadConfigurationError(
-                "crown vent flux left the finite domain"
-            )
-        updated = dict(term)
-        updated["C_mol_s_Pa"] = conductance
-        updated["p_sink_Pa"] = 0.0
-        updated["q_mol_s"] = flow_mol_s
-        return {
-            "q_mol_s": flow_mol_s,
-            "partial_Pa": flow_mol_s / conductance,
-            "term": updated,
-            "row": {
-                "species": str(record["species"]),
-                "mol": flow_mol_s * 3600.0,
-                "account": TERMINAL_OFFGAS_ACCOUNT,
-            },
-        }
 
     def _duct_source_at_pressure(
         self,
@@ -3549,11 +3433,8 @@ class OverheadGasModel:
                     f'surface balance is missing escape conductance for {species}'
                 )
             if crown_hour:
-                # Psat → +∞ is no capture. The record's sink is that
-                # species' P_eq, which zeros the series root. The
-                # radiosity formula at that stand-in is positive when
-                # the crown is hotter than the melt, so the rate is
-                # forced to 0 after the evaluation.
+                if species in no_capture:
+                    record = dict(record, no_capture=True)
                 flow_mol_s, partial_Pa, term, clipped = (
                     self._crown_facing_plate_flux_mol_s(
                         record,
@@ -3563,21 +3444,13 @@ class OverheadGasModel:
                         crown_geometry=state.get('crown_geometry') or {},
                     )
                 )
-                if species in no_capture:
-                    flow_mol_s = 0.0
-                    partial_Pa = max(0.0, float(record['sink_Pa']))
-                    term = dict(term)
-                    term['q_mol_s'] = 0.0
-                    clipped = False
-                elif clipped:
-                    # Radiosity q is 0. The net flux is the vent.
-                    # A capturing species (clipped False) is unchanged.
-                    vent = self._crown_uncaptured_vent_mol_s(record, term)
-                    flow_mol_s = float(vent["q_mol_s"])
-                    partial_Pa = float(vent["partial_Pa"])
-                    term = vent["term"]
-                    if flow_mol_s > 0.0:
-                        vented_rows.append(dict(vent["row"]))
+                vented_rows.append({
+                    "species": species,
+                    "mol": term["vent_mol_s"] * 3600,
+                    "capture_mol": term["capture_mol_s"] * 3600,
+                    "partial_Pa": partial_Pa,
+                    "account": TERMINAL_OFFGAS_ACCOUNT,
+                })
                 clipped_hour = clipped_hour or clipped
             else:
                 flow_mol_s, partial_Pa, term = self._surface_inner_flux_mol_s(
@@ -3691,8 +3564,9 @@ class OverheadGasModel:
             species = str(record['species'])
             sink_Pa = max(0.0, float(record['sink_Pa']))
             if crown_hour:
-                # p = p_sink + q/C, and q is at most the open radiosity
-                # flux (Psat = 0). That partial is not bounded by P_eq.
+                # With b=1 the return is at most AJc. The incident
+                # pressure F Bm/C is bounded by emission/C + Psat.
+                # The maximum melt debit occurs at Psat=0.
                 species_conductance = float(
                     low_conductances.get(species, 0.0) or 0.0
                 )
@@ -3705,6 +3579,7 @@ class OverheadGasModel:
                     )
                 open_record = dict(record)
                 open_record['sink_Pa'] = 0.0
+                open_record['no_capture'] = False
                 open_flow, _, _, _ = self._crown_facing_plate_flux_mol_s(
                     open_record,
                     oxygen_partial_Pa=law_oxygen_Pa,
@@ -4689,7 +4564,6 @@ class OverheadGasModel:
         vapor_pressure_data: Mapping[str, Any] | None,
         declared_escape_conductance_mol_s_Pa: Mapping[str, float] | None,
         carrier_molar_flow_mol_s: float | None,
-        crown_vented_species: tuple[str, ...] | None = None,
         wall_oxygen_pa: float | None = None,
     ) -> dict[str, Any]:
         """Line-of-sight crown for the Mg campaign, every species on that surface.
@@ -4712,42 +4586,10 @@ class OverheadGasModel:
         mol·m·s/kg = mol/(s·Pa), the same unit as K and as the duct C.
         J below is mol/(m^2 s), so q is mol/s.
 
-        Transport. Crown hours do not put K and C in series. The melt
-        views the crown at view factor 1, so every molecule that leaves
-        the melt reaches the crown. The crown re-emits the fraction
-        (1 - alpha_crown) and evaporates its own Psat. Surface
-        resistances are (1 - alpha)/(alpha * A) and the space resistance
-        is 1/(A_melt * F). With F = 1::
-
-            J = P / sqrt(2 * pi * M * R * T)
-            q = A_melt * (J_melt - J_crown)
-                / (1/alpha_evap
-                   + (A_melt/A_crown) * (1/alpha_crown - 1))
-
-        J_melt uses P_eq at T_melt. J_crown uses Psat at T_crown. q is
-        clipped at 0: the crown does not evaporate onto the melt. The
-        hour flag ``crown_flux_clipped`` records that clip. It is not
-        a degraded-path key.
-
-        The series sum 1/alpha_evap + 1/alpha_crown double-counts. It
-        puts an isotropic gas at one pressure between two surfaces that
-        see each other directly.
-
-        Limits. alpha_crown = 1 and A_crown = A_melt leave the
-        denominator 1/alpha_evap, so
-        q = K * (P_eq - Psat * sqrt(T_melt/T_crown)) with
-        K = alpha_evap * A / sqrt(2 * pi * M * R * T_melt). That is
-        Langmuir emission minus the crown's own re-emission. Psat → 0
-        gives the open Hertz-Knudsen rate q = K * P_eq. T_crown =
-        T_melt and alpha_crown = 1 gives q = K * (P_eq - Psat).
-
-        The published crown partial is p_i = p_sink + q_i/C_i, the
-        impinging-flux equivalent pressure at the crown face, so a
-        downstream consumer sees a pressure consistent with the molar
-        rate and the crown conductance. It is not the series
-        intermediate pressure.
-
-        A_crown, alpha_crown, and T_crown are defaults. The flowsheet
+        The two-surface balance in _crown_facing_plate_flux_mol_s
+        limits net release to the opening stock. The impinging pressure
+        is b F Bm/C, including bounced molecules. The crown area,
+        view factor, sticking and temperature are defaults. Flowsheet
         prose is not a setpoint. crown_geometry_defaulted is always set.
         pipe_geometry_defaulted is left as it stands; this branch does
         not clear it and does not claim the duct.
@@ -4839,9 +4681,6 @@ class OverheadGasModel:
         sinks: dict[str, float | None] = {}
         conductances: dict[str, float] = {}
         partials: dict[str, float] = {}
-        vented = {
-            str(name) for name in (crown_vented_species or ())
-        }
         for species in sorted(species_to_resolve):
             molar_mass_g_mol = _species_molar_mass_g_mol(
                 species, species_formula_registry
@@ -4854,15 +4693,6 @@ class OverheadGasModel:
             if species == "O2":
                 conductance = CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
                 sink_Pa: float | None = 0.0
-            elif species in vented:
-                # Republish of a clipped species. Sink 0 and C_vent
-                # keep p = q/C_vent. Crown Psat + q/C_crown would sit
-                # above the crown and the cold train would condense
-                # the mass the vent just released.
-                conductance = _crown_species_vent_conductance_mol_s_Pa(
-                    molar_mass_kg_mol
-                )
-                sink_Pa = 0.0
             elif species in declared:
                 conductance = float(declared[species])
                 if not math.isfinite(conductance) or conductance < 0.0:
@@ -4894,7 +4724,7 @@ class OverheadGasModel:
                 sink_Pa
                 + float(molar_flow_mol_s.get(species, 0.0)) / conductance
             )
-        flags = ["crown_geometry_defaulted"]
+        flags = ["crown_geometry_defaulted", f"crown_view_factor={CROWN_VIEW_FACTOR}"]
         if zero_limits:
             flags.append("crown_wall_pO2_zero_limit")
         if unavailable:
@@ -4927,7 +4757,8 @@ class OverheadGasModel:
                 "T_crown_K": temperature_K,
                 "T_melt_K": melt_temperature_K,
                 "T_crown_source": temperature_source,
-                "defaulted_parameters": ["A_crown", "alpha_crown", "T_crown"],
+                "view_factor": CROWN_VIEW_FACTOR,
+                "defaulted_parameters": ["A_crown", "alpha_crown", "T_crown", "view_factor"],
                 "O2_vent_conductance_mol_s_Pa": (
                     CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
                 ),
@@ -5174,14 +5005,13 @@ class OverheadGasModel:
             return _with_hour_wall(self._crown_capture_partials(
                 melt,
                 molar_flow_mol_s=molar_flow_mol_s,
-                species_ids=species_ids,
+                species_ids=tuple(sorted(set(species_ids or ()) | set(crown_vented_species or ()))),
                 species_formula_registry=species_formula_registry,
                 vapor_pressure_data=vapor_pressure_data,
                 declared_escape_conductance_mol_s_Pa=declared_escape_conductance_mol_s_Pa,
                 carrier_molar_flow_mol_s=(
                     carrier_flow if carrier_molar_flow_mol_s is not None else None
                 ),
-                crown_vented_species=crown_vented_species,
                 wall_oxygen_pa=wall_pO2_Pa,
             ))
 
