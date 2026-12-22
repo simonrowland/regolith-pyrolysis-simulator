@@ -545,6 +545,8 @@ def _temperature_band_executions(
 
     for species in vapor_pressures:
         if already_registered(str(species)):
+            # Both passes use the same dispatch's evaluator and registry snapshot.
+            covered.add(str(species))
             continue
         provenance = vapor_pressure_provenance.get(species) or {}
         extrapolated = [
@@ -564,7 +566,7 @@ def _temperature_band_executions(
         )
         covered.add(str(species))
     for species, notice in temperature_records.items():
-        if species not in vapor_pressures or already_registered(str(species)):
+        if species not in vapor_pressures:
             continue
         if species in covered or not isinstance(notice, Mapping):
             continue

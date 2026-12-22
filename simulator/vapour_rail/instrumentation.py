@@ -472,29 +472,16 @@ def _copy_public_notice(notice: Mapping[str, Any]) -> dict[str, Any]:
     return _plain_public_value(notice)
 
 
-def _iter_notice_mappings(value: Any) -> tuple[dict[str, Any], ...]:
-    """Unfold one mapping or a sequence of mappings. Strings are not sequences."""
+def _iter_notice_mappings(value: Any) -> tuple[Mapping[str, Any], ...]:
+    """Borrow notices until deduplication copies the retained values."""
 
     from simulator.vapour_rail.catalog import _is_continuation_only_notice
 
-    def public_notice(notice: Any) -> dict[str, Any] | None:
-        if not isinstance(notice, Mapping) or not notice:
-            return None
-        if _is_continuation_only_notice(notice):
-            return None
-        return _copy_public_notice(notice)
-
-    if isinstance(value, Mapping):
-        copied = public_notice(value)
-        return () if copied is None else (copied,)
-    if isinstance(value, (list, tuple)) and not isinstance(value, (str, bytes)):
-        items = [
-            copied
-            for item in value
-            if (copied := public_notice(item)) is not None
-        ]
-        return tuple(items)
-    return ()
+    items = value if isinstance(value, (list, tuple)) else (value,)
+    return tuple(
+        item for item in items
+        if isinstance(item, Mapping) and item and not _is_continuation_only_notice(item)
+    )
 
 
 def _freeze_notice(value: Any) -> Any:
@@ -515,15 +502,16 @@ def _freeze_notice(value: Any) -> Any:
 def _dedupe_notices(
     notices: Sequence[Mapping[str, Any]],
 ) -> tuple[dict[str, Any], ...]:
+    if len(notices) == 1:
+        return (_copy_public_notice(notices[0]),)
     seen: set[Any] = set()
     kept: list[dict[str, Any]] = []
     for notice in notices:
-        copied = _copy_public_notice(notice)
-        identity = _freeze_notice(copied)
+        identity = _freeze_notice(notice)
         if identity in seen:
             continue
         seen.add(identity)
-        kept.append(copied)
+        kept.append(_copy_public_notice(notice))
     return tuple(kept)
 
 
@@ -541,7 +529,7 @@ def public_carrier_notices(carrier: Any) -> dict[str, tuple[dict[str, Any], ...]
     attributes stored on the instance. Empty values are omitted.
     """
 
-    collected: dict[str, list[dict[str, Any]]] = {}
+    collected: dict[str, list[Mapping[str, Any]]] = {}
 
     def take(mapping: Mapping[Any, Any]) -> None:
         for key, value in mapping.items():
@@ -636,12 +624,13 @@ def merge_public_notice(
     if key == "extrapolation_notice":
         existing_primary = _iter_notice_mappings(target.get(key))
         current = [
-            *_iter_notice_mappings(target.get(key)),
+            *existing_primary,
             *_iter_notice_mappings(target.get("extrapolation_notices")),
         ]
         merged = _dedupe_notices((*current, notice))
         if existing_primary:
-            primary = existing_primary[0]
+            # Keep the selected primary independent of its plural copy.
+            primary = _copy_public_notice(existing_primary[0])
         elif plural_source or not merged:
             primary = None
         else:
@@ -683,6 +672,11 @@ def apply_public_carrier_notices(target: dict[str, Any], carrier: Any) -> None:
             target, "extrapolation_notice", extrapolation_primary
         )
     for key, notices in notices_by_key.items():
+        # These notices are already detached and deduplicated for this key.
+        # Only extrapolation has separate primary and plural selection rules.
+        if key != "extrapolation_notice" and key not in target:
+            target[key] = list(notices)
+            continue
         publication_key = (
             "extrapolation_notices"
             if key == "extrapolation_notice"
