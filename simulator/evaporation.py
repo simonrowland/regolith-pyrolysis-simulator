@@ -1910,6 +1910,18 @@ class EvaporationMixin:
         # for species still in this flux. A duct hour does not.
         if str(state.get('regime') or '') == 'crown_capture':
             if vented_rows:
+                # Vent republication uses sink 0, but choosing that branch
+                # required P_eq < P_sat * sqrt(T_melt/T_crown) [Pa].
+                # Retain the extrapolation that decided the clip even
+                # when C_vent -> infinity and the vent partial tends to 0.
+                from simulator.overhead import _append_crown_sink_flags
+
+                notes = diagnostic.setdefault('sink_extrapolations_by_species', {})
+                prior_notes = prior_mapping.get('sink_extrapolations_by_species') or {}
+                for species in vented_species:
+                    if species in prior_notes:
+                        notes[species] = prior_notes[species]
+                _append_crown_sink_flags(published_flags, notes)
                 diagnostic['crown_uncaptured_vented'] = vented_rows
                 if 'crown_uncaptured_vented' not in published_flags:
                     published_flags.append('crown_uncaptured_vented')
@@ -2762,6 +2774,9 @@ class EvaporationMixin:
                         )
                         for record in species_records
                     },
+                )
+                stamped['sink_extrapolations_by_species'] = dict(
+                    initial_state.get('sink_extrapolations_by_species') or {}
                 )
                 stamped['crown_uncaptured_vented'] = vent_rows
                 if 'crown_uncaptured_vented' not in stamped_flags:

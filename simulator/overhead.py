@@ -586,6 +586,19 @@ def _mg_crown_temperature_K() -> tuple[float, str]:
     return _MG_CROWN_TEMPERATURE_CACHE
 
 
+def _append_crown_sink_flags(
+    flags: list[str], extrapolations: Mapping[str, Any],
+) -> None:
+    if extrapolations and "sink_pressure_extrapolation" not in flags:
+        flags.append("sink_pressure_extrapolation")
+    for record in extrapolations.values():
+        if not isinstance(record, Mapping):
+            continue
+        reason = record.get("reason")
+        if reason in CROWN_REGISTERED_SINK_EXTRAPOLATION_REASONS and reason not in flags:
+            flags.append(reason)
+
+
 def _crown_capture_conductance_mol_s_Pa(
     *,
     alpha_crown: float,
@@ -4888,20 +4901,7 @@ class OverheadGasModel:
             flags.append("crown_saturation_unavailable")
         if wall_unavailable:
             flags.append("sink_wall_pO2_unavailable")
-        if extrapolations:
-            flags.append("sink_pressure_extrapolation")
-        promoted: set[str] = set()
-        for record in extrapolations.values():
-            if not isinstance(record, Mapping):
-                continue
-            reason = record.get("reason")
-            if (
-                isinstance(reason, str)
-                and reason in CROWN_REGISTERED_SINK_EXTRAPOLATION_REASONS
-                and reason not in promoted
-            ):
-                promoted.add(reason)
-                flags.append(reason)
+        _append_crown_sink_flags(flags, extrapolations)
         return {
             "partial_pressures_Pa": partials,
             "sink_pressures_Pa": sinks,

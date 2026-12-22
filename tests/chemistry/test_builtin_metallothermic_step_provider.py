@@ -3307,9 +3307,6 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
     }
     steps = 0
     al2o3_mol_before_c6 = None
-    # The endpoint_met termination does not carry the duct binding.
-    # The surface diagnostic after each C4 step does: flags and
-    # closed_form_terms are the published regime.
     c4_surface_diagnostics = []
     while not sim.is_complete() and steps < 5000:
         if sim.paused_for_decision:
@@ -3330,6 +3327,8 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
             terms = diagnostic.get("closed_form_terms") or {}
             na_term = terms.get("Na")
             c4_surface_diagnostics.append({
+                "temperature_K": sim.record.snapshots[-1].temperature_C + CELSIUS_TO_KELVIN_OFFSET,
+                "na_notice": diagnostic["sink_extrapolations_by_species"]["Na"],
                 "flags": list(diagnostic.get("flags") or []),
                 "na_term": dict(na_term) if isinstance(na_term, dict) else None,
             })
@@ -3338,47 +3337,55 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
     assert sim.is_complete()
     assert (DecisionType.C6_PROCEED, "yes") in sim.record.decisions
     c4_termination = sim.campaign_mgr.last_c4_termination
-    # C4 is routed through the line-of-sight crown (91c50b17b61).
-    # Residual Na at or under the endpoint sets outcome, stop_reason,
-    # and the residual flag together to endpoint_met. The per-hour
-    # crown diagnostic publishes the default geometry, uncaptured vent, and
-    # clipped radiosity flux. Its sink-pressure notices come from the green
-    # wall-law evaluation: sink_pressure_extrapolation is the aggregate
-    # notice, and wall_condensation_thermo_extrapolated is its registered
-    # source reason. C4 uses the dedicated crown radiosity path, not the
-    # implicit carrier-balance root, so these flags do not come from that
-    # balance. For this clipped species, C is the open crown vent
-    # conductance, C_O2*sqrt(M_O2/M_Na), not a headspace S/P ratio. It is
-    # about 1.18e15 mol/(s Pa), versus K about 9.88e-3, so C >> K and
-    # q=K*C*P_eq/(K+C) is the film-limited open-vent rate.
-    assert c4_termination["stop_reason"] == "endpoint_met"
-    assert c4_termination["outcome"] == "endpoint_met"
-    assert c4_termination["residual_melt"]["flag"] == "endpoint_met"
+    # Na must fall to 0.0005 * 1500.61 = 0.7503 mol-atoms. At the
+    # 20 h hold cap 67.73 remain. Mg never arms: even its peak
+    # 0.000353 kg/h is below the 0.02 kg/h signal threshold.
+    assert c4_termination["stop_reason"] == "time_cap"
+    assert c4_termination["outcome"] == "max_hold_no_signal"
+    assert c4_termination["residual_melt"]["flag"] == "time_cap"
+    assert c4_termination["completed_window_hr"] == patched_setpoints["campaigns"]["C4"]["max_hold_hr"]
+    assert c4_termination["rate_kg_hr"] < c4_termination["threshold_kg_hr"]
     residual_na_kg = float(c4_termination["residual_melt"]["Na_kg"])
     endpoint_threshold_kg = (
         float(c4_termination["na_endpoint_threshold_atom_mol"])
         * MOLAR_MASS["Na"]
         / 1000.0
     )
-    assert residual_na_kg <= endpoint_threshold_kg
+    assert residual_na_kg > endpoint_threshold_kg
     assert c4_surface_diagnostics
+    # At 550 K the extrapolated Na saturation is 0.855 Pa. Equal
+    # facing areas and unit crown sticking give q = K(P_eq - P_sat
+    # sqrt(T_m/T_c)) [mol/s]. Negative drive selects the open vent
+    # (C >> K, q -> K P_eq). At 1670 C the crossover is 1.60717 Pa,
+    # so the late capture rate tends to zero with Na still in the melt.
+    na_vent_conductance = CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA * math.sqrt(
+        MOLAR_MASS["O2"] / MOLAR_MASS["Na"]
+    )
+    na_psat_pa = 1e6 * math.exp(11.9463 - 12633.73 / 550.0 - 0.4672 * math.log(550.0))
+    regimes = set()
     for diagnostic in c4_surface_diagnostics:
+        assert diagnostic["na_notice"]["temperature_evaluated_K"] == 550.0
         assert set(diagnostic["flags"]) == {
             "crown_geometry_defaulted",
             "sink_pressure_extrapolation",
-            "wall_condensation_thermo_extrapolated",
+            "wall_saturation_pressure_out_of_validated_range",
             "crown_uncaptured_vented",
             "crown_flux_clipped",
+            "surface_overpressure",
         }
         na_term = diagnostic["na_term"]
         assert na_term is not None
-        na_vent_conductance = CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA * math.sqrt(
-            MOLAR_MASS["O2"] / MOLAR_MASS["Na"]
-        )
-        assert float(na_term["C_mol_s_Pa"]) == pytest.approx(
-            na_vent_conductance
-        )
-        assert float(na_term["C_mol_s_Pa"]) > float(na_term["K_mol_s_Pa"])
+        drive = na_term["P_eq_Pa"] - na_psat_pa * math.sqrt(diagnostic["temperature_K"] / 550.0)
+        if drive < 0.0:
+            regimes.add("vent")
+            assert na_term["C_mol_s_Pa"] == pytest.approx(na_vent_conductance)
+            assert na_term["p_sink_Pa"] == 0.0
+        else:
+            regimes.add("capture")
+            assert na_term["p_sink_Pa"] == pytest.approx(na_psat_pa)
+            assert na_term["q_mol_s"] == pytest.approx(na_term["K_mol_s_Pa"] * drive)
+        assert na_term["C_mol_s_Pa"] > na_term["K_mol_s_Pa"]
+    assert regimes == {"vent", "capture"}
     fallback = sim._melt_redox_liquidus_gate_fallback_summary()
     assert fallback["engaged"] is True
     assert fallback["total_count"] > 0
