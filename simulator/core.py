@@ -5377,17 +5377,25 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 ChemistryIntent.GATE_LIQUID_FRACTION,
             )
             if provider_inputs is None:
-                return None, False
-            identity, domain_reason = (
-                self._freeze_gate_magemin_domain_identity_and_reason(
-                    provider_inputs,
+                identity = None
+                domain_reason = 'liquidus_domain_identity_unavailable:no_provider_inputs'
+            else:
+                identity, domain_reason = (
+                    self._freeze_gate_magemin_domain_identity_and_reason(
+                        provider_inputs,
+                    )
                 )
-            )
-        except Exception:
-            _LOGGER.debug("MAGEMin pin identity unavailable", exc_info=True)
+        except Exception as exc:
+            # The store's canonicalizer and backend projection can both fail.
+            # As in the liquid FeO domain, retain the failure on an unknown
+            # identity, which cannot match or advance a same-hour pin.
+            domain_reason = f'liquidus_domain_identity_unavailable:{type(exc).__name__}'
             identity = None
         if not isinstance(identity, MAGEMinDomainIdentity):
-            return None, False
+            identity = MAGEMinDomainIdentity(
+                'unknown', 'unknown', None,
+                domain_reason or 'liquidus_domain_identity_unavailable',
+            )
         return (
             identity,
             domain_reason is None
