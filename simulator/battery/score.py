@@ -1016,7 +1016,7 @@ class ScoreContext:
     def _reality_panel_identity_index(self) -> Mapping[str, tuple[str, ...]]:
         from simulator.battery.reality_panel import _observation_source_index
 
-        return _observation_source_index(self.observations)
+        return _observation_source_index(self.observations, root=self.root)
 
     def __post_init__(self) -> None:
         rows_by_experiment: dict[str, list[Observation]] = {}
@@ -31611,7 +31611,9 @@ def write_headline_summary_from_payloads_json(
     resolver = _score_report_identity_resolver(
         observations,
         output_directory=path.parent,
-        identity_index=_observation_source_index(observations or {}),
+        identity_index=_observation_source_index(
+            observations or {}, root=path.parent.parent.parent
+        ),
     )
     public_rows, _held_out_rows = partition_panel_rows(
         rows, resolver=resolver, catalog=catalog
@@ -31766,7 +31768,9 @@ def render_score_report_from_payloads(
     resolver = _score_report_identity_resolver(
         observations,
         output_directory=report_directory,
-        identity_index=_observation_source_index(observations or {}),
+        identity_index=_observation_source_index(
+            observations or {}, root=report_directory.parent.parent
+        ),
     )
     unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
     combined = (*source_rows, *pin_failures, *status_diff, *unmapped_keys)

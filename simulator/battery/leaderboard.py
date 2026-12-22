@@ -103,7 +103,7 @@ def _build_default_panel_identity_resolver(
         )
     else:
         observations = catalog
-        identity_index = _observation_source_index(catalog)
+        identity_index = _observation_source_index(catalog, root=root)
     if comparison_rows is None:
         comparison_rows = compilation_tier._load_battery_compilation_comparisons(
             root / "data" / "battery"

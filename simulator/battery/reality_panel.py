@@ -452,13 +452,17 @@ class _ObservationSourceIndex(dict[str, tuple[str, ...]]):
         self,
         normalized: Mapping[str, tuple[str, ...]],
         exact: Mapping[str, tuple[str, ...]],
+        root: Path | None,
     ) -> None:
         super().__init__(normalized)
         self.exact = exact
+        self.root = root
 
 
 def _observation_source_index(
     observations: Mapping[str, Any] | None,
+    *,
+    root: Path | None = None,
 ) -> _ObservationSourceIndex:
     """Index stored identities and their supported stable-id interpretations."""
 
@@ -544,7 +548,7 @@ def _observation_source_index(
     normalized_index = {
         identity: tuple(sources) for identity, sources in sources_by_identity.items()
     }
-    return _ObservationSourceIndex(normalized_index, exact_index)
+    return _ObservationSourceIndex(normalized_index, exact_index, root)
 
 
 def _reality_panel_identity_input_signature(
@@ -566,6 +570,7 @@ def _reality_panel_identity_input_signature(
         for path in iter_observation_store_paths(directory)
     ]
     paths.extend((ALIASES_PATH, _MANIFEST_PATH))
+    paths.append(root / "data" / "vapour_rail_validation_pins.yaml")
     if comparison_path is not None:
         paths.append(comparison_path)
     signature: list[tuple[str, int | None, int | None]] = []
@@ -693,7 +698,7 @@ def _cached_reality_panel_observation_index(
     """Load and index one immutable catalog snapshot per process and selection."""
 
     observations = _load_reality_panel_observation_catalog(root, sources=sources)
-    return observations, _observation_source_index(observations)
+    return observations, _observation_source_index(observations, root=root)
 
 
 _independent_identity_registry.cache_clear = (
@@ -792,12 +797,18 @@ class _RealityPanelIdentityResolver:
 
     @cached_property
     def _vapour_aliases(self) -> dict[str, dict[str, str]]:
-        from simulator.battery.pins import VAPOUR_PINS, _vapour_pin_identities, load_yaml
+        from simulator.battery.migrate import REPO_ROOT, load_yaml
+        from simulator.battery.pins import _vapour_pin_identities
+
+        root = getattr(self.observation_sources, "root", None) or REPO_ROOT
+        evidence = root / "data" / "vapour_rail_validation_pins.yaml"
+        if not evidence.is_file():
+            return {}
 
         # Only bind aliases backed by the pin evidence. A supplied alias alone
         # must never make an unrelated synthetic key public.
         aliases = {}
-        for species, body in load_yaml(VAPOUR_PINS)["species"].items():
+        for species, body in load_yaml(evidence).get("species", {}).items():
             for channel, validation in body.get("validations", {}).items():
                 if "pinned_residual_dex" not in validation:
                     continue
@@ -1124,7 +1135,7 @@ def _build_identity_resolver(
 ) -> _RealityPanelIdentityResolver:
     if observations is None:
         raise TypeError("reality-panel identity resolution requires observations")
-    if not identity_index:
+    if not identity_index and not isinstance(identity_index, _ObservationSourceIndex):
         identity_index = _observation_source_index(observations)
     return _RealityPanelIdentityResolver(
         observations=observations,

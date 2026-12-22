@@ -3933,6 +3933,13 @@ def test_vapour_pin_evidence_resolves_against_real_catalog() -> None:
         sources=("kems-012-sossi-2019", "richter-et-al-2007", "kems-022-demaria-1971"),
     )
     resolver = _build_identity_resolver(catalog, identity_index=index)
+    # Check additions against both held-out and pending-independent sources
+    # in the panel manifest first. kems-022-demaria-1971 is still pending.
+    assert {
+        source
+        for identities in resolver._vapour_aliases.values()
+        for source in identities.values()
+    } == {"kems-012-sossi-2019", "richter-et-al-2007"}
     migrated = {row["key"]: row for row in migrate_pin_records()["pin_band_records"]}
     pins = {
         record.old_key: record
@@ -8607,6 +8614,33 @@ def _write_complete_synthetic_panel_store(
         ),
         root,
     )
+
+
+def test_default_resolver_tracks_redirected_vapour_evidence(
+    tmp_path: Path, monkeypatch, fresh_default_panel_identity_resolver
+) -> None:
+    source = "kems-012-sossi-2019"
+    pin = next(
+        record for record in load_pins()["pin_band_records"]
+        if record.old_key == "vapour_rail_validation_pins::K::mass_spec"
+    )
+    _write_complete_synthetic_panel_store(
+        tmp_path, "synthetic-independent", public_observation_id=source
+    )
+    evidence = tmp_path / "data" / "vapour_rail_validation_pins.yaml"
+    refs = []
+    validation = {"pinned_residual_dex": 1, "evidence_refs": refs}
+    payload = {"species": {"K": {"validations": {"mass_spec": validation}}}}
+    evidence.write_text(json.dumps(payload))
+    monkeypatch.setattr(leaderboard_module, "ROOT", tmp_path)
+
+    missing = leaderboard_module._default_panel_identity_resolver()
+    assert missing.resolve(pin).source_class == "unresolvable"
+    refs.append(f"data/literature/extracts/{source}.yaml")
+    evidence.write_text(json.dumps(payload))
+    restored = leaderboard_module._default_panel_identity_resolver()
+    assert restored is not missing
+    assert restored.resolve(pin).source_class == "public"
 
 
 def test_default_resolver_cache_tracks_diverged_registry_store(
