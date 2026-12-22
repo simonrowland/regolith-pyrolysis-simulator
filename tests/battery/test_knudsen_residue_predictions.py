@@ -319,6 +319,32 @@ def test_omitted_non_target_openimcc_channel_is_a_lower_bound_in_scored_output(
 
 
 @pytest.mark.engine_cache_off
+def test_knudsen_all_channels_missing_prioritizes_mgo_target(extent_point, monkeypatch):
+    import simulator.battery.residue as residue
+    from simulator.battery.score import ScoreContext, _knudsen_residue_prediction
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+    from simulator.melt_backend import openimcc_bridge
+
+    reference, experiment, rows = extent_point
+    reference = replace(
+        reference, identity=replace(reference.identity, species=Species("MgO", Phase.L))
+    )
+    channels = [("Mg", ("MgO", 1.0, 0.5)), ("O2", (None, 1.0, -1.0))]
+    monkeypatch.setattr(
+        battery, "_openimcc_gas_channels_and_omission_notices",
+        lambda *_args: (channels, ()),
+    )
+    _use_openimcc_pressure_stub(monkeypatch, residue, openimcc_bridge, {})
+    context = ScoreContext(
+        {}, {experiment.experiment_id: experiment},
+        {row.observation_id: row for row in (*rows, reference)},
+    )
+    prediction = _knudsen_residue_prediction(context, reference, Engine.OPENIMCC)
+    assert prediction.refusal_detail["reason"] == "engine_omitted_channel:MgO"
+    assert "openimcc gas evaluation omitted a fixture channel" in prediction.refusal_detail["detail"]
+
+
+@pytest.mark.engine_cache_off
 def test_omitted_target_openimcc_channel_is_a_typed_refusal(extent_point, monkeypatch):
     import simulator.battery.residue as residue
     from simulator.diagnostic_helpers import binary_pot_battery as battery

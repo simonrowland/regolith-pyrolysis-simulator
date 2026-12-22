@@ -4845,10 +4845,20 @@ def predict_knudsen_residue_composition(
 
         kwargs = dict(temperature_path=path, measured_mass_loss_fraction=target,
                       near_saturated=True, source_fO2_log_by_interval=source_logs)
-        primary = integrate_knudsen_residue_inventory(
-            initial, channels, primary_pressure_model, **kwargs
-        )
         primary_trajectory = primary_pressure_model._residue_omission_trajectory
+        try:
+            primary = integrate_knudsen_residue_inventory(
+                initial, channels, primary_pressure_model, **kwargs
+            )
+        except ResidueInventoryRefusal as exc:
+            if exc.reason == "engine_omitted_all_channels":
+                omission = _residue_engine_omitted_target_refusal(
+                    target_formula, primary_trajectory.omitted_channels_by_parent,
+                    engine_notices=tuple(sorted(primary_trajectory.engine_notice_texts)),
+                )
+                if omission is not None:
+                    raise omission from exc
+            raise
         composition = _hashimoto_project_oxide_wt_pct(primary.residue_mol)
         diagnostic = {}
         try:
