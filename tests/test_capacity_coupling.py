@@ -78,9 +78,13 @@ M_O2 = 0.032
 M_N2 = 0.028
 T_FOR_1000_PA_PER_MOL = 1000.0 / GAS_CONSTANT
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-# Studio receipt changed this solved flux from the green 0.03392819754860723
-# kg/h; the corrected absolute value is pending controller regen.
-CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN = None
+# docs-private/research/2026-11-29-b1338/flux-drop-justification.md (C0)
+# and 2026-12-20-b1405/ruling.md (rules 1-4, amendment 1). Oxide evaporation
+# sends O2 to gas. At ~0.031 Pa O2 the alkali equilibrium pressures fall
+# as pO2**(-1/4). Finite duct escape further limits q to KC(Peq-Psink)/(K+C)
+# mol/s with the corrected carrier reference and wall sink. Summing depleted
+# q*M*3600 over non-P carriers gives ~0.00733 kg/h at 1400 C and 100 Pa Ar.
+CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN = 0.007331026755232747
 
 
 @lru_cache(maxsize=None)
@@ -1495,13 +1499,6 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     assert "Ti" not in snapshot.evap_flux.species_kg_hr
     assert "Ti" not in snapshot.evap_flux.alpha_authority_status_by_species
     assert snapshot.mass_balance_error_pct <= 5.0e-12
-    # Premise: the receipt pin is intentionally awaiting a Studio regen;
-    # independently executable per-species pressure and flux equations above
-    # still run first. Units are kg/hr. Limit: only the aggregate non-P pin is
-    # gated on the controller-supplied constant.
-    assert CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN is not None, (
-        f"controller regen pending, non-P kg/h = {pins['non_phosphorus_kg_hr']!r}"
-    )
     assert pins["non_phosphorus_kg_hr"] == pytest.approx(
         CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN, rel=1e-12, abs=1e-12
     )
