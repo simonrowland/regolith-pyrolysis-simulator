@@ -5384,7 +5384,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
             )
         except Exception:
-            return None, False
+            _LOGGER.debug("MAGEMin pin identity unavailable", exc_info=True)
+            identity = None
         if not isinstance(identity, MAGEMinDomainIdentity):
             return None, False
         return (

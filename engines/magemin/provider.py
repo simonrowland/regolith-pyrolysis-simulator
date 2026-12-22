@@ -683,8 +683,8 @@ class MAGEMinShadowProvider(ChemistryProvider, RealBackendAuthority):
                 return False
         return False
 
-    def _initialize_backend(self, backend: Any) -> bool:
-        """Return false for normal unavailability; retain raised init errors."""
+    def _initialize_backend(self, backend: Any) -> bool | None:
+        """Return False for normal unavailability and None for a retained error."""
         self._backend_initialization_error = None
         try:
             initialized = backend.initialize(
@@ -692,10 +692,8 @@ class MAGEMinShadowProvider(ChemistryProvider, RealBackendAuthority):
             )
         except Exception as exc:
             self._backend_initialization_error = exc
-            return False
-        if initialized is False:
-            return False
-        return True
+            return None
+        return initialized is not False
 
     def _run_backend(
         self,
