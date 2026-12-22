@@ -222,8 +222,8 @@ class LedgerAPI:
                 "that the run selected an early tap"
             )
         elif view_name == "stage_purity":
-            from simulator.condensation import stage_purity_report
-            payload = stage_purity_report(self.sim.train)
+            from simulator.condensation import _simulator_purity_report
+            payload = _simulator_purity_report(self.sim)
         elif view_name == "thermal_train":
             # Diagnostic view over run history, not atom inventory.
             payload = self.queries.thermal_train_report()

@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from simulator.account_ids import (
+    CROWN_ACCOUNT,
     C7_AL_CREDIT_ACCOUNT,
     CHROMIUM_CONDENSED_OXIDE_ACCOUNT,
     METAL_BOTTOM_POOL_ACCOUNT,
@@ -77,6 +78,7 @@ PRODUCT_LEDGER_ACCOUNTS = (
     METAL_FLOAT_LAYER_ACCOUNT,
     C7_AL_CREDIT_ACCOUNT,
     CONDENSATION_TRAIN_ACCOUNT,
+    CROWN_ACCOUNT,
     "process.overhead_gas",
 )
 REAGENT_BOOKKEEPING_PRODUCT_PREFIXES = ("unspent_", "consumed_")
@@ -433,6 +435,18 @@ class AccountingQueries:
                 totals[species] = totals.get(species, 0.0) + kg
         if state is not None:
             state["count"] = len(snapshots)
+        # The crown has no train stage. Count each positive capture
+        # once, even when a later hour releases the same deposit.
+        transitions = getattr(self.ledger, "_transitions", ())
+        gross, start, cursor = self._incremental_prefix_state("crown", transitions)
+        for transition in transitions[start:]:
+            for lot in transition.credits:
+                if lot.account == CROWN_ACCOUNT:
+                    _merge_masses(gross, lot.species_kg)
+        if cursor is not None:
+            cursor["count"] = len(transitions)
+        totals = dict(totals)
+        _merge_masses(totals, gross)
         return {
             species: float(kg)
             for species, kg in sorted(totals.items())
@@ -952,17 +966,12 @@ class AccountingQueries:
         return bound_kg
 
     def condensation_totals_with_terminal_oxygen(self) -> dict[str, float]:
-        """Live condenser-train inventory, plus stored melt-offgas oxygen.
-
-        The freeze-out swing returns liquid Na and K to this train and
-        parks every other solid on the cartridge residue. This reader
-        stays on the train: it is current train inventory, not the
-        residue census and not gross capture.
-        """
+        """Live train and crown deposits plus stored melt-offgas oxygen."""
         totals = {
             species: float(kg)
-            for species, kg in self.ledger.project_account_kg(
-                "process.condensation_train").items()
+            for species, kg in self.species_kg_by_accounts(
+                (CONDENSATION_TRAIN_ACCOUNT, CROWN_ACCOUNT)
+            ).items()
             if kg > 1e-12
         }
         oxygen_partition = self.oxygen_terminal_partition_kg()
@@ -1008,7 +1017,7 @@ class AccountingQueries:
                 }
                 continue
 
-            if account_name == CONDENSATION_TRAIN_ACCOUNT:
+            if account_name in (CONDENSATION_TRAIN_ACCOUNT, CROWN_ACCOUNT):
                 _merge_masses(
                     condensation_species_oxygen_atom_mol,
                     species_oxygen,

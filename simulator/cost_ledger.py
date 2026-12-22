@@ -11,6 +11,7 @@ from types import MappingProxyType
 from typing import Any
 
 from simulator.account_ids import (
+    CROWN_ACCOUNT,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT,
     METAL_PHASE_ACCOUNTS,
 )
@@ -50,6 +51,7 @@ COST_BEARING_ACCOUNTS = frozenset({
     "process.reagent_inventory",
     *METAL_PHASE_ACCOUNTS,
     "process.condensation_train",
+    CROWN_ACCOUNT,
     "process.c7_al_credit",
     ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT,
 })
@@ -1564,7 +1566,7 @@ def _is_target_product_account(account: str) -> bool:
     account = str(account)
     return (
         account in METAL_PHASE_ACCOUNTS
-        or account == "process.condensation_train"
+        or account in {"process.condensation_train", CROWN_ACCOUNT}
         or account == ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT
         or (
             account.startswith("terminal.")

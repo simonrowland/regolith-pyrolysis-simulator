@@ -7,7 +7,7 @@ import math
 from types import MappingProxyType
 from typing import Any, Mapping
 
-from simulator.account_ids import ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT
+from simulator.account_ids import ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT, CROWN_ACCOUNT
 from simulator.accounting.queries import AccountingQueries, stage_purity
 from simulator.accounting.yield_disposition import (
     build_yield_disposition,
@@ -104,8 +104,17 @@ class PhysicsTrace:
         )
         snapshot_condensation = condensed_by_species_from_snapshots(snapshots)
         snapshot_condensation.pop("O2", None)
-        # Snapshot sums intentionally replace overlapping ledger totals; both are the same ledger-account value.
-        condensation_totals.update(snapshot_condensation)
+        # Stage deltas replace train balances only. The removable
+        # crown has no stage and its stock can fall during C4.
+        crown = sim.atom_ledger.project_account_kg(CROWN_ACCOUNT)
+        for species, amount in snapshot_condensation.items():
+            condensation_totals[species] = amount + crown.get(species, 0.0)
+        purity = stage_purity(sim.train)
+        crown_total = sum(crown.values())
+        if crown_total > 0:
+            purity["mg_crown"] = {
+                species: 100 * amount / crown_total for species, amount in crown.items()
+            }
         wall_deposit_by_segment = wall_deposit_by_segment_species_kg(
             sim.atom_ledger)
         condensation_model = getattr(sim, "condensation_model", None)
@@ -177,7 +186,7 @@ class PhysicsTrace:
                 sticking_notice,
             ),
             wall_zone_by_segment=_freeze_mapping(wall_zone_by_segment(sim)),
-            stage_purity_pct=_freeze_nested_mapping(stage_purity(sim.train)),
+            stage_purity_pct=_freeze_nested_mapping(purity),
             condensed_by_stage_species_delta=tuple(
                 _freeze_mapping(snapshot.condensed_by_stage_species_delta)
                 for snapshot in snapshots

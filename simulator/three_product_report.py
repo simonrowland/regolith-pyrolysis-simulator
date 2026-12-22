@@ -41,6 +41,7 @@ import math
 from typing import Any, Mapping
 
 from simulator.account_ids import (
+    CROWN_ACCOUNT,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_CLASS,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_LABEL,
@@ -931,6 +932,12 @@ def _metal_product_accounting(sim, *, products):
                 TERMINAL_DRAIN_TAP_ACCOUNT
             ] = recovered_kg
 
+    # The dedicated C4 collector accepts Mg. Na, K and all other
+    # co-deposits are impurities, never separate ingots.
+    crown_mg = account_species_kg.get(CROWN_ACCOUNT, {}).get("Mg", 0.0)
+    if crown_mg > 0:
+        product_sources.setdefault("Mg", {})[CROWN_ACCOUNT] = crown_mg
+
     for account, species_values in stage_by_source.items():
         for species, amount in species_values.items():
             product_sources.setdefault(species, {})[account] = (
@@ -1295,6 +1302,12 @@ def product_story_extracted_projection(
                 max(0.0, float(ledger_mass) - accounted),
             )
 
+    for species, mass in account_kg.get(CROWN_ACCOUNT, {}).items():
+        if species != "Mg":
+            _merge_product_story_mass(off_spec_condensate, species, mass)
+        elif not classification_available:
+            _merge_product_story_mass(metal_ingots, species, mass)
+
     oxygen = {}
     oxygen_partition = {}
     for account in (*OXYGEN_STORED_ACCOUNTS, *OXYGEN_CAPTURED_ACCOUNTS):
@@ -1373,7 +1386,7 @@ def build_product_story(
                 continue
             elif account in EXTRACTED_METAL_PRODUCT_ACCOUNTS:
                 continue
-            elif account == CONDENSATION_TRAIN_ACCOUNT:
+            elif account in (CONDENSATION_TRAIN_ACCOUNT, CROWN_ACCOUNT):
                 continue
             elif account == ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT:
                 # Own story bucket below. Do not also file it as

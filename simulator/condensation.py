@@ -11810,65 +11810,82 @@ def stage_purity_report(train: CondensationTrain) -> dict[str, dict[str, Any]]:
         else:
             accepted_species = accepted_species_for_stage_number(stage_number)
             coproduct_species = coproduct_species_for_stage_number(stage_number)
-        designated_species_kg: dict[str, float] = {}
-        coproduct_species_kg: dict[str, float] = {}
-        impurity_species_kg: dict[str, float] = {}
-        activity = {
-            species: collected_kg[species] > 1e-12
-            for species in sorted(accepted_species)
-            if species in collected_kg
-        }
-        for species, kg in sorted(collected_kg.items()):
-            if abs(kg) <= 1e-12:
-                continue
-            if species in coproduct_species:
-                coproduct_species_kg[species] = kg
-            elif species in accepted_species:
-                designated_species_kg[species] = kg
-            else:
-                impurity_species_kg[species] = kg
-
-        designated_kg = (
-            sum(designated_species_kg.values())
-            + sum(coproduct_species_kg.values())
+        report[stage_key] = _collector_purity(
+            stage_number, stage.label, collected_kg, accepted_species, coproduct_species
         )
-        impurity_kg = sum(impurity_species_kg.values())
-        total_kg = designated_kg + impurity_kg
-        if total_kg <= 1e-12:
-            purity_fraction = None
-            verdict = STAGE_PURITY_VERDICT_INDETERMINATE
-        else:
-            purity_fraction = designated_kg / total_kg
-            if purity_fraction > 0.95:
-                verdict = STAGE_PURITY_VERDICT_PURE
-            elif purity_fraction >= 0.80:
-                verdict = STAGE_PURITY_VERDICT_MIXED
-            else:
-                verdict = STAGE_PURITY_VERDICT_CONTAMINATED
-
-        stage_report = {
-            'stage_number': stage_number,
-            'label': stage.label,
-            'accepted_species': sorted(accepted_species),
-            'designated_species_kg': designated_species_kg,
-            'coproduct_species_kg': coproduct_species_kg,
-            'impurity_species_kg': impurity_species_kg,
-            'designated_kg': designated_kg,
-            'impurity_kg': impurity_kg,
-            'total_kg': total_kg,
-            'purity_fraction': purity_fraction,
-            'verdict': verdict,
-            'warning': (
-                'non-designated condensate present'
-                if impurity_kg > 1e-12 else ''
-            ),
-        }
-        if verdict == STAGE_PURITY_VERDICT_INDETERMINATE:
-            stage_report['reason'] = STAGE_PURITY_NO_CAPTURED_MASS
-        if activity:
-            stage_report['activity'] = activity
-        report[stage_key] = stage_report
     return report
+
+
+def _simulator_purity_report(sim):
+    """Include the removable Mg crown without creating a fictitious train stage."""
+    from simulator.account_ids import CROWN_ACCOUNT
+
+    report = stage_purity_report(sim.train)
+    crown = sim.atom_ledger.project_account_kg(CROWN_ACCOUNT)
+    if crown:
+        report["mg_crown"] = _collector_purity(None, "Mg crown", crown, {"Mg"}, ())
+    return report
+
+
+def _collector_purity(stage_number, label, collected_kg, accepted_species, coproduct_species):
+    designated_species_kg: dict[str, float] = {}
+    coproduct_species_kg: dict[str, float] = {}
+    impurity_species_kg: dict[str, float] = {}
+    activity = {
+        species: collected_kg[species] > 1e-12
+        for species in sorted(accepted_species)
+        if species in collected_kg
+    }
+    for species, kg in sorted(collected_kg.items()):
+        if abs(kg) <= 1e-12:
+            continue
+        if species in coproduct_species:
+            coproduct_species_kg[species] = kg
+        elif species in accepted_species:
+            designated_species_kg[species] = kg
+        else:
+            impurity_species_kg[species] = kg
+
+    designated_kg = (
+        sum(designated_species_kg.values())
+        + sum(coproduct_species_kg.values())
+    )
+    impurity_kg = sum(impurity_species_kg.values())
+    total_kg = designated_kg + impurity_kg
+    if total_kg <= 1e-12:
+        purity_fraction = None
+        verdict = STAGE_PURITY_VERDICT_INDETERMINATE
+    else:
+        purity_fraction = designated_kg / total_kg
+        if purity_fraction > 0.95:
+            verdict = STAGE_PURITY_VERDICT_PURE
+        elif purity_fraction >= 0.80:
+            verdict = STAGE_PURITY_VERDICT_MIXED
+        else:
+            verdict = STAGE_PURITY_VERDICT_CONTAMINATED
+
+    stage_report = {
+        'stage_number': stage_number,
+        'label': label,
+        'accepted_species': sorted(accepted_species),
+        'designated_species_kg': designated_species_kg,
+        'coproduct_species_kg': coproduct_species_kg,
+        'impurity_species_kg': impurity_species_kg,
+        'designated_kg': designated_kg,
+        'impurity_kg': impurity_kg,
+        'total_kg': total_kg,
+        'purity_fraction': purity_fraction,
+        'verdict': verdict,
+        'warning': (
+            'non-designated condensate present'
+            if impurity_kg > 1e-12 else ''
+        ),
+    }
+    if verdict == STAGE_PURITY_VERDICT_INDETERMINATE:
+        stage_report['reason'] = STAGE_PURITY_NO_CAPTURED_MASS
+    if activity:
+        stage_report['activity'] = activity
+    return stage_report
 
 
 class Stage3SilicaExposureRefusal(DepositionInputRefusal):

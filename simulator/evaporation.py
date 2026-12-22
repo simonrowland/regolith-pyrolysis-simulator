@@ -18,6 +18,7 @@ from simulator.alpha_kinetics import (
 from simulator.accounting import AccountingError, resolve_species_formula
 from simulator.accounting.formulas import resolve_catalog_species_formula
 from simulator.account_ids import (
+    CROWN_ACCOUNT,
     CHROMIUM_CONDENSED_OXIDE_ACCOUNT,
     SPENT_REDUCTANT_RESIDUE_ACCOUNT,
 )
@@ -2158,8 +2159,6 @@ class EvaporationMixin:
         # is exhausted. Freeze D once, before any pressure trials.
         deposit = {}
         if getattr(self.melt, "campaign", None) == CampaignPhase.C4:
-            from simulator.overhead import CROWN_ACCOUNT
-
             deposit = {
                 sp: mol for sp, mol in self.atom_ledger.physical_mol_by_account(
                     CROWN_ACCOUNT
@@ -7788,7 +7787,7 @@ class EvaporationMixin:
 
     def _book_crown_exchange(self, row: dict[str, Any], committed_kg: float) -> None:
         """Move this hour's net deposit, return and escape without oxidation."""
-        from simulator.overhead import CROWN_ACCOUNT, TERMINAL_OFFGAS_ACCOUNT
+        from engines.builtin.overhead_bleed import TERMINAL_OFFGAS_ACCOUNT
 
         species = row["species"]
         mass = resolve_species_formula(

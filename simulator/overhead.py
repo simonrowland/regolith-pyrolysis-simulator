@@ -136,7 +136,6 @@ CROWN_REGISTERED_SINK_EXTRAPOLATION_REASONS = (
 # defaults (d-460) and are always flagged crown_geometry_defaulted.
 CROWN_ALPHA = 1.0
 CROWN_VIEW_FACTOR = 0.9
-CROWN_ACCOUNT = "process.wall_deposit_segment_crown"
 # No train stage has a cold-end Psat below the melt partial. The
 # carrier then has the same vacuum sink the no-stage path already
 # uses. The hour flag names this token so the chosen stage is not

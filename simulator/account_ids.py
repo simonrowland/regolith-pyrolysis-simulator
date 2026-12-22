@@ -1,5 +1,6 @@
 """Shared process account identifiers."""
 
+CROWN_ACCOUNT = "process.mg_crown"
 OXYGEN_SPECIES = "O2"
 METAL_PHASE_ACCOUNT = "process.metal_phase"
 METAL_BOTTOM_POOL_ACCOUNT = "process.metal_phase_bottom_pool"

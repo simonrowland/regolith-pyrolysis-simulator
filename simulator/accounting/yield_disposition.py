@@ -12,6 +12,7 @@ from typing import Any, NamedTuple
 from simulator.accounting.exceptions import OriginUnresolvedError
 from simulator.accounting.formulas import resolve_species_formula
 from simulator.account_ids import (
+    CROWN_ACCOUNT,
     ALKALI_CARTRIDGE_ACCOUNT,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT,
     OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT,
@@ -75,6 +76,7 @@ _ACCOUNT_TO_BIN: Mapping[str, str] = {
     "process.condensation_retained_holdup": "overhead_terminal_inventory",
     # Same bin as the train. A new yield bin would be a schema bump.
     # The census quotes the account ids, not this bin.
+    CROWN_ACCOUNT: "product_condensed",
     ALKALI_CARTRIDGE_ACCOUNT: "product_condensed",
     ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT: "product_condensed",
     "process.metal_phase": "metal_phase_retained",

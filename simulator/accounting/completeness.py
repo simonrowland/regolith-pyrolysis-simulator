@@ -19,6 +19,7 @@ from simulator.accounting.formulas import (
     resolve_species_formula,
 )
 from simulator.account_ids import (
+    CROWN_ACCOUNT,
     ALKALI_CARTRIDGE_ACCOUNT,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_LABEL,
@@ -57,6 +58,7 @@ _REQUIRED_CONTRACT_FIELDS = (
 _VAPOR_TERMINAL_OFFGAS_ACCOUNT = "terminal.offgas"
 _VAPOR_PRODUCT_ACCOUNTS = (
     "process.condensation_train",
+    CROWN_ACCOUNT,
     ALKALI_CARTRIDGE_ACCOUNT,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT,
     "process.overhead_gas",
@@ -92,6 +94,7 @@ TARGET_YIELD_PRODUCT_ACCOUNTS = tuple(dict.fromkeys((
     METAL_BOTTOM_POOL_ACCOUNT,
     METAL_FLOAT_LAYER_ACCOUNT,
     "process.condensation_train",
+    CROWN_ACCOUNT,
     "process.overhead_gas",
     *STAGE_COLLECTION_BACKING_ACCOUNTS,
 )))
@@ -1283,6 +1286,7 @@ def vapor_contract_completeness(
         )
     product_accounts = tuple(dict.fromkeys((
         *contract.product_accounts,
+        CROWN_ACCOUNT,
         _VAPOR_TERMINAL_OFFGAS_ACCOUNT,
     )))
     product_kg = _species_kg_by_accounts(queries, product_accounts)

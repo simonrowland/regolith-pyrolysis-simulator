@@ -34,6 +34,7 @@ from simulator.accounting.lots import (
 from simulator.account_ids import (
     ALKALI_CARTRIDGE_ACCOUNT,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT,
+    CROWN_ACCOUNT,
     CONDENSATION_RETAINED_HOLDUP_ACCOUNT,
     OXYGEN_CISTERN_LIQUID_INVENTORY_ACCOUNT,
     SOLID_CHAR_CARBON_ACCOUNT,
@@ -86,6 +87,7 @@ KNOWN_LEDGER_ACCOUNTS: frozenset[str] = frozenset({
     "process.cleaned_melt",
     "process.c7_al_credit",
     "process.condensation_train",
+    CROWN_ACCOUNT,
     ALKALI_CARTRIDGE_ACCOUNT,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT,
     CONDENSATION_RETAINED_HOLDUP_ACCOUNT,

@@ -5418,8 +5418,56 @@ def test_crown_limits_and_crossover():
             assert losses[2] - losses[0] <= 2.01e-8
 
 
+def test_c4_crown_is_condensed_product_without_wall_fouling():
+    from simulator.account_ids import CROWN_ACCOUNT
+    from simulator.accounting.queries import AccountingQueries
+    from simulator.accounting.yield_disposition import build_yield_disposition
+    from simulator.condensation import _simulator_purity_report
+    from simulator.runner import _wall_deposit_report_kg, _wall_fouling_report
+    from simulator.three_product_report import classify_products, build_product_story
+    from simulator.trace import wall_deposit_by_segment_species_kg
+
+    sim = _c4_crown_simulator()
+    ledger = sim.atom_ledger
+
+    def coating():
+        wall = _wall_deposit_report_kg(ledger.mol_by_account(), ledger.registry, {})
+        segments = wall_deposit_by_segment_species_kg(ledger)
+        return wall, segments, _wall_fouling_report(wall, wall_deposit_by_segment_species=segments)
+
+    before = coating()
+    products = sim.product_ledger()
+    for species in ("Mg", "Na", "K"):
+        ledger.load_external_mol("process.overhead_gas", {species: 1.0},
+                                 source="C4 emission", material_origin="feedstock")
+        sim._book_crown_exchange(
+            {"species": species, "mol": 0.1, "capture_mol": 0.9},
+            MOLAR_MASS[species] / 1000,
+        )
+    deposit = ledger.project_account_kg(CROWN_ACCOUNT)
+    queries = AccountingQueries(sim)
+    for sp in ("Mg", "Na", "K"):
+        assert deposit[sp] == pytest.approx(0.9 * MOLAR_MASS[sp] / 1000)
+        assert sim.product_ledger()[sp] == pytest.approx(products.get(sp, 0) + deposit[sp])
+        assert queries.condensation_totals_with_terminal_oxygen()[sp] == pytest.approx(deposit[sp])
+        assert queries.condensation_train_kg_cumulative()[sp] == pytest.approx(deposit[sp])
+    purity = _simulator_purity_report(sim)["mg_crown"]
+    assert purity["purity_fraction"] == pytest.approx(deposit["Mg"] / sum(deposit.values()))
+    assert set(purity["impurity_species_kg"]) == {"Na", "K"}
+    classified = classify_products(sim)
+    assert classified["ingots_metals"]["species_kg"] == {"Mg": deposit["Mg"]}
+    story = build_product_story(sim, terminal_rump_by_species={}, classification=classified)
+    assert set(story["off_spec_condensate"]["species_kg"]) == {"Na", "K"}
+    rows = build_yield_disposition(sim)["fraction_table"]["rows"]
+    for row in rows:
+        if row["element"] in deposit:
+            assert row["destination_mol_atoms"]["product_condensed"] == pytest.approx(0.9)
+    assert coating() == before
+    assert ledger.assert_balanced()
+
+
 def test_crown_deposit_returns_and_vents_over_three_hours():
-    from simulator.overhead import CROWN_ACCOUNT
+    from simulator.account_ids import CROWN_ACCOUNT
 
     sim = _c4_crown_simulator()
     ledger = sim.atom_ledger

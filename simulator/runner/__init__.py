@@ -107,7 +107,7 @@ from simulator.core import (
 from simulator.condensation import (
     KNUDSEN_REFUSAL_REASON,
     gram_lab_exposed_melt_area_bridge,
-    stage_purity_report,
+    _simulator_purity_report,
 )
 from simulator.cost_ledger import build_cost_rollup_diagnostic
 from simulator.diagnostics import (
@@ -1970,7 +1970,7 @@ class PyrolysisRun:
                 section="thermal_train_report",
             ),
             "stage_purity_report": _safe_failure_value(
-                lambda: _json_safe(stage_purity_report(sim.train)),
+                lambda: _json_safe(_simulator_purity_report(sim)),
                 section="stage_purity_report",
             ),
             "vapor_pressure_source_report": _safe_failure_value(
@@ -6223,7 +6223,7 @@ def _runner_failure_result(
         )
     stage_report = (
         _safe_failure_value(
-            lambda: _json_safe(stage_purity_report(sim.train)),
+            lambda: _json_safe(_simulator_purity_report(sim)),
             section="stage_purity_report",
         )
         if sim is not None
