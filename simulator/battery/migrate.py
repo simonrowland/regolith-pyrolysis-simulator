@@ -4501,13 +4501,21 @@ def observation_matches_source_tokens(
     return any(token in folded_id or token in folded_source for token in tokens)
 
 
+class _StoreObservations(dict[str, Observation]):
+    """Keep the evidence root with observations passed to payload writers."""
+
+    def __init__(self, root: Path, observations: Mapping[str, Observation] | None = None):
+        super().__init__(observations or {})
+        self.root = root
+
+
 def _load_migrated_observations(
     root: Path,
     tokens: tuple[str, ...] | None,
 ) -> dict[str, Observation]:
     """Load observation records without deserializing unrelated works."""
 
-    observations: dict[str, Observation] = {}
+    observations = _StoreObservations(root)
     for directory in (
         root / "data" / "literature" / "extracts-v2",
         root / "data" / "literature" / "observations-v2",

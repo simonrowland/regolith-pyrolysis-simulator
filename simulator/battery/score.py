@@ -181,6 +181,7 @@ from simulator.battery.migrate import (
     _COMPOSITION_COMPONENTS,
     _COMPOSITION_COMPONENTS_RETAINED_BY_DEFAULT,
     _CONVERSION_META,
+    _StoreObservations,
     FERRIC_FRACTION_RELATION,
     canonicalize_rail,
     iter_observation_store_paths,
@@ -24905,7 +24906,8 @@ def load_score_context(
         root, works=works, experiments=experiments, tokens=tokens
     )
     experiments = {**experiments, **preset_experiments}
-    observations = {**observations, **preset_observations}
+    observations = _StoreObservations(root, observations)
+    observations.update(preset_observations)
     return ScoreContext(
         works=works,
         experiments=experiments,
@@ -31611,9 +31613,7 @@ def write_headline_summary_from_payloads_json(
     resolver = _score_report_identity_resolver(
         observations,
         output_directory=path.parent,
-        identity_index=_observation_source_index(
-            observations or {}, root=path.parent.parent.parent
-        ),
+        identity_index=_observation_source_index(observations),
     )
     public_rows, _held_out_rows = partition_panel_rows(
         rows, resolver=resolver, catalog=catalog
@@ -31768,9 +31768,7 @@ def render_score_report_from_payloads(
     resolver = _score_report_identity_resolver(
         observations,
         output_directory=report_directory,
-        identity_index=_observation_source_index(
-            observations or {}, root=report_directory.parent.parent
-        ),
+        identity_index=_observation_source_index(observations),
     )
     unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
     combined = (*source_rows, *pin_failures, *status_diff, *unmapped_keys)

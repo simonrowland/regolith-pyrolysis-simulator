@@ -548,7 +548,9 @@ def _observation_source_index(
     normalized_index = {
         identity: tuple(sources) for identity, sources in sources_by_identity.items()
     }
-    return _ObservationSourceIndex(normalized_index, exact_index, root)
+    return _ObservationSourceIndex(
+        normalized_index, exact_index, root or getattr(observations, "root", None)
+    )
 
 
 def _reality_panel_identity_input_signature(

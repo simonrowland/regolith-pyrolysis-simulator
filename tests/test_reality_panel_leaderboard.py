@@ -8616,6 +8616,57 @@ def _write_complete_synthetic_panel_store(
     )
 
 
+def test_payload_writers_resolve_vapour_pins_from_store_not_destination(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from simulator.battery.pins import VAPOUR_PINS
+
+    root = tmp_path / "store"
+    _write_complete_synthetic_panel_store(
+        root,
+        "synthetic-independent",
+        public_observation_id="kems-012-sossi-2019",
+        public_locator_record="richter-et-al-2007",
+    )
+    evidence = root / "data" / VAPOUR_PINS.name
+    evidence.write_bytes(VAPOUR_PINS.read_bytes())
+    observations = score_module.load_score_context(root).observations
+    keys = {
+        f"vapour_rail_validation_pins::{species}::mass_spec"
+        for species in ("K", "Mg", "SiO")
+    }
+    pins = [pin for pin in load_pins()["pin_band_records"] if pin.old_key in keys]
+    assert len(pins) == 3
+    resolutions = []
+    build = score_module._score_report_identity_resolver
+
+    def capture(*args, **kwargs):
+        resolver = build(*args, **kwargs)
+        resolutions.append(tuple(resolver.source_class(pin) for pin in pins))
+        return resolver
+
+    monkeypatch.setattr(score_module, "_score_report_identity_resolver", capture)
+    for directory in (root / "data" / "battery", tmp_path):
+        directory.mkdir(exist_ok=True)
+        score_module.write_headline_summary_from_payloads_json(
+            (), directory / "summary.json", engines=(), observations=observations
+        )
+        report = render_score_report_from_payloads(
+            (), engines=(), hostname="fixture", observations=observations,
+            catalog=observations, pin_failures=[pin_to_plain(pin) for pin in pins],
+            output_directory=directory,
+        )
+        assert all(pin.key in report for pin in pins)
+    assert resolutions == [("public",) * 3] * 4
+
+    # The checkout still has the refs. A store without them must fail closed.
+    evidence.unlink()
+    score_module.write_headline_summary_from_payloads_json(
+        (), tmp_path / "summary.json", engines=(), observations=observations
+    )
+    assert resolutions[-1] == ("unresolvable",) * 3
+
+
 def test_default_resolver_tracks_redirected_vapour_evidence(
     tmp_path: Path, monkeypatch, fresh_default_panel_identity_resolver
 ) -> None:
