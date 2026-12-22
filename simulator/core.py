@@ -7797,7 +7797,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         # Capacity-shadow molar masses come directly from the same registry
         # used for the control inputs; the publisher returns controls only.
-        mass_species = set(pre_holdup) | {OXYGEN_SPECIES, "Fe"}
+        # A newly evolved vapour has zero initial holdup but still contributes
+        # q[kg/h] * dt[h] / M[kg/mol] mol to the trial pressure and mass.
+        # Include the gated batch before the solver freezes its species order.
+        mass_species = set(pre_holdup) | set(batch_flux_pressures or {}) | {OXYGEN_SPECIES, "Fe"}
         molar_masses = {
             species: resolve_catalog_species_formula(
                 species,
