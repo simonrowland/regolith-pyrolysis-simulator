@@ -22,7 +22,13 @@ from simulator.state import (
 
 
 MULTI_TICK_COUNT = 4
-ZERO_COVER_MASS_RATIO_REGEN = None
+# docs-private/research/2026-11-29-b1338/flux-drop-justification.md (duct)
+# and 2026-12-20-b1405/ruling.md (rule 4). Integrating p dp replaces inlet
+# pressure by (Pin+Pout)/2 in duct conductance. Near vacuum this halves C
+# at fixed Pin, raising the pressure needed for the forced SiO throughput.
+# Upstream capture depletes the downstream supply. The measured mass ratio
+# includes that flux-density loss as well as the 4.5/4.0 area gain.
+ZERO_COVER_MASS_RATIO_REGEN = 0.8410417029319671
 C0_ENDPOINT_SETPOINTS = {
     "temp_range_C": [20, 950],
     "dT_dt_C_per_hr": 200,
@@ -208,18 +214,12 @@ def test_cold_wall_segment_attribution_matches_configured_geometry_values(
             segment.wall_deposit_account: segment.surface_area_m2
             for segment in session.simulator.condensation_model.pipe_segments
         }
-        # Premise: commanded zero cover is floored to 1 Pa by
-        # simulator/overhead.py:1901, then this forced duct route sends
-        # 1 kg/hr SiO at 1700 C through the 0.12 m, 1 m Ar line. The
-        # fixed-flux solve classifies Kn at its trial total pressure;
-        # q=1 kg/hr /(44.084 g/mol * 3600 s/hr) is
-        # 6.31e-3 mol/s. At T=1973 K, the Poiseuille base
-        # S(P)=pi*(d/2)^4*P/(8*mu*L), C=S/(RT), and a small 900 C SiO
-        # sink give q=C(P)*(P-p_sink) a trial P about 35 Pa. The code's
-        # transitional Beskok factor is about 1.05 at that trial, shifting P
-        # only a few percent. The Ar hard-sphere mean-free path is
-        # 0.0489/P[Pa] m, so Kn=lambda/d is about 0.012: transitional
-        # (0.01 <= Kn < 10), not free molecular.
+        # At 1700 C, 1 kg/h SiO / (0.044084 kg/mol * 3600 s/h) gives
+        # q = 6.30e-3 mol/s. For the 0.12 m bore and 1 m length the
+        # viscous limit is q = pi*d^4*(Pin^2-Pout^2)/(256*mu*L*R*T).
+        # With Pout small this raises the old inlet-only estimate of
+        # ~35 Pa by sqrt(2). The Ar mean free path ~0.0489/P[Pa] m
+        # gives Kn ~0.008, far below the free molecular limit of 10.
         # Algebra: this route's viscous/transitional profile uses
         # p(xi)^2=p_in^2+(p_sink^2-p_in^2)*xi; only Kn>=10 uses a linear p
         # profile. It then applies p_local=p(xi)*(q_arriving/q_inlet) at
@@ -230,7 +230,7 @@ def test_cold_wall_segment_attribution_matches_configured_geometry_values(
         # below one when J_down/J_up < 4.0/4.5. Units: J is mol/(m2 s),
         # A is m2, M is kg/mol, and dt is s, yielding kg and a dimensionless
         # ratio. Limit: the approximate regime derivation applies to this
-        # forced flux and Ar line; the ratio remains pinned for controller regen.
+        # forced flux and Ar line.
         throat_m2 = session.simulator.overhead_model.initial_throat_area_m2
         assert segment_area_by_account[
             "process.wall_deposit_segment_stage_0_to_stage_1"
@@ -239,7 +239,6 @@ def test_cold_wall_segment_attribution_matches_configured_geometry_values(
             "process.wall_deposit_segment_stage_1_to_stage_2"
         ] == pytest.approx(throat_m2 * 4.5)
         assert 0.0 < downstream < upstream
-        assert ZERO_COVER_MASS_RATIO_REGEN is not None, "controller regen pending"
         assert downstream / upstream == pytest.approx(
             ZERO_COVER_MASS_RATIO_REGEN, rel=1.0e-9
         )
