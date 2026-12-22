@@ -17,7 +17,7 @@ from scripts import epoch_grind
 from scripts.seed_reduced_real_cache import payload_count
 from simulator.corpus_version import current_corpus_version
 import simulator.reduced_real_determinism as rrd
-from simulator.optimize.results_store import _encode_result_payload
+from simulator.optimize.results_store import _decode_result_payload, _encode_result_payload
 from simulator.reduced_real_determinism import (
     PT0_GATE_CURVE_CODEC_VERSION,
     PT1PersistentEquilibriumStore,
@@ -2297,13 +2297,14 @@ def test_epoch_child_cache_gate_receives_profile_strict_vapor_flag(
     assert calls == [
         {
             "db_path": manifest.jobs[0].out / "epoch-0001" / "cache.sqlite",
+            "decode_result_payload": _decode_result_payload,
             "context": "job-a:cache.sqlite",
             "strict_vapor_gate": True,
         }
     ]
 
 
-def test_epoch_strict_vapor_gate_defaults_to_production_decoder(
+def test_epoch_strict_vapor_gate_uses_production_decoder(
     tmp_path: Path,
 ) -> None:
     db_path = tmp_path / "cache.sqlite"
@@ -2349,17 +2350,19 @@ def test_epoch_strict_vapor_gate_defaults_to_production_decoder(
     with pytest.raises(epoch_grind.GrindSourceGateError, match="builtin_fallback"):
         epoch_grind.assert_strict_vapor_result_store(
             db_path,
+            _decode_result_payload,
             strict_vapor_gate=True,
         )
 
 
-def test_epoch_strict_vapor_gate_real_partial_uses_cache_path_first(
+def test_epoch_strict_vapor_gate_missing_cache(
     tmp_path: Path,
 ) -> None:
     missing_cache = tmp_path / "missing-cache.sqlite"
 
     assert epoch_grind.assert_strict_vapor_result_store(
         missing_cache,
+        _decode_result_payload,
     ) == {
         "rows": 0,
         "vapor_active_rows": 0,
