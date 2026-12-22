@@ -1031,7 +1031,12 @@ def test_finite_capacity_accumulator_off_is_p2_3_provider_parity(
         ))
 
     assert outcomes[1] == outcomes[0]
-    assert "o2_accumulated_mol" not in outcomes[0][0]
+    # The physical partition reports all four legs even with no cistern.
+    # Over 1 h the train takes 1 mol and relief takes (1000-900)/100 = 1
+    # mol. Zero storage capacity leaves 10-1-1 = 8 mol in the headspace.
+    diagnostic = outcomes[0][0]
+    assert diagnostic["o2_accumulated_mol"] == 0.0
+    assert diagnostic["o2_held_mol"] == pytest.approx(8.0)
 
 
 def test_full_cistern_resumes_relief_through_provider_and_ledger(
