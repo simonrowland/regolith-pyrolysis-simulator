@@ -78,9 +78,11 @@ def test_short_run_payload_and_ledger_match_rollback_baseline_golden():
         json.dumps(payload, sort_keys=True, indent=2, allow_nan=False) + "\n"
     ).encode("utf-8")
 
-    # Product-accounting now serializes source-account metal attribution and
-    # the separate unrecovered-phase report. Re-derived this runner payload
-    # from the production path; the authoritative ledger projection is stable.
+    # Compare both projections together. These two warm-up hours have
+    # no melt vapour, but the gas cover still sets Kn = lambda/L (m/m)
+    # and the share ledger reports tracked methods even on emptied lots.
+    # Projecting offgas O as stock [mol-atoms] * reagent share can round
+    # one ulp below the loaded amount. Gross flows remain unchanged.
     ledger = snapshot_atom_ledger(execution.simulator.atom_ledger)
     ledger_state = {
         "gross_account_flows": ledger.gross_account_flows(),
@@ -113,11 +115,12 @@ def test_short_run_payload_and_ledger_match_rollback_baseline_golden():
     # 9666fc129 plus the de32c69ca runner regen). Mars runs diverge between
     # the laptop and studio-3, so this digest is not a laptop re-run.
     # constack merge: repin on gate box
-    assert hashlib.sha256(payload_bytes).hexdigest() == (
-        "c747931509ada2c6f1c02b5a76cb4a2b8f5a81a5ef349f689470caa444cb48b7"
-    )
-    assert hashlib.sha256(ledger_bytes).hexdigest() == (
-        "c366b84c33ed81fb2a2c3c376df6cd20ac8366a5ae8e279d1679ba143a9bc4a3"
+    assert (
+        hashlib.sha256(payload_bytes).hexdigest(),
+        hashlib.sha256(ledger_bytes).hexdigest(),
+    ) == (
+        "c747931509ada2c6f1c02b5a76cb4a2b8f5a81a5ef349f689470caa444cb48b7",
+        "c366b84c33ed81fb2a2c3c376df6cd20ac8366a5ae8e279d1679ba143a9bc4a3",
     )
 
 
