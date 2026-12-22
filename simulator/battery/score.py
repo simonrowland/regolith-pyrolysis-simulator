@@ -710,9 +710,6 @@ _INTERNAL_ANALYTICAL_FEO_STANDARD = _ActivityStandard(
     name="JANAF-type",
     offset_j_mol=Decimal(0),
 )
-_OPENIMCC_DEFAULT_REDOX_PACK_DIGEST = (
-    "4beed3886a70ddda484fd2da46c1da74c8a0ea23dd8e6125cca4ecdadaf7cdbc"
-)
 
 
 def _source_value(sources: Sequence[str], prefix: str) -> str | None:
@@ -740,6 +737,7 @@ def _resolve_activity_standard(
     import openimcc
     from openimcc.liquid_reference import (
         NoJANAFLiquidReference,
+        feo_liquid_standard,
         parent_liquid_standard,
         parent_liquid_standard_offset,
     )
@@ -772,15 +770,15 @@ def _resolve_activity_standard(
         "openimcc-redox-pack:sha256:",
     )
     profile = None
+    redox_pack = None
     if parent == "FeO" and redox_pack_digest is not None:
-        if redox_pack_digest != _OPENIMCC_DEFAULT_REDOX_PACK_DIGEST:
+        redox_pack = load_profile("openimcc").redox_pack
+        if redox_pack_digest != redox_pack.canonical_digest:
             return None, ResidualRefusal(
                 RefusalReason.METRIC_DOMAIN,
                 {
                     "reason": "openimcc_feo_redox_pack_digest_mismatch",
-                    "expected_redox_pack_digest": (
-                        _OPENIMCC_DEFAULT_REDOX_PACK_DIGEST
-                    ),
+                    "expected_redox_pack_digest": redox_pack.canonical_digest,
                     "actual_redox_pack_digest": redox_pack_digest,
                 },
             )
@@ -807,7 +805,19 @@ def _resolve_activity_standard(
             )
 
     try:
-        standard = parent_liquid_standard(parent, profile)
+        if redox_pack is not None:
+            from openimcc.standards import pack_row_liquid_standards
+
+            # Fe + 1/2 O2 = FeO(l) gives ln a = ln K_Fe + 1/2 ln fO2.
+            # K_Fe uses this parent row. Equality of chemical potentials
+            # adds (G°_row - G°_JANAF)/RT to ln a, regardless of the melt.
+            row, = (r for r in redox_pack.rows
+                    if r.get("role") == "parent_reference" and r.get("complex") == "FeO(l)")
+            declared = pack_row_liquid_standards(redox_pack, str(row["row"]))[parent]
+            standard = feo_liquid_standard()
+        else:
+            standard = parent_liquid_standard(parent, profile)
+            declared = standard.standard_id
     except (KeyError, openimcc.ImccRefusal, ValueError) as exc:
         return None, ResidualRefusal(
             RefusalReason.METRIC_DOMAIN,
@@ -831,13 +841,17 @@ def _resolve_activity_standard(
         )
     from openimcc.gas import ImccGasTemperatureOutsideDomainError
 
-    # FeO offsets use the profile's actual condensate coefficients. If
-    # the melt declares the published Fe-019 liquid, evaluate its offset
-    # with that table after checking the producing gas identity above.
-    if profile is not None and parent == "FeO":
-        published = load_profile("published")
-        if standard.standard_id == parent_liquid_standard(parent, published).standard_id:
-            profile = replace(published, melt_pack=profile.melt_pack)
+    # Match the producer's declaration to a shipped FeO(l) row only
+    # after checking the auxiliary table identity used by the battery.
+    if parent == "FeO" and declared != feo_liquid_standard().standard_id:
+        profile = load_profile("published")
+        standard = feo_liquid_standard(profile)
+        if declared != standard.standard_id:
+            return None, ResidualRefusal(
+                RefusalReason.METRIC_DOMAIN,
+                {"reason": "openimcc_liquid_standard_offset_unavailable",
+                 "parent": parent, "standard": declared},
+            )
     explanation = ""
     try:
         try:

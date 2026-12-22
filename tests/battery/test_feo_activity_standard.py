@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from decimal import Decimal
 from hashlib import sha256
@@ -346,9 +347,43 @@ def distin_migration():
     return migrator.result
 
 
+@pytest.fixture(scope="module")
+def janaf_redox_pack():
+    from openimcc import redox
+    from openimcc.redox_pack import load_redox_pack
+
+    return load_redox_pack(Path(redox.__file__).parent / "data/packs/openimcc-redox-v1.json")
+
+
+def test_redox_fe019_parent_skips_the_default_melt_shift(monkeypatch, janaf_redox_pack):
+    from openimcc import profiles
+
+    default = profiles.load_profile("openimcc")
+    monkeypatch.setattr(type(default), "redox_pack", property(lambda self: janaf_redox_pack))
+    sources = (
+        f"openimcc-redox-pack:sha256:{janaf_redox_pack.canonical_digest}",
+        f"openimcc-condensate-table:sha256:{_CONDENSATE_DIGEST}",
+    )
+    _, _, _, prediction = _case(Engine.OPENIMCC, sources)
+    converted, refusal = score_module._canonicalize_activity_prediction(prediction)
+    assert refusal is None
+    assert converted.value == prediction.value
+    assert any("Fe-019 to JANAF Fe-019" in n.reason for n in converted.notices)
+
+
 def test_distin_closed_redox_residual_pins_converted_value_and_serialized_line(
-    distin_migration,
+    distin_migration, janaf_redox_pack, monkeypatch,
 ) -> None:
+    from openimcc import redox
+
+    raw = []
+    canonicalize = score_module._canonicalize_activity_prediction
+
+    def capture(prediction, **kwargs):
+        raw.append(prediction)
+        return canonicalize(prediction, **kwargs)
+
+    monkeypatch.setattr(score_module, "_canonicalize_activity_prediction", capture)
     observation = next(
         row
         for row in distin_migration.observations.values()
@@ -396,6 +431,18 @@ def test_distin_closed_redox_residual_pins_converted_value_and_serialized_line(
             "value_Pa": "0.02022084627693526699090953590",
         }
     }
+    # Fe(metal) + 1/2 O2 = FeO(l), with unit metal activity, gives
+    # ln a_FeO = ln K_Fe + 1/2 ln(fO2/bar) on each row's own basis.
+    producer = redox._load_default_redox_pack()
+    assert f"openimcc-redox-pack:sha256:{producer.canonical_digest}" in raw[0].coefficient_sources
+    temperature = float(score_module.temperature_of(candidate.identity))
+    assert temperature == 2153.15
+    condition = candidate.provenance["selected_oxygen_condition"]
+    fo2_bar = float(condition["value_Pa"]) / score_module.PA_PER_BAR
+    for pack, activity in ((producer, raw[0].value), (janaf_redox_pack, candidate.value.point)):
+        assert math.log(float(activity)) == pytest.approx(
+            redox._ln_k_fe(pack, temperature) + 0.5 * math.log(fo2_bar), abs=1e-10
+        )
     serialized = dumps_residual_line(residual, candidate).encode("utf-8")
     assert sha256(serialized).hexdigest() == _DISTIN_1880_RESIDUAL_SHA256
 
