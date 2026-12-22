@@ -360,6 +360,38 @@ def test_sossi_ti_only_cohort_still_evaluates_gas(monkeypatch) -> None:
     assert interval["comparable"] is False
 
 
+def test_sossi_internal_support_omission_is_not_an_unconfigured_parent(monkeypatch):
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    source = yaml.safe_load(SOURCE.read_text())
+    experiment = source["experiments"][0]
+    experiment_id = experiment["experiment_id"]
+    # Keep Ti active so every geometry integrates after the support probe.
+    monkeypatch.setattr(
+        battery, "internal_analytical_residue_vapor_pressure",
+        lambda **kwargs: SimpleNamespace(vapor_pressures_Pa={"Ti": 1.0e-8}),
+    )
+    prediction, = residue._predict_sossi_residue_cohort(
+        [experiment], yaml.safe_load((ROOT / "data/vapor_pressures.yaml").read_text()),
+        starting_trace_ppm_by_experiment={experiment_id: _starting_trace_ppm(source)},
+        buffered_fO2_log_by_experiment={experiment_id: -10.0},
+        engine="internal-analytical",
+    )
+    provenance = prediction.provenance
+    assert "Mn" not in prediction.channel_missing_elements
+    assert "MnO" not in provenance["not_modelled_oxides"]
+    assert "Mn" not in provenance["element_ppm_intervals"]
+    assert "Mn" in provenance["engine_omitted_channels_by_parent"]["MnO"]
+    assert "internal-analytical omitted" in provenance["engine_omission_notice"]
+    assert "LOWER BOUND" in provenance["engine_omission_notice"]
+    for geometry in _SOSSI_GEOMETRIES:
+        assert "Mn" in provenance["engine_omitted_channels_by_parent_by_geometry"][geometry]["MnO"]
+        assert provenance["engine_omitted_first_by_channel_by_geometry"][geometry]["Mn"] == {
+            "step": 1, "time_s": 0.0,
+        }
+
+
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
 def test_sossi_midrun_omission_keeps_earlier_trace_loss(monkeypatch) -> None:

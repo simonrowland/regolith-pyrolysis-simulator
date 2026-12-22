@@ -8,6 +8,7 @@ import math
 import multiprocessing
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
 from multiprocessing.util import Finalize
@@ -658,6 +659,13 @@ class _ResidueOmissionTrajectory:
     truncation_reason: str | None = None
     truncation_step: int | None = None
     knudsen_result: Any | None = None
+
+    def record_omissions(
+        self, missing: Iterable[str], parents: Mapping[str, str | None],
+    ) -> None:
+        for species in missing:
+            self.omitted_channels.add(species)
+            self.omitted_channels_by_parent[parents.get(species)].add(species)
 
 
 def _residue_any_trajectory_omitted(
@@ -2552,9 +2560,10 @@ def _openimcc_residue_omission_reason(
     first_omitted_by_channel: Mapping[str, Mapping[str, object]] | None = None,
     *,
     truncation_reason: str | None = None,
+    engine: str = "openimcc",
 ) -> str:
     detail = (
-        "openimcc omitted gas channels: "
+        f"{engine} omitted gas channels: "
         + ", ".join(sorted(set(omitted_channels)))
         + "; total mass loss / O-balance is a LOWER BOUND"
     )
@@ -3066,10 +3075,7 @@ def _make_residue_pressure_model(
                 engine_notices=engine_notices,
             )
             if not defer_omission_commit:
-                omitted_channels.update(missing)
-                for species in missing:
-                    parent = channel_parents.get(species)
-                    omitted_channels_by_parent[parent].add(species)
+                trajectory.record_omissions(missing, channel_parents)
                 _record_openimcc_residue_omissions(pressure_model)
             if missing and not defer_omission_commit:
                 from simulator.battery.enums import NoticeKind, Quantity
@@ -8288,6 +8294,9 @@ def _predict_sossi_residue_cohort(
             ResidueChannel(species, species, parent, alpha, source)
             for species, parent, alpha, source in selected_channels
         )
+        parents_by_species = {
+            channel.species: channel.parent_oxide for channel in channels
+        }
         missing_elements: list[str] = []
         pressure_cache: dict[tuple[tuple[str, float], ...], Mapping[str, float]] = {}
         pressure_notice_cache: dict[tuple[tuple[str, float], ...], tuple[str, ...]] = {}
@@ -8307,10 +8316,6 @@ def _predict_sossi_residue_cohort(
                 parent == "MnO"
                 for _species, parent, _reaction_parent, _reaction_o2 in gas_channels
             )
-            parents_by_species = {
-                channel.species: channel.parent_oxide for channel in channels
-            }
-
             def pressure_model_factory(
                 trajectory: _ResidueOmissionTrajectory,
             ) -> Callable[..., Mapping[str, float]]:
@@ -8419,10 +8424,7 @@ def _predict_sossi_residue_cohort(
                         log10_pO2_bar,
                         engine_notices=state_notices,
                     )
-                    trajectory.omitted_channels.update(omitted)
-                    for species in omitted:
-                        parent = parents_by_species.get(species)
-                        trajectory.omitted_channels_by_parent[parent].add(species)
+                    trajectory.record_omissions(omitted, parents_by_species)
                     available = getattr(
                         pressure_model, "engine_available_channels", None
                     )
@@ -8528,6 +8530,7 @@ def _predict_sossi_residue_cohort(
                     tuple(trajectory.omitted_channels),
                     tuple(sorted(trajectory.engine_notice_texts)),
                     first_omitted,
+                    engine=engine,
                 )
                 if trajectory.omitted_channels
                 else None
@@ -8539,13 +8542,16 @@ def _predict_sossi_residue_cohort(
             for species, pressure in initial_pressures.items()
             if math.isfinite(float(pressure)) and float(pressure) >= 0.0
         }
+        if engine == "internal-analytical":
+            missing = parents_by_species.keys() - pressure_species
+            support_trajectory.record_omissions(missing, parents_by_species)
+            for species in missing:
+                support_trajectory.first_by_channel[species] = {"step": 1, "time_s": 0.0}
+        # Configuration precedes the support probe, even for absent pressures.
+        configured_parents = {channel.parent_oxide for channel in channels}
         channels = tuple(
             channel for channel in channels if channel.species in pressure_species
         )
-        # An OpenIMCC channel missing even on the support probe was
-        # configured. It cannot also be a retained, unmodelled parent.
-        configured_parents = {channel.parent_oxide for channel in channels}
-        configured_parents.update(support_trajectory.omitted_channels_by_parent)
         missing_parent_oxides = set(inventory) - configured_parents
         missing_elements = [
             element
@@ -8595,9 +8601,8 @@ def _predict_sossi_residue_cohort(
             differences: list[float] = []
             buffer_exchange = 0.0
             while True:
-                pass_trajectory = (
-                    _ResidueOmissionTrajectory() if channels else support_trajectory
-                )
+                # Each refinement inherits the support omissions independently.
+                pass_trajectory = deepcopy(support_trajectory)
                 pressure_model = pressure_model_factory(pass_trajectory)
                 current_inventory = dict(inventory)
                 evaporated_mol: defaultdict[str, float] = defaultdict(float)
