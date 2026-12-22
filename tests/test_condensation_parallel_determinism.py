@@ -217,9 +217,10 @@ def test_cold_wall_segment_attribution_matches_configured_geometry_values(
         # At 1700 C, 1 kg/h SiO / (0.044084 kg/mol * 3600 s/h) gives
         # q = 6.30e-3 mol/s. For the 0.12 m bore and 1 m length the
         # viscous limit is q = pi*d^4*(Pin^2-Pout^2)/(256*mu*L*R*T).
-        # With Pout small this raises the old inlet-only estimate of
-        # ~35 Pa by sqrt(2). The Ar mean free path ~0.0489/P[Pa] m
-        # gives Kn ~0.008, far below the free molecular limit of 10.
+        # Studio 1, a42d1096b4 -> e9ea82df76: zero sinks, inlet pressure
+        # 42.455095 -> 60.040571 Pa (near sqrt(2) times higher), Kn
+        # 0.00959335 -> 0.00678352. Both solves are viscous. The integrated
+        # duct law moved the ratio from 0.8624642250049318 to 0.8410417029319671.
         # Algebra: this route's viscous/transitional profile uses
         # p(xi)^2=p_in^2+(p_sink^2-p_in^2)*xi; only Kn>=10 uses a linear p
         # profile. It then applies p_local=p(xi)*(q_arriving/q_inlet) at
