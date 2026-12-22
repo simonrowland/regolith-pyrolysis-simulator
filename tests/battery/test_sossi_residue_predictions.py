@@ -391,6 +391,53 @@ def test_sossi_internal_catalog_id_supplies_tio2_pressure(monkeypatch):
     assert "Ti" in provenance["element_ppm_intervals"]
 
 
+def test_sossi_scored_ti_keeps_proven_below_threshold_pressure(monkeypatch):
+    from simulator.battery.enums import Engine, NoticeKind, Quantity
+    from simulator.battery.score import (
+        _sossi_residue_prediction, load_score_context, quantity_token,
+    )
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    context = load_score_context(sources=("kems-012-sossi-2019",))
+    reference = next(
+        row for row in context.observations.values()
+        if quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and row.identity.species.formula == "Ti"
+        and row.admission.status.value == "admitted"
+    )
+    response = SimpleNamespace(
+        vapor_pressures_Pa={"TiO": 1.0e-8, "TiO2_gas": 1.0e-8},
+        diagnostics={"vapor_pressure_diagnostic": {
+            "below_reporting_threshold_omissions": {
+                "Ti": {
+                    "species": "Ti", "reporting_threshold_Pa": 1.0e-15,
+                    "computed_pressure_Pa": 2.0e-17,
+                }
+            }
+        }},
+    )
+    monkeypatch.setattr(
+        battery, "internal_analytical_residue_vapor_pressure", lambda **kwargs: response,
+    )
+
+    def predict():
+        return _sossi_residue_prediction(
+            context, reference, Engine.INTERNAL_ANALYTICAL, {},
+            selected_experiment_ids=frozenset({reference.experiment_id.rsplit("::", 1)[-1]}),
+        )
+
+    prediction = predict()
+    assert prediction.value is not None, prediction.refusal_detail
+    assert any(
+        notice.kind is NoticeKind.INPUT_OMITTED
+        and "Ti pressure omitted below reporting threshold" in notice.reason
+        and "computed_pressure_Pa=2e-17" in notice.reason
+        for notice in prediction.notices
+    )
+    response.diagnostics.clear()
+    assert predict().refusal_detail["reason"] == "engine_omitted_channel:Ti"
+
+
 def test_sossi_internal_support_omission_is_not_an_unconfigured_parent(monkeypatch):
     # Keep Ti active so every geometry integrates after the support probe.
     prediction = _sossi_internal_prediction(

@@ -649,6 +649,7 @@ class _ResidueOmissionTrajectory:
     )
     engine_notice_texts: set[str] = field(default_factory=set)
     omission_notices: list[Any] = field(default_factory=list)
+    noticed_pressure_omissions: set[str] = field(default_factory=set)
     below_threshold_flux_omission_notices: list[Any] = field(default_factory=list)
     below_threshold_flux_records: defaultdict[str, list[dict[str, Any]]] = field(
         default_factory=lambda: defaultdict(list)
@@ -675,6 +676,7 @@ def _residue_any_trajectory_omitted(
     return any(trajectory.omitted_channels for trajectory in trajectories.values())
 
 
+_SOSSI_PRESSURE_ORIGIN = "Sossi residue pressure adapter"
 _BELOW_THRESHOLD_FLUX_ORIGIN = "provider:builtin_hkl:below_threshold_flux_excluded"
 
 
@@ -684,25 +686,22 @@ def _below_threshold_flux_notice_records_by_geometry(
     exclude: Sequence[str] = (),
 ) -> dict[str, list[dict[str, str]]]:
     excluded = set(exclude)
-    return {
-        geometry: [
+    result = {}
+    for geometry, trajectory in trajectories.items():
+        if geometry in excluded:
+            continue
+        records = [
             {
                 "kind": str(notice.kind.value),
                 "reason": str(notice.reason),
                 "origin": str(notice.origin),
             }
             for notice in trajectory.below_threshold_flux_omission_notices
-            if getattr(notice, "origin", None)
-            == _BELOW_THRESHOLD_FLUX_ORIGIN
+            if notice.origin in {_BELOW_THRESHOLD_FLUX_ORIGIN, _SOSSI_PRESSURE_ORIGIN}
         ]
-        for geometry, trajectory in trajectories.items()
-        if geometry not in excluded
-        and any(
-            getattr(notice, "origin", None)
-            == _BELOW_THRESHOLD_FLUX_ORIGIN
-            for notice in trajectory.below_threshold_flux_omission_notices
-        )
-    }
+        if records:
+            result[geometry] = records
+    return result
 
 
 @dataclass(frozen=True)
@@ -2451,22 +2450,26 @@ def _omission_proof(record: object) -> tuple[float, float] | None:
     return threshold_pa, computed_pa
 
 
+def _residue_pressure_formula(
+    channel: str, catalog_formulas: Mapping[str, str] | None,
+) -> str:
+    if catalog_formulas is not None:
+        return catalog_formulas.get(channel, channel)
+    from simulator.diagnostic_helpers.binary_pot_battery import _gas_formula_for_oxygen_balance
+
+    return _gas_formula_for_oxygen_balance(channel)
+
+
 def _residue_pressures_by_formula(
     published: Mapping[str, float],
     catalog_formulas: Mapping[str, str] | None = None,
 ) -> dict[str, float]:
-    from simulator.diagnostic_helpers.binary_pot_battery import (
-        _OxygenBalanceRefusal,
-        _gas_formula_for_oxygen_balance,
-    )
+    from simulator.diagnostic_helpers.binary_pot_battery import _OxygenBalanceRefusal
 
     pressures = {}
     for channel, pressure in published.items():
         try:
-            formula = (
-                catalog_formulas.get(channel, channel) if catalog_formulas is not None
-                else _gas_formula_for_oxygen_balance(channel)
-            )
+            formula = _residue_pressure_formula(channel, catalog_formulas)
         except _OxygenBalanceRefusal as exc:
             raise ResidueInventoryRefusal(exc.reason_code, str(exc)) from exc
         if formula in pressures:
@@ -2482,6 +2485,9 @@ def _translate_recorded_pressure_omissions(
     notices: list[Any],
     records_out: dict[str, dict[str, Any]],
     noticed: set[str],
+    *,
+    catalog_formulas: Mapping[str, str] | None = None,
+    origin: str = "Knudsen residue pressure adapter",
 ) -> None:
     """Turn only provider-recorded below-threshold omissions into zero pressure.
 
@@ -2499,10 +2505,7 @@ def _translate_recorded_pressure_omissions(
         return
     from simulator.battery.enums import NoticeKind, Quantity
     from simulator.battery.records import Notice
-    from simulator.diagnostic_helpers.binary_pot_battery import (
-        _OxygenBalanceRefusal,
-        _gas_formula_for_oxygen_balance,
-    )
+    from simulator.diagnostic_helpers.binary_pot_battery import _OxygenBalanceRefusal
 
     for key, record in omissions.items():
         proof = _omission_proof(record)
@@ -2511,7 +2514,7 @@ def _translate_recorded_pressure_omissions(
         if str(record.get("species")) != str(key):
             continue
         try:
-            formula = _gas_formula_for_oxygen_balance(key)
+            formula = _residue_pressure_formula(key, catalog_formulas)
         except _OxygenBalanceRefusal:
             continue
         if formula not in required or formula in pressures:
@@ -2543,7 +2546,7 @@ def _translate_recorded_pressure_omissions(
                     "provenance=BuiltinVaporPressureProvider."
                     "below_reporting_threshold_omissions"
                 ),
-                origin="Knudsen residue pressure adapter",
+                origin=origin,
             )
         )
 
@@ -8493,9 +8496,16 @@ def _predict_sossi_residue_cohort(
                         ),
                         include_diagnostic_shadows=False,
                     )
-                    return _residue_pressures_by_formula(
+                    pressures = _residue_pressures_by_formula(
                         response.vapor_pressures_Pa, catalog_formulas
                     )
+                    _translate_recorded_pressure_omissions(
+                        pressures, response, set(parents_by_species),
+                        trajectory.below_threshold_flux_omission_notices, {},
+                        trajectory.noticed_pressure_omissions,
+                        catalog_formulas=catalog_formulas, origin=_SOSSI_PRESSURE_ORIGIN,
+                    )
+                    return pressures
 
                 pressure_model._residue_omission_trajectory = trajectory
                 return pressure_model
