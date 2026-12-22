@@ -36,6 +36,7 @@ DISCLOSURE_CARRYING = frozenset({
     "store:simulator/evaporation.py:_freeze_gate_held_curve_record",
     "attr:simulator/evaporation.py:_freeze_gate_shared_curve_cache",
     "store:simulator/battery/residue.py:pressure_cache",
+    "store:simulator/battery/residue.py:pressure_notice_cache",
     "store:simulator/battery/residue.py:pressure_state_cache",
     "store:simulator/battery/score_run.py:residue_prediction_cache",
     "store:simulator/battery/score.py:residue_prediction_cache",
@@ -251,7 +252,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:residue_prediction_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 19771,
+        "line": 19823,
         "kind": 'store',
         "name": 'residue_prediction_cache',
         "carries_disclosure": True,
@@ -515,7 +516,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_e15_binding_log10_k': {
         "path": 'simulator/battery/score.py',
-        "line": 26183,
+        "line": 26339,
         "kind": 'lru',
         "name": '_e15_binding_log10_k',
         "carries_disclosure": False,
@@ -547,7 +548,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_literature_extract': {
         "path": 'simulator/battery/score.py',
-        "line": 20804,
+        "line": 20931,
         "kind": 'lru',
         "name": '_literature_extract',
         "carries_disclosure": False,
@@ -555,7 +556,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_printed_run_inputs': {
         "path": 'simulator/battery/score.py',
-        "line": 20917,
+        "line": 21044,
         "kind": 'lru',
         "name": '_printed_run_inputs',
         "carries_disclosure": False,
@@ -915,15 +916,23 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 6265,
+        "line": 8276,
         "kind": 'store',
         "name": 'pressure_cache',
         "carries_disclosure": True,
         "how": 'OpenIMCC Sossi pressures. _cached_pressure_hit calls accept_stored_memo. No active registry means the row is not stored.',
     },
+    'store:simulator/battery/residue.py:pressure_notice_cache': {
+        "path": 'simulator/battery/residue.py',
+        "line": 8277,
+        "kind": 'store',
+        "name": 'pressure_notice_cache',
+        "carries_disclosure": True,
+        "how": 'Sossi OpenIMCC state notices keyed by sorted composition at fixed temperature and policy. Each trajectory replays notices before oxygen pressure scaling. Discarded with pressure_cache at cohort return.',
+    },
     'store:simulator/battery/residue.py:pressure_state_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 1623,
+        "line": 2957,
         "kind": 'store',
         "name": 'pressure_state_cache',
         "carries_disclosure": True,
@@ -931,7 +940,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:_row_metadata_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 30967,
+        "line": 31123,
         "kind": 'store',
         "name": '_row_metadata_cache',
         "carries_disclosure": False,
@@ -1283,7 +1292,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_catalog_score_rows': {
         "path": 'simulator/battery/score.py',
-        "line": 16777,
+        "line": 16829,
         "kind": 'lru',
         "name": '_catalog_score_rows',
         "carries_disclosure": False,
