@@ -62,6 +62,7 @@ from simulator.battery.pins import (
     PinBandRecord,
     PinChannel,
     load_pins,
+    migrate_pin_records,
     pin_failures,
     pin_to_plain,
 )
@@ -3924,6 +3925,38 @@ def test_vaporock_pins_do_not_resolve_as_species_locators() -> None:
     assert failures == [
         {"reason": "no_live_residual_for_reference", "unattributed_unmatched_count": 10}
     ]
+
+
+def test_vapour_pin_evidence_resolves_against_real_catalog() -> None:
+    catalog, index = _load_reality_panel_observation_index(
+        leaderboard_module.ROOT,
+        sources=("kems-012-sossi-2019", "richter-et-al-2007", "kems-022-demaria-1971"),
+    )
+    resolver = _build_identity_resolver(catalog, identity_index=index)
+    migrated = {row["key"]: row for row in migrate_pin_records()["pin_band_records"]}
+    pins = {
+        record.old_key: record
+        for record in load_pins()["pin_band_records"]
+        if record.key.startswith("vapour_rail_validation_pins::")
+    }
+    for record in pins.values():
+        assert migrated[record.key]["aliases"] == list(record.aliases)
+
+    for species, source in (
+        ("K", "kems-012-sossi-2019"),
+        ("Mg", "richter-et-al-2007"),
+        ("SiO", "richter-et-al-2007"),
+    ):
+        pin = pins[f"vapour_rail_validation_pins::{species}::mass_spec"]
+        original = replace(pin, aliases=(pin.old_key,))
+        assert resolver.resolve(original).source_class == "unresolvable"
+        expected = resolver.resolve({"source_id": source})
+        assert expected.source_class in {"public", "held-out"}
+        assert expected.source_id == source
+        assert resolver.resolve(pin) == expected
+
+    na = pins["vapour_rail_validation_pins::Na::mass_spec"]
+    assert resolver.resolve(na).source_class != "public"
 
 
 def test_committed_public_pin_keys_have_explicit_unresolved_reasons(

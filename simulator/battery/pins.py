@@ -988,6 +988,20 @@ def tombstone_for_changed_identity(old: PinBandRecord, *, new_key: str) -> PinBa
     )
 
 
+def _vapour_pin_identities(
+    species: str, channel: str, validation: Mapping[str, Any]
+) -> tuple[str, str, dict[str, str]]:
+    """Qualify synthetic pins by their direct literature extract references."""
+    old_key = f"vapour_rail_validation_pins::{species}::{channel}"
+    key = f"{old_key}::p_sat::vapour::{channel}"
+    sources = {}
+    for ref in validation.get("evidence_refs", ()):
+        path = Path(ref)
+        if path.parent == Path("data/literature/extracts") and path.suffix == ".yaml":
+            sources[f"{path.stem}::{old_key}"] = path.stem
+    return old_key, key, sources
+
+
 def migrate_pin_records(root: Path | None = None) -> dict[str, Any]:
     """Lift existing pin sets into pin_band_records + exhaustive key_map."""
 
@@ -1082,15 +1096,18 @@ def migrate_pin_records(root: Path | None = None) -> dict[str, Any]:
                     pinned = _dec(payload.get("pinned_residual_dex"))
                     if pinned is None:
                         continue
-                    old_key = f"vapour_rail_validation_pins::{species}::{engine}"
-                    new_key = f"{old_key}::p_sat::vapour::{engine}"
-                    key_map[old_key] = new_key
+                    old_key, new_key, sources = _vapour_pin_identities(
+                        species, engine, payload
+                    )
+                    aliases = (old_key, *sources)
+                    for alias in aliases:
+                        key_map[alias] = new_key
                     records.append(
                         PinBandRecord(
                             key=new_key,
                             expected_outcome=ResidualStatus.MATCH.value,
                             evidence="data/vapour_rail_validation_pins.yaml",
-                            aliases=(old_key,),
+                            aliases=aliases,
                             centre=Decimal("0"),
                             metric_operation=MetricOperation.DEX.value,
                             metric_unit="dimensionless",

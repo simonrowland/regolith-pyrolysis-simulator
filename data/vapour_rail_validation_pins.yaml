@@ -197,6 +197,7 @@ species:
         # old max 0.886056648; Yu residuals were lower and not ceiling-setting.
         pinned_residual_dex: 0.8860566476931632
         evidence_refs:
+          - data/literature/extracts/kems-012-sossi-2019.yaml
           - tests/chemistry/extract_store_reproduction_residual_baselines.yaml
           - docs/model-limitations.md#extract-store-reproduction-battery
           - validation-data/pin-evidence/k_mass_spec_form_liquid_2026-08-09.yaml
@@ -244,6 +245,7 @@ species:
         # SIGN: form exclusion removes a subliquidus/mixed ceiling, not a Pref retune.
         pinned_residual_dex: 0.5202907093862962
         evidence_refs:
+          - data/literature/extracts/richter-et-al-2007.yaml
           - tests/chemistry/extract_store_reproduction_residual_baselines.yaml
           - docs/model-limitations.md#extract-store-reproduction-battery
           - validation-data/pin-evidence/mg_mass_spec_form_liquid_2026-08-09.yaml
@@ -613,6 +615,7 @@ species:
         # is Richter 2007 SiO-CaI at 2173 K, 0.212143461 dex.
         pinned_residual_dex: 0.21214346131136663
         evidence_refs:
+          - data/literature/extracts/richter-et-al-2007.yaml
           - tests/chemistry/extract_store_reproduction_residual_baselines.yaml
           - docs/model-limitations.md#extract-store-reproduction-battery
           - validation-data/pin-evidence/sio_mass_spec_form_liquid_2026-08-09.yaml

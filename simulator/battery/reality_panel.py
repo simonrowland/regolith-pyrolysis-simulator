@@ -8,7 +8,7 @@ import json
 import os
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -790,6 +790,22 @@ class _RealityPanelIdentityResolver:
                             or resolution.source_id,
                         )
 
+    @cached_property
+    def _vapour_aliases(self) -> dict[str, dict[str, str]]:
+        from simulator.battery.pins import VAPOUR_PINS, _vapour_pin_identities, load_yaml
+
+        # Only bind aliases backed by the pin evidence. A supplied alias alone
+        # must never make an unrelated synthetic key public.
+        aliases = {}
+        for species, body in load_yaml(VAPOUR_PINS)["species"].items():
+            for channel, validation in body.get("validations", {}).items():
+                if "pinned_residual_dex" not in validation:
+                    continue
+                old_key, key, sources = _vapour_pin_identities(species, channel, validation)
+                for alias, source in sources.items():
+                    aliases[alias] = dict.fromkeys((alias, old_key, key), source)
+        return aliases
+
     def _matching_sources(
         self,
         identity: str,
@@ -832,6 +848,10 @@ class _RealityPanelIdentityResolver:
         rows = (row,) if matched_row is None else (row, matched_row)
         for candidate in rows:
             values = _row_identifier_values(candidate)
+            evidence_sources = {}
+            for form, alias in values:
+                if form == "alias" and "::vapour_rail_validation_pins::" in alias:
+                    evidence_sources.update(self._vapour_aliases.get(alias, {}))
             comparison_row = (
                 isinstance(candidate, Mapping)
                 and "reference_id" in candidate
@@ -857,9 +877,10 @@ class _RealityPanelIdentityResolver:
                     and exact_comparison.source_class != "unresolvable"
                 )
                 identity_matches: list[tuple[str, tuple[str, ...], Any]] = []
-                for identity in dict.fromkeys(
-                    (value, *_normalized_identity_values(value))
-                ):
+                identities = (value, *_normalized_identity_values(value))
+                if value in evidence_sources:
+                    identities += (evidence_sources[value],)
+                for identity in dict.fromkeys(identities):
                     if identity == value and (
                         exact_sources or exact_registry_hit or exact_comparison_match
                     ):
