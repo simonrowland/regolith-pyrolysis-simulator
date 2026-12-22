@@ -108,6 +108,12 @@ def _net_evaporation_pressure_Pa(pressure_Pa: float, background_pressure_Pa: flo
     return max(0.0, pressure_Pa - background_pressure_Pa)
 
 
+class _ResiduePressures(dict[str, float]):
+    """Equilibrium Pa with the FeO activity evaluated at this same trial pO2."""
+
+    feo_activity: float | None = None
+
+
 def _solve_vacuum_oxygen_balance(
     pressure_model: Callable[[float], Mapping[str, float]],
     channels: Sequence[_VacuumOxygenChannel],
@@ -272,8 +278,24 @@ def _solve_vacuum_oxygen_balance(
     if bracket_boundary != "lower":
         probe_low = max(low, root - 0.1)
         probe_high = root + 0.1
-        lower_pressures = evaluate(probe_low)[1]
-        upper_pressures = evaluate(root + 0.1)[1]
+
+        def probe(logp: float) -> dict[str, float]:
+            trial = pressure_model(logp)
+            checked = evaluate(logp, trial)[1]
+            if isinstance(trial, _ResiduePressures) and checked.get("Fe", 0.0) > 0:
+                # FeO(l) ⇌ Fe(g) + ½ O2(g), K = (p_Fe/p°) sqrt(pO2/p°) / a_FeO.
+                # IA also varies intrinsic redox at each trial. At fixed T,
+                # Δlog p_Fe = Δlog a_FeO − ½ Δlog pO2. Divide out the measured
+                # activity only on these probe copies. A constant activity
+                # cancels, and the root and flux still use the original Pa.
+                activity = trial.feo_activity
+                if activity is None or not math.isfinite(activity) or activity <= 0:
+                    raise ValueError("invalid ferrous activity for Fe pressure law")
+                checked["Fe"] /= activity
+            return checked
+
+        lower_pressures = probe(probe_low)
+        upper_pressures = probe(probe_high)
         for channel in active_channels:
             pressure = pressures[channel.species]
             if pressure <= 1.0e-300:
