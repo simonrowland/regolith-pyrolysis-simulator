@@ -39,17 +39,15 @@ CONFIGURED_OWNER_PN2_ANCHORS = {
     # SiO parcel is refused, leaving a Fe-only receipt (100 wt%, no SiO2).
     "stage_3_Fe_wt_pct": 100.0,
 }
-# Regen the corrected owner carrier run on the studio. Green's configured
-# owner golden was 0.02310574860646939 kg/h; the configless fallback was
-# 0.02824157889055116 kg/h.
-OWNER_SIO_FLUX_KG_HR_REGEN = None
-# REGEN-PENDING: hypothetical LOW-row illustration, not this owner's measured
-# SiO flux. A hypothetical n_SiO=1.013e-3 mol/h is 4.466e-5 kg/h by
-# M(SiO)=0.044084 kg/mol and co-evolves 0.5*n_SiO=5.07e-4 mol/h O2. With
-# 3.6e-6 mol/h inlet O2 and about 38.1 mol/h total flow at 10.000001 mbar,
-# this illustration gives pO2,surface about 1.3402e-7 bar, not 1e-9 bar.
-# The controller will regenerate the owner and dependent goldens from the
-# corrected self-consistent flux.
+# docs-private/research/2026-11-29-b1338/flux-drop-justification.md (owner)
+# and 2026-12-20-b1405/ruling.md amendment 1. At 1650 C coproduct O2
+# suppresses SiO via Peq ~ pO2**(-1/2), and finite sweep limits escape.
+# On Studio 1, 184ebbc677 -> 8281a0aab7 corrected carrier oxygen references
+# and sink selection. Surface pO2 fell 5.604227 -> 5.580792 Pa, raising
+# Peq from 0.01801562 to 0.01805341 Pa. With zero sink, q=K*C*Peq/(K+C)
+# rose from 1.4870943e-7 to 1.4902337e-7 mol/s. After inventory depletion,
+# q*0.044084*3600 rose from 2.3600542165904898e-5 kg/h to the value below.
+OWNER_SIO_FLUX_KG_HR_REGEN = 2.365036601325711e-05
 # Configless fallback, not canonical. Used when the consumed curve did not
 # come from the gate liquid-fraction path.
 CONFIGLESS_FALLBACK_NOT_CANONICAL = {
@@ -1010,7 +1008,6 @@ def test_owner_pn2_anchor_reports_current_certification_state(
     # compare owner kg/h directly at rel 1e-8; it is not reconstructed from q.
     # Units are kg/h. Limit: green values above describe old source pins and
     # cannot substitute for the corrected owner receipt.
-    assert OWNER_SIO_FLUX_KG_HR_REGEN is not None, "controller regen pending"
     assert owner["SiO_flux_kg_hr"] == pytest.approx(
         OWNER_SIO_FLUX_KG_HR_REGEN,
         rel=1.0e-8,
@@ -1410,8 +1407,8 @@ def test_distilled_golden_fixture_matches_current_anchors(
         rel=0.0,
         abs=1e-9,
     )
-    # REGEN-PENDING: the owner SiO magnitude and pO2 suppression slice still
-    # carry green's pre-fix values; the controller will regenerate those pins.
+    # The archived pO2 slice predates the coupled solve. The owner magnitude
+    # is pinned separately against the solved carrier row.
     for slice_name in (
         "dose_reduction_slice",
         "pN2_monotonic_slice",
