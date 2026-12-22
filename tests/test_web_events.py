@@ -4079,8 +4079,14 @@ def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes():
     ).hexdigest()
     # t-220 changes only /per_hour_summary[0]/mass_balance_pct here:
     # 1.1368683772161604e-14 (green) -> 0.0 (ledger closure).
+    # b-1307 on green b877d66d69, leaf diff of this payload against green:
+    # 0 values changed, 4 empty containers removed, 738 leaves added. All
+    # additions are disclosure: law disclosures (run_metadata 427,
+    # per_hour_summary 81), Fe / FeO_association_gas diagnostic admission
+    # notices and anchor refs, MnO_gas extrapolation notices, and the redox
+    # liquid-fraction gate's certified band, authority and magemin_sourced.
     assert actual_sha256 == (
-        "b77bab3218a5085224226afcd5759ed35879248a5ab3794ac7f1e31d6cc0af28"
+        "04cdd1a6dd9d33ecdebba85a067d86543625cbef3c061bc64b57220118cb917e"
     )
 
 
