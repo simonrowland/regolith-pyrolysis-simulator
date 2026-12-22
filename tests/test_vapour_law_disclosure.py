@@ -2824,6 +2824,7 @@ def test_disclosure_survives_every_publication_point(
                 state=SimpleNamespace(
                     is_value=True,
                     value=SimpleNamespace(
+                        basis="printed_oxides",
                         components=(("SiO2", 1.0),),
                         amount_basis="mole_fraction",
                     ),

@@ -23465,6 +23465,11 @@ def test_magemin_typed_lifecycle_reason_survives_battery_score(
         bench_module,
         "_activity_request_for_engine_with_bench",
         lambda *_args, **_kwargs: SimpleNamespace(
+            provenance={
+                "output_routes": {
+                    "composition_mol": {"route": "normalized_printed_composition"}
+                }
+            },
             payload={
                 "composition_mol": {
                     "SiO2": Decimal("0.55"),
@@ -23634,6 +23639,11 @@ def test_magemin_bridge_runtime_error_stays_engine_defect_in_score(
         bench_module,
         "_activity_request_for_engine_with_bench",
         lambda *_args, **_kwargs: SimpleNamespace(
+            provenance={
+                "output_routes": {
+                    "composition_mol": {"route": "normalized_printed_composition"}
+                }
+            },
             payload={
                 "composition_mol": {
                     "SiO2": Decimal("0.55"),
