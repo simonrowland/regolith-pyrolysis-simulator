@@ -521,6 +521,7 @@ def test_labparam_richter_initial_weight_mg_reaches_sample_mass_kg(tmp_path: Pat
 
 _RICHTER_STARTING_EXPERIMENTS = (
     "cai-r3-12",
+    "cai-r-13",
     "cai-r-16",
     "cai-r-14",
     "cai-r-15",

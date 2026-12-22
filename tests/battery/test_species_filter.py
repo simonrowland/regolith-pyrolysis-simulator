@@ -276,6 +276,7 @@ def test_filtered_cli_keeps_published_artifacts_and_labels_subset(
         score_mod.write_residuals_jsonl((), {}, path.with_name(path.name + ".partial"))
         aggregate = SimpleNamespace(
             scored_count=0,
+            reality_panel=None,
             summary_payload=lambda _store_stamp: {
                 "records": [{"tier": "measured", "n": 2}]
             },
@@ -383,7 +384,9 @@ def test_unfiltered_cli_preserves_summary_bytes_and_completion_line(
             (), {}, path.with_name(path.name + ".partial")
         )
         aggregate = SimpleNamespace(
-            scored_count=0, summary_payload=lambda _store_stamp: payload
+            scored_count=0,
+            reality_panel=None,
+            summary_payload=lambda _store_stamp: payload,
         )
         metadata = SimpleNamespace(
             family_band_values={},

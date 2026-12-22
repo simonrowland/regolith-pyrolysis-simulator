@@ -11,6 +11,7 @@ import pytest
 import yaml
 
 import engines.builtin.fe_redox_respeciation as fe_redox_respeciation
+from engines.builtin._common import FERRIC_FIRST_METAL_SUPPRESSED_CODE
 from engines.builtin.ca_aluminothermic_step import BuiltinCaAluminothermicStepProvider
 from simulator.account_ids import (
     C7_AL_CREDIT_ACCOUNT,
@@ -3522,6 +3523,181 @@ def test_c3_na_cr_ti_source_term_scales_each_target_oxide() -> None:
     assert sim._cleaned_melt_reduction_source_terms_from_transition(
         transition, label=label,
     ) == {}
+
+
+def test_c3_na_ferric_only_full_reduction_has_nonzero_source_term() -> None:
+    sim = _make_custom_feedstock_sim(
+        {
+            "ferrous_melt": {
+                "label": "Ferrous melt for ferric reduction test",
+                "composition_wt_pct": {"FeO": 1.0, "SiO2": 99.0},
+            }
+        },
+        "ferrous_melt",
+    )
+    formula_mass_kg_per_mol = {
+        species: resolve_species_formula(
+            species, sim.species_formula_registry
+        ).molar_mass_kg_per_mol()
+        for species in ("FeO", "Fe2O3", "Na", "Na2O", "Fe")
+    }
+    ferrous_mol = sim.atom_ledger.mol_by_account("process.cleaned_melt")["FeO"]
+    ferric_mol = 1.0
+    sim.atom_ledger.load_external_mol(
+        "process.cleaned_melt",
+        {"Fe2O3": ferric_mol},
+        source="ferric-only leg source test",
+        material_origin="feedstock",
+    )
+    sim.atom_ledger.load_external_mol(
+        "process.reagent_inventory",
+        {"Na": 2.0 * ferrous_mol + 7.0 * ferric_mol},
+        source="sodium for FeO removal and ferric source test",
+        material_origin="reagent",
+    )
+
+    original_feo_reduction = LedgerTransition(
+        name="remove_original_feo_before_ferric_full_reduction",
+        debits=(
+            MaterialLot(
+                "process.cleaned_melt",
+                {"FeO": ferrous_mol * formula_mass_kg_per_mol["FeO"]},
+            ),
+            MaterialLot(
+                "process.reagent_inventory",
+                {"Na": 2.0 * ferrous_mol * formula_mass_kg_per_mol["Na"]},
+            ),
+        ),
+        credits=(
+            MaterialLot(
+                "process.cleaned_melt",
+                {"Na2O": ferrous_mol * formula_mass_kg_per_mol["Na2O"]},
+            ),
+            MaterialLot(
+                "process.metal_phase",
+                {"Fe": ferrous_mol * formula_mass_kg_per_mol["Fe"]},
+            ),
+        ),
+    )
+    original_feo_reduction.validate_conservation(
+        sim.species_formula_registry,
+        mass_tolerance_kg=1e-12,
+        atom_tolerance_mol=1e-12,
+        relative_tolerance=1e-12,
+    )
+    sim.atom_ledger.apply(original_feo_reduction)
+    assert sim.atom_ledger.mol_by_account("process.cleaned_melt").get(
+        "FeO", 0.0
+    ) == pytest.approx(0.0)
+    assert sim.atom_ledger.mol_by_account("process.cleaned_melt")[
+        "Fe2O3"
+    ] == pytest.approx(ferric_mol)
+
+    transition = LedgerTransition(
+        name="c3_na_shuttle_reduction",
+        debits=(
+            MaterialLot(
+                "process.cleaned_melt",
+                {"Fe2O3": ferric_mol * formula_mass_kg_per_mol["Fe2O3"]},
+            ),
+            MaterialLot(
+                "process.reagent_inventory",
+                {"Na": 6.0 * ferric_mol * formula_mass_kg_per_mol["Na"]},
+            ),
+        ),
+        credits=(
+            MaterialLot(
+                "process.cleaned_melt",
+                {
+                    "Na2O": 3.0
+                    * ferric_mol
+                    * formula_mass_kg_per_mol["Na2O"]
+                },
+            ),
+            MaterialLot(
+                "process.metal_phase",
+                {"Fe": 2.0 * ferric_mol * formula_mass_kg_per_mol["Fe"]},
+            ),
+        ),
+    )
+
+    transition.validate_conservation(
+        sim.species_formula_registry,
+        mass_tolerance_kg=1e-12,
+        atom_tolerance_mol=1e-12,
+        relative_tolerance=1e-12,
+    )
+    assert transition.debit_atom_moles(sim.species_formula_registry) == pytest.approx(
+        transition.credit_atom_moles(sim.species_formula_registry),
+        rel=0.0,
+        abs=1e-12,
+    )
+    metal_fe_before_ferric_leg = sim.atom_ledger.mol_by_account(
+        "process.metal_phase"
+    ).get("Fe", 0.0)
+    sim.atom_ledger.apply(transition)
+    assert sim.atom_ledger.mol_by_account("process.reagent_inventory")[
+        "Na"
+    ] == pytest.approx(ferric_mol)
+    assert sim.atom_ledger.mol_by_account("process.cleaned_melt").get(
+        "Fe2O3", 0.0
+    ) == pytest.approx(0.0)
+    assert sim.atom_ledger.mol_by_account("process.cleaned_melt").get(
+        "FeO", 0.0
+    ) == pytest.approx(0.0)
+    assert sim.atom_ledger.mol_by_account("process.metal_phase")[
+        "Fe"
+    ] == pytest.approx(metal_fe_before_ferric_leg + 2.0 * ferric_mol)
+
+    # Six Na cost 6/4 O2 and two exported Fe return 2/2 O2 per Fe2O3.
+    label = "redox_source:c3_na_shuttle_reduction"
+    sim._apply_transition_redox_source_terms(
+        transition,
+        label=label,
+        exchange_direction=label,
+    )
+
+    assert sim._redox_source_breakdown_diagnostic()[
+        "terms_mol_o2_equiv_by_label"
+    ][label] / ferric_mol == pytest.approx(-0.5)
+    assert sim.melt.oxygen_reservoir.redox_source_terms_mol_o2_equiv[
+        label
+    ] / ferric_mol == pytest.approx(-0.5)
+
+
+def test_c3_na_hour_record_carries_ferric_suppression_notice() -> None:
+    sim = _make_sim(additives_kg={"Na": 0.03})
+    sim._init_shuttle_inventory(CampaignPhase.C3_NA)
+    sim.atom_ledger.load_external_mol(
+        "process.cleaned_melt",
+        {"Fe2O3": 10.0},
+        source="ferric shuttle notice test",
+        material_origin="feedstock",
+    )
+    sim.melt.campaign = CampaignPhase.C3_NA
+    sim.melt.temperature_C = 1150.0
+
+    sim._shuttle_inject_Na(target_stage="feo_cleanup", liquid_fraction=1.0)
+
+    snapshot = sim._make_snapshot()
+    notices = snapshot.redox_source_breakdown["notices"]
+    notice = next(
+        item
+        for item in notices
+        if item.get("code") == FERRIC_FIRST_METAL_SUPPRESSED_CODE
+    )
+    transition = sim.atom_ledger.transitions[-1]
+
+    assert "process.metal_phase" not in transition.credits
+    assert notice["type"] == "typed_notice"
+    assert notice["closed_redox_fe0_mol"] == pytest.approx(0.0)
+    ferric_debit_mol = _cleaned_melt_debit_mol(sim, transition, "Fe2O3")
+    assert ferric_debit_mol > 0.0
+    assert snapshot.redox_source_breakdown[
+        "terms_mol_o2_equiv_by_label"
+    ]["redox_source:c3_na_shuttle_reduction"] == pytest.approx(
+        -0.5 * ferric_debit_mol
+    )
 
 
 def test_runner_reads_redox_source_breakdown() -> None:

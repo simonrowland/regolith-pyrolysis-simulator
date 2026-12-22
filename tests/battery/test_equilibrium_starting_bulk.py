@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from simulator.battery.enums import AmountBasis, NoticeKind, Quantity
+from simulator.battery.enums import AmountBasis, Authority, NoticeKind, Quantity
 from simulator.battery.identity import profile_for
 from simulator.battery.migrate import migrate, wt_pct_to_mole_fraction
 from tests.battery.test_migrate import _migrate_real_extract, _write_min_tree
@@ -873,3 +873,63 @@ def test_partial_pressure_accepted_datum_replaces_parent_starting_map(
     point_composition = observation.point_conditions["composition"]
     assert point_composition.state.is_value
     assert point_composition.state.value == expected
+
+
+def test_slag_only_starting_bulk_is_a_flagged_bridge(tmp_path: Path) -> None:
+    sample = _initial()
+    sample["initial_composition"]["locator"]["note"] = (
+        "row_label=15; column_header=initial slag composition, wt%; "
+        "table_context=initial metal and slag columns"
+    )
+    observation = _migrate_fixture(tmp_path, _extract(sample))
+    notices = [
+        notice
+        for notice in observation.notices
+        if notice.band == "slag_only_starting_bulk_metal_ratio_unprinted"
+    ]
+    assert len(notices) == 1
+    assert notices[0].authority is Authority.BRIDGE
+    assert "no metal/slag mass ratio is reported" in notices[0].reason
+
+
+@pytest.mark.parametrize(
+    ("state", "expected_reason"),
+    (
+        (
+            {"tag": "value", "value": "ΔNa/(Na_init·t) = 1.18"},
+            "source-located Na loss rate",
+        ),
+        (
+            {
+                "tag": "unknown",
+                "reason": "dash in printed Na-loss column; no numeric rate",
+            },
+            "default=no evaporation correction",
+        ),
+    ),
+    ids=("printed-rate", "printed-dash-default"),
+)
+def test_source_located_na_loss_characterization_flags_bulk(
+    tmp_path: Path, state: dict, expected_reason: str
+) -> None:
+    sample = _initial(
+        characterization={
+            "state": state,
+            "locator": {
+                "page": 7,
+                "table": "3",
+                "note": (
+                    "row_label=103; column_header=ΔNa/(Na_init·t); "
+                    f"printed_cell={'—' if state['tag'] == 'unknown' else '1.18'}"
+                ),
+            },
+        }
+    )
+    observation = _migrate_fixture(tmp_path, _extract(sample))
+    notices = [
+        notice
+        for notice in observation.notices
+        if notice.band == "open_system_starting_bulk"
+    ]
+    assert len(notices) == 1
+    assert expected_reason in notices[0].reason

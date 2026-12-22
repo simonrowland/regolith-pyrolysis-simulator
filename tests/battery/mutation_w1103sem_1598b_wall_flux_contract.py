@@ -7,10 +7,13 @@ Run from the seat with PYTHONPATH set:
 from __future__ import annotations
 
 import inspect
+import os
 import textwrap
+from unittest.mock import patch
 
 import pytest
 
+from scripts._pytest_env import pytest_child_environment
 import simulator.battery.score as score
 
 
@@ -37,9 +40,18 @@ def main() -> None:
         "_wall_areal_rate_from_existing_flux"
     ]
     try:
-        result = pytest.main(
-            ["-q", "-n", "0", "-p", "no:cacheprovider", "--timeout=300", _TEST]
-        )
+        with patch.dict(os.environ, pytest_child_environment(os.environ), clear=True):
+            result = pytest.main(
+                [
+                    "-q",
+                    "-n",
+                    "0",
+                    "-p",
+                    "no:cacheprovider",
+                    "--timeout=300",
+                    _TEST,
+                ]
+            )
     finally:
         score._wall_areal_rate_from_existing_flux = original
     print("w1103sem-1598b wall-flux contract mutation exit", result)

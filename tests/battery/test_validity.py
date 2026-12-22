@@ -10,8 +10,14 @@ import pytest
 from simulator.battery.enums import (
     AdmissionStatus,
     AmountBasis,
+    Authority,
     EvidenceClass,
+    MethodToken,
+    NoticeKind,
+    PYROLYSIS_YIELD_QUANTITIES,
+    Phase,
     Quantity,
+    Rail,
     RefusalReason,
 )
 from simulator.battery.migrate import (
@@ -28,12 +34,34 @@ from simulator.battery.records import (
     Observation,
     State,
 )
+from simulator.battery.score import _unverified_apparatus_notices, rail_for_quantity
 from simulator.battery.validity import (
     comparison_method_cell_constant_cancels,
     run_validity_gates,
     underdetermined_apparatus,
 )
 from tests.battery import factories as F
+
+
+def test_located_sample_area_satisfies_langmuir_mass_loss_gate() -> None:
+    experiment = F.tabulation_experiment(
+        method=MethodToken.LANGMUIR_FREE_EVAPORATION
+    )
+    experiment = replace(
+        experiment,
+        sample=replace(
+            experiment.sample,
+            surface_area_m2=F.located(Decimal("1e-4")),
+        ),
+    )
+
+    outcome = underdetermined_apparatus(experiment, Quantity.MASS_LOSS_FRACTION)
+
+    assert outcome.passed
+    geometry = next(
+        check for check in outcome.checks if check.name == "geometry_determinants"
+    )
+    assert geometry.detail["missing"] == []
 
 
 @pytest.mark.parametrize(
@@ -427,3 +455,83 @@ def test_full_store_validity_gates_do_not_raise(bucket_index: int) -> None:
         except Exception as exc:
             failures.append(f"{observation.observation_id}: {exc}")
     assert not failures, "\n".join(failures)
+
+
+def _geometry_missing(outcome) -> list:
+    check = next(
+        item for item in outcome.checks if item.name == "geometry_determinants"
+    )
+    return list(check.detail["missing"])
+
+
+def test_pyrolysis_yield_geometry_follows_the_rail_owner() -> None:
+    solar = F.tabulation_experiment(method=MethodToken.SOLAR_FURNACE_PYROLYSIS)
+    for quantity in sorted(PYROLYSIS_YIELD_QUANTITIES, key=lambda item: item.value):
+        assert rail_for_quantity(quantity) is Rail.PYROLYSIS_YIELD
+        outcome = underdetermined_apparatus(solar, quantity)
+        missing = _geometry_missing(outcome)
+        if quantity is Quantity.MASS_LOSS_FRACTION:
+            assert missing == ["exposed_area_m2"]
+            assert outcome.passed is False
+        else:
+            assert missing == []
+            assert outcome.passed is True
+
+
+def test_knudsen_mass_loss_does_not_require_orifice_geometry() -> None:
+    experiment = F.kems_experiment(orifice_area=None, clausing=None, calibrated=True)
+    mass_loss = underdetermined_apparatus(experiment, Quantity.MASS_LOSS_FRACTION)
+    assert mass_loss.passed is True
+    assert _geometry_missing(mass_loss) == []
+
+    pressure = underdetermined_apparatus(experiment, Quantity.P_REFERENCE)
+    assert pressure.passed is False
+    assert "orifice_area_m2" in _geometry_missing(pressure)
+
+    rate = underdetermined_apparatus(experiment, Quantity.MASS_LOSS_RATE)
+    assert rate.passed is False
+    assert "orifice_area_m2" in _geometry_missing(rate)
+
+
+def _pending_mass_loss(admission: AdmissionStatus):
+    experiment = F.tabulation_experiment(method=MethodToken.SOLAR_FURNACE_PYROLYSIS)
+    identity = replace(F.cao_identity(Phase.L), quantity=Quantity.MASS_LOSS_FRACTION)
+    observation = F.observation(
+        "yield-mass-loss",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.1"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        admission=admission,
+    )
+    gates = run_validity_gates(experiment, observation)
+    return observation, experiment, gates
+
+
+def test_pending_mass_loss_keeps_the_exposed_area_flag() -> None:
+    observation, experiment, gates = _pending_mass_loss(AdmissionStatus.PENDING)
+    assert gates.passed is False
+    assert gates.reason is RefusalReason.UNDERDETERMINED_APPARATUS
+    notices = _unverified_apparatus_notices(observation, experiment, gates)
+    assert len(notices) == 1
+    assert notices[0].kind is NoticeKind.UNVERIFIED_APPARATUS
+    assert notices[0].authority is Authority.EXTRAPOLATED
+    assert "exposed_area_m2" in notices[0].reason
+    assert notices[0].affected_quantities == (Quantity.MASS_LOSS_FRACTION,)
+
+
+def test_removing_the_area_flag_restores_the_apparatus_refusal(monkeypatch) -> None:
+    observation, experiment, gates = _pending_mass_loss(AdmissionStatus.PENDING)
+    monkeypatch.setattr(
+        "simulator.battery.score._missing_apparatus_fact",
+        lambda *_args, **_kwargs: None,
+    )
+    assert _unverified_apparatus_notices(observation, experiment, gates) == ()
+    assert gates.passed is False
+    assert gates.reason is RefusalReason.UNDERDETERMINED_APPARATUS
+
+
+def test_rejected_mass_loss_does_not_take_the_yield_area_flag() -> None:
+    observation, experiment, gates = _pending_mass_loss(AdmissionStatus.REJECTED)
+    assert gates.reason is RefusalReason.UNDERDETERMINED_APPARATUS
+    assert _unverified_apparatus_notices(observation, experiment, gates) == ()

@@ -9,14 +9,25 @@ import yaml
 
 from tests.helpers.corpus_paths import regolith_corpus_root
 import simulator.battery.migrate as migrate_module
+from simulator.battery.score import parse_species_formula
 from tests.battery.test_migrate import assert_extract_source_mutation_fails
-from simulator.battery.enums import ValueKind
+from simulator.battery.enums import NoticeKind, ValueKind
 
 ROOT = Path(__file__).resolve().parents[2]
 SID = 'chen-2019-sioch-cp-entropy-gibbs'
 EXTRACT = ROOT / 'data/literature/extracts' / f'{SID}.yaml'
 CORPUS = regolith_corpus_root()
 PDF = CORPUS / 'raw' / SID / f'{SID}.pdf'
+FORMULAS_BY_SAMPLE = {
+    'R337': 'Si37.1O0.3C36.3H26.3',
+    '300': 'Si21.2O0C32.6H46.3',
+    '844': 'Si36.1O45.2C10H8.6',
+    '539': 'Si26.7O39.55C12.4H21.34',
+    '338': 'Si20.3O34C15.5H30.2',
+    '248': 'Si25.4O19.6C22.6H32.5',
+    '149': 'Si16.36O26.1C15.05H42.49',
+    '659': 'Si10.4O10.2C24.1H55.3',
+}
 
 
 def _doc():
@@ -25,8 +36,28 @@ def _doc():
     return yaml.safe_load(EXTRACT.read_text())
 
 
+def _assert_formula_pins(doc):
+    observations = doc['species']['SiOCH']['observations']
+    formula_rows = [
+        observation
+        for observation in observations
+        if observation.get('values', {}).get('formula') not in (None, 'unknown')
+    ]
+    assert len(formula_rows) == 33
+    for observation in formula_rows:
+        values = observation['values']
+        sample = str(values['sample_id'])
+        quantity = values['quantity']
+        assert values['formula'] == FORMULAS_BY_SAMPLE[sample]
+        notice, = observation['notices']
+        assert notice['kind'] == NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION.value
+        assert notice['affected_quantities'] == [quantity]
+        assert notice['origin'] == f'Table 1, published p. 321, sample #{sample}'
+
+
 def test_cp_grid_sample_binding_and_render_pins():
     doc = _doc()
+    _assert_formula_pins(doc)
     table3 = next(row for row in doc['species']['SiOCH']['context'] if row['observation_id'] == 'chen2019_table3_context')
     assert table3['values']['printed_rows'][7][2] == '-228.27'
     observations = doc['species']['SiOCH']['observations']
@@ -87,7 +118,7 @@ def test_cp_grid_sample_binding_and_render_pins():
 
 
 def test_every_migrated_cp_value_and_identity():
-    _doc()
+    doc = _doc()
     with patch.object(migrate_module, 'discover_extracts', return_value=[EXTRACT]):
         migrator = migrate_module.Migrator(root=ROOT)
         migrator.migrate_extracts()
@@ -100,10 +131,26 @@ def test_every_migrated_cp_value_and_identity():
     assert len(table4_rows) == 24
     for row in rows:
         assert row.value.kind is ValueKind.POINT, row.observation_id
-        assert row.identity.species.formula == 'unknown'
+        parent_observation_id = row.observation_id.split('::', 2)[1]
+        source_observation = next(
+            observation
+            for observation in doc['species']['SiOCH']['observations']
+            if observation['observation_id'] == parent_observation_id
+        )
+        sample = str(source_observation['values']['sample_id'])
+        assert row.identity.species.formula == FORMULAS_BY_SAMPLE[sample]
+        assert parse_species_formula(
+            row.identity.species.formula, species=row.identity.species
+        ) is not None
+        assert any(
+            notice.kind is NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION
+            for notice in row.notices
+        )
         assert row.point_conditions['temperature_K'].state.is_value
+        assert row.point_conditions['temperature_K'].locator is not None
     for row in cp_rows:
         assert row.point_conditions['total_pressure_Pa'].state.is_value
+        assert row.point_conditions['total_pressure_Pa'].locator is not None
         assert row.identity.per.value.value == 'mol_atom'
     assert {row.value.point for row in table4_rows if row.identity.quantity.value == 'delta_fH'} == {
         Decimal('-37.50'), Decimal('-133.15'), Decimal('-266.47'), Decimal('-174.21'),
@@ -135,3 +182,9 @@ def test_extract_numeric_pin_rejects_cell_mutation(tmp_path, monkeypatch):
         monkeypatch=monkeypatch,
         assertion=test_cp_grid_sample_binding_and_render_pins,
     )
+    changed_formula = yaml.safe_load(EXTRACT.read_text())
+    changed_formula['species']['SiOCH']['observations'][0]['values']['formula'] = (
+        'Si37.1O0.3C36.3H26.4'
+    )
+    with pytest.raises(AssertionError):
+        _assert_formula_pins(changed_formula)

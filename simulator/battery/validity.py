@@ -29,8 +29,17 @@ Ambiguity resolutions:
   diameter and a dex band). An inferred or unlocated interval is not.
   Activity, activity coefficient, log10 Kf, and reference pressure still
   require a point orifice. An area interval is not a point area.
-  Missing required geometry is ``underdetermined_apparatus``. Unknown
-  method is ``method_unknown`` when the quantity class is one the schema
+  Missing required geometry is ``underdetermined_apparatus``. A
+  pyrolysis-yield quantity other than mass-loss fraction does not require
+  exposed area or an orifice: no predictor integrates those facts.
+  Knudsen mass-loss fraction does not require orifice area or a Clausing
+  factor: the residue method owner refuses that method before a flux is
+  formed. Mass-loss fraction on Langmuir, TGA, solar, and vacuum still
+  requires exposed area, supplied by the flagged equivalent-sphere default
+  when it is unprinted. Pending pyrolysis-yield rows are in the comparison
+  set, so they take that same flag; pressure and rate quantities stay
+  admitted-only. Unknown method is ``method_unknown`` when the quantity
+  class is one the schema
   scopes by method (effusion pressure, Langmuir pressure/alpha,
   kinetic/yield); thermochemistry at a stated T/reference state is not
   that class and does not borrow the apparatus token. Archival
@@ -53,6 +62,7 @@ from simulator.battery.enums import (
     MEASURED_EVIDENCE,
     MethodToken,
     NoticeKind,
+    PYROLYSIS_YIELD_QUANTITIES,
     Quantity,
     RefusalReason,
     StateTag,
@@ -150,11 +160,18 @@ def _missing_apparatus_fact(
     *,
     experiment: Experiment,
     allow_calibration: bool = False,
-    allow_missing_calibration: bool = False,
     allow_missing_geometry: bool = False,
     allow_unknown_method: bool = False,
 ) -> str | None:
-    """Name absent apparatus evidence while leaving explicit failures refused."""
+    """Name a failed check the scorer flags. Invalid geometry stays refused.
+
+    One decision for every row. A published sub-threshold orifice Knudsen
+    number, a measured p/d failure, a failed in-cell pressure sum, a missing
+    calibration, and a stated high or straddling background are out-of-domain
+    physics (d-460): the gate still fails, and the scorer flags the printed
+    value against its limit. Invalid geometry returns None, which drops the
+    notice set and refuses the row.
+    """
 
     check = _require_gate_check(check)
     if check.passed:
@@ -166,16 +183,16 @@ def _missing_apparatus_fact(
         and experiment.method.is_unknown
     ):
         return "method_unknown"
-    if check.name == "background_pressure_stated":
+    if check.name in {"background_pressure", "background_pressure_stated"}:
+        # High or straddling background is decided here for every row.
+        # The gate still reports BACKGROUND_PRESSURE_HIGH or the straddle.
         return "background_pressure"
     if check.name == "orifice_knudsen":
-        reason = str(detail.get("reason") or "").casefold()
-        if "unknown" in reason or "not published" in reason or "missing" in reason:
-            return "orifice_knudsen"
-        return None
-    if check.name == "background_pressure":
-        # A stated high or straddling background is an explicit failure.
-        return None
+        # Unpublished Kn and a published number below the free-molecular
+        # minimum are the same scoring flag. The notice distinguishes them.
+        return "orifice_knudsen"
+    if check.name == "orifice_pressure_to_diameter":
+        return "orifice_pressure_to_diameter"
     if check.name == "kems_calibration":
         missing = detail.get("missing")
         calibration = (
@@ -184,18 +201,18 @@ def _missing_apparatus_fact(
             else experiment.apparatus.calibration
         )
         if (
-            allow_missing_calibration
-            and isinstance(missing, (list, tuple, set))
+            isinstance(missing, (list, tuple, set))
             and set(missing) == {"calibration"}
             and not _calibration_standard_is_recorded(calibration)
         ):
             return "calibration_not_grounded"
-    if check.name == "in_cell_partial_pressure_sum":
-        # The gate records a lower bound here when it alone proves the cell is
-        # over the limit. That is an explicit regime failure, not absent input.
-        if detail.get("printed_partial_pressure_sum_Pa") is None:
-            return "in_cell_partial_pressure_sum"
         return None
+    if check.name == "in_cell_partial_pressure_sum":
+        # d-460: a failed in-cell regime is unverified apparatus, including
+        # when the printed sum or a copied lower bound is already over the
+        # free-molecular ceiling. The ceiling flags the comparison. It is
+        # not a reason the engine cannot be called.
+        return "in_cell_partial_pressure_sum"
     if check.name == "geometry_determinants":
         missing = detail.get("missing")
         if detail.get("invalid"):
@@ -203,6 +220,12 @@ def _missing_apparatus_fact(
         missing_facts = (
             set(missing) if isinstance(missing, (list, tuple, set)) else set()
         )
+        if (
+            allow_missing_geometry
+            and detail.get("quantity") == Quantity.MASS_LOSS_FRACTION.value
+            and missing_facts == {"exposed_area_m2"}
+        ):
+            return "exposed_area_m2"
         geometry_facts = set(KEMS_GEOMETRY_FACTS)
         if (
             allow_calibration
@@ -629,6 +652,26 @@ def _quantity_scopes_apparatus_by_method(quantity: Quantity) -> bool:
     return quantity in _METHOD_SCOPED_APPARATUS_QUANTITIES
 
 
+def pyrolysis_yield_apparatus_notice_applies(
+    admission_status: AdmissionStatus,
+    quantity: Quantity,
+) -> bool:
+    """Whether a missing apparatus fact on this row becomes a stated flag.
+
+    Admitted rows keep the historical flag. A pending pyrolysis-yield row
+    is still compiled by the comparison scorer, so the same missing exposed
+    area must flag there too. Any other status, and every non-yield
+    quantity, stays unflagged.
+    """
+
+    if admission_status is AdmissionStatus.ADMITTED:
+        return True
+    return (
+        admission_status is AdmissionStatus.PENDING
+        and quantity in PYROLYSIS_YIELD_QUANTITIES
+    )
+
+
 def underdetermined_apparatus(
     experiment: Experiment,
     quantity: Quantity,
@@ -665,6 +708,18 @@ def underdetermined_apparatus(
         return _pass(checks)
     method = method_state.value
     geometry = None if experiment.apparatus is None else experiment.apparatus.geometry
+    sample_area = (
+        None if experiment.sample is None else experiment.sample.surface_area_m2
+    )
+    located_sample_area = (
+        _finite_positive(sample_area)
+        if sample_area is not None and sample_area.locator is not None
+        else None
+    )
+    exposed_area_available = (
+        (geometry is not None and _finite_positive(geometry.exposed_area_m2) is not None)
+        or located_sample_area is not None
+    )
     missing: list[str] = []
     invalid: tuple[str, ...] = ()
     if _is_kems_calibrated_pressure(method, quantity):
@@ -835,7 +890,7 @@ def underdetermined_apparatus(
         if not calibrated and not calibration_flagged:
             missing.append("calibration")
     if _is_langmuir_pressure_or_alpha(method, quantity):
-        if geometry is None or _finite_positive(geometry.exposed_area_m2) is None:
+        if not exposed_area_available:
             missing.append("exposed_area_m2")
     if _is_kinetic_or_yield(quantity) and method in {
         MethodToken.KNUDSEN_EFFUSION,
@@ -848,7 +903,32 @@ def underdetermined_apparatus(
             wall = None if experiment.apparatus is None else experiment.apparatus.wall
             if not wall or "temperature_K" not in wall or "material" not in wall:
                 missing.append("wall.temperature_K/material")
-        if method is MethodToken.KNUDSEN_EFFUSION:
+        # Mass-loss fraction is the only pyrolysis-yield quantity the residue
+        # predictor integrates, and it integrates exposed sample area.
+        # Premise: yield_fraction, o2_yield, evolved_gas_yield, and
+        # mass_loss_fraction_vs_T have no area term in a callable predictor,
+        # so an unprinted area is not an input. Algebra: none; the fact is
+        # not read. Units: not applicable. Sanity: a solar yield_fraction
+        # row with no crucible area still reaches quantity_not_predicted
+        # rather than underdetermined_apparatus.
+        # Knudsen mass-loss fraction is the other exemption. The residue
+        # method owner refuses method=knudsen_effusion
+        # (residue_method_unsupported) before any flux. Orifice area and
+        # Clausing enter p = (dm/dt) / (A W) * sqrt(2*pi*R*T/M), which is
+        # the KEMS pressure route, not this yield row. Sanity: a Knudsen
+        # mass-loss row with no orifice is not underdetermined_apparatus;
+        # a Knudsen p_reference or mass-loss rate row still is.
+        yield_quantity = quantity in PYROLYSIS_YIELD_QUANTITIES
+        knudsen_mass_loss = (
+            method is MethodToken.KNUDSEN_EFFUSION
+            and yield_quantity
+            and quantity is Quantity.MASS_LOSS_FRACTION
+        )
+        if yield_quantity and quantity is not Quantity.MASS_LOSS_FRACTION:
+            pass
+        elif knudsen_mass_loss:
+            pass
+        elif method is MethodToken.KNUDSEN_EFFUSION:
             # Case 2 (d-326): a printed diameter interval is the orifice.
             # The reduction evaluates d_gm and carries the dex band. A point
             # area still satisfies the determinant. A point diameter does
@@ -866,9 +946,8 @@ def underdetermined_apparatus(
                 and "orifice_area_m2" not in missing
             ):
                 missing.append("orifice_area_m2")
-        elif geometry is None or (
-            _finite_positive(geometry.exposed_area_m2) is None
-            and _finite_positive(geometry.orifice_area_m2) is None
+        elif not exposed_area_available and (
+            geometry is None or _finite_positive(geometry.orifice_area_m2) is None
         ):
             if method is MethodToken.LANGMUIR_FREE_EVAPORATION:
                 if "exposed_area_m2" not in missing:

@@ -829,11 +829,12 @@ def test_b1452_record_owned_polymorphs_refuse_the_single_wrong_engine_phase() ->
         assert all(obs.identity.species.polymorph.value is expected for obs in observations)
         if record_id.endswith("0379-phase-02"):
             assert observations[0].value.point == Decimal("303.87")
-        assert all(
-            _resolve_symbol(Engine.THERMOENGINE, obs.identity)
-            == (None, "pure-phase-polymorph-unresolved")
-            for obs in observations
-        )
+        for observation in observations:
+            decision = _resolve_symbol(Engine.THERMOENGINE, observation.identity)
+            assert decision.phase is Phase.CR
+            assert decision.defaulted is False
+            assert decision.symbol is None
+            assert decision.reason == "pure-phase-polymorph-unresolved"
 
 
 def test_b1452_kaliophillite_298k_summary_is_the_printed_low_form() -> None:
@@ -851,10 +852,11 @@ def test_b1452_kaliophillite_298k_summary_is_the_printed_low_form() -> None:
     observation = observations[0]
     assert observation.value.point == Decimal("133.26")
     assert observation.identity.species.polymorph.value is Polymorph.KALIOPHILLITE_LOW
-    assert _resolve_symbol(Engine.THERMOENGINE, observation.identity) == (
-        None,
-        "pure-phase-polymorph-unresolved",
-    )
+    decision = _resolve_symbol(Engine.THERMOENGINE, observation.identity)
+    assert decision.phase is Phase.CR
+    assert decision.defaulted is False
+    assert decision.symbol is None
+    assert decision.reason == "pure-phase-polymorph-unresolved"
 
 
 def test_b1452_anorthite_glass_uses_the_glass_phase_and_cannot_bind_anorthite() -> None:
@@ -870,10 +872,11 @@ def test_b1452_anorthite_glass_uses_the_glass_phase_and_cannot_bind_anorthite() 
     for observation in observations:
         assert observation.identity.species.phase.value is Phase.GLASS
         assert observation.identity.species.polymorph.is_not_applicable
-        assert _resolve_symbol(Engine.THERMOENGINE, observation.identity) == (
-            None,
-            "pure-phase-is-crystal-only",
-        )
+        decision = _resolve_symbol(Engine.THERMOENGINE, observation.identity)
+        assert decision.phase is Phase.GLASS
+        assert decision.defaulted is False
+        assert decision.symbol is None
+        assert decision.reason == "pure-phase-is-crystal-only"
 
 
 def test_b1452_nepheline_segment_below_printed_transition_keeps_nepheline_binding() -> None:
@@ -888,7 +891,11 @@ def test_b1452_nepheline_segment_below_printed_transition_keeps_nepheline_bindin
     assert observations
     for observation in observations:
         assert observation.identity.species.polymorph.is_unknown
-        assert _resolve_symbol(Engine.THERMOENGINE, observation.identity) == ("Nph", "")
+        decision = _resolve_symbol(Engine.THERMOENGINE, observation.identity)
+        assert decision.phase is Phase.CR
+        assert decision.defaulted is False
+        assert decision.symbol == "Nph"
+        assert decision.reason == ""
 
 
 def test_b1452_new_polymorph_names_are_formula_scoped() -> None:

@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts._pytest_env import pytest_child_environment
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,7 +44,7 @@ def main() -> int:
                 *TESTS,
             ],
             cwd=ROOT,
-            env=env,
+            env=pytest_child_environment(env),
             capture_output=True,
             text=True,
             check=False,

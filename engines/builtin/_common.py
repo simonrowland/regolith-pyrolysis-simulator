@@ -69,6 +69,62 @@ def unpack_controls(request: IntentRequest) -> dict[str, Any]:
     return dict(request.control_inputs or {})
 
 
+FERRIC_FIRST_METAL_SUPPRESSED_CODE = (
+    "fe0_suppressed_by_remaining_ferric_iron"
+)
+
+
+def _iron_reduction_sources(
+    ferric_mol: float, metal_mol: float, feo_net_debit_mol: float,
+) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    """Return oxygen and metal sources in mol-atoms for a netted reduction.
+
+    Each Fe2O3 releases one O and makes two intermediate FeO. Every
+    intermediate reduced to metal supplies another O and Fe from Fe2O3.
+    Residual FeO, if credited, has Fe2O3 as its sole iron and oxygen source.
+    """
+    intermediate = min(2.0 * ferric_mol, metal_mol)
+    oxygen = []
+    iron = []
+    for species, o_mol, fe_mol in (
+        ("Fe2O3", ferric_mol + intermediate, intermediate),
+        ("FeO", feo_net_debit_mol, feo_net_debit_mol),
+    ):
+        source = {"account": "process.cleaned_melt", "species": species}
+        if o_mol > 0.0:
+            oxygen.append({**source, "mol_atoms": o_mol})
+        if fe_mol > 0.0:
+            iron.append({**source, "mol_atoms": fe_mol})
+    return oxygen, iron
+
+
+def ferric_first_metal_suppressed_notice(
+    *,
+    step: str,
+    remaining_fe2o3_mol: float,
+    would_have_produced_fe_mol: float,
+) -> dict[str, Any]:
+    """Build a typed predict-and-flag notice for Fe0 blocked by ferric iron."""
+
+    return {
+        "kind": "ferric_first_metal_suppression",
+        "type": "typed_notice",
+        "code": FERRIC_FIRST_METAL_SUPPRESSED_CODE,
+        "flag": FERRIC_FIRST_METAL_SUPPRESSED_CODE,
+        "authority": "diagnostic",
+        "evidence_tier": "PREDICT_AND_FLAG",
+        "step": step,
+        "remaining_fe2o3_mol": float(remaining_fe2o3_mol),
+        "closed_redox_fe0_mol": 0.0,
+        "would_have_produced_fe_mol": float(would_have_produced_fe_mol),
+        "message": (
+            "Ferric iron remains after ferric-first reduction; the closed "
+            "iron balance predicts no Fe0 for this transition. Fe + Fe2O3 "
+            "comproportionates to 3 FeO."
+        ),
+    }
+
+
 _CONTROL_DEFAULT_MISSING = object()
 
 

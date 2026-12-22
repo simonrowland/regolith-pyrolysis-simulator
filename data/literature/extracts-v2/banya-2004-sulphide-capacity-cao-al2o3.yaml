@@ -66,8 +66,8 @@ observations:
       reason: profile equilibrium_phase_composition does not use wall
   value:
     kind: unavailable
-    unavailable_reason: 'no mapped equilibrium_phase_composition field selected; source fields: quantity, method_class, temperature_range_K_as_printed,
-      value_as_published, admission_status, reason, approximate, basis_as_published, method_as_printed'
+    unavailable_reason: 'no mapped equilibrium_phase_composition field selected; source fields: quantity, method_class, value_as_published,
+      admission_status, reason, approximate, basis_as_published'
     approximate: false
   uncertainty:
     kind: none

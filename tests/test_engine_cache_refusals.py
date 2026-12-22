@@ -28,6 +28,7 @@ def test_deterministic_refusal_allowlist_is_explicit():
         ALPHAMELTS_REASON_EXIT_SIGNAL,
         ALPHAMELTS_REASON_FE_FREE_ABSOLUTE_FO2_CRASH,
         ALPHAMELTS_REASON_FE_FREE_SILICATE_IMPOSED_FO2_CRASH,
+        ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
         ALPHAMELTS_REASON_NO_CONVERGENCE,
         ALPHAMELTS_REASON_SUBPROCESS_DIED,
     )
@@ -59,6 +60,7 @@ def test_deterministic_refusal_allowlist_is_explicit():
         ALPHAMELTS_REASON_FE_FREE_ABSOLUTE_FO2_CRASH,
         ALPHAMELTS_REASON_CAO_SIO2_BINARY_CRASH,
         ALPHAMELTS_REASON_FE_FREE_SILICATE_IMPOSED_FO2_CRASH,
+        ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
         "internal_analytical_missing_composition",
         "internal_analytical_invalid_temperature",
         "internal_analytical_invalid_total_pressure",
@@ -98,6 +100,26 @@ def test_deterministic_refusal_allowlist_is_explicit():
         {},
         refusal_reason=ALPHAMELTS_REASON_CAO_SIO2_BINARY_CRASH,
         refusal_status="not_converged",
+    ))
+    assert cacheable_refusal(EngineCacheValue(
+        {},
+        refusal_reason=ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
+        refusal_status=ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
+    ))
+    assert cacheable_refusal({
+        "status": "refusal",
+        "refusal_reason": ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
+        "engine_status": ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
+    })
+    assert cacheable_refusal(EngineCacheValue(
+        {},
+        refusal_reason=ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
+        refusal_status="not_converged",
+    ))
+    assert not cacheable_refusal(EngineCacheValue(
+        {},
+        refusal_reason=ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
+        refusal_status="process_failure",
     ))
     assert not cacheable_refusal(EngineCacheValue(
         {},
@@ -1104,6 +1126,39 @@ def test_alphamelts_prelaunch_crash_family_hits_after_disk_round_trip(
     assert cold.status == warm.status == "not_converged"
     assert cold.diagnostics["backend_failure_category"] == "engine_crash"
     assert warm.diagnostics["backend_failure_category"] == "engine_crash"
+
+
+def test_alphamelts_k2o_sio2_abort_refusal_hits_after_disk_round_trip(
+    tmp_path, monkeypatch,
+):
+    from simulator.melt_backend.alphamelts import (
+        ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
+        AlphaMELTSBackend,
+    )
+    from simulator.melt_backend.alphamelts_contract import isothermal_run_kwargs
+
+    backend = AlphaMELTSBackend()
+    backend._mode = "subprocess"
+    backend._configure_subprocess_calc_mode(None)
+    kwargs = {
+        "temperature_C": 1400.0,
+        "composition_kg": {"K2O": 0.116838, "SiO2": 0.883162},
+        "fO2_log": -8.0,
+        "pressure_bar": 1.0,
+    }
+    kwargs.update(isothermal_run_kwargs("alphamelts", {"subprocess_run_mode": None}))
+    cached_call, handle, calls, solve = _equilibrate_through_cache(
+        "alphamelts", backend, kwargs, tmp_path, monkeypatch,
+    )
+    cold, warm = _assert_disk_round_trip(
+        cached_call, handle, kwargs,
+        {"solve": solve, "calls": calls},
+        ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
+    )
+    assert cold.status == warm.status == ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS
+    assert cold.diagnostics["subprocess_input_guard"][
+        "k2o_plus_sio2_wt_pct"
+    ] == pytest.approx(100.0)
 
 
 def test_alphamelts_empty_composition_major_sum_hits_after_disk_round_trip(

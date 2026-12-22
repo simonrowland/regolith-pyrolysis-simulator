@@ -250,3 +250,59 @@ def test_standard_atmosphere_has_one_owner() -> None:
     assert PA_PER_ATM_DEC is ATM_PA_DECIMAL
     assert OXYGEN_NORMAL_BOILING_PRESSURE_PA is STANDARD_ATMOSPHERE_PA
     assert MMHG_TO_PA == STANDARD_ATMOSPHERE_PA / 760.0
+
+
+def test_seconds_per_minute_has_one_owner_and_consumers_use_it(monkeypatch) -> None:
+    from decimal import Decimal
+    from types import SimpleNamespace
+
+    from simulator import physical_constants, teststand
+    from simulator.battery import migrate, residue, score
+
+    seconds_per_minute = physical_constants._SECONDS_PER_MINUTE
+    assert seconds_per_minute == 60
+    for module in (migrate, residue, score, teststand):
+        assert module._SECONDS_PER_MINUTE is seconds_per_minute
+
+    monkeypatch.setattr(residue, "_SECONDS_PER_MINUTE", Decimal("2"))
+    point = SimpleNamespace(
+        state=SimpleNamespace(is_value=True, value=3), locator=object()
+    )
+    observation = SimpleNamespace(point_conditions={"time_min": point})
+    assert residue._point_minute_duration(observation) == (
+        6.0,
+        "point_conditions.time_min",
+    )
+
+    monkeypatch.setattr(migrate, "_SECONDS_PER_MINUTE", Decimal("2"))
+    assert migrate._convert_printed_amount(Decimal("3"), "min") == (
+        Decimal("6"),
+        "min_to_s",
+    )
+
+    monkeypatch.setattr(score, "_SECONDS_PER_MINUTE", Decimal("2"))
+    document = {
+        "species": {
+            "SiO2": {
+                "observations": [
+                    {"values": {"sample": "S1", "duration_min": "3"}}
+                ]
+            }
+        }
+    }
+    monkeypatch.setattr(score, "_literature_extract", lambda _source_id: document)
+    score._printed_run_inputs.cache_clear()
+    try:
+        duration = next(
+            row
+            for row in score._printed_run_inputs("seconds-per-minute-owner")
+            if row[1] == "duration_min"
+        )
+    finally:
+        score._printed_run_inputs.cache_clear()
+    assert duration[2] == "6"
+
+    baseline = teststand.normal_litres_per_minute_to_mol_per_s(6.0)
+    monkeypatch.setattr(teststand, "_SECONDS_PER_MINUTE", Decimal("2"))
+    changed = teststand.normal_litres_per_minute_to_mol_per_s(6.0)
+    assert math.isclose(changed, baseline * 30.0, rel_tol=1e-15)

@@ -50,7 +50,15 @@ def test_mg_solid_cp_298_sanity_value_matches_source_table():
 
 def _assert_b677_build_matches_committed(records, manifest):
     assert records == list(load_records())
-    assert manifest == load_manifest()
+    committed_manifest = load_manifest()
+    for actual, committed in zip(
+        manifest["entries"], committed_manifest["entries"], strict=True
+    ):
+        assert actual == committed, (
+            f"manifest entry drift: {actual['record_id']}"
+            f" actual={actual!r} committed={committed!r}"
+        )
+    assert manifest == committed_manifest
     assert manifest["corrections"] == [correction for record in records for correction in record["corrections"]]
     assert manifest["identity_check_disagreements"] == [
         item for record in records for item in record["ambiguities"]
@@ -397,7 +405,7 @@ def test_ocr_disagreements_remain_raw_and_corrections_are_ledgered():
     manifest = load_manifest()
     assert manifest["summary"]["ocr_suspect_count"] > 0
     assert manifest["summary"]["identity_check_disagreement_count"] > 0
-    assert manifest["summary"]["correction_count"] == 13
+    assert manifest["summary"]["correction_count"] == 14
     corrections = {(item["record_id"], item["field"], item.get("column_index")): item for item in manifest["corrections"] if "field" in item}
     assert corrections[("table-0393", "name_as_published", None)]["printed_token"] == "Tungsten hexabromide (ideal gas)"
     assert corrections[("table-0984", "column_heading", 0)]["printed_token"] == "T"
@@ -406,6 +414,11 @@ def test_ocr_disagreements_remain_raw_and_corrections_are_ledgered():
     assert corrections[("table-1167", "formula_as_published", None)]["printed_token"] == "Er2O3"
     assert corrections[("table-1301", "formula_as_published", None)]["printed_token"] == "VO"
     assert corrections[("table-1439", "formula_as_published", None)]["printed_token"] == "NiSO4"
+    wustite = corrections[("table-1174", "formula_as_published", None)]
+    assert wustite["raw_token"] == "Fe.9470 (c,l)"
+    assert wustite["printed_token"] == "Fe.947O"
+    assert wustite["page"] == 270
+    assert wustite["image_quote"] == "Fe.947O (c,l) / Iron oxide, wustite"
     records = {record["record_id"]: record for record in load_records()}
     assert all(item["page"] == records[item["record_id"]]["page"] for item in corrections.values())
     fixture = json.loads((COMPILATION_ROOT / "source/image-verified-fixture.json").read_text())

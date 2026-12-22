@@ -60,6 +60,7 @@ _EQUILIBRIUM_CACHE_CONSUMED_DIAGNOSTICS = frozenset({
     'backend_failure_disposition',
     'reported_activity_coefficients',
     'subprocess_failure',
+    'subprocess_input_guard',
     'vapor_pressure_diagnostic',
 })
 

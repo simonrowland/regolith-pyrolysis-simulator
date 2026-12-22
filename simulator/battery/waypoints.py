@@ -514,10 +514,15 @@ def _is_vacuum_study(
         route.route == "vacuum_total_pressure_upper_bound" for route in oxygen.routes
     ):
         return True
-    if experiment is not None and experiment.method.is_value:
+    # A missing method is not a printed vacuum token. Pressure and the
+    # notes below still decide. Richter's bound is <1e-6 Torr =
+    # 0.000133 Pa, which is under the 1 Pa vacuum ceiling, so that row
+    # stays a vacuum study when the method field itself is absent.
+    method = experiment.method if experiment is not None else None
+    if getattr(method, "is_value", False):
         if (
-            experiment.method.value in _OPEN_SYSTEM_METHOD_TOKENS
-            and experiment.method.value is not MethodToken.SOLAR_FURNACE_PYROLYSIS
+            method.value in _OPEN_SYSTEM_METHOD_TOKENS
+            and method.value is not MethodToken.SOLAR_FURNACE_PYROLYSIS
         ):
             return True
 
@@ -554,9 +559,10 @@ def _is_vacuum_study(
                 collect_text(value)
 
     if experiment is not None:
-        collect_text(experiment.method)
-        if experiment.method.is_unknown:
-            method_reason = experiment.method.reason or ""
+        if method is not None:
+            collect_text(method)
+        if getattr(method, "is_unknown", False):
+            method_reason = method.reason or ""
             marker = " is not a closed method token"
             if method_reason.startswith("regime ") and marker in method_reason:
                 encoded_regime = method_reason[
@@ -1356,6 +1362,36 @@ def _printed_wt_token(raw: object, amount: Decimal) -> str:
     return decimal_token(amount)
 
 
+_IDENTITY_COMPOSITION_ROUTE = "identity_composition"
+
+
+def _normalized_route(field: str, point: bool) -> str:
+    return ("observation_" if point else "") + "normalized_" + field
+
+
+def _located_run_composition(
+    observation: Observation, selected: State[Composition],
+) -> Located[Composition]:
+    """Recover provenance only for the exact vector the resolver selected."""
+    point = (observation.point_conditions or {}).get("composition")
+    if point is not None and point.state == selected:
+        return point
+    return Located(selected, locator=observation.locator)
+
+
+def _selected_composition_record(
+    route: str, experiment: Experiment, observation: Observation,
+) -> Located[Composition] | None:
+    """Follow the winning request route. Printed maps have no derived vector."""
+    if route == _normalized_route("initial_composition", True):
+        return observation.point_conditions["composition"]
+    if route == _normalized_route("initial_composition", False):
+        return experiment.sample.initial_composition
+    if route == _IDENTITY_COMPOSITION_ROUTE:
+        return _located_run_composition(observation, observation.identity.composition)
+    return None
+
+
 def normalized_composition(
     experiment: Experiment, bench: Bench, observation: Observation | None = None
 ) -> WaypointResult:
@@ -1677,7 +1713,7 @@ def normalized_composition(
                 )
             if basis_notice:
                 notice = f"{notice}; {basis_notice}" if notice else basis_notice
-            route_name = ("observation_" if use_point_composition else "") + "normalized_" + field
+            route_name = _normalized_route(field, use_point_composition)
             # Rank source evidence before normalization makes every output DERIVED.
             # Evidence directness: a printed x_i outranks a printed molar inventory,
             # which outranks a wt%-to-moles derivation (external molar-mass table).
@@ -1783,7 +1819,7 @@ def identity_composition_waypoint(observation: Observation | None) -> Waypoint |
     return Waypoint(
         "normalized_composition",
         {species: amount / total for species, amount in amounts.items()},
-        "identity_composition",
+        _IDENTITY_COMPOSITION_ROUTE,
         WaypointAuthority.DERIVED,
         (f"observation[{observation.observation_id}].identity.composition",),
     )
@@ -1847,7 +1883,7 @@ def relevant_volume(experiment: Experiment, bench: Bench) -> WaypointResult:
 
 
 def pressure_boundary(
-    experiment: Experiment, bench: Bench, observation: Observation | None = None
+    experiment: Experiment, bench: Bench | None, observation: Observation | None = None
 ) -> WaypointResult:
     routes: list[Waypoint] = []
     point = _point_condition(experiment, observation, "total_pressure_Pa", "pressure_boundary")
@@ -1859,8 +1895,15 @@ def pressure_boundary(
         routes.append(Waypoint("pressure_boundary", printed, "printed_run_pressure",
             WaypointAuthority.DERIVED if run_pressure.inference else WaypointAuthority.PRINTED,
             ("experiment.pressure_environment.total_pressure_Pa",)))
-    speed = _value(bench.pumping_speed_m3_s)
-    gas_load = next((fact for fact in bench.other_facts if fact.name == "gas_load_Pa_m3_s"), None)
+    speed = None if bench is None else _value(bench.pumping_speed_m3_s)
+    gas_load = (
+        None
+        if bench is None
+        else next(
+            (fact for fact in bench.other_facts if fact.name == "gas_load_Pa_m3_s"),
+            None,
+        )
+    )
     if speed is not None and gas_load is not None:
         load_value = _value(gas_load.value)
         if load_value is not None:
@@ -2029,7 +2072,7 @@ def effective_escape_area(experiment: Experiment, bench: Bench) -> WaypointResul
 
 
 def thermal_path(
-    experiment: Experiment, bench: Bench, observation: Observation | None = None
+    experiment: Experiment, bench: Bench | None, observation: Observation | None = None
 ) -> WaypointResult:
     del bench
     routes: list[Waypoint] = []
@@ -2223,7 +2266,7 @@ def thermal_path(
 
 
 def _c_co_pressure_Pa(
-    experiment: Experiment, bench: Bench, observation: Observation | None
+    experiment: Experiment, bench: Bench | None, observation: Observation | None
 ) -> tuple[Value, tuple[str, ...], bool] | None:
     """Printed P_CO in Pa, or total P when the paper states CO is the gas.
 
@@ -2268,7 +2311,7 @@ def _c_co_pressure_Pa(
 
 
 def oxygen_condition(
-    experiment: Experiment, bench: Bench, observation: Observation | None = None
+    experiment: Experiment, bench: Bench | None, observation: Observation | None = None
 ) -> WaypointResult:
     """log10(fO2), never an uncontrolled default. A landed printed log is
     kept as the author stated it, never converted between pressure frames:

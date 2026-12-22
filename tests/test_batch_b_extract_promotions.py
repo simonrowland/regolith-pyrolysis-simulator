@@ -5,6 +5,7 @@ from pathlib import Path
 import yaml
 
 from simulator.battery.migrate import wt_pct_to_mole_fraction
+from simulator.battery.records import INITIAL_CHARGE_ONLY_PROXY_FLAG
 from tests.battery.factories import migrate_one_extract
 from tools.validate_literature_extracts import validate_extract_document
 
@@ -173,14 +174,24 @@ _GAILLARD_TABLE4_H2O_EMPA = (
     ("6/6", "6.80", 2),
 )
 
-# Sample 7/1 prints H2O 0 and no H2O EMPA. The oxide weights are a closed analysis.
-_GAILLARD_RUN7_SAMPLE_1_OXIDES = {
+# Table 5's measured glass analysis for sample 7/1 (PDF p. 19).
+_GAILLARD_RUN7_MEASURED_PHASE_OXIDES = {
     "SiO2": Decimal("70.22"),
     "Al2O3": Decimal("14.93"),
     "FeO": Decimal("3.77"),
     "CaO": Decimal("2.50"),
     "Na2O": Decimal("3.43"),
     "K2O": Decimal("3.18"),
+}
+
+# Table 2's starting glass Ca3 for sample 7/1 (PDF p. 11).
+_GAILLARD_RUN7_STARTING_CHARGE = {
+    "SiO2": Decimal("76.33"),
+    "Al2O3": Decimal("11.92"),
+    "FeOT": Decimal("1.97"),
+    "CaO": Decimal("2.51"),
+    "Na2O": Decimal("2.40"),
+    "K2O": Decimal("2.81"),
 }
 
 
@@ -224,17 +235,49 @@ def test_gaillard_2003_migrates_printed_activity_cells() -> None:
         table4_rows, "gaillard_2003_table4_run7_a_fe2o3", "7/2"
     )
     run7_feo = _table4_row(table4_rows, "gaillard_2003_table4_run7_a_feo", "7/1")
+    document = yaml.safe_load(
+        (EXTRACTS / "gaillard-2003-hydrous-silicic-melt-activity.yaml").read_text(
+            encoding="utf-8"
+        )
+    )
+    source_rows = [
+        (observation["observation_id"], item)
+        for species in document["species"].values()
+        for observation in species["observations"]
+        if "table4" in observation.get("observation_id", "")
+        for item in observation["values"]["series"]
+    ]
+    assert len(source_rows) == 96
     assert run7_fe2o3.value.point == Decimal("0.099")
     assert run7_fe2o3_second.value.point == Decimal("0.102")
     assert run7_feo.value.point == Decimal("0.017")
     assert run7_fe2o3.identity.composition.is_value
     assert run7_fe2o3.identity.reference_state.is_value
-    assert (
-        run7_fe2o3.point_conditions["printed_composition"].state.value["FeO"]
-        == "3.77"
+    # Table 5's measured glass analysis (PDF p. 19) lives in
+    # measured_phase_composition_mass_percent; the Table 2 Ca3 charge (PDF p. 11)
+    # supplies the input composition.
+    run7_source_point = next(
+        item
+        for parent_id, item in source_rows
+        if parent_id == "gaillard_2003_table4_run7_a_fe2o3"
+        and item["sample"] == "7/1"
     )
+    measured_phase = {
+        component: Decimal(value)
+        for component, value in run7_source_point[
+            "measured_phase_composition_mass_percent"
+        ].items()
+    }
+    assert measured_phase == _GAILLARD_RUN7_MEASURED_PHASE_OXIDES
+    starting_charge = {
+        component: Decimal(value)
+        for component, value in run7_source_point["point_conditions"][
+            "composition"
+        ]["state"]["value"]["components"].items()
+    }
+    assert starting_charge == _GAILLARD_RUN7_STARTING_CHARGE
     assert "H2O_EMPA" not in run7_fe2o3.point_conditions
-    dry_oxides = wt_pct_to_mole_fraction(_GAILLARD_RUN7_SAMPLE_1_OXIDES)
+    dry_oxides = wt_pct_to_mole_fraction(_GAILLARD_RUN7_STARTING_CHARGE)
     assert dict(run7_fe2o3.identity.composition.value.components) == dict(
         dry_oxides.components
     )
@@ -247,7 +290,10 @@ def test_gaillard_2003_migrates_printed_activity_cells() -> None:
     assert run7_fe2o3.point_conditions["delta_NNO"].locator is not None
     run2_feo = _table4_row(table4_rows, "gaillard_2003_table4_run2_a_feo", "2/1")
     run3_feo = _table4_row(table4_rows, "gaillard_2003_table4_run3_a_feo", "3/1")
-    assert run2_feo.identity.composition.is_unknown
+    for observation in (run2_feo, run3_feo):
+        composition = observation.identity.composition
+        assert composition is not None and composition.is_value
+        assert composition.value.proxy_flag == INITIAL_CHARGE_ONLY_PROXY_FLAG
     assert run2_feo.point_conditions["H2O_EMPA"].state.value == Decimal("5.21")
     assert run2_feo.point_conditions["H2O_EMPA"].locator is not None
     assert run2_feo.point_conditions["printed_composition"].state.value[
@@ -255,7 +301,6 @@ def test_gaillard_2003_migrates_printed_activity_cells() -> None:
     ] == Decimal("8.84")
     assert run2_feo.point_conditions["printed_composition"].locator is not None
     # Sample 3/1 prints H2O_wt_pct 3.03 and analytical H2O EMPA 3.25.
-    assert run3_feo.identity.composition.is_unknown
     assert run3_feo.point_conditions["H2O_EMPA"].state.value == Decimal("3.25")
     located_water = Counter()
     for observation in table4_rows:
@@ -270,19 +315,6 @@ def test_gaillard_2003_migrates_printed_activity_cells() -> None:
             for sample, weight, count in _GAILLARD_TABLE4_H2O_EMPA
         }
     )
-    document = yaml.safe_load(
-        (EXTRACTS / "gaillard-2003-hydrous-silicic-melt-activity.yaml").read_text(
-            encoding="utf-8"
-        )
-    )
-    source_rows = [
-        (observation["observation_id"], item)
-        for species in document["species"].values()
-        for observation in species["observations"]
-        if "table4" in observation.get("observation_id", "")
-        for item in observation["values"]["series"]
-    ]
-    assert len(source_rows) == 96
     hydrous_source = 0
     for parent_id, item in source_rows:
         migrated = _table4_row(table4_rows, parent_id, str(item["sample"]))
@@ -292,7 +324,9 @@ def test_gaillard_2003_migrates_printed_activity_cells() -> None:
             assert "H2O_EMPA" not in migrated.point_conditions
             continue
         hydrous_source += 1
-        assert migrated.identity.composition.is_unknown
+        composition = migrated.identity.composition
+        assert composition is not None and composition.is_value
+        assert composition.value.proxy_flag == INITIAL_CHARGE_ONLY_PROXY_FLAG
         assert migrated.point_conditions["H2O_EMPA"].state.value == Decimal(
             printed_water
         )
@@ -495,3 +529,61 @@ def test_shilov_1998_migrates_printed_po_pressures() -> None:
     # the migrated pressure values are in Pa.
     assert po_by_x_sno[Decimal("40.0")] == Decimal("0.015300075")
     assert po_by_x_sno[Decimal("46.7")] == Decimal("0.017934525")
+
+
+def test_di_donato_derived_slag_compositions() -> None:
+    name = "di-donato-granati-2000.yaml"
+    document = yaml.safe_load((EXTRACTS / name).read_text())
+    migrated = {
+        row.observation_id.split("::")[-1]: row
+        for row in _migrate(name).observations.values()
+    }
+    # Table 1, p. 14, columns 1–8 in CaO, SiO2, Al2O3 order.
+    masters = {
+        1: (62, 3, 35), 2: (62, 5, 33), 3: (59, 1, 40), 4: (62, 9, 29),
+        5: (58, 5, 37), 6: (59, 7, 34), 7: (60, 9, 31), 8: (60, 15, 25),
+    }
+    amounts = {}
+    for oxide, group in document["species"].items():
+        for row in group["observations"]:
+            key = row["observation_id"]
+            values = row["values"]
+            slag = values["base_slag_id"]
+            c = Decimal(str(values[f"{oxide}_mass_percent"]))
+            condition = row["point_conditions"]["composition"]
+            loc = condition["locator"]
+            assert all(loc[k] == v for k, v in row["locator"].items())
+            assert f"DERIVED from p. 14 Table 1 slag {slag} " in loc["note"]
+            body = condition["state"]["value"]
+            assert body["basis"] == "derived_composition"
+            assert body["amount_basis"] == "mass_percent"
+            wt = {k: Decimal(str(v)) for k, v in body["components"].items()}
+            assert sum(wt.values()) == 100
+            assert wt[oxide] == c
+            for component, percent in zip(("CaO", "SiO2", "Al2O3"), masters[slag]):
+                assert wt[component] * 100 == percent * (100 - c)
+            amounts[key] = wt
+
+            obs = migrated[key]
+            located = obs.point_conditions["composition"]
+            assert located.locator.note == loc["note"]
+            assert located.inference is not None
+            assert obs.identity.temperature_K.value == Decimal("1873.15")
+            composition = obs.identity.composition.value
+            assert composition.basis == located.state.value.basis == "derived_composition"
+            assert dict(composition.components) == dict(wt_pct_to_mole_fraction(wt).components)
+
+    assert amounts.keys() == migrated.keys()
+    # Hand balances per 100 g from Table 2 row 1, Table 4 row 4 and Table 5 row 15.
+    assert amounts["di_donato_2000_t2_slag1_r1"] == {
+        "CaO": Decimal("61.3552"), "SiO2": Decimal("2.9688"),
+        "Al2O3": Decimal("34.636"), "FeO": Decimal("1.04"),
+    }
+    assert amounts["di_donato_2000_t4_slag1_r4"] == {
+        "CaO": Decimal("54.25"), "SiO2": Decimal("2.625"),
+        "Al2O3": Decimal("30.625"), "MnO": Decimal("12.5"),
+    }
+    assert amounts["di_donato_2000_t5_slag3_r6"] == {
+        "CaO": Decimal("46.61"), "SiO2": Decimal("0.79"),
+        "Al2O3": Decimal("31.6"), "Cr2O3": Decimal("21.00"),
+    }

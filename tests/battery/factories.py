@@ -656,3 +656,15 @@ def floor_notice(origin: str = "catalog:Na") -> Notice:
         original=Decimal("1e-40"),
         band="[1e-30, 100] bar",
     )
+
+
+def activity_request(engine, *, payload):
+    """A ready request from the fixture's printed mole map."""
+    from simulator.battery.generators.bench import GeneratedInput
+    from simulator.battery.waypoints import ConsumerReadiness, ReadinessStatus, _normalized_route
+
+    return GeneratedInput(
+        ConsumerReadiness("melt_activity", ReadinessStatus.READY, (), engine.value),
+        payload,
+        {"output_routes": {"composition_mol": {"route": _normalized_route("printed_composition", False)}}},
+    )

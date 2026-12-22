@@ -25,6 +25,7 @@ from simulator.battery.enums import (
     ResidualStatus,
     SourceRelation,
     ValenceValueForm,
+    ValueKind,
     effective_phase_basis,
 )
 from simulator.battery.identity import Identity, quantity_token
@@ -34,6 +35,7 @@ from simulator.battery.records import (
     Observation,
     ResidualNumeric,
     Uncertainty,
+    Value,
 )
 
 
@@ -94,6 +96,31 @@ QUANTITY_METRIC: dict[Quantity, MetricOperation] = {
     Quantity.SULFIDE_CAPACITY: MetricOperation.ABSOLUTE,
     Quantity.CHLORIDE_CAPACITY: MetricOperation.ABSOLUTE,
 }
+
+
+def mass_loss_interval_bounds(
+    quantity: Quantity | None, value: Value
+) -> tuple[Decimal, Decimal] | None:
+    """Return the printed fraction interval without collapsing its endpoints."""
+    if (
+        quantity is not Quantity.MASS_LOSS_FRACTION
+        or value.kind is not ValueKind.INTERVAL
+    ):
+        return None
+    low = value.interval_low
+    high = value.interval_high
+    if (
+        low is None
+        or high is None
+        or not low.is_finite()
+        or not high.is_finite()
+        or low < 0
+        or high > 1
+        or low > high
+    ):
+        return None
+    return low, high
+
 
 # Physical dimension of a stored unit. Unknown units match nothing.
 _UNIT_DIMENSION: dict[str, str] = {
@@ -359,6 +386,7 @@ def populate_numeric(
     derived_band: DecisionBand | None = None,
     operation_override: MetricOperation | None = None,
     band_operation: MetricOperation | None = None,
+    reference_interval: tuple[Decimal, Decimal] | None = None,
 ) -> tuple[ResidualNumeric | None, RefusalReason | None, dict[str, object]]:
     """``band_operation`` checks a row's OWN printed band against the row's
     identity-aware metric. It is None for every borrowed/derived band, which
@@ -370,7 +398,44 @@ def populate_numeric(
     unit = QUANTITY_UNITS[quantity]
     if operation in {MetricOperation.RELATIVE, MetricOperation.DEX}:
         unit = "dimensionless"
-    value = compute_metric(operation, candidate, reference)
+    if reference_interval is None:
+        metric_reference = reference
+    else:
+        low, high = reference_interval
+        if (
+            quantity is not Quantity.MASS_LOSS_FRACTION
+            or operation is not MetricOperation.ABSOLUTE
+            or not candidate.is_finite()
+            or not low.is_finite()
+            or not high.is_finite()
+            or low < 0
+            or high > 1
+            or low > high
+        ):
+            return None, RefusalReason.METRIC_DOMAIN, {
+                "reason": "observed_mass_loss_interval_invalid",
+                "interval_low": str(low),
+                "interval_high": str(high),
+                "quantity": quantity.value,
+                "operation": operation.value,
+            }
+        # The residual is the signed distance to the nearest interval edge;
+        # inside the closed interval it is exactly zero. This preserves the
+        # printed endpoints and never substitutes their midpoint.
+        metric_reference = (
+            low if candidate < low else high if candidate > high else candidate
+        )
+        printed_band = DecisionBand(
+            value=Decimal("0"),
+            unit=unit,
+            rule=f"printed mass-loss interval [{low}, {high}] containment",
+            band_basis="row_printed",
+        )
+        printed_refusal = None
+        derived_band = None
+        metric_uncertainty = None
+        band_operation = operation
+    value = compute_metric(operation, candidate, metric_reference)
     if value is None:
         return None, RefusalReason.METRIC_DOMAIN, {
             "operation": operation.value,

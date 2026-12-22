@@ -130,7 +130,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-1.72; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-1.72; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=15000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -140,7 +140,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.72 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=15000
-      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.932420241930321 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.932420241930321 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav10_s_in_quenched_glass
     band: '0.4853'
     authority: extrapolated
@@ -148,7 +148,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.72 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=15000
-      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.932420241930321 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.932420241930321 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav10_s_in_quenched_glass
     band: '0.4853'
     authority: extrapolated
@@ -431,7 +431,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-1.95; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-1.95; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=25000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -441,7 +441,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.95 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=25000
-      authority=extrapolated band_dex=0.814 log10_fO2_bar=-10.833698967687126 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.814 log10_fO2_bar=-10.833698967687126 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav12_s_in_quenched_glass
     band: '0.814'
     authority: extrapolated
@@ -449,7 +449,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.95 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=25000
-      authority=extrapolated band_dex=0.814 log10_fO2_bar=-10.833698967687126 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.814 log10_fO2_bar=-10.833698967687126 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav12_s_in_quenched_glass
     band: '0.814'
     authority: extrapolated
@@ -732,7 +732,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-1.69; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-1.69; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=10000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -742,7 +742,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.69 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=10000
-      authority=extrapolated band_dex=0.3209 log10_fO2_bar=-11.066780879051918 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.3209 log10_fO2_bar=-11.066780879051918 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav14_s_in_quenched_glass
     band: '0.3209'
     authority: extrapolated
@@ -750,7 +750,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.69 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=10000
-      authority=extrapolated band_dex=0.3209 log10_fO2_bar=-11.066780879051918 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.3209 log10_fO2_bar=-11.066780879051918 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav14_s_in_quenched_glass
     band: '0.3209'
     authority: extrapolated
@@ -1033,7 +1033,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-1.56; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-1.56; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=5000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -1043,7 +1043,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.56 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=5000
-      authority=extrapolated band_dex=0.1565 log10_fO2_bar=-11.101141516173514 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.1565 log10_fO2_bar=-11.101141516173514 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav1_s_in_quenched_glass
     band: '0.1565'
     authority: extrapolated
@@ -1051,7 +1051,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.56 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=5000
-      authority=extrapolated band_dex=0.1565 log10_fO2_bar=-11.101141516173514 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.1565 log10_fO2_bar=-11.101141516173514 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav1_s_in_quenched_glass
     band: '0.1565'
     authority: extrapolated
@@ -1334,7 +1334,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=1.85; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=1.85; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=15000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -1344,7 +1344,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.85 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=15000
-      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-7.362420241930321 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-7.362420241930321 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav26_s_in_quenched_glass
     band: '0.4853'
     authority: extrapolated
@@ -1352,7 +1352,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.85 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=15000
-      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-7.362420241930321 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-7.362420241930321 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav26_s_in_quenched_glass
     band: '0.4853'
     authority: extrapolated
@@ -1635,7 +1635,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=1.85; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=1.85; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=5000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -1645,7 +1645,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.85 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=5000
-      authority=extrapolated band_dex=0.1565 log10_fO2_bar=-7.691141516173514 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.1565 log10_fO2_bar=-7.691141516173514 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav27_s_in_quenched_glass
     band: '0.1565'
     authority: extrapolated
@@ -1653,7 +1653,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.85 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=5000
-      authority=extrapolated band_dex=0.1565 log10_fO2_bar=-7.691141516173514 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.1565 log10_fO2_bar=-7.691141516173514 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav27_s_in_quenched_glass
     band: '0.1565'
     authority: extrapolated
@@ -1936,7 +1936,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=1.55; calibration=oneill_1988_ammin_73_eq11; T=1773.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=1.55; calibration=oneill_1988_ammin_73_eq11; T=1773.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0144502 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=15000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -1946,7 +1946,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.55 calibration=oneill_1988_ammin_73_eq11 T_K=1773.15 P_bar=15000
-      authority=extrapolated band_dex=0.457 log10_fO2_bar=-6.771225711280174 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.457 log10_fO2_bar=-6.771225711280174 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav29_s_in_quenched_glass
     band: '0.457'
     authority: extrapolated
@@ -1954,7 +1954,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.55 calibration=oneill_1988_ammin_73_eq11 T_K=1773.15 P_bar=15000
-      authority=extrapolated band_dex=0.457 log10_fO2_bar=-6.771225711280174 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.457 log10_fO2_bar=-6.771225711280174 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav29_s_in_quenched_glass
     band: '0.457'
     authority: extrapolated
@@ -2237,7 +2237,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-1.55; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-1.55; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=15000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -2247,7 +2247,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.55 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=15000
-      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.762420241930321 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.762420241930321 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav2_s_in_quenched_glass
     band: '0.4853'
     authority: extrapolated
@@ -2255,7 +2255,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.55 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=15000
-      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.762420241930321 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.762420241930321 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav2_s_in_quenched_glass
     band: '0.4853'
     authority: extrapolated
@@ -2538,7 +2538,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=1.39; calibration=oneill_1988_ammin_73_eq11; T=1773.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=1.39; calibration=oneill_1988_ammin_73_eq11; T=1773.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0144502 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=25000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -2548,7 +2548,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.39 calibration=oneill_1988_ammin_73_eq11 T_K=1773.15 P_bar=25000
-      authority=extrapolated band_dex=0.7672 log10_fO2_bar=-6.621043267606485 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.7672 log10_fO2_bar=-6.621043267606485 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav31_s_in_quenched_glass
     band: '0.7672'
     authority: extrapolated
@@ -2556,7 +2556,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.39 calibration=oneill_1988_ammin_73_eq11 T_K=1773.15 P_bar=25000
-      authority=extrapolated band_dex=0.7672 log10_fO2_bar=-6.621043267606485 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.7672 log10_fO2_bar=-6.621043267606485 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav31_s_in_quenched_glass
     band: '0.7672'
     authority: extrapolated
@@ -2839,7 +2839,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=1.52; calibration=oneill_1988_ammin_73_eq11; T=1773.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=1.52; calibration=oneill_1988_ammin_73_eq11; T=1773.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0144502 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=5000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -2849,7 +2849,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.52 calibration=oneill_1988_ammin_73_eq11 T_K=1773.15 P_bar=5000
-      authority=extrapolated band_dex=0.1469 log10_fO2_bar=-7.111408154953862 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.1469 log10_fO2_bar=-7.111408154953862 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav32_s_in_quenched_glass
     band: '0.1469'
     authority: extrapolated
@@ -2857,7 +2857,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.52 calibration=oneill_1988_ammin_73_eq11 T_K=1773.15 P_bar=5000
-      authority=extrapolated band_dex=0.1469 log10_fO2_bar=-7.111408154953862 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.1469 log10_fO2_bar=-7.111408154953862 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav32_s_in_quenched_glass
     band: '0.1469'
     authority: extrapolated
@@ -3140,7 +3140,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=1.76; calibration=oneill_1988_ammin_73_eq11; T=1773.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=1.76; calibration=oneill_1988_ammin_73_eq11; T=1773.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0144502 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=5000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -3150,7 +3150,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.76 calibration=oneill_1988_ammin_73_eq11 T_K=1773.15 P_bar=5000
-      authority=extrapolated band_dex=0.1469 log10_fO2_bar=-6.871408154953862 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.1469 log10_fO2_bar=-6.871408154953862 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav34_s_in_quenched_glass
     band: '0.1469'
     authority: extrapolated
@@ -3158,7 +3158,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.76 calibration=oneill_1988_ammin_73_eq11 T_K=1773.15 P_bar=5000
-      authority=extrapolated band_dex=0.1469 log10_fO2_bar=-6.871408154953862 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.1469 log10_fO2_bar=-6.871408154953862 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav34_s_in_quenched_glass
     band: '0.1469'
     authority: extrapolated
@@ -3441,7 +3441,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=1.95; calibration=oneill_1988_ammin_73_eq11; T=1773.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=1.95; calibration=oneill_1988_ammin_73_eq11; T=1773.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0144502 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=15000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -3451,7 +3451,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.95 calibration=oneill_1988_ammin_73_eq11 T_K=1773.15 P_bar=15000
-      authority=extrapolated band_dex=0.457 log10_fO2_bar=-6.371225711280174 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.457 log10_fO2_bar=-6.371225711280174 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav36_s_in_quenched_glass
     band: '0.457'
     authority: extrapolated
@@ -3459,7 +3459,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.95 calibration=oneill_1988_ammin_73_eq11 T_K=1773.15 P_bar=15000
-      authority=extrapolated band_dex=0.457 log10_fO2_bar=-6.371225711280174 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.457 log10_fO2_bar=-6.371225711280174 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav36_s_in_quenched_glass
     band: '0.457'
     authority: extrapolated
@@ -3742,7 +3742,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=1.69; calibration=oneill_1988_ammin_73_eq11; T=1773.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=1.69; calibration=oneill_1988_ammin_73_eq11; T=1773.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0144502 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=15000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -3752,7 +3752,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.69 calibration=oneill_1988_ammin_73_eq11 T_K=1773.15 P_bar=15000
-      authority=extrapolated band_dex=0.457 log10_fO2_bar=-6.631225711280174 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.457 log10_fO2_bar=-6.631225711280174 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav42_s_in_quenched_glass
     band: '0.457'
     authority: extrapolated
@@ -3760,7 +3760,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.69 calibration=oneill_1988_ammin_73_eq11 T_K=1773.15 P_bar=15000
-      authority=extrapolated band_dex=0.457 log10_fO2_bar=-6.631225711280174 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.457 log10_fO2_bar=-6.631225711280174 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav42_s_in_quenched_glass
     band: '0.457'
     authority: extrapolated
@@ -4043,7 +4043,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=0.43; calibration=oneill_1988_ammin_73_eq11; T=2073.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=0.43; calibration=oneill_1988_ammin_73_eq11; T=2073.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0178329 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=90000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
@@ -4053,7 +4053,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=0.43 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=90000
-      authority=extrapolated band_dex=2.3785 log10_fO2_bar=-3.75772109045861 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=2.3785 log10_fO2_bar=-3.75772109045861 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav45_s_in_quenched_glass
     band: '2.3785'
     authority: extrapolated
@@ -4061,7 +4061,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=0.43 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=90000
-      authority=extrapolated band_dex=2.3785 log10_fO2_bar=-3.75772109045861 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=2.3785 log10_fO2_bar=-3.75772109045861 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav45_s_in_quenched_glass
     band: '2.3785'
     authority: extrapolated
@@ -4344,7 +4344,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-1.70; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-1.70; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=15000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -4354,7 +4354,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.70 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=15000
-      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.912420241930321 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.912420241930321 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav4_s_in_quenched_glass
     band: '0.4853'
     authority: extrapolated
@@ -4362,7 +4362,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.70 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=15000
-      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.912420241930321 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.912420241930321 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav4_s_in_quenched_glass
     band: '0.4853'
     authority: extrapolated
@@ -4645,7 +4645,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=1.06; calibration=oneill_1988_ammin_73_eq11; T=2073.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=1.06; calibration=oneill_1988_ammin_73_eq11; T=2073.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0178329 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=40000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
@@ -4655,7 +4655,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.06 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=40000
-      authority=extrapolated band_dex=1.052 log10_fO2_bar=-4.454204943532435 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=1.052 log10_fO2_bar=-4.454204943532435 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav52_s_in_quenched_glass
     band: '1.052'
     authority: extrapolated
@@ -4663,7 +4663,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.06 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=40000
-      authority=extrapolated band_dex=1.052 log10_fO2_bar=-4.454204943532435 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=1.052 log10_fO2_bar=-4.454204943532435 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav52_s_in_quenched_glass
     band: '1.052'
     authority: extrapolated
@@ -4946,7 +4946,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=1.10; calibration=oneill_1988_ammin_73_eq11; T=2073.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=1.10; calibration=oneill_1988_ammin_73_eq11; T=2073.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0178329 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=5000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
@@ -4956,7 +4956,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.10 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=5000
-      authority=extrapolated band_dex=0.1234 log10_fO2_bar=-5.342743640684113 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.1234 log10_fO2_bar=-5.342743640684113 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav54_s_in_quenched_glass
     band: '0.1234'
     authority: extrapolated
@@ -4964,7 +4964,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.10 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=5000
-      authority=extrapolated band_dex=0.1234 log10_fO2_bar=-5.342743640684113 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.1234 log10_fO2_bar=-5.342743640684113 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav54_s_in_quenched_glass
     band: '0.1234'
     authority: extrapolated
@@ -5247,7 +5247,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=1.02; calibration=oneill_1988_ammin_73_eq11; T=2073.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=1.02; calibration=oneill_1988_ammin_73_eq11; T=2073.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0178329 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=40000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
@@ -5257,7 +5257,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.02 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=40000
-      authority=extrapolated band_dex=1.052 log10_fO2_bar=-4.494204943532435 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=1.052 log10_fO2_bar=-4.494204943532435 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav55_s_in_quenched_glass
     band: '1.052'
     authority: extrapolated
@@ -5265,7 +5265,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.02 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=40000
-      authority=extrapolated band_dex=1.052 log10_fO2_bar=-4.494204943532435 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=1.052 log10_fO2_bar=-4.494204943532435 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav55_s_in_quenched_glass
     band: '1.052'
     authority: extrapolated
@@ -5548,7 +5548,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=1.40; calibration=oneill_1988_ammin_73_eq11; T=2073.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=1.40; calibration=oneill_1988_ammin_73_eq11; T=2073.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0178329 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=10000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
@@ -5558,7 +5558,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.40 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=10000
-      authority=extrapolated band_dex=0.2561 log10_fO2_bar=-4.91009525537673 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.2561 log10_fO2_bar=-4.91009525537673 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav58a_s_in_quenched_glass
     band: '0.2561'
     authority: extrapolated
@@ -5566,7 +5566,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=1.40 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=10000
-      authority=extrapolated band_dex=0.2561 log10_fO2_bar=-4.91009525537673 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.2561 log10_fO2_bar=-4.91009525537673 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav58a_s_in_quenched_glass
     band: '0.2561'
     authority: extrapolated
@@ -5849,7 +5849,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-1.47; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-1.47; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=25000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -5859,7 +5859,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.47 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=25000
-      authority=extrapolated band_dex=0.814 log10_fO2_bar=-10.353698967687126 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.814 log10_fO2_bar=-10.353698967687126 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav5_s_in_quenched_glass
     band: '0.814'
     authority: extrapolated
@@ -5867,7 +5867,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.47 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=25000
-      authority=extrapolated band_dex=0.814 log10_fO2_bar=-10.353698967687126 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.814 log10_fO2_bar=-10.353698967687126 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav5_s_in_quenched_glass
     band: '0.814'
     authority: extrapolated
@@ -6150,7 +6150,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=0.23; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=0.23; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=15000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -6160,7 +6160,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=0.23 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=15000
-      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-8.982420241930321 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-8.982420241930321 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav64_s_in_quenched_glass
     band: '0.4853'
     authority: extrapolated
@@ -6168,7 +6168,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=0.23 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=15000
-      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-8.982420241930321 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-8.982420241930321 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav64_s_in_quenched_glass
     band: '0.4853'
     authority: extrapolated
@@ -6451,7 +6451,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=0.22; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=0.22; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=5000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -6461,7 +6461,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=0.22 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=5000
-      authority=extrapolated band_dex=0.1565 log10_fO2_bar=-9.321141516173514 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.1565 log10_fO2_bar=-9.321141516173514 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav65_s_in_quenched_glass
     band: '0.1565'
     authority: extrapolated
@@ -6469,7 +6469,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=0.22 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=5000
-      authority=extrapolated band_dex=0.1565 log10_fO2_bar=-9.321141516173514 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.1565 log10_fO2_bar=-9.321141516173514 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav65_s_in_quenched_glass
     band: '0.1565'
     authority: extrapolated
@@ -6752,7 +6752,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=0.37; calibration=oneill_1988_ammin_73_eq11; T=2073.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=0.37; calibration=oneill_1988_ammin_73_eq11; T=2073.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0178329 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=35000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
@@ -6762,7 +6762,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=0.37 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=35000
-      authority=extrapolated band_dex=0.9193 log10_fO2_bar=-5.276853328839818 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.9193 log10_fO2_bar=-5.276853328839818 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav68_s_in_quenched_glass
     band: '0.9193'
     authority: extrapolated
@@ -6770,7 +6770,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=0.37 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=35000
-      authority=extrapolated band_dex=0.9193 log10_fO2_bar=-5.276853328839818 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.9193 log10_fO2_bar=-5.276853328839818 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav68_s_in_quenched_glass
     band: '0.9193'
     authority: extrapolated
@@ -7053,7 +7053,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=0.31; calibration=oneill_1988_ammin_73_eq11; T=2073.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=0.31; calibration=oneill_1988_ammin_73_eq11; T=2073.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.0178329 dex; band_basis=absolute canonical-to-Frost
       1991 spread; pressure=55000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting,phase_boundary_extrapolation_above_1811_K_Fe_melting'
@@ -7063,7 +7063,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=0.31 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=55000
-      authority=extrapolated band_dex=1.4499 log10_fO2_bar=-4.8062597876102875 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=1.4499 log10_fO2_bar=-4.8062597876102875 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav69_s_in_quenched_glass
     band: '1.4499'
     authority: extrapolated
@@ -7071,7 +7071,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=0.31 calibration=oneill_1988_ammin_73_eq11 T_K=2073.15 P_bar=55000
-      authority=extrapolated band_dex=1.4499 log10_fO2_bar=-4.8062597876102875 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=1.4499 log10_fO2_bar=-4.8062597876102875 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav69_s_in_quenched_glass
     band: '1.4499'
     authority: extrapolated
@@ -7354,7 +7354,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-1.66; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-1.66; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=35000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -7364,7 +7364,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.66 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=35000
-      authority=extrapolated band_dex=1.1427 log10_fO2_bar=-10.214977693443933 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=1.1427 log10_fO2_bar=-10.214977693443933 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav6_s_in_quenched_glass
     band: '1.1427'
     authority: extrapolated
@@ -7372,7 +7372,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.66 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=35000
-      authority=extrapolated band_dex=1.1427 log10_fO2_bar=-10.214977693443933 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=1.1427 log10_fO2_bar=-10.214977693443933 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav6_s_in_quenched_glass
     band: '1.1427'
     authority: extrapolated
@@ -7655,7 +7655,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-1.72; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-1.72; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=35000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -7665,7 +7665,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.72 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=35000
-      authority=extrapolated band_dex=1.1427 log10_fO2_bar=-10.274977693443933 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=1.1427 log10_fO2_bar=-10.274977693443933 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav7_s_in_quenched_glass
     band: '1.1427'
     authority: extrapolated
@@ -7673,7 +7673,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.72 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=35000
-      authority=extrapolated band_dex=1.1427 log10_fO2_bar=-10.274977693443933 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=1.1427 log10_fO2_bar=-10.274977693443933 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav7_s_in_quenched_glass
     band: '1.1427'
     authority: extrapolated
@@ -7956,7 +7956,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-1.61; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-1.61; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=25000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -7966,7 +7966,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.61 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=25000
-      authority=extrapolated band_dex=0.814 log10_fO2_bar=-10.493698967687126 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.814 log10_fO2_bar=-10.493698967687126 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav8_s_in_quenched_glass
     band: '0.814'
     authority: extrapolated
@@ -7974,7 +7974,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.61 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=25000
-      authority=extrapolated band_dex=0.814 log10_fO2_bar=-10.493698967687126 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.814 log10_fO2_bar=-10.493698967687126 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav8_s_in_quenched_glass
     band: '0.814'
     authority: extrapolated
@@ -8257,7 +8257,7 @@ observations:
   - kind: out_of_certified_band
     affected_quantities:
     - equilibrium_phase_composition
-    reason: 'buffer_relative_fO2_converted: buffer=IW; offset_as_printed=-1.54; calibration=oneill_1988_ammin_73_eq11; T=1673.15
+    reason: 'buffer_relative_fO2_converted: buffer=IW; printed offset=-1.54; calibration=oneill_1988_ammin_73_eq11; T=1673.15
       K; authority=primary_EMF; calibration_range=833–1450 K; band=±0.02202 dex; band_basis=absolute canonical-to-Frost 1991
       spread; pressure=15000 bar; pressure correction=Frost 1991 molar-volume ΔV term; relative_definition_notice=delta_iw_activity_corrected_gamma_model=Holzheid1997_FeO_gamma_1.7;
       source definition: log fO2 = -ΔG°(11)/22.3RT + 2 log a_FeO^silicate - 2 log a_Fe^metal; a_FeO=1.7 X_FeO; prediction_flags=predict_and_flag_outside_range_833_1450_K,phase_boundary_extrapolation_above_1650_K_FeO_melting'
@@ -8267,7 +8267,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.54 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=15000
-      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.752420241930321 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.752420241930321 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav9_s_in_quenched_glass
     band: '0.4853'
     authority: extrapolated
@@ -8275,7 +8275,7 @@ observations:
     affected_quantities:
     - equilibrium_phase_composition
     reason: 'buffer-relative fO2 converted: buffer=IW offset=-1.54 calibration=oneill_1988_ammin_73_eq11 T_K=1673.15 P_bar=15000
-      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.752420241930321 provenance=primary_emf buffer_as_printed=delta_IW'
+      authority=extrapolated band_dex=0.4853 log10_fO2_bar=-10.752420241930321 provenance=primary_emf printed buffer=delta_IW'
     origin: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav9_s_in_quenched_glass
     band: '0.4853'
     authority: extrapolated

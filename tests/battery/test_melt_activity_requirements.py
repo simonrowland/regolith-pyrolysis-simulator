@@ -360,7 +360,8 @@ def test_standalone_activity_prediction_closes_its_engine_handle(monkeypatch) ->
         score_module,
         "_activity_request_or_contract_refusal",
         lambda *_args, **_kwargs: (
-            SimpleNamespace(
+            F.activity_request(
+                Engine.THERMOENGINE,
                 payload={
                     "composition_mol": {"SiO2": 0.5, "Al2O3": 0.5},
                 }
@@ -427,7 +428,12 @@ def test_predict_with_engine_forwards_intrinsic_fo2_mode_to_activity_contract(
     seen_modes: list[Fo2Mode] = []
 
     def activity_request_for_engine(
-        _experiment, _observation, _engine, *, bench, fo2_mode
+        _experiment,
+        _observation,
+        _engine,
+        *,
+        bench,
+        fo2_mode=Fo2Mode.SHARED_LADDER,
     ):
         seen_modes.append(fo2_mode)
         return None

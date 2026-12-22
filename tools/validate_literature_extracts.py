@@ -507,7 +507,63 @@ def _fold_digit_groups(text: str) -> str:
     return "".join(pieces)
 
 
-def _citation_token_matches(text: str) -> list[re.Match[str]]:
+class _CitationTextIndex:
+    """Fold one cited span and index its complete numeric tokens."""
+
+    def __init__(self, text: str):
+        self.original_text = text
+        self.sign_folded_text = _fold_numeric_signs(text)
+        self.digit_group_folded_text = _fold_digit_groups(self.sign_folded_text)
+        self.token_matches = tuple(
+            match
+            for match in _NUMERIC_TOKEN_RE.finditer(self.digit_group_folded_text)
+            if _span_is_complete_printed_value(
+                self.digit_group_folded_text, match.start(), match.end()
+            )
+        )
+        token_matches: dict[str, list[re.Match[str]]] = {}
+        for match in self.token_matches:
+            token_matches.setdefault(match.group(0), []).append(match)
+        self.matches_by_token = {
+            token: tuple(matches) for token, matches in token_matches.items()
+        }
+        self.token_spans = {
+            (match.start(), match.end()): match.group(0)
+            for match in self.token_matches
+        }
+
+
+def _citation_index_contains_text(
+    citation_index: _CitationTextIndex | None, text: str
+) -> bool:
+    """Whether ``text`` is one of the source forms held by this index."""
+    return citation_index is not None and (
+        text is citation_index.original_text
+        or text is citation_index.digit_group_folded_text
+        or text == citation_index.original_text
+        or text == citation_index.digit_group_folded_text
+    )
+
+
+def _cached_citation_text_index(
+    text: str,
+    artifact_key: tuple[Path, str],
+    cache: dict[tuple[Path, str], dict[str, _CitationTextIndex]] | None,
+) -> _CitationTextIndex:
+    """Reuse token work only for this artifact digest and cited text."""
+    if cache is None:
+        return _CitationTextIndex(text)
+    by_text = cache.setdefault(artifact_key, {})
+    index = by_text.get(text)
+    if index is None:
+        index = _CitationTextIndex(text)
+        by_text[text] = index
+    return index
+
+
+def _citation_token_matches(
+    text: str, citation_index: _CitationTextIndex | None = None
+) -> Sequence[re.Match[str]]:
     """Numeric tokens after signs and digit groups are folded.
 
     Spelling equality and string alignment read this list. A sign cannot
@@ -521,6 +577,8 @@ def _citation_token_matches(text: str) -> list[re.Match[str]]:
     not the coverage membership test: a string that contains a digit is
     a measured leaf even when this list is empty.
     """
+    if _citation_index_contains_text(citation_index, text):
+        return citation_index.token_matches
     folded = _fold_digit_groups(_fold_numeric_signs(text))
     return [
         match
@@ -655,7 +713,11 @@ def _token_holds_superscript(text: str, start: int, end: int) -> bool:
     return "^" in text[left:right]
 
 
-def _printed_value_carried(leaf: str, text: str) -> bool:
+def _printed_value_carried(
+    leaf: str,
+    text: str,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
     """True when the folded ``leaf`` occurs in the folded ``text`` whole.
 
     Signs and typographic digit groups are folded on both sides. This is
@@ -669,7 +731,10 @@ def _printed_value_carried(leaf: str, text: str) -> bool:
     so ``1 100`` is not ``1100``. ``SiO2 100`` is not ``SiO2100``.
     """
     leaf = _fold_digit_groups(_fold_numeric_signs(leaf))
-    text = _fold_digit_groups(_fold_numeric_signs(text))
+    if _citation_index_contains_text(citation_index, text):
+        text = citation_index.digit_group_folded_text
+    else:
+        text = _fold_digit_groups(_fold_numeric_signs(text))
     if not leaf:
         return False
     start = 0
@@ -980,10 +1045,12 @@ _HTML_TABLE_RE = re.compile(
 # cell keys already written on locators; they are the same indexes.
 _HTML_ROW_KEYS = ("table_row", "table_row_number")
 _HTML_COLUMN_KEYS = ("table_column", "table_column_number")
-# Formula-bearing label keys only. Every other key, and every number, keeps
-# the ordinary token or whole-cell comparison. A space always separates
-# formula tokens. There is no symbol-space-count join.
-_FORMULA_LABEL_KEYS = frozenset({"formula", "species"})
+# Formula-bearing label keys in the extract schema. Every other key, and
+# every number, keeps the ordinary token or whole-cell comparison. A space
+# always separates formula tokens. There is no symbol-space-count join.
+_FORMULA_LABEL_KEYS = frozenset(
+    {"formula", "species", "sample", "analyte", "species_as_printed"}
+)
 
 
 def _html_table_grid(
@@ -1278,7 +1345,11 @@ def _cited_prose_outside_html_tables(text: str, locator: Mapping[str, Any]) -> s
 
 
 def _cited_html_cell(
-    text: str, locator: Mapping[str, Any]
+    text: str,
+    locator: Mapping[str, Any],
+    *,
+    table_cache: dict[tuple[Path, str], list[dict[str, Any]]] | None = None,
+    artifact_key: tuple[Path, str] | None = None,
 ) -> tuple[str | None, tuple[tuple[int, int], ...], str | None, bool, str]:
     """The one cited cell, after the complete table is parsed.
 
@@ -1310,11 +1381,29 @@ def _cited_html_cell(
                 f"line_range {start}-{end} is outside the artifact "
                 f"({line_count} lines)"
             ), False, ""
-    chosen: list[str] = []
-    for match in _HTML_TABLE_RE.finditer(text):
-        start_line, end_line = _html_table_line_bounds(text, match)
+    tables = None
+    if table_cache is not None and artifact_key is not None:
+        tables = table_cache.get(artifact_key)
+    if tables is None:
+        tables = [
+            {
+                "start": start_line,
+                "end": end_line,
+                "html": match.group(0),
+                "parsed": False,
+                "grid": None,
+                "grid_error": None,
+            }
+            for match in _HTML_TABLE_RE.finditer(text)
+            for start_line, end_line in [_html_table_line_bounds(text, match)]
+        ]
+        if table_cache is not None and artifact_key is not None:
+            table_cache[artifact_key] = tables
+    chosen: list[dict[str, Any]] = []
+    for table in tables:
+        start_line, end_line = table["start"], table["end"]
         if span is None:
-            chosen.append(match.group(0))
+            chosen.append(table)
             continue
         range_start, range_end = span
         overlaps = not (range_end < start_line or range_start > end_line)
@@ -1325,14 +1414,18 @@ def _cited_html_cell(
                 f"table on lines {start_line}-{end_line}"
             ), False, ""
         if covers:
-            chosen.append(match.group(0))
+            chosen.append(table)
     if not chosen:
         return None, (), "html_table_absent: cited span has no HTML table", False, ""
     if len(chosen) > 1:
         return None, (), (
             f"html_table_ambiguous: cited span has {len(chosen)} HTML tables"
         ), False, ""
-    grid, grid_error = _html_table_grid(chosen[0])
+    table = chosen[0]
+    if not table["parsed"]:
+        table["grid"], table["grid_error"] = _html_table_grid(table["html"])
+        table["parsed"] = True
+    grid, grid_error = table["grid"], table["grid_error"]
     if grid_error or not grid:
         return None, (), (
             grid_error or "html_table_unparsed: HTML table has no rows"
@@ -1378,6 +1471,10 @@ _PROGRAM_SOURCE_SUFFIXES = frozenset({".py", ".pyi"})
 # must still be an integer.
 _PATH_SEGMENT_RE = re.compile(r"^([^\.\[]+)((?:\[[^\[\]]+\])*)$")
 _PATH_SELECTOR_RE = re.compile(r"\[([^\[\]]+)\]")
+# Amount leaf of a sample starting composition. The generic multi-bracket
+# walker resolves points[0][0]; this shape is an amount only on the
+# initial-composition path (list or tuple component), and is refused elsewhere.
+_COMPONENT_AMOUNT_PATH_SEGMENT_RE = re.compile(r"^components\[(\d+)\]\[1\]$")
 
 
 def _parse_path_segment(segment: str) -> tuple[str, tuple[str, ...]] | None:
@@ -1986,6 +2083,25 @@ def _path_is_observation_evidence(path: str) -> bool:
     return name in ("values", "equipment") or name in _SCORED_NUMERIC_CONDITIONS
 
 
+def _path_is_initial_composition_evidence(path: str) -> bool:
+    """True for an exact amount leaf in a sample's starting oxide composition."""
+    if not path or not isinstance(path, str):
+        return False
+    parts = path.split(".")
+    if len(parts) != 6:
+        return False
+    experiment_seg = _parse_path_segment(parts[0])
+    return bool(
+        experiment_seg
+        and experiment_seg[0] == "experiments"
+        and len(experiment_seg[1]) == 1
+        and re.fullmatch(r"\d+", experiment_seg[1][0])
+        and parts[1:5]
+        == ["sample", "initial_composition", "state", "value"]
+        and _COMPONENT_AMOUNT_PATH_SEGMENT_RE.fullmatch(parts[5])
+    )
+
+
 def _sample_expected_value(sample: Mapping[str, Any]) -> Any:
     if "value" in sample and "draft_value" in sample:
         raise KeyError("sample must use exactly one of value or draft_value")
@@ -2112,7 +2228,32 @@ def resolve_field_path(doc: Mapping[str, Any], path: str) -> Any:
     if not path or not isinstance(path, str):
         raise KeyError("empty path")
     cur: Any = doc
-    for raw_seg in path.split("."):
+    path_segments = path.split(".")
+    is_initial_composition_path = _path_is_initial_composition_evidence(path)
+    for raw_seg in path_segments:
+        component_amount = _COMPONENT_AMOUNT_PATH_SEGMENT_RE.fullmatch(raw_seg)
+        if component_amount:
+            if not is_initial_composition_path:
+                raise KeyError(
+                    f"malformed path segment {raw_seg!r} in {path!r}"
+                )
+            if not isinstance(cur, Mapping) or "components" not in cur:
+                raise KeyError(
+                    f"missing key 'components' while resolving {path!r}"
+                )
+            components = cur["components"]
+            index = int(component_amount.group(1))
+            if not isinstance(components, list) or index >= len(components):
+                raise KeyError(
+                    f"component index {index} out of range while resolving {path!r}"
+                )
+            component = components[index]
+            if not isinstance(component, (list, tuple)) or len(component) < 2:
+                raise KeyError(
+                    f"component {index} has no amount leaf while resolving {path!r}"
+                )
+            cur = component[1]
+            continue
         parsed = _parse_path_segment(raw_seg)
         if parsed is None:
             raise KeyError(f"malformed path segment {raw_seg!r} in {path!r}")
@@ -3172,6 +3313,9 @@ def _open_source_artifact(
     repository_root: Path,
     corpus_root: Path | None,
     expected_sha256: Any,
+    source_cache: dict[
+        Path, tuple[tuple[int, int, int, int, int], bytes, str, str | None]
+    ] | None = None,
 ) -> tuple[Path | None, bytes | None, str | None, str | None]:
     """Resolve and open one source artifact, returning path, bytes, hash, refusal.
 
@@ -3222,16 +3366,49 @@ def _open_source_artifact(
             None,
             "corpus_artifact_missing" if is_corpus else "artifact_missing",
         )
-    try:
-        blob = resolved.read_bytes()
-    except OSError:
-        return (
-            None,
-            None,
-            None,
-            "corpus_artifact_unreadable" if is_corpus else "artifact_unreadable",
+    if source_cache is None:
+        try:
+            blob = resolved.read_bytes()
+        except OSError:
+            return (
+                None,
+                None,
+                None,
+                "corpus_artifact_unreadable" if is_corpus else "artifact_unreadable",
+            )
+        digest = hashlib.sha256(blob).hexdigest()
+    else:
+        try:
+            stat = resolved.stat()
+        except OSError:
+            return (
+                None,
+                None,
+                None,
+                "corpus_artifact_unreadable" if is_corpus else "artifact_unreadable",
+            )
+        fingerprint = (
+            stat.st_dev,
+            stat.st_ino,
+            stat.st_size,
+            stat.st_mtime_ns,
+            stat.st_ctime_ns,
         )
-    digest = hashlib.sha256(blob).hexdigest()
+        cached = source_cache.get(resolved)
+        if cached is not None and cached[0] == fingerprint:
+            _, blob, digest, _ = cached
+        else:
+            try:
+                blob = resolved.read_bytes()
+            except OSError:
+                return (
+                    None,
+                    None,
+                    None,
+                    "corpus_artifact_unreadable" if is_corpus else "artifact_unreadable",
+                )
+            digest = hashlib.sha256(blob).hexdigest()
+            source_cache[resolved] = (fingerprint, blob, digest, None)
     if is_corpus:
         if expected_sha256 is None:
             return resolved, blob, digest, "artifact_digest_missing"
@@ -3552,7 +3729,11 @@ def _numeric_spellings(leaf: int | float) -> set[str]:
     return exact
 
 
-def _spelling_is_complete_token(spelling: str, text: str) -> bool:
+def _spelling_is_complete_token(
+    spelling: str,
+    text: str,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
     """True when ``spelling`` is one whole numeric token in ``text``.
 
     The span has to pass ``_span_is_complete_printed_value`` and equal a
@@ -3561,12 +3742,21 @@ def _spelling_is_complete_token(spelling: str, text: str) -> bool:
     groups. The text join lives with the token scan.
     """
     folded = _fold_numeric_signs(spelling)
-    if not _printed_value_carried(folded, text):
+    if not _printed_value_carried(folded, text, citation_index):
         return False
-    return any(match.group(0) == folded for match in _citation_token_matches(text))
+    if _citation_index_contains_text(citation_index, text):
+        return folded in citation_index.matches_by_token
+    return any(
+        match.group(0) == folded
+        for match in _citation_token_matches(text, citation_index)
+    )
 
 
-def _string_leaf_in_text(leaf: str, text: str) -> bool:
+def _string_leaf_in_text(
+    leaf: str,
+    text: str,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
     """Substring match that does not slice a numeric token.
 
     A label with no digit stays a substring. A digit-bearing leaf matches
@@ -3582,22 +3772,33 @@ def _string_leaf_in_text(leaf: str, text: str) -> bool:
     aligned with the citation scan.
     """
     leaf = _fold_numeric_signs(leaf)
-    text = _fold_numeric_signs(text)
+    indexed_text = _citation_index_contains_text(citation_index, text)
+    if indexed_text:
+        text = citation_index.sign_folded_text
+    else:
+        text = _fold_numeric_signs(text)
     if not _string_has_ascii_digit(leaf):
         return leaf in text
     leaf = _fold_digit_groups(leaf)
-    text = _fold_digit_groups(text)
-    if not _printed_value_carried(leaf, text):
+    if indexed_text:
+        text = citation_index.digit_group_folded_text
+    else:
+        text = _fold_digit_groups(text)
+    if not _printed_value_carried(leaf, text, citation_index):
         return False
     if not _parser_reads_every_digit(leaf):
         return True
     leaf_tokens = _citation_token_matches(leaf)
     if not leaf_tokens:
         return True
-    placed = {
-        (match.start(), match.end()): match.group(0)
-        for match in _citation_token_matches(text)
-    }
+    placed = (
+        citation_index.token_spans
+        if indexed_text
+        else {
+            (match.start(), match.end()): match.group(0)
+            for match in _citation_token_matches(text, citation_index)
+        }
+    )
     start = 0
     while True:
         index = text.find(leaf, start)
@@ -3615,7 +3816,11 @@ def _string_leaf_in_text(leaf: str, text: str) -> bool:
         start = index + 1
 
 
-def _leaf_in_text(leaf: Any, text: str) -> bool:
+def _leaf_in_text(
+    leaf: Any,
+    text: str,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
     """True when the opened artifact contains this pinned scalar.
 
     Numeric leaves match a complete token only. Sign and exponent belong to
@@ -3635,16 +3840,16 @@ def _leaf_in_text(leaf: Any, text: str) -> bool:
             is not None
         )
     if isinstance(leaf, int):
-        return _spelling_is_complete_token(str(leaf), text)
+        return _spelling_is_complete_token(str(leaf), text, citation_index)
     if isinstance(leaf, float):
         if not math.isfinite(leaf):
             return False
         return any(
-            _spelling_is_complete_token(spelling, text)
+            _spelling_is_complete_token(spelling, text, citation_index)
             for spelling in _numeric_spellings(leaf)
         )
     if isinstance(leaf, str):
-        return _string_leaf_in_text(leaf, text)
+        return _string_leaf_in_text(leaf, text, citation_index)
     return False
 
 
@@ -4018,6 +4223,7 @@ def _pinned_leaf_certifies(
     cells: Sequence[str] | None = None,
     *,
     allow_composite: bool = False,
+    citation_index: _CitationTextIndex | None = None,
 ) -> bool:
     """Formula and species labels use the guarded comparison first.
 
@@ -4033,7 +4239,7 @@ def _pinned_leaf_certifies(
             return _formula_label_in_text(leaf.value, text)
         return any(_formula_cell_matches(leaf.value, cell) for cell in cells)
     if cells is None:
-        return _leaf_in_text(leaf.value, text)
+        return _leaf_in_text(leaf.value, text, citation_index)
     if allow_composite and leaf.as_printed and isinstance(leaf.value, str):
         return any(cell.strip() == leaf.value for cell in cells)
     return any(
@@ -4093,6 +4299,15 @@ def _locator_source_blind_reason(
     corpus_root: Path | None,
     doc: Mapping[str, Any] | None = None,
     corpus_mount: CorpusMountTally | None = None,
+    source_cache: dict[
+        Path, tuple[tuple[int, int, int, int, int], bytes, str, str | None]
+    ] | None = None,
+    html_table_cache: dict[
+        tuple[Path, str], list[dict[str, Any]]
+    ] | None = None,
+    citation_text_cache: dict[
+        tuple[Path, str], dict[str, _CitationTextIndex]
+    ] | None = None,
 ) -> _LocatorSourceBlindReason | None:
     """Return a source-blind reason when the locator evidence is inadequate.
 
@@ -4167,6 +4382,7 @@ def _locator_source_blind_reason(
                 repository_root=artifact_root,
                 corpus_root=corpus_root,
                 expected_sha256=locator.get("source_sha256"),
+                source_cache=source_cache,
             )
             if path is not None and blob is not None:
                 # The first opened record candidate decides this key. Discard
@@ -4204,12 +4420,19 @@ def _locator_source_blind_reason(
                 )
                 candidate_reason_codes.add("artifact_is_pdf")
                 break
-            try:
-                text = blob.decode("utf-8")
-            except UnicodeError:
-                candidate_reasons.append(f"{path.name} is not UTF-8 text")
-                candidate_reason_codes.add("artifact_not_utf8")
-                break
+            cached_artifact = (
+                source_cache.get(path) if source_cache is not None else None
+            )
+            text = cached_artifact[3] if cached_artifact is not None else None
+            if text is None:
+                try:
+                    text = blob.decode("utf-8")
+                except UnicodeError:
+                    candidate_reasons.append(f"{path.name} is not UTF-8 text")
+                    candidate_reason_codes.add("artifact_not_utf8")
+                    break
+                if cached_artifact is not None:
+                    source_cache[path] = (*cached_artifact[:3], text)
             if _text_is_extract_document(text):
                 candidate_reasons.append(
                     "locator was not opened: "
@@ -4232,7 +4455,12 @@ def _locator_source_blind_reason(
                     span_error,
                     has_superscript,
                     raw_text,
-                ) = _cited_html_cell(text, locator)
+                ) = _cited_html_cell(
+                    text,
+                    locator,
+                    table_cache=html_table_cache,
+                    artifact_key=(path, _digest or ""),
+                )
                 if cell is None:
                     candidate_reasons.append(
                         span_error or "cited span was not opened"
@@ -4325,10 +4553,22 @@ def _locator_source_blind_reason(
                     # inside the table needs a cell address. A value on a
                     # prose line in the same span still certifies.
                     prose = _cited_prose_outside_html_tables(text, locator)
+                    citation_index = (
+                        _cached_citation_text_index(
+                            prose, (path, _digest or ""), citation_text_cache
+                        )
+                        if any(
+                            not (leaf.formula_label and isinstance(leaf.value, str))
+                            for leaf in leaves
+                        )
+                        else None
+                    )
                     missing = [
                         leaf
                         for leaf in leaves
-                        if not _pinned_leaf_certifies(leaf, prose)
+                        if not _pinned_leaf_certifies(
+                            leaf, prose, citation_index=citation_index
+                        )
                     ]
                     if missing:
                         candidate_reasons.append(
@@ -4343,10 +4583,22 @@ def _locator_source_blind_reason(
                     key_matched = True
                     break
                 charge_text = cited
+                citation_index = (
+                    _cached_citation_text_index(
+                        cited, (path, _digest or ""), citation_text_cache
+                    )
+                    if any(
+                        not (leaf.formula_label and isinstance(leaf.value, str))
+                        for leaf in leaves
+                    )
+                    else None
+                )
                 missing = [
                     leaf
                     for leaf in leaves
-                    if not _pinned_leaf_certifies(leaf, cited)
+                    if not _pinned_leaf_certifies(
+                        leaf, cited, citation_index=citation_index
+                    )
                 ]
             else:
                 # Parse the complete table, then select. A sliced line is not a table.
@@ -4634,6 +4886,15 @@ def fidelity_source_warnings(
     corpus_root = (
         Path(configured_corpus_root).expanduser() if configured_corpus_root else None
     )
+    source_cache: dict[
+        Path, tuple[tuple[int, int, int, int, int], bytes, str, str | None]
+    ] = {}
+    html_table_cache: dict[
+        tuple[Path, str], list[dict[str, Any]]
+    ] = {}
+    citation_text_cache: dict[
+        tuple[Path, str], dict[str, _CitationTextIndex]
+    ] = {}
     for index, sample in enumerate(samples):
         sample_label = f"{label}:fidelity_samples[{index}]"
         if not isinstance(sample, Mapping):
@@ -4670,6 +4931,9 @@ def fidelity_source_warnings(
                 corpus_root=corpus_root,
                 doc=doc,
                 corpus_mount=corpus_mount,
+                source_cache=source_cache,
+                html_table_cache=html_table_cache,
+                citation_text_cache=citation_text_cache,
             )
             if blind:
                 source_blind += 1
@@ -5293,10 +5557,8 @@ def _check_fidelity_sample_shape(
     """Validate one fidelity sample's structure (path-based or structured).
 
     When ``enforce_observation_paths`` is True (non-allowlisted / new extracts),
-        path-based samples must pin under
-        ``species.*.(observations|context)[...].(values|equipment|<condition>)``
-        so metadata-only paths cannot satisfy the gate. ``<condition>`` is
-        a scored numeric condition.
+        path-based samples must pin observation evidence or a sample starting
+        composition amount, so unrelated metadata cannot satisfy the gate.
     """
     path_keys, structured_keys = _sample_addressing_keys(sample)
     path = sample.get(path_keys[0]) if len(path_keys) == 1 else None
@@ -5316,11 +5578,15 @@ def _check_fidelity_sample_shape(
                 f"{sp}: structured sample requires observation_id and/or observable"
             )
     if path and enforce_observation_paths:
-        if not _path_is_observation_evidence(str(path)):
+        if not (
+            _path_is_observation_evidence(str(path))
+            or _path_is_initial_composition_evidence(str(path))
+        ):
             errors.append(
                 f"{sp}: path-based fidelity sample on new extracts must pin "
-                f"observation or context evidence "
-                f"(species.*.(observations|context)[id].(values|equipment|<condition>)...); "
+                f"observation or sample initial-composition evidence "
+                f"(species.*.(observations|context)[id].(values|equipment|<condition>)... "
+                f"or experiments[index].sample.initial_composition.state.value.components[index][1]); "
                 f"got path={path!r} (metadata-only paths refused)"
             )
     if "value" not in sample and "draft_value" not in sample:

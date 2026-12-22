@@ -90,7 +90,19 @@ def _assert_printed_pressure_condition(conditions):
 def test_richter_2007_conditions_row_counts_and_render_pins():
     result, rows = _migrate_extract()
     document = load_yaml(EXTRACT)
+    source_experiments = {
+        experiment["experiment_id"]: experiment
+        for experiment in document["experiments"]
+    }
     source_rows = list(_source_observations(document))
+    expected_composition = wt_pct_to_mole_fraction(
+        {
+            "MgO": Decimal("11.48"),
+            "SiO2": Decimal("46.00"),
+            "Al2O3": Decimal("19.39"),
+            "CaO": Decimal("23.12"),
+        }
+    )
 
     assert len(rows) == 342
     composition_links = [
@@ -202,6 +214,17 @@ def test_richter_2007_conditions_row_counts_and_render_pins():
         assert initial_composition is not None and initial_composition.state.is_value
         assert initial_composition.locator.published_page == 5549
         assert initial_composition.locator.table == "1"
+        source_experiment_id = experiment.experiment_id.split(
+            "::experiment::", 1
+        )[1]
+        source_initial_composition = source_experiments[source_experiment_id][
+            "sample"
+        ]["initial_composition"]
+        assert source_initial_composition["locator"]["row"] == "Starting material"
+        assert (
+            initial_composition.state.value.components
+            == expected_composition.components
+        )
         duration = experiment.thermal_schedule.total_duration_s
         assert duration is not None and duration.locator is not None
         assert duration.state.is_value or duration.state.is_unknown
@@ -300,6 +323,32 @@ def test_richter_2007_conditions_row_counts_and_render_pins():
         if row["observation_id"].startswith("richter_2007_residue_table1_")
     ]
     assert len(residue_source_rows) == 51
+    residue_rows_by_sample = {
+        row["values"]["series"][0]["sample"]: row
+        for row in residue_source_rows
+    }
+    zero_minute_rows = {
+        "R3-12": (("11.37", "44.53", "19.26", "24.84"), "7.9"),
+        "R-16": (("11.77", "44.44", "20.01", "23.78"), "2.4"),
+        "R-6": (("11.66", "45.34", "19.64", "23.36"), "2.4"),
+        "R-13": (("11.64", "45.48", "19.58", "23.31"), None),
+        "R2-21": (("11.42", "45.80", "19.56", "23.23"), "11.1"),
+        "R3-2": (("12.22", "46.36", "19.31", "22.11"), "0.0"),
+    }
+    for sample, (composition, mass_loss_pct) in zero_minute_rows.items():
+        row = residue_rows_by_sample[sample]
+        point = row["values"]["series"][0]
+        assert point["t_min"] == "0"
+        assert tuple(
+            point[field]
+            for field in ("MgO_wt_pct", "SiO2_wt_pct", "Al2O3_wt_pct", "CaO_wt_pct")
+        ) == composition
+        mass_loss = row["point_conditions"]["mass_loss_pct"]["state"]
+        if mass_loss_pct is None:
+            assert mass_loss == {"tag": "unknown", "reason": "blank_in_table"}
+        else:
+            assert mass_loss == {"tag": "value", "value": mass_loss_pct}
+        assert row["locator"]["row"] == sample
     for source_row in residue_source_rows:
         assert source_row["phase"] == "glass"
         row_locator = source_row["locator"]
@@ -330,14 +379,6 @@ def test_richter_2007_conditions_row_counts_and_render_pins():
 
     # Render-checked Table 1 values remain intact, while row temperature and
     # source composition reach the migrated identities through existing paths.
-    expected_composition = wt_pct_to_mole_fraction(
-        {
-            "MgO": Decimal("11.48"),
-            "SiO2": Decimal("46.00"),
-            "Al2O3": Decimal("19.39"),
-            "CaO": Decimal("23.12"),
-        }
-    )
     pins = (
         ("R3-10", Decimal("0.32"), Decimal("2173.15"), 900, 5549),
         ("R-14", Decimal("0.317"), Decimal("2073.15"), 1800, 5549),

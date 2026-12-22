@@ -848,6 +848,16 @@ def melt_activity_requests(
                 if not value.is_finite() or value < 0:
                     raise UnsupportedValue("normalized_composition." + species)
                 moles[species] = float(value)
+            if engine == "openimcc":
+                from simulator.chemistry.structural_activity import (
+                    normalize_formula_unit_moles,
+                )
+
+                parent_moles, unsupported = normalize_formula_unit_moles(moles)
+                parent_moles.update(
+                    {species: moles[species] for species in unsupported}
+                )
+                moles = parent_moles
             temperature_K = _point(inputs, "temperature_K")
             if temperature_K <= 0 or not any(moles.values()):
                 raise UnsupportedValue("physical_inputs")

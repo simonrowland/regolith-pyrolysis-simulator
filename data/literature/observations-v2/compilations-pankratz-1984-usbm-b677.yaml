@@ -241113,11 +241113,73 @@ observations:
         only the product. Where this bulletin prints an element table, that table supplies the reference phase at T; otherwise
         the phase is the Chase 1998 schedule at 1 atm.
     reaction:
-      tag: unknown
-      reason: formula 'NbC.98' has no parsed formation composition
+      tag: value
+      value:
+        terms:
+        - species:
+            formula: NbC.98
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: unknown
+              reason: source does not state polymorph
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: '1'
+        - species:
+            formula: C
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: value
+              value: graphite
+            charge:
+              tag: value
+              value: 0
+          coefficient: -49/50
+        - species:
+            formula: Nb
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: unknown
+              reason: B677 table-0119 prints a crystal phase and does not name a polymorph
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: '-1'
     formation_elements:
-      tag: unknown
-      reason: formula 'NbC.98' has no parsed formation composition
+      tag: value
+      value:
+      - - C
+        - formula: C
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: graphite
+          charge:
+            tag: value
+            value: 0
+      - - Nb
+        - formula: Nb
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: B677 table-0119 prints a crystal phase and does not name a polymorph
+            rejection_kind: omitted
+          charge:
+            tag: value
+            value: 0
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -241194,7 +241256,7 @@ observations:
   locator:
     note: file=source/mineru/pankratz-1984-usbm-b677-p121-p160.md; table_index=81; table_sha256=ab9d3f3b412afbede6772410d4b0b15197c492cb2a3852be9931c04ef0e91828;
       note_block_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; complete_source_block_sha256=4a86c321fd18d7aef1dca65b6aa2c0ae4d2b56e6772bc93d2be69d6f8f2722de;
-      bbox=[50, 414, 451, 623]; formula 'NbC.98' has no parsed formation composition
+      bbox=[50, 414, 451, 623]; B677 table-0035 C phase cr at 298.0 K; B677 table-0119 Nb phase cr at 298.0 K
     source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-0426.json
   read_from: compilation_record:data/literature/compilations/pankratz-1984-usbm-b677/records/table-0426.json
   derivation:
@@ -241256,11 +241318,73 @@ observations:
         only the product. Where this bulletin prints an element table, that table supplies the reference phase at T; otherwise
         the phase is the Chase 1998 schedule at 1 atm.
     reaction:
-      tag: unknown
-      reason: formula 'NbC.98' has no parsed formation composition
+      tag: value
+      value:
+        terms:
+        - species:
+            formula: NbC.98
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: unknown
+              reason: source does not state polymorph
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: '1'
+        - species:
+            formula: C
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: value
+              value: graphite
+            charge:
+              tag: value
+              value: 0
+          coefficient: -49/50
+        - species:
+            formula: Nb
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: unknown
+              reason: B677 table-0119 prints a crystal phase and does not name a polymorph
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: '-1'
     formation_elements:
-      tag: unknown
-      reason: formula 'NbC.98' has no parsed formation composition
+      tag: value
+      value:
+      - - C
+        - formula: C
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: graphite
+          charge:
+            tag: value
+            value: 0
+      - - Nb
+        - formula: Nb
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: B677 table-0119 prints a crystal phase and does not name a polymorph
+            rejection_kind: omitted
+          charge:
+            tag: value
+            value: 0
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -241337,7 +241461,7 @@ observations:
   locator:
     note: file=source/mineru/pankratz-1984-usbm-b677-p121-p160.md; table_index=81; table_sha256=ab9d3f3b412afbede6772410d4b0b15197c492cb2a3852be9931c04ef0e91828;
       note_block_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; complete_source_block_sha256=4a86c321fd18d7aef1dca65b6aa2c0ae4d2b56e6772bc93d2be69d6f8f2722de;
-      bbox=[50, 414, 451, 623]; formula 'NbC.98' has no parsed formation composition
+      bbox=[50, 414, 451, 623]; B677 table-0035 C phase cr at 298.0 K; B677 table-0119 Nb phase cr at 298.0 K
     source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-0426.json
   read_from: compilation_record:data/literature/compilations/pankratz-1984-usbm-b677/records/table-0426.json
   derivation:
@@ -243278,10 +243402,10 @@ observations:
         the phase is the Chase 1998 schedule at 1 atm.
     reaction:
       tag: unknown
-      reason: formula 'PuC.82' has no parsed formation composition
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: formula 'PuC.82' has no parsed formation composition
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -243348,7 +243472,7 @@ observations:
   locator:
     note: file=source/mineru/pankratz-1984-usbm-b677-p121-p160.md; table_index=85; table_sha256=f74f759554448a53a2ffe78581270469de30f1ad5293635d7de9b9b066db69e7;
       note_block_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; complete_source_block_sha256=28b04f83a9f485fce5601f4c17f69563f7d93d1d5e1e59a2e291eec22ac008d5;
-      bbox=[496, 580, 901, 722]; formula 'PuC.82' has no parsed formation composition
+      bbox=[496, 580, 901, 722]; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-0430.json
   read_from: compilation_record:data/literature/compilations/pankratz-1984-usbm-b677/records/table-0430.json
   derivation:
@@ -243411,10 +243535,10 @@ observations:
         the phase is the Chase 1998 schedule at 1 atm.
     reaction:
       tag: unknown
-      reason: formula 'PuC.82' has no parsed formation composition
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: formula 'PuC.82' has no parsed formation composition
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -243481,7 +243605,7 @@ observations:
   locator:
     note: file=source/mineru/pankratz-1984-usbm-b677-p121-p160.md; table_index=85; table_sha256=f74f759554448a53a2ffe78581270469de30f1ad5293635d7de9b9b066db69e7;
       note_block_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; complete_source_block_sha256=28b04f83a9f485fce5601f4c17f69563f7d93d1d5e1e59a2e291eec22ac008d5;
-      bbox=[496, 580, 901, 722]; formula 'PuC.82' has no parsed formation composition
+      bbox=[496, 580, 901, 722]; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-0430.json
   read_from: compilation_record:data/literature/compilations/pankratz-1984-usbm-b677/records/table-0430.json
   derivation:
@@ -243927,10 +244051,10 @@ observations:
         the phase is the Chase 1998 schedule at 1 atm.
     reaction:
       tag: unknown
-      reason: formula 'PuC.88' has no parsed formation composition
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: formula 'PuC.88' has no parsed formation composition
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -244001,7 +244125,7 @@ observations:
   locator:
     note: file=source/mineru/pankratz-1984-usbm-b677-p121-p160.md; table_index=86; table_sha256=3c9133964e7a9a38b94bf5918535316f82b276e7256548257d27b8893f717f18;
       note_block_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; complete_source_block_sha256=96da727bdfddce62fa700b81b60914981459234dee788810b424752aef51b9a3;
-      bbox=[86, 112, 489, 281]; formula 'PuC.88' has no parsed formation composition
+      bbox=[86, 112, 489, 281]; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-0431.json
   read_from: compilation_record:data/literature/compilations/pankratz-1984-usbm-b677/records/table-0431.json
   derivation:
@@ -244064,10 +244188,10 @@ observations:
         the phase is the Chase 1998 schedule at 1 atm.
     reaction:
       tag: unknown
-      reason: formula 'PuC.88' has no parsed formation composition
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: formula 'PuC.88' has no parsed formation composition
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -244138,7 +244262,7 @@ observations:
   locator:
     note: file=source/mineru/pankratz-1984-usbm-b677-p121-p160.md; table_index=86; table_sha256=3c9133964e7a9a38b94bf5918535316f82b276e7256548257d27b8893f717f18;
       note_block_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; complete_source_block_sha256=96da727bdfddce62fa700b81b60914981459234dee788810b424752aef51b9a3;
-      bbox=[86, 112, 489, 281]; formula 'PuC.88' has no parsed formation composition
+      bbox=[86, 112, 489, 281]; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-0431.json
   read_from: compilation_record:data/literature/compilations/pankratz-1984-usbm-b677/records/table-0431.json
   derivation:
@@ -253854,11 +253978,73 @@ observations:
         only the product. Where this bulletin prints an element table, that table supplies the reference phase at T; otherwise
         the phase is the Chase 1998 schedule at 1 atm.
     reaction:
-      tag: unknown
-      reason: formula 'VC.5' has no parsed formation composition
+      tag: value
+      value:
+        terms:
+        - species:
+            formula: VC.5
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: unknown
+              reason: source does not state polymorph
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: '1'
+        - species:
+            formula: C
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: value
+              value: graphite
+            charge:
+              tag: value
+              value: 0
+          coefficient: -1/2
+        - species:
+            formula: V
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: unknown
+              reason: B677 table-0212 prints a crystal phase and does not name a polymorph
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: '-1'
     formation_elements:
-      tag: unknown
-      reason: formula 'VC.5' has no parsed formation composition
+      tag: value
+      value:
+      - - C
+        - formula: C
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: graphite
+          charge:
+            tag: value
+            value: 0
+      - - V
+        - formula: V
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: B677 table-0212 prints a crystal phase and does not name a polymorph
+            rejection_kind: omitted
+          charge:
+            tag: value
+            value: 0
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -253929,7 +254115,7 @@ observations:
   locator:
     note: file=source/mineru/pankratz-1984-usbm-b677-p121-p160.md; table_index=103; table_sha256=94579197df0b89ecb182343ad9c5cf062f93ccb38e6f02ece8947790da38b861;
       note_block_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; complete_source_block_sha256=9dfea6b779c64bae016c1e7fe1c69fb900b994c205be058a072b6b2610e95791;
-      bbox=[48, 112, 447, 281]; formula 'VC.5' has no parsed formation composition
+      bbox=[48, 112, 447, 281]; B677 table-0035 C phase cr at 298.0 K; B677 table-0212 V phase cr at 298.0 K
     source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-0448.json
   read_from: compilation_record:data/literature/compilations/pankratz-1984-usbm-b677/records/table-0448.json
   derivation:
@@ -253991,11 +254177,73 @@ observations:
         only the product. Where this bulletin prints an element table, that table supplies the reference phase at T; otherwise
         the phase is the Chase 1998 schedule at 1 atm.
     reaction:
-      tag: unknown
-      reason: formula 'VC.5' has no parsed formation composition
+      tag: value
+      value:
+        terms:
+        - species:
+            formula: VC.5
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: unknown
+              reason: source does not state polymorph
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: '1'
+        - species:
+            formula: C
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: value
+              value: graphite
+            charge:
+              tag: value
+              value: 0
+          coefficient: -1/2
+        - species:
+            formula: V
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: unknown
+              reason: B677 table-0212 prints a crystal phase and does not name a polymorph
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: '-1'
     formation_elements:
-      tag: unknown
-      reason: formula 'VC.5' has no parsed formation composition
+      tag: value
+      value:
+      - - C
+        - formula: C
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: graphite
+          charge:
+            tag: value
+            value: 0
+      - - V
+        - formula: V
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: B677 table-0212 prints a crystal phase and does not name a polymorph
+            rejection_kind: omitted
+          charge:
+            tag: value
+            value: 0
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -254066,7 +254314,7 @@ observations:
   locator:
     note: file=source/mineru/pankratz-1984-usbm-b677-p121-p160.md; table_index=103; table_sha256=94579197df0b89ecb182343ad9c5cf062f93ccb38e6f02ece8947790da38b861;
       note_block_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; complete_source_block_sha256=9dfea6b779c64bae016c1e7fe1c69fb900b994c205be058a072b6b2610e95791;
-      bbox=[48, 112, 447, 281]; formula 'VC.5' has no parsed formation composition
+      bbox=[48, 112, 447, 281]; B677 table-0035 C phase cr at 298.0 K; B677 table-0212 V phase cr at 298.0 K
     source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-0448.json
   read_from: compilation_record:data/literature/compilations/pankratz-1984-usbm-b677/records/table-0448.json
   derivation:
@@ -254530,10 +254778,10 @@ observations:
         the phase is the Chase 1998 schedule at 1 atm.
     reaction:
       tag: unknown
-      reason: formula 'VC.88' has no parsed formation composition
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: formula 'VC.88' has no parsed formation composition
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -254610,7 +254858,7 @@ observations:
   locator:
     note: file=source/mineru/pankratz-1984-usbm-b677-p121-p160.md; table_index=104; table_sha256=8db8e3e51a028c8bdcd95919c568f8a21d7089e703709354dde29c1642005039;
       note_block_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; complete_source_block_sha256=33e234095a01ac203ed3ea85c48f5f41771eda86fbd9d7232205c3e99980c8f3;
-      bbox=[50, 343, 453, 551]; formula 'VC.88' has no parsed formation composition
+      bbox=[50, 343, 453, 551]; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-0449.json
   read_from: compilation_record:data/literature/compilations/pankratz-1984-usbm-b677/records/table-0449.json
   derivation:
@@ -254673,10 +254921,10 @@ observations:
         the phase is the Chase 1998 schedule at 1 atm.
     reaction:
       tag: unknown
-      reason: formula 'VC.88' has no parsed formation composition
+      reason: element reference reaction changes inside this series
     formation_elements:
       tag: unknown
-      reason: formula 'VC.88' has no parsed formation composition
+      reason: element reference reaction changes inside this series
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -254753,7 +255001,7 @@ observations:
   locator:
     note: file=source/mineru/pankratz-1984-usbm-b677-p121-p160.md; table_index=104; table_sha256=8db8e3e51a028c8bdcd95919c568f8a21d7089e703709354dde29c1642005039;
       note_block_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; complete_source_block_sha256=33e234095a01ac203ed3ea85c48f5f41771eda86fbd9d7232205c3e99980c8f3;
-      bbox=[50, 343, 453, 551]; formula 'VC.88' has no parsed formation composition
+      bbox=[50, 343, 453, 551]; element reference reaction changes inside this series
     source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-0449.json
   read_from: compilation_record:data/literature/compilations/pankratz-1984-usbm-b677/records/table-0449.json
   derivation:
@@ -676553,11 +676801,73 @@ observations:
         only the product. Where this bulletin prints an element table, that table supplies the reference phase at T; otherwise
         the phase is the Chase 1998 schedule at 1 atm.
     reaction:
-      tag: unknown
-      reason: formula 'MoN.5' has no parsed formation composition
+      tag: value
+      value:
+        terms:
+        - species:
+            formula: MoN.5
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: unknown
+              reason: source does not state polymorph
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: '1'
+        - species:
+            formula: Mo
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: unknown
+              reason: B677 table-0111 prints a crystal phase and does not name a polymorph
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: '-1'
+        - species:
+            formula: N2
+            phase:
+              tag: value
+              value: g
+            polymorph:
+              tag: not_applicable
+              reason: not crystal
+            charge:
+              tag: value
+              value: 0
+          coefficient: -1/4
     formation_elements:
-      tag: unknown
-      reason: formula 'MoN.5' has no parsed formation composition
+      tag: value
+      value:
+      - - Mo
+        - formula: Mo
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: B677 table-0111 prints a crystal phase and does not name a polymorph
+            rejection_kind: omitted
+          charge:
+            tag: value
+            value: 0
+      - - N
+        - formula: N2
+          phase:
+            tag: value
+            value: g
+          polymorph:
+            tag: not_applicable
+            reason: not crystal
+          charge:
+            tag: value
+            value: 0
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -676624,7 +676934,7 @@ observations:
   locator:
     note: file=source/mineru/pankratz-1984-usbm-b677-p241-p280.md; table_index=94; table_sha256=1a5a3b041ee4be7d3db4362286ed82fa6970f6671dc24dd342f20ce7e1f840b6;
       note_block_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; complete_source_block_sha256=4fd139be9db1ed2ed05afa165249b244dce802fdd7416f8edb3c7dab40fbf0aa;
-      bbox=[79, 112, 482, 253]; formula 'MoN.5' has no parsed formation composition
+      bbox=[79, 112, 482, 253]; B677 table-0111 Mo phase cr at 298.0 K; B677 table-0113 N2 phase g at 298.0 K
     source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-1093.json
   read_from: compilation_record:data/literature/compilations/pankratz-1984-usbm-b677/records/table-1093.json
   derivation:
@@ -676686,11 +676996,73 @@ observations:
         only the product. Where this bulletin prints an element table, that table supplies the reference phase at T; otherwise
         the phase is the Chase 1998 schedule at 1 atm.
     reaction:
-      tag: unknown
-      reason: formula 'MoN.5' has no parsed formation composition
+      tag: value
+      value:
+        terms:
+        - species:
+            formula: MoN.5
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: unknown
+              reason: source does not state polymorph
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: '1'
+        - species:
+            formula: Mo
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: unknown
+              reason: B677 table-0111 prints a crystal phase and does not name a polymorph
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: '-1'
+        - species:
+            formula: N2
+            phase:
+              tag: value
+              value: g
+            polymorph:
+              tag: not_applicable
+              reason: not crystal
+            charge:
+              tag: value
+              value: 0
+          coefficient: -1/4
     formation_elements:
-      tag: unknown
-      reason: formula 'MoN.5' has no parsed formation composition
+      tag: value
+      value:
+      - - Mo
+        - formula: Mo
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: B677 table-0111 prints a crystal phase and does not name a polymorph
+            rejection_kind: omitted
+          charge:
+            tag: value
+            value: 0
+      - - N
+        - formula: N2
+          phase:
+            tag: value
+            value: g
+          polymorph:
+            tag: not_applicable
+            reason: not crystal
+          charge:
+            tag: value
+            value: 0
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -676757,7 +677129,7 @@ observations:
   locator:
     note: file=source/mineru/pankratz-1984-usbm-b677-p241-p280.md; table_index=94; table_sha256=1a5a3b041ee4be7d3db4362286ed82fa6970f6671dc24dd342f20ce7e1f840b6;
       note_block_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; complete_source_block_sha256=4fd139be9db1ed2ed05afa165249b244dce802fdd7416f8edb3c7dab40fbf0aa;
-      bbox=[79, 112, 482, 253]; formula 'MoN.5' has no parsed formation composition
+      bbox=[79, 112, 482, 253]; B677 table-0111 Mo phase cr at 298.0 K; B677 table-0113 N2 phase g at 298.0 K
     source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-1093.json
   read_from: compilation_record:data/literature/compilations/pankratz-1984-usbm-b677/records/table-1093.json
   derivation:
@@ -732627,7 +732999,7 @@ observations:
       tag: value
       value: H_minus_H298
     species:
-      formula: Fe.9470
+      formula: Fe.947O
       phase:
         tag: unknown
         reason: phase string '(c,l)' is not in the closed automatic map
@@ -732756,7 +733128,7 @@ observations:
       tag: value
       value: S
     species:
-      formula: Fe.9470
+      formula: Fe.947O
       phase:
         tag: unknown
         reason: phase string '(c,l)' is not in the closed automatic map
@@ -732885,7 +733257,7 @@ observations:
       tag: value
       value: cp
     species:
-      formula: Fe.9470
+      formula: Fe.947O
       phase:
         tag: unknown
         reason: phase string '(c,l)' is not in the closed automatic map
@@ -733022,7 +733394,7 @@ observations:
       tag: value
       value: delta_fG
     species:
-      formula: Fe.9470
+      formula: Fe.947O
       phase:
         tag: unknown
         reason: phase string '(c,l)' is not in the closed automatic map
@@ -733058,11 +733430,73 @@ observations:
         only the product. Where this bulletin prints an element table, that table supplies the reference phase at T; otherwise
         the phase is the Chase 1998 schedule at 1 atm.
     reaction:
-      tag: unknown
-      reason: formula 'Fe.9470' has no parsed formation composition
+      tag: value
+      value:
+        terms:
+        - species:
+            formula: Fe.947O
+            phase:
+              tag: unknown
+              reason: phase string '(c,l)' is not in the closed automatic map
+            polymorph:
+              tag: unknown
+              reason: phase unknown; polymorph unresolved
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: '1'
+        - species:
+            formula: Fe
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: unknown
+              reason: B677 table-0069 prints a crystal phase and does not name a polymorph
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: -947/1000
+        - species:
+            formula: O2
+            phase:
+              tag: value
+              value: g
+            polymorph:
+              tag: not_applicable
+              reason: not crystal
+            charge:
+              tag: value
+              value: 0
+          coefficient: -1/2
     formation_elements:
-      tag: unknown
-      reason: formula 'Fe.9470' has no parsed formation composition
+      tag: value
+      value:
+      - - Fe
+        - formula: Fe
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: B677 table-0069 prints a crystal phase and does not name a polymorph
+            rejection_kind: omitted
+          charge:
+            tag: value
+            value: 0
+      - - O
+        - formula: O2
+          phase:
+            tag: value
+            value: g
+          polymorph:
+            tag: not_applicable
+            reason: not crystal
+          charge:
+            tag: value
+            value: 0
     reference_state:
       tag: not_applicable
       reason: profile delta_fG does not use reference_state
@@ -733128,6 +733562,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Fe; transition_K=1811.0; |T-Ttrans|=11.0 K; within 25 K
+    origin: pankratz-1984-usbm-b677:table-1174:delta_fG
   - kind: admission_defaulted
     affected_quantities:
     - delta_fG
@@ -733137,7 +733576,7 @@ observations:
   locator:
     note: file=source/mineru/pankratz-1984-usbm-b677-p241-p280.md; table_index=175; table_sha256=c9572e4d750a33794055c27ff6c51de588007d228976511a5f099cd91714b828;
       note_block_sha256=922b172e5ae71fa79c146f8c195886830902b2e96e7e80edcf9c38e459f5b70b; complete_source_block_sha256=664d49fac0869fad1a4c679a727ac6ab03decb44cc48963df2108dd7aef2490c;
-      bbox=[532, 114, 935, 311]; formula 'Fe.9470' has no parsed formation composition
+      bbox=[532, 114, 935, 311]; B677 table-0069 Fe phase cr at 298.0 K; B677 table-0127 O2 phase g at 298.0 K
     source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-1174.json
   read_from: compilation_record:data/literature/compilations/pankratz-1984-usbm-b677/records/table-1174.json
   derivation:
@@ -733163,7 +733602,7 @@ observations:
       tag: value
       value: delta_fH
     species:
-      formula: Fe.9470
+      formula: Fe.947O
       phase:
         tag: unknown
         reason: phase string '(c,l)' is not in the closed automatic map
@@ -733199,11 +733638,73 @@ observations:
         only the product. Where this bulletin prints an element table, that table supplies the reference phase at T; otherwise
         the phase is the Chase 1998 schedule at 1 atm.
     reaction:
-      tag: unknown
-      reason: formula 'Fe.9470' has no parsed formation composition
+      tag: value
+      value:
+        terms:
+        - species:
+            formula: Fe.947O
+            phase:
+              tag: unknown
+              reason: phase string '(c,l)' is not in the closed automatic map
+            polymorph:
+              tag: unknown
+              reason: phase unknown; polymorph unresolved
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: '1'
+        - species:
+            formula: Fe
+            phase:
+              tag: value
+              value: cr
+            polymorph:
+              tag: unknown
+              reason: B677 table-0069 prints a crystal phase and does not name a polymorph
+              rejection_kind: omitted
+            charge:
+              tag: value
+              value: 0
+          coefficient: -947/1000
+        - species:
+            formula: O2
+            phase:
+              tag: value
+              value: g
+            polymorph:
+              tag: not_applicable
+              reason: not crystal
+            charge:
+              tag: value
+              value: 0
+          coefficient: -1/2
     formation_elements:
-      tag: unknown
-      reason: formula 'Fe.9470' has no parsed formation composition
+      tag: value
+      value:
+      - - Fe
+        - formula: Fe
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: B677 table-0069 prints a crystal phase and does not name a polymorph
+            rejection_kind: omitted
+          charge:
+            tag: value
+            value: 0
+      - - O
+        - formula: O2
+          phase:
+            tag: value
+            value: g
+          polymorph:
+            tag: not_applicable
+            reason: not crystal
+          charge:
+            tag: value
+            value: 0
     reference_state:
       tag: not_applicable
       reason: profile delta_fH does not use reference_state
@@ -733269,6 +733770,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Fe; transition_K=1811.0; |T-Ttrans|=11.0 K; within 25 K
+    origin: pankratz-1984-usbm-b677:table-1174:delta_fH
   - kind: admission_defaulted
     affected_quantities:
     - delta_fH
@@ -733278,7 +733784,7 @@ observations:
   locator:
     note: file=source/mineru/pankratz-1984-usbm-b677-p241-p280.md; table_index=175; table_sha256=c9572e4d750a33794055c27ff6c51de588007d228976511a5f099cd91714b828;
       note_block_sha256=922b172e5ae71fa79c146f8c195886830902b2e96e7e80edcf9c38e459f5b70b; complete_source_block_sha256=664d49fac0869fad1a4c679a727ac6ab03decb44cc48963df2108dd7aef2490c;
-      bbox=[532, 114, 935, 311]; formula 'Fe.9470' has no parsed formation composition
+      bbox=[532, 114, 935, 311]; B677 table-0069 Fe phase cr at 298.0 K; B677 table-0127 O2 phase g at 298.0 K
     source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-1174.json
   read_from: compilation_record:data/literature/compilations/pankratz-1984-usbm-b677/records/table-1174.json
   derivation:

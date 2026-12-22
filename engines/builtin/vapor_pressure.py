@@ -120,6 +120,8 @@ from simulator.chemistry.melt_activity import (  # noqa: E402
     melt_oxide_activity,
     normalize_high_t_melt_activity,
     single_cation_mole_fractions,
+    vapour_compiled_source_activity,
+    vapour_legacy_oxide_activity,
 )
 from simulator.melt_backend import openimcc_bridge  # noqa: E402
 from simulator.physical_constants import (  # noqa: E402
@@ -4070,16 +4072,16 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 )
                 if oxide_activity is None:
                     continue
-                if data.get("source_activity_basis") == "parent_oxide":
-                    a_ox = oxide_activity.thermodynamic_parent_activity()
-                    reported_activity = a_ox
-                else:
-                    # Legacy single-cation reaction fits declare their own
-                    # exponent-adjusted compatibility basis.
-                    a_ox = oxide_activity.equivalent_parent_activity(
-                        activity_exponent
-                    )
-                    reported_activity = oxide_activity.activity
+                # Same source activity the oxide-activity bridge passes.
+                # Parent-oxide rows use a_single**cations. Every other row
+                # passes the single-cation activity and the compiled
+                # evaluator applies its exponent once.
+                reported_activity = vapour_compiled_source_activity(
+                    oxide_activity, data
+                )
+                a_ox = vapour_legacy_oxide_activity(
+                    oxide_activity, data, activity_exponent
+                )
                 if oxide_activity.activity <= 0.0 or (
                     not retain_analytical_channel
                     and oxide_activity.activity <= 1e-10

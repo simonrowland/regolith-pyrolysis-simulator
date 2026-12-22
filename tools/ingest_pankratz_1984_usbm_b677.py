@@ -110,6 +110,14 @@ HEADING_CORRECTIONS = {
         "image_quote": "VO(c) / Vanadium monoxide",
         "reason": "Rendered page proves MinerU confused the printed O with zero.",
     },
+    "table-1174": {
+        "field": "formula_as_published",
+        "raw_token": "Fe.9470 (c,l)",
+        "printed_token": "Fe.947O",
+        "page": 270,
+        "image_quote": "Fe.947O (c,l) / Iron oxide, wustite",
+        "reason": "Rendered page proves MinerU confused the printed O with zero.",
+    },
 }
 
 COLUMN_HEADING_CORRECTIONS = {

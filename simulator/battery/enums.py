@@ -324,6 +324,7 @@ class NoticeKind(StrEnum):
     # An input was left out because this row does not take it. The reason
     # says which input and why. Not a blocking qualification.
     INPUT_OMITTED = "input_omitted"
+    ARCHIVE_COMPARISON_MEMBER_MISSING = "archive_comparison_member_missing"
     FO2_FRAME_FROM_PRINTED_ATMOSPHERE = "fo2_frame_from_printed_atmosphere"
     COMPARISON_METHOD_CELL_CONSTANT_CANCELS = "comparison_method_cell_constant_cancels"
     PROBABLE_SOURCE_MISPRINT = "probable_source_misprint"
@@ -339,6 +340,8 @@ class NoticeKind(StrEnum):
     REFERENCE_PHASE_BY_CONVENTION = "reference_phase_by_convention"
     # d-460: phase inferred from a melting point when the source leaves it unstated.
     STATED_DEFAULT_CONDENSED_PHASE = "stated_default_condensed_phase"
+    # A scoring-time default for an otherwise unresolved identity axis.
+    STATED_DEFAULT = "stated_default"
     SPECIES_IDENTIFIED_BY_COMPOSITION = "species-identified-by-composition"
     ISOMER_MISMATCH = "isomer_mismatch"
     ISOMER_SELECTED_BY_FORMULA_ORDER = "isomer_selected_by_formula_order"
@@ -1020,6 +1023,18 @@ EXTENSIVE_YIELD_QUANTITIES = frozenset(
         Quantity.EVOLVED_GAS_YIELD,
         Quantity.O2_YIELD,
         Quantity.WALL_DEPOSIT_MASS,
+    }
+)
+# The pyrolysis-yield rail. Mass-loss fraction is the only member whose
+# predictor reads exposed area. The other four stay on the rail so an
+# unused apparatus fact is not treated as a missing input.
+PYROLYSIS_YIELD_QUANTITIES = frozenset(
+    {
+        Quantity.YIELD_FRACTION,
+        Quantity.O2_YIELD,
+        Quantity.MASS_LOSS_FRACTION,
+        Quantity.MASS_LOSS_FRACTION_VS_T,
+        Quantity.EVOLVED_GAS_YIELD,
     }
 )
 CONDENSED_PHASES = frozenset({Phase.CR, Phase.L, Phase.GLASS, Phase.SUPERCOOLED_L})

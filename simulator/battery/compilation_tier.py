@@ -62,6 +62,7 @@ from simulator.battery.enums import (
     ValueKind,
     ProprietaryEngineRefusal,
     refuse_proprietary_engine_use,
+    residual_status_token,
 )
 from simulator.battery.identity import (
     Identity,
@@ -79,6 +80,7 @@ from simulator.battery.polymorph_dictionary import (
     canonical_element_allotrope,
     unrecognised_polymorph_spelling,
 )
+from simulator.battery.phase_resolution import SOURCE_PHASE_BINDING_PREFIX
 from simulator.battery.records import (
     DecisionBand,
     Notice,
@@ -86,6 +88,7 @@ from simulator.battery.records import (
     Residual,
     ResidualExclusion,
     Species,
+    StatedDefault,
     State,
     Uncertainty,
     Value,
@@ -101,6 +104,7 @@ from simulator.chemistry.ellingham_thermo import (
     ellingham_segment_for_temperature,
 )
 from simulator.physical_constants import PA_PER_BAR
+from simulator.state_types import StateTag
 
 # ``-> [coeff ]Formula(token)``. Coeff defaults to 1 (``TiO2(rutile,s)``).
 _PRODUCT_RE = re.compile(
@@ -160,6 +164,9 @@ _THERMO_QUANTITIES = (
     | PURE_STANDARD_THERMO
     | FUSION_QUANTITIES
 )
+_PHASE_ASSEMBLAGE_QUANTITIES = frozenset(
+    {Quantity.EQUILIBRIUM_PHASE_COMPOSITION, Quantity.DISTRIBUTION_RATIO}
+)
 _ENGINE_ELLINGHAM_QUANTITIES = frozenset({Quantity.DELTA_FG, Quantity.LOG10_KF})
 _ENGINE_PURE_PHASE_QUANTITIES = frozenset(
     {Quantity.CP, Quantity.S, Quantity.H_MINUS_H298}
@@ -176,6 +183,7 @@ _ENGINE_THERMO_QUANTITIES: dict[Engine, frozenset[Quantity]] = {
             Quantity.H_MINUS_H298,
             Quantity.DELTA_FH,
             Quantity.DELTA_FG,
+            Quantity.LOG10_KF,
         }
     ),
 }
@@ -202,22 +210,85 @@ _REFERENCE_PHASE_TOKEN = {
 _STATED_PRESSURE_EFFECT_BOUND_J_MOL = Decimal("4")
 
 
+@dataclass(frozen=True)
+class _ThermoPhaseResolution:
+    phase: Phase | None
+    defaulted: bool
+    reason: str
+    symbol: str | None = None
+    basis: str | None = None
+    original_reason: str | None = None
+    margin_G_J_mol: Decimal | None = None
+    crossover_distance_K: Decimal | None = None
+
+
+@dataclass(frozen=True)
+class _ThermoPhaseAlternative:
+    phase: Phase
+    stable_value: Decimal | None = None
+    symbol: str | None = None
+    lower_temperature_K: Decimal | None = None
+    entropy_J_mol_K: Decimal | None = None
+
+
 def _engine_thermo_quantities(engine: Engine) -> frozenset[Quantity]:
     return _ENGINE_THERMO_QUANTITIES.get(engine, frozenset())
 
 
-def _compilation_engines_for_pair(
-    engines: Sequence[Engine], identity: Identity
-) -> tuple[Engine, ...]:
-    """Keep engines whose owners declare a capability for this identity."""
+class _UnroutedEngines(tuple):
+    """Empty thermochemistry route that still names each decline.
 
-    from simulator.battery.score import MELTS_ENGINES
+    A plain empty tuple is a different case (internal consistency, or a
+    quantity this router does not own). Scoring emits one typed refusal
+    only for this object, so an eligible cell cannot vanish.
+    """
+
+    declines: tuple[str, ...]
+
+    def __new__(cls, declines: tuple[str, ...] = ()) -> _UnroutedEngines:
+        result = super().__new__(cls, ())
+        result.declines = declines
+        return result
+
+    def refusal_engine(self, engines: Sequence[Engine]) -> Engine:
+        """Carrier for the one refusal: an engine this route declined.
+
+        ``SCORE_ENGINE_SET`` starts with VapoRock. Using ``engines[0]``
+        files the residual on VapoRock when the declines are NASA and
+        the pure-phase engines. The first decline that names a member
+        of ``engines`` is the carrier.
+        """
+
+        by_value = {engine.value: engine for engine in engines}
+        for decline in self.declines:
+            engine = by_value.get(decline.split(":", 1)[0])
+            if engine is not None:
+                return engine
+        if not engines:
+            raise ValueError("unrouted compilation cell has no engine")
+        return engines[0]
+
+
+def _compilation_engines_for_pair(
+    engines: Sequence[Engine],
+    identity: Identity,
+    *,
+    origin: str = "",
+    source_table_id: str | None = None,
+) -> tuple[Engine, ...]:
+    """Keep engines whose owners declare a capability for this identity.
+
+    Phase-assemblage quantities reach every requested engine. Scoring,
+    the unrouted summary, and the NASA-9 fit all call this function.
+    An engine that cannot report an assemblage refuses in
+    ``_predict_phase_row``; dropping it here left no residual.
+    """
 
     quantity = quantity_token(identity)
     if quantity is None:
         return tuple(engines)
-    if quantity is Quantity.EQUILIBRIUM_PHASE_COMPOSITION:
-        return tuple(engine for engine in engines if engine in MELTS_ENGINES)
+    if quantity in _PHASE_ASSEMBLAGE_QUANTITIES:
+        return tuple(engines)
     if quantity is Quantity.P_PARTIAL:
         return tuple(engine for engine in engines if engine is not Engine.MAGEMIN)
     if quantity is Quantity.FE3_FE2_RATIO:
@@ -230,40 +301,97 @@ def _compilation_engines_for_pair(
         return tuple(engines)
     species = identity.species
     phase = phase_token(species) if species is not None else None
+    temperature = _state_value(identity.temperature_K)
+    temperature_d = None if temperature is None else as_decimal(temperature)
+    # A printed window is a phase. Unknown with no window stays on every
+    # thermo engine so the attempt can flag the engine-stable default.
+    source_window = (
+        _source_phase_window(
+            identity,
+            source_table_id=source_table_id,
+            temperature_K=temperature_d,
+        )
+        if species is not None and phase is None
+        else None
+    )
     routed: list[Engine] = []
+    declines: list[str] = []
     for engine in engines:
         if quantity not in _engine_thermo_quantities(engine):
             continue
-        # An unresolved phase is missing input, not evidence of no engine
-        # capability. Keep it so the scorer can emit its typed refusal.
-        if species is None or phase is None:
+        if species is None or (phase is None and source_window is None):
             routed.append(engine)
             continue
         if engine in {Engine.THERMOENGINE, Engine.MAGEMIN}:
-            symbol, reason = _resolve_symbol(engine, identity)
-            if symbol is not None or reason not in {
+            temperature = _state_value(identity.temperature_K)
+            resolution = _resolve_symbol(
+                engine,
+                identity,
+                origin=origin,
+                source_table_id=source_table_id,
+                temperature_K=(
+                    None if temperature is None else as_decimal(temperature)
+                ),
+            )
+            if resolution.symbol is not None or resolution.reason not in {
                 "pure-phase-is-crystal-only",
                 "pure-phase-symbol-unmapped",
             }:
                 routed.append(engine)
+            else:
+                declines.append(f"{engine.value}:{resolution.reason}")
             continue
         if engine is Engine.NASA_CEA_9:
             temperature = _state_value(identity.temperature_K)
+            temperature_d = None if temperature is None else as_decimal(temperature)
+            phase_resolution = _resolve_symbol(
+                Engine.NASA_CEA_9,
+                identity,
+                origin=origin,
+                source_table_id=source_table_id,
+                temperature_K=temperature_d,
+            )
+            if phase_resolution.phase is None:
+                routed.append(engine)
+                continue
             resolution = _nasa_cea_9_record_for_species(
                 species,
-                None if temperature is None else as_decimal(temperature),
+                temperature_d,
+                phase_override=phase_resolution.phase,
+                record_override_id=phase_resolution.symbol,
             )
             if resolution.record is not None or resolution.reason not in {
                 "nasa-cea-formula-not-covered",
                 "nasa-cea-phase-not-covered",
             }:
                 routed.append(engine)
+            else:
+                declines.append(f"{engine.value}:{resolution.reason}")
             continue
         if engine is Engine.VAPOROCK:
-            if _vaporock_gas_phase_capability(identity) is not False:
+            capability = _vaporock_gas_phase_capability(identity)
+            if capability is None and source_window is not None:
+                resolution = _resolve_symbol(
+                    Engine.VAPOROCK,
+                    identity,
+                    origin=origin,
+                    source_table_id=source_table_id,
+                    temperature_K=temperature_d,
+                )
+                capability = (
+                    None
+                    if resolution.phase is None
+                    else resolution.phase is Phase.G
+                )
+            if capability is not False:
                 routed.append(engine)
+            else:
+                declines.append(f"{engine.value}:engine-thermo-does-not-emit")
             continue
-        if engine is Engine.INTERNAL_ANALYTICAL and quantity in _ENGINE_ELLINGHAM_QUANTITIES:
+        if (
+            engine is Engine.INTERNAL_ANALYTICAL
+            and quantity in _ENGINE_ELLINGHAM_QUANTITIES
+        ):
             temperature = _state_value(identity.temperature_K)
             if temperature is not None and as_decimal(temperature) > 0:
                 attempt = _ellingham_attempt(
@@ -272,15 +400,19 @@ def _compilation_engines_for_pair(
                     as_decimal(temperature),
                     origin="compilation-routing",
                 )
-                if attempt.refusal_detail.get("reason") in {
+                reason = attempt.refusal_detail.get("reason")
+                if reason in {
                     "engine-thermo-does-not-emit",
                     "ellingham-phase-or-polymorph-not-in-fit",
                 }:
+                    declines.append(f"{engine.value}:{reason}")
                     continue
         # Internal Analytical's fusion evaluator remains the capability
         # owner; only its declared fusion quantities are routed here.
         routed.append(engine)
-    return tuple(routed)
+    if routed:
+        return tuple(routed)
+    return _UnroutedEngines(tuple(declines))
 
 
 def _compilation_engines_for_scoring(
@@ -290,12 +422,21 @@ def _compilation_engines_for_scoring(
     *,
     production_scoring: bool,
 ) -> tuple[Engine, ...]:
-    """Apply production compilation filtering before building residuals."""
+    """Apply production compilation filtering before building residuals.
+
+    Phase-assemblage rows go through ``_compilation_engines_for_pair``,
+    the same owner the unrouted summary and the NASA-9 fit use.
+    """
 
     if not production_scoring:
         return tuple(engines)
     from simulator.battery.score import is_compilation_source, is_internal_consistency
 
+    if (
+        isinstance(observation.identity, Identity)
+        and quantity_token(observation.identity) in _PHASE_ASSEMBLAGE_QUANTITIES
+    ):
+        return _compilation_engines_for_pair(engines, observation.identity)
     if not (
         is_compilation_evidence(observation)
         or is_compilation_source(observation.source_id, origin)
@@ -305,7 +446,38 @@ def _compilation_engines_for_scoring(
         return ()
     if not isinstance(observation.identity, Identity):
         return tuple(engines)
-    return _compilation_engines_for_pair(engines, observation.identity)
+    return _compilation_engines_for_pair(
+        engines,
+        observation.identity,
+        origin=origin or observation.observation_id,
+        source_table_id=(
+            observation.locator.table
+            if observation.locator is not None
+            and source_rule_enabled(observation.source_id, "janaf_phase_table_id")
+            else None
+        ),
+    )
+
+
+def _unrouted_compilation_prediction(
+    observation: Observation,
+    engine: Engine,
+    declines: tuple[str, ...],
+):
+    """One typed refusal when no thermo engine can be called for this cell."""
+
+    identity = observation.identity
+    quantity = quantity_token(identity) if isinstance(identity, Identity) else None
+    if quantity is None:
+        raise ValueError("unrouted compilation cell has no quantity")
+    attempt = _refuse(
+        RefusalReason.UNSUPPORTED,
+        "compilation-thermo-unrouted",
+        quantity=quantity,
+        origin=observation.observation_id,
+        extra={"declines": list(declines)},
+    )
+    return _prediction_from_attempt(engine, observation, attempt)
 
 
 class _SelectedResiduals(tuple):
@@ -359,7 +531,17 @@ def unrouted_compilation_summary_lines(
             routed = (
                 ()
                 if is_internal_consistency(origin)
-                else _compilation_engines_for_pair(engines, point.identity)
+                else _compilation_engines_for_pair(
+                    engines,
+                    point.identity,
+                    origin=point.observation_id,
+                    source_table_id=(
+                        point.locator.table
+                        if point.locator is not None
+                        and source_rule_enabled(point.source_id, "janaf_phase_table_id")
+                        else None
+                    ),
+                )
             )
             for engine in engines:
                 if engine not in routed:
@@ -427,6 +609,7 @@ class ThermoAttempt:
     call_evidence: str
     coefficient_sources: tuple[str, ...] | None = None
     exclusion: ResidualExclusion | None = None
+    _phase_resolution: _ThermoPhaseResolution | None = None
 
 
 @dataclass(frozen=True)
@@ -1697,11 +1880,68 @@ def _nasa_cea_9_record_index():
     )
 
 
+def _nasa_cea_phase_alternatives(
+    species: Species, temperature_K: Decimal
+) -> tuple[_ThermoPhaseAlternative, ...]:
+    by_formula, _by_id, _by_composition = _nasa_cea_9_record_index()
+    alternatives: list[_ThermoPhaseAlternative] = []
+    for record in by_formula.get(species.formula, ()):
+        phase = _nasa_cea_record_phase(record)
+        intervals = tuple(
+            (as_decimal(interval["T_min_K"]["value"]), as_decimal(interval["T_max_K"]["value"]))
+            for interval in record.get("intervals", ())
+            if isinstance(interval, Mapping)
+            and isinstance(interval.get("T_min_K"), Mapping)
+            and isinstance(interval.get("T_max_K"), Mapping)
+            and interval["T_min_K"].get("value") is not None
+            and interval["T_max_K"].get("value") is not None
+        )
+        covering = tuple(
+            (low, high)
+            for low, high in intervals
+            if low <= temperature_K <= high and low < high
+        )
+        if not covering:
+            continue
+        try:
+            record_id = str(record["record_id"])
+            polynomial = _nasa_cea_9_polynomial(record_id)
+            state, _outside = _nasa_cea_9_state(polynomial, temperature_K)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        # The engine supplies G° at its standard pressure; the phase owner
+        # compares that value for this same formula unit.
+        gibbs = as_decimal(str(state.g_J_per_mol))
+        alternatives.append(
+            _ThermoPhaseAlternative(
+                phase,
+                gibbs,
+                record_id,
+                min(low for low, _high in covering),
+                as_decimal(str(state.s_J_per_mol_K)),
+            )
+        )
+    return tuple(alternatives)
+
+
+def _nasa_cea_record_phase(record: Mapping[str, object]) -> Phase:
+    """NASA CEA has gas and liquid records; every other record is condensed."""
+
+    phase_text = str(record.get("phase", "")).strip().casefold()
+    if phase_text in {"g", "gas"}:
+        return Phase.G
+    if phase_text in {"l", "liquid"}:
+        return Phase.L
+    return Phase.CR
+
+
 def _nasa_cea_9_record_for_species(
     species,
     temperature_K: Decimal | None = None,
     *,
     source_table_id: str | None = None,
+    phase_override: Phase | None = None,
+    record_override_id: str | None = None,
 ) -> _NasaCeaRecordResolution:
     from simulator.battery.composition import parse_species_formula
     from simulator.battery.records import charge_value
@@ -1709,7 +1949,7 @@ def _nasa_cea_9_record_for_species(
 
     by_formula, _by_id, by_composition = _nasa_cea_9_record_index()
     formula = species.formula
-    phase = phase_token(species)
+    phase = phase_override or phase_token(species)
     polymorph = polymorph_token(species)
     printed_crystal_label = None
     if phase is Phase.G:
@@ -1743,6 +1983,10 @@ def _nasa_cea_9_record_for_species(
         record
         for record in exact_records
         if str(record.get("phase", "")).strip().casefold() in phase_labels
+        and (
+            record_override_id is None
+            or str(record.get("record_id")) == record_override_id
+        )
     )
 
     def candidate_names(
@@ -1760,8 +2004,11 @@ def _nasa_cea_9_record_for_species(
             crystal_records = tuple(
                 record
                 for record in exact_records
-                if str(record.get("phase", "")).strip().casefold()
-                not in {"g", "gas", "l", "liquid"}
+                if _nasa_cea_record_phase(record) is Phase.CR
+                and (
+                    record_override_id is None
+                    or str(record.get("record_id")) == record_override_id
+                )
             )
 
             def usable_ranges(record: Mapping[str, object]):
@@ -2410,6 +2657,7 @@ def _nasa_cea_9_attempt(
     *,
     origin: str,
     source_table_id: str | None = None,
+    source_phase_table_id: str | None = None,
 ) -> ThermoAttempt:
     from simulator.vapour_rail.nasa_cea import (
         reaction_equilibrium_constant,
@@ -2529,10 +2777,33 @@ def _nasa_cea_9_attempt(
             if isinstance(accepted, ThermoAttempt):
                 return accepted
             reference_temperature, declared_anchor = accepted
+        phase_alternatives = (
+            _nasa_cea_phase_alternatives(identity.species, temperature_K)
+            if phase_token(identity.species) is None
+            else ()
+        )
+        phase_resolution = _resolve_symbol(
+            Engine.NASA_CEA_9,
+            identity,
+            origin=origin,
+            source_table_id=source_phase_table_id,
+            temperature_K=temperature_K,
+            alternatives=phase_alternatives,
+        )
+        if phase_resolution.phase is None:
+            return _refuse(
+                RefusalReason.UNSUPPORTED,
+                "phase_unknown",
+                quantity=quantity,
+                origin=origin,
+                extra={"engine": Engine.NASA_CEA_9.value},
+            )
         resolution = _nasa_cea_9_record_for_species(
             identity.species,
             temperature_K,
             source_table_id=source_table_id,
+            phase_override=phase_resolution.phase,
+            record_override_id=phase_resolution.symbol,
         )
         record = resolution.record
         if record is None:
@@ -2548,7 +2819,7 @@ def _nasa_cea_9_attempt(
             )
         gas_entropy_pressure: Decimal | None = None
         assumed_gas_entropy_pressure = False
-        if quantity is Quantity.S and phase_token(identity.species) is Phase.G:
+        if quantity is Quantity.S and phase_resolution.phase is Phase.G:
             pressure_state = identity.standard_pressure_Pa
             if pressure_state is None or pressure_state.is_unknown:
                 gas_entropy_pressure = (
@@ -2625,6 +2896,12 @@ def _nasa_cea_9_attempt(
             extrapolated=outside,
             resolutions=(resolution,),
         )
+        attempt = replace(attempt, _phase_resolution=phase_resolution)
+        phase_notice = _phase_default_notice(
+            phase_resolution, quantity, origin=origin
+        )
+        if phase_notice is not None:
+            attempt = replace(attempt, notices=attempt.notices + (phase_notice,))
         if assumed_gas_entropy_pressure:
             # Premise: the model uses 1 bar, while the older standard
             # atmosphere is 1.01325 bar. For an ideal gas,
@@ -2647,7 +2924,7 @@ def _nasa_cea_9_attempt(
             attempt = replace(attempt, notices=attempt.notices + (pressure_notice,))
         return attempt
 
-    if quantity in {Quantity.DELTA_FH, Quantity.DELTA_FG}:
+    if quantity in {Quantity.DELTA_FH, Quantity.DELTA_FG, Quantity.LOG10_KF}:
         reaction = _explicit_reaction(identity)
         per = _per_basis(identity)
         if reaction is None:
@@ -2664,6 +2941,14 @@ def _nasa_cea_9_attempt(
                 quantity=quantity,
                 origin=origin,
                 extra={"per": None if per is None else per.value},
+            )
+        if quantity is Quantity.LOG10_KF and per is not PerBasis.MOL_SPECIES:
+            return _refuse(
+                RefusalReason.UNSUPPORTED,
+                "nasa-cea-log10-kf-requires-mol-species-basis",
+                quantity=quantity,
+                origin=origin,
+                extra={"per": per.value},
             )
         target_coefficient = sum(
             (
@@ -2684,6 +2969,27 @@ def _nasa_cea_9_attempt(
                 quantity=quantity,
                 origin=origin,
             )
+        phase_alternatives = (
+            _nasa_cea_phase_alternatives(identity.species, temperature_K)
+            if phase_token(identity.species) is None
+            else ()
+        )
+        phase_resolution = _resolve_symbol(
+            Engine.NASA_CEA_9,
+            identity,
+            origin=origin,
+            source_table_id=source_phase_table_id,
+            temperature_K=temperature_K,
+            alternatives=phase_alternatives,
+        )
+        if phase_resolution.phase is None:
+            return _refuse(
+                RefusalReason.UNSUPPORTED,
+                "phase_unknown",
+                quantity=quantity,
+                origin=origin,
+                extra={"engine": Engine.NASA_CEA_9.value},
+            )
         try:
             from simulator.battery.identity import (
                 rescale_energy_per_basis,
@@ -2700,6 +3006,16 @@ def _nasa_cea_9_attempt(
                     source_table_id=(
                         source_table_id
                         if term.species.formula == identity.species.formula
+                        else None
+                    ),
+                    phase_override=(
+                        phase_resolution.phase
+                        if _is_formation_target_species(identity, term.species)
+                        else None
+                    ),
+                    record_override_id=(
+                        phase_resolution.symbol
+                        if _is_formation_target_species(identity, term.species)
                         else None
                     ),
                 )
@@ -2738,7 +3054,7 @@ def _nasa_cea_9_attempt(
             per_species = as_decimal(str(energy_J_per_reaction / 1000.0)) / as_decimal(
                 target_coefficient
             )
-            if quantity is Quantity.DELTA_FG:
+            if quantity in {Quantity.DELTA_FG, Quantity.LOG10_KF}:
                 pressure = identity.standard_pressure_Pa
                 if (
                     not isinstance(pressure, State)
@@ -2756,7 +3072,11 @@ def _nasa_cea_9_attempt(
                     (
                         term.coefficient
                         for term in reaction.terms
-                        if phase_token(term.species) is Phase.G
+                        if (
+                            phase_resolution.phase is Phase.G
+                            if _is_formation_target_species(identity, term.species)
+                            else phase_token(term.species) is Phase.G
+                        )
                     ),
                     Fraction(0),
                 ) / target_coefficient
@@ -2766,7 +3086,11 @@ def _nasa_cea_9_attempt(
                     PA_PER_BAR_DEC,
                     as_decimal(pressure.value),
                 )
-            if per is PerBasis.MOL_O2 and identity.species.formula != "O2":
+            if (
+                quantity is not Quantity.LOG10_KF
+                and per is PerBasis.MOL_O2
+                and identity.species.formula != "O2"
+            ):
                 per_species = rescale_energy_per_basis(
                     per_species,
                     PerBasis.MOL_SPECIES,
@@ -2781,16 +3105,34 @@ def _nasa_cea_9_attempt(
                 origin=origin,
                 extra={"detail": str(exc)},
             )
-        return _nasa_cea_9_attempt_success(
+        if quantity is Quantity.LOG10_KF:
+            per_species = log10K_from_delta_fG_kJ_mol(per_species, temperature_K)
+            derivation = (
+                "; derived-log10Kf=-delta_fG/(R*T*ln(10)); "
+                "sanity[-100 kJ/mol,1000 K]=5.223"
+            )
+        else:
+            derivation = ""
+        attempt = _nasa_cea_9_attempt_success(
             quantity,
             per_species,
             origin=origin,
             call_evidence=(
                 f"nasa-cea-9:formation:{quantity.value}:T={temperature_K}"
+                f"{derivation}"
             ),
             polynomials=polynomials,
             extrapolated=extrapolated,
             resolutions=resolutions,
+        )
+        attempt = replace(attempt, _phase_resolution=phase_resolution)
+        phase_notice = _phase_default_notice(
+            phase_resolution, quantity, origin=origin
+        )
+        return (
+            attempt
+            if phase_notice is None
+            else replace(attempt, notices=attempt.notices + (phase_notice,))
         )
 
     return _refuse(
@@ -2924,6 +3266,9 @@ def _ellingham_attempt(
         )
     temperature = float(temperature_K)
     matches: list[tuple[str, EllinghamFitSegment, _Product, bool]] = []
+    unknown_phase_candidates: list[
+        tuple[str, EllinghamFitSegment, _Product, bool]
+    ] = []
     copied_liquid: list[tuple[str, EllinghamFitSegment, _Product, bool, str]] = []
     formula_hit = False
     for metal in ELLINGHAM_FIT_SEGMENTS:
@@ -2936,6 +3281,12 @@ def _ellingham_attempt(
         formula_hit = True
         low, high = segment.range_K
         extrapolated = not (low <= temperature <= high)
+        if phase_token(identity.species) is None:
+            if not product.literature_note and product.phase is not None:
+                unknown_phase_candidates.append(
+                    (metal, segment, product, extrapolated)
+                )
+            continue
         if phase_token(identity.species) is Phase.L and (
             product.literature_note or product.phase is Phase.L
         ):
@@ -2946,6 +3297,36 @@ def _ellingham_attempt(
         if not _phase_compatible(product, identity):
             continue
         matches.append((metal, segment, product, extrapolated))
+    phase_alternatives = tuple(
+        _ThermoPhaseAlternative(phase)
+        for phase in sorted(
+            {
+                item[2].phase
+                for item in unknown_phase_candidates
+                if item[2].phase is not None
+            },
+            key=lambda item: item.value,
+        )
+    )
+    phase_resolution = _resolve_symbol(
+        Engine.INTERNAL_ANALYTICAL,
+        identity,
+        origin=origin,
+        temperature_K=temperature_K,
+        alternatives=phase_alternatives,
+    )
+    if phase_token(identity.species) is None and phase_resolution.phase is not None:
+        resolved_species = replace(
+            identity.species, phase=State.of(phase_resolution.phase)
+        )
+        resolved_identity = replace(identity, species=resolved_species)
+        identity = resolved_identity
+        matches = [
+            item
+            for item in unknown_phase_candidates
+            if item[2].phase is phase_resolution.phase
+            and _phase_compatible(item[2], resolved_identity)
+        ]
     if not matches and len(copied_liquid) == 1:
         metal, segment, product, extrapolated, donor = copied_liquid[0]
         call = _ellingham_call(metal, product, temperature_K)
@@ -2972,7 +3353,11 @@ def _ellingham_attempt(
     if not matches:
         return _refuse(
             RefusalReason.UNSUPPORTED,
-            "ellingham-phase-or-polymorph-not-in-fit"
+            "phase_unknown"
+            if formula_hit
+            and phase_token(identity.species) is None
+            and phase_resolution.phase is None
+            else "ellingham-phase-or-polymorph-not-in-fit"
             if formula_hit
             else "engine-thermo-does-not-emit",
             quantity=quantity,
@@ -3131,6 +3516,11 @@ def _ellingham_attempt(
         value = gibbs
         unit = QUANTITY_UNITS[Quantity.DELTA_FG]
     notices: list[Notice] = list(basis_notices)
+    phase_notice = _phase_default_notice(
+        phase_resolution, quantity, origin=origin
+    )
+    if phase_notice is not None:
+        notices.append(phase_notice)
     authority = Authority.CERTIFIED
     if segment.authority_status != "authoritative":
         authority = Authority.EXTRAPOLATED
@@ -3166,6 +3556,7 @@ def _ellingham_attempt(
         refusal_reason=None,
         refusal_detail={},
         call_evidence=call,
+        _phase_resolution=phase_resolution,
     )
 
 
@@ -3252,22 +3643,279 @@ def _pure_phase_rows(engine: Engine) -> tuple[tuple[str, str, str | None], ...] 
     return ()
 
 
-def _resolve_symbol(engine: Engine, identity: Identity) -> tuple[str | None, str]:
-    # Liquid and glass are in enums.CONDENSED_PHASES, but these engines are
-    # crystal-only. This refusal runs before the 1 bar assumption, so liquid
-    # and glass are not evaluated at an assumed pressure.
-    if phase_token(identity.species) is not Phase.CR:
-        return None, "pure-phase-is-crystal-only"
+def _source_phase_window(
+    identity: Identity,
+    *,
+    source_table_id: str | None,
+    temperature_K: Decimal | None,
+) -> tuple[Phase, str] | None:
+    species = identity.species
+    if species is not None and isinstance(species.phase, State) and species.phase.is_unknown:
+        reason = species.phase.reason or ""
+        transition = re.search(
+            r'printed .*? at ([0-9]+(?:\.[0-9]+)?) K;.*following rows are ([^;/,]+)',
+            reason,
+            re.IGNORECASE,
+        )
+        if transition is not None and temperature_K is not None:
+            boundary = Decimal(transition.group(1))
+            if temperature_K > boundary:
+                label = transition.group(2).strip().casefold()
+                phase = {
+                    "liquid": Phase.L,
+                    "gas": Phase.G,
+                    "crystal": Phase.CR,
+                    "solid": Phase.CR,
+                }.get(label)
+                if phase is not None:
+                    return phase, (
+                        f"printed transition at {boundary} K selects {phase.value}; "
+                        f"source_reason={reason}"
+                    )
+            # T <= the printed boundary is the glass / supercooled side.
+            # Fe-006 prints GLASS <--> LIQUID at 1200 K: Cp is 41.355 at
+            # 1000 K and the constant liquid 46.024 only at and above that
+            # row. This arm does not read source_table_id, so Ellingham
+            # (which omits it) stays off the manifest liquid phase.
+            elif "glass" in reason.casefold():
+                return Phase.GLASS, (
+                    f"printed transition at {boundary} K selects glass; "
+                    f"source_reason={reason}"
+                )
+    table_id = source_table_id
+    if table_id is None:
+        return None
+    try:
+        from simulator.reference_data import janaf
+
+        entries = janaf.load_manifest().get("entries") or ()
+    except (OSError, ValueError, TypeError):
+        return None
+    for entry in entries:
+        if not isinstance(entry, Mapping) or entry.get("table_id") != table_id:
+            continue
+        phase_text = str(entry.get("phase") or "").strip().casefold()
+        phase = {
+            "g": Phase.G,
+            "gas": Phase.G,
+            "l": Phase.L,
+            "liquid": Phase.L,
+            "cr": Phase.CR,
+            "s": Phase.CR,
+            "glass": Phase.GLASS,
+        }.get(phase_text)
+        if phase is not None:
+            return phase, (
+                f"JANAF manifest phase window; table={table_id}; "
+                f"phase={phase.value}; T={temperature_K} K"
+            )
+    return None
+
+
+def _resolve_symbol(
+    engine: Engine,
+    identity: Identity,
+    *,
+    origin: str = "",
+    source_table_id: str | None = None,
+    temperature_K: Decimal | None = None,
+    alternatives: Sequence[_ThermoPhaseAlternative] = (),
+) -> _ThermoPhaseResolution:
+    if temperature_K is None:
+        temperature = _state_value(identity.temperature_K)
+        if temperature is not None:
+            temperature_K = as_decimal(temperature)
+    phase = phase_token(identity.species) if identity.species is not None else None
+    source_basis: str | None = None
+    source_reason = "source phase is unresolved"
+    if phase is None:
+        source_window = _source_phase_window(
+            identity,
+            source_table_id=source_table_id,
+            temperature_K=temperature_K,
+        )
+        if source_window is not None:
+            phase, source_basis = source_window
+            if (
+                identity.species is not None
+                and isinstance(identity.species.phase, State)
+                and identity.species.phase.is_unknown
+            ):
+                source_reason = identity.species.phase.reason
+            if engine in {Engine.THERMOENGINE, Engine.MAGEMIN} and phase is not Phase.CR:
+                return _ThermoPhaseResolution(
+                    phase,
+                    False,
+                    "pure-phase-is-crystal-only",
+                    basis=source_basis,
+                    original_reason=source_reason,
+                )
+            if engine not in {Engine.THERMOENGINE, Engine.MAGEMIN}:
+                return _ThermoPhaseResolution(
+                    phase,
+                    False,
+                    "source-phase-window",
+                    basis=source_basis,
+                    original_reason=source_reason,
+                )
+    if phase is not None and engine in {Engine.THERMOENGINE, Engine.MAGEMIN} and phase is not Phase.CR:
+        return _ThermoPhaseResolution(phase, False, "pure-phase-is-crystal-only")
+    if phase is not None and engine not in {Engine.THERMOENGINE, Engine.MAGEMIN}:
+        return _ThermoPhaseResolution(
+            phase,
+            False,
+            "source-phase-window" if source_basis is not None else "",
+            basis=source_basis,
+            original_reason=source_reason if source_basis is not None else None,
+        )
+    if phase is None and alternatives:
+        usable = tuple(item for item in alternatives if item.stable_value is not None)
+        if usable:
+            minimum_G = min(item.stable_value for item in usable)
+            tied = tuple(
+                item
+                for item in usable
+                if math.isclose(
+                    float(item.stable_value),
+                    float(minimum_G),
+                    rel_tol=1e-12,
+                )
+            )
+            # At an exact G° tie, the lower-temperature phase has lower S°
+            # because d(G°_runner_up-G°_selected)/dT = -ΔS. A source phase
+            # window was already applied above and takes precedence here.
+            chosen = min(
+                tied,
+                key=lambda item: (
+                    item.entropy_J_mol_K
+                    if item.entropy_J_mol_K is not None
+                    else Decimal("Infinity"),
+                    item.lower_temperature_K
+                    if item.lower_temperature_K is not None
+                    else Decimal("Infinity"),
+                    item.phase.value,
+                    item.symbol or "",
+                ),
+            )
+            runner_up = min(
+                (item for item in usable if item is not chosen),
+                key=lambda item: (item.stable_value, item.phase.value, item.symbol or ""),
+                default=None,
+            )
+            margin_G = (
+                None
+                if runner_up is None
+                else runner_up.stable_value - chosen.stable_value
+            )
+            entropy_difference = (
+                None
+                if runner_up is None
+                or runner_up.entropy_J_mol_K is None
+                or chosen.entropy_J_mol_K is None
+                else runner_up.entropy_J_mol_K - chosen.entropy_J_mol_K
+            )
+            crossover_distance = (
+                None
+                if margin_G is None
+                or entropy_difference in (None, Decimal(0))
+                else margin_G / abs(entropy_difference)
+            )
+            basis = (
+                "argmin G°(T)=H°(T)-T·S°(T) at P° for the same formula unit"
+            )
+            if runner_up is None:
+                basis += "; no runner-up record at T, so no dG/dT margin"
+            elif crossover_distance is None:
+                basis += (
+                    "; margin dG=G°_runner_up-G°_selected="
+                    f"{format(margin_G, 'f')} J/mol; dT unavailable because ΔS=0 or missing"
+                )
+            else:
+                basis += (
+                    "; margin dG=G°_runner_up-G°_selected="
+                    f"{format(margin_G, 'f')} J/mol; "
+                    "dT≈dG/|S°_runner_up-S°_selected|="
+                    f"{format(crossover_distance, 'f')} K"
+                )
+            if len(tied) > 1 and all(
+                item.lower_temperature_K is not None for item in tied
+            ):
+                basis += "; exact G° tie: source phase window, else lower-temperature phase"
+            return _ThermoPhaseResolution(
+                chosen.phase,
+                True,
+                "phase_unknown",
+                chosen.symbol,
+                basis,
+                identity.species.phase.reason
+                if identity.species is not None
+                and isinstance(identity.species.phase, State)
+                and identity.species.phase.is_unknown
+                else "source phase is unresolved",
+                margin_G,
+                crossover_distance,
+            )
+        if len(alternatives) == 1:
+            chosen = alternatives[0]
+            return _ThermoPhaseResolution(
+                chosen.phase,
+                True,
+                "phase_unknown",
+                chosen.symbol,
+                "the engine has one compatible phase record at T",
+                identity.species.phase.reason
+                if identity.species is not None
+                and isinstance(identity.species.phase, State)
+                and identity.species.phase.is_unknown
+                else "source phase is unresolved",
+            )
+        return _ThermoPhaseResolution(None, False, "phase_unknown")
+    if phase is None and engine is Engine.VAPOROCK:
+        return _ThermoPhaseResolution(
+            Phase.G,
+            True,
+            "phase_unknown",
+            basis="VapoRock selects its JANAF gas record at T",
+            original_reason=(
+                identity.species.phase.reason
+                if identity.species is not None
+                and isinstance(identity.species.phase, State)
+                and identity.species.phase.is_unknown
+                else "source phase is unresolved"
+            ),
+        )
+    if phase is None and engine not in {Engine.THERMOENGINE, Engine.MAGEMIN}:
+        return _ThermoPhaseResolution(None, False, "phase_unknown")
+    if phase is None and engine in {Engine.THERMOENGINE, Engine.MAGEMIN}:
+        # The only phase records exposed by these pure-phase engines are
+        # crystals; the caller supplies Gibbs alternatives when more than one
+        # formula-matched record exists.
+        phase = Phase.CR
+        defaulted = True
+        default_reason = (
+            identity.species.phase.reason
+            if identity.species is not None
+            and isinstance(identity.species.phase, State)
+            and identity.species.phase.is_unknown
+            else "source phase is unresolved"
+        )
+    else:
+        defaulted = False
+        default_reason = ""
+    if phase is not Phase.CR:
+        return _ThermoPhaseResolution(phase, False, "pure-phase-is-crystal-only")
     rows = _pure_phase_rows(engine)
     if rows is None:
         detail = getattr(_pure_phase_rows, "failure", "unread")
-        return None, f"pure-phase-map-unavailable:{detail}"
+        return _ThermoPhaseResolution(
+            phase, False, f"pure-phase-map-unavailable:{detail}"
+        )
     _is_comp, _is_internal, _is_sf04, parse_species_formula = _score_predicates()
     target = parse_species_formula(
         identity.species.formula, species=identity.species
     )
     if target is None:
-        return None, "species-formula-unparsed"
+        return _ThermoPhaseResolution(phase, False, "species-formula-unparsed")
     identity_poly = _poly_name(identity)
     candidates = [
         (symbol, poly)
@@ -3275,7 +3923,20 @@ def _resolve_symbol(engine: Engine, identity: Identity) -> tuple[str | None, str
         if parse_species_formula(formula) == target
     ]
     if not candidates:
-        return None, "pure-phase-symbol-unmapped"
+        return _ThermoPhaseResolution(
+            phase, False, "phase_unknown" if defaulted else "pure-phase-symbol-unmapped"
+        )
+    if defaulted:
+        if len(candidates) == 1:
+            return _ThermoPhaseResolution(
+                Phase.CR,
+                True,
+                "phase_unknown",
+                candidates[0][0],
+                "the engine has one compatible crystal record at T",
+                default_reason,
+            )
+        return _ThermoPhaseResolution(Phase.CR, True, default_reason)
     if identity_poly is not None:
         matched = [
             symbol
@@ -3287,10 +3948,19 @@ def _resolve_symbol(engine: Engine, identity: Identity) -> tuple[str | None, str
     else:
         matched = []
     if len(matched) == 1:
-        return matched[0], ""
+        return _ThermoPhaseResolution(
+            phase,
+            False,
+            "source-phase-window" if source_basis is not None else "",
+            matched[0],
+            basis=source_basis,
+            original_reason=source_reason if source_basis is not None else None,
+        )
     if not matched:
-        return None, "pure-phase-polymorph-unresolved"
-    return None, "pure-phase-symbol-ambiguous"
+        return _ThermoPhaseResolution(
+            phase, False, "pure-phase-polymorph-unresolved"
+        )
+    return _ThermoPhaseResolution(phase, False, "pure-phase-symbol-ambiguous")
 
 
 _BACKENDS: dict[Engine, object] = {}
@@ -3481,6 +4151,33 @@ def _anchor_correction_J(
     return (as_decimal(str(cp)) * delta_T).normalize(), "engine-Cp"
 
 
+def _phase_default_notice(
+    resolution: _ThermoPhaseResolution,
+    quantity: Quantity,
+    *,
+    origin: str,
+) -> Notice | None:
+    if not resolution.defaulted or resolution.phase is None:
+        return None
+    basis = resolution.basis or "engine-selected stable phase record at T"
+    original_reason = resolution.original_reason or resolution.reason
+    return Notice(
+        kind=NoticeKind.STATED_DEFAULT,
+        affected_quantities=(quantity,),
+        reason=(
+            f"phase_unknown: assumed={resolution.phase.value}; basis={basis}; "
+            f"original={original_reason}"
+        ),
+        origin=origin,
+        stated_default=StatedDefault(
+            axis="phase",
+            assumed_value=resolution.phase.value,
+            original_reason=original_reason,
+            basis=basis,
+        ),
+    )
+
+
 def _pure_phase_attempt(
     engine: Engine,
     identity: Identity,
@@ -3488,6 +4185,7 @@ def _pure_phase_attempt(
     temperature_K: Decimal,
     *,
     origin: str,
+    source_table_id: str | None,
     invoke_pure_phase: bool,
     pure_phase: Callable | None,
 ) -> ThermoAttempt:
@@ -3537,14 +4235,27 @@ def _pure_phase_attempt(
         if isinstance(accepted, ThermoAttempt):
             return accepted
         t_ref_K, declared_anchor = accepted
-    symbol, why = _resolve_symbol(engine, identity)
-    if symbol is None:
+    resolution = _resolve_symbol(
+        engine,
+        identity,
+        origin=origin,
+        source_table_id=source_table_id,
+        temperature_K=temperature_K,
+    )
+    symbol = resolution.symbol
+    if symbol is None and not resolution.defaulted:
         reason = (
             RefusalReason.IDENTITY_UNKNOWN
-            if why == "species-formula-unparsed"
+            if resolution.reason == "species-formula-unparsed"
             else RefusalReason.UNSUPPORTED
         )
-        return _refuse(reason, why, quantity=quantity, origin=origin, extra={"engine": engine.value})
+        return _refuse(
+            reason,
+            resolution.reason,
+            quantity=quantity,
+            origin=origin,
+            extra={"engine": engine.value},
+        )
     if not invoke_pure_phase:
         return _refuse(
             RefusalReason.NOT_PROBED,
@@ -3569,7 +4280,74 @@ def _pure_phase_attempt(
     from simulator.melt_backend.pure_phase import PurePhaseAccessError
 
     try:
-        props = caller(engine, symbol, float(temperature_K), pressure_bar)
+        if symbol is None:
+            rows = _pure_phase_rows(engine)
+            _is_comp, _is_internal, _is_sf04, parse_species_formula = _score_predicates()
+            target = parse_species_formula(
+                identity.species.formula, species=identity.species
+            )
+            candidates = tuple(
+                (candidate_symbol, formula, polymorph)
+                for candidate_symbol, formula, polymorph in (rows or ())
+                if parse_species_formula(formula) == target
+            )
+            candidate_props: dict[str, object] = {}
+            alternatives: list[_ThermoPhaseAlternative] = []
+            for candidate_symbol, _formula, _polymorph in candidates:
+                try:
+                    candidate = caller(
+                        engine,
+                        candidate_symbol,
+                        float(temperature_K),
+                        pressure_bar,
+                    )
+                except (
+                    PurePhaseAccessError,
+                    ImportError,
+                    ValueError,
+                    OSError,
+                    RuntimeError,
+                ):
+                    continue
+                candidate_props[candidate_symbol] = candidate
+                stable_value = _finite_number(getattr(candidate, "G_J_mol", None))
+                alternatives.append(
+                    _ThermoPhaseAlternative(
+                        Phase.CR,
+                        None if stable_value is None else as_decimal(str(stable_value)),
+                        candidate_symbol,
+                        entropy_J_mol_K=(
+                            None
+                            if _finite_number(
+                                getattr(candidate, "S_J_K_mol", None)
+                            )
+                            is None
+                            else as_decimal(
+                                str(getattr(candidate, "S_J_K_mol", None))
+                            )
+                        ),
+                    )
+                )
+            resolution = _resolve_symbol(
+                engine,
+                identity,
+                origin=origin,
+                source_table_id=source_table_id,
+                temperature_K=temperature_K,
+                alternatives=alternatives,
+            )
+            symbol = resolution.symbol
+            if symbol is None or symbol not in candidate_props:
+                return _refuse(
+                    RefusalReason.UNSUPPORTED,
+                    "phase_unknown",
+                    quantity=quantity,
+                    origin=origin,
+                    extra={"engine": engine.value, "candidates": len(candidates)},
+                )
+            props = candidate_props[symbol]
+        else:
+            props = caller(engine, symbol, float(temperature_K), pressure_bar)
         second = None
         if quantity is Quantity.H_MINUS_H298 and abs(float(temperature_K) - _H298_K) > 1e-6:
             second = caller(engine, symbol, _H298_K, pressure_bar)
@@ -3698,6 +4476,9 @@ def _pure_phase_attempt(
             extra={"engine": engine.value},
         )
     notices = _unrequested_phase_notices(props, second, quantity, origin, t_ref_props)
+    phase_notice = _phase_default_notice(resolution, quantity, origin=origin)
+    if phase_notice is not None:
+        notices = notices + (phase_notice,)
     if anchor_notice is not None:
         notices = notices + (anchor_notice,)
     if assumed_pressure:
@@ -3738,6 +4519,7 @@ def _pure_phase_attempt(
         refusal_reason=None,
         refusal_detail={},
         call_evidence=call_evidence,
+        _phase_resolution=resolution,
     )
 
 
@@ -4387,12 +5169,32 @@ def _vaporock_gas_attempt(
             origin=origin,
             extra={"engine": Engine.VAPOROCK.value},
         )
+    phase_resolution = _resolve_symbol(
+        Engine.VAPOROCK,
+        identity,
+        origin=origin,
+        source_table_id=(
+            observation.locator.table
+            if observation.locator is not None
+            and source_rule_enabled(observation.source_id, "janaf_phase_table_id")
+            else None
+        ),
+        temperature_K=temperature_K,
+    )
+    if phase_resolution.defaulted and phase_resolution.phase is not Phase.G:
+        return _refuse(
+            RefusalReason.UNSUPPORTED,
+            "engine-thermo-does-not-emit",
+            quantity=quantity,
+            origin=origin,
+            extra={"engine": Engine.VAPOROCK.value},
+        )
     phase_refusal = _b1259_element_reference_phase_refusal(
         observation, identity, quantity, origin=origin
     )
     if phase_refusal is not None:
         return phase_refusal
-    if _vaporock_gas_phase_capability(identity) is not True:
+    if phase_resolution.phase is not Phase.G:
         return _refuse(
             RefusalReason.UNSUPPORTED,
             "engine-thermo-does-not-emit",
@@ -4538,7 +5340,7 @@ def _vaporock_gas_attempt(
     if basis_refusal is not None:
         return basis_refusal
     if not matching_rows:
-        return _vaporock_tabulated_gas_attempt(
+        attempt = _vaporock_tabulated_gas_attempt(
             formula,
             quantity,
             temperature_K,
@@ -4546,6 +5348,20 @@ def _vaporock_gas_attempt(
             origin=origin,
             species_name=species_name,
             call_evidence=call_evidence,
+        )
+        if attempt.value is None:
+            return attempt
+        phase_notice = _phase_default_notice(
+            phase_resolution, quantity, origin=origin
+        )
+        return replace(
+            attempt,
+            notices=(
+                attempt.notices
+                if phase_notice is None
+                else attempt.notices + (phase_notice,)
+            ),
+            _phase_resolution=phase_resolution,
         )
     if len(matching_rows) != 1:
         return _refuse(
@@ -4663,14 +5479,19 @@ def _vaporock_gas_attempt(
         )
         if refusal is not None:
             return refusal
+    notices = ()
+    phase_notice = _phase_default_notice(phase_resolution, quantity, origin=origin)
+    if phase_notice is not None:
+        notices = (phase_notice,)
     return ThermoAttempt(
         value=value,
         unit=QUANTITY_UNITS[quantity],
         authority=Authority.BRIDGE,
-        notices=(),
+        notices=notices,
         refusal_reason=None,
         refusal_detail={},
         call_evidence=evidence,
+        _phase_resolution=phase_resolution,
     )
 
 
@@ -4997,18 +5818,31 @@ def predict_thermo_attempt(
                 and source_rule_enabled(observation.source_id, "nasa_cea_table_id")
                 else None
             ),
+            source_phase_table_id=(
+                locator.table
+                if locator is not None
+                and source_rule_enabled(observation.source_id, "janaf_phase_table_id")
+                else None
+            ),
         )
     if engine is Engine.VAPOROCK:
         return _vaporock_gas_attempt(
             observation, identity, quantity, temperature_K, origin=origin
         )
     if engine in {Engine.THERMOENGINE, Engine.MAGEMIN}:
+        locator = observation.locator
         return _pure_phase_attempt(
             engine,
             identity,
             quantity,
             temperature_K,
             origin=origin,
+            source_table_id=(
+                locator.table
+                if locator is not None
+                and source_rule_enabled(observation.source_id, "janaf_phase_table_id")
+                else None
+            ),
             invoke_pure_phase=invoke_pure_phase,
             pure_phase=pure_phase,
         )
@@ -5582,6 +6416,110 @@ def _compilation_tier_report_lines_from_payloads(
     return lines
 
 
+NASA9_FIT_CHANNEL_PREFIX = "nasa9_fit:"
+_NASA9_FIT_TYPED_REFUSAL_DETAILS = frozenset({"fit-unavailable"})
+
+
+def nasa9_fit_channel(engine: Engine | str) -> str:
+    engine_token = engine.value if isinstance(engine, Engine) else str(engine)
+    return f"{NASA9_FIT_CHANNEL_PREFIX}{engine_token}"
+
+
+def is_nasa9_fit_row(row: object) -> bool:
+    channel = row.get("comparison_channel") if isinstance(row, Mapping) else None
+    return isinstance(channel, str) and channel.startswith(NASA9_FIT_CHANNEL_PREFIX)
+
+
+def nasa9_fit_status(row: object) -> ResidualStatus | None:
+    status = None
+    if isinstance(row, Mapping):
+        status = row.get("status")
+        if status is None:
+            status = row.get("outcome")
+    return residual_status_token(status)
+
+
+def _is_nasa9_fit_count_only_row(row: object) -> bool:
+    """Recognize the privacy-safe count-only shape without classifying it."""
+
+    if not isinstance(row, Mapping):
+        return False
+    required = {"comparison_channel", "quantity", "outcome"}
+    allowed = required | {"refusal_reason"}
+    if not required.issubset(row) or not set(row).issubset(allowed):
+        return False
+    return True
+
+
+def nasa9_fit_engine(channel: object) -> str:
+    if not isinstance(channel, str) or not channel.startswith(
+        NASA9_FIT_CHANNEL_PREFIX
+    ):
+        return ""
+    return channel[len(NASA9_FIT_CHANNEL_PREFIX) :]
+
+
+def nasa9_fit_refusal_code(value: object) -> str:
+    try:
+        return RefusalReason(str(value)).value
+    except ValueError:
+        return "untyped"
+
+
+def nasa9_fit_outcome(row: object) -> tuple[str, str | None]:
+    """Return the one status and refusal code used by comparison projections."""
+
+    status = nasa9_fit_status(row)
+    refusal_reason = (
+        row.get("refusal_reason") if isinstance(row, Mapping) else None
+    )
+    if _is_nasa9_fit_count_only_row(row):
+        if status is not None and status is not ResidualStatus.REFUSED:
+            if refusal_reason is not None:
+                return (
+                    ResidualStatus.REFUSED.value,
+                    RefusalReason.CONDITIONAL_FIELD.value,
+                )
+            return status.value, None
+        reason = nasa9_fit_refusal_code(refusal_reason)
+        if reason == "untyped":
+            reason = RefusalReason.NOT_PROBED.value
+        return ResidualStatus.REFUSED.value, reason
+    if status is ResidualStatus.EXCLUDED:
+        if isinstance(row, Mapping) and (
+            row.get("value") is not None or refusal_reason is not None
+        ):
+            return ResidualStatus.REFUSED.value, RefusalReason.CONDITIONAL_FIELD.value
+        return status.value, None
+    value = row.get("value") if isinstance(row, Mapping) else None
+    try:
+        finite_value = (
+            Decimal(str(value)).is_finite() if value is not None else False
+        )
+    except (ArithmeticError, TypeError, ValueError):
+        finite_value = False
+    if (
+        status is not None
+        and status is not ResidualStatus.REFUSED
+        and finite_value
+    ):
+        return status.value, None
+
+    reason = nasa9_fit_refusal_code(refusal_reason)
+    if reason == "untyped":
+        reason = RefusalReason.NOT_PROBED.value
+    return ResidualStatus.REFUSED.value, reason
+
+
+def nasa9_fit_refusal_detail(value: object) -> dict[str, str]:
+    if not isinstance(value, Mapping):
+        return {}
+    reason = value.get("reason")
+    if isinstance(reason, str) and reason in _NASA9_FIT_TYPED_REFUSAL_DETAILS:
+        return {"reason": reason}
+    return {}
+
+
 def write_compilation_comparisons_jsonl(context, path: Path) -> int:
     """Write per-point NASA-9 and Ellingham comparisons from their tier scores.
 
@@ -5760,7 +6698,7 @@ def _write_compilation_comparisons_jsonl(
                 payload = {
                     "reference_id": comparison.reference.observation_id,
                     "quantity": comparison.quantity.value,
-                    "comparison_channel": f"nasa9_fit:{comparison.engine.value}",
+                    "comparison_channel": nasa9_fit_channel(comparison.engine),
                     "comparison_key": (
                         f"nasa9-fit::{record.get('record_id')}::"
                         f"{comparison.quantity.value}::T="
@@ -5813,12 +6751,49 @@ def iter_compilation_comparisons_jsonl(path: Path) -> Iterable[dict[str, object]
     if not path.is_file():
         return
     with path.open(encoding="utf-8") as stream:
-        for line in stream:
-            if not line.strip():
-                continue
-            payload = json.loads(line)
-            if isinstance(payload, dict):
-                yield payload
+        yield from _iter_compilation_comparisons_jsonl(stream)
+
+
+@lru_cache(maxsize=2)
+def _cached_compilation_comparison_rows(
+    path: Path,
+    size: int,
+    mtime_ns: int,
+) -> tuple[dict[str, object], ...]:
+    return tuple(iter_compilation_comparisons_jsonl(path))
+
+
+def _load_compilation_comparison_rows(path: Path) -> tuple[dict[str, object], ...]:
+    """Load one committed comparison sidecar for report-only consumers."""
+
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return ()
+    return _cached_compilation_comparison_rows(path, stat.st_size, stat.st_mtime_ns)
+
+
+def _load_battery_compilation_comparisons(
+    battery_directory: Path,
+) -> tuple[dict[str, object], ...]:
+    """Load the comparison sidecar owned by one battery output directory."""
+
+    return _load_compilation_comparison_rows(
+        battery_directory / "compilation-comparisons.jsonl"
+    )
+
+
+def _iter_compilation_comparisons_jsonl(
+    lines: Iterable[str | bytes],
+) -> Iterable[dict[str, object]]:
+    """Decode sidecar lines from a file or an already-open archive member."""
+
+    for line in lines:
+        if not line.strip():
+            continue
+        payload = json.loads(line)
+        if isinstance(payload, dict):
+            yield payload
 
 
 def _prediction_from_attempt(engine: Engine, observation: Observation, attempt: ThermoAttempt):
@@ -5842,6 +6817,36 @@ def _prediction_from_attempt(engine: Engine, observation: Observation, attempt: 
     else:
         state = ExecutionState.NOT_PROBED
     identity = observation.identity if isinstance(observation.identity, Identity) else None
+    resolution = attempt._phase_resolution
+    if (
+        identity is not None
+        and identity.species is not None
+        and phase_token(identity.species) is None
+        and resolution is not None
+        and resolution.phase is not None
+    ):
+        source_table = getattr(observation.locator, "table", None)
+        source_record = getattr(observation.locator, "record", None)
+        locator = "/".join(
+            str(value)
+            for value in (source_table, source_record)
+            if value is not None
+        ) or "unspecified"
+        basis = resolution.basis or resolution.reason
+        phase_state = State.of(resolution.phase)
+        if not resolution.defaulted:
+            reason = (
+                f"{SOURCE_PHASE_BINDING_PREFIX} phase={resolution.phase.value}; "
+                f"basis={basis}; source_id={observation.source_id or 'unspecified'}; "
+                f"locator={locator}; origin={observation.observation_id}"
+            )
+            phase_state = State(
+                StateTag.VALUE, value=resolution.phase, reason=reason
+            )
+        identity = replace(
+            identity,
+            species=replace(identity.species, phase=phase_state),
+        )
     return EnginePrediction(
         engine=engine,
         channel=ENGINE_CHANNELS[engine],

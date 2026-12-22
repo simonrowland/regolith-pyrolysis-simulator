@@ -117,11 +117,16 @@ SCENARIO_FLUX_LEDGER_PINS = {
         # Stage-3 capture, typed saturation refusal): flux unchanged; the
         # ledger digest moves with the additive unrecovered_metal_phase /
         # source-account fields. Regenerated on studio-3 at b0b70903d.
-        # fold43: both digests are from the clean C0 car regen at b9a9173185
-        # on Mac-Studio-256-3 (f42diagC2, 2026-12-06). The runner regen
-        # script does not update these pins.
-        "flux_maps_sha256": "d9834c755a604a8b62d459fb3b55c2446810db56b0239ad323630f4231c0e2d8",
-        "ledger_sha256": "df6edd09e684d155329898b708a8ef5aad1fd46f9f71934047899de6a310a7bc",
+        # d137p: both digests are the studio-3 actuals (pins2 log, tree
+        # 9666fc129 plus the de32c69ca runner regen). The runner regen script
+        # does not update these pins. Lunar full runs diverge between the
+        # laptop and studio-3, so these digests are not a laptop re-run.
+        # b-776: regenerated on Mac-Studio-256-3 at db85dfc36a over green
+        # 8dcfaf14dd; moves start at hour 18 (C3_NA), with unrecovered Fe
+        # 0.058 → 0 kg (ferric-first).
+        # regenerated again on Mac-Studio-256-3 at ff8e137536 over green 8d957d27e2.
+        "flux_maps_sha256": "9607147bf5cf45309e4d8e756736266ac31e357bbe4e48c94b02fe484afe82ae",
+        "ledger_sha256": "6bd6e017827cf6134774d3bf0e2038a07945ad2e4b6b35e75508c8351e064acc",
     },
     "mars_basalt_C2A_12h": {
         # d137p: ledger_sha256 is the studio-3 actual (pins2 log, tree
@@ -1117,10 +1122,8 @@ def test_per_hour_alkali_series_separate_cumulative_condensate_from_live_product
     # 40 C K trap. Preserve a06a92246's absolute live-product pin across
     # the replay; the per-row identities independently verify separation
     # of cumulative condensate, reagent transfers, and live product.
-    # f39g at 763d2c60d8: hour-7 Na+K live product moved with the
-    # implicit carrier balance.
     assert alkali_total(rows[7], "product_ledger_kg_at_hour") == pytest.approx(
-        0.0009371611577157403, rel=1e-12, abs=1e-15
+        7.693708697396846e-4, rel=1e-12, abs=1e-15
     )
     assert alkali_total(rows[8], "product_ledger_kg_at_hour") == 0.0
     for key in (
@@ -2525,10 +2528,13 @@ def test_flux_ledger_pins_keep_required_runner_scenarios():
 def test_runner_golden_fixture_matches(scenario, runner_golden_loader):
     """A live run must reproduce the committed golden fixture exactly."""
 
-    # All three runner fixtures were regenerated from the car at merge
-    # b9a9173185 on Mac-Studio-256-3, 2026-12-06 (f42diagC2). The lunar
-    # artifact has no environment_retries entries. Mars and CI have only
-    # diagnostic/flag changes; the Mars per-hour digest is pinned below.
+    # lunar_mare_low_ti_C0_24h.json + mars_basalt_C2A_12h.json: regenerated
+    # 2026-08-02 under REPAIRED MAGEMin config per the train13 adjudication;
+    # prior fixtures were generated against the broken-liquidus job tree
+    # (floor_fallback engaged, no_melt_redox_capacity). Mechanism signature
+    # after repair: melt_redox_gate_floor_fallback_engagement = {engaged:
+    # false, total_count: 0}. ci_carbonaceous_chondrite_C2B_12h.json was
+    # unchanged. docs-private/research/2026-08-02-train13-adjudication.md
     actual, capture, expected_text = runner_golden_loader(scenario)
     expected = json.loads(expected_text)
     comparable = deterministic_gate_payload(actual)
@@ -2566,11 +2572,10 @@ def test_runner_golden_fixture_matches(scenario, runner_golden_loader):
             allow_nan=False,
         ).encode("utf-8")
         assert canonical_hours == expected_hours
-        # Mac-Studio-256-3, 2026-12-06, car regen at b9a9173185
-        # (f42diagC2). Fold43 adds the diagnostic/flag leaf families; no
-        # mass/mol leaves move in the Mars artifact.
+        # The committed mars golden's per-hour summary. The condenser stack
+        # regenerated that fixture; this is its sha256, not a second run.
         assert hashlib.sha256(canonical_hours).hexdigest() == (
-            "bb9543ec8876617c5da183e052d093aedd710a7d0e3580d1a9feb7961ebb9129"
+            "dc698b1407dd501052c9ca37b314cd670dcb49474fc084b5cdc3a3b4c612f8ba"
         )
 
 

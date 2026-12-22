@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from simulator.physical_constants import GAS_CONSTANT, J_PER_KJ
+from simulator.physical_constants import GAS_CONSTANT, J_PER_KJ, PA_PER_BAR
 
 
 ALPHAMELTS_CROSS_CHECK_STATUS = "inconclusive_no_activities"
@@ -103,6 +103,41 @@ class MeltOxideActivityCoefficient:
 # copied into valid_range_K for those seven rows (that would start attaching
 # domain-authority payloads on currently unlabeled temperatures).
 MELT_OXIDE_ACTIVITY_COEFFICIENTS: dict[str, MeltOxideActivityCoefficient] = {
+    # t-2082 corpus screen: keep the Sossi et al. (2019) point at 1673.15 K
+    # (Table 3, reaction NaO0.5(l) = Na(g) + 1/4 O2; Table 4, gamma_NaO0.5
+    # = 1.0e-3 +/- 2.2e-4). Table 1 gives the starting ferrobasalt as
+    # SiO2=40.60, Al2O3=10.67, MgO=15.40, FeO=16.26, CaO=16.82 wt%, and
+    # measured Na=3252 ppm (about 0.44 wt% Na2O). This is already the
+    # single-cation NaO0.5 coefficient used by this table.
+    #
+    # Independent gas-melt data from Mathieu et al. (2011), GCA 75, 608-628,
+    # DOI 10.1016/j.gca.2010.11.001, are at the same 1673.15 K only (Eq. 15,
+    # Table 5 p. 617, Table 6 pp. 618-619). Their c_Na2O is dimensionless on
+    # oxide mole fraction with pure-liquid Na2O standard state:
+    # a_Na2O = x_Na2O*c_Na2O. For this code's single-cation basis,
+    # a_NaO0.5 = sqrt(a_Na2O), X_NaO0.5 = 2*n_Na2O/sum_j(n_j*nu_j), and
+    # gamma_code = sqrt(x_Na2O*c_Na2O)/X_NaO0.5. All factors are mole
+    # fractions or activities, so gamma_code is dimensionless. Using their
+    # Table 5/6 final compositions, CMS22 (SiO2 57.80, CaO 24.08, Na2O
+    # 18.06 wt%; Al2O3=MgO=0; normalized x_Na2O=0.1704, c=1.24e-6) gives
+    # X_NaO0.5=0.291 and gamma_code=1.58e-3; CMS34 (SiO2 43.92, CaO 41.61,
+    # MgO 9.93, Na2O 4.51 wt%; Al2O3=0; normalized x_Na2O=0.0423,
+    # c=4.99e-6) gives X_NaO0.5=0.0812 and gamma_code=5.66e-3. These
+    # same-temperature CMS values are composition-sensitive and mostly
+    # Na-rich relative to lunar basalt; their same-order comparison with
+    # Sossi's 1.0e-3 point is a sanity check, not a replacement anchor.
+    # Rego et al. 1988 also stops at 1400 C (1673 K). Zaitsev et al. 1999
+    # (Table 1 p. 1901, DOI 10.1039/A809003C) covers binary Na2O-SiO2 at
+    # 19.5-65.1 mol% Na2O (Table 1 T up to 1673 K; the experimental range
+    # reaches 1719 K), which does not cover lunar-basalt compositions.
+    # Pak, Ito & Fruehan 1989 (ISIJ Int. 29(4) 318-323, DOI
+    # 10.2355/isijinternational.29.318) has binary EMF data at 1400 and 1500 C
+    # and a 1500 C ladle-slag series (50CaO-40Al2O3-10SiO2 wt%, up to 20 wt%
+    # Na2O); neither is a lunar-basalt melt.
+    # DeMaria et al. 1971 has lunar KEMS data to higher furnace temperatures,
+    # but the checked pO2/Na overlap is only 1396-1499 K (Wolf et al. 2023,
+    # DOI 10.3847/1538-4357/acbcc7), so it provides no high-side gamma point.
+    # Therefore the evidence supports no extension beyond the one-point band.
     "Na2O": MeltOxideActivityCoefficient(
         "Na2O",
         "NaO0.5",
@@ -323,10 +358,62 @@ class MeltOxideActivity:
 # The correct derived floor is unestablished; do not retune the number
 # here.
 _MELT_INVENTORY_NUMERICAL_DUST_MOL = 1.0e-12
+# Integer-subscript oxides only. FeO1.5 stays untabulated: the shipped
+# table already splits that endmember into FeO and Fe2O3.
+_UNTABULATED_OXIDE_CATIONS = re.compile(r"^([A-Z][a-z]?)(\d*)O(\d*)$")
+_SIMPLE_GAS_FORMULA = re.compile(r"^(?:[A-Z][a-z]?\d*)+$")
+_BRIDGE_ENGINE_REASONS = frozenset({
+    "silicate_window",
+    "forbidden_species",
+    "subprocess_cao_sio2_binary_crash",
+})
+_SILICATE_WINDOW_BRACKET_REASON = (
+    "oxygen_balance_no_admitted_bracket:silicate_window_refusal"
+)
+_GUARD_REFUSAL_MARKER = "starting-cell guard refusals:"
+
+
+class OxideActivityVapourBalanceError(Exception):
+    """The oxygen-balance callback could not return a finite positive pO2."""
+
+
+class _NoVapourPressureRow(Exception):
+    """The pure-oxide table has no usable row for this species."""
+
+
+class _MissingPO2(Exception):
+    """The vapour row depends on pO2 and none was supplied."""
+
+
+def _cations_per_oxide(
+    parent_oxide: str,
+    *,
+    parse_untabulated_oxides: bool,
+) -> float | None:
+    """Cation count for one oxide formula.
+
+    The shipped table wins. Untabulated oxides are skipped unless
+    ``parse_untabulated_oxides`` is set. Without that flag, SrO, BaO,
+    Ce2O3 and La2O3 are invisible, so a SrO-Al2O3 melt reports
+    X_Al2O3 = 1. Callers that omit the flag keep that historical skip.
+    """
+
+    known = MELT_OXIDE_CATIONS_PER_FORMULA.get(parent_oxide)
+    if known is not None:
+        return float(known)
+    if not parse_untabulated_oxides:
+        return None
+    match = _UNTABULATED_OXIDE_CATIONS.fullmatch(parent_oxide)
+    if match is None:
+        return None
+    count = match.group(2)
+    return float(count) if count else 1.0
 
 
 def single_cation_mole_fractions(
     account_mol: Mapping[str, float],
+    *,
+    parse_untabulated_oxides: bool = False,
 ) -> dict[str, float]:
     """Return X_MOx on the single-cation mole-fraction basis."""
 
@@ -334,7 +421,10 @@ def single_cation_mole_fractions(
     total = 0.0
     for parent_oxide, mol in account_mol.items():
         mol_value = float(mol)
-        cations = MELT_OXIDE_CATIONS_PER_FORMULA.get(str(parent_oxide))
+        cations = _cations_per_oxide(
+            str(parent_oxide),
+            parse_untabulated_oxides=parse_untabulated_oxides,
+        )
         if cations is None:
             continue
         if not math.isfinite(mol_value):
@@ -706,6 +796,742 @@ def melt_oxide_activity(
         temperature_K=resolved_temperature_K,
         valid_range_K=coeff.valid_range_K,
         authority_status=activity_authority_status,
+    )
+
+
+@dataclass(frozen=True)
+class OxideActivityVapour:
+    """Flagged pure-oxide-table vapour pressure for one bulk, or a typed refusal."""
+
+    pressure_Pa: float | None
+    authority: str
+    ideal: bool
+    original_reason: str
+    parent_oxide: str | None
+    activity: float | None
+    refusal_reason: str | None
+    notice: str
+    species_key: str | None
+    gamma: float | None
+    citation: str | None
+    pO2_bar: float | None
+    band: str | None
+    certified_band_wt_pct: tuple[float, float] | None
+    detail: str | None = None
+    temperature_band_K: tuple[float, float] | None = None
+
+
+class _InputRefusal(Exception):
+    def __init__(self, reason: str, detail: str | None = None) -> None:
+        self.reason = reason
+        self.detail = detail
+        super().__init__(reason if detail is None else f"{reason}: {detail}")
+
+
+def _refused_oxide_activity_vapour(
+    original_reason: str,
+    refusal_reason: str,
+    detail: str | None = None,
+) -> OxideActivityVapour:
+    return OxideActivityVapour(
+        pressure_Pa=None,
+        authority="refused",
+        ideal=False,
+        original_reason=original_reason,
+        parent_oxide=None,
+        activity=None,
+        refusal_reason=refusal_reason,
+        notice="",
+        species_key=None,
+        gamma=None,
+        citation=None,
+        pO2_bar=None,
+        band=None,
+        certified_band_wt_pct=None,
+        detail=detail,
+    )
+
+
+def _certified_sio2_band(
+    certified_band_wt_pct: tuple[float, float],
+) -> tuple[float, float]:
+    """The commissioning band passed in by the score path. No default."""
+
+    try:
+        low, high = certified_band_wt_pct
+        low_wt = float(low)
+        high_wt = float(high)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            "certified_band_wt_pct must be a finite ascending SiO2 wt% pair"
+        ) from exc
+    if (
+        not math.isfinite(low_wt)
+        or not math.isfinite(high_wt)
+        or not low_wt < high_wt
+    ):
+        raise ValueError(
+            "certified_band_wt_pct must be a finite ascending SiO2 wt% pair"
+        )
+    return low_wt, high_wt
+
+
+def _finite_float(value: object, label: str) -> float:
+    if isinstance(value, bool):
+        raise _InputRefusal("non_numeric", label)
+    try:
+        number = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError) as exc:
+        raise _InputRefusal("non_numeric", label) from exc
+    if not math.isfinite(number):
+        raise _InputRefusal("non_numeric", label)
+    return number
+
+
+def _wt_pct_to_mole_account(
+    composition_wt_pct: Mapping[str, object],
+) -> dict[str, float]:
+    """Mole fractions from wt%. An unparseable component refuses the bulk.
+
+    ``project_oxide_composition`` owns the molar mass. This module does not
+    import ``oxide_molar_mass_g_mol``: that helper sits a layer above chemistry.
+    """
+
+    from simulator.accounting.exceptions import AccountingError
+    from simulator.accounting.formulas import project_oxide_composition
+
+    if not isinstance(composition_wt_pct, Mapping) or not composition_wt_pct:
+        raise _InputRefusal("no_usable_composition", "empty_composition")
+    cleaned: dict[str, float] = {}
+    for raw_name, raw_amount in composition_wt_pct.items():
+        amount = _finite_float(raw_amount, str(raw_name))
+        if amount < 0.0:
+            raise _InputRefusal("no_usable_composition", f"negative:{raw_name}")
+        if amount == 0.0:
+            continue
+        cleaned[str(raw_name)] = amount
+    if not cleaned:
+        raise _InputRefusal("no_usable_composition", "empty_composition")
+    try:
+        projected = project_oxide_composition(cleaned, source_basis="wt_pct")
+    except AccountingError as exc:
+        raise _InputRefusal("no_usable_composition", str(exc)) from exc
+    if not projected:
+        raise _InputRefusal("no_usable_composition", "empty_composition")
+    return projected
+
+
+def _legacy_group(legacy: Mapping[str, Any], name: str) -> Mapping[str, Any]:
+    group = legacy.get(name) or {}
+    if not isinstance(group, Mapping):
+        return {}
+    return group
+
+
+def _legacy_row(
+    group: Mapping[str, Any],
+    key: str,
+) -> Mapping[str, Any] | None:
+    if key not in group:
+        return None
+    row = group[key] or {}
+    if not isinstance(row, Mapping):
+        return {}
+    return row
+
+
+def _resolve_legacy_species(
+    formula: str,
+    legacy: Mapping[str, Any],
+) -> tuple[str, Mapping[str, Any]] | str | None:
+    """Legacy-view key for a reported gas formula.
+
+    ``effective_equilibrium_pressure_Pa`` looks up that key, not the chemical
+    formula. CaO(g) is ``CaO_gas``. An ambiguous formula match is refused
+    rather than picked.
+    """
+
+    text = str(formula).strip()
+    if text.endswith("(g)"):
+        text = text[:-3].strip()
+    if text.endswith("_gas"):
+        text = text[:-4].strip()
+    if not text:
+        return None
+    metals = _legacy_group(legacy, "metals")
+    oxides = _legacy_group(legacy, "oxide_vapors")
+
+    def lookup(key: str) -> tuple[str, Mapping[str, Any]] | None:
+        for group in (metals, oxides):
+            row = _legacy_row(group, key)
+            if row is not None:
+                return key, row
+        return None
+
+    found = lookup(text)
+    if found is None:
+        found = lookup(f"{text}_gas")
+    if found is not None:
+        return found
+    matches: list[tuple[str, Mapping[str, Any]]] = []
+    for group in (metals, oxides):
+        for key, raw in group.items():
+            row = raw or {}
+            if isinstance(row, Mapping) and str(row.get("formula") or "") == text:
+                matches.append((str(key), row))
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
+        return "ambiguous"
+    return None
+
+
+def _declared_parent_oxide(
+    requested_formula: str,
+    row: Mapping[str, Any],
+) -> str | None:
+    """Catalog parent, or the formula itself when that formula is an oxide.
+
+    A metal row with no ``parent_oxide`` is not given one by guessing.
+    """
+
+    parent = row.get("parent_oxide")
+    if isinstance(parent, str) and parent.strip():
+        return parent.strip()
+    for candidate in (str(row.get("formula") or ""), requested_formula):
+        if (
+            candidate
+            and _cations_per_oxide(candidate, parse_untabulated_oxides=True)
+            is not None
+        ):
+            return candidate
+    return None
+
+
+_PARENT_OXIDE_SOURCE_BASIS = "parent_oxide"
+
+
+def _row_uses_parent_oxide_basis(row: Mapping[str, Any]) -> bool:
+    """The one read of ``source_activity_basis``.
+
+    The builtin vapour engine and this bridge both pass the result to a
+    compiled evaluator that applies its own exponent. A second read would
+    let one caller pre-raise Al2O while the other passes a_AlO1.5.
+    """
+
+    return row.get("source_activity_basis") == _PARENT_OXIDE_SOURCE_BASIS
+
+
+def vapour_compiled_source_activity(
+    resolved: MeltOxideActivity,
+    row: Mapping[str, Any],
+) -> float:
+    """Activity a compiled vapour evaluator raises to its own power.
+
+    Default rows, including M2O3 and M2O gases whose component is the
+    single-cation oxide, pass ``gamma * x`` on that component. Al2O is
+    ``a_AlO1.5^2``: the evaluator stores the square. ``source_activity_basis:
+    parent_oxide`` passes ``a_single**cations`` (``thermodynamic_parent_activity``)
+    and the evaluator still applies its exponent once. Raising to the cation
+    count before a default row stores ``a**(cations * exponent)``.
+
+    Both activities are dimensionless. ``a_single = 1`` is source activity 1
+    on either basis, so a pure oxide recovers the table pressure.
+    """
+
+    if _row_uses_parent_oxide_basis(row):
+        return float(resolved.thermodynamic_parent_activity())
+    return float(resolved.activity)
+
+
+def vapour_legacy_oxide_activity(
+    resolved: MeltOxideActivity,
+    row: Mapping[str, Any],
+    exponent: float,
+) -> float:
+    """Legacy Antoine base. The parent-oxide basis is the compiled source.
+
+    A default legacy row declares an exponent-adjusted compatibility base:
+    ``a_single ** (1/exponent)``, so raising to ``exponent`` returns
+    ``a_single`` once. The compiled path does not use this value.
+    """
+
+    if _row_uses_parent_oxide_basis(row):
+        return vapour_compiled_source_activity(resolved, row)
+    return float(resolved.equivalent_parent_activity(exponent))
+
+
+def _parent_activity_rows(
+    account_mol: Mapping[str, float],
+    fractions: Mapping[str, float],
+    temperature_K: float,
+) -> dict[str, MeltOxideActivity]:
+    """Single-cation activity for each placed oxide. No cation-power here.
+
+    The species row chooses the source activity. Gamma is the existing
+    table, or 1 when that table has no row.
+    """
+
+    rows: dict[str, MeltOxideActivity] = {}
+    for oxide in fractions:
+        resolved = melt_oxide_activity(
+            oxide,
+            account_mol,
+            cation_mol_fraction=fractions,
+            temperature_K=temperature_K,
+        )
+        if resolved is None or resolved.activity <= 0.0:
+            continue
+        if not math.isfinite(resolved.activity):
+            continue
+        rows[oxide] = resolved
+    return rows
+
+
+def _continuation_band(
+    continuation: list[tuple[bool, tuple[float, float]]],
+) -> tuple[float, float] | None:
+    """Catalog temperature band when this evaluation continued out of range."""
+
+    if not continuation or not continuation[0][0]:
+        return None
+    low, high = continuation[0][1]
+    return (float(low), float(high))
+
+
+def _activity_corrected_pressure_Pa(
+    species_key: str,
+    temperature_K: float,
+    pO2_bar: float,
+    source_activity: float,
+    vapor_pressure_data: Mapping[str, Any],
+) -> tuple[float, tuple[float, float] | None]:
+    """Catalog pressure, with one congruent a^1 extension when a is ignored.
+
+    ``source_activity`` is ``vapour_compiled_source_activity``: the evaluator
+    applies its exponent. The catalog applies ``activity_exponent * log10(a)``
+    only when the exponent is non-zero. A second call at a=1 that returns
+    the same pressure is that ignored-activity case. Multiplying once by the
+    source activity is the congruent extension. A pressure that already moved
+    with a already contains a^ν and must not be multiplied again. a=1 is
+    identity. The temperature band is the compiled evaluator's certified
+    range when the evaluation continued outside it.
+    """
+
+    from simulator.chemistry.ellingham_graph import effective_equilibrium_pressure_Pa
+
+    activity = float(source_activity)
+    continuation: list[tuple[bool, tuple[float, float]]] = []
+    pressure = float(
+        effective_equilibrium_pressure_Pa(
+            species_key,
+            temperature_K,
+            pO2_bar,
+            vapor_pressure_data=vapor_pressure_data,
+            a_oxide=activity,
+            continuation=continuation,
+        )
+    )
+    band = _continuation_band(continuation)
+    if activity == 1.0:
+        return pressure, band
+    pure = float(
+        effective_equilibrium_pressure_Pa(
+            species_key,
+            temperature_K,
+            pO2_bar,
+            vapor_pressure_data=vapor_pressure_data,
+            a_oxide=1.0,
+        )
+    )
+    if pressure == pure:
+        return pure * activity, band
+    return pressure, band
+
+
+def _table_pressure_Pa(
+    species_key: str,
+    temperature_K: float,
+    pO2_bar: float,
+    source_activity: float,
+    vapor_pressure_data: Mapping[str, Any],
+) -> tuple[float, tuple[float, float] | None]:
+    from simulator.chemistry.ellingham_graph import EllinghamPressureRefusal
+    from simulator.vapour_rail.catalog import CatalogCompileError, HotTrainInapplicable
+
+    try:
+        return _activity_corrected_pressure_Pa(
+            species_key,
+            temperature_K,
+            pO2_bar,
+            source_activity,
+            vapor_pressure_data,
+        )
+    except HotTrainInapplicable as exc:
+        raise _NoVapourPressureRow(str(exc)) from exc
+    except EllinghamPressureRefusal as exc:
+        if _message_requires_oxygen(str(exc)):
+            raise _MissingPO2(str(exc)) from exc
+        raise _NoVapourPressureRow(str(exc)) from exc
+    except CatalogCompileError as exc:
+        if _message_requires_oxygen(str(exc)):
+            raise _MissingPO2(str(exc)) from exc
+        raise _NoVapourPressureRow(str(exc)) from exc
+
+
+def _message_requires_oxygen(message: str) -> bool:
+    text = message.lower()
+    return "requires" in text and ("po2" in text or "oxygen" in text)
+
+
+def _vapour_authority(
+    parent_oxide: str,
+    temperature_K: float,
+    resolved: MeltOxideActivity,
+) -> tuple[str, bool]:
+    """bridge when a cited gamma covers T; otherwise extrapolated.
+
+    A rounded midpoint has no ``valid_range_K``, so it does not cover T.
+    A temperature outside a set range is the same: the citation does not
+    cover it. No gamma row is the ideal assertion, still extrapolated.
+    """
+
+    coeff = melt_oxide_activity_coefficient(parent_oxide)
+    ideal = (
+        coeff is None
+        or resolved.activity_model == MELT_OXIDE_IDEAL_SOLUTION_MODEL
+    )
+    if coeff is None or coeff.valid_range_K is None:
+        return "extrapolated", ideal
+    low, high = (float(coeff.valid_range_K[0]), float(coeff.valid_range_K[1]))
+    if low <= temperature_K <= high:
+        return "bridge", ideal
+    return "extrapolated", ideal
+
+
+def _bridge_notice_text(
+    *,
+    original_reason: str,
+    authority: str,
+    low_wt_pct: float,
+    high_wt_pct: float,
+    ideal_oxides: tuple[str, ...],
+) -> tuple[str, str]:
+    band = f"SiO2 [{low_wt_pct:g}, {high_wt_pct:g}] wt%"
+    text = (
+        f"original_reason={original_reason}; authority={authority}; "
+        f"certified_band={band}; activity is not a MELTS activity"
+    )
+    if ideal_oxides:
+        text += "; ideal (gamma=1) for " + ", ".join(ideal_oxides)
+    return text, band
+
+
+def _balance_gases(
+    legacy: Mapping[str, Any],
+    parent_rows: Mapping[str, MeltOxideActivity],
+    temperature_K: float,
+    vapor_pressure_data: Mapping[str, Any],
+) -> list[tuple[str, str, float, str]]:
+    """Hot-train gases whose parent oxide is in the bulk and that evaluate.
+
+    Each gas passes ``vapour_compiled_source_activity`` for its own row.
+    A default M2O or M2O3 row passes the single-cation activity. A
+    ``parent_oxide`` row passes ``a_single**cations``. O2 is the balance
+    variable and is not taken from the vapour table. A species that raises
+    at the probe pO2 is omitted. A later raise is the caller's
+    oxygen_balance_unsolved refusal.
+    """
+
+    included: list[tuple[str, str, float, str]] = []
+    seen: set[str] = set()
+    for name in ("metals", "oxide_vapors"):
+        for key, raw in _legacy_group(legacy, name).items():
+            row = raw or {}
+            if not isinstance(row, Mapping):
+                continue
+            if str(row.get("consumer_status") or "").lower() == "inactive":
+                continue
+            parent = row.get("parent_oxide")
+            if not isinstance(parent, str) or parent not in parent_rows:
+                continue
+            formula = str(row.get("formula") or "")
+            if (
+                not formula
+                or formula == "O2"
+                or formula in seen
+                or _SIMPLE_GAS_FORMULA.fullmatch(formula) is None
+            ):
+                continue
+            activity = vapour_compiled_source_activity(parent_rows[parent], row)
+            try:
+                probe, _band = _table_pressure_Pa(
+                    str(key),
+                    temperature_K,
+                    1.0e-8,
+                    activity,
+                    vapor_pressure_data,
+                )
+            except (_NoVapourPressureRow, _MissingPO2):
+                continue
+            if not math.isfinite(probe) or probe < 0.0:
+                continue
+            seen.add(formula)
+            included.append((formula, str(key), activity, parent))
+    return included
+
+
+def oxide_activity_vapour_bridge_reason(
+    *,
+    refusal_reason: str | None,
+    engine_reason: str | None,
+    detail: str | None,
+) -> str | None:
+    """Admit one vapour bridge, or refuse.
+
+    Both score sites call this and no other copy of the token set. The
+    failure a second copy would hide is one site bridging a row the other
+    still refuses. Mixed starting-cell grids stay refused. The guard list
+    is read only after its marker: the preamble contains ``[-30, 0]``.
+    """
+
+    specific = str(engine_reason or "")
+    if specific in _BRIDGE_ENGINE_REASONS:
+        return specific
+    if str(refusal_reason or "") == _SILICATE_WINDOW_BRACKET_REASON:
+        return "silicate_window"
+    text = str(detail or "")
+    marker = text.find(_GUARD_REFUSAL_MARKER)
+    if marker < 0:
+        return None
+    tail = text[marker + len(_GUARD_REFUSAL_MARKER):].strip()
+    entries = [part.strip() for part in tail.split(", ") if part.strip()]
+    if len(entries) != 1:
+        return None
+    match = re.fullmatch(r"(.+): (\d+)", entries[0])
+    if match is None:
+        return None
+    body = match.group(1)
+    if ": " not in body:
+        return None
+    guarded = body.split(": ", 1)[1]
+    if guarded in _BRIDGE_ENGINE_REASONS:
+        return guarded
+    return None
+
+
+def predict_oxide_activity_vapour(
+    species: str,
+    composition_wt_pct: Mapping[str, float],
+    temperature_K: float,
+    pO2_bar: float | None,
+    *,
+    original_reason: str,
+    certified_band_wt_pct: tuple[float, float],
+    oxygen_balance: Callable[..., float] | None = None,
+) -> OxideActivityVapour:
+    """p_species from the existing gamma table and the pure-oxide vapour table.
+
+    For MO(l) ⇌ M(g) + ½O2, K(T) = (p_M / P0) * (pO2 / P0)^(1/2) / a_MO,
+    so p_M = K(T) * a_MO * P0 / (pO2 / P0)^(1/2). P0 is inside the catalog
+    K. Oxide gas uses the same relation with that reaction's stoichiometry:
+    CaO(l) ⇌ CaO(g) has no O2 term, so p_CaO = K(T) * a_CaO. a_MO and
+    pO2/P0 are dimensionless; the catalog returns pascals.
+
+    a_i = gamma_i * x_i is the single-cation activity. gamma_i is the
+    existing table, or 1 when the table has no row. A row without
+    ``source_activity_basis: parent_oxide`` passes a_i, and the evaluator
+    applies its exponent once: Al2O is a_AlO1.5^2, so this function does
+    not square first. M2O and M2O3 gases on that default basis are the
+    same rule. A parent_oxide row passes a_i**cations
+    (``thermodynamic_parent_activity``); the evaluator still applies its
+    own exponent once. a_i = 1 is source activity 1 on either basis, so a
+    pure oxide recovers the table. The score path passes the MELTS SiO2
+    certified band; this function does not re-hardcode it. A catalog
+    temperature outside the species band is returned on
+    ``temperature_band_K`` and the authority is extrapolated.
+
+    ``oxygen_balance(species_parents, model_pa)`` returns pO2 in bar.
+    ``model_pa(pO2_bar)`` returns partial pressures in pascals, including
+    O2 = pO2. Chemistry does not import the oxygen-balance solver.
+    """
+
+    reason_text = str(original_reason)
+    low_wt, high_wt = _certified_sio2_band(certified_band_wt_pct)
+    try:
+        temperature = _finite_float(temperature_K, "temperature_K")
+        if temperature <= 0.0:
+            raise _InputRefusal("no_temperature", "temperature_K")
+        account = _wt_pct_to_mole_account(composition_wt_pct)
+        if pO2_bar is not None:
+            supplied_pO2 = _finite_float(pO2_bar, "pO2_bar")
+            if supplied_pO2 <= 0.0:
+                raise _InputRefusal("non_numeric", "pO2_bar")
+        else:
+            supplied_pO2 = None
+    except _InputRefusal as exc:
+        return _refused_oxide_activity_vapour(reason_text, exc.reason, exc.detail)
+
+    if not isinstance(species, str) or not species.strip():
+        return _refused_oxide_activity_vapour(
+            reason_text, "no_vapour_pressure_row", "species_missing"
+        )
+
+    fractions = single_cation_mole_fractions(
+        account, parse_untabulated_oxides=True
+    )
+    unplaced = sorted(name for name in account if name not in fractions)
+    if unplaced or not fractions:
+        return _refused_oxide_activity_vapour(
+            reason_text,
+            "no_usable_composition",
+            "unplaced:" + ",".join(unplaced),
+        )
+    activity_rows = _parent_activity_rows(account, fractions, temperature)
+    from simulator.chemistry.ellingham_graph import _load_default_vapor_pressure_data
+    from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
+
+    payload = _load_default_vapor_pressure_data()
+    legacy = vapor_pressure_legacy_view(payload)
+    resolved_species = _resolve_legacy_species(species, legacy)
+    if resolved_species == "ambiguous":
+        return _refused_oxide_activity_vapour(
+            reason_text, "no_vapour_pressure_row", "ambiguous_species"
+        )
+    if not isinstance(resolved_species, tuple):
+        return _refused_oxide_activity_vapour(
+            reason_text, "no_vapour_pressure_row", species.strip()
+        )
+    species_key, row = resolved_species
+    parent = _declared_parent_oxide(species.strip(), row)
+    if parent is None or parent not in activity_rows:
+        return _refused_oxide_activity_vapour(
+            reason_text, "no_usable_composition", "parent_oxide_absent"
+        )
+    resolved = activity_rows[parent]
+    source_activity = vapour_compiled_source_activity(resolved, row)
+    authority, ideal = _vapour_authority(parent, temperature, resolved)
+
+    def pressure_at(
+        p_bar: float,
+    ) -> tuple[float, tuple[float, float] | None]:
+        return _table_pressure_Pa(
+            species_key, temperature, p_bar, source_activity, payload
+        )
+
+    try:
+        if supplied_pO2 is not None:
+            used_pO2 = supplied_pO2
+        elif oxygen_balance is not None:
+            included = _balance_gases(
+                legacy, activity_rows, temperature, payload
+            )
+            # Parents are the oxide each gas was admitted under. O2 is the
+            # balance variable, parentless, so its exponent is y/2.
+            species_parents: dict[str, str | None] = {
+                formula: gas_parent
+                for formula, _key, _activity, gas_parent in included
+            }
+            species_parents["O2"] = None
+
+            def model_pa(commanded_pO2_bar: float) -> dict[str, float]:
+                oxygen = float(commanded_pO2_bar)
+                pressures: dict[str, float] = {}
+                for formula, key, activity, _gas_parent in included:
+                    gas_pressure, _band = _activity_corrected_pressure_Pa(
+                        key, temperature, oxygen, activity, payload
+                    )
+                    if not math.isfinite(gas_pressure) or gas_pressure < 0.0:
+                        raise OxideActivityVapourBalanceError(
+                            f"non-finite pressure for {formula}"
+                        )
+                    pressures[formula] = gas_pressure
+                pressures["O2"] = oxygen * PA_PER_BAR
+                return pressures
+
+            try:
+                used_pO2 = float(oxygen_balance(species_parents, model_pa))
+            except (
+                OxideActivityVapourBalanceError,
+                TypeError,
+                ValueError,
+                OverflowError,
+            ) as exc:
+                return _refused_oxide_activity_vapour(
+                    reason_text, "oxygen_balance_unsolved", str(exc)
+                )
+            if not math.isfinite(used_pO2) or used_pO2 <= 0.0:
+                return _refused_oxide_activity_vapour(
+                    reason_text,
+                    "oxygen_balance_unsolved",
+                    f"pO2_bar={used_pO2!r}",
+                )
+        else:
+            # Two commands. Equal pressures mean the row does not use pO2,
+            # including an SiO row whose stored exponent is 0 but whose
+            # pressure still moves. A dummy pO2 is then safe. A difference
+            # is a missing oxygen fugacity, not a default.
+            low, _low_band = pressure_at(1.0e-6)
+            high, _high_band = pressure_at(1.0e-3)
+            if low != high:
+                return _refused_oxide_activity_vapour(
+                    reason_text, "missing_pO2", species_key
+                )
+            used_pO2 = 1.0
+        pressure, temperature_band = pressure_at(used_pO2)
+    except _MissingPO2 as exc:
+        return _refused_oxide_activity_vapour(
+            reason_text, "missing_pO2", str(exc)
+        )
+    except _NoVapourPressureRow as exc:
+        return _refused_oxide_activity_vapour(
+            reason_text, "no_vapour_pressure_row", str(exc)
+        )
+    if not math.isfinite(pressure) or pressure < 0.0:
+        return _refused_oxide_activity_vapour(
+            reason_text, "non_numeric", f"pressure_Pa={pressure!r}"
+        )
+    if temperature_band is not None:
+        # The catalog continued outside its certified temperature band.
+        # A gamma citation inside its own range does not restore bridge.
+        authority = "extrapolated"
+
+    ideal_oxides = tuple(
+        sorted(
+            oxide
+            for oxide in fractions
+            if melt_oxide_activity_coefficient(oxide) is None
+        )
+    )
+    notice, band = _bridge_notice_text(
+        original_reason=reason_text,
+        authority=authority,
+        low_wt_pct=low_wt,
+        high_wt_pct=high_wt,
+        ideal_oxides=ideal_oxides,
+    )
+    gamma = (
+        resolved.gamma
+        if resolved.effective_gamma is None
+        else resolved.effective_gamma
+    )
+    return OxideActivityVapour(
+        pressure_Pa=pressure,
+        authority=authority,
+        ideal=ideal,
+        original_reason=reason_text,
+        parent_oxide=parent,
+        activity=source_activity,
+        refusal_reason=None,
+        notice=notice,
+        species_key=species_key,
+        gamma=gamma,
+        citation=resolved.citation,
+        pO2_bar=used_pO2,
+        band=band,
+        certified_band_wt_pct=(low_wt, high_wt),
+        detail=None,
+        temperature_band_K=temperature_band,
     )
 
 

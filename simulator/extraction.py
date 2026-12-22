@@ -2867,6 +2867,11 @@ class ExtractionMixin:
             },
         )
         diagnostic = dict(kernel_result.diagnostic or {})
+        notices = diagnostic.get('notices') or ()
+        if notices:
+            self._redox_source_notices_this_hr.extend(
+                dict(notice) for notice in notices if isinstance(notice, Mapping)
+            )
         proposal = kernel_result.transition
         if proposal is None:
             if getattr(kernel_result, 'status', '') == 'refused':
@@ -2987,6 +2992,11 @@ class ExtractionMixin:
             },
         )
         diagnostic = dict(kernel_result.diagnostic or {})
+        notices = diagnostic.get('notices') or ()
+        if notices:
+            self._redox_source_notices_this_hr.extend(
+                dict(notice) for notice in notices if isinstance(notice, Mapping)
+            )
         proposal = kernel_result.transition
         if proposal is None:
             if getattr(kernel_result, 'status', '') == 'refused':

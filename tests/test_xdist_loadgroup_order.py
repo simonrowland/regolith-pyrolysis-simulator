@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from scripts.generate_xdist_loadgroup_hints import build_duration_hints
+from scripts._pytest_env import pytest_child_environment
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -21,14 +22,13 @@ FLAGGED_GROUPS = (
 
 def _run_pytest(path: Path, *args: str) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
-    env.pop("PYTEST_ADDOPTS", None)
     env["PYTHONPATH"] = os.pathsep.join(
         filter(None, (str(REPO_ROOT), env.get("PYTHONPATH")))
     )
     return subprocess.run(
         [sys.executable, "-m", "pytest", *args],
         cwd=path,
-        env=env,
+        env=pytest_child_environment(env),
         check=False,
         capture_output=True,
         text=True,

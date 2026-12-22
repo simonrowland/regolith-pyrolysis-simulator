@@ -13,6 +13,7 @@ from typing import Iterable, Mapping, Protocol, Sequence
 
 from simulator.battery.enums import Engine
 from simulator.battery.records import Observation
+from simulator.battery.reality_panel import reality_panel_markdown_lines
 from simulator.battery.score_report_data import (
     ElementRetentionReportData,
     EligibilityFailureCensus,
@@ -21,6 +22,49 @@ from simulator.battery.score_report_data import (
 
 
 REPORT_HEADING = "# Battery score report (schema v2.1)"
+
+
+def _pin_failure_report_lines(
+    pin_failures: Sequence[Mapping[str, object]],
+) -> list[str]:
+    from simulator.battery.pins import _UNATTRIBUTED_PIN_COUNT_FIELD
+
+    if not pin_failures:
+        return ["None."]
+    failure_count = sum(
+        int(failure.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1)
+        for failure in pin_failures
+    )
+    lines = [
+        f"{failure_count} pin failures (coverage or outside pin_band). "
+        "A live residual outside its pin_band is a failure, never a re-centre.",
+        "",
+        "| key | reason | live | centre | pin_band |",
+        "|---|---|---:|---:|---:|",
+    ]
+    visible_details = 0
+    omitted_count = 0
+    for failure in pin_failures:
+        row_count = int(failure.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1)
+        unattributed_count = failure.get(_UNATTRIBUTED_PIN_COUNT_FIELD)
+        if unattributed_count is not None:
+            lines.append(
+                f"| — | {failure.get('reason')}: {row_count} "
+                "unattributed | — | — | — |"
+            )
+        else:
+            if visible_details >= 50:
+                omitted_count += row_count
+                continue
+            lines.append(
+                f"| `{failure.get('key')}` | {failure.get('reason')} | "
+                f"{failure.get('live')} | {failure.get('centre')} | "
+                f"{failure.get('pin_band')} |"
+            )
+            visible_details += 1
+    if omitted_count:
+        lines.append(f"| … | {omitted_count} more | | | |")
+    return lines
 
 
 def format_assumed_band_report(report: str, data: Mapping[str, object]) -> str:
@@ -471,6 +515,7 @@ def render_legacy_score_report_markdown(
     status_diff: Sequence[Mapping[str, object]],
     unmapped_legacy_keys: Sequence[str],
     circularity_warning: str,
+    reality_panel: Mapping[str, object] | None = None,
 ) -> str:
     lines: list[str] = [
         REPORT_HEADING,
@@ -583,6 +628,7 @@ def render_legacy_score_report_markdown(
                 f"{row['n_no_band']} | {rate_s} |"
             )
     lines.extend(e15_lines)
+    lines.extend(reality_panel_markdown_lines(reality_panel))
     lines.extend(
         [
             "",
@@ -694,20 +740,8 @@ def render_legacy_score_report_markdown(
         lines.append(
             "Pins were not compared; no residuals ledger was regenerated for this store revision."
         )
-    elif not pin_failures:
-        lines.append("None.")
     else:
-        lines.append(
-            f"{len(pin_failures)} pin failures (coverage or outside pin_band). A live residual outside its pin_band is a failure, never a re-centre."
-        )
-        lines.extend(["", "| key | reason | live | centre | pin_band |", "|---|---|---:|---:|---:|"])
-        for failure in list(pin_failures)[:50]:
-            lines.append(
-                f"| `{failure.get('key')}` | {failure.get('reason')} | {failure.get('live')} | "
-                f"{failure.get('centre')} | {failure.get('pin_band')} |"
-            )
-        if len(pin_failures) > 50:
-            lines.append(f"| … | {len(pin_failures) - 50} more | | | |")
+        lines.extend(_pin_failure_report_lines(pin_failures))
     lines.extend(["", "## status_diff vs old scorers", ""])
     if not has_residuals and not status_diff:
         lines.append(
@@ -755,6 +789,7 @@ def render_payload_score_report_markdown(
     status_diff: Sequence[Mapping[str, object]],
     unmapped_legacy_keys: Sequence[str],
     circularity_warning: str,
+    reality_panel: Mapping[str, object] | None = None,
 ) -> str:
     lines: list[str] = [
         REPORT_HEADING,
@@ -825,6 +860,7 @@ def render_payload_score_report_markdown(
         )
     if observations_present:
         lines.extend(e15_lines)
+    lines.extend(reality_panel_markdown_lines(reality_panel))
     lines.extend(
         [
             "",
@@ -917,23 +953,7 @@ def render_payload_score_report_markdown(
             "",
         ]
     )
-    if not pin_failures:
-        lines.append("None.")
-    else:
-        lines.append(
-            f"{len(pin_failures)} pin failures (coverage or outside pin_band). "
-            "A live residual outside its pin_band is a failure, never a re-centre."
-        )
-        lines.append("")
-        lines.append("| key | reason | live | centre | pin_band |")
-        lines.append("|---|---|---:|---:|---:|")
-        for failure in list(pin_failures)[:50]:
-            lines.append(
-                f"| `{failure.get('key')}` | {failure.get('reason')} | {failure.get('live')} | "
-                f"{failure.get('centre')} | {failure.get('pin_band')} |"
-            )
-        if len(pin_failures) > 50:
-            lines.append(f"| … | {len(pin_failures) - 50} more | | | |")
+    lines.extend(_pin_failure_report_lines(pin_failures))
     lines.extend(["", "## status_diff vs old scorers", ""])
     if not status_diff:
         lines.append("No mapped outcome changes.")

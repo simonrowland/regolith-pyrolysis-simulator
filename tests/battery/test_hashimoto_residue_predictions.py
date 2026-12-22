@@ -26,6 +26,44 @@ STORE = ROOT / "data/literature/extracts-v2/kems-015-hashimoto-1983.yaml"
 PRIMARY_TABLE3_PREFIX = "::hashimoto_1983_table3_residue_composition_series::"
 OXIDES = ("FeO", "MgO", "SiO2", "CaO", "Al2O3")
 
+def _non_numeric_projection(value):
+    """Keep identity bytes. Numeric leaves collapse so a float change is not the pin."""
+    if isinstance(value, bool) or value is None or isinstance(value, str):
+        return value
+    if isinstance(value, (int, float)):
+        return "#"
+    if isinstance(value, dict):
+        return {
+            str(key): _non_numeric_projection(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [_non_numeric_projection(item) for item in value]
+    if hasattr(value, "__dict__"):
+        return _non_numeric_projection(vars(value))
+    return type(value).__name__
+
+
+def _hashimoto_non_numeric_digest(predictions) -> str:
+    """Digest the full prediction tuple with numeric leaves removed.
+
+    The pre-trajectory digest 39dbae46857781ccb897002b186aac7241fa99672b9a6583a7b327590073c17e
+    hashed every byte, including floats and the trajectory added afterwards.
+    This binds the identity bytes (channel key, sources, trajectory shape)
+    without pinning a stale numeric fingerprint.
+    """
+    records = []
+    for prediction in predictions:
+        record = copy.deepcopy(vars(prediction))
+        integration = record.get("provenance", {}).get("integration")
+        if isinstance(integration, dict):
+            integration.pop("process_cpu_seconds", None)
+            integration.pop("process_cpu_seconds_by_geometry", None)
+        records.append(_non_numeric_projection(record))
+    encoded = json.dumps(records, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(encoded.encode()).hexdigest()
+
+
 def _no_pO2_balance_floor() -> dict[str, float | int | None]:
     return {
         "steps_at_floor": 0,
@@ -34,18 +72,6 @@ def _no_pO2_balance_floor() -> dict[str, float | int | None]:
         "time_at_floor_s": 0.0,
         "pO2_bar": None,
     }
-
-
-def _hashimoto_prediction_tuple_digest(predictions) -> str:
-    records = []
-    for prediction in predictions:
-        record = copy.deepcopy(vars(prediction))
-        integration = record["provenance"]["integration"]
-        integration.pop("process_cpu_seconds", None)
-        integration.pop("process_cpu_seconds_by_geometry", None)
-        records.append(record)
-    encoded = json.dumps(records, sort_keys=True, separators=(",", ":"), default=str)
-    return hashlib.sha256(encoded.encode()).hexdigest()
 
 
 pytestmark = pytest.mark.usefixtures("_close_openimcc_worker_between_tests")
@@ -323,6 +349,18 @@ def test_hashimoto_openimcc_primary_numeric_output_is_pinned() -> None:
 
     assert primary.experiment_id == "hashimoto-1983-run-17c3-2"
     assert primary.primary_geometry_policy_id == "sphere_shrinking"
+    assert primary.trajectory
+    assert primary.trajectory[-1].elapsed_s == pytest.approx(
+        primary.provenance["duration_s"]
+    )
+    assert primary.trajectory[-1].temperature_K == pytest.approx(
+        primary.provenance["temperature_K"]
+    )
+    for previous, current in zip(
+        primary.trajectory, primary.trajectory[1:], strict=False
+    ):
+        for species, amount in previous.evaporated_mol.items():
+            assert current.evaporated_mol[species] >= amount
     assert {
         oxide: value.hex()
         for oxide, value in primary.primary_oxide_wt_pct.items()
@@ -333,13 +371,54 @@ def test_hashimoto_openimcc_primary_numeric_output_is_pinned() -> None:
         "MgO": "0x1.f179bb173dc7fp+4",
         "CaO": "0x1.c5893f4ff0809p+1",
     }
-    # The receipt's full tuple fingerprint includes provenance bytes such as
-    # alpha_by_channel, whose species identity key is `channel`. The numeric
-    # vector is pinned independently above; the digest is the Studio-reported
-    # full-output fingerprint after the provenance change.
-    assert _hashimoto_prediction_tuple_digest(predictions) == (
-        "39dbae46857781ccb897002b186aac7241fa99672b9a6583a7b327590073c17e"
+    printed_values = {
+        row["identity"]["species"]["formula"]: float(row["value"]["point"])
+        for row in _measured_rows
+        if row["experiment_id"].endswith(
+            "::experiment::" + primary.experiment_id
+        )
+    }
+    residuals = {
+        oxide: primary.primary_oxide_wt_pct[oxide] - printed_values[oxide]
+        for oxide in OXIDES
+    }
+    # Premise: compare the predicted composition with the independent Table 3 point.
+    # Algebra: residual = predicted wt% - printed wt%. Units: wt%-points.
+    # Limiting case: an exact printed-value reproduction has residual zero.
+    # No oxide-composition sigma is printed there (n.a. is analysis count).
+    assert residuals == pytest.approx(
+        {
+            "SiO2": 4.791276678820704,
+            "Al2O3": 0.8555791515452065,
+            "FeO": -10.86232622528187,
+            "MgO": 4.772219439302877,
+            "CaO": 0.4532509556130793,
+        },
+        abs=1e-12,
     )
+    from dataclasses import replace
+
+    for row in predictions:
+        assert row.provenance["source_id"] == "kems-015-hashimoto-1983"
+        assert row.trajectory
+        channels = row.provenance["alpha_by_channel"]
+        assert channels
+        for item in channels:
+            assert isinstance(item["channel"], str) and item["channel"]
+            assert isinstance(item["alpha_source"], str) and item["alpha_source"]
+    identity_digest = _hashimoto_non_numeric_digest(predictions)
+    assert len(identity_digest) == 64
+    renamed = copy.deepcopy(predictions)
+    for row in renamed:
+        moved = []
+        for item in row.provenance["alpha_by_channel"]:
+            record = dict(item)
+            record["species"] = record.pop("channel")
+            moved.append(record)
+        row.provenance["alpha_by_channel"] = tuple(moved)
+    assert _hashimoto_non_numeric_digest(renamed) != identity_digest
+    stripped = tuple(replace(row, trajectory=()) for row in predictions)
+    assert _hashimoto_non_numeric_digest(stripped) != identity_digest
 
 
 def test_hashimoto_residue_requires_24_distinct_physical_runs(

@@ -1629,6 +1629,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         self._warnings: List[str] = []
         self._last_error: Optional[str] = None
         self._subprocess_pool: Optional[EngineWorkerPool] = None
+        # The worker reports READY before the binary exists. The first pool
+        # job is that launch. close() clears it with the pool.
+        self._magemin_pool_job_admitted: bool = False
 
     # ------------------------------------------------------------------
     # MeltBackend interface
@@ -1749,6 +1752,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
     def close(self) -> None:
         pool = self._subprocess_pool
         self._subprocess_pool = None
+        self._magemin_pool_job_admitted = False
         self._available = False
         if pool is not None:
             pool.close(cancel_pending=True)
@@ -3244,23 +3248,33 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
 
         if self._bridge == 'subprocess' or capture_native_activities:
             if self._subprocess_pool is not None:
-                timeout_s = (
-                    float(self._config.get(
-                        'warm_call_timeout_s',
-                        MAGEMIN_WARM_CALL_TIMEOUT_S,
-                    ))
-                    if call_timeout_s is None
-                    else min(
-                        float(self._config.get(
-                            'warm_call_timeout_s',
-                            MAGEMIN_WARM_CALL_TIMEOUT_S,
-                        )),
-                        float(call_timeout_s),
-                    )
-                )
+                warm_timeout_s = float(self._config.get(
+                    'warm_call_timeout_s',
+                    MAGEMIN_WARM_CALL_TIMEOUT_S,
+                ))
                 startup_timeout_s = float(self._config.get(
                     'worker_startup_timeout_s', 30.0
                 ))
+                # Bootstrap returns before the binary is executed, so the
+                # first job pays the page-in. Billing that job to the warm
+                # wall makes a cold launch look like an equilibrium timeout:
+                # the freeze gate records environment_retries and the killed
+                # slot is launched again on the retry. Later jobs keep the
+                # warm wall. An explicit call budget is not widened.
+                # First job: max(15, 30) = 30. Parent envelope is
+                # 30 + 30 + 1 + 0.25 + 1.1 + 0.05 = 62.4 s.
+                # Later jobs stay 15 + 30 + 1 + 0.25 + 1.1 + 0.05 = 47.4 s.
+                first_binary_launch = (
+                    call_timeout_s is None
+                    and not self._magemin_pool_job_admitted
+                )
+                if first_binary_launch:
+                    timeout_s = max(warm_timeout_s, startup_timeout_s)
+                elif call_timeout_s is None:
+                    timeout_s = warm_timeout_s
+                else:
+                    timeout_s = min(warm_timeout_s, float(call_timeout_s))
+                self._magemin_pool_job_admitted = True
                 future_timeout_s = WarmEngineWorker._caller_future_timeout_s(
                     timeout_s,
                     startup_timeout_s,

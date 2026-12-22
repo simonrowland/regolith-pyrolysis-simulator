@@ -1039,6 +1039,19 @@ class Derivation:
 
 
 @dataclass(frozen=True)
+class StatedDefault:
+    axis: str
+    assumed_value: str
+    original_reason: str
+    basis: str
+
+    def __post_init__(self) -> None:
+        for name in ("axis", "assumed_value", "original_reason", "basis"):
+            if not getattr(self, name):
+                raise ValueError(f"StatedDefault.{name} is required")
+
+
+@dataclass(frozen=True)
 class Notice:
     kind: NoticeKind
     affected_quantities: tuple[Quantity, ...]
@@ -1053,6 +1066,7 @@ class Notice:
     authority: Authority | None = None
     certification: str | None = None
     fo2_mode: Fo2Mode | None = None
+    stated_default: StatedDefault | None = None
 
     def __post_init__(self) -> None:
         if not self.affected_quantities:
@@ -1076,12 +1090,67 @@ class Notice:
                 raise ValueError(
                     "reference_phase_by_convention requires certification"
                 )
+        if self.kind is NoticeKind.STATED_DEFAULT and self.stated_default is None:
+            raise ValueError("stated_default requires a typed default payload")
+        if self.stated_default is not None and self.kind is not NoticeKind.STATED_DEFAULT:
+            raise ValueError("typed stated_default payload requires stated_default kind")
         if self.original is not None:
             object.__setattr__(self, "original", as_decimal(self.original))
         if self.dropped_mass_fraction is not None:
             object.__setattr__(
                 self, "dropped_mass_fraction", as_decimal(self.dropped_mass_fraction)
             )
+
+
+def derived_composition_notices(
+    reference: Observation, quantity: Quantity, selected: Located[Composition] | None,
+) -> tuple[Notice, ...]:
+    """Disclose only the reconstruction used by the consumer."""
+    if selected is None or not selected.state.is_value:
+        return ()
+    composition = selected.state.value
+    if composition.basis != "derived_composition":
+        return ()
+    locator = selected.locator
+    note = (locator.note if locator else None) or ""
+    inference = selected.inference
+    reasons = []
+    if inference is not None:
+        method = inference.method
+        if method and method.state.is_value and method.state.value != composition.basis:
+            reasons.append(method.state.value)
+        # Unit conversion alone does not explain how the source vector was built.
+        if inference.relation != "wt_pct_to_mole_fraction":
+            reasons.extend((inference.relation, *inference.inputs))
+        for notice in reference.notices:
+            if notice.kind is NoticeKind.LOT_VARIABILITY and notice.source == ",".join(inference.references):
+                reasons.append(notice.reason)
+    rationale, _, assumption = note.partition("Assumptions:")
+    assumption = assumption.strip()
+    if assumption:
+        reasons.append(assumption)
+    assumed = " ".join(reasons) or "derivation not described by source record"
+    source = reference.source_id or reference.observation_id
+    if locator and locator.page is not None:
+        source += f" p. {locator.page}"
+    if note:
+        source += f" {note}"
+    original = (rationale.strip() if assumption else "") or "composition reconstructed from source inputs"
+    return (
+        Notice(
+            kind=NoticeKind.STATED_DEFAULT,
+            affected_quantities=(quantity,),
+            reason=f"{original}: {assumed} (source: {source})",
+            origin=reference.observation_id,
+            source=source,
+            stated_default=StatedDefault(
+                axis="composition",
+                assumed_value=assumed,
+                original_reason=original,
+                basis=composition.basis,
+            ),
+        ),
+    )
 
 
 def composition_proxy_notice(

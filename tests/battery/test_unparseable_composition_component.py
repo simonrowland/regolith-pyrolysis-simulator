@@ -22,13 +22,14 @@ from simulator.battery.enums import (
     AmountBasis,
     Engine,
     EvidenceClass,
+    Phase,
     Quantity,
     Rail,
     RefusalReason,
     ResidualStatus,
 )
 from simulator.battery.fo2_ladder import _weight_percent
-from simulator.battery.records import Composition, State
+from simulator.battery.records import Composition, Species, State
 from simulator.battery.score import (
     ScoreContext,
     _oxide_element_inventory,
@@ -160,14 +161,97 @@ def _atoms(formula: str) -> dict[str, float]:
     return {element: float(count) for element, count in parsed.elements.items()}
 
 
-def test_decimal_subscript_is_one_species_and_hydrate_dot_still_splits() -> None:
-    """A printed decimal subscript is one species. A hydrate dot still splits.
+_ASCII_DOT_COMPOUND_ADDUCTS = (
+    "CuSO4.5H2O",
+    "3Al2O3.2SiO2",
+    "Na2O.2SiO2",
+    "K2O.2SiO2",
+)
 
-    Expected decimal atoms come from JANAF formula_composition, the other
-    tokenizer. Hydrate atoms are the water count: CuSO4 plus five H2O is
-    Cu1 S1 O9 H10. JANAF reads the ASCII dot as decimal oxygen (O 5.5),
-    so an O of 9 is the adduct split and an O of 5.5 would mean it was lost.
-    """
+
+def _assert_ascii_dot_compound_adducts_parse(parser) -> None:
+    for formula in _ASCII_DOT_COMPOUND_ADDUCTS:
+        assert parser(formula) == tuple(sorted(_atoms(formula).items()))
+
+
+def test_ascii_dot_adduct_mutation_probe_detects_parser_regression(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.battery import composition as composition_mod
+    import simulator.battery.score as score_mod
+
+    original = score_mod.parse_species_formula
+    original_composition = composition_mod.parse_species_formula
+    original_janaf = score_mod.formula_composition
+
+    def reject_ascii_dot_adduct(formula: str, *, species=None):
+        if formula in _ASCII_DOT_COMPOUND_ADDUCTS:
+            return None
+        return original(formula, species=species)
+
+    monkeypatch.setattr(score_mod, "parse_species_formula", reject_ascii_dot_adduct)
+    with pytest.raises(AssertionError):
+        _assert_ascii_dot_compound_adducts_parse(score_mod.parse_species_formula)
+
+    def restore_janaf_dot_semantics(formula: str):
+        if "." in formula:
+            return original_janaf(formula)
+        return original_composition(formula)
+
+    monkeypatch.setattr(
+        composition_mod, "parse_species_formula", restore_janaf_dot_semantics
+    )
+    with pytest.raises(AssertionError):
+        _assert_ascii_dot_compound_adducts_parse(
+            composition_mod.parse_species_formula
+        )
+
+
+_PHASE_SUFFIXED_FORMULA_CASES = (
+    (
+        "ZnSO4.6H2O(cr)",
+        Phase.CR,
+        (("H", 12.0), ("O", 10.0), ("S", 1.0), ("Zn", 1.0)),
+    ),
+    (
+        "Al2O3.3H2O(s)",
+        Phase.CR,
+        (("Al", 2.0), ("H", 6.0), ("O", 6.0)),
+    ),
+    ("NbC.98(cr)", Phase.CR, (("C", 0.98), ("Nb", 1.0))),
+)
+
+
+def _assert_phase_suffixed_formula_parsers_agree() -> None:
+    from simulator.battery.composition import parse_species_formula as composition_parse
+    from simulator.battery.score import parse_species_formula as score_parse
+
+    for formula, phase, expected in _PHASE_SUFFIXED_FORMULA_CASES:
+        composition_atoms = composition_parse(formula)
+        score_atoms = score_parse(formula, species=Species(formula, phase))
+        assert composition_atoms == expected
+        assert score_atoms == expected
+        assert composition_atoms == score_atoms
+
+
+def test_phase_suffix_is_removed_before_adduct_decision() -> None:
+    _assert_phase_suffixed_formula_parsers_agree()
+
+
+def test_phase_suffix_adduct_mutation_probe_detects_order_regression(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.accounting.formulas as formulas_mod
+
+    monkeypatch.setattr(
+        formulas_mod, "_strip_formula_phase_suffix", lambda formula: formula
+    )
+    with pytest.raises(AssertionError):
+        _assert_phase_suffixed_formula_parsers_agree()
+
+
+def test_decimal_subscript_is_one_species_and_hydrate_dot_still_splits() -> None:
+    """JANAF keeps decimal dots; the accounting path splits hydrate dots."""
 
     from simulator.battery.composition import parse_species_formula as composition_parse
     from simulator.battery.generators.usgs_b1259 import (
@@ -227,6 +311,11 @@ def test_decimal_subscript_is_one_species_and_hydrate_dot_still_splits() -> None
     assert _atoms("Na2O.SiO2") == {"Na": 2.0, "O": 3.0, "Si": 1.0}
     assert _atoms("Na2O.2SiO2") == {"Na": 2.0, "O": 5.0, "Si": 2.0}
     assert _atoms("K2O.2SiO2") == {"K": 2.0, "O": 5.0, "Si": 2.0}
+    _assert_ascii_dot_compound_adducts_parse(score_parse)
+    for adduct in _ASCII_DOT_COMPOUND_ADDUCTS:
+        expected = tuple(sorted(_atoms(adduct).items()))
+        assert atoms_parse_formula_else_janaf(adduct) == expected
+        assert composition_parse(adduct) == expected
     # Kaolinite hand count: Al2O3 + 2 SiO2 + 2 H2O. A chain of digit-flanked
     # adducts, not one decimal coefficient (that reading is Al 2, Si 1, O 6.4).
     kaolinite = {"Al": 2.0, "Si": 2.0, "O": 9.0, "H": 4.0}

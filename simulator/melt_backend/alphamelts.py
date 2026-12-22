@@ -222,11 +222,52 @@ ALPHAMELTS_REASON_TEMPERATURE_UNSUPPORTED = (
 ALPHAMELTS_REASON_FE_FREE_ABSOLUTE_FO2_CRASH = (
     'subprocess_fe_free_absolute_fo2_crash'
 )
-# Retired name: the matching scope is still the two-component
-# Na2O/K2O-SiO2 family, but that is not the crash predicate.
+# Retired name: the matching scope of this crash token is the
+# two-component Na2O-SiO2 family under an imposed absolute fO2, not a
+# general no-Fe predicate. K2O-SiO2 is a separate pre-launch refusal.
 ALPHAMELTS_REASON_ALKALI_SILICA_BINARY_UNSUPPORTED = (
     ALPHAMELTS_REASON_FE_FREE_ABSOLUTE_FO2_CRASH
 )
+# Studio-3 probe, 2026-12-06, tip d957153905, installed alphamelts2.
+# Figure 1 temperature and Figure 1 fO2. Written .melts lines:
+#   1 K2O 11.6838 + SiO2 88.3162 (100 wt%), gas_only: SIGABRT exit -6 signal 6
+#   2 Na2O 8.0077 + SiO2 91.9923, gas_only: out_of_basis / no_convergence
+#   3 K2O 11.6254 + SiO2 87.8746 + Al2O3 0.5000 (99.5), gas_only: SIGABRT
+#   4 K2O 11.6254 + SiO2 87.8746 + FeO 0.5000 (99.5), absolute fO2: SIGABRT
+#   5 case 1 on FMQ: SIGABRT
+# Every K2O-SiO2 melt in that set aborted. The oxide count is not the
+# cause, and neither is the fO2 path. Na2O-SiO2 at a similar SiO2
+# level did not abort. 99.0 wt% sits under the tested points (99.5 and
+# 100) and does not claim a lower K2O+SiO2 purity. Na2O and other
+# engines are outside this evidence. The runtime detail must not carry
+# a crash or signal word: the battery haystack would replace the token.
+ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS = (
+    'alphamelts_aborts_k2o_sio2_melt'
+)
+_K2O_SIO2_MELT_ABORT_MIN_WT_PCT = 99.0
+_K2O_SIO2_MELT_ABORT_PROBE = 'studio-3 2026-12-06 tip d957153905'
+
+
+def _written_k2o_sio2_wt_pct(
+    comp_wt: Mapping[str, float],
+) -> tuple[float, float, float] | None:
+    """K2O wt%, SiO2 wt%, and their share of the written melt.
+
+    ``_write_melts_file`` emits an oxide only above the emit floor.
+    The share uses that file. None when either oxide is absent.
+    """
+
+    written: dict[str, float] = {}
+    for oxide, raw in comp_wt.items():
+        wt_pct = float(raw)
+        if wt_pct > ALPHAMELTS_MIN_EMITTED_COMPONENT_WT_PCT:
+            written[str(oxide)] = wt_pct
+    k2o = written.get('K2O')
+    sio2 = written.get('SiO2')
+    total = sum(written.values())
+    if k2o is None or sio2 is None or total <= 0.0:
+        return None
+    return k2o, sio2, (k2o + sio2) / total * 100.0
 # t-1469. Two-component CaO-SiO2 SIGABRTs with and without imposed fO2.
 # Not the alkali absolute-fO2 family, and not cured by omitting fO2.
 ALPHAMELTS_REASON_CAO_SIO2_BINARY_CRASH = (
@@ -345,6 +386,7 @@ ALPHAMELTS_BACKEND_FAILURE_CATEGORY_BY_REASON = {
     ALPHAMELTS_REASON_PRESSURE_UNSUPPORTED: 'out_of_domain',
     ALPHAMELTS_REASON_TEMPERATURE_UNSUPPORTED: 'out_of_domain',
     ALPHAMELTS_REASON_FE_FREE_ABSOLUTE_FO2_CRASH: 'engine_crash',
+    ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS: 'out_of_domain',
     ALPHAMELTS_REASON_CAO_SIO2_BINARY_CRASH: 'engine_crash',
     ALPHAMELTS_REASON_FE_FREE_SILICATE_IMPOSED_FO2_CRASH: 'engine_crash',
     ALPHAMELTS_REASON_FO2_CONSTRAINT_INVALID: 'contract_error',
@@ -400,16 +442,20 @@ ALPHAMELTS_BACKEND_FAILURE_MESSAGES = {
     ),
     ALPHAMELTS_REASON_FE_FREE_ABSOLUTE_FO2_CRASH: (
         'AlphaMELTS subprocess crash family: Fe-free melt with an imposed '
-        'absolute fO2. Matching scope is the two-component Na2O/K2O-SiO2 '
-        'family that hits that trigger; the predicate is not no-Fe. A '
+        'absolute fO2. Matching scope is the two-component Na2O-SiO2 '
+        'family that hits that trigger. The predicate is not no-Fe. A '
         'separate Fe-bearing sub-34 wt% SiO2 crash family is gated in '
         'engines/alphamelts/domain.py'
+    ),
+    ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS: (
+        'AlphaMELTS does not start when written K2O + SiO2 is at or '
+        'above 99.0 wt%. The subprocess is not started.'
     ),
     ALPHAMELTS_REASON_CAO_SIO2_BINARY_CRASH: (
         'AlphaMELTS subprocess crash family: two-component CaO-SiO2. '
         'The binary SIGABRTs on this composition with an imposed fO2 '
         'path and with no fO2 path. Measured with Absolute, with FMQ, '
-        'and with the path omitted. This is not the Na2O/K2O-SiO2 '
+        'and with the path omitted. This is not the Na2O-SiO2 '
         'absolute-fO2 family.'
     ),
     ALPHAMELTS_REASON_FE_FREE_SILICATE_IMPOSED_FO2_CRASH: (
@@ -418,8 +464,10 @@ ALPHAMELTS_BACKEND_FAILURE_MESSAGES = {
         'measured Al2O3-CaO-SiO2, Al2O3-SiO2, and CaO-Na2O-SiO2 sets. '
         'Absolute, FMQ, NNO, IW, and HM SIGSEGV; the same melts compute '
         'when the resolver writes no path. The two-component '
-        'Na2O/K2O-SiO2 family keeps '
-        'subprocess_fe_free_absolute_fo2_crash. The two-component '
+        'Na2O-SiO2 family keeps '
+        'subprocess_fe_free_absolute_fo2_crash. A written melt with '
+        'K2O + SiO2 at or above 99.0 wt% is '
+        'alphamelts_aborts_k2o_sio2_melt. The two-component '
         'CaO-SiO2 family is subprocess_cao_sio2_binary_crash and dies '
         'with no imposed path as well.'
     ),
@@ -3139,9 +3187,11 @@ class _MELTSBackendSupport(MeltBackend):
         Measured trigger (2026-08-17 harness audit): Fe-free melt AND an
         imposed absolute fO2. The subprocess transport imposes fO2=-9 when
         the request carries none, so this family dies on the binary path.
-        Matching scope here is the two-component Na2O/K2O-SiO2 family that
-        hits that trigger. This is not a general no-Fe predicate: Fe-free
-        melts without imposed absolute fO2 can compute. A separate
+        Matching scope here is the two-component Na2O-SiO2 family that
+        hits that trigger. A written melt with K2O + SiO2 at or above
+        99.0 wt% is refused earlier as
+        ``alphamelts_aborts_k2o_sio2_melt``. This is not a general
+        no-Fe predicate. A separate
         Fe-bearing sub-34 wt% SiO2 crash family is gated in
         ``engines/alphamelts/domain.py``.
         """
@@ -3152,7 +3202,7 @@ class _MELTSBackendSupport(MeltBackend):
         diagnostics_out['authoritative_for_requested_conditions'] = False
         diagnostics_out['subprocess_input_guard'] = {
             'predicate': 'fe_free_and_imposed_absolute_fo2',
-            'matching_scope': 'two_component_na2o_or_k2o_silica_family',
+            'matching_scope': 'two_component_na2o_silica_family',
             'not_the_predicate': 'no_Fe',
             'separate_family': 'fe_bearing_sub_34_wt_pct_sio2',
             'active_components': sorted(active_components),
@@ -3217,6 +3267,62 @@ class _MELTSBackendSupport(MeltBackend):
             fO2_log=fO2_log,
             warnings=[message],
             status='not_converged',
+            diagnostics=diagnostics_out,
+        )
+
+    def _k2o_sio2_melt_aborts_result(
+        self,
+        temperature_C: float,
+        pressure_bar: float,
+        fO2_log: Optional[float],
+        *,
+        k2o_wt_pct: float,
+        sio2_wt_pct: float,
+        pair_wt_pct: float,
+        active_components: frozenset[str],
+        diagnostics: Optional[Mapping[str, object]] = None,
+    ) -> EquilibriumResult:
+        """Pre-launch refusal for a written K2O-SiO2 melt at or above 99 wt%.
+
+        Status is the named token, not ``out_of_domain`` and not
+        ``not_converged``. ``classify_equilibrate_outcome`` collapses
+        ``out_of_domain`` to ``out_of_basis`` and treats an
+        ``engine_crash`` category as a crash. The category annotation
+        stays ``out_of_domain`` so qualification can keep this token.
+        Diagnostic text must not contain a crash, timeout, or
+        unavailable token: the classifier haystack would replace this
+        reason.
+        """
+        code = ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS
+        message = ALPHAMELTS_BACKEND_FAILURE_MESSAGES[code]
+        diagnostics_out = dict(diagnostics or {})
+        diagnostics_out['authoritative_for_requested_conditions'] = False
+        diagnostics_out['backend_status'] = code
+        diagnostics_out['engine_version'] = self._engine_version or 'unknown'
+        diagnostics_out['subprocess_input_guard'] = {
+            'predicate': 'k2o_plus_sio2_written_wt_pct',
+            'matching_scope': 'k2o_plus_sio2_at_least_99_wt_pct',
+            'threshold_wt_pct': _K2O_SIO2_MELT_ABORT_MIN_WT_PCT,
+            'k2o_wt_pct': k2o_wt_pct,
+            'sio2_wt_pct': sio2_wt_pct,
+            'k2o_plus_sio2_wt_pct': pair_wt_pct,
+            'probe': _K2O_SIO2_MELT_ABORT_PROBE,
+            'active_components': sorted(active_components),
+            'engine_version': self._engine_version or 'unknown',
+        }
+        diagnostics_out['backend_status_reason'] = code
+        _annotate_alphamelts_backend_failure(
+            diagnostics_out,
+            reason_code=code,
+            backend_status=code,
+            message=message,
+        )
+        return self._emit_equilibrium_result(
+            temperature_C=temperature_C,
+            pressure_bar=pressure_bar,
+            fO2_log=fO2_log,
+            warnings=[message],
+            status=code,
             diagnostics=diagnostics_out,
         )
 
@@ -4019,9 +4125,26 @@ class _MELTSBackendSupport(MeltBackend):
             for oxide, wt_pct in comp_wt.items()
             if float(wt_pct) > ALPHAMELTS_MIN_EMITTED_COMPONENT_WT_PCT
         )
+        # Written K2O + SiO2 at or above 99.0 wt% aborts before any
+        # fO2 path is chosen. See the studio-3 probe on the token.
+        written_pair = _written_k2o_sio2_wt_pct(comp_wt)
+        if (
+            written_pair is not None
+            and written_pair[2] >= _K2O_SIO2_MELT_ABORT_MIN_WT_PCT
+        ):
+            k2o_wt_pct, sio2_wt_pct, pair_wt_pct = written_pair
+            return self._k2o_sio2_melt_aborts_result(
+                requested_temperature_C,
+                requested_pressure_bar,
+                fO2_log,
+                k2o_wt_pct=k2o_wt_pct,
+                sio2_wt_pct=sio2_wt_pct,
+                pair_wt_pct=pair_wt_pct,
+                active_components=active_components,
+                diagnostics=diagnostics,
+            )
         alkali_silica_binaries = (
             frozenset({'SiO2', 'Na2O'}),
-            frozenset({'SiO2', 'K2O'}),
         )
         gas_only = (
             gas_only_fo2_log is not None
@@ -4050,7 +4173,7 @@ class _MELTSBackendSupport(MeltBackend):
                     requested_pressure_bar,
                     fO2_log,
                     [
-                        'redox-free Na2O/K2O-SiO2 composition has '
+                        'redox-free Na2O-SiO2 composition has '
                         f'SiO2 {sio2_wt_pct:.3f} wt% below the observed '
                         f'alphaMELTS crash floor of {float(crash_floor):g} wt%'
                     ],

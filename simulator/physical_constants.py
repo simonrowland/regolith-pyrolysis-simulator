@@ -43,6 +43,7 @@ FARADAY_10SIG = 96485.3321
 STEFAN_BOLTZMANN_7SIG = 5.670374e-8
 
 # Unit conversions (exact by definition unless noted).
+_SECONDS_PER_MINUTE = 60
 CELSIUS_TO_KELVIN_OFFSET = 273.15  # T/K = t/deg C + 273.15.
 PA_PER_BAR = 1e5
 # Same object as PA_PER_BAR. The brief's name for the bar-to-pascal factor.

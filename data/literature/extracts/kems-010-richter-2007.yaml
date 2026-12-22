@@ -5096,10 +5096,10 @@ experiments:
           basis: printed_oxides
           amount_basis: mole_fraction
           components:
-          - [MgO, '0.1746658060956669381945260105']
-          - [SiO2, '0.457795910832871768792008654']
-          - [Al2O3, '0.1161410090829721019034411096']
-          - [CaO, '0.2513972739884891911100242261']
+          - [MgO, '0.1723239739392145251219793444']
+          - [SiO2, '0.463188945332534915178816448']
+          - [Al2O3, '0.115053442499515498138993548']
+          - [CaO, '0.2494336382287350615602106598']
       locator:
         page: 6
         published_page: 5549
@@ -68275,6 +68275,66 @@ fidelity_samples:
     table: '1'
     paragraph: R3-10
   quote: R3-10 | 2.5 | 15 | 9.13 | 31.52 | 26.86 | 32.48 | 24.0 | 18.9 | 28.4 | 32.0 | 42.59 | 1.92 × 10−7 | 6.02 × 10−7 | 8.135 ± 0.007
+- path: species.Mg.observations[richter_2007_mg_rate_series_geometry].values.composition_wt_pct.MgO
+  value: 11.48
+  reviewed_by: t-2067
+  reviewed_on: '2026-12-07'
+  locator:
+    source_path: tables/kems-010-richter-2007/table-1.csv
+    source_sha256: 854c57ba13bf196b6c5b2d30bdf04332085cc76332b269a873cc38261c350411
+    page: 6
+    published_page: 5549
+    pdf_page_index: 5
+    table: '1'
+    line_range: '2'
+    row: Starting material
+    column: 4
+    note: Starting-material MgO wt% cell checked against the rendered page.
+- path: species.Mg.observations[richter_2007_mg_rate_series_geometry].values.composition_wt_pct.SiO2
+  value: 46.0
+  reviewed_by: t-2067
+  reviewed_on: '2026-12-07'
+  locator:
+    source_path: tables/kems-010-richter-2007/table-1.csv
+    source_sha256: 854c57ba13bf196b6c5b2d30bdf04332085cc76332b269a873cc38261c350411
+    page: 6
+    published_page: 5549
+    pdf_page_index: 5
+    table: '1'
+    line_range: '2'
+    row: Starting material
+    column: 5
+    note: Starting-material SiO2 wt% cell checked against the rendered page.
+- path: species.Mg.observations[richter_2007_mg_rate_series_geometry].values.composition_wt_pct.Al2O3
+  value: 19.39
+  reviewed_by: t-2067
+  reviewed_on: '2026-12-07'
+  locator:
+    source_path: tables/kems-010-richter-2007/table-1.csv
+    source_sha256: 854c57ba13bf196b6c5b2d30bdf04332085cc76332b269a873cc38261c350411
+    page: 6
+    published_page: 5549
+    pdf_page_index: 5
+    table: '1'
+    line_range: '2'
+    row: Starting material
+    column: 6
+    note: Starting-material Al2O3 wt% cell checked against the rendered page.
+- path: species.Mg.observations[richter_2007_mg_rate_series_geometry].values.composition_wt_pct.CaO
+  value: 23.12
+  reviewed_by: t-2067
+  reviewed_on: '2026-12-07'
+  locator:
+    source_path: tables/kems-010-richter-2007/table-1.csv
+    source_sha256: 854c57ba13bf196b6c5b2d30bdf04332085cc76332b269a873cc38261c350411
+    page: 6
+    published_page: 5549
+    pdf_page_index: 5
+    table: '1'
+    line_range: '2'
+    row: Starting material
+    column: 7
+    note: Starting-material CaO wt% cell checked against the rendered page.
 - locator:
     source_path: docs/references/pdfs/99-kems-langmuir/kems-010-richter-2007.pdf
     published_page: 5559

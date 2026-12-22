@@ -14,7 +14,7 @@ Every engine here is scored against the same published measurements in the
 `simulator/backends.py::resolve_backend` is the single source of truth for active-backend selection. The active-backend eligibility policy is:
 
 1. **AlphaMELTS** uses the subprocess transport by default (`DEFAULT_ALPHAMELTS_MODE='subprocess'`). **ThermoEngine** is a separate first-class peer backend, selected explicitly with `backend_name='thermoengine'`; it is not an AlphaMELTS transport mode. Both are diagnostic-only and have no ledger authority.
-2. **`InternalAnalyticalBackend`** is the always-available fallback for `auto` when AlphaMELTS is unavailable (built-in Ellingham/Antoine path inside `simulator/core.py`). This is the **`internal-analytical`** model in trust-architecture vocabulary (legacy name `stub`). An explicit `backend=internal-analytical` request (alias `stub`) pins it deterministically without probing AlphaMELTS.
+2. **`InternalAnalyticalBackend`** is the always-available fallback for `auto` when AlphaMELTS is unavailable (built-in Ellingham/Antoine path inside `simulator/core.py`). This is the **`internal-analytical`** model in trust-architecture vocabulary (legacy name `stub`) and serves as the empirical screening engine; it cannot certify yield or phase claims. An explicit `backend=internal-analytical` request (alias `stub`) pins it deterministically without probing AlphaMELTS.
 
 Any other backend name raises a backend-selection error instead of falling through to `auto`.
 
