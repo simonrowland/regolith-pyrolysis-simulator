@@ -1621,6 +1621,40 @@ def test_shared_refusal_table_is_what_the_predictors_use(
     assert mutated_knudsen.refusal_reason is not RefusalReason.OUTSIDE_SUPPORTED_SPECIES
 
 
+def test_langmuir_cache_separates_resolved_starting_charges(monkeypatch):
+    from dataclasses import replace
+
+    import simulator.battery.residue as residue
+    from simulator.battery.records import Located, State
+    from simulator.battery.score import _langmuir_residue_prediction
+
+    context = load_score_context(sources=(NEUMAN_SOURCE,))
+    reference = context.observations[NEUMAN_CAO]
+    cache = {}
+    charges = []
+
+    def predict(_engine, experiment, **kwargs):
+        charges.append(experiment.sample.initial_composition.state.value)
+        return SimpleNamespace(
+            composition_wt_pct={"CaO": 10.0 * len(charges)},
+            final_inventory_mol={"CaO": 1.0}, engine_flags=(), engine_metadata={},
+        )
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict)
+
+    def project(weights):
+        row = replace(reference, point_conditions={
+            **(reference.point_conditions or {}),
+            "starting_composition": Located(State.of(weights), reference.locator),
+        })
+        return _langmuir_residue_prediction(context, row, Engine.INTERNAL_ANALYTICAL, cache)
+
+    assert project({"CaO": 10, "SiO2": 90}).value == 10
+    assert project({"CaO": 20, "SiO2": 80}).value == 20
+    assert project({"SiO2": 90, "CaO": 10}).value == 10
+    assert len(charges) == 2 and charges[0] != charges[1]
+
+
 def test_langmuir_residue_cache_preserves_typed_refusal_notices(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -22053,6 +22053,10 @@ def _langmuir_residue_prediction(
                     (
                         reference.experiment_id,
                         sample_token,
+                        json.dumps(
+                            (composition_field, weights, omitted_ppm),
+                            sort_keys=True, default=str,
+                        ),
                         "" if temperature is None else format(temperature, "f"),
                         _condition_point_token(reference, "duration_s"),
                         _condition_point_token(reference, "duration_h"),
