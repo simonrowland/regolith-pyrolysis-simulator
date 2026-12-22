@@ -2556,28 +2556,37 @@ def test_finite_capacity_in_domain_rates_match_parent_nonbinding_baseline(
     assert not sim._last_evaporation_flux_diagnostic.get(
         "continuum_extrapolation_notice"
     )
-    # Re-pinned from the production resolver after c3's clamp-order change;
-    # the four changed rates move by at most 1.4%.
+    # At this nonbinding point P_bulk = 0 for the vapours. For fixed
+    # area, raw kg/h scales as P_eq/(R_interface + R_gas). With unchanged
+    # collision data the two resistances scale as M^-1/2 and M^-1.
+    # Registry masses replace 40.08, 52 and 54.94 g/mol for Ca, Cr and
+    # Mn. Only SiO uses transport O2 here: SiO2 -> SiO + 1/2 O2 gives
+    # sqrt(64.46346603839254 / 0.0002) = 567.72998 (bar/bar), replacing
+    # staged ledger pressure with the 20 Pa cover. No duct sink enters.
+    # For each shared oxide stock, x = sum(draw kg/h) * 1 h / stock kg.
+    # Integrating exponential depletion multiplies every sibling by
+    # -expm1(-x)/x -> 1 at zero draw. CrO2 and CrO3 also draw O2 from
+    # 0.1557669511 kg plus 0.0019040576 kg of same-hour coproduct.
     expected_rates = {
         "Al": 1.776974630811854e-10,
         "AlO": 2.5868512647895485e-10,
-        "Ca": 6.00143229355403e-09,
+        "Ca": 6.001133421417399e-09,
         "CaO_gas": 2.067737447801073e-11,
-        "Cr": 4.3552191736308734e-05,
-        "CrO": 9.129280757927083e-06,
-        "CrO2": 3.170453002929102e-06,
+        "Cr": 4.354893686108718e-05,
+        "CrO": 9.129281362906657e-06,
+        "CrO2": 3.1704532884618773e-06,
         "CrO3": 9.294384109563237e-10,
         "K": 1.8395070246088384e-04,
         "K2": 1.6813544178336032e-11,
         "Mg": 7.23266209617007e-05,
         "MgO_gas": 1.0307259466430569e-07,
-        "Mn": 2.2585292315558916e-05,
+        "Mn": 2.258449113459753e-05,
         "Na": 5.142690508092712e-03,
         "Na2": 3.013634463408095e-08,
         "Na2O_gas": 3.0031933641137976e-11,
         "Si": 1.2046947950628297e-10,
-        "SiO": 7.769179203709372e-09,
-        "SiO2_gas": 4.598894711291365e-06,
+        "SiO": 4.410793058408067e-06,
+        "SiO2_gas": 4.598891692272676e-06,
         "TiO": 2.8635316467141483e-09,
         "TiO2_gas": 4.788176871001818e-08,
     }
