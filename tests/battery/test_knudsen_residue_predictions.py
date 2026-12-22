@@ -638,6 +638,15 @@ def _real_analytical_cmas_pressure(temperature_K, inventory=None, extra_channels
     return inventory, channels, pressure_model
 
 
+def test_analytical_iron_pressures_before_flux_selection():
+    # t-2139, CMAS at 1905.15 K and 10^-5 bar O2. Both reported pressures
+    # must survive changes to which channels may debit the melt.
+    inventory, _, pressure = _real_analytical_cmas_pressure(1905.15)
+    reported = pressure(inventory, -5.0)
+    assert reported["Fe"].hex() == "0x1.01c79820b43f6p-5"
+    assert reported["FeO"].hex() == "0x1.0556d686b8ca7p+3"
+
+
 def _read_markova_residue_cache_in_fresh_process(
     cache_path: str,
     result_path: str,
