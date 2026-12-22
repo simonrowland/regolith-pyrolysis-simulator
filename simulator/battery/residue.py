@@ -1557,8 +1557,6 @@ def _translate_recorded_pressure_omissions(
     omissions = vapor.get("below_reporting_threshold_omissions")
     if not isinstance(omissions, Mapping) or not omissions:
         return
-    from simulator.battery.enums import NoticeKind, Quantity
-    from simulator.battery.records import Notice
     from simulator.diagnostic_helpers.binary_pot_battery import (
         _OxygenBalanceRefusal,
         _gas_formula_for_oxygen_balance,
@@ -1591,21 +1589,18 @@ def _translate_recorded_pressure_omissions(
         if formula in noticed:
             continue
         noticed.add(formula)
-        notices.append(
-            Notice(
-                kind=NoticeKind.INPUT_OMITTED,
-                affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
-                reason=(
-                    f"{formula} pressure omitted below reporting threshold "
-                    f"{threshold_pa!r} Pa; computed_pressure_Pa={computed_pa!r}; "
-                    f"field={record.get('field')!r}; "
-                    f"pressure_rail={record.get('pressure_rail')!r}; "
-                    "provenance=BuiltinVaporPressureProvider."
-                    "below_reporting_threshold_omissions"
-                ),
-                origin="Knudsen residue pressure adapter",
-            )
+        reason = (
+            "pressure at this evaluation below reporting threshold "
+            f"{threshold_pa!r} Pa; computed_pressure_Pa={computed_pa!r}; "
+            f"field={record.get('field')!r}; "
+            f"pressure_rail={record.get('pressure_rail')!r}; "
+            f"provenance={records_out[formula]['provenance']}"
         )
+        notices.append(_residue_flux_notice(
+            {"channel": formula, "reason": reason},
+            Quantity.RESIDUE_COMPONENT_COMPOSITION,
+            "Knudsen residue pressure adapter",
+        ))
 
 
 def _append_omission_notices(notices: list[Any], callbacks: Mapping[Any, Any]) -> None:

@@ -887,6 +887,36 @@ def test_real_markova_first_interval_zeroes_omitted_al_and_closes_with_redox(tem
     assert max(map(abs, result.atom_closure_mol.values())) < 1e-11
 
 
+def test_markova_first_interval_flags_al_pressure_omission_on_every_oxide():
+    from simulator.battery import score
+    from simulator.battery.enums import NoticeKind
+
+    context = score.load_score_context(sources=("kems-026-markova-1984",))
+    cache = {}
+    for temperature in (Decimal("1748.15"), Decimal("1749.15")):
+        rows = [
+            row for row in context.observations.values()
+            if score.quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+            and row.identity.temperature_K.value == temperature
+        ]
+        assert {row.identity.species.formula for row in rows} == {
+            "Al2O3", "CaO", "FeO", "MgO", "SiO2",
+        }
+        for row in rows:
+            prediction = score._knudsen_residue_prediction(
+                context, row, Engine.INTERNAL_ANALYTICAL, cache
+            )
+            assert prediction.value is not None and prediction.value > 0, prediction.refusal_detail
+            al, = [
+                notice for notice in prediction.notices
+                if notice.kind is NoticeKind.INPUT_OMITTED and notice.reason.startswith("Al ")
+            ]
+            assert al.affected_quantities == (Quantity.RESIDUE_COMPONENT_COMPOSITION,)
+            assert "below_reporting_threshold_omissions" in al.reason
+            # Other flags (including the assumed step hold) must not mask this one.
+            assert score.FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND in score.flagged_strata((al,))
+
+
 @pytest.mark.parametrize("temperature_K,wt", (
     (1748.15, {"SiO2": 44.02, "Al2O3": 4.56, "FeO": 8.04, "MgO": 36.44, "CaO": 6.95}),
     (1749.15, {"SiO2": 52.32, "Al2O3": 19.13, "FeO": 9.37, "MgO": 6.25, "CaO": 12.93}),
