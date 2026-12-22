@@ -627,7 +627,7 @@ def _real_analytical_cmas_pressure(temperature_K, inventory=None, extra_channels
         "internal-analytical", channels, notices, Quantity.RESIDUE_COMPONENT_COMPOSITION
     )
     assert {n.reason.split()[0] for n in notices if n.kind is NoticeKind.INPUT_OMITTED} == {
-        "AlSiO", "Si2O2"
+        "AlSiO", "Si2O2", "FeO"
     }
     channels = tuple(channels) + tuple(extra_channels)
     pressure_model = _make_residue_pressure_model(
@@ -641,10 +641,15 @@ def _real_analytical_cmas_pressure(temperature_K, inventory=None, extra_channels
 def test_analytical_iron_pressures_before_flux_selection():
     # t-2139, CMAS at 1905.15 K and 10^-5 bar O2. Both reported pressures
     # must survive changes to which channels may debit the melt.
-    inventory, _, pressure = _real_analytical_cmas_pressure(1905.15)
+    inventory, _, pressure = _real_analytical_cmas_pressure(
+        1905.15, extra_channels=(("FeO", ("FeO", 1, 0.0)),),
+    )
     reported = pressure(inventory, -5.0)
     assert reported["Fe"].hex() == "0x1.01c79820b43f6p-5"
     assert reported["FeO"].hex() == "0x1.0556d686b8ca7p+3"
+    # At fixed pure Fe pressure, 100-fold dilution of oxygen divides
+    # the association pressure by ten.
+    assert pressure(inventory, -7.0)["FeO"] == pytest.approx(reported["FeO"] / 10)
 
 
 def _read_markova_residue_cache_in_fresh_process(
@@ -793,8 +798,24 @@ def test_active_parent_pressure_is_still_required_and_validated(pressures, reaso
     assert exc.value.reason == reason
 
 
-def test_real_analytical_closure_and_extent_preserve_exponent_contract_refusal():
+@pytest.mark.parametrize("mutation", ("fixed_activity", "wrong_exponent"))
+def test_analytical_fe_guard_detects_mutations(monkeypatch, mutation):
     from simulator.battery.residue import _channel_terms, _residue_oxygen_balance
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    original = battery.internal_analytical_residue_vapor_pressure
+
+    def mutated(**kwargs):
+        response = original(**kwargs)
+        if mutation == "fixed_activity":
+            response.activity_coefficients["Fe"] = 1.0
+        else:
+            # Corrupt the pressure law just outside the guard tolerance,
+            # leaving the real, redox-dependent activity intact.
+            response.vapor_pressures_Pa["Fe"] *= 10 ** (2e-6 * kwargs["fO2_log"])
+        return response
+
+    monkeypatch.setattr(battery, "internal_analytical_residue_vapor_pressure", mutated)
     inventory, gas_channels, pressure = _real_analytical_cmas_pressure(1905.15)
     channels = tuple(ResidueChannel(s, s, parent, 1.0, "real analytical closure")
                      for s, (parent, _, _) in gas_channels)
@@ -839,35 +860,31 @@ def test_parentless_oxygen_pressure_is_required_and_validated(oxygen_parent, oxy
     (1748.15, 0.0146, {"SiO2": 44.02, "Al2O3": 4.56, "FeO": 8.04, "MgO": 36.44, "CaO": 6.95}),
     (1749.15, 0.0117, {"SiO2": 52.32, "Al2O3": 19.13, "FeO": 9.37, "MgO": 6.25, "CaO": 12.93}),
 ))
-def test_real_markova_first_interval_zeroes_omitted_al_and_keeps_exponent_refusal(temperature_K, extent, wt):
-    """Al is no longer a missing channel. The iron pressure-law refusal remains."""
+def test_real_markova_first_interval_zeroes_omitted_al_and_closes_with_redox(temperature_K, extent, wt):
+    """The redox response of ferrous activity must not block effusion."""
     from simulator.accounting.formulas import parse_formula
     from simulator.battery.residue import _channel_terms, _residue_oxygen_balance
     inventory = {s: w / 100 / float(parse_formula(s).molar_mass_kg_per_mol()) for s, w in wt.items()}
     inventory, gas_channels, pressure = _real_analytical_cmas_pressure(temperature_K, inventory)
     channels = tuple(ResidueChannel(s, s, parent, 1.0, "printed Markova first interval")
                      for s, (parent, _, _) in gas_channels)
-    with pytest.raises(ResidueInventoryRefusal) as root:
-        _residue_oxygen_balance(_channel_terms(channels), inventory,
-                                lambda p: pressure(inventory, p), temperature_K)
-    assert root.value.reason == "residue_pressure_law_exponent_mismatch"
-    assert root.value.detail.startswith(
-        "pressure law exponent mismatch for 'Fe': declared -0.5, observed "
-    )
+    root = _residue_oxygen_balance(_channel_terms(channels), inventory,
+                                    lambda p: pressure(inventory, p), temperature_K)
+    assert root.relative_residual < 1e-9
+    assert root.pressures_Pa["Fe"] == pytest.approx(pressure(inventory, math.log10(root.pO2_bar))["Fe"], rel=1e-12)
     al_notices = [
         notice for notice in pressure.below_threshold_omission_notices
         if notice.reason.startswith("Al ")
     ]
     assert len(al_notices) == 1
     assert "below_reporting_threshold_omissions" in al_notices[0].reason
-    with pytest.raises(ResidueInventoryRefusal) as result:
-        integrate_knudsen_residue_inventory(
-            inventory, channels, lambda n, p, t: pressure(n, p),
-            temperature_path=((extent, temperature_K),), measured_mass_loss_fraction=extent,
-            near_saturated=True, source_fO2_log_by_interval=(None,),
-        )
-    assert result.value.reason == root.value.reason
-    assert result.value.detail == root.value.detail
+    result = integrate_knudsen_residue_inventory(
+        inventory, channels, lambda n, p, t: pressure(n, p),
+        temperature_path=((extent, temperature_K),), measured_mass_loss_fraction=extent,
+        near_saturated=True, source_fO2_log_by_interval=(None,),
+    )
+    assert result.evaporated_mol["Fe"] > 0
+    assert max(map(abs, result.atom_closure_mol.values())) < 1e-11
 
 
 @pytest.mark.parametrize("temperature_K,wt", (
@@ -974,9 +991,9 @@ def test_ia_flux_selection_uses_catalog_for_every_package_channel(monkeypatch):
     from simulator.diagnostic_helpers import binary_pot_battery as battery
 
     pack = openimcc.load_gas_datapack()
-    parents = ("SiO2", "Al2O3", "Na2O", "K2O", "Rb2O", "ZrO2")
+    parents = ("SiO2", "Al2O3", "Na2O", "K2O", "Rb2O", "ZrO2", "FeO")
     channels, _ = battery._openimcc_gas_channels_and_omission_notices(parents, pack)
-    missing = {"AlSiO", "Si2O2", "NaO", "KO", "Rb", "RbO", "Rb2O", "Zr", "ZrO", "ZrO2"}
+    missing = {"AlSiO", "Si2O2", "NaO", "KO", "Rb", "RbO", "Rb2O", "Zr", "ZrO", "ZrO2", "FeO"}
     quantity = Quantity.RESIDUE_COMPONENT_COMPOSITION
 
     def check_selection():
@@ -988,6 +1005,13 @@ def test_ia_flux_selection_uses_catalog_for_every_package_channel(monkeypatch):
         assert residue._residue_flux_channels("openimcc", channels, [], quantity) == tuple(channels)
 
     check_selection()
+    # Re-admitting the pure-metal association law must fail the same
+    # package-wide selection check, even with all missing laws excluded.
+    with monkeypatch.context() as patch:
+        patch.setattr(residue, "_residue_flux_exclusion", lambda row: None)
+        with pytest.raises(AssertionError):
+            check_selection()
+
     original = residue._residue_catalog_match
 
     def old_rule(species, *args, **kwargs):

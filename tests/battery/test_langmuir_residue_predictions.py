@@ -243,8 +243,12 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
     assert "evaporation_negligible_next_to=Na,K,Fe" in openimcc_spectator
     assert "volatile_not_inert" not in openimcc_spectator
     assert "Rb2O" not in openimcc_spectator
-    # IA can now reach the independent pressure-law validation.
-    assert analytical.refusal.detail["reason"] == "residue_pressure_law_exponent_mismatch"
+    assert analytical.numeric is not None, analytical.refusal
+    assert any(
+        n.kind is NoticeKind.INPUT_OMITTED
+        and n.reason.startswith("FeO omitted from residue flux: flux_dormant_reporting_only")
+        for n in analytical.notices
+    )
     assert "residue_spectator:" not in "\n".join(
         notice.reason for notice in analytical.notices
     )
@@ -261,7 +265,7 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
     # Rb2O now reaches the package as a registered trace component.
     assert zhang_openimcc.numeric is not None
     assert zhang_openimcc.refusal is None
-    assert zhang_analytical.refusal.detail["reason"] == "residue_pressure_law_exponent_mismatch"
+    assert zhang_analytical.numeric is not None, zhang_analytical.refusal
     rb = _by_engine(residuals, rubidium.observation_id)[Engine.INTERNAL_ANALYTICAL.value]
     assert rb.numeric is None and rb.refusal.detail["reason"] == "channel_missing"
     assert "Rb2O" in str(rb.refusal.detail)
@@ -299,8 +303,7 @@ def test_printed_method_produces_flagged_ia_residue_with_partial_channels():
     from simulator.battery.score import _langmuir_residue_prediction
 
     context = load_score_context(sources=(NEUMAN_SOURCE,))
-    # The printed levitation method supplies buffered oxygen. The congruent
-    # vacuum preset independently fails IA's pressure exponent check above.
+    # The printed levitation method supplies buffered oxygen.
     result = _langmuir_residue_prediction(
         context, context.observations[NEUMAN_CAO], Engine.INTERNAL_ANALYTICAL, {}
     )

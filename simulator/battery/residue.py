@@ -19,6 +19,7 @@ from simulator.accounting.formulas import parse_formula
 from simulator.alpha_kinetics import _evaluate_extracted_arrhenius_alpha
 from simulator.battery.oxygen_balance import (
     OxygenBalanceBracketBoundary,
+    _ResiduePressures,
     _VacuumOxygenChannel,
     _net_evaporation_pressure_Pa,
     _solve_vacuum_oxygen_balance,
@@ -1710,10 +1711,17 @@ def _residue_flux_channels(
     omissions: list[dict[str, str]] = []
     for species, reaction in channels:
         # O and O2 have their own pressure projections, independent of the melt.
-        if species in _OXYGEN_CHANNELS or _residue_catalog_match(
-            species, reaction[0], catalog, omissions, "no internal-analytical pressure law"
-        ) is not None:
-            selected.append((species, reaction))
+        if species not in _OXYGEN_CHANNELS:
+            match = _residue_catalog_match(
+                species, reaction[0], catalog, omissions, "no internal-analytical pressure law"
+            )
+            if match is None:
+                continue
+            reason = _residue_flux_exclusion(match[1])
+            if reason is not None:
+                omissions.append({"channel": species, "reason": reason})
+                continue
+        selected.append((species, reaction))
     notices.extend(
         _residue_flux_notice(
             item, quantity, "residue flux channel selection", source_id=source_id, route=route
@@ -1967,10 +1975,15 @@ def _make_residue_pressure_model(
                         separators=(",", ":"),
                     )
                 raise ResidueInventoryRefusal(missing_channels_reason, detail)
-            return {
-                str(species): float(pressures[str(species)])
+            selected = _ResiduePressures(
+                (str(species), float(pressures[str(species)]))
                 for species, _reaction in gas_channels
-            }
+            )
+            # The adapter's historical field holds activities by gas key,
+            # including the actual ferrous FeO activity used for Fe(g).
+            if selected.get("Fe", 0.0) > 0.0:
+                selected.feo_activity = response.activity_coefficients.get("Fe")
+            return selected
 
         if floor_inversion_diagnostics is not None:
             pressure_model._on_accepted_evaluation = accept_pressure_diagnostics
@@ -5256,6 +5269,13 @@ def _hashimoto_integrate_geometry(
 
 def _residue_flux_exclusion(row: Mapping[str, Any]) -> str | None:
     """A reporting pressure alone does not authorize an inventory debit."""
+    # Neuman (2026), Table 1 reports melt FeO. Equations 9–10 concern K
+    # and Zn. The catalog's pure-Fe saturation reference is diagnostic:
+    # Fe(g) + ½ O2(g) ⇌ FeO(g), K = q_FeO / (q_Fe sqrt(q_O2)), q = p/p°.
+    # K and q are dimensionless. At fixed saturated p_Fe, p_FeO in Pa is
+    # K p_Fe sqrt(q_O2), tending to zero with oxygen (exponent +½).
+    # A neutral FeO(l) ⇌ FeO(g) debit would need q_FeO = K_vap a_FeO
+    # (exponent 0). Keep the separate Fe(g) release from the melt.
     return "flux_dormant_reporting_only" if row.get("flux_dormant") is True else None
 
 
