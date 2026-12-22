@@ -380,10 +380,6 @@ def test_backend_validated_transition_observes_reagent_provenance():
         source="backend adapter reagent-origin FeO",
         material_origin="reagent",
     )
-    sim.atom_ledger.mark_amalgamated_pool(
-        "process.cleaned_melt",
-        ("Fe", "O"),
-    )
     before = sim.atom_ledger.origin_atom_moles_by_account()[
         "process.cleaned_melt"
     ]["Fe"]

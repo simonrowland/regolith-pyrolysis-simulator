@@ -2201,7 +2201,6 @@ def test_c3_na_shuttle_bakes_out_reaction_product_after_native_na2o(
 
     sim._shuttle_inject_Na(target_stage="feo_cleanup", liquid_fraction=1.0)
 
-    assert ledger.origin_attribution_methods_by_account()["process.cleaned_melt"]["Na"] == "pool_ratio"
     na_dosed_mol = reagent_na_before - ledger.mol_by_account(
         "process.reagent_inventory"
     )["Na"]
@@ -2215,6 +2214,15 @@ def test_c3_na_shuttle_bakes_out_reaction_product_after_native_na2o(
         "Na", native_na_kg, 0.0, sp_data, return_transition=True,
     )
     assert native_transition is not None
+    # The dose mixes with native Na before any evaporation (share rules
+    # 1-3). Removing the native-sized amount leaves n_dose mol Na, still
+    # with reagent fraction n_dose/(n_native+n_dose). This checks the
+    # physical split that the retired pool_ratio marker used to describe.
+    native_na_mol = native_na_kg * 1000.0 / MOLAR_MASS["Na"]
+    remaining = ledger.origin_atom_moles_by_account()["process.cleaned_melt"]["Na"]
+    assert remaining["reagent"] == pytest.approx(
+        na_dosed_mol * na_dosed_mol / (native_na_mol + na_dosed_mol)
+    )
 
     # Independent atom balance: 2 Na + FeO -> Na2O + Fe, then
     # Na2O -> 2 Na(g) + 1/2 O2. Every dosed Na atom must be recoverable.
