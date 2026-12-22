@@ -7455,22 +7455,27 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         downstream = model._finite_nonnegative_downstream_pressure_bar(
             model._downstream_pressure_override or 0.0, 'downstream_pressure_bar',
         )
-        # Only physical restrictions can withhold the solved withdrawal.
+        # Physical restrictions limit withdrawal. Enforcement also holds
+        # the gas when the required equipment rating is unavailable.
         # The finite cold train partitions oxygen separately in the bleed.
         outlet = model._conductance_override
         if downstream > 0.0 and downstream * PA_PER_BAR >= solved:
             outlet = 0.0
-        equipment = (
-            capacity.value_kg_hr if isinstance(capacity, FiniteCapacity)
-            else None if capacity.reason == 'runtime_enforcement_disabled' else 0.0
-        )
+        equipment = capacity.value_kg_hr if isinstance(capacity, FiniteCapacity) else None
         pipe = inlet if outlet is None else 3600.0 * _required_finite_nonnegative_float(
             outlet, 'overhead_headspace.conductance_kg_s',
         )
         limit = min(pipe, equipment) if equipment is not None else pipe
         withdrawal = demand if outlet is None else min(demand, pipe)
+        binding_cause = 'pipe'
         if equipment is not None:
             withdrawal = min(withdrawal, equipment)
+            if limit < pipe:
+                binding_cause = 'controlled_o2_equipment'
+        elif capacity.reason != 'runtime_enforcement_disabled':
+            limit = withdrawal = 0.0
+            binding_cause = capacity.reason
+            diagnostic.setdefault('flags', []).append(binding_cause)
         if withdrawal < demand:
             outflow = {sp: mol * (withdrawal / demand) for sp, mol in outflow.items()}
         return _SurfaceTransport(
@@ -7481,7 +7486,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             saturation=inlet / limit if limit else (math.inf if inlet else 0.0),
             upstream_pressure_bar=solved / PA_PER_BAR,
             downstream_pressure_bar=downstream,
-            binding_cause='controlled_o2_equipment' if limit < pipe else 'pipe',
+            binding_cause=binding_cause,
         )
 
     def _controlled_o2_transport_capacity(self, evap_flux, *, dt_hr=1.0):

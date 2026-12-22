@@ -6049,6 +6049,48 @@ def _alkali_duct_solve(monkeypatch, melt_bar, metal, closed_bar=None):
     return sim, flux
 
 
+@pytest.mark.parametrize("enforced,rating,cause", [
+    (True, None, "rating_limits_unset"),
+    (False, None, "pipe"),
+    (True, 0.1, "controlled_o2_equipment"),
+])
+def test_surface_transport_cold_train_rating(monkeypatch, enforced, rating, cause):
+    from dataclasses import replace
+    from simulator import thermal_train
+
+    sim = _prepare_c3_duct_hour(_c4_crown_simulator())
+    params = thermal_train.thermal_train_parameters_from_mapping()
+    cold = replace(
+        params.cold_train, runtime_enforcement=enforced,
+        rating={"compressor_mass_flow_limit_kg_hr": rating},
+    )
+    monkeypatch.setattr(
+        thermal_train, "thermal_train_parameters_from_mapping",
+        lambda payload=None: replace(params, cold_train=cold),
+    )
+    capacity, _ = sim._cold_train_capacity_policy()
+    sim._configure_overhead_headspace(headspace_config={
+        "enabled": True, "volume_m3": 0.01, "temperature_offset_K": 0.0,
+        "conductance_kg_s": 0.001,
+    })
+    sim.melt.temperature_C = 1800 - 273.15
+    sim.melt.p_total_mbar = 20.0
+    sim._surface_backpressure_partials_Pa = {"O2": 2000.0}
+    sim._surface_backpressure_diagnostic = {"balance_flux_kg_hr": {"O2": 0.32}}
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas", {"O2": 10.0}, source="test", material_origin="feedstock",
+    )
+    transport = sim._surface_transport(capacity)
+    assert transport.pipe_capacity_kg_hr > transport.demand_flux_kg_hr > 0.1
+    assert transport.equipment_capacity_kg_hr == rating
+    assert transport.binding_cause == cause
+    expected = (rating or 0.0) if enforced else transport.demand_flux_kg_hr
+    assert transport.swallowed_flux_kg_hr == expected
+    assert transport.outflow_mol["O2"] * MOLAR_MASS["O2"] / 1000 == pytest.approx(expected)
+    flags = sim._make_snapshot().surface_backpressure_flags
+    assert ("rating_limits_unset" in flags) == (enforced and rating is None)
+
+
 @pytest.mark.parametrize("o2_mol,closed", [(160.0, False), (160.0, True), (0.1, False)])
 def test_h29_surface_outflow_keeps_only_solved_stock(o2_mol, closed):
     sim = _prepare_c3_duct_hour(_c4_crown_simulator())
