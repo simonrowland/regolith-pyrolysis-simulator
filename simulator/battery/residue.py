@@ -6411,13 +6411,17 @@ def _predict_mass_loss_fraction_after_duration(
                         max(lower, upper),
                         unit="oxide_wt_percent",
                     )
-                # Count each omitted parent once, after accepted loss and
-                # before later segments can omit additional channels.
-                trajectory.append({
-                    "omitted_remaining_kg": math.fsum(
+                # Losing oxygen closure stops all parent flux. Unconfigured
+                # mass already has its own allowance outside modelled_mass.
+                if "point" in trajectory_truncation_by_trajectory:
+                    omitted_remaining_kg = modelled_mass
+                else:
+                    omitted_remaining_kg = math.fsum(
                         inventory.get(parent, 0.0) * _formula_terms(parent)[1]
                         for parent in engine_omitted_channels_by_parent
-                    ),
+                    )
+                trajectory.append({
+                    "omitted_remaining_kg": omitted_remaining_kg,
                     "elapsed_s": elapsed, "temperature_K": at_K,
                     "mass_loss_fraction": documented_loss_kg / sample_mass_kg,
                     "residue_yield_fraction": 1.0 - documented_loss_kg / sample_mass_kg,

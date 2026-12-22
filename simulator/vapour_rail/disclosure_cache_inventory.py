@@ -916,7 +916,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 8319,
+        "line": 8323,
         "kind": 'store',
         "name": 'pressure_cache',
         "carries_disclosure": True,
@@ -924,7 +924,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_notice_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 8320,
+        "line": 8324,
         "kind": 'store',
         "name": 'pressure_notice_cache',
         "carries_disclosure": True,

@@ -627,8 +627,9 @@ def prescribed_pressure_engine(monkeypatch, fig3_source, request):
 
 
 @pytest.mark.engine_cache_off
+@pytest.mark.parametrize("oxygen_only", [False, True], ids=["parents", "oxygen"])
 def test_openimcc_midrun_omission_keeps_earlier_mass_loss_and_marks_lower_bound(
-    r11_inputs, fig3_source, monkeypatch,
+    r11_inputs, fig3_source, monkeypatch, oxygen_only,
 ):
     import sys
     from types import ModuleType, SimpleNamespace
@@ -681,7 +682,7 @@ def test_openimcc_midrun_omission_keeps_earlier_mass_loss_and_marks_lower_bound(
         openimcc_version="fixture-openimcc",
         parent_oxide_activities={"MgO": 0.2, "CaO": 0.1},
         parent_oxides=("MgO", "CaO"),
-        notices=("OpenIMCC omitted Ca gas",),
+        notices=("OpenIMCC omitted O2" if oxygen_only else "OpenIMCC omitted Ca gas",),
     )
     initial_engine_composition = None
     current_engine_composition = None
@@ -707,6 +708,9 @@ def test_openimcc_midrun_omission_keeps_earlier_mass_loss_and_marks_lower_bound(
         # At step 1, pO2≈0.648 bar and Mg/Ca≈0.124 Pa, O2≈0.065 Pa;
         # all exceed the 0.000133 Pa ceiling.
         pressures = {"Mg": 1.0e-6, "Ca": 1.0e-6, "O2": 1.0e-6}
+        if oxygen_only and current_engine_composition != initial_engine_composition:
+            pressures.pop("O2")
+            return pressures
         if current_engine_temperature > temperature:
             # The engine returns Ca again at the second segment temperature,
             # but omits Mg there. Ca must remain omitted for this trajectory.
@@ -752,17 +756,22 @@ def test_openimcc_midrun_omission_keeps_earlier_mass_loss_and_marks_lower_bound(
     ]
 
     assert result.mass_loss_fraction > 0.0
-    # No preheat or unconfigured parents. Ca disappears in the first
-    # segment and Mg in the second, leaving both remaining masses uncertain.
+    # No preheat or unconfigured parents. Losing oxygen stops both parents,
+    # while losing Ca alone leaves Mg active until the second segment.
     interval = json.loads(result.engine_metadata["loss_interval"])
     first, last = json.loads(result.engine_metadata["trajectory"])
     assert interval["lower"] == pytest.approx(result.mass_loss_fraction)
     assert interval["upper"] == pytest.approx(1.0)
     assert interval["comparable"] is False
-    assert first["mass_loss_fraction"] < first["mass_loss_fraction_bounds"][1] < 1.0
     assert last["mass_loss_fraction_bounds"][1] == interval["upper"]
     assert last["residue_yield_fraction_bounds"][0] == pytest.approx(0.0)
     assert first_segment_fluxes and first_segment_fluxes[0]["Ca"] > 0.0
+    if oxygen_only:
+        assert omission["trajectory_truncation_by_trajectory"]["point"]["step"] == 2
+        assert first["mass_loss_fraction_bounds"][1] == pytest.approx(1.0)
+        assert first["mass_loss_fraction"] == last["mass_loss_fraction"]
+        return
+    assert first["mass_loss_fraction"] < first["mass_loss_fraction_bounds"][1] < 1.0
     assert any(at_K > temperature for at_K in evaluated_temperatures)
     assert second_segment_fluxes == []
     assert omitted_compositions
