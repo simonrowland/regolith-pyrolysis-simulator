@@ -5254,6 +5254,11 @@ def _hashimoto_integrate_geometry(
     )
 
 
+def _residue_flux_exclusion(row: Mapping[str, Any]) -> str | None:
+    """A reporting pressure alone does not authorize an inventory debit."""
+    return "flux_dormant_reporting_only" if row.get("flux_dormant") is True else None
+
+
 def _residue_catalog_match(
     species: str,
     parent: str,
@@ -5266,7 +5271,7 @@ def _residue_catalog_match(
     for name, row in catalog_rows:
         if not parent or row.get("formula") != species or row.get("parent_oxide") != parent:
             continue
-        if row.get("flux_dormant") is not True:
+        if _residue_flux_exclusion(row) is None:
             return name, row
         if dormant is None:
             dormant = name, row
@@ -5285,11 +5290,10 @@ def _residue_catalog_alpha(
     from simulator.condensation import alpha_s
 
     spec = alpha_specs.get(name)
-    if row.get("flux_dormant") is True:
-        reason = "flux_dormant_reporting_only"
-    elif spec is None:
+    reason = _residue_flux_exclusion(row)
+    if reason is None and spec is None:
         reason = "runtime_catalog_alpha_missing"
-    else:
+    if reason is None:
         context: dict[str, Any] = {"coefficient_spec": spec}
         try:
             return float(alpha_s(name, temperature_K, context)), context
@@ -5395,7 +5399,7 @@ def _hashimoto_run_setup(
             continue
 
         catalog_name, catalog_row = catalog_matches[species]
-        if catalog_row.get("flux_dormant") is True:
+        if _residue_flux_exclusion(catalog_row) is not None:
             continue
         common_source = (
             f"declared alpha=1 sensitivity; {catalog_name} runtime catalog row "
@@ -6397,7 +6401,7 @@ def _predict_sossi_residue_cohort(
                 for _name, row in catalog_rows
                 if row.get("formula")
                 and row.get("parent_oxide") == parent
-                and row.get("flux_dormant") is not True
+                and _residue_flux_exclusion(row) is None
             ]
             for species, channel_parent, _reaction_n, _reaction_o2 in available:
                 match = _residue_catalog_match(
