@@ -752,6 +752,16 @@ def test_openimcc_midrun_omission_keeps_earlier_mass_loss_and_marks_lower_bound(
     ]
 
     assert result.mass_loss_fraction > 0.0
+    # No preheat or unconfigured parents. Ca disappears in the first
+    # segment and Mg in the second, leaving both remaining masses uncertain.
+    interval = json.loads(result.engine_metadata["loss_interval"])
+    first, last = json.loads(result.engine_metadata["trajectory"])
+    assert interval["lower"] == pytest.approx(result.mass_loss_fraction)
+    assert interval["upper"] == pytest.approx(1.0)
+    assert interval["comparable"] is False
+    assert first["mass_loss_fraction"] < first["mass_loss_fraction_bounds"][1] < 1.0
+    assert last["mass_loss_fraction_bounds"][1] == interval["upper"]
+    assert last["residue_yield_fraction_bounds"][0] == pytest.approx(0.0)
     assert first_segment_fluxes and first_segment_fluxes[0]["Ca"] > 0.0
     assert any(at_K > temperature for at_K in evaluated_temperatures)
     assert second_segment_fluxes == []
