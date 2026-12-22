@@ -706,6 +706,7 @@ class _ActivityStandard:
     notice: Notice | None = None
 
 
+_OPENIMCC_GAS_LOAD_FAILURE = "openimcc-gas-datapack-load-failure:"
 _INTERNAL_ANALYTICAL_FEO_STANDARD = _ActivityStandard(
     name="JANAF-type",
     offset_j_mol=Decimal(0),
@@ -735,6 +736,7 @@ def _resolve_activity_standard(
         )
 
     import openimcc
+    from openimcc.gas import ImccGasTemperatureOutsideDomainError
     from openimcc.liquid_reference import (
         NoJANAFLiquidReference,
         feo_liquid_standard,
@@ -744,70 +746,57 @@ def _resolve_activity_standard(
     from openimcc.profiles import load_profile
     from simulator.melt_backend.openimcc_bridge import _PACK_RESOURCE_NAMES, _load_pack
 
-    condensate_digest = _source_value(
-        coefficient_sources,
-        "openimcc-condensate-table:sha256:",
-    )
-    gas_load_failure = _source_value(
-        coefficient_sources,
-        "openimcc-gas-datapack-load-failure:",
-    )
-    if gas_load_failure is not None and condensate_digest is None:
+    origin = "openimcc.liquid_reference.parent_liquid_standard_offset"
+
+    def unverified(
+        basis: str | dict[str, object], name: str = "engine basis (offset 0 J/mol)",
+    ) -> tuple[_ActivityStandard, None]:
+        if isinstance(basis, dict):
+            reason = f"{parent} kept on engine basis with zero offset ({basis['reason']})"
+            basis = json.dumps(basis, sort_keys=True)
+        else:
+            reason = f"{parent} uses {basis} with zero offset"
+        notice = Notice(
+            kind=NoticeKind.STATED_DEFAULT,
+            affected_quantities=(quantity,),
+            reason=f"basis_unverified: {reason}",
+            origin=origin,
+            stated_default=StatedDefault(
+                axis="liquid_standard",
+                assumed_value=name,
+                original_reason="basis_unverified",
+                basis=basis,
+            ),
+        )
+        return _ActivityStandard(name, Decimal(0), notice), None
+
+    if temperature_K is None or temperature_K <= 0:
         return None, ResidualRefusal(
             RefusalReason.METRIC_DOMAIN,
-            {
-                "reason": (
-                    "openimcc_feo_gas_datapack_load_failed_"
-                    "condensate_identity_missing"
-                ),
-                "gas_load_failure": gas_load_failure,
-                "missing_identity": "condensate_table_digest",
-            },
+            {"reason": "openimcc_activity_standard_temperature_missing", "parent": parent},
         )
+    condensate_digest = _source_value(coefficient_sources, "openimcc-condensate-table:sha256:")
+    gas_load_failure = _source_value(coefficient_sources, _OPENIMCC_GAS_LOAD_FAILURE)
+    if gas_load_failure is not None and condensate_digest is None:
+        return unverified({
+            "reason": "openimcc_feo_gas_datapack_load_failed_condensate_identity_missing",
+            "gas_load_failure": gas_load_failure,
+            "missing_identity": "condensate_table_digest",
+        })
 
-    redox_pack_digest = _source_value(
-        coefficient_sources,
-        "openimcc-redox-pack:sha256:",
-    )
+    redox_pack_digest = _source_value(coefficient_sources, "openimcc-redox-pack:sha256:")
     profile = None
-    redox_pack = None
-    if parent == "FeO" and redox_pack_digest is not None:
-        redox_pack = load_profile("openimcc").redox_pack
-        if redox_pack_digest != redox_pack.canonical_digest:
-            return None, ResidualRefusal(
-                RefusalReason.METRIC_DOMAIN,
-                {
+    try:
+        if parent == "FeO" and redox_pack_digest is not None:
+            from openimcc.standards import pack_row_liquid_standards
+
+            redox_pack = load_profile("openimcc").redox_pack
+            if redox_pack_digest != redox_pack.canonical_digest:
+                return unverified({
                     "reason": "openimcc_feo_redox_pack_digest_mismatch",
                     "expected_redox_pack_digest": redox_pack.canonical_digest,
                     "actual_redox_pack_digest": redox_pack_digest,
-                },
-            )
-    else:
-        version = _source_value(coefficient_sources, "openimcc-pack-version:")
-        digest = _source_value(coefficient_sources, "openimcc-pack-digest:")
-        for name in _PACK_RESOURCE_NAMES:
-            pack = _load_pack(name)
-            if version == pack.version and digest == pack.binding_digest:
-                if name != "default":
-                    # The battery pairs alternate melts with its default gas
-                    # table. Bind the declaration to that actual combination.
-                    profile = replace(load_profile("openimcc"), melt_pack=pack)
-                break
-        else:
-            return None, ResidualRefusal(
-                RefusalReason.METRIC_DOMAIN,
-                {
-                    "reason": "feo_activity_standard_not_declared" if parent == "FeO"
-                    else "openimcc_activity_standard_not_declared",
-                    "engine": engine.value,
-                    "profile": version or "unknown",
-                },
-            )
-
-    try:
-        if redox_pack is not None:
-            from openimcc.standards import pack_row_liquid_standards
-
+                })
             # Fe + 1/2 O2 = FeO(l) gives ln a = ln K_Fe + 1/2 ln fO2.
             # K_Fe uses this parent row. Equality of chemical potentials
             # adds (G°_row - G°_JANAF)/RT to ln a, regardless of the melt.
@@ -816,44 +805,50 @@ def _resolve_activity_standard(
             declared = pack_row_liquid_standards(redox_pack, str(row["row"]))[parent]
             standard = feo_liquid_standard()
         else:
+            version = _source_value(coefficient_sources, "openimcc-pack-version:")
+            digest = _source_value(coefficient_sources, "openimcc-pack-digest:")
+            for name in _PACK_RESOURCE_NAMES:
+                pack = _load_pack(name)
+                if version == pack.version and digest == pack.binding_digest:
+                    if name != "default":
+                        # Alternate melts still use the battery's default gas table.
+                        profile = replace(load_profile("openimcc"), melt_pack=pack)
+                    break
+            else:
+                return unverified({
+                    "reason": "feo_activity_standard_not_declared" if parent == "FeO"
+                    else "openimcc_activity_standard_not_declared",
+                    "engine": engine.value,
+                    "profile": version or "unknown",
+                    "actual_pack_digest": digest,
+                })
             standard = parent_liquid_standard(parent, profile)
             declared = standard.standard_id
-    except (KeyError, openimcc.ImccRefusal, ValueError) as exc:
-        return None, ResidualRefusal(
-            RefusalReason.METRIC_DOMAIN,
-            {"reason": "openimcc_activity_standard_not_declared",
-             "parent": parent, "detail": str(exc)},
-        )
+    except (KeyError, openimcc.ImccRefusal, OSError, RuntimeError, ValueError) as exc:
+        return unverified({
+            "reason": "openimcc_activity_standard_not_declared",
+            "parent": parent, "detail": f"{type(exc).__name__}: {exc}",
+        })
     if condensate_digest != standard.condensate_table_digest:
-        return None, ResidualRefusal(
-            RefusalReason.METRIC_DOMAIN,
-            {
-                "reason": "openimcc_feo_condensate_table_digest_mismatch" if parent == "FeO"
-                else "openimcc_condensate_table_digest_mismatch",
-                "expected_condensate_table_digest": standard.condensate_table_digest,
-                "actual_condensate_table_digest": condensate_digest,
-            },
-        )
-    if temperature_K is None or temperature_K <= 0:
-        return None, ResidualRefusal(
-            RefusalReason.METRIC_DOMAIN,
-            {"reason": "openimcc_activity_standard_temperature_missing", "parent": parent},
-        )
-    from openimcc.gas import ImccGasTemperatureOutsideDomainError
+        return unverified({
+            "reason": "openimcc_feo_condensate_table_digest_mismatch" if parent == "FeO"
+            else "openimcc_condensate_table_digest_mismatch",
+            "expected_condensate_table_digest": standard.condensate_table_digest,
+            "actual_condensate_table_digest": condensate_digest,
+        })
 
-    # Match the producer's declaration to a shipped FeO(l) row only
-    # after checking the auxiliary table identity used by the battery.
-    if parent == "FeO" and declared != feo_liquid_standard().standard_id:
-        profile = load_profile("published")
-        standard = feo_liquid_standard(profile)
-        if declared != standard.standard_id:
-            return None, ResidualRefusal(
-                RefusalReason.METRIC_DOMAIN,
-                {"reason": "openimcc_liquid_standard_offset_unavailable",
-                 "parent": parent, "standard": declared},
-            )
     explanation = ""
     try:
+        # Match the producer's declaration to a shipped FeO(l) row only
+        # after checking the auxiliary table identity used by the battery.
+        if parent == "FeO" and declared != feo_liquid_standard().standard_id:
+            profile = load_profile("published")
+            standard = feo_liquid_standard(profile)
+            if declared != standard.standard_id:
+                return unverified({
+                    "reason": "openimcc_liquid_standard_offset_unavailable",
+                    "parent": parent, "standard": declared,
+                })
         try:
             offset = parent_liquid_standard_offset(parent, float(temperature_K), profile)
         except ImccGasTemperatureOutsideDomainError as exc:
@@ -872,31 +867,17 @@ def _resolve_activity_standard(
                 authority="extrapolated",
             )
             explanation = f" (linear extension from {edge:g} K: {exc})"
-    except (openimcc.ImccRefusal, ValueError) as exc:
-        return None, ResidualRefusal(
-            RefusalReason.METRIC_DOMAIN,
-            {"reason": "openimcc_liquid_standard_offset_unavailable",
-             "parent": parent, "standard": standard.standard_id, "detail": str(exc)},
-        )
-    origin = "openimcc.liquid_reference.parent_liquid_standard_offset"
+    except (KeyError, openimcc.ImccRefusal, OSError, RuntimeError, ValueError) as exc:
+        return unverified({
+            "reason": "openimcc_liquid_standard_offset_unavailable",
+            "parent": parent, "standard": declared, "detail": f"{type(exc).__name__}: {exc}",
+        })
     if isinstance(offset, NoJANAFLiquidReference):
-        basis = (
+        return unverified(
             f"{standard.standard_id} construction_method={offset.construction_method} "
-            f"crystal_table_id={offset.crystal_table_id}"
+            f"crystal_table_id={offset.crystal_table_id}",
+            standard.standard_id,
         )
-        notice = Notice(
-            kind=NoticeKind.STATED_DEFAULT,
-            affected_quantities=(quantity,),
-            reason=f"basis_unverified: {parent} uses {basis} with zero offset",
-            origin=origin,
-            stated_default=StatedDefault(
-                axis="liquid_standard",
-                assumed_value=standard.standard_id,
-                original_reason="basis_unverified",
-                basis=basis,
-            ),
-        )
-        return _ActivityStandard(standard.standard_id, Decimal(0), notice), None
 
     notice = None
     if offset.authority != "identity":
@@ -11879,20 +11860,17 @@ def _predict_closed_fe_metal_saturated_feo_activity(
         identity,
         fO2_Pa=State.of(log10_fo2_to_pa(Decimal(str(fo2_log)))),
     )
-    # Closed redox uses the embedded FeO standard. Bind its offset to the
-    # default gas table as well as the redox pack that produced the value.
+    # The gas table supplies conversion metadata only. Its absence cannot
+    # invalidate an activity already produced by the closed redox solver.
+    coefficient_sources = [f"openimcc-redox-pack:sha256:{result.redox_pack_digest}"]
     try:
         gas = openimcc.load_gas_datapack()
     except (openimcc.ImccRefusal, OSError, ValueError, RuntimeError) as exc:
-        return refused(RefusalReason.METRIC_DOMAIN, {
-            "reason": "openimcc_feo_gas_datapack_load_failed_condensate_identity_missing",
-            "gas_load_failure": f"{type(exc).__name__}: {exc}",
-            "missing_identity": "condensate_table_digest",
-        })
-    coefficient_sources = [
-        f"openimcc-redox-pack:sha256:{result.redox_pack_digest}",
-        *openimcc_engine_identity_sources({"condensate_table_digest": gas.condensate_table_digest}),
-    ]
+        coefficient_sources.append(f"{_OPENIMCC_GAS_LOAD_FAILURE}{type(exc).__name__}: {exc}")
+    else:
+        coefficient_sources.extend(openimcc_engine_identity_sources(
+            {"condensate_table_digest": gas.condensate_table_digest}
+        ))
     return EnginePrediction(
         engine=engine,
         channel=channel,
@@ -18556,8 +18534,7 @@ def _predict_with_engine(
                         ),
                         *(
                             (
-                                "openimcc-gas-datapack-load-failure:"
-                                f"{identity_block['gas_load_failure']}",
+                                f"{_OPENIMCC_GAS_LOAD_FAILURE}{identity_block['gas_load_failure']}",
                             )
                             if identity_block.get("gas_load_failure")
                             else ()
