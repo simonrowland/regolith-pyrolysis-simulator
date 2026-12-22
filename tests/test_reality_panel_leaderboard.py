@@ -8618,7 +8618,7 @@ def _write_complete_synthetic_panel_store(
 
 def test_store_observations_preserve_entries_on_round_trip(tmp_path: Path) -> None:
     import pickle
-    from copy import copy
+    from copy import copy, deepcopy
     from dataclasses import asdict, dataclass
     from simulator.battery.migrate import _StoreObservations
 
@@ -8631,7 +8631,7 @@ def test_store_observations_preserve_entries_on_round_trip(tmp_path: Path) -> No
 
     assert asdict(Payload(store))["observations"] == entries
     assert store.copy() == entries
-    for result in (copy(store), pickle.loads(pickle.dumps(store))):
+    for result in (copy(store), deepcopy(store), pickle.loads(pickle.dumps(store))):
         assert result == entries
         assert result.root == tmp_path
 
@@ -8643,7 +8643,9 @@ def test_store_observations_preserve_entries_on_round_trip(tmp_path: Path) -> No
     "score-inputs", "score-stream", "residual-writer", "score-run",
     "pin-failures", "empty-store", "empty-catalog", "panel", "partition",
     "public-observations", "panel-report", "explicit-root", "cached-index", "checker",
-    "plain-index",
+    "plain-index", "nonempty-plain-index",
+    "plain-context-summary", "plain-context-report",
+    "conflict-context-summary", "conflict-context-report",
 ])
 def test_vapour_evidence_root_invariant(tmp_path: Path, monkeypatch, path: str) -> None:
     from scripts import battery_cache_equivalence, cache_smoke
@@ -8659,6 +8661,9 @@ def test_vapour_evidence_root_invariant(tmp_path: Path, monkeypatch, path: str) 
     context = score_module.load_score_context(root)
     store = context.observations
     plain = dict(store)
+    if path.startswith(("plain-context-", "conflict-context-")):
+        context = replace(context, observations=plain)
+    explicit_root = tmp_path if path.startswith("conflict-") else root
     empty = _StoreObservations(root=root)
     battery = root / "data" / "battery"
     battery.mkdir(exist_ok=True)
@@ -8713,10 +8718,10 @@ def test_vapour_evidence_root_invariant(tmp_path: Path, monkeypatch, path: str) 
             (), hostname="test", engines=(), output_directory=tmp_path, **payload
         ),
         "context-summary": lambda: score_module.write_headline_summary_json(
-            (), summary, context=context, engines=(), root=tmp_path
+            (), summary, context=context, engines=(), root=explicit_root
         ),
         "context-report": lambda: score_module.render_score_report(
-            (), context=context, engines=(), root=tmp_path
+            (), context=context, engines=(), root=explicit_root
         ),
         "legacy-report": lambda: _render_score_report_from_payloads_legacy(
             (), context=context, engines=()
@@ -8734,7 +8739,7 @@ def test_vapour_evidence_root_invariant(tmp_path: Path, monkeypatch, path: str) 
             plain, catalog=store, identity_index=_observation_source_index(plain)
         ),
         "score-run": lambda: _score_store_to_jsonl(
-            context, summary, root=tmp_path, catalog=store, engines=()
+            context, summary, root=root, catalog=store, engines=()
         ),
         "checker": lambda: pin_sidecar_cli.main(
             ["--residuals", str(battery / "residuals.jsonl")]
@@ -8755,6 +8760,9 @@ def test_vapour_evidence_root_invariant(tmp_path: Path, monkeypatch, path: str) 
         "explicit-root": lambda: leaderboard_module._build_default_panel_identity_resolver(
             root=root, catalog=plain
         ),
+        "nonempty-plain-index": lambda: _build_identity_resolver(
+            store, identity_index=dict(_observation_source_index(plain))
+        ),
         "plain-index": lambda: _build_identity_resolver(
             store, identity_index=_observation_source_index(plain)
         ),
@@ -8765,8 +8773,15 @@ def test_vapour_evidence_root_invariant(tmp_path: Path, monkeypatch, path: str) 
     evidence = root / "data" / VAPOUR_PINS.name
     for present in (False, True):
         evidence.write_bytes(VAPOUR_PINS.read_bytes() if present else b"species: {}\n")
+        if path.startswith("conflict-"):
+            with pytest.raises(ValueError) as error:
+                calls[path.removeprefix("conflict-")]()
+            assert f"Explicit root {tmp_path} " in str(error.value)
+            assert str(root) in str(error.value)
+            continue
+        call = path.replace("plain-context-", "context-").replace("catalog-", "payload-")
         with pytest.raises(Built) as caught:
-            calls[path.replace("catalog-", "payload-")]()
+            calls[call]()
         resolver = caught.value.args[0]
         assert resolver.observation_sources.root == root
         assert bool(resolver._vapour_aliases) == present

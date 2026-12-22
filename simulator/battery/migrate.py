@@ -4502,7 +4502,10 @@ def observation_matches_source_tokens(
 
 
 class _StoreObservations(dict[str, Observation]):
-    """Keep the evidence root with observations passed to payload writers."""
+    """Keep the evidence root with observations passed to payload writers.
+
+    asdict drops the root; pass the store, not its asdict copy.
+    """
 
     def __init__(self, *args, root: Path | None = None, **kwargs) -> None:
         super().__init__(*args, **kwargs)

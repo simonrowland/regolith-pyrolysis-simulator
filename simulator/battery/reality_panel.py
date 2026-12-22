@@ -453,17 +453,17 @@ def _evidence_root(
     catalog: Mapping[str, Any] | None = None,
     root: Path | None = None,
     identity_index: Mapping[str, tuple[str, ...]] | None = None,
-) -> Path:
-    """The resolved store owns its evidence, even when the mapping is empty."""
-    from simulator.battery.migrate import REPO_ROOT
+) -> Path | None:
+    """Keep unrooted indexes neutral until the resolver needs evidence."""
 
-    return (
+    data_root = (
         getattr(observations, "root", None)
         or getattr(catalog, "root", None)
-        or root
         or getattr(identity_index, "root", None)
-        or REPO_ROOT
     )
+    if data_root is not None and root is not None and data_root.resolve() != root.resolve():
+        raise ValueError(f"Explicit root {root} conflicts with evidence root {data_root}")
+    return data_root or root
 
 
 class _ObservationSourceIndex(dict[str, tuple[str, ...]]):
@@ -473,7 +473,7 @@ class _ObservationSourceIndex(dict[str, tuple[str, ...]]):
         self,
         normalized: Mapping[str, tuple[str, ...]],
         exact: Mapping[str, tuple[str, ...]],
-        root: Path,
+        root: Path | None,
     ) -> None:
         super().__init__(normalized)
         self.exact = exact
@@ -818,10 +818,10 @@ class _RealityPanelIdentityResolver:
 
     @cached_property
     def _vapour_aliases(self) -> dict[str, dict[str, str]]:
-        from simulator.battery.migrate import load_yaml
+        from simulator.battery.migrate import REPO_ROOT, load_yaml
         from simulator.battery.pins import _vapour_pin_identities
 
-        root = self.observation_sources.root
+        root = self.observation_sources.root or REPO_ROOT
         evidence = root / "data" / "vapour_rail_validation_pins.yaml"
         if not evidence.is_file():
             return {}
