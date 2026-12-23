@@ -281,7 +281,9 @@ def test_corpus_pointers_compare_bytes_counts_and_ledger(tmp_path):
     raw = corpus / "raw/paper/paper.pdf"
     raw.parent.mkdir(parents=True)
     raw.write_bytes(b"pdf")
-    raw.with_name("sidecar.yaml").write_text("doi: 10.9999/test\n")
+    sidecar = raw.with_name("sidecar.yaml")
+    digest = hashlib.sha256(b"pdf").hexdigest()
+    _write_yaml(sidecar, {"present": True, "sha256": digest})
     for name in ("text", "tables"):
         folder = corpus / name / "paper"
         folder.mkdir(parents=True)
@@ -295,7 +297,8 @@ def test_corpus_pointers_compare_bytes_counts_and_ledger(tmp_path):
     ledger = corpus / "ledger/paper.yaml"
     ledger.parent.mkdir()
     ledger.write_text("stages:\n  decoded: {date: '2026-09-06'}\n  transcribed: {date: '2026-09-06'}\n")
-    pointers = builder.corpus_pointers(corpus, "paper", hashlib.sha256(b"pdf").hexdigest(), mirror, "abc")
+    pointers = builder.corpus_pointers(corpus, "paper", digest, mirror, "abc")
+    assert pointers["raw"]["present"] is True
     assert pointers["raw"]["matches_simulator"] is True
     assert pointers["extract"]["matches_simulator"] is True
     assert pointers["text"]["file_count"] == pointers["tables"]["file_count"] == 1
@@ -314,6 +317,28 @@ def test_corpus_pointers_compare_bytes_counts_and_ledger(tmp_path):
     assert pointers["text"]["file_count"] == pointers["tables"]["file_count"] == 1
     assert pointers["raw"]["matches_simulator"] is False
     assert pointers["extract"]["matches_simulator"] is False
+
+    raw.unlink()
+    other = hashlib.sha256(b"other").hexdigest()
+    _write_yaml(sidecar, {
+        "present": "yes", "sha256": other,
+        "files": [{"name": "other.pdf", "sha256": other}, {"name": raw.name, "sha256": digest}],
+    })
+    (corpus / "text/paper/file.txt").unlink()
+    subprocess.run(["git", "-C", str(corpus), "add", "-u", "text"], check=True)
+    pointers = builder.corpus_pointers(corpus, "paper", digest, mirror, "abc")
+    assert pointers["raw"]["present"] is True
+    assert pointers["raw"]["sha256"] == digest
+    assert pointers["raw"]["matches_simulator"] is True
+    assert pointers["text"]["file_count"] == 0
+    assert pointers["text"]["exists"] is False
+
+    raw.write_bytes(b"other")
+    with pytest.raises(ValueError) as error:
+        builder.corpus_pointers(corpus, "paper", digest, mirror, "abc")
+    assert digest in str(error.value) and other in str(error.value)
+    _write_yaml(sidecar, {"present": "no", "sha256": other})
+    assert builder.corpus_pointers(corpus, "paper", digest, mirror, "abc")["raw"]["present"] is False
 
 
 @pytest.mark.parametrize("path_kind", ["raw", "corpus_raw", "absolute"])

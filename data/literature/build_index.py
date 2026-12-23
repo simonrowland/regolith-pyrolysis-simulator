@@ -665,7 +665,20 @@ def corpus_pointers(corpus: Path, source_id: str, pdf_sha: str | None,
     sidecar = raw.parent / "sidecar.yaml"
     extract = corpus / "extracts" / f"{source_id}.yaml"
     ledger = corpus / "ledger" / f"{source_id}.yaml"
-    raw_sha = sha256_file(raw) if raw.is_file() else None
+    # The sidecar records what we hold, including copies archived off this disk.
+    disk_sha = sha256_file(raw) if raw.is_file() else None
+    if sidecar.is_file():
+        metadata = load_yaml(sidecar)
+        present = str(metadata.get("present")).lower() in {"yes", "true"}
+        raw_sha = next(
+            (entry.get("sha256") for entry in metadata.get("files") or []
+             if entry.get("name") == raw.name), None
+        ) or metadata.get("sha256")
+        if disk_sha and raw_sha and disk_sha != raw_sha:
+            raise ValueError(f"{raw}: disk sha256 {disk_sha} differs from {sidecar} sha256 {raw_sha}")
+    else:
+        present = disk_sha is not None
+        raw_sha = disk_sha
     ledger_error = None
     try:
         # SafeLoader (not CSafeLoader): INDEX.yaml stores the error string, and
@@ -701,10 +714,11 @@ def corpus_pointers(corpus: Path, source_id: str, pdf_sha: str | None,
         path = corpus / name / source_id
         count = (file_counts[name, source_id] if file_counts is not None
                  else sum(p.is_file() for p in path.rglob("*")))
-        return {"path": posix(path.relative_to(corpus)), "exists": path.is_dir(),
+        return {"path": posix(path.relative_to(corpus)),
+                "exists": count > 0 if file_counts is not None else path.is_dir(),
                 "file_count": count}
     return {
-        "raw": {"path": posix(raw.relative_to(corpus)), "present": raw.is_file(), "sha256": raw_sha,
+        "raw": {"path": posix(raw.relative_to(corpus)), "present": present, "sha256": raw_sha,
                 "matches_simulator": raw_sha == pdf_sha if raw_sha and pdf_sha else None},
         "sidecar": {"path": posix(sidecar.relative_to(corpus)), "present": sidecar.is_file()},
         "text": directory("text"), "tables": directory("tables"),
@@ -1028,6 +1042,8 @@ def render_md(index: dict) -> str:
         "", "## Scan", "",
         f"- root: `{scan['root']}`",
         f"- corpus root: `{scan['corpus_root']}` (raw/text/tables/ledger paths below are relative to this root)",
+        "- For corpus raw files, present means we hold a copy, including in the archive. "
+        "Without a sidecar, the index checks the local file.",
         "- Ledger stage: latest dated event; same-date ties use ledger insertion order.",
         f"- private_roots_scanned: {_ticks(scan['private_roots_scanned']).replace('—', '(none)')}",
         f"- private_roots_not_scanned: {_ticks(scan['private_roots_not_scanned']).replace('—', '(none)')}",
