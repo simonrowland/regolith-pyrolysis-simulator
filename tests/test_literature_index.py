@@ -64,7 +64,7 @@ def test_index_extract_row_counts_match_source_extracts() -> None:
     index = yaml.safe_load(COMMITTED_YAML.read_text())
     for source in index["sources"]:
         for extract in source.get("extracts") or []:
-            doc = yaml.safe_load((REPO_ROOT / extract["path"]).read_text())
+            doc = builder.load_yaml(REPO_ROOT / extract["path"])
             rows = sum(
                 len(body.get("observations") or [])
                 for body in (doc.get("species") or {}).values()
@@ -302,8 +302,16 @@ def test_corpus_pointers_compare_bytes_counts_and_ledger(tmp_path):
     assert pointers["ledger"]["last_stage"] == "transcribed"
     assert pointers["ledger"]["date"] == "2026-09-06"
     assert pointers["commit"] == "abc"
+    subprocess.run(["git", "init", "-q", str(corpus)], check=True)
+    subprocess.run(["git", "-C", str(corpus), "add", "text", "tables"], check=True)
+    (corpus / ".gitignore").write_text("*.ocr\n")
+    for name in ("text", "tables"):
+        folder = corpus / name / "paper"
+        (folder / "ignored.ocr").write_text("ocr")
+        (folder / "untracked.txt").write_text("scratch")
     mirror.write_bytes(b"different")
     pointers = builder.corpus_pointers(corpus, "paper", "different", mirror, "abc")
+    assert pointers["text"]["file_count"] == pointers["tables"]["file_count"] == 1
     assert pointers["raw"]["matches_simulator"] is False
     assert pointers["extract"]["matches_simulator"] is False
 
