@@ -436,8 +436,8 @@ def test_typed_1996_source_oxygen_commands_the_reduced_condition(
 def test_stolyarova_1996_alternative_oxygen_columns_use_mo_cell_condition(source_context, tmp_path):
     from simulator.battery.migrate import load_migrated_context
     from simulator.battery.validate import validate_corpus
+    from tests.battery.factories import series_stem
     from tests.battery.test_migrate import _migrate_real_extract
-    from tests.battery.test_score import _series_stem
 
     source_id = "stolyarova-1996-cao-alumina-silica-kems"
     context = source_context
@@ -462,9 +462,9 @@ def test_stolyarova_1996_alternative_oxygen_columns_use_mo_cell_condition(source
         # A stale committed sibling may have different :h= row hashes; the
         # series stems must still match the fresh migration.
         assert {
-            _series_stem(observation_id) for observation_id in fresh.observations
+            series_stem(observation_id) for observation_id in fresh.observations
         } == {
-            _series_stem(observation_id) for observation_id in stored_source_rows
+            series_stem(observation_id) for observation_id in stored_source_rows
         }
         validation = validate_corpus(
             context.works,
