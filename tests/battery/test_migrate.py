@@ -9783,6 +9783,10 @@ def _census_expected_point(item: dict, q_token: str | None, units: str):
         w2 = _num(item.get("FeO_wt_pct"))
         if w3 is not None and w2 is not None:
             return fe3_fe2_ratio_from_oxide_wt_pct(w3, w2)
+        x = _num(item.get("X_Fe2O3_over_X_FeO"))
+        if x is not None and x.is_finite() and x > 0:
+            # R = 2 n(Fe2O3)/n(FeO); the mole total cancels.
+            return 2 * x
         return None
     if q_token == "valence_ratio":
         return _num(item.get("value"))
@@ -10495,6 +10499,16 @@ def test_j01_store_census_series_numeric_matches_declared_field(
     # so they do not enter this series-only census. Provisional total is
     # b268r2's 12,505 + 1,038; controller confirms with scratch regen + j01.
     assert n_numeric == 13543, (n_numeric, census, n_unavailable)
+
+
+@pytest.mark.parametrize(
+    "printed, expected", [("0.45", "0.90"), ("0.27", "0.54")], ids=["6/11", "6/12"]
+)
+def test_j01_gaillard_slash_rows(printed: str, expected: str) -> None:
+    item = {"X_Fe2O3_over_X_FeO": printed}
+    point = _census_expected_point(item, "fe3_fe2_ratio", "dimensionless")
+    assert point == Decimal(expected)
+    assert select_declared_source(Quantity.FE3_FE2_RATIO, "dimensionless", item).value.point == point
 
 
 def test_j01_isotope_delta_census_uses_migrator_source_field() -> None:
