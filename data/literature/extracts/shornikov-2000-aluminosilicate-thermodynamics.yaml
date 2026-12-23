@@ -2348,18 +2348,24 @@ species:
       - 2200.0
       phase: Al2O3-SiO2 melt
       experiment: shornikov-2000-kems-aluminosilicate-melts
-      standard_state: &shornikov_2000_al2o3_reference
+      standard_state: &shornikov_2000_corundum_reference
         state:
           tag: value
           value:
             convention: raoultian_pure_endmember
             endmember:
               formula: Al2O3
-              phase: {tag: unknown, reason: source does not state the pure-component phase}
+              phase: {tag: value, value: cr}
+              polymorph: {tag: value, value: corundum}
             component_basis: Al2O3
         inferred: false
-        locator: {page: 3, published_page: 686, pdf_page_index: 2}
-        note: Pure-component standard state; its physical phase is unspecified.
+        locator:
+          page: 2
+          published_page: 685
+          pdf_page_index: 1
+          paragraph: Last paragraph after Eq. (15), continued on p. 686 (PDF page 3) below Fig. 2.
+        note: The authors set the lower limit of Eq. (1) at the corundum crystallization line,
+          28.56 mol% SiO2 at 2200 K and 9.90 mol% SiO2 at 2300 K.
       regime: kems_effusion
       units: dimensionless activity; x(Al2O3) mol% as plotted on a linear axis
       values:
@@ -2758,7 +2764,7 @@ species:
       - 2300.0
       phase: Al2O3-SiO2 melt
       experiment: shornikov-2000-kems-aluminosilicate-melts
-      standard_state: *shornikov_2000_al2o3_reference
+      standard_state: *shornikov_2000_corundum_reference
       regime: kems_effusion
       units: dimensionless activity; x(Al2O3) mol% as plotted on a linear axis
       values:
@@ -3395,7 +3401,18 @@ species:
       - 2400.0
       phase: Al2O3-SiO2 melt
       experiment: shornikov-2000-kems-aluminosilicate-melts
-      standard_state: *shornikov_2000_al2o3_reference
+      standard_state:
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: Al2O3
+              phase: {tag: unknown, reason: source does not state the pure-component phase}
+            component_basis: Al2O3
+        inferred: false
+        locator: {page: 3, published_page: 686, pdf_page_index: 2}
+        note: Pure-component standard state; its physical phase is unspecified.
       regime: kems_effusion
       units: dimensionless activity; x(Al2O3) mol% as plotted on a linear axis
       values:
