@@ -10482,23 +10482,20 @@ def test_j01_store_census_series_numeric_matches_declared_field(
     # Provisional: Smythe adds 46 valence_ratio cells to b268r2's 45;
     # controller confirms this total with scratch regen + j01.
     assert census.get("valence_ratio") == 91
-    # Family car (F39-F50): Bonnand, Bruand, Matzen et al. (2020) adds 14 printed
-    # Fe3+/Fe2+ stays the car census (Kress-Carmichael 13, Bonnand 14,
-    # store 65). n_numeric is the car 8267 minus the 67 refused
-    # evaporation-rate cells.
     assert per_source.get("kress-carmichael-1991-iron-redox-calibration") == {
         "fe3_fe2_ratio": 13
     }
     assert per_source.get(
         "bonnand-bruand-matzen-et-al-2020-redox-chromium-isotope-magnesiochromite"
     ) == {"fe3_fe2_ratio": 14}
-    assert census.get("fe3_fe2_ratio") == 65
-    # Fam13/Floss adds 1,038 series cells: Cohen 274 (225 residue + 49 isotope),
-    # Floss 623 residue, Navrotsky–Koryttseva 95 enthalpy, and Smythe 46 ratios.
-    # Pretorius–Muan's 704 and van Westrenen's 26 migrated rows are flat values,
-    # so they do not enter this series-only census. Provisional total is
-    # b268r2's 12,505 + 1,038; controller confirms with scratch regen + j01.
-    assert n_numeric == 13543, (n_numeric, census, n_unavailable)
+    # Gaillard Table 5 adds 52 ratios, including the two slash rows.
+    # Powell and Beyer reclassifications do not enter this series census.
+    assert per_source.get("gaillard-2003-hydrous-silicic-melt-activity") == {
+        "activity": 82,
+        "fe3_fe2_ratio": 52,
+    }
+    assert census.get("fe3_fe2_ratio") == 117
+    assert n_numeric == 13595, (n_numeric, census, n_unavailable)
 
 
 @pytest.mark.parametrize(
