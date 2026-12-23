@@ -14397,7 +14397,12 @@ def test_bennour_1996_table_i_measurements_keep_printed_ln_data_and_conditions(t
     assert not doc["species"]["Na2O"]["observations"]
     assert all(row["values"]["caption"] == figure_caption for row in na_figures.values())
     assert all(row["values"]["method_class"] == "figure_only" for row in na_figures.values())
-    assert all("second reference state" in row["standard_state"] for row in figures)
+    for row in figures:
+        standard = row["standard_state"]
+        assert standard["note"] == "Second-reference convention for the dimer hypothesis."
+        assert standard["inferred"] is False
+        assert standard["state"]["tag"] == "unknown"
+        assert "Cs silicate end member" in standard["state"]["reason"]
     assert all("second reference state" in row["standard_state"] for row in na_figures.values())
 
     assert context["bennour_1996_experimental_apparatus"]["locator"]["pdf_page_index"] == 2
