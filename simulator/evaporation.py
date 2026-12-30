@@ -3653,7 +3653,7 @@ class EvaporationMixin:
 
     def _hold_freeze_gate_provider_curve(
         self,
-        failure: Mapping[str, Any],
+        failure: dict[str, Any],
         *,
         timeout_reason: str | None = None,
         redox_state: RedoxState | None = None,
@@ -3667,6 +3667,7 @@ class EvaporationMixin:
             redox_state,
             previous.get('redox_state_identity'),
         ):
+            failure['held_curve_rejection'] = 'identity_mismatch'
             return None
         diagnostic = failure['provider_diagnostic']
         realized_provider = previous.get('realized_provider')
@@ -3686,6 +3687,7 @@ class EvaporationMixin:
                     previous.get('magemin_domain_identity')
                 )
             ):
+                failure['held_curve_rejection'] = 'identity_mismatch'
                 return None
         else:
             backend_diagnostic = diagnostic.get('backend_diagnostics') or {}
@@ -3700,6 +3702,7 @@ class EvaporationMixin:
                 copy.deepcopy(certified_band),
             )
             if previous.get('domain_identity') != current_domain_identity:
+                failure['held_curve_rejection'] = 'identity_mismatch'
                 return None
         if realized_provider and realized_provider not in {
             attempt['provider'] for attempt in failure['provider_diagnostic'].get(
@@ -5150,6 +5153,8 @@ class EvaporationMixin:
 
                 self._freeze_gate_provider_diagnostic = diagnostic
                 curve['gate_provider_refusal'] = {
+                    **({'held_curve_rejection': refusal['held_curve_rejection']}
+                       if 'held_curve_rejection' in refusal else {}),
                     'provider': self._liquid_fraction_provider,
                     'status': status,
                     'reason': (

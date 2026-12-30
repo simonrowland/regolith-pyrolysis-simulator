@@ -524,3 +524,133 @@ def test_timeout_then_magemin_retry_keeps_extrapolated_feo_qualification(
     assert held_identity_notices[0]['certified_band'] == {
         'sio2_wt_pct': [30.0, 80.0],
     }
+
+
+def test_rejected_held_curve_liquid_authority_live_and_replayed(
+    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    from simulator.reduced_real_determinism import _curve_from_payload, _curve_payload
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data, feedstocks_data, setpoints_data,
+        enabled=True, liquid_fraction_provider='magemin',
+    )
+    trace = _install_magemin_subprocess_gate(sim, monkeypatch)
+    reason = 'no_admissible_liquidus_authority'
+
+    def check_floor(curve, temperature_C, withheld):
+        assert curve['source'] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+        sim.melt.temperature_C = temperature_C
+        temperature_K = temperature_C + CELSIUS_TO_KELVIN_OFFSET
+        for authority in (curve, _curve_from_payload(_curve_payload(curve))):
+            assert sim._melt_redox_temperature_shift_is_liquid(
+                temperature_K, gate_authority=authority,
+            ) is not withheld
+            assert sim._melt_redox_liquid_fraction_factor(
+                temperature_K, gate_authority=authority,
+            ) == 1.0
+            fraction = sim._last_melt_redox_liquid_fraction_diagnostic
+            if withheld:
+                assert fraction['upper_bound'] is True
+                assert fraction['reason'] == reason
+                diagnostic = sim._apply_fe_redox_respeciation(gate_authority=authority)
+                assert diagnostic['reason'] == reason
+                assert diagnostic['respeciation_status'] == 'withheld_' + reason
+                assert 'sub_liquid_respeciation_deferred' not in str(diagnostic)
+                event = sim._apply_native_fe_saturation_split(gate_authority=authority)
+                assert event['native_fe_event_reason'] == reason
+            else:
+                assert 'upper_bound' not in fraction
+                assert fraction.get('reason') != reason
+
+    sim.melt.composition_kg = _liquid_feo_bulk(sim, 0.0)
+    first = sim._freeze_gate_curve_record()['curve']
+    check_floor(first, 1400.0, False)
+
+    sim.melt.composition_kg = _liquid_feo_bulk(sim, 50.0)
+    measured = sim._freeze_gate_curve_record()['curve']
+    sim.melt.temperature_C = measured['liquidus_T_C'] - 1.0
+    diagnostic = sim._apply_fe_redox_respeciation(gate_authority=measured)
+    assert diagnostic['reason'] == 'fe_redox_respeciation_not_liquid'
+
+    trace['fail'] = True
+    sim.melt.composition_kg = _liquid_feo_bulk(sim, 0.0)
+    floor = sim._establish_melt_redox_gate_authority_for_current_hour()
+    assert floor['gate_provider_refusal']['held_curve_rejection'] == 'identity_mismatch'
+    check_floor(floor, 1800.0, False)
+    check_floor(floor, 1400.0, True)
+    domain = sim.liquid_feo_domain_at(1400.0 + CELSIUS_TO_KELVIN_OFFSET)
+    assert domain.liquidus_unknown and domain.below_liquidus is None
+    assert domain.reason == reason
+
+    sim.melt.composition_kg = _liquid_feo_bulk(sim, 85.0)
+    trace['fail'] = False
+    sim._freeze_gate_curve_record()
+    trace['fail'] = True
+    sim.melt.composition_kg = _liquid_feo_bulk(sim, 45.0)
+    in_band = sim._freeze_gate_curve_record()['curve']
+    assert in_band['gate_provider_refusal']['held_curve_rejection'] == 'identity_mismatch'
+    check_floor(in_band, 1400.0, False)
+
+
+def test_rejected_redox_identity_preserves_deferred_char_lance(
+    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    from simulator.account_ids import SOLID_CHAR_CARBON_ACCOUNT
+    from simulator.core import CHAR_SPECIES, OXYGEN_MOLAR_MASS_KG_PER_MOL
+    from simulator.state import CampaignPhase
+    from tests.chemistry.test_evaporation_freeze_gate import (
+        _freeze_gate_redox_state_pair, _set_freeze_gate_redox_state,
+    )
+
+    def run(reject):
+        sim = _build_freeze_gate_sim(
+            vapor_pressure_data, feedstocks_data, setpoints_data,
+            enabled=True, liquid_fraction_provider='magemin',
+        )
+        trace = _install_magemin_subprocess_gate(sim, monkeypatch)
+        sim.melt.composition_kg = _liquid_feo_bulk(sim, 85.0)
+        state_a, state_b = _freeze_gate_redox_state_pair(
+            distinct_buffers=True, monkeypatch=monkeypatch,
+        )
+        _set_freeze_gate_redox_state(sim, state_a)
+        if reject:
+            sim._freeze_gate_curve_record(redox_state=state_a)
+            sim._freeze_gate_liquid_fraction_cache = None
+            sim._freeze_gate_liquid_fraction_curve_memo.clear()
+        trace['fail'] = True
+        floor = sim._freeze_gate_curve_record(redox_state=state_b)['curve']
+        if reject:
+            assert floor['gate_provider_refusal']['held_curve_rejection'] == 'identity_mismatch'
+        else:
+            # Compare the same capacity and dose with the old deferred path.
+            monkeypatch.setattr(
+                sim, '_melt_redox_temperature_shift_is_liquid', lambda *a, **kw: False,
+            )
+        sim.atom_ledger.load_external_mol(
+            SOLID_CHAR_CARBON_ACCOUNT, {CHAR_SPECIES: 1.0},
+            source='char lance regression', material_origin='feedstock',
+        )
+        sim.melt.temperature_C = 1400.0
+        sim.melt.p_total_mbar = 10.0
+        sim.melt.campaign = CampaignPhase.C0
+        sim._refresh_oxygen_reservoir_without_exchange(
+            melt_intrinsic_fO2_log=-8.0, reference_T_K=1873.15,
+        )
+        sim.campaign_mgr.overrides.setdefault('C0', {}).update({
+            'o2_bubbler_kg_per_hr': 2.0 * OXYGEN_MOLAR_MASS_KG_PER_MOL,
+            'o2_bubbler_eta_absorb_default': 1.0,
+            'o2_bubbler_target_fO2_log': -4.0,
+        })
+        dose = sim._apply_o2_bubbler(gate_authority=floor)
+        assert dose['reason'] == (
+            'no_admissible_liquidus_authority' if reject else 'deferred_not_liquid'
+        )
+        assert sim._current_melt_redox_reference_T_K() == 1873.15
+        assert sim._current_melt_redox_fO2_log() == -8.0
+        assert dose['fe_redox_absorbed_mol'] == 0.0
+        assert dose['char_lance_o2_mol'] > 0
+        assert dose['passthrough_mol'] > 0
+        return dose['char_lance_o2_mol'], dose['passthrough_mol'], sim.atom_ledger.mol_by_account()
+
+    assert run(True) == run(False)

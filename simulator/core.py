@@ -804,6 +804,31 @@ _VALID_DECISION_CHOICES = {
     DecisionType.C6_PROCEED: ('yes', 'no'),
     DecisionType.C7_PROCEED: ('yes', 'no'),
 }
+_NO_LIQUID_AUTHORITY = 'no_admissible_liquidus_authority'
+_D498_PRESUMED_MELT_MINIMUM_T_C = 1800.0
+
+
+def _no_admissible_liquidus_authority(sim, curve, T_K: float) -> str | None:
+    if not isinstance(curve, Mapping) or (
+        curve.get('source') != _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+    ):
+        return None
+    refusal = curve.get('gate_provider_refusal') or {}
+    if refusal.get('held_curve_rejection') != 'identity_mismatch':
+        return None
+    from engines.magemin.domain import _SIO2_MIN_WT_PCT, _SIO2_MAX_WT_PCT
+
+    # d-517: outside the silica band only the presumed melt restores authority.
+    # Convert the Celsius boundary to kelvin; equality already presumes melt.
+    silica = sim.melt.composition_wt_pct().get('SiO2', 0.0)
+    if (
+        not _SIO2_MIN_WT_PCT <= silica <= _SIO2_MAX_WT_PCT
+        and T_K < _D498_PRESUMED_MELT_MINIMUM_T_C + CELSIUS_TO_KELVIN_OFFSET
+    ):
+        return _NO_LIQUID_AUTHORITY
+    return None
+
+
 _RESOLVE_MELT_REDOX_GATE_AUTHORITY = object()
 _MELT_REDOX_GATE_PIN_DISPOSITIONS = frozenset(
     {'live', 'memo-hit'}
@@ -6116,6 +6141,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             fraction_diagnostic['composition_projected_notice'] = dict(
                 projected_notice
             )
+        reason = _no_admissible_liquidus_authority(self, curve, T_K)
+        if reason:
+            fraction_diagnostic.update(reason=reason, upper_bound=True)
         self._stamp_kress_floor_diagnostic(fraction_diagnostic)
         self._last_melt_redox_liquid_fraction_diagnostic = fraction_diagnostic
         return liquid_fraction
@@ -6168,6 +6196,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'is_liquid': is_liquid,
             }
             return is_liquid
+        reason = _no_admissible_liquidus_authority(self, curve, T_K)
+        if reason:
+            self._last_melt_regime_diagnostic = {
+                'status': 'action_withheld', 'reason': reason,
+                'source': curve['source'], 'is_liquid': None,
+            }
+            return False
         liquidus_T_C = float(curve['liquidus_T_C'])
         threshold_T_C = max(
             liquidus_T_C,
@@ -6633,6 +6668,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         except (TypeError, ValueError, OverflowError):
             return floor_or_unknown('none:liquidus_unresolved')
         source = str(curve.get("source") or "liquidus_solidus")
+        reason = _no_admissible_liquidus_authority(self, curve, T_K)
+        if reason:
+            return domain(
+                below_liquidus=None, liquidus_T_C=None, solidus_T_C=None,
+                source=source, liquidus_unknown=True, reason=reason,
+            )
         refusal = curve.get('gate_provider_refusal') if is_floor else None
         refusal_reason = (
             refusal.get('reason')
@@ -7294,7 +7335,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             ):
                 passthrough_mol = actual_injected_mol
                 absorbed_mol = 0.0
-                reason = 'deferred_not_liquid'
+                reason = (
+                    _no_admissible_liquidus_authority(self, gate_authority, T_K)
+                    or 'deferred_not_liquid'
+                )
         char_o2_mol = 0.0
         char_lance: Dict[str, Any] = {}
         if actual_injected_mol > OXYGEN_RESERVOIR_NOOP_MOL:
@@ -7707,17 +7751,32 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             T_K,
             gate_authority=gate_authority,
         ):
+            reason = _no_admissible_liquidus_authority(self, gate_authority, T_K)
             diagnostic = {
-                'respeciation_status': 'skipped_solid',
+                'respeciation_status': (
+                    'withheld_no_admissible_liquidus_authority'
+                    if reason else 'skipped_solid'
+                ),
                 'status': 'ok',
                 'direction': 'none',
-                'reason': 'fe_redox_respeciation_not_liquid',
+                'reason': reason or 'fe_redox_respeciation_not_liquid',
                 'oxygen_source': oxygen_source,
                 'internal_o2_capacity_mol': buffer_capacity_mol,
             }
             self._sync_oxygen_reservoir_mirror()
             divergence = self._ledger_ferric_fraction_diagnostic()
-            if divergence.get('warning'):
+            if reason:
+                diagnostic['liquidus_authority_notice'] = {
+                    'type': reason,
+                    'status': 'action_withheld',
+                    'reason': reason,
+                    'message': (
+                        'Fe respeciation action withheld for lack of liquidus '
+                        'authority; this does not assert that the melt is physically '
+                        'solid.'
+                    ),
+                }
+            elif divergence.get('warning'):
                 divergence['attribution'] = 'sub_liquid_respeciation_deferred'
                 divergence['reason'] = 'sub_liquid_respeciation_deferred'
                 diagnostic['residual_attribution'] = (
@@ -9340,7 +9399,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             split = self._compute_fe_redox_split_diagnostic()
             event = {
                 'native_fe_event': 'deferred_not_liquid_for_redox',
-                'native_fe_event_reason': 'deferred_not_liquid_for_redox',
+                'native_fe_event_reason': (
+                    _no_admissible_liquidus_authority(self, gate_authority, T_K)
+                    or 'deferred_not_liquid_for_redox'
+                ),
                 'native_fe_event_status': 'deferred',
                 'temperature_C': float(self.melt.temperature_C),
             }
