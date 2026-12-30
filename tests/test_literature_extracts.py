@@ -5921,6 +5921,9 @@ def test_aithala_locators_resolve_to_their_pdf_asset():
 # Uncovered extracts: green has 645 (cengizler-thesis-mno-activities is new),
 # and rankin-wright-1915-ajs-cao-al2o3-sio2 is the one car-new uncovered
 # extract (0 -> 35 rows), so 645 + 1 = 646.
+# On the landing batch 1120baad3e the recount is 52,292: Gaillard 2003 goes
+# from 32 to 38 uncovered rows. The 52 car-new rows are unchanged, so
+# 52,292 + 52 = 52,344. Extracts stay 646 and samples stay 3,881.
 # rankin-wright-1915-ajs-cao-al2o3-sio2: species.CaO.observations[
 #   rankin_wright_1915_tB_r1_invariant, rankin_wright_1915_tB_r2_invariant,
 #   rankin_wright_1915_tB_r3_invariant, rankin_wright_1915_tB_r4_invariant,
@@ -5965,7 +5968,7 @@ def test_aithala_locators_resolve_to_their_pdf_asset():
 #     shornikov_1997_cao_al2o3_t3_ca3al2o6_ref16].values.T_fus_as_printed
 #   species.CaAl12O19.observations[
 #     shornikov_1997_cao_al2o3_t3_caal12o19_ref30].values.T_fus_as_printed
-_UNCOVERED_OBSERVATIONS_CEILING = 52338
+_UNCOVERED_OBSERVATIONS_CEILING = 52344
 _UNCOVERED_EXTRACTS_CEILING = 646
 # The seven reviewed pureres reservoir pins add no unattested samples to
 # b280's 3879 census. The two R106zf-3 Shornikov rows add two more; the
