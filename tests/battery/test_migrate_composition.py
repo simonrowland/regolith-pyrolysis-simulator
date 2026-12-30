@@ -8273,20 +8273,25 @@ def test_m1_regression_rows_keep_green_internal_engine_point_composition(
     assert request.payload.get("composition_notice") == expected_notice
 
 
-def test_m1_kang_row_keeps_green_missing_evidence_gap() -> None:
-    from simulator.battery.waypoints import GapReason
+def test_m1_kang_404_uses_analyzed_melt_at_1873_k() -> None:
+    from simulator.battery.identity import celsius_to_kelvin
 
     request = _internal_engine_point_for_real_extract(
         "kang-2007-sio2-activity-cas-low-silica.yaml",
         "kang_2007_t3_sample_404_sio2_activity",
     )
 
-    assert request.readiness.status.value == "gap"
-    assert request.payload is None
-    assert any(
-        gap.reason is GapReason.MISSING_EVIDENCE
-        for gap in request.readiness.gaps
-    )
+    # Table 3, p. 808, analyzed melt mass percentages.
+    expected = wt_pct_to_mole_fraction({
+        "CaO": Decimal(43), "Al2O3": Decimal(42),
+        "SiO2": Decimal(6), "MgO": Decimal(9),
+    })
+    assert request.readiness.status.value == "ready"
+    assert request.payload is not None
+    assert celsius_to_kelvin(request.payload["temperature_C"]) == Decimal(1873)
+    assert request.payload["composition_mol"] == {
+        oxide: float(amount) for oxide, amount in expected.components
+    }
 
 
 def test_aithala_named_printed_map_keeps_green_waypoint_precedence() -> None:
