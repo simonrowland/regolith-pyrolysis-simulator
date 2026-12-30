@@ -804,6 +804,105 @@ _VALID_DECISION_CHOICES = {
     DecisionType.C6_PROCEED: ('yes', 'no'),
     DecisionType.C7_PROCEED: ('yes', 'no'),
 }
+_NO_LIQUID_AUTHORITY = 'no_admissible_liquidus_authority'
+_D498_PRESUMED_MELT_MINIMUM_T_C = 1800.0
+
+
+def _gate_curve_liquid_verdict(curve, T_K: float) -> tuple[bool, dict[str, Any]]:
+    """Say whether the gate curve itself calls this temperature liquid."""
+    if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
+        temperature_C = float(T_K) - 273.15
+        is_liquid = temperature_C > KRESS91_LIQUID_CALIBRATION_MIN_T_C
+        return is_liquid, {
+            'status': 'liquidus_unavailable_floor_fallback',
+            'source': curve.source,
+            'reason': curve.reason,
+            'liquidus_status': curve.liquidus_status,
+            'redox_temperature_shift_threshold_T_C': (
+                KRESS91_LIQUID_CALIBRATION_MIN_T_C
+            ),
+            'temperature_C': temperature_C,
+            'is_liquid': is_liquid,
+        }
+    liquidus_T_C = float(curve['liquidus_T_C'])
+    threshold_T_C = max(
+        liquidus_T_C,
+        KRESS91_LIQUID_CALIBRATION_MIN_T_C,
+    )
+    regime_diagnostic = {}
+    regime = melt_regime(
+        temperature_K=float(T_K),
+        solidus_K=threshold_T_C + 273.15,
+        epsilon=0.0,
+        solidus_boundary='liquid',
+        diagnostic=regime_diagnostic,
+        diagnostic_site='core.redox_temperature_shift.liquidus_threshold',
+        legacy_predicate=(
+            'temperature_C >= max(SILICATE_LIQUIDUS, '
+            'KRESS91_LIQUID_CALIBRATION_MIN_T_C)'
+        ),
+    )
+    regime_diagnostic.update({
+        'liquidus_T_C': liquidus_T_C,
+        'redox_temperature_shift_threshold_T_C': threshold_T_C,
+        'liquidus_source': curve.get('source', 'liquidus_solidus'),
+    })
+    return regime != MeltRegime.FROZEN, regime_diagnostic
+
+
+def _no_admissible_liquidus_authority(
+    sim, curve, T_K: float, *, notice: dict[str, Any] | None = None,
+) -> str | None:
+    # d-517 amendments 3 and 4. The rule removes an authorisation, so it acts
+    # only where the floor itself says liquid. The presumed melt restores
+    # authority at equality; its Celsius boundary is converted to kelvin.
+    if (
+        T_K >= _D498_PRESUMED_MELT_MINIMUM_T_C + CELSIUS_TO_KELVIN_OFFSET
+        or getattr(sim, '_liquid_fraction_provider', None) != 'magemin'
+    ):
+        return None
+    if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
+        refusal_reason = curve.reason
+    elif isinstance(curve, Mapping) and (
+        curve.get('source') == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+    ):
+        refusal_reason = (curve.get('gate_provider_refusal') or {}).get('reason')
+    else:
+        return None
+    if isinstance(curve, Mapping) and curve.get('liquidus_T_C') is None:
+        return None
+    if not _gate_curve_liquid_verdict(curve, T_K)[0]:
+        return None
+
+    from engines.magemin.domain import _SIO2_MIN_WT_PCT, _SIO2_MAX_WT_PCT
+
+    bulk = {}
+    try:
+        inputs = sim._silicate_provider_melt_inputs(ChemistryIntent.GATE_LIQUID_FRACTION)
+        if inputs is None:
+            return None
+        _, domain_reason = sim._freeze_gate_magemin_domain_identity_and_reason(
+            inputs, evaluated_bulk=bulk,
+        )
+    except Exception:
+        # As in liquid_feo_domain_at, unavailable bulk gives no silica verdict.
+        return None
+    if not bulk:
+        return None
+    # MAGEMin refuses zero silica instead of tagging it extrapolated.
+    silica = bulk.get('SiO2', 0.0)
+    if _SIO2_MIN_WT_PCT <= silica <= _SIO2_MAX_WT_PCT:
+        return None
+    if notice is not None:
+        notice.update(
+            temperature_C=T_K - CELSIUS_TO_KELVIN_OFFSET,
+            sio2_wt_pct=silica,
+            certified_band={'sio2_wt_pct': [_SIO2_MIN_WT_PCT, _SIO2_MAX_WT_PCT]},
+            provider_refusal_reason=refusal_reason or domain_reason,
+        )
+    return _NO_LIQUID_AUTHORITY
+
+
 _RESOLVE_MELT_REDOX_GATE_AUTHORITY = object()
 _MELT_REDOX_GATE_PIN_DISPOSITIONS = frozenset(
     {'live', 'memo-hit'}
@@ -6078,6 +6177,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'liquid_fraction': 0.0,
             }
             return 0.0
+        reason = _no_admissible_liquidus_authority(self, curve, T_K)
         if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
             temperature_C = float(T_K) - 273.15
             # An unavailable liquidus is a measurement failure, not evidence
@@ -6096,6 +6196,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'liquid_fraction': liquid_fraction,
                 'floor_T_C': KRESS91_LIQUID_CALIBRATION_MIN_T_C,
             }
+            if reason:
+                self._last_melt_redox_liquid_fraction_diagnostic.update(
+                    reason=reason, upper_bound=True,
+                )
             return liquid_fraction
         temperature_C = float(T_K) - 273.15
         liquid_fraction = (
@@ -6116,6 +6220,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             fraction_diagnostic['composition_projected_notice'] = dict(
                 projected_notice
             )
+        if reason:
+            fraction_diagnostic.update(reason=reason, upper_bound=True)
         self._stamp_kress_floor_diagnostic(fraction_diagnostic)
         self._last_melt_redox_liquid_fraction_diagnostic = fraction_diagnostic
         return liquid_fraction
@@ -6153,48 +6259,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         curve = self._resolved_melt_redox_gate_authority(gate_authority)
         if curve is None:
             return False
-        if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
-            temperature_C = float(T_K) - 273.15
-            is_liquid = temperature_C > KRESS91_LIQUID_CALIBRATION_MIN_T_C
+        reason = _no_admissible_liquidus_authority(self, curve, T_K)
+        if reason:
             self._last_melt_regime_diagnostic = {
-                'status': 'liquidus_unavailable_floor_fallback',
-                'source': curve.source,
-                'reason': curve.reason,
-                'liquidus_status': curve.liquidus_status,
-                'redox_temperature_shift_threshold_T_C': (
-                    KRESS91_LIQUID_CALIBRATION_MIN_T_C
-                ),
-                'temperature_C': temperature_C,
-                'is_liquid': is_liquid,
+                'status': 'action_withheld', 'reason': reason,
+                'source': _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE, 'is_liquid': None,
             }
-            return is_liquid
-        liquidus_T_C = float(curve['liquidus_T_C'])
-        threshold_T_C = max(
-            liquidus_T_C,
-            KRESS91_LIQUID_CALIBRATION_MIN_T_C,
-        )
-        regime_diagnostic = {}
-        regime = melt_regime(
-            temperature_K=float(T_K),
-            solidus_K=threshold_T_C + 273.15,
-            epsilon=0.0,
-            solidus_boundary='liquid',
-            diagnostic=regime_diagnostic,
-            diagnostic_site='core.redox_temperature_shift.liquidus_threshold',
-            legacy_predicate=(
-                'temperature_C >= max(SILICATE_LIQUIDUS, '
-                'KRESS91_LIQUID_CALIBRATION_MIN_T_C)'
-            ),
-        )
-        regime_diagnostic.update({
-            'liquidus_T_C': liquidus_T_C,
-            'redox_temperature_shift_threshold_T_C': threshold_T_C,
-            'liquidus_source': curve.get('source', 'liquidus_solidus'),
-        })
+            return False
+        is_liquid, regime_diagnostic = _gate_curve_liquid_verdict(curve, T_K)
         # Intentional telemetry for the t-125 uncertainty stack; its consumer
         # lands after the predicate-unification work.
         self._last_melt_regime_diagnostic = regime_diagnostic
-        return regime != MeltRegime.FROZEN
+        return is_liquid
 
     def _liquid_feo_current_gate_redox_inputs(
         self,
@@ -6586,6 +6662,17 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             curve = None
         if curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED:
             return None
+        if isinstance(curve, Mapping) and "liquidus_T_C" not in curve:
+            nested = curve.get("curve")
+            if isinstance(nested, Mapping):
+                curve = nested
+        reason = _no_admissible_liquidus_authority(self, curve, T_K)
+        if reason:
+            return domain(
+                below_liquidus=None, liquidus_T_C=None, solidus_T_C=None,
+                source=_KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+                liquidus_unknown=True, reason=reason,
+            )
         if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
             floor_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
             return domain(
@@ -6608,10 +6695,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 if mismatch_identity is not None
                 else 'none:liquidus_gate_in_progress'
             )
-        if isinstance(curve, Mapping) and "liquidus_T_C" not in curve:
-            nested = curve.get("curve")
-            if isinstance(nested, Mapping):
-                curve = nested
         if not isinstance(curve, Mapping) or curve.get("liquidus_T_C") is None:
             return floor_or_unknown(
                 'none:liquidus_unknown_after_domain_identity_change'
@@ -7294,7 +7377,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             ):
                 passthrough_mol = actual_injected_mol
                 absorbed_mol = 0.0
-                reason = 'deferred_not_liquid'
+                reason = (
+                    _no_admissible_liquidus_authority(self, gate_authority, T_K)
+                    or 'deferred_not_liquid'
+                )
         char_o2_mol = 0.0
         char_lance: Dict[str, Any] = {}
         if actual_injected_mol > OXYGEN_RESERVOIR_NOOP_MOL:
@@ -7707,17 +7793,36 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             T_K,
             gate_authority=gate_authority,
         ):
+            notice = {}
+            reason = _no_admissible_liquidus_authority(
+                self, gate_authority, T_K, notice=notice,
+            )
             diagnostic = {
-                'respeciation_status': 'skipped_solid',
+                'respeciation_status': (
+                    'withheld_no_admissible_liquidus_authority'
+                    if reason else 'skipped_solid'
+                ),
                 'status': 'ok',
                 'direction': 'none',
-                'reason': 'fe_redox_respeciation_not_liquid',
+                'reason': reason or 'fe_redox_respeciation_not_liquid',
                 'oxygen_source': oxygen_source,
                 'internal_o2_capacity_mol': buffer_capacity_mol,
             }
             self._sync_oxygen_reservoir_mirror()
             divergence = self._ledger_ferric_fraction_diagnostic()
-            if divergence.get('warning'):
+            if reason:
+                diagnostic['liquidus_authority_notice'] = {
+                    **notice,
+                    'type': reason,
+                    'status': 'action_withheld',
+                    'reason': reason,
+                    'message': (
+                        'Fe respeciation action withheld for lack of liquidus '
+                        'authority; this does not assert that the melt is physically '
+                        'solid.'
+                    ),
+                }
+            elif divergence.get('warning'):
                 divergence['attribution'] = 'sub_liquid_respeciation_deferred'
                 divergence['reason'] = 'sub_liquid_respeciation_deferred'
                 diagnostic['residual_attribution'] = (
@@ -9338,9 +9443,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             gate_authority=gate_authority,
         ):
             split = self._compute_fe_redox_split_diagnostic()
+            reason = _no_admissible_liquidus_authority(self, gate_authority, T_K)
             event = {
-                'native_fe_event': 'deferred_not_liquid_for_redox',
-                'native_fe_event_reason': 'deferred_not_liquid_for_redox',
+                'native_fe_event': (
+                    'deferred_no_liquidus_authority' if reason
+                    else 'deferred_not_liquid_for_redox'
+                ),
+                'native_fe_event_reason': reason or 'deferred_not_liquid_for_redox',
                 'native_fe_event_status': 'deferred',
                 'temperature_C': float(self.melt.temperature_C),
             }

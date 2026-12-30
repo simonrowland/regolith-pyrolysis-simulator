@@ -4366,6 +4366,8 @@ class EvaporationMixin:
     def _freeze_gate_magemin_domain_identity_and_reason(
         self,
         provider_inputs: _SilicateProviderMeltInputs,
+        *,
+        evaluated_bulk: dict[str, float] | None = None,
     ) -> tuple[MAGEMinDomainIdentity, str | None]:
         from simulator.melt_backend.base import project_melt_to_oxide_projection
         from simulator.melt_backend import magemin as magemin_module
@@ -4445,6 +4447,13 @@ class EvaporationMixin:
         projected_valid, _projected_warnings, projected_reason = (
             projected_verdict
         )
+        if evaluated_bulk is not None:
+            # A refused source (e.g. dropped metal) can still have a known
+            # oxide basis even when there is no submitted retry projection.
+            evaluated_bulk.update(
+                evaluated_domain_projection.oxide_wt_pct
+                if evaluated_domain_projection is not None else exact_gate_bulk
+            )
         domain_reason = exact_reason or projected_reason
         domain_valid = exact_valid and projected_valid
         projection_threshold_verdict = (
