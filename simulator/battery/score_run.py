@@ -1384,6 +1384,7 @@ def _score_store_to_jsonl(
     if identity_inputs is None:
         identity_inputs = _build_reality_panel_identity_inputs(
             context.observations,
+            root=root,
             catalog=catalog,
             comparison_rows=comparison_rows,
             identity_index=context._reality_panel_identity_index,
