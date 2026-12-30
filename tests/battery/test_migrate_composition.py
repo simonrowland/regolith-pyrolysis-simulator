@@ -3764,7 +3764,22 @@ def test_gaillard_water_echoes_do_not_change_initial_charge_proxy() -> None:
     value_compositions = [
         composition for composition in compositions if composition.state.is_value
     ]
-    assert len(value_compositions) == 96
+    # 96 before the 52 Table 5 Fe3+/Fe2+ rows were added. 42 of those carry their
+    # run's starting composition; the 10 rows of runs 8 and 9 have none recorded.
+    assert len(value_compositions) == 96 + 42
+    redox_compositions = [
+        (observation.point_conditions or {}).get("composition")
+        for observation in migrator.result.observations.values()
+        if observation.source_id == extract_path.stem
+        and "_redox::" in observation.observation_id
+    ]
+    assert len(redox_compositions) == 52
+    assert sum(composition is None for composition in redox_compositions) == 10
+    # Printed water must stay out of the starting charge.
+    assert not any(
+        "H2O" in composition.state.value.as_map()
+        for composition in value_compositions
+    )
     assert all(
         composition.state.value.proxy_flag == INITIAL_CHARGE_ONLY_PROXY_FLAG
         for composition in value_compositions
