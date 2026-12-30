@@ -16,12 +16,12 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 
 ## Counts
 
-- Sources: 874
-- Extracts (`literature_extract.v1`): 867
+- Sources: 875
+- Extracts (`literature_extract.v1`): 868
 - PDFs present in this worktree: 0
 - Tracked PDFs in `docs/references/pdfs/99-kems-langmuir/`: 0
 - PDFs with no extract: 0
-- Extracts with no PDF: 867
+- Extracts with no PDF: 868
 - Alias groups needing owner/controller resolution: 94
 - Extracts with private/non-public row locators: 97
 

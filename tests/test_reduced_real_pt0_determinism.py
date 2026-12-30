@@ -15202,6 +15202,9 @@ def test_real_cache_payload_recursive_mutations_miss_or_replay_identically(
 
 
 @pytest.mark.nightly
+# Measured 775 s CPU (memory) and 1,041 s (PT-1) on a loaded M4 Max for the
+# 4,426 representative equilibrium cases, 2026-12-30.
+@pytest.mark.cpu_budget(1800)
 @pytest.mark.parametrize(
     "payload_kind",
     ("equilibrium", "gate"),
