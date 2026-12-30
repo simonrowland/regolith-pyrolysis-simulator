@@ -104,6 +104,7 @@ from simulator.battery.enums import (
     Rail,
     RefusalReason,
     ResidualStatus,
+    point_error_eligible,
     residual_status_bucket,
     SourceRelation,
     UncertaintyKind,
@@ -350,6 +351,8 @@ from simulator.battery.validate import (
     validate_corpus,
 )
 from simulator.battery.validity import (
+    EffusionBias,
+    effusion_bias,
     GateCheck,
     GateOutcome,
     _missing_apparatus_fact,
@@ -2249,21 +2252,11 @@ def _initial_charge_composition_notice(reference: Observation) -> Notice | None:
     )
 
 
-def _no_sign_sentence(*, over_limit: bool) -> str:
-    """No effusion-regime sign is claimed.
-
-    Drowart, Chatillon, Hastie and Bonnell (Pure Appl. Chem. 77, 2005)
-    keep the Hertz-Knudsen relation inside about ±2.5% for K = λ/(2r)
-    from 0.4 to 8, a two-sided band. A sharp aperture carries more mass
-    than free-molecular flow once it leaves that regime (Liepmann, J.
-    Fluid Mech. 10, 1961, 65), so the molecular inversion can read high.
-    Motzfeldt depletion, p_cell/p_eq = 1 / (1 + W_o A_o / (α A_sample)),
-    is fixed by geometry and α and does not flip at the cell-pressure
-    ceiling. The sign needs L/d, areas and α, which this notice does not
-    have, so it does not assert one.
-    """
-
-    if over_limit:
+def _bias_sentence(name: str, detail: Mapping) -> str:
+    bias = effusion_bias(name, detail)
+    if bias is EffusionBias.LOWERS_ONLY:
+        return "cell depletion makes the measured pressure a lower bound"
+    if bias is EffusionBias.EITHER:
         return "bias direction is not claimed: the ceiling does not fix the sign"
     return (
         "bias direction is not claimed because the in-cell pressure "
@@ -2279,29 +2272,19 @@ def _in_cell_regime_flag_clause(detail: Mapping) -> str:
     limit = detail.get("pressure_limit_Pa")
     if lower_pa is not None and (sum_pa is None or str(sum_pa) == str(lower_pa)):
         reported = f"in_cell_pressure_lower_bound_Pa={lower_pa}"
-        comparable = lower_pa
     elif sum_pa is not None:
         reported = f"in_cell_pressure_sum_Pa={sum_pa}"
-        comparable = sum_pa
     elif lower_pa is not None:
         reported = (
             "in_cell_pressure_sum=unavailable; "
             f"in_cell_pressure_lower_bound_Pa={lower_pa}"
         )
-        comparable = None
     else:
         reported = "in_cell_pressure_sum=unavailable"
-        comparable = None
     limit_text = "unavailable" if limit is None else str(limit)
-    over_limit = False
-    if comparable is not None and limit is not None:
-        try:
-            over_limit = Decimal(str(comparable)) > Decimal(str(limit))
-        except (InvalidOperation, ValueError, ArithmeticError):
-            over_limit = False
     return (
         f"regime unverified; {reported}; pressure_limit_Pa={limit_text}; "
-        f"{_no_sign_sentence(over_limit=over_limit)}"
+        f"{_bias_sentence('in_cell_partial_pressure_sum', detail)}"
     )
 
 
@@ -2317,7 +2300,7 @@ def _published_knudsen_flag_clause(detail: Mapping) -> str | None:
         "regime unverified; "
         f"knudsen_number_orifice={kn}; "
         f"free_molecular_knudsen_min={threshold_text}; "
-        f"{_no_sign_sentence(over_limit=True)}"
+        f"{_bias_sentence('orifice_knudsen', detail)}"
     )
 
 
@@ -2333,7 +2316,7 @@ def _pressure_to_diameter_flag_clause(detail: Mapping) -> str:
         "pressure_to_diameter_Pa_per_mm="
         f"{_text(detail.get('pressure_to_diameter_Pa_per_mm'))}; "
         f"pressure_limit_Pa={_text(detail.get('pressure_limit_Pa'))}; "
-        f"{_no_sign_sentence(over_limit=True)}"
+        f"{_bias_sentence('orifice_pressure_to_diameter', detail)}"
     )
 
 
@@ -24370,25 +24353,6 @@ def _compile_residual_with_lineage(
             band_operation=row_operation,
             reference_interval=reference_interval,
         )
-        regime_unverified_lower_bound = (
-            quantity in {Quantity.P_SAT, Quantity.P_PARTIAL, Quantity.P_REFERENCE}
-            and experiment is not None
-            and experiment.method.is_value
-            and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
-            and any(
-                check.name == "in_cell_partial_pressure_sum" and not check.passed
-                for check in gates.checks
-            )
-        )
-        if numeric is not None and regime_unverified_lower_bound:
-            # Premise: for equilibrium evaporation, Whitman–Motzfeld gives
-            # p_eq = p_meas * (1 + W*a_orifice/(alpha*A_sample)), with
-            # 0 <= W <= 1, a_orifice >= 0, and alpha,A_sample > 0. The
-            # correction is dimensionless, so p_eq and p_meas are both Pa;
-            # p_meas <= p_eq. A positive dex residual means the engine is
-            # above this lower bound, so clamp it to zero. As
-            # a_orifice -> 0, p_eq -> p_meas.
-            numeric = replace(numeric, value=min(numeric.value, Decimal("0")))
         if (
             numeric is None
             and metric_reason is RefusalReason.METRIC_DOMAIN
@@ -24522,7 +24486,26 @@ def _compile_residual_with_lineage(
         }[numeric.verdict or "consistent"]
     else:
         status = match_status(numeric)
-    if loss_interval_excludes_reference:
+    # Keep signed dex even for a one-sided verdict.
+    if (
+        quantity in {Quantity.P_SAT, Quantity.P_PARTIAL, Quantity.P_REFERENCE}
+        and experiment is not None
+        and experiment.method.is_value
+        and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+        and any(
+            not check.passed and effusion_bias(check.name, check.detail) is EffusionBias.LOWERS_ONLY
+            for check in gates.checks
+        )
+    ):
+        status = (
+            ResidualStatus.CONSISTENT_WITH_BOUND
+            if metric_candidate >= ref_point
+            else ResidualStatus.MISMATCH
+        )
+        # The printed band is retained for context. It cannot reproduce
+        # the directional decision when a small shortfall lies inside it.
+        numeric = replace(numeric, verdict=status.value)
+    elif loss_interval_excludes_reference:
         status = ResidualStatus.MISMATCH
     elif has_no_band_flag:
         status = ResidualStatus.NO_BAND
@@ -26592,6 +26575,10 @@ def headline_rows(
     return rows
 
 
+def _bound_count_fields(count: int) -> dict[str, int]:
+    return {"n_consistent_with_bound": count} if count else {}
+
+
 def measured_engine_rail_records(
     residuals: Iterable[Mapping[str, object]],
     *,
@@ -26645,6 +26632,8 @@ def measured_engine_rail_records(
                 flagged_numeric = [item for item in numeric if flagged[id(item[0])]]
                 by_metric: dict[tuple[str, str], list[tuple[Mapping[str, object], Decimal]]] = defaultdict(list)
                 for row, metric, value in numeric:
+                    if not point_error_eligible(row.get("status")):
+                        continue
                     by_metric[(str(metric.get("operation") or ""), str(metric.get("unit") or ""))].append((row, value))
                 metrics: list[dict[str, object]] = []
                 for (operation, unit), metric_rows in sorted(by_metric.items()):
@@ -26691,6 +26680,10 @@ def measured_engine_rail_records(
                         for row in bucket
                     ),
                     "numeric": len(numeric),
+                    **_bound_count_fields(sum(
+                        not point_error_eligible(row.get("status"))
+                        for row, _, _ in numeric
+                    )),
                     "certified_numeric": len(certified_numeric),
                     "flagged_numeric": len(flagged_numeric),
                     "refused": sum(row.get("status") == ResidualStatus.REFUSED.value for row in bucket),
@@ -26740,6 +26733,7 @@ def _paired_engine_rail_comparisons(
             not rail
             or not reference
             or not isinstance(numeric, Mapping)
+            or not point_error_eligible(row.get("status"))
             or numeric.get("operation") != MetricOperation.DEX.value
             or numeric.get("value") is None
         ):
@@ -27772,6 +27766,7 @@ def _battery_hero_deck_records(
         identity = identity if isinstance(identity, Mapping) else {}
         if (
             not isinstance(numeric, Mapping)
+            or not point_error_eligible(row.get("status"))
             or numeric.get("operation") != MetricOperation.DEX.value
             or numeric.get("value") is None
         ):
@@ -28582,6 +28577,31 @@ def _optional_decimal(value: Decimal | None) -> str | None:
     return None if value is None else str(value)
 
 
+@dataclass
+class _FlaggedStats:
+    count: int = 0
+    dex_values: list[Decimal] = field(default_factory=list)
+    consistent_with_bound: int = 0
+
+    def add(self, status: object, dex: Decimal | None) -> None:
+        self.count += 1
+        if not point_error_eligible(status):
+            self.consistent_with_bound += 1
+        elif dex is not None:
+            self.dex_values.append(dex)
+
+    def record(self, stratum: str, rail: str, engine: str) -> dict[str, object]:
+        return {
+            "stratum": stratum,
+            "rail": rail,
+            "engine": engine,
+            "n": self.count,
+            **_bound_count_fields(self.consistent_with_bound),
+            "median_dex": str(_median(self.dex_values)) if self.dex_values else None,
+            "rms_dex": str(_rms(self.dex_values)) if self.dex_values else None,
+        }
+
+
 def flagged_stratum_rows(
     residuals: Sequence[Residual],
     *,
@@ -28589,34 +28609,16 @@ def flagged_stratum_rows(
 ) -> list[dict[str, object]]:
     """Summarize numeric flagged diagnostics without a decision band."""
 
-    groups: dict[tuple[str, str, str], list[Residual]] = {}
+    groups = defaultdict(_FlaggedStats)
     for residual in residuals:
         if residual.rail is None or residual.numeric is None:
             continue
         engine = _engine_of(residual)
+        numeric = residual.numeric
+        dex = numeric.value if numeric.operation is MetricOperation.DEX else None
         for stratum in _residual_flagged_strata(residual):
-            groups.setdefault((stratum, residual.rail.value, engine), []).append(residual)
-    rows: list[dict[str, object]] = []
-    for (stratum, rail, engine), bucket in sorted(groups.items()):
-        dex_values = [
-            residual.numeric.value
-            for residual in bucket
-            if residual.numeric is not None
-            and residual.numeric.operation is MetricOperation.DEX
-        ]
-        rows.append(
-            {
-                "stratum": stratum,
-                "rail": rail,
-                "engine": engine,
-                "n": len(bucket),
-                "median_dex": (
-                    None if not dex_values else str(_median(dex_values))
-                ),
-                "rms_dex": None if not dex_values else str(_rms(dex_values)),
-            }
-        )
-    return rows
+            groups[stratum, residual.rail.value, engine].add(residual.status, dex)
+    return [groups[key].record(*key) for key in sorted(groups)]
 
 
 def headline_records(
@@ -28675,7 +28677,7 @@ def _residual_key_quantity(key: object) -> str:
 def numeric_comparison_available(status: object) -> bool:
     """Whether this residual status stored a numeric comparison.
 
-    Match, mismatch, and no_band did. Refused and excluded did not. This is
+    Match, mismatch, consistent_with_bound and no_band did. Refused and excluded did not. This is
     not score eligibility.
     """
 
@@ -28732,7 +28734,10 @@ def _all_numeric_fact(
         not rail
         or not isinstance(numeric, Mapping)
         or row.get("status") == ResidualStatus.EXCLUDED.value
-        or _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
+        or (
+            point_error_eligible(row.get("status"))
+            and _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
+        )
     ):
         return None
     if value is None:
@@ -28817,6 +28822,9 @@ class _AllNumericHeadline:
     def _record(
         rail: str, engine: str, facts: Sequence[_AllNumericFact]
     ) -> dict[str, object]:
+        n_bounds = sum(not point_error_eligible(fact.status) for fact in facts)
+        if n_bounds:
+            facts = [fact for fact in facts if point_error_eligible(fact.status)]
         dex_values = [
             fact.value for fact in facts if fact.operation == MetricOperation.DEX.value
         ]
@@ -28851,6 +28859,7 @@ class _AllNumericHeadline:
             "rail": rail,
             "engine": engine,
             "n": len(facts),
+            **_bound_count_fields(n_bounds),
             "n_certified": sum(1 for fact in facts if fact.certified),
             "n_flagged": sum(1 for fact in facts if fact.strata),
             "n_score_eligible": sum(1 for fact in facts if fact.score_eligible),
@@ -28987,7 +28996,10 @@ class _AllNumericPayloadAccumulator:
         )
         if fact is None:
             return
-        if fact.operation == MetricOperation.DEX.value:
+        if (
+            fact.operation == MetricOperation.DEX.value
+            and point_error_eligible(fact.status)
+        ):
             key = (fact.rail, fact.engine)
             self._rms_squares[key] += fact.value * fact.value
             self._rms_counts[key] += 1
@@ -30684,8 +30696,7 @@ def flagged_stratum_payloads(
     hulls: dict[tuple[str, str, str], _ConditionHull] | None = None,
     observations: Mapping[str, Observation] | None = None,
 ) -> list[dict[str, object]]:
-    groups: dict[tuple[str, str, str], list[Decimal]] = {}
-    counts: dict[tuple[str, str, str], int] = {}
+    groups = defaultdict(_FlaggedStats)
     engine_names = {engine.value for engine in engines}
     for row in rows:
         numeric = row.get("numeric")
@@ -30702,7 +30713,6 @@ def flagged_stratum_payloads(
             continue
         for stratum in _flagged_payload_strata(row):
             key = (stratum, rail, engine)
-            counts[key] = counts.get(key, 0) + 1
             if hulls is not None:
                 from simulator.battery.compilation_tier import reference_observation
 
@@ -30710,33 +30720,15 @@ def flagged_stratum_payloads(
                 hulls.setdefault(
                     (f"flagged:{stratum}", rail, engine), _ConditionHull()
                 ).add(reference, reference_observation(observations or {}, reference))
-            dex = numeric.get("value") if numeric.get("operation") == MetricOperation.DEX.value else None
-            if dex is None:
-                continue
             try:
-                value = as_decimal(dex)
+                value = as_decimal(numeric["value"]) if (
+                    numeric.get("operation") == MetricOperation.DEX.value
+                    and numeric.get("value") is not None
+                ) else None
             except (TypeError, ValueError, ArithmeticError):
-                continue
-            groups.setdefault(key, []).append(value)
-    return [
-        {
-            "stratum": stratum,
-            "rail": rail,
-            "engine": engine,
-            "n": counts[(stratum, rail, engine)],
-            "median_dex": (
-                None
-                if not groups.get((stratum, rail, engine))
-                else str(_median(groups[(stratum, rail, engine)]))
-            ),
-            "rms_dex": (
-                None
-                if not groups.get((stratum, rail, engine))
-                else str(_rms(groups[(stratum, rail, engine)]))
-            ),
-        }
-        for stratum, rail, engine in sorted(counts)
-    ]
+                value = None
+            groups[key].add(row.get("status"), value)
+    return [groups[key].record(*key) for key in sorted(groups)]
 
 
 def _redox_source_relation_fields(relation: str) -> dict[str, str]:
@@ -30996,8 +30988,7 @@ class _ScorePayloadAccumulator:
         self.report_engine_names: set[str] = set()
         self.count = 0
         self.scored_count = 0
-        self.flagged_counts: dict[tuple[str, str, str], int] = defaultdict(int)
-        self.flagged_values: dict[tuple[str, str, str], list[Decimal]] = defaultdict(list)
+        self.flagged = defaultdict(_FlaggedStats)
         self.compilation_groups: dict[
             tuple[str, str, str, str, str], dict[str, object]
         ] = {}
@@ -31390,12 +31381,10 @@ class _ScorePayloadAccumulator:
             )
             for stratum in flags:
                 key = (stratum, rail, engine)
-                self.flagged_counts[key] += 1
+                self.flagged[key].add(row.get("status"), numeric_value if dex is not None else None)
                 self.headline_hulls.setdefault(
                     (f"flagged:{stratum}", rail, engine), _ConditionHull()
                 ).add(reference, metadata.observation)
-                if dex is not None and numeric_value is not None:
-                    self.flagged_values[key].append(numeric_value)
         exclusions_tuple = tuple(exclusions or ())
         if "admission_admitted" in exclusions_tuple:
             self.admission_with += 1
@@ -31534,25 +31523,7 @@ class _ScorePayloadAccumulator:
             record["decision_strata"] = strata
 
     def flagged_records(self) -> list[dict[str, object]]:
-        return [
-            {
-                "stratum": stratum,
-                "rail": rail,
-                "engine": engine,
-                "n": self.flagged_counts[(stratum, rail, engine)],
-                "median_dex": (
-                    None
-                    if not self.flagged_values.get((stratum, rail, engine))
-                    else str(_median(self.flagged_values[(stratum, rail, engine)]))
-                ),
-                "rms_dex": (
-                    None
-                    if not self.flagged_values.get((stratum, rail, engine))
-                    else str(_rms(self.flagged_values[(stratum, rail, engine)]))
-                ),
-            }
-            for stratum, rail, engine in sorted(self.flagged_counts)
-        ]
+        return [self.flagged[key].record(*key) for key in sorted(self.flagged)]
 
     def condition_hull_lines(self) -> list[str]:
         return _condition_hull_lines(

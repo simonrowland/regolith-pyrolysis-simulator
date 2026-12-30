@@ -6401,11 +6401,12 @@ def test_static_phase_target_in_prediction_input_is_typed_and_guard_mutation_bit
             assert_target_leakage_refusal(mutated)
 
 
-def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
-    monkeypatch,
+@pytest.mark.parametrize("formula,rail", [("Na", Rail.VAPOUR), ("SiO", Rail.SIO_EVOLUTION)])
+def test_knudsen_pressure_requires_directional_evidence_for_a_lower_bound(
+    monkeypatch, formula, rail,
 ) -> None:
     experiment = F.kems_experiment("unverified-regime-lower-bound", kn=None)
-    identity = _partial_identity()
+    identity = replace(_partial_identity(), species=Species(formula, Phase.G))
     reference = F.observation(
         "unverified-regime-pressure-reading",
         experiment.experiment_id,
@@ -6428,7 +6429,27 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
     def compile_at(candidate: Decimal):
         return _compile(reference, experiment, _predict(candidate, identity))[0]
 
+    # Missing evidence leaves the printed two-sided band in force.
     above = compile_at(Decimal("10"))
+    assert above.status is ResidualStatus.MISMATCH
+    assert above.numeric.value == Decimal("1")
+    assert above.score_eligible is False
+    assert _NO_CLAIMED_BIAS in _in_cell_regime_notice(above).reason
+    assert compile_at(Decimal("0.8")).status is ResidualStatus.MATCH
+
+    # None of the current flow checks isolates depletion. Exercise that
+    # decision at the validity seam without inventing a new gate.
+    original_bias = score_mod.effusion_bias
+
+    def isolated_depletion(name, detail):
+        if name == "in_cell_partial_pressure_sum":
+            return validity_mod.EffusionBias.LOWERS_ONLY
+        return original_bias(name, detail)
+
+    monkeypatch.setattr(score_mod, "effusion_bias", isolated_depletion)
+    above = compile_at(Decimal("10"))
+    assert "cell depletion" in _in_cell_regime_notice(above).reason
+    assert "bias direction is not claimed" not in _in_cell_regime_notice(above).reason
     below = compile_at(Decimal("0.1"))
     within_uncertainty = compile_at(Decimal("0.8"))
 
@@ -6449,11 +6470,41 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
         "regime_default=authors' molecular-flow Knudsen claim; regime_limit="
     ) in notice.reason
     assert above.numeric is not None
-    assert above.numeric.value == Decimal("0")
-    assert above.status is not ResidualStatus.MISMATCH
+    assert above.rail is rail
+    assert above.numeric.value == Decimal("1")
+    assert above.status is ResidualStatus.CONSISTENT_WITH_BOUND
+    equal = compile_at(Decimal("1"))
+    assert equal.numeric.value == 0
+    assert equal.status is ResidualStatus.CONSISTENT_WITH_BOUND
     assert below.numeric is not None
     assert below.numeric.value == Decimal("-1.0")
     assert below.status is ResidualStatus.MISMATCH
+
+    # A tenfold deficit is -1 dex in all three flagged report paths.
+    engines = (Engine.INTERNAL_ANALYTICAL,)
+    for pair in ([below], [above, below], [compile_at(Decimal("1000")), below]):
+        payloads = [score_mod.residual_to_plain(row) for row in pair]
+        report = score_mod._ScorePayloadAccumulator.from_rows(
+            payloads, context=_context(F.work(), experiment, reference), engines=engines
+        )
+        for rows in (
+            score_mod.flagged_stratum_rows(pair),
+            score_mod.flagged_stratum_payloads(payloads, engines),
+            report.flagged_records(),
+        ):
+            assert rows
+            for row in rows:
+                assert row["n"] == len(pair)
+                assert row.get("n_consistent_with_bound", 0) == len(pair) - 1
+                assert Decimal(row["median_dex"]) == -1
+                assert Decimal(row["rms_dex"]) == 1
+        headline = next(
+            row for row in report.headline_records()
+            if row["tier"] == "all_numeric" and row["rail"] == rail.value
+        )
+        assert headline.get("n_consistent_with_bound", 0) == len(pair) - 1
+        assert headline["n_inside_band"] == 0
+        assert headline["n_dex"] == 0
 
     original_notice_builder = score_mod._flagged_stratum_notices
 
@@ -6476,11 +6527,12 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
     )
     without_text_marker = compile_at(Decimal("10"))
     assert without_text_marker.numeric is not None
-    assert without_text_marker.numeric.value == Decimal("0")
+    assert without_text_marker.numeric.value == Decimal("1")
+    assert without_text_marker.status is ResidualStatus.CONSISTENT_WITH_BOUND
 
     assert within_uncertainty.numeric is not None
     assert abs(within_uncertainty.numeric.value) < Decimal("0.10")
-    assert within_uncertainty.status is ResidualStatus.MATCH
+    assert within_uncertainty.status is ResidualStatus.MISMATCH
 
     verified_experiment = F.kems_experiment("verified-regime-two-sided", kn=20)
     verified_reference = replace(
@@ -6530,6 +6582,80 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
     assert _CEILING_DOES_NOT_FIX_SIGN in kn_notice.reason
     for forbidden in _FORBIDDEN_BIAS_SENTENCES:
         assert forbidden not in kn_notice.reason
+
+
+def _compilation_bound_pressure(monkeypatch):
+    experiment = F.kems_experiment("compilation-bound", kn=None)
+    identity = _partial_identity()
+    reference = replace(
+        F.observation(
+            "compilation-bound-pressure", experiment.experiment_id, identity,
+            Decimal("1"), evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="compilations-review-pressure",
+        ),
+        point_conditions=None,
+    )
+    monkeypatch.setattr(
+        score_mod, "effusion_bias", lambda name, detail: validity_mod.EffusionBias.LOWERS_ONLY
+    )
+    return experiment, reference
+
+
+def test_census_accepts_directional_shortfall_inside_printed_band(monkeypatch):
+    from simulator.battery.compilation_tier import compilation_tier_census
+
+    experiment, reference = _compilation_bound_pressure(monkeypatch)
+    reference = replace(
+        reference,
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED, verbatim="0.10 dex",
+            value=Decimal("0.10"), basis="log10_dex",
+        ),
+    )
+    prediction = _predict(Decimal("0.8"), reference.identity)
+    row, _ = _compile(reference, experiment, prediction)
+    assert row.status is ResidualStatus.MISMATCH
+    assert -row.numeric.decision_band.value < row.numeric.value < 0
+
+    def predict(engine, observation, **kwargs):
+        return prediction
+
+    monkeypatch.setattr(score_mod, "_score_predict_with_engine", predict)
+    context = _context(F.work(), experiment, reference)
+    engines = (Engine.INTERNAL_ANALYTICAL,)
+    result = compilation_tier_census(context, engines=engines)
+    summary, = result["rows"]
+    assert summary["numeric"] == 1
+    assert summary["no_band"] == 0
+    assert summary["match_independent"] == summary["match_same_source"] == 0
+
+    # Without the explicit verdict, this mismatch contradicts the symmetric
+    # band. The ordinary audit must still catch it, even on a flagged row.
+    def without_verdict(context, **kwargs):
+        return (replace(row, numeric=replace(row.numeric, verdict=None)),), {}, []
+
+    monkeypatch.setattr(score_mod, "_score_store_with_decisions", without_verdict)
+    with pytest.raises(RuntimeError, match="scored compilation status/band mismatch"):
+        compilation_tier_census(context, engines=engines)
+
+
+def test_compilation_family_counts_bounds_without_point_error(monkeypatch):
+    from simulator.battery import compilation_tier as tier
+
+    experiment, reference = _compilation_bound_pressure(monkeypatch)
+    row, _ = _compile(reference, experiment, _predict(Decimal("10"), reference.identity))
+    assert row.status is ResidualStatus.CONSISTENT_WITH_BOUND
+    observations = {reference.observation_id: reference}
+    for lines in (
+        tier.compilation_tier_lines([row], observations),
+        tier.compilation_tier_lines_from_payloads([score_mod.residual_to_plain(row)], observations),
+    ):
+        summary, = (line for line in lines if "`p_partial`" in line)
+        assert [part.strip() for part in summary.split("|")[3:8]] == ["1", "1", "0", "0", "—"]
+        assert any(
+            "consistent with bound" in line for line in lines
+        )
+        assert summary.split("|")[-2].strip() == "1"
 
 
 def test_inoue_sulfur_static_phase_uses_flagged_c_co_point(monkeypatch) -> None:
