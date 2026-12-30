@@ -729,7 +729,8 @@ def test_coating_diagnostic_default_output_is_byte_identical_to_golden() -> None
         # The restack adds d-460/zzj-R3 law-disclosure and carrier-notice
         # fields; the C0 runner fixture diff has no existing numeric moves, so
         # this regenerated digest reflects the additional structural output.
-        "91ea3f7ab20523d9b7900ff7f6a9e29bfb8f2e58bd5e3dfff553650ae70738f9"
+        # Openvapour c4, text only: ASCII citation notes, 0 numeric leaves.
+        "d665e62c8b257da4ac4d4f86742932218cc765a2e0f28a34aede1e51b22d261e"
     )
 
 
