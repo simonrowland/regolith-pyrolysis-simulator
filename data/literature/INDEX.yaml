@@ -9,13 +9,13 @@ scan:
   - hunt_ids column empty; --hunt-json not provided
   corpus_root: /Users/simonrowland/Repos/regolith-corpus
 counts:
-  sources: 873
-  extracts: 866
+  sources: 874
+  extracts: 867
   pdfs_present_in_worktree: 0
-  extracts_with_private_locators: 96
+  extracts_with_private_locators: 97
   pdfs_tracked_99_kems_langmuir: 0
   pdfs_without_extract: 0
-  extracts_without_pdf: 866
+  extracts_without_pdf: 867
   alias_groups_needing_resolution: 94
 gaps:
   pdfs_without_extract: []
@@ -211,6 +211,7 @@ gaps:
   - gribchenkova-2017-al2o3-mgo
   - gronvold-sveen-1974-magnetite-high-temperature-cp
   - guo-2021-mgo-activity-cmas-slag
+  - guo-2022-cmas-mgo-activity-tin
   - habermann-daane-1964
   - hamuyuni-2016-copper-oxide-solubility-thesis-summary
   - hanson-jones-1998-am-cr-partitioning-olivine-liquid
@@ -907,6 +908,7 @@ gaps:
   - floss-1998-corundum-hibonite-evaporation-residues
   - fortin-2014-sulfur-saturation-natural-melts-thesis
   - georges-2000-potassium-evaporation-thesis
+  - guo-2022-cmas-mgo-activity-tin
   - itoh-hino-banya-1998-spinel
   - jang-et-al-2016-cmas-feo-15-20-phase-equilibria
   - jgr-p-2024-mars-sam-clay-sulfate-ega
@@ -12948,6 +12950,65 @@ sources:
       error: null
       last_stage: extracted
       date: '2026-10-05'
+    commit: b8dba98c6dc2a0978b7960e45018d6e22519bef0
+- source_id: guo-2022-cmas-mgo-activity-tin
+  aliases: []
+  citation: Guo, Y., Shen, F., Zheng, H., Wang, S., Jiang, X. and Gao, Q. (2022), “Effect of temperature
+    on MgO activity in the CaO-SiO2-MgO-Al2O3 system”, Materiali in tehnologije 56(1), 33–38.
+  doi: 10.17222/mit.2021.262
+  report_number: null
+  identifier: 10.17222/mit.2021.262
+  pdf_status: ABSENT
+  pdf_path: null
+  pdf_last_seen: []
+  pdf_sha256: null
+  pdf_tracked: null
+  sidecar_path: null
+  sidecar_missing_fields:
+  - citation
+  - doi
+  - license_or_oa_basis
+  - sha256
+  - retrieved_date
+  - retrieval_url
+  access_status: unknown
+  extracts:
+  - path: data/literature/extracts/guo-2022-cmas-mgo-activity-tin.yaml
+    review_status: draft
+    rows: 12
+    locator_status: private_path
+  battery_datasets: []
+  hunt_ids: []
+  copies: []
+  measurement_sets: []
+  corpus_status: available
+  corpus:
+    raw:
+      path: raw/guo-2022-cmas-mgo-activity-tin/guo-2022-cmas-mgo-activity-tin.pdf
+      present: true
+      sha256: c17a271673e773127b2a9fa319249b40568370145171a65c77ea168b9381e3c8
+      matches_simulator: null
+    sidecar:
+      path: raw/guo-2022-cmas-mgo-activity-tin/sidecar.yaml
+      present: true
+    text:
+      path: text/guo-2022-cmas-mgo-activity-tin
+      exists: true
+      file_count: 3
+    tables:
+      path: tables/guo-2022-cmas-mgo-activity-tin
+      exists: false
+      file_count: 0
+    extract:
+      path: extracts/guo-2022-cmas-mgo-activity-tin.yaml
+      present: false
+      matches_simulator: null
+    ledger:
+      path: ledger/guo-2022-cmas-mgo-activity-tin.yaml
+      present: false
+      error: null
+      last_stage: null
+      date: null
     commit: b8dba98c6dc2a0978b7960e45018d6e22519bef0
 - source_id: habermann-daane-1964
   aliases: []
