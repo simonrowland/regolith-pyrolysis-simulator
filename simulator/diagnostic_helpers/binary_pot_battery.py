@@ -3404,8 +3404,8 @@ class _OpenImccBatteryBackend:
             )
             notices.extend(omission_notices)
             gas_diagnostics = {
-                "omitted_channels": dict(getattr(gas_result, "omitted_channels", {})),
-                "domain_flags": dict(getattr(gas_result, "domain_flags", {})),
+                "omitted_channels": self._bridge.gas_notice_text(getattr(gas_result, "omitted_channels", {})),
+                "domain_flags": self._bridge.gas_notice_text(getattr(gas_result, "domain_flags", {})),
                 "provenance_class": dict(getattr(gas_result, "provenance_class", {})),
                 "oxygen_balance": dict(balance),
             }
@@ -3482,8 +3482,8 @@ class _OpenImccBatteryBackend:
                 )
                 notices.extend(omission_notices)
                 gas_diagnostics = {
-                    "omitted_channels": dict(getattr(gas_result, "omitted_channels", {})),
-                    "domain_flags": dict(gas_result.domain_flags),
+                    "omitted_channels": self._bridge.gas_notice_text(getattr(gas_result, "omitted_channels", {})),
+                    "domain_flags": self._bridge.gas_notice_text(gas_result.domain_flags),
                     "provenance_class": dict(gas_result.provenance_class),
                 }
                 for name, value in dict(gas_result).items():

@@ -1144,8 +1144,10 @@ def _evaluate_uncached(
         coverage=package_labels.coverage,
         trust="internal-analytical",
         envelope_status=package_labels.envelope_status,
-        flags=tuple(package_labels.flags),
-        notices=tuple(package_labels.notices),
+        # The package uses str subclasses. Keep their code-bearing text
+        # identical for fresh results, plain JSON nodes and disk cache hits.
+        flags=tuple(map(str, package_labels.flags)),
+        notices=tuple(map(str, package_labels.notices)),
         acid_sink_ratio=(
             None
             if package_labels.acid_sink_ratio is None
@@ -1371,6 +1373,11 @@ def evaluate(
     )
 
 
+def gas_notice_text(values: Mapping[str, str | None]) -> dict[str, str | None]:
+    """Preserve absent domain flags and the package's complete channel messages."""
+    return {key: None if value is None else str(value) for key, value in values.items()}
+
+
 class _GasPressures(dict[str, float]):
     """Keep the pressure mapping interface and the engine's channel diagnostics."""
 
@@ -1415,7 +1422,7 @@ def evaluate_gas(
                 allow_extrapolation=allow_extrapolation,
             )
             return EngineCacheValue((
-                dict(gas), dict(gas.omitted_channels), dict(gas.domain_flags),
+                dict(gas), gas_notice_text(gas.omitted_channels), gas_notice_text(gas.domain_flags),
             ))
         except Exception as exc:
             payload = _cacheable_openimcc_refusal_payload(exc)

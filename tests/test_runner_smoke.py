@@ -1489,6 +1489,8 @@ def test_runner_payload_engine_versions_have_no_host_identity(
     scenario, runner_golden_loader
 ):
     payload, _, expected_text = runner_golden_loader(scenario)
+    # JSON encoders accept str subclasses, but section storage requires plain nodes.
+    assert json.loads(json.dumps(payload, allow_nan=False)) == payload
     versions = [
         token["value"]
         for path, token in nodes(payload).items()

@@ -1745,6 +1745,8 @@ def test_unavailable_trace_notices_survive_reopen(monkeypatch, tmp_path):
     def observe():
         melt = evaluate_cleaned_melt(composition, temperature).bridge
         assert "Yb2O3" not in melt.parent_oxide_activities
+        assert all(type(item) is str for item in (*melt.flags, *melt.notices))
+        assert all(type(item) is str for item in (*melt.labels.flags, *melt.labels.notices))
         trace = next(str(n) for n in melt.notices if "trace_activity_unavailable" in n)
         assert "Yb2O3" in trace and "oxygen fugacity" in trace
         authority = _build_high_t_melt_activity_authority(
@@ -1761,13 +1763,18 @@ def test_unavailable_trace_notices_survive_reopen(monkeypatch, tmp_path):
             parent_oxides=melt.parent_oxides, allow_extrapolation=True,
         )
         assert "Yb" not in gas and gas["SiO"] > 0
-        omitted = str(gas.omitted_channels["Yb"])
+        omitted = gas.omitted_channels["Yb"]
+        assert type(omitted) is str
+        assert all(v is None or type(v) is str for v in gas.domain_flags.values())
         assert omitted.startswith("trace_parent_not_evaluated: Yb:")
         assert "trace solve failed" in omitted
         result = backend.equilibrate(
             temperature_C=temperature - 273.15, composition_mol=composition, fO2_log=-9,
         )
         assert "Yb" not in result.vapor_pressures_Pa
+        diagnostics = result.diagnostics["openimcc_gas"]
+        assert type(diagnostics["omitted_channels"]["Yb"]) is str
+        assert all(v is None or type(v) is str for v in diagnostics["domain_flags"].values())
         reasons = [n["reason"] for n in result.imcc_notices if "reason" in n]
         assert trace in reasons
         assert any(omitted in reason for reason in reasons)
