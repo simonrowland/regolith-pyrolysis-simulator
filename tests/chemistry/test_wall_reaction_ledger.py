@@ -368,6 +368,28 @@ def test_undersaturated_capture_books_nothing(formula_registry, species: str) ->
     assert oxygen_left == pytest.approx(10.0)
 
 
+@pytest.mark.parametrize(
+    ("oxygen_mol", "expected_debit"),
+    [(1e-323, 0.0), (1e-300, 9.999999999999999e-301)],
+)
+def test_ceres_sio_exhausted_oxygen_budget(formula_registry, oxygen_mol, expected_debit):
+    from simulator.chemistry.kernel.validation import validate_atom_balance
+
+    # Ceres hour 229 capture, with both SiO reactions supersaturated.
+    free = _winner("SiO", 0.0)
+    booking, kept_kg, oxygen_left, _ = _book(
+        formula_registry, "SiO", pO2_Pa=_PO2_PA, p_local_pa=4 * free.pressure_Pa,
+        captured_mol=0.029862001083953867, oxygen_mol=oxygen_mol,
+    )
+    proposal = _dispatch_booking(formula_registry, "SiO", booking, kept_kg)
+    validate_atom_balance(proposal, formula_registry)
+    assert oxygen_left == 0.0
+    assert proposal.debits[_OVERHEAD].get("O2", 0.0) == expected_debit
+    assert [leg["reaction_id"] for leg in booking["reaction_legs"]] == (
+        ["oxidative", "disproportionation"] if expected_debit else ["disproportionation"]
+    )
+
+
 def test_oxidant_limit_books_the_next_reaction_only_when_it_is_supersaturated(
     formula_registry,
 ) -> None:
