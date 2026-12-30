@@ -252,7 +252,7 @@ def _assert_migrated_cells_match_audit(result, audit: dict[int, dict[str, object
             assert standard_state.iron_saturation_composition is None
 
             composition = row.point_conditions["composition"]
-            if run in {4, 11, 12, 14, 19, 32, 42}:
+            if cells["MnO"] is None:
                 expected = wt_pct_to_mole_fraction({
                     oxide: Decimal(cells[oxide]) for oxide in OXIDES if oxide != "MnO"
                 })
@@ -260,11 +260,12 @@ def _assert_migrated_cells_match_audit(result, audit: dict[int, dict[str, object
                 assert row.identity.composition == composition.state
                 rule = composition.state.value.analysis_selection_rule
                 assert "reported oxides only" in rule and "MnO" in rule
-                assert str(100 - Decimal(cells["Total"])) + " wt%" in rule
+                total = sum(Decimal(cells[oxide]) for oxide in OXIDES if oxide != "MnO")
+                assert (
+                    f"<= {100 - total} wt%" if total <= 100
+                    else f"not bounded by the printed oxide sum {total} wt%"
+                ) in rule
                 assert any(rule in notice.reason for notice in row.notices)
-            elif cells["MnO"] is None:
-                assert composition.state.is_unknown
-                assert row.identity.composition.is_unknown
             else:
                 assert composition.state.is_value
                 expected_wt = {oxide: Decimal(cells[oxide]) for oxide in OXIDES}

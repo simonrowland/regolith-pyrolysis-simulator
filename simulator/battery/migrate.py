@@ -2081,16 +2081,19 @@ def _partial_analysis_rule(wt: Mapping[str, Decimal], context: object) -> str:
     # for an alkali or another potential major from closure alone.
     if set(absent) != {"MnO"} or not {"FeO", "SiO2"} <= wt.keys():
         raise ValueError(f"potential major oxide unreported: {names}")
-    # Table 1 deficits span 0.44–2.79 wt% plus one overfull analysis.
-    # Limit dilution to about 1% in ideal a_FeO = X_FeO. At 1 wt% MnO
-    # and 1.5 mol reported oxides per 100 g, the relative overestimate
-    # is (1/70.94)/1.5 = 0.00940. This does not bound nonideal gamma.
-    bound = Decimal(100) - sum(wt.values())
-    if not 0 <= bound <= 1:
-        raise ValueError(
-            f"unreported {names}: mass deficit {bound} wt% outside 0–1 wt%"
+    # A complete analysis is used, with a notice, when its oxides sum to 95-105 wt%
+    # (_percent_composition_closure_error). A blank MnO cell gets the same limits.
+    # Below 100 the deficit bounds MnO: w <= 100 - S. Leaving out w wt% MnO from
+    # reported oxides holding n = 1.5 mol per 100 g overstates every X by
+    # (w / 70.94) / (n (100 - w) / 100). At the 5 wt% limit that is 4.9 %, or
+    # 0.021 dex in ideal a_FeO; at 1 wt% it is 0.004 dex. Nonideal gamma is not bounded.
+    total = sum(wt.values())
+    if total > 100:
+        return (
+            f"{_REPORTED_OXIDES_RULE}; unreported {names} not bounded by the "
+            f"printed oxide sum {total} wt%"
         )
-    return f"{_REPORTED_OXIDES_RULE}; unreported {names} <= {bound} wt%"
+    return f"{_REPORTED_OXIDES_RULE}; unreported {names} <= {100 - total} wt%"
 
 
 def _percent_composition_closure_error(
