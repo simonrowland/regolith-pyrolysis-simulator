@@ -256,7 +256,7 @@ def _assert_physical_locators(value: object) -> None:
             _assert_physical_locators(child)
 
 
-def _assert_row_conditions(observation: dict, row_label: str, table: str) -> None:
+def _assert_row_conditions(observation: dict, row_label: str, table: str, *, master: bool) -> None:
     conditions = observation.get("point_conditions", {})
     sample = observation.get("sample") or observation.get("values", {}).get("sample")
     assert sample == f"Slag {row_label.split()[0].split('(')[0]}"
@@ -264,7 +264,20 @@ def _assert_row_conditions(observation: dict, row_label: str, table: str) -> Non
     assert temperature["state"] == {"tag": "value", "value": "1873"}
     assert temperature["locator"]["page"] == TABLES[table]["page"]
     assert temperature["locator"]["pdf_page_index"] + 1 == temperature["locator"]["page"]
-    assert conditions["composition"]["state"]["tag"] == "unknown"
+    composition = conditions["composition"]
+    if master:
+        slag, ratio, titania = TABLE_I[int(sample.split()[1]) - 1]
+        assert composition["locator"]["row"] == slag
+        value = composition["state"]["value"]
+        assert value["basis"] == "derived_composition"
+        assert value["amount_basis"] == "mass_percent"
+        wt = {key: Decimal(amount) for key, amount in value["components"].items()}
+        assert set(wt) == {"CaO", "SiO2", "TiO2"}
+        assert sum(wt.values()) == 100
+        assert wt["TiO2"] == Decimal(titania)
+        assert abs(wt["CaO"] / wt["SiO2"] - Decimal(ratio)) < Decimal("1e-9")
+    else:
+        assert composition["state"]["tag"] == "unknown"
     assert conditions["total_pressure_Pa"]["state"]["tag"] == "unknown"
     expected_hours = (
         2 if "(2h)" in row_label
@@ -408,6 +421,14 @@ def test_rendered_tables_bind_every_cell_and_migrate_conditions() -> None:
             # measured quantity. The isolated migration has 238 such cells.
             assert "composition" not in conditions
             assert conditions["total_pressure_Pa"].state.is_unknown
+        elif expected_species in {"SiO2", "Ti"}:
+            composition = conditions["composition"]
+            assert composition.state.value.basis == "derived_composition"
+            assert composition.locator.page == 16
+            assert "nominal master" in composition.locator.note
+            assert "Cu and Mo pickup and silica loss" in composition.locator.note
+            assert "text layer born digital" in composition.locator.note
+            assert "total_pressure_Pa" not in conditions
         else:
             assert conditions["composition"].state.is_unknown
             assert "total_pressure_Pa" not in conditions
@@ -421,9 +442,15 @@ def test_rendered_tables_bind_every_cell_and_migrate_conditions() -> None:
             points = observation["values"].get("points")
             if points:
                 for point in points:
-                    _assert_row_conditions(point, point["row_as_printed"], table)
+                    _assert_row_conditions(
+                        point, point["row_as_printed"], table,
+                        master=observation["values"]["quantity"] == "valence_ratio",
+                    )
             elif observation["values"].get("row_as_printed"):
-                _assert_row_conditions(observation, observation["values"]["row_as_printed"], table)
+                _assert_row_conditions(
+                    observation, observation["values"]["row_as_printed"], table,
+                    master=formula == "SiO2",
+                )
 
     composition_observations = [
         observation

@@ -17738,18 +17738,24 @@ species:
             pdf_page_index: 16
             table: II
             row: '1'
-        composition:
+        composition: &master_1
           state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: '51.50000000', SiO2: '41.20000000', TiO2: '7.30'}
           locator:
             page: 16
             pdf_page_index: 15
             table: I
             row: '1'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            column: CaO/SiO2 (wt%) and TiO2 (wt%)
+            note: >-
+              Derived starting composition from the ternary master named in Section II.A.
+              Total Ti as 7.30 wt% TiO2. Split the balance to 100 wt% by CaO/SiO2 mass ratio 1.25
+              (SiO2 = (100 - 7.30) / (1 + 1.25), CaO by difference).
+              Assumptions: nominal master used, Cu and Mo pickup and silica loss excluded, text layer born digital.
         atmosphere:
           state:
             tag: value
@@ -17855,18 +17861,24 @@ species:
             pdf_page_index: 16
             table: II
             row: '2'
-        composition:
+        composition: &master_2
           state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: '45.99271357', SiO2: '46.45728643', TiO2: '7.55'}
           locator:
             page: 16
             pdf_page_index: 15
             table: I
             row: '2'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            column: CaO/SiO2 (wt%) and TiO2 (wt%)
+            note: >-
+              Derived starting composition from the ternary master named in Section II.A.
+              Total Ti as 7.55 wt% TiO2. Split the balance to 100 wt% by CaO/SiO2 mass ratio 0.99
+              (SiO2 = (100 - 7.55) / (1 + 0.99), CaO by difference).
+              Assumptions: nominal master used, Cu and Mo pickup and silica loss excluded, text layer born digital.
         atmosphere:
           state:
             tag: value
@@ -17960,18 +17972,24 @@ species:
             pdf_page_index: 16
             table: II
             row: '3'
-        composition:
+        composition: &master_3
           state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: '40.11830508', SiO2: '52.10169492', TiO2: '7.78'}
           locator:
             page: 16
             pdf_page_index: 15
             table: I
             row: '3'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            column: CaO/SiO2 (wt%) and TiO2 (wt%)
+            note: >-
+              Derived starting composition from the ternary master named in Section II.A.
+              Total Ti as 7.78 wt% TiO2. Split the balance to 100 wt% by CaO/SiO2 mass ratio 0.77
+              (SiO2 = (100 - 7.78) / (1 + 0.77), CaO by difference).
+              Assumptions: nominal master used, Cu and Mo pickup and silica loss excluded, text layer born digital.
         atmosphere:
           state:
             tag: value
@@ -18065,18 +18083,24 @@ species:
             pdf_page_index: 16
             table: II
             row: '4'
-        composition:
+        composition: &master_4
           state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: '32.09790850', SiO2: '60.56209150', TiO2: '7.34'}
           locator:
             page: 16
             pdf_page_index: 15
             table: I
             row: '4'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            column: CaO/SiO2 (wt%) and TiO2 (wt%)
+            note: >-
+              Derived starting composition from the ternary master named in Section II.A.
+              Total Ti as 7.34 wt% TiO2. Split the balance to 100 wt% by CaO/SiO2 mass ratio 0.53
+              (SiO2 = (100 - 7.34) / (1 + 0.53), CaO by difference).
+              Assumptions: nominal master used, Cu and Mo pickup and silica loss excluded, text layer born digital.
         atmosphere:
           state:
             tag: value
@@ -18170,18 +18194,24 @@ species:
             pdf_page_index: 16
             table: II
             row: '5'
-        composition:
+        composition: &master_5
           state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: '46.86696833', SiO2: '38.73303167', TiO2: '14.40'}
           locator:
             page: 16
             pdf_page_index: 15
             table: I
             row: '5'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            column: CaO/SiO2 (wt%) and TiO2 (wt%)
+            note: >-
+              Derived starting composition from the ternary master named in Section II.A.
+              Total Ti as 14.40 wt% TiO2. Split the balance to 100 wt% by CaO/SiO2 mass ratio 1.21
+              (SiO2 = (100 - 14.40) / (1 + 1.21), CaO by difference).
+              Assumptions: nominal master used, Cu and Mo pickup and silica loss excluded, text layer born digital.
         atmosphere:
           state:
             tag: value
@@ -18275,18 +18305,24 @@ species:
             pdf_page_index: 16
             table: II
             row: '6'
-        composition:
+        composition: &master_6
           state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: '42.90000000', SiO2: '42.90000000', TiO2: '14.20'}
           locator:
             page: 16
             pdf_page_index: 15
             table: I
             row: '6'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            column: CaO/SiO2 (wt%) and TiO2 (wt%)
+            note: >-
+              Derived starting composition from the ternary master named in Section II.A.
+              Total Ti as 14.20 wt% TiO2. Split the balance to 100 wt% by CaO/SiO2 mass ratio 1.00
+              (SiO2 = (100 - 14.20) / (1 + 1.00), CaO by difference).
+              Assumptions: nominal master used, Cu and Mo pickup and silica loss excluded, text layer born digital.
         atmosphere:
           state:
             tag: value
@@ -18380,18 +18416,24 @@ species:
             pdf_page_index: 16
             table: II
             row: '7'
-        composition:
+        composition: &master_7
           state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: '35.16470588', SiO2: '50.23529412', TiO2: '14.60'}
           locator:
             page: 16
             pdf_page_index: 15
             table: I
             row: '7'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            column: CaO/SiO2 (wt%) and TiO2 (wt%)
+            note: >-
+              Derived starting composition from the ternary master named in Section II.A.
+              Total Ti as 14.60 wt% TiO2. Split the balance to 100 wt% by CaO/SiO2 mass ratio 0.70
+              (SiO2 = (100 - 14.60) / (1 + 0.70), CaO by difference).
+              Assumptions: nominal master used, Cu and Mo pickup and silica loss excluded, text layer born digital.
         atmosphere:
           state:
             tag: value
@@ -18485,18 +18527,24 @@ species:
             pdf_page_index: 16
             table: II
             row: '8'
-        composition:
+        composition: &master_8
           state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: '30.58461538', SiO2: '54.61538462', TiO2: '14.80'}
           locator:
             page: 16
             pdf_page_index: 15
             table: I
             row: '8'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            column: CaO/SiO2 (wt%) and TiO2 (wt%)
+            note: >-
+              Derived starting composition from the ternary master named in Section II.A.
+              Total Ti as 14.80 wt% TiO2. Split the balance to 100 wt% by CaO/SiO2 mass ratio 0.56
+              (SiO2 = (100 - 14.80) / (1 + 0.56), CaO by difference).
+              Assumptions: nominal master used, Cu and Mo pickup and silica loss excluded, text layer born digital.
         atmosphere:
           state:
             tag: value
@@ -18590,18 +18638,24 @@ species:
             pdf_page_index: 16
             table: II
             row: '9'
-        composition:
+        composition: &master_9
           state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: '43.33552036', SiO2: '35.81447964', TiO2: '20.85'}
           locator:
             page: 16
             pdf_page_index: 15
             table: I
             row: '9'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            column: CaO/SiO2 (wt%) and TiO2 (wt%)
+            note: >-
+              Derived starting composition from the ternary master named in Section II.A.
+              Total Ti as 20.85 wt% TiO2. Split the balance to 100 wt% by CaO/SiO2 mass ratio 1.21
+              (SiO2 = (100 - 20.85) / (1 + 1.21), CaO by difference).
+              Assumptions: nominal master used, Cu and Mo pickup and silica loss excluded, text layer born digital.
         atmosphere:
           state:
             tag: value
@@ -18695,18 +18749,24 @@ species:
             pdf_page_index: 16
             table: II
             row: '10'
-        composition:
+        composition: &master_10
           state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: '39.00000000', SiO2: '39.00000000', TiO2: '22.00'}
           locator:
             page: 16
             pdf_page_index: 15
             table: I
             row: '10'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            column: CaO/SiO2 (wt%) and TiO2 (wt%)
+            note: >-
+              Derived starting composition from the ternary master named in Section II.A.
+              Total Ti as 22.00 wt% TiO2. Split the balance to 100 wt% by CaO/SiO2 mass ratio 1.00
+              (SiO2 = (100 - 22.00) / (1 + 1.00), CaO by difference).
+              Assumptions: nominal master used, Cu and Mo pickup and silica loss excluded, text layer born digital.
         atmosphere:
           state:
             tag: value
@@ -18800,18 +18860,24 @@ species:
             pdf_page_index: 16
             table: II
             row: '11'
-        composition:
+        composition: &master_11
           state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: '33.34285714', SiO2: '44.45714286', TiO2: '22.20'}
           locator:
             page: 16
             pdf_page_index: 15
             table: I
             row: '11'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            column: CaO/SiO2 (wt%) and TiO2 (wt%)
+            note: >-
+              Derived starting composition from the ternary master named in Section II.A.
+              Total Ti as 22.20 wt% TiO2. Split the balance to 100 wt% by CaO/SiO2 mass ratio 0.75
+              (SiO2 = (100 - 22.20) / (1 + 0.75), CaO by difference).
+              Assumptions: nominal master used, Cu and Mo pickup and silica loss excluded, text layer born digital.
         atmosphere:
           state:
             tag: value
@@ -18905,18 +18971,24 @@ species:
             pdf_page_index: 16
             table: II
             row: '12'
-        composition:
+        composition: &master_12
           state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: '28.10769231', SiO2: '50.19230769', TiO2: '21.70'}
           locator:
             page: 16
             pdf_page_index: 15
             table: I
             row: '12'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            column: CaO/SiO2 (wt%) and TiO2 (wt%)
+            note: >-
+              Derived starting composition from the ternary master named in Section II.A.
+              Total Ti as 21.70 wt% TiO2. Split the balance to 100 wt% by CaO/SiO2 mass ratio 0.56
+              (SiO2 = (100 - 21.70) / (1 + 0.56), CaO by difference).
+              Assumptions: nominal master used, Cu and Mo pickup and silica loss excluded, text layer born digital.
         atmosphere:
           state:
             tag: value
@@ -19010,18 +19082,7 @@ species:
             pdf_page_index: 16
             table: II
             row: 1 (24h)
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '1'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_1
         atmosphere:
           state:
             tag: value
@@ -19115,18 +19176,7 @@ species:
             pdf_page_index: 16
             table: II
             row: 2 (24h)
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '2'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_2
         atmosphere:
           state:
             tag: value
@@ -19220,18 +19270,7 @@ species:
             pdf_page_index: 16
             table: II
             row: 5 (24h)
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '5'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_5
         atmosphere:
           state:
             tag: value
@@ -19325,18 +19364,7 @@ species:
             pdf_page_index: 16
             table: II
             row: 6 (24h)
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '6'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_6
         atmosphere:
           state:
             tag: value
@@ -19430,18 +19458,7 @@ species:
             pdf_page_index: 17
             table: III
             row: '1'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '1'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_1
         atmosphere:
           state:
             tag: value
@@ -19548,18 +19565,7 @@ species:
             pdf_page_index: 17
             table: III
             row: '2'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '2'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_2
         atmosphere:
           state:
             tag: value
@@ -19654,18 +19660,7 @@ species:
             pdf_page_index: 17
             table: III
             row: '3'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '3'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_3
         atmosphere:
           state:
             tag: value
@@ -19760,18 +19755,7 @@ species:
             pdf_page_index: 17
             table: III
             row: '4'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '4'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_4
         atmosphere:
           state:
             tag: value
@@ -19867,18 +19851,7 @@ species:
             pdf_page_index: 17
             table: III
             row: '5'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '5'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_5
         atmosphere:
           state:
             tag: value
@@ -19973,18 +19946,7 @@ species:
             pdf_page_index: 17
             table: III
             row: '6'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '6'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_6
         atmosphere:
           state:
             tag: value
@@ -20079,18 +20041,7 @@ species:
             pdf_page_index: 17
             table: III
             row: '7'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '7'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_7
         atmosphere:
           state:
             tag: value
@@ -20185,18 +20136,7 @@ species:
             pdf_page_index: 17
             table: III
             row: '8'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '8'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_8
         atmosphere:
           state:
             tag: value
@@ -20292,18 +20232,7 @@ species:
             pdf_page_index: 17
             table: III
             row: '9'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '9'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_9
         atmosphere:
           state:
             tag: value
@@ -20398,18 +20327,7 @@ species:
             pdf_page_index: 17
             table: III
             row: '10'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '10'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_10
         atmosphere:
           state:
             tag: value
@@ -20504,18 +20422,7 @@ species:
             pdf_page_index: 17
             table: III
             row: '11'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '11'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_11
         atmosphere:
           state:
             tag: value
@@ -20610,18 +20517,7 @@ species:
             pdf_page_index: 17
             table: III
             row: '12'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '12'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_12
         atmosphere:
           state:
             tag: value
@@ -20716,18 +20612,24 @@ species:
             pdf_page_index: 17
             table: III
             row: '13'
-        composition:
+        composition: &master_13
           state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: '27.37340426', SiO2: '20.27659574', TiO2: '52.35'}
           locator:
             page: 16
             pdf_page_index: 15
             table: I
             row: '13'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            column: CaO/SiO2 (wt%) and TiO2 (wt%)
+            note: >-
+              Derived starting composition from the ternary master named in Section II.A.
+              Total Ti as 52.35 wt% TiO2. Split the balance to 100 wt% by CaO/SiO2 mass ratio 1.35
+              (SiO2 = (100 - 52.35) / (1 + 1.35), CaO by difference).
+              Assumptions: nominal master used, Cu and Mo pickup and silica loss excluded, text layer born digital.
         atmosphere:
           state:
             tag: value
@@ -20822,18 +20724,24 @@ species:
             pdf_page_index: 17
             table: III
             row: '14'
-        composition:
+        composition: &master_14
           state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: '24.45000000', SiO2: '24.45000000', TiO2: '51.10'}
           locator:
             page: 16
             pdf_page_index: 15
             table: I
             row: '14'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            column: CaO/SiO2 (wt%) and TiO2 (wt%)
+            note: >-
+              Derived starting composition from the ternary master named in Section II.A.
+              Total Ti as 51.10 wt% TiO2. Split the balance to 100 wt% by CaO/SiO2 mass ratio 1.00
+              (SiO2 = (100 - 51.10) / (1 + 1.00), CaO by difference).
+              Assumptions: nominal master used, Cu and Mo pickup and silica loss excluded, text layer born digital.
         atmosphere:
           state:
             tag: value
@@ -20932,18 +20840,7 @@ species:
             pdf_page_index: 18
             table: IV
             row: '1'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '1'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_1
         atmosphere:
           state:
             tag: value
@@ -21058,18 +20955,7 @@ species:
             pdf_page_index: 18
             table: IV
             row: '2'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '2'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_2
         atmosphere:
           state:
             tag: value
@@ -21172,18 +21058,7 @@ species:
             pdf_page_index: 18
             table: IV
             row: '3'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '3'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_3
         atmosphere:
           state:
             tag: value
@@ -21286,18 +21161,7 @@ species:
             pdf_page_index: 18
             table: IV
             row: '4'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '4'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_4
         atmosphere:
           state:
             tag: value
@@ -21400,18 +21264,7 @@ species:
             pdf_page_index: 18
             table: IV
             row: '5'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '5'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_5
         atmosphere:
           state:
             tag: value
@@ -21514,18 +21367,7 @@ species:
             pdf_page_index: 18
             table: IV
             row: '6'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '6'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_6
         atmosphere:
           state:
             tag: value
@@ -21628,18 +21470,7 @@ species:
             pdf_page_index: 18
             table: IV
             row: '7'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '7'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_7
         atmosphere:
           state:
             tag: value
@@ -21742,18 +21573,7 @@ species:
             pdf_page_index: 18
             table: IV
             row: '8'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '8'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_8
         atmosphere:
           state:
             tag: value
@@ -21856,18 +21676,7 @@ species:
             pdf_page_index: 18
             table: IV
             row: '9'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '9'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_9
         atmosphere:
           state:
             tag: value
@@ -21970,18 +21779,7 @@ species:
             pdf_page_index: 18
             table: IV
             row: '10'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '10'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_10
         atmosphere:
           state:
             tag: value
@@ -22084,18 +21882,7 @@ species:
             pdf_page_index: 18
             table: IV
             row: '11'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '11'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_11
         atmosphere:
           state:
             tag: value
@@ -22198,18 +21985,7 @@ species:
             pdf_page_index: 18
             table: IV
             row: '12'
-        composition:
-          state:
-            tag: unknown
-            reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-              be reconstructed.
-          locator:
-            page: 16
-            pdf_page_index: 15
-            table: I
-            row: '12'
-            column: master composition
-            note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+        composition: *master_12
         atmosphere:
           state:
             tag: value
@@ -22282,7 +22058,7 @@ species:
         - liquidus_composition
         - condensate_composition
         schema_gap: No existing token represents a master-slag starting composition with only a CaO/SiO2 mass ratio
-          and TiO2 wt%. It is not an equilibrated phase result, and the missing oxide amounts cannot be reconstructed.
+          and TiO2 wt%. It is not an equilibrated phase result, and serves only as input to the nominal ternary reconstruction.
         rows:
         - slag: '1'
           CaO_SiO2_mass_ratio_wt_as_printed: '1.25'
@@ -24967,18 +24743,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: '1'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '1'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_1
             atmosphere:
               state:
                 tag: value
@@ -25047,18 +24812,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: '2'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '2'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_2
             atmosphere:
               state:
                 tag: value
@@ -25127,18 +24881,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: '3'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '3'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_3
             atmosphere:
               state:
                 tag: value
@@ -25207,18 +24950,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: '4'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '4'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_4
             atmosphere:
               state:
                 tag: value
@@ -25287,18 +25019,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: '5'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '5'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_5
             atmosphere:
               state:
                 tag: value
@@ -25367,18 +25088,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: '6'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '6'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_6
             atmosphere:
               state:
                 tag: value
@@ -25447,18 +25157,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: '7'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '7'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_7
             atmosphere:
               state:
                 tag: value
@@ -25527,18 +25226,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: '8'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '8'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_8
             atmosphere:
               state:
                 tag: value
@@ -25607,18 +25295,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: '9'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '9'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_9
             atmosphere:
               state:
                 tag: value
@@ -25687,18 +25364,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: '10'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '10'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_10
             atmosphere:
               state:
                 tag: value
@@ -25767,18 +25433,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: '11'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '11'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_11
             atmosphere:
               state:
                 tag: value
@@ -25847,18 +25502,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: '12'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '12'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_12
             atmosphere:
               state:
                 tag: value
@@ -25927,18 +25571,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: 1 (24h)
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '1'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_1
             atmosphere:
               state:
                 tag: value
@@ -26007,18 +25640,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: 2 (24h)
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '2'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_2
             atmosphere:
               state:
                 tag: value
@@ -26087,18 +25709,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: 5 (24h)
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '5'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_5
             atmosphere:
               state:
                 tag: value
@@ -26167,18 +25778,7 @@ species:
                 pdf_page_index: 16
                 table: II
                 row: 6 (24h)
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '6'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_6
             atmosphere:
               state:
                 tag: value
@@ -28213,18 +27813,7 @@ species:
                 pdf_page_index: 17
                 table: III
                 row: '1'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '1'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_1
             atmosphere:
               state:
                 tag: value
@@ -28294,18 +27883,7 @@ species:
                 pdf_page_index: 17
                 table: III
                 row: '2'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '2'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_2
             atmosphere:
               state:
                 tag: value
@@ -28375,18 +27953,7 @@ species:
                 pdf_page_index: 17
                 table: III
                 row: '3'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '3'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_3
             atmosphere:
               state:
                 tag: value
@@ -28456,18 +28023,7 @@ species:
                 pdf_page_index: 17
                 table: III
                 row: '4'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '4'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_4
             atmosphere:
               state:
                 tag: value
@@ -28537,18 +28093,7 @@ species:
                 pdf_page_index: 17
                 table: III
                 row: '5'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '5'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_5
             atmosphere:
               state:
                 tag: value
@@ -28618,18 +28163,7 @@ species:
                 pdf_page_index: 17
                 table: III
                 row: '6'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '6'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_6
             atmosphere:
               state:
                 tag: value
@@ -28699,18 +28233,7 @@ species:
                 pdf_page_index: 17
                 table: III
                 row: '7'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '7'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_7
             atmosphere:
               state:
                 tag: value
@@ -28780,18 +28303,7 @@ species:
                 pdf_page_index: 17
                 table: III
                 row: '8'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '8'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_8
             atmosphere:
               state:
                 tag: value
@@ -28861,18 +28373,7 @@ species:
                 pdf_page_index: 17
                 table: III
                 row: '9'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '9'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_9
             atmosphere:
               state:
                 tag: value
@@ -28942,18 +28443,7 @@ species:
                 pdf_page_index: 17
                 table: III
                 row: '10'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '10'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_10
             atmosphere:
               state:
                 tag: value
@@ -29023,18 +28513,7 @@ species:
                 pdf_page_index: 17
                 table: III
                 row: '11'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '11'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_11
             atmosphere:
               state:
                 tag: value
@@ -29104,18 +28583,7 @@ species:
                 pdf_page_index: 17
                 table: III
                 row: '12'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '12'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_12
             atmosphere:
               state:
                 tag: value
@@ -29185,18 +28653,7 @@ species:
                 pdf_page_index: 17
                 table: III
                 row: '13'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '13'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_13
             atmosphere:
               state:
                 tag: value
@@ -29266,18 +28723,7 @@ species:
                 pdf_page_index: 17
                 table: III
                 row: '14'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '14'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_14
             atmosphere:
               state:
                 tag: value
@@ -30937,18 +30383,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: '1'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '1'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_1
             atmosphere:
               state:
                 tag: value
@@ -31022,18 +30457,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: '2'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '2'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_2
             atmosphere:
               state:
                 tag: value
@@ -31107,18 +30531,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: '3'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '3'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_3
             atmosphere:
               state:
                 tag: value
@@ -31192,18 +30605,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: '4'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '4'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_4
             atmosphere:
               state:
                 tag: value
@@ -31277,18 +30679,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: '5'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '5'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_5
             atmosphere:
               state:
                 tag: value
@@ -31362,18 +30753,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: '6'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '6'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_6
             atmosphere:
               state:
                 tag: value
@@ -31447,18 +30827,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: '7'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '7'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_7
             atmosphere:
               state:
                 tag: value
@@ -31532,18 +30901,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: '8'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '8'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_8
             atmosphere:
               state:
                 tag: value
@@ -31617,18 +30975,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: '9'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '9'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_9
             atmosphere:
               state:
                 tag: value
@@ -31702,18 +31049,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: '10'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '10'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_10
             atmosphere:
               state:
                 tag: value
@@ -31787,18 +31123,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: '11'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '11'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_11
             atmosphere:
               state:
                 tag: value
@@ -31872,18 +31197,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: '12'
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '12'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_12
             atmosphere:
               state:
                 tag: value
@@ -31957,18 +31271,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: 12(2h)
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '12'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_12
             atmosphere:
               state:
                 tag: value
@@ -32042,18 +31345,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: 12(6h)
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '12'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_12
             atmosphere:
               state:
                 tag: value
@@ -32127,18 +31419,7 @@ species:
                 pdf_page_index: 18
                 table: IV
                 row: 12(18h)
-            composition:
-              state:
-                tag: unknown
-                reason: Table I reports only the CaO/SiO2 mass ratio and TiO2 wt%; a complete slag composition cannot
-                  be reconstructed.
-              locator:
-                page: 16
-                pdf_page_index: 15
-                table: I
-                row: '12'
-                column: master composition
-                note: Table I gives only CaO/SiO2 mass ratio and TiO2 wt%; the full slag composition is not printed.
+            composition: *master_12
             atmosphere:
               state:
                 tag: value
