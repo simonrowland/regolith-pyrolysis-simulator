@@ -14,7 +14,7 @@ from typing import Any, BinaryIO
 
 import yaml
 
-from simulator.battery.pins import _UNATTRIBUTED_PIN_COUNT_FIELD
+from simulator.battery.pins import _UNATTRIBUTED_PIN_COUNT_FIELD, _vapour_pins_path
 
 
 REALITY_PANEL_ID = "reality-panel-v1"
@@ -595,7 +595,7 @@ def _reality_panel_identity_input_signature(
         for path in iter_observation_store_paths(directory)
     ]
     paths.extend((ALIASES_PATH, _MANIFEST_PATH))
-    paths.append(root / "data" / "vapour_rail_validation_pins.yaml")
+    paths.append(_vapour_pins_path(root))
     if comparison_path is not None:
         paths.append(comparison_path)
     signature: list[tuple[str, int | None, int | None]] = []
@@ -819,25 +819,10 @@ class _RealityPanelIdentityResolver:
 
     @cached_property
     def _vapour_aliases(self) -> dict[str, dict[str, str]]:
-        from simulator.battery.migrate import REPO_ROOT, load_yaml
-        from simulator.battery.pins import _vapour_pin_identities
+        from simulator.battery.migrate import REPO_ROOT
+        from simulator.battery.pins import _vapour_pin_aliases
 
-        root = self.observation_sources.root or REPO_ROOT
-        evidence = root / "data" / "vapour_rail_validation_pins.yaml"
-        if not evidence.is_file():
-            return {}
-
-        # Only bind aliases backed by the pin evidence. A supplied alias alone
-        # must never make an unrelated synthetic key public.
-        aliases = {}
-        for species, body in load_yaml(evidence).get("species", {}).items():
-            for channel, validation in body.get("validations", {}).items():
-                if "pinned_residual_dex" not in validation:
-                    continue
-                old_key, key, sources = _vapour_pin_identities(species, channel, validation)
-                for alias, source in sources.items():
-                    aliases[alias] = dict.fromkeys((alias, old_key, key), source)
-        return aliases
+        return _vapour_pin_aliases(self.observation_sources.root or REPO_ROOT)
 
     def _matching_sources(
         self,
