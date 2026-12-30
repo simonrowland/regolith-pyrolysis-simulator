@@ -1103,7 +1103,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/optimize/evaluate.py:per_hour_cache': {
         "path": 'simulator/optimize/evaluate.py',
-        "line": 6811,
+        "line": 6807,
         "kind": 'store',
         "name": 'per_hour_cache',
         "carries_disclosure": False,
