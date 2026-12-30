@@ -7647,6 +7647,71 @@ def test_gate_curve_memo_evidence_is_stable_across_lazy_magemin_init(
     )
 
 
+def test_cold_pinned_magemin_evidence_matches_normal_probe(
+    monkeypatch, tmp_path, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    from contextlib import nullcontext
+    import subprocess
+
+    from simulator import engine_local_config
+    from simulator.engine_binding_admission import gate_curve_memo_evidence
+    import simulator.melt_backend.magemin as magemin
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data, feedstocks_data, setpoints_data, enabled=True,
+    )
+    sim._register_freeze_gate_liquid_fraction_providers()
+    provider = sim._chem_registry.fallback_for(ChemistryIntent.GATE_LIQUID_FRACTION)
+    backend = magemin.MAGEMinBackend()
+    binary = tmp_path / 'MAGEMin'
+    binary.write_bytes(b'fixture MAGEMin executable')
+    backend._binary_path = binary
+    provider._backend = backend
+    monkeypatch.setattr(
+        engine_local_config, 'cache_version_for',
+        lambda engine, *, required=False: None,
+    )
+
+    def cold_evidence():
+        monkeypatch.setattr(magemin, '_MAGEMIN_ENGINE_VERSION_CACHE', {})
+        return gate_curve_memo_evidence(
+            sim, {'source': 'gate_liquid_fraction:fallback:magemin-shadow'},
+            include_selected_bindings=False,
+        )
+
+    pin = engine_local_config.load_engine_lock().engines['magemin']
+    banner = pin.reference_version_banner
+    assert banner
+    monkeypatch.setattr(magemin, '_magemin_subprocess_slot', lambda timeout_s: nullcontext())
+    monkeypatch.setattr(
+        magemin.subprocess, 'run',
+        lambda args, **kwargs: subprocess.CompletedProcess(args, 0, banner + '\n'),
+    )
+    normal = cold_evidence()
+    assert normal.producer_evidence != 'evidence-unavailable'
+    assert normal.provenance['runtime_version']['value'] == banner
+
+    monkeypatch.setattr(
+        engine_local_config, 'sha256_file', lambda path: f'sha256:{pin.reference_sha256}',
+    )
+
+    def timed_out(args, **kwargs):
+        raise subprocess.TimeoutExpired(args, timeout=5)
+
+    def no_slot(timeout_s):
+        raise magemin._MAGEMinEngineLifecycleError(
+            'MAGEMinSubprocessSlotTimeout', 'slot timed out',
+        )
+
+    monkeypatch.setattr(magemin.subprocess, 'run', timed_out)
+    timeout = cold_evidence()
+    monkeypatch.setattr(magemin, '_magemin_subprocess_slot', no_slot)
+    for evidence in (timeout, cold_evidence()):
+        assert evidence.identity == normal.identity
+        assert evidence.provenance['runtime_version'] == normal.provenance['runtime_version']
+        assert evidence.producer_evidence == normal.producer_evidence
+
+
 def test_cold_magemin_version_failures_do_not_store_or_reuse_gate_memos(
     monkeypatch,
     tmp_path,
