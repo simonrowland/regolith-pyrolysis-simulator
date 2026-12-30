@@ -8668,7 +8668,7 @@ def test_vapour_evidence_root_invariant(tmp_path: Path, monkeypatch, path: str) 
         # A context built without a root holds the checkout default; its store wins.
         context = score_module.ScoreContext({}, {}, store)
     # The data's own root wins over a different explicit root.
-    explicit_root = tmp_path if path.startswith("other-root-") else root
+    explicit_root = tmp_path if path.startswith(("other-root-", "default-context-")) else root
     empty = _StoreObservations(root=root)
     battery = root / "data" / "battery"
     battery.mkdir(exist_ok=True)
