@@ -1972,12 +1972,17 @@ def test_same_hour_magemin_pin_never_resurrects_a_refused_bulk(
             sim._freeze_gate_curve_record()
         assert not isinstance(fresh_refusal.value.__cause__, MeltCompositionError)
     else:
-        fresh_record = sim._freeze_gate_curve_record()
-        assert len(trace['provider_diagnostics']) == 3
-        assert fresh_record['curve'] != successful
-        assert fresh_record['curve']['gate_provider_refusal']['reason'] in (
-            expected_reasons
-        )
+        # The remembered refusal answers the same bulk without a dispatch.
+        # Without it a live dispatch must refuse again.
+        for disposition, dispatches in (('memo-hit', 2), ('live', 3)):
+            fresh_record = sim._freeze_gate_curve_record()
+            assert fresh_record['disposition'] == disposition
+            assert len(trace['provider_diagnostics']) == dispatches
+            assert fresh_record['curve'] != successful
+            assert fresh_record['curve']['gate_provider_refusal']['reason'] in (
+                expected_reasons
+            )
+            sim._freeze_gate_liquid_fraction_cache = None
 
 
 def test_same_hour_liquid_feo_refresh_propagates_and_retries_refusal(
