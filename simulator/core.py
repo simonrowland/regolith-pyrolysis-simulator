@@ -730,6 +730,7 @@ from simulator.evaporation import (
     EvaporationFluxRefusal,
     EvaporationMixin,
     _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+    _PROJECTED_DROP_ROWS_UNRECORDED,
     attach_evaluated_transport_pO2,
     attach_pre_evaporation_melt_oxide_kg,
     attach_wall_supply_interval_physical_zero,
@@ -1001,6 +1002,20 @@ class _MeltRedoxLiquidusFloorFallback:
         compare=False,
         repr=False,
     )
+
+    @property
+    def composition_projected_notice(self) -> dict[str, Any] | None:
+        if self.reason != _PROJECTED_DROP_ROWS_UNRECORDED:
+            return None
+        return {
+            'kind': 'composition_projected',
+            'reason': self.reason,
+            'bounds_source': 'fallback_floor',
+            'authority': 'extrapolated',
+            'certified_band': {},
+            'dropped_components': [],
+            'dropped_components_unknown': True,
+        }
 
 
 def _liquidus_engine_exceptions() -> tuple[type[BaseException], ...]:
@@ -5179,6 +5194,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             'campaign_hour': int(self.melt.campaign_hour),
             'campaign': self.melt.campaign.name,
         }
+        notice = fallback.composition_projected_notice
+        if notice is not None:
+            diagnostic['composition_projected_notice'] = notice
+            self._record_composition_projected_liquidus_notice(notice)
         self._last_melt_redox_liquidus_gate_diagnostic = dict(diagnostic)
         fallback_diagnostics = getattr(
             self,
@@ -6025,9 +6044,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             except EvaporationFluxRefusal:
                 raise
             except liquidus_provider_failures as exc:
-                # Composition-projected refusals and programming errors
-                # propagate; only typed provider or engine failures use the
-                # floor fallback.
                 reason = str(exc)
                 liquidus_status = _liquidus_status_from_freeze_gate_exception(
                     exc
@@ -6202,6 +6218,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'liquid_fraction': liquid_fraction,
                 'floor_T_C': KRESS91_LIQUID_CALIBRATION_MIN_T_C,
             }
+            projected_notice = curve.composition_projected_notice
+            if projected_notice is not None:
+                self._last_melt_redox_liquid_fraction_diagnostic[
+                    'composition_projected_notice'
+                ] = projected_notice
             if reason:
                 self._last_melt_redox_liquid_fraction_diagnostic.update(
                     reason=reason, upper_bound=True,

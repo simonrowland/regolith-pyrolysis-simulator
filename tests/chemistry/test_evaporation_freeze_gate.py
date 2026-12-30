@@ -3905,25 +3905,26 @@ def test_cold_live_fill_invalid_projection_propagates_typed_refusal(
     assert exc.value.diagnostic['bounds_source'] == 'refused'
 
 
-def test_invalid_projected_notice_missing_is_typed_refusal(
+@pytest.mark.parametrize('silica_wt_pct', [50.0, 20.0])
+def test_projected_drop_rows_missing_predicts_and_flags_floor(
     monkeypatch,
     vapor_pressure_data,
     feedstocks_data,
     setpoints_data,
+    silica_wt_pct,
 ):
-    """A projection name with no drop rows is a typed refusal, not a failed run.
+    """Both fraction reads must succeed even without a parseable drop notice."""
+    from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
+    from tests.chemistry.test_liquid_feo_current_domain import _liquid_feo_bulk
 
-    FALSIFIABILITY: raise RuntimeError from the empty-ladder branch in
-    ``_freeze_gate_curve`` and this raises RuntimeError. Route the same
-    branch through ``_melt_redox_liquidus_floor_fallback`` and the empty
-    fallback summary fails.
-    """
     sim = _build_freeze_gate_sim(
         vapor_pressure_data,
         feedstocks_data,
         setpoints_data,
         enabled=True,
+        liquid_fraction_provider='magemin',
     )
+    _liquid_feo_bulk(sim, silica_wt_pct)
     diagnostic = {
         'backend_status': 'out_of_domain',
         'backend_status_reason': 'composition_projected',
@@ -3936,15 +3937,28 @@ def test_invalid_projected_notice_missing_is_typed_refusal(
     sim.backend.find_liquidus_solidus = None
     sim.melt.temperature_C = 1500.0
 
-    with pytest.raises(EvaporationFluxRefusal, match='composition_projected') as exc:
-        sim._melt_redox_liquid_fraction_factor(1500.0 + 273.15)
-
-    assert not isinstance(exc.value, RuntimeError)
-    assert exc.value.diagnostic['reason_refused'] == (
-        'freeze_gate_no_liquidus_authority'
-    )
-    assert exc.value.diagnostic['bounds_source'] == 'refused'
-    assert sim._melt_redox_liquidus_gate_fallback_summary() == {}
+    temperature_K = sim.melt.temperature_C + CELSIUS_TO_KELVIN_OFFSET
+    floor = sim._establish_melt_redox_gate_authority_for_current_hour()
+    assert sim._melt_redox_liquid_fraction_factor(
+        temperature_K, gate_authority=floor,
+    ) == 1.0
+    fraction = sim._last_melt_redox_liquid_fraction_diagnostic
+    flag = fraction['composition_projected_notice']
+    assert flag['reason'] == 'composition_projected_drop_rows_unrecorded'
+    assert flag['bounds_source'] == 'fallback_floor'
+    assert flag['authority'] == 'extrapolated'
+    assert flag['dropped_components_unknown'] is True
+    assert sim._freeze_gate_liquid_fraction_factor(gate_authority=floor) == 1.0
+    assert sim._last_freeze_gate_diagnostic['composition_projected_notice'] == flag
+    assert sim.composition_projected_liquidus_run_notice()['notices'] == [flag]
+    summary = sim._melt_redox_liquidus_gate_fallback_summary()
+    assert summary['recent'][-1]['composition_projected_notice'] == flag
+    if silica_wt_pct == 20.0:
+        assert fraction['upper_bound'] is True
+        diagnostic = sim._apply_fe_redox_respeciation(gate_authority=floor)
+        assert diagnostic['reason'] == 'no_admissible_liquidus_authority'
+    else:
+        assert 'upper_bound' not in fraction
 
 
 @pytest.mark.parametrize('mass_fraction', [None, float('nan'), float('inf')])
