@@ -343,7 +343,7 @@ def project_session(session: SimSession) -> RunExecution:
     # objects while sharing the read-only history and engine objects.
     sim = copy.copy(session.simulator)
     sim.record = copy.copy(sim.record)
-    sim.cost_ledger = copy.deepcopy(sim.cost_ledger)
+    sim.cost_ledger = sim.cost_ledger.detached_copy()
     execution = RunExecution(
         session=session,
         simulator=sim,

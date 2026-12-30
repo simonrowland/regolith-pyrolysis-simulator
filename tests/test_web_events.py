@@ -7123,7 +7123,15 @@ def test_web_export_keeps_failed_cost_summary_out_of_live_ledger(monkeypatch):
     projector, session = _web_export_session()
     session.advance()
     live = session.simulator.cost_ledger
+    # A real run's ledger holds lots, whose provenance is a read-only mapping.
+    assert live.seed_external_material(
+        account="reservoir.reagent.C", species="C", quantity_kg=1.0,
+    ) is not None
     before = live.warnings
+    payload = web_events._full_runner_payload(session, projector=projector, status="ok")
+    rollup = json.dumps(payload["run_metadata"]["cost_rollup_diagnostic"])
+    assert "reservoir.reagent.C" in rollup
+    assert live.warnings == before
 
     def fail(**_kwargs):
         raise RuntimeError("cost summary unavailable")
