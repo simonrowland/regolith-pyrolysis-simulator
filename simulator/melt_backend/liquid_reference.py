@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from decimal import Decimal
+from functools import lru_cache
 
 from simulator.physical_constants import GAS_CONSTANT_DECIMAL
 
@@ -88,23 +89,41 @@ def _canonical_log10_activity(
 
 
 
-def vapour_factor(parent: str, temperature_K: float, version: str, digest: str):
-    """Return a single-cation multiplier, target table and any missing basis."""
-    import openimcc
+@lru_cache(maxsize=256)
+def _solved_vapour_factor(parent: str, temperature_K: float, version: str, digest: str):
+    """Exact inputs only. Every pO2 trial at one temperature asks for the same offset."""
     from openimcc.liquid_reference import NoJANAFLiquidReference, parent_liquid_standard
 
-    try:
-        profile = melt_profile(version, digest)
-        standard = parent_liquid_standard(parent, profile)
-        _, offset, _ = liquid_offset(
-            parent, temperature_K, profile, standard, standard.standard_id
+    profile = melt_profile(version, digest)
+    standard = parent_liquid_standard(parent, profile)
+    _, offset, _ = liquid_offset(
+        parent, temperature_K, profile, standard, standard.standard_id
+    )
+    if isinstance(offset, NoJANAFLiquidReference):
+        raise ValueError(f"no JANAF liquid for {standard.standard_id}")
+    # a_JANAF/a_pack = exp((G_pack - G_JANAF)/RT), dimensionless.
+    # At 2200 K FeO(l) +3.7 kJ/mol gives about 1.22 times the activity.
+    shift = single_cation_offset(parent, Decimal(str(offset.value_J_per_mol)))
+    dex = _canonical_log10_activity(Decimal(0), Decimal(str(temperature_K)), shift)
+    notice = None
+    if offset.authority == "extrapolated" and shift:
+        notice = (
+            "openimcc_liquid_standard_offset_extrapolated",
+            f"{parent} offset {standard.standard_id} to {offset.janaf_table_id} at "
+            f"{temperature_K:g} K is outside its certified range "
+            f"{standard.certified_T_K} K",
         )
-        if isinstance(offset, NoJANAFLiquidReference):
-            raise ValueError(f"no JANAF liquid for {standard.standard_id}")
-        # a_JANAF/a_pack = exp((G_pack - G_JANAF)/RT), dimensionless.
-        # At 2200 K FeO(l) +3.7 kJ/mol gives about 1.22 times the activity.
-        shift = single_cation_offset(parent, Decimal(str(offset.value_J_per_mol)))
-        dex = _canonical_log10_activity(Decimal(0), Decimal(str(temperature_K)), shift)
-        return 10.0 ** float(dex), offset.janaf_table_id, None
+    return 10.0 ** float(dex), offset.janaf_table_id, notice
+
+
+def vapour_factor(parent: str, temperature_K: float, version: str, digest: str):
+    """Return a single-cation multiplier, target table and any (code, reason) notice."""
+    import openimcc
+
+    try:
+        return _solved_vapour_factor(parent, temperature_K, version, digest)
     except (LookupError, openimcc.ImccRefusal, OSError, RuntimeError, ValueError) as exc:
-        return 1.0, "pack_native", f"{type(exc).__name__}: {exc}"
+        return 1.0, "pack_native", (
+            "openimcc_liquid_standard_offset_unavailable",
+            f"{parent} kept on pack_native liquid standard: {type(exc).__name__}: {exc}",
+        )

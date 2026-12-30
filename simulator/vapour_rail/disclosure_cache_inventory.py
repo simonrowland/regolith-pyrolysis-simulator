@@ -697,6 +697,14 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "carries_disclosure": False,
         "how": 'Pure loader or identity digest. It never evaluates a vapour law, so a cached value cannot carry a disclosure.',
     },
+    'lru:simulator/melt_backend/liquid_reference.py:_solved_vapour_factor': {
+        "path": 'simulator/melt_backend/liquid_reference.py',
+        "line": 93,
+        "kind": 'lru',
+        "name": '_solved_vapour_factor',
+        "carries_disclosure": False,
+        "how": 'Liquid-standard offset, no vapour law. Its own extrapolation notice is part of the value, and failures raise uncached.',
+    },
     'lru:simulator/melt_backend/openimcc_bridge.py:_load_pack': {
         "path": 'simulator/melt_backend/openimcc_bridge.py',
         "line": 970,

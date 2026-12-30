@@ -1422,16 +1422,16 @@ def _vapour_value(authority: dict[str, Any], parent: str, native: float) -> floa
     """Translate a native single-cation activity or gamma at the use temperature."""
     from simulator.melt_backend.liquid_reference import vapour_factor
 
-    factor, standard, reason = vapour_factor(
+    factor, standard, notice = vapour_factor(
         parent, authority["temperature_K"], authority["openimcc_pack_version"],
         authority["openimcc_pack_digest"],
     )
     authority.setdefault("vapour_liquid_standard", {})[parent] = standard
-    if reason:
+    if notice:
+        code, message = notice
         authority["notices"].append({
-            "code": "openimcc_liquid_standard_offset_unavailable",
-            "type": "typed_notice", "authority": "extrapolated", "parent": parent,
-            "message": f"{parent} kept on pack_native liquid standard: {reason}",
+            "code": code, "type": "typed_notice", "authority": "extrapolated",
+            "parent": parent, "message": message,
         })
     return native * factor
 

@@ -2884,11 +2884,32 @@ def test_unavailable_liquid_offset_is_disclosed(monkeypatch):
     def missing(*args):
         raise ValueError("no liquid reference")
 
+    from simulator.melt_backend.liquid_reference import _solved_vapour_factor
+
+    _solved_vapour_factor.cache_clear()
     monkeypatch.setattr(liquid_reference, "parent_liquid_standard_offset", missing)
     diagnostic = _provider().dispatch(_request(BASE_MELT_MOL, 2000.)).diagnostic
+    assert _solved_vapour_factor.cache_info().currsize == 0  # a failure is not kept
     authority = diagnostic["high_t_melt_activity"]
     assert diagnostic["activities"]["Fe"] == authority["openimcc_activities_by_oxide"]["FeO"]
     assert any(n["code"] == "openimcc_liquid_standard_offset_unavailable"
+               and n["parent"] == "FeO" for n in authority["notices"])
+
+
+def test_vapour_offset_is_solved_once_per_exact_temperature_and_flagged():
+    from simulator.melt_backend.liquid_reference import _solved_vapour_factor
+
+    _solved_vapour_factor.cache_clear()
+    for po2 in (1e-6, 1e-7, 1e-8):
+        authority = _provider().dispatch(
+            _request(BASE_MELT_MOL, 2000.0, pO2_bar=po2, intrinsic_fO2_log=-6)
+        ).diagnostic["high_t_melt_activity"]
+    solved = _solved_vapour_factor.cache_info().misses
+    assert solved == len(authority["vapour_liquid_standard"])
+    _provider().dispatch(_request(BASE_MELT_MOL, math.nextafter(2000.0, math.inf)))
+    assert _solved_vapour_factor.cache_info().misses == 2 * solved
+    # FeO(l) is certified at 1649-1766 K only.
+    assert any(n["code"] == "openimcc_liquid_standard_offset_extrapolated"
                and n["parent"] == "FeO" for n in authority["notices"])
 
 
