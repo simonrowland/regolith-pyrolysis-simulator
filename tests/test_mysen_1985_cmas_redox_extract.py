@@ -53,6 +53,14 @@ def _render_pins(document: dict) -> None:
     assert len(wet) == 6
     assert len(moss) == 6
     assert table2[0]["sample_code_as_published"] == "CASIF5"
+    for index in (58, 67):
+        assert table2[index]["sample_code_as_published"] == "MASVIIF5"
+    for index in (58, 67):
+        assert table2[index]["sample_code_as_published"] == "MASVIIF5"
+    for index in (58, 67):
+        assert table2[index]["sample_code_as_published"] == "MASVIIF5"
+    for index in (58, 67):
+        assert table2[index]["sample_code_as_published"] == "MASVIIF5"
     assert table2[0]["value_as_published"] == "0.556"
     assert observations["mysen_1985_table2_mossbauer_fe3_sumfe"]["locator"]["page"] == 6
     assert observations["mysen_1985_table2_mossbauer_fe3_sumfe"]["locator"]["table"] == "2"
@@ -147,13 +155,14 @@ def test_mysen_isolated_migration_preserves_rows_conditions_and_identity() -> No
         {"composition", "fO2_Pa", "temperature_K", "total_pressure_Pa", "valence_basis"}
     )
 
-    for row in table2:
+    points = _source_observations(source)["mysen_1985_table2_mossbauer_fe3_sumfe"]["values"]["points"]
+    for row, point in zip(table2, points, strict=True):
         assert row.evidence.class_.value is EvidenceClass.MEASURED_REDUCED
         assert row.identity.temperature_K.is_value
         assert row.identity.fO2_Pa.is_value
         assert row.identity.total_pressure_Pa.is_value
         assert row.identity.species.phase.value is Phase.GLASS
-        assert row.identity.composition is not None and row.identity.composition.is_unknown
+        assert row.identity.composition is not None
         assert profile_for(row.identity).required == required_axes
         conditions = row.point_conditions
         assert conditions is not None
@@ -169,8 +178,27 @@ def test_mysen_isolated_migration_preserves_rows_conditions_and_identity() -> No
         assert conditions["T_C"].state.is_value
         assert conditions["fO2_log"].state.is_value
         assert conditions["total_pressure_Pa"].state.is_value
-        assert conditions["composition"].state.is_unknown
-        assert conditions["composition"].locator.page == 3
+        code = point["sample_code_as_published"]
+        if code in {"CASV_B", "CASVF10"}:
+            assert row.identity.composition.is_unknown
+            assert conditions["composition"].state.is_unknown
+        else:
+            assert row.identity.composition.is_value
+            composition = conditions["composition"]
+            assert composition.state.value == row.identity.composition.value
+            assert composition.state.value.basis == "derived_composition"
+            assert composition.locator.page in (3, 9)
+            assert "Assumptions:" in composition.locator.note
+            assert "Pt wire" in composition.locator.note
+            if composition.locator.page == 3:
+                assert "±" in composition.locator.note
+            charge = point["point_conditions"]["composition"]["state"]["value"]
+            assert charge["amount_basis"] == "mass_percent"
+            wt = {k: Decimal(v) for k, v in charge["components"].items()}
+            assert set(wt) == {"CaO" if code.startswith("CAS") else "MgO", "SiO2", "Al2O3", "Fe2O3"}
+            assert sum(wt.values()) == 100
+            assert wt["Fe2O3"] == (10 if code.endswith("F10") else 5)
+        assert row.value.point == Decimal(point["value_as_published"])
         assert conditions["quench_state"].state.value == "not_stated"
         assert conditions["quench_state"].locator.page == 2
 
