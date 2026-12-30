@@ -327,7 +327,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'class:simulator/reduced_real_determinism.py:PT1PersistentEquilibriumStore': {
         "path": 'simulator/reduced_real_determinism.py',
-        "line": 5246,
+        "line": 5247,
         "kind": 'class',
         "name": 'PT1PersistentEquilibriumStore',
         "carries_disclosure": True,
@@ -775,7 +775,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/reduced_real_determinism.py:_source_module_digest': {
         "path": 'simulator/reduced_real_determinism.py',
-        "line": 9778,
+        "line": 9789,
         "kind": 'lru',
         "name": '_source_module_digest',
         "carries_disclosure": False,
@@ -991,7 +991,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:rates_cache': {
         "path": 'simulator/core.py',
-        "line": 8399,
+        "line": 8408,
         "kind": 'store',
         "name": 'rates_cache',
         "carries_disclosure": False,
@@ -1119,7 +1119,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/reduced_real_determinism.py:physics_bucket_entries': {
         "path": 'simulator/reduced_real_determinism.py',
-        "line": 1540,
+        "line": 1541,
         "kind": 'store',
         "name": 'physics_bucket_entries',
         "carries_disclosure": False,
@@ -1399,7 +1399,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:published_cache': {
         "path": 'simulator/core.py',
-        "line": 5784,
+        "line": 5793,
         "kind": 'store',
         "name": 'published_cache',
         "carries_disclosure": False,
@@ -1439,7 +1439,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/reduced_real_determinism.py:_entries': {
         "path": 'simulator/reduced_real_determinism.py',
-        "line": 1539,
+        "line": 1540,
         "kind": 'store',
         "name": '_entries',
         "carries_disclosure": True,

@@ -17,6 +17,7 @@ import sqlite3
 import subprocess
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import datetime
 from datetime import timezone
 from decimal import Decimal
@@ -6084,17 +6085,27 @@ class PT1PersistentEquilibriumStore:
         assert admitted is not None
         return admitted.entry, admitted.decoded_payload
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        """Commit or roll back like ``with connection``, then close the handle.
+
+        ``with connection`` alone never closes it. A caught read error keeps its
+        frame, and so the open file, until garbage collection runs.
+        """
         timeout_sec = self._shard_busy_timeout_ms / 1000.0
         conn = sqlite3.connect(self.db_path, timeout=timeout_sec)
-        conn.row_factory = sqlite3.Row
-        conn.execute(f"PRAGMA busy_timeout={int(self._shard_busy_timeout_ms)}")
-        if self.read_only_base_db_path is not None:
-            journal_mode = str(conn.execute("PRAGMA main.journal_mode").fetchone()[0])
-            if journal_mode.lower() != "wal":
-                conn.execute("PRAGMA main.journal_mode=WAL")
-        self._attach_read_only_base(conn)
-        return conn
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute(f"PRAGMA busy_timeout={int(self._shard_busy_timeout_ms)}")
+            if self.read_only_base_db_path is not None:
+                journal_mode = str(conn.execute("PRAGMA main.journal_mode").fetchone()[0])
+                if journal_mode.lower() != "wal":
+                    conn.execute("PRAGMA main.journal_mode=WAL")
+            self._attach_read_only_base(conn)
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _attach_read_only_base(self, conn: sqlite3.Connection) -> None:
         if self.read_only_base_db_path is None:
