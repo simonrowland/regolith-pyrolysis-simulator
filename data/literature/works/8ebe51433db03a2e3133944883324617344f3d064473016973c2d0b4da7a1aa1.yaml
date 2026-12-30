@@ -1,0 +1,32 @@
+schema_version: battery_work.v2.1
+work:
+  work_id: 8ebe51433db03a2e3133944883324617344f3d064473016973c2d0b4da7a1aa1
+  citation: Fredrik Dahl, Jenny Brandberg, and Du Sichen (2006). “Characterization of Melting of Some Slags in the Al2O3-CaO-MgO-SiO2
+    Quaternary System.” ISIJ International, 46(4), 614–616.
+  source_ids:
+  - dahl-2006-isij-46-614_origin
+  source_files:
+    corpus_repo: regolith-corpus
+    corpus_commit:
+      tag: value
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
+    files:
+    - asset_id: pdf:dahl-2006-isij-46-614_origin
+      role: pdf
+      path: raw/dahl-2006-isij-46-614_origin/dahl-2006-isij-46-614_origin.pdf
+      sha256:
+        tag: value
+        value: b56250e9ba6ecb6318dfd156b01ba8bbc319dc4befe578c31f4231903530c2d7
+    - asset_id: pdftotext:dahl-2006-isij-46-614_origin
+      role: pdftotext
+      path: text/dahl-2006-isij-46-614_origin
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: unknown:dahl-2006-isij-46-614_origin
+      role: pdftotext
+      path: unknown
+      sha256:
+        tag: unknown
+        reason: INDEX does not give an unmatched-layer asset
+experiments: []

@@ -1,0 +1,2769 @@
+schema_version: battery_observations.v2.1
+sources:
+- data/literature/extracts/rankin-wright-1915-ajs-cao-al2o3-sio2.yaml
+observations:
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r10_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1572.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 10
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1572.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 10
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1299'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 10
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 10
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r11_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1632.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 11
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1632.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 11
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1359'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 11
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 11
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r12_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1818.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 12
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1818.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 12
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1545'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 12
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 12
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r13_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1820.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 13
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1820.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 13
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1547'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 13
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 13
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r14_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1785.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 14
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1785.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 14
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1512'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 14
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 14
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r15_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1825.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 15
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1825.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 15
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1552'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 15
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 15
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r16_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1658.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 16
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1658.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 16
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1385'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 16
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 16
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r17_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1589.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 17
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1589.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 17
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1316'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 17
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 17
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r18_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1623.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 18
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1623.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 18
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1350'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 18
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 18
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r1_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1709.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 1
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1709.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 1
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1436'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 1
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 1
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r2_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1728.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 2
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1728.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 2
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1455'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 2
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 2
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r3_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '2338.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 3
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '2338.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 3
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '2065'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 3
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 3
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r4_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1668.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 4
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1668.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 4
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1395'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 4
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 4
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r5_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1673.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 5
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1673.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 5
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1400'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 5
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 5
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r6_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1863.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 6
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1863.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 6
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1590'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 6
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 6
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r7_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1973.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 7
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1973.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 7
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1700'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 7
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 7
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r8_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1883.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 8
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1883.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 8
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1610'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 8
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 8
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tB_r9_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '2083.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 77
+    published_page: 77
+    table: B
+    note: Table B row 9
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '2083.15'
+      locator:
+        page: 77
+        published_page: 77
+        table: B
+        note: Table B row 9
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1810'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 9
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 77
+              published_page: 77
+              table: B
+              note: Table B row 9
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tC_r1_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1748.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 78
+    published_page: 78
+    table: C
+    note: Table C row 1
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1748.15'
+      locator:
+        page: 78
+        published_page: 78
+        table: C
+        note: Table C row 1
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1475'
+            locator:
+              page: 78
+              published_page: 78
+              table: C
+              note: Table C row 1
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 78
+              published_page: 78
+              table: C
+              note: Table C row 1
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tC_r2_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1808.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 78
+    published_page: 78
+    table: C
+    note: Table C row 2
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1808.15'
+      locator:
+        page: 78
+        published_page: 78
+        table: C
+        note: Table C row 2
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1535'
+            locator:
+              page: 78
+              published_page: 78
+              table: C
+              note: Table C row 2
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 78
+              published_page: 78
+              table: C
+              note: Table C row 2
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tD_r1_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1443.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 78
+    published_page: 78
+    table: D
+    note: Table D row 1
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1443.15'
+      locator:
+        page: 78
+        published_page: 78
+        table: D
+        note: Table D row 1
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1170'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 1
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 1
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tD_r2_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1618.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 78
+    published_page: 78
+    table: D
+    note: Table D row 2
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1618.15'
+      locator:
+        page: 78
+        published_page: 78
+        table: D
+        note: Table D row 2
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1345'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 2
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 2
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tD_r3_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1583.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 78
+    published_page: 78
+    table: D
+    note: Table D row 3
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1583.15'
+      locator:
+        page: 78
+        published_page: 78
+        table: D
+        note: Table D row 3
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1310'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 3
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 3
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tD_r4_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1778.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 78
+    published_page: 78
+    table: D
+    note: Table D row 4
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1778.15'
+      locator:
+        page: 78
+        published_page: 78
+        table: D
+        note: Table D row 4
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1505'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 4
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 4
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tD_r5_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1538.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 78
+    published_page: 78
+    table: D
+    note: Table D row 5
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1538.15'
+      locator:
+        page: 78
+        published_page: 78
+        table: D
+        note: Table D row 5
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1265'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 5
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 5
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tD_r6_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1653.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 78
+    published_page: 78
+    table: D
+    note: Table D row 6
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1653.15'
+      locator:
+        page: 78
+        published_page: 78
+        table: D
+        note: Table D row 6
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1380'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 6
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 6
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tD_r7_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1608.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 78
+    published_page: 78
+    table: D
+    note: Table D row 7
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1608.15'
+      locator:
+        page: 78
+        published_page: 78
+        table: D
+        note: Table D row 7
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1335'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 7
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 7
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tD_r8_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1608.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 78
+    published_page: 78
+    table: D
+    note: Table D row 8
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1608.15'
+      locator:
+        page: 78
+        published_page: 78
+        table: D
+        note: Table D row 8
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1335'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 8
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 78
+              published_page: 78
+              table: D
+              note: Table D row 8
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tE_r1_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1785.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 79
+    published_page: 79
+    table: E
+    note: Table E row 1
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1785.15'
+      locator:
+        page: 79
+        published_page: 79
+        table: E
+        note: Table E row 1
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1512'
+            locator:
+              page: 79
+              published_page: 79
+              table: E
+              note: Table E row 1
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 79
+              published_page: 79
+              table: E
+              note: Table E row 1
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tE_r2_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1653.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 79
+    published_page: 79
+    table: E
+    note: Table E row 2
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1653.15'
+      locator:
+        page: 79
+        published_page: 79
+        table: E
+        note: Table E row 2
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1380'
+            locator:
+              page: 79
+              published_page: 79
+              table: E
+              note: Table E row 2
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 79
+              published_page: 79
+              table: E
+              note: Table E row 2
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tE_r3_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1608.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 79
+    published_page: 79
+    table: E
+    note: Table E row 3
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1608.15'
+      locator:
+        page: 79
+        published_page: 79
+        table: E
+        note: Table E row 3
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1335'
+            locator:
+              page: 79
+              published_page: 79
+              table: E
+              note: Table E row 3
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 79
+              published_page: 79
+              table: E
+              note: Table E row 3
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tE_r4_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1748.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 79
+    published_page: 79
+    table: E
+    note: Table E row 4
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1748.15'
+      locator:
+        page: 79
+        published_page: 79
+        table: E
+        note: Table E row 4
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1475'
+            locator:
+              page: 79
+              published_page: 79
+              table: E
+              note: Table E row 4
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 79
+              published_page: 79
+              table: E
+              note: Table E row 4
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tE_r5_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1728.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 79
+    published_page: 79
+    table: E
+    note: Table E row 5
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1728.15'
+      locator:
+        page: 79
+        published_page: 79
+        table: E
+        note: Table E row 5
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1455'
+            locator:
+              page: 79
+              published_page: 79
+              table: E
+              note: Table E row 5
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 79
+              published_page: 79
+              table: E
+              note: Table E row 5
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tE_r6_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '1743.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 79
+    published_page: 79
+    table: E
+    note: Table E row 6
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1743.15'
+      locator:
+        page: 79
+        published_page: 79
+        table: E
+        note: Table E row 6
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1470'
+            locator:
+              page: 79
+              published_page: 79
+              table: E
+              note: Table E row 6
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 79
+              published_page: 79
+              table: E
+              note: Table E row 6
+        output_unit: K
+        references: []
+- observation_id: rankin-wright-1915-ajs-cao-al2o3-sio2::rankin_wright_1915_tE_r7_invariant
+  experiment_id: bfdf61fccf9842c433e507e8fff9e8efe6fa2fccaba499c27e543dadfc4fdb31::rankin-wright-1915-ajs-cao-al2o3-sio2
+  identity:
+    quantity:
+      tag: unknown
+      reason: row type is a curation label, not a statement of the observable
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    temperature_K:
+      tag: value
+      value: '2173.15'
+  value:
+    kind: unavailable
+    unavailable_reason: declared quantity is unknown; row type is a curation label, not a statement of the observable; refusing
+      to pick a number
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: rankin-wright-1915-ajs-cao-al2o3-sio2
+  locator:
+    page: 79
+    published_page: 79
+    table: E
+    note: Table E row 7
+  read_from: pdf:rankin-wright-1915-ajs-cao-al2o3-sio2
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 79
+        published_page: 79
+        table: E
+        note: Table E row 7
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 79
+              published_page: 79
+              table: E
+              note: Table E row 7
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 79
+              published_page: 79
+              table: E
+              note: Table E row 7
+        output_unit: K
+        references: []
