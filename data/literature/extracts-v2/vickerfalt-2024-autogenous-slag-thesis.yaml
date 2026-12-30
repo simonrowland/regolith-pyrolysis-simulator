@@ -16322,8 +16322,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.02811647458382049997216190635'
+        - - Al2O3
+          - '0.002059629672504072353731156951'
+        - - CaO
+          - '0.0155143820104499156949924202'
+        - - MgO
+          - '0.01352223104406510520047637952'
+        - - SiO2
+          - '0.01597789724214836143335053176'
+        - - TiO2
+          - '0.002379014587115757841357290428'
+        - - V2O3
+          - '0.001401120896717373899119295436'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -16371,7 +16391,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.10; column_header=Al2O3, wt%; printed_cell=5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210
+      g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_10_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210
+      g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_10_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -16414,6 +16455,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.02811647458382049997216190635'
+          - - Al2O3
+            - '0.002059629672504072353731156951'
+          - - CaO
+            - '0.0155143820104499156949924202'
+          - - MgO
+            - '0.01352223104406510520047637952'
+          - - SiO2
+            - '0.01597789724214836143335053176'
+          - - TiO2
+            - '0.002379014587115757841357290428'
+          - - V2O3
+            - '0.001401120896717373899119295436'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.210 g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.10
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_10_slag_cao
@@ -16458,8 +16533,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.02811647458382049997216190635'
+        - - Al2O3
+          - '0.002059629672504072353731156951'
+        - - CaO
+          - '0.0155143820104499156949924202'
+        - - MgO
+          - '0.01352223104406510520047637952'
+        - - SiO2
+          - '0.01597789724214836143335053176'
+        - - TiO2
+          - '0.002379014587115757841357290428'
+        - - V2O3
+          - '0.001401120896717373899119295436'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -16507,7 +16602,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.10; column_header=CaO, wt%; printed_cell=32
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210
+      g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_10_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210
+      g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_10_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -16550,6 +16666,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.02811647458382049997216190635'
+          - - Al2O3
+            - '0.002059629672504072353731156951'
+          - - CaO
+            - '0.0155143820104499156949924202'
+          - - MgO
+            - '0.01352223104406510520047637952'
+          - - SiO2
+            - '0.01597789724214836143335053176'
+          - - TiO2
+            - '0.002379014587115757841357290428'
+          - - V2O3
+            - '0.001401120896717373899119295436'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.210 g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.10
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_10_slag_feo
@@ -16594,8 +16744,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.02811647458382049997216190635'
+        - - Al2O3
+          - '0.002059629672504072353731156951'
+        - - CaO
+          - '0.0155143820104499156949924202'
+        - - MgO
+          - '0.01352223104406510520047637952'
+        - - SiO2
+          - '0.01597789724214836143335053176'
+        - - TiO2
+          - '0.002379014587115757841357290428'
+        - - V2O3
+          - '0.001401120896717373899119295436'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -16643,7 +16813,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.10; column_header=FeO, wt%; printed_cell=21
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210
+      g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_10_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210
+      g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_10_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -16686,6 +16877,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.02811647458382049997216190635'
+          - - Al2O3
+            - '0.002059629672504072353731156951'
+          - - CaO
+            - '0.0155143820104499156949924202'
+          - - MgO
+            - '0.01352223104406510520047637952'
+          - - SiO2
+            - '0.01597789724214836143335053176'
+          - - TiO2
+            - '0.002379014587115757841357290428'
+          - - V2O3
+            - '0.001401120896717373899119295436'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.210 g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.10
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_10_slag_mgo
@@ -16730,8 +16955,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.02811647458382049997216190635'
+        - - Al2O3
+          - '0.002059629672504072353731156951'
+        - - CaO
+          - '0.0155143820104499156949924202'
+        - - MgO
+          - '0.01352223104406510520047637952'
+        - - SiO2
+          - '0.01597789724214836143335053176'
+        - - TiO2
+          - '0.002379014587115757841357290428'
+        - - V2O3
+          - '0.001401120896717373899119295436'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -16779,7 +17024,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.10; column_header=MgO, wt%; printed_cell=8
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210
+      g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_10_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210
+      g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_10_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -16822,6 +17088,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.02811647458382049997216190635'
+          - - Al2O3
+            - '0.002059629672504072353731156951'
+          - - CaO
+            - '0.0155143820104499156949924202'
+          - - MgO
+            - '0.01352223104406510520047637952'
+          - - SiO2
+            - '0.01597789724214836143335053176'
+          - - TiO2
+            - '0.002379014587115757841357290428'
+          - - V2O3
+            - '0.001401120896717373899119295436'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.210 g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.10
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_10_slag_sio2
@@ -16866,8 +17166,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.02811647458382049997216190635'
+        - - Al2O3
+          - '0.002059629672504072353731156951'
+        - - CaO
+          - '0.0155143820104499156949924202'
+        - - MgO
+          - '0.01352223104406510520047637952'
+        - - SiO2
+          - '0.01597789724214836143335053176'
+        - - TiO2
+          - '0.002379014587115757841357290428'
+        - - V2O3
+          - '0.001401120896717373899119295436'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -16915,7 +17235,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.10; column_header=SiO2, wt%; printed_cell=28
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210
+      g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_10_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210
+      g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_10_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -16958,6 +17299,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.02811647458382049997216190635'
+          - - Al2O3
+            - '0.002059629672504072353731156951'
+          - - CaO
+            - '0.0155143820104499156949924202'
+          - - MgO
+            - '0.01352223104406510520047637952'
+          - - SiO2
+            - '0.01597789724214836143335053176'
+          - - TiO2
+            - '0.002379014587115757841357290428'
+          - - V2O3
+            - '0.001401120896717373899119295436'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.210 g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.10
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_10_slag_tio2
@@ -17002,8 +17377,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.02811647458382049997216190635'
+        - - Al2O3
+          - '0.002059629672504072353731156951'
+        - - CaO
+          - '0.0155143820104499156949924202'
+        - - MgO
+          - '0.01352223104406510520047637952'
+        - - SiO2
+          - '0.01597789724214836143335053176'
+        - - TiO2
+          - '0.002379014587115757841357290428'
+        - - V2O3
+          - '0.001401120896717373899119295436'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -17051,7 +17446,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.10; column_header=TiO2, wt%; printed_cell=5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210
+      g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_10_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210
+      g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_10_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -17094,6 +17510,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.02811647458382049997216190635'
+          - - Al2O3
+            - '0.002059629672504072353731156951'
+          - - CaO
+            - '0.0155143820104499156949924202'
+          - - MgO
+            - '0.01352223104406510520047637952'
+          - - SiO2
+            - '0.01597789724214836143335053176'
+          - - TiO2
+            - '0.002379014587115757841357290428'
+          - - V2O3
+            - '0.001401120896717373899119295436'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.210 g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.10
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_10_slag_v2o3
@@ -17138,8 +17588,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.02811647458382049997216190635'
+        - - Al2O3
+          - '0.002059629672504072353731156951'
+        - - CaO
+          - '0.0155143820104499156949924202'
+        - - MgO
+          - '0.01352223104406510520047637952'
+        - - SiO2
+          - '0.01597789724214836143335053176'
+        - - TiO2
+          - '0.002379014587115757841357290428'
+        - - V2O3
+          - '0.001401120896717373899119295436'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -17187,7 +17657,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.10; column_header=V2O3, wt%; printed_cell=1
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210
+      g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_10_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.210
+      g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_10_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -17230,6 +17721,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.02811647458382049997216190635'
+          - - Al2O3
+            - '0.002059629672504072353731156951'
+          - - CaO
+            - '0.0155143820104499156949924202'
+          - - MgO
+            - '0.01352223104406510520047637952'
+          - - SiO2
+            - '0.01597789724214836143335053176'
+          - - TiO2
+            - '0.002379014587115757841357290428'
+          - - V2O3
+            - '0.001401120896717373899119295436'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.10 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.210 g corresponds to approximately 1.40 mmol V2O3 or 1.15 mmol V2O5, a difference of 0.25 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.10
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_8_slag_al2o3
@@ -17274,8 +17799,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.007029118645955124993040476588'
+        - - Al2O3
+          - '0.003089444508756108530596735426'
+        - - CaO
+          - '0.02336073613067745926487364421'
+        - - MgO
+          - '0.02046943231441048034934497817'
+        - - SiO2
+          - '0.02405006407802539819915783167'
+        - - TiO2
+          - '0.003568521880673636762035935641'
+        - - V2O3
+          - '0.002101681345076060848678943155'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -17323,7 +17868,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.8; column_header=Al2O3, wt%; printed_cell=5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315
+      g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_8_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315
+      g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_8_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -17366,6 +17932,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.007029118645955124993040476588'
+          - - Al2O3
+            - '0.003089444508756108530596735426'
+          - - CaO
+            - '0.02336073613067745926487364421'
+          - - MgO
+            - '0.02046943231441048034934497817'
+          - - SiO2
+            - '0.02405006407802539819915783167'
+          - - TiO2
+            - '0.003568521880673636762035935641'
+          - - V2O3
+            - '0.002101681345076060848678943155'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.315 g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.8
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_8_slag_cao
@@ -17410,8 +18010,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.007029118645955124993040476588'
+        - - Al2O3
+          - '0.003089444508756108530596735426'
+        - - CaO
+          - '0.02336073613067745926487364421'
+        - - MgO
+          - '0.02046943231441048034934497817'
+        - - SiO2
+          - '0.02405006407802539819915783167'
+        - - TiO2
+          - '0.003568521880673636762035935641'
+        - - V2O3
+          - '0.002101681345076060848678943155'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -17459,7 +18079,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.8; column_header=CaO, wt%; printed_cell=35
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315
+      g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_8_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315
+      g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_8_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -17502,6 +18143,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.007029118645955124993040476588'
+          - - Al2O3
+            - '0.003089444508756108530596735426'
+          - - CaO
+            - '0.02336073613067745926487364421'
+          - - MgO
+            - '0.02046943231441048034934497817'
+          - - SiO2
+            - '0.02405006407802539819915783167'
+          - - TiO2
+            - '0.003568521880673636762035935641'
+          - - V2O3
+            - '0.002101681345076060848678943155'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.315 g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.8
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_8_slag_feo
@@ -17546,8 +18221,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.007029118645955124993040476588'
+        - - Al2O3
+          - '0.003089444508756108530596735426'
+        - - CaO
+          - '0.02336073613067745926487364421'
+        - - MgO
+          - '0.02046943231441048034934497817'
+        - - SiO2
+          - '0.02405006407802539819915783167'
+        - - TiO2
+          - '0.003568521880673636762035935641'
+        - - V2O3
+          - '0.002101681345076060848678943155'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -17595,7 +18290,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.8; column_header=FeO, wt%; printed_cell=9
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315
+      g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_8_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315
+      g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_8_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -17638,6 +18354,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.007029118645955124993040476588'
+          - - Al2O3
+            - '0.003089444508756108530596735426'
+          - - CaO
+            - '0.02336073613067745926487364421'
+          - - MgO
+            - '0.02046943231441048034934497817'
+          - - SiO2
+            - '0.02405006407802539819915783167'
+          - - TiO2
+            - '0.003568521880673636762035935641'
+          - - V2O3
+            - '0.002101681345076060848678943155'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.315 g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.8
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_8_slag_mgo
@@ -17682,8 +18432,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.007029118645955124993040476588'
+        - - Al2O3
+          - '0.003089444508756108530596735426'
+        - - CaO
+          - '0.02336073613067745926487364421'
+        - - MgO
+          - '0.02046943231441048034934497817'
+        - - SiO2
+          - '0.02405006407802539819915783167'
+        - - TiO2
+          - '0.003568521880673636762035935641'
+        - - V2O3
+          - '0.002101681345076060848678943155'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -17731,7 +18501,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.8; column_header=MgO, wt%; printed_cell=12
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315
+      g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_8_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315
+      g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_8_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -17774,6 +18565,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.007029118645955124993040476588'
+          - - Al2O3
+            - '0.003089444508756108530596735426'
+          - - CaO
+            - '0.02336073613067745926487364421'
+          - - MgO
+            - '0.02046943231441048034934497817'
+          - - SiO2
+            - '0.02405006407802539819915783167'
+          - - TiO2
+            - '0.003568521880673636762035935641'
+          - - V2O3
+            - '0.002101681345076060848678943155'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.315 g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.8
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_8_slag_sio2
@@ -17818,8 +18643,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.007029118645955124993040476588'
+        - - Al2O3
+          - '0.003089444508756108530596735426'
+        - - CaO
+          - '0.02336073613067745926487364421'
+        - - MgO
+          - '0.02046943231441048034934497817'
+        - - SiO2
+          - '0.02405006407802539819915783167'
+        - - TiO2
+          - '0.003568521880673636762035935641'
+        - - V2O3
+          - '0.002101681345076060848678943155'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -17867,7 +18712,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.8; column_header=SiO2, wt%; printed_cell=30
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315
+      g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_8_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315
+      g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_8_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -17910,6 +18776,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.007029118645955124993040476588'
+          - - Al2O3
+            - '0.003089444508756108530596735426'
+          - - CaO
+            - '0.02336073613067745926487364421'
+          - - MgO
+            - '0.02046943231441048034934497817'
+          - - SiO2
+            - '0.02405006407802539819915783167'
+          - - TiO2
+            - '0.003568521880673636762035935641'
+          - - V2O3
+            - '0.002101681345076060848678943155'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.315 g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.8
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_8_slag_tio2
@@ -17954,8 +18854,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.007029118645955124993040476588'
+        - - Al2O3
+          - '0.003089444508756108530596735426'
+        - - CaO
+          - '0.02336073613067745926487364421'
+        - - MgO
+          - '0.02046943231441048034934497817'
+        - - SiO2
+          - '0.02405006407802539819915783167'
+        - - TiO2
+          - '0.003568521880673636762035935641'
+        - - V2O3
+          - '0.002101681345076060848678943155'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -18003,7 +18923,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.8; column_header=TiO2, wt%; printed_cell=6
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315
+      g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_8_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315
+      g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_8_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -18046,6 +18987,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.007029118645955124993040476588'
+          - - Al2O3
+            - '0.003089444508756108530596735426'
+          - - CaO
+            - '0.02336073613067745926487364421'
+          - - MgO
+            - '0.02046943231441048034934497817'
+          - - SiO2
+            - '0.02405006407802539819915783167'
+          - - TiO2
+            - '0.003568521880673636762035935641'
+          - - V2O3
+            - '0.002101681345076060848678943155'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.315 g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.8
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_8_slag_v2o3
@@ -18090,8 +19065,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.007029118645955124993040476588'
+        - - Al2O3
+          - '0.003089444508756108530596735426'
+        - - CaO
+          - '0.02336073613067745926487364421'
+        - - MgO
+          - '0.02046943231441048034934497817'
+        - - SiO2
+          - '0.02405006407802539819915783167'
+        - - TiO2
+          - '0.003568521880673636762035935641'
+        - - V2O3
+          - '0.002101681345076060848678943155'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -18139,7 +19134,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.8; column_header=V2O3, wt%; printed_cell=2
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315
+      g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_8_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.315
+      g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_8_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -18182,6 +19198,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.007029118645955124993040476588'
+          - - Al2O3
+            - '0.003089444508756108530596735426'
+          - - CaO
+            - '0.02336073613067745926487364421'
+          - - MgO
+            - '0.02046943231441048034934497817'
+          - - SiO2
+            - '0.02405006407802539819915783167'
+          - - TiO2
+            - '0.003568521880673636762035935641'
+          - - V2O3
+            - '0.002101681345076060848678943155'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.8 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.315 g corresponds to approximately 2.10 mmol V2O3 or 1.73 mmol V2O5, a difference of 0.37 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.8
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_9_slag_al2o3
@@ -18226,8 +19276,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.01405823729191024998608095318'
+        - - Al2O3
+          - '0.002746172896672096471641542601'
+        - - CaO
+          - '0.02068584268059988759332322694'
+        - - MgO
+          - '0.0181123461691147280666931322'
+        - - SiO2
+          - '0.02138708120433400462693274304'
+        - - TiO2
+          - '0.003130282351468102422838540036'
+        - - V2O3
+          - '0.001868161195623165198825727248'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -18275,7 +19345,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.9; column_header=Al2O3, wt%; printed_cell=5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280
+      g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_9_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280
+      g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_9_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -18318,6 +19409,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.01405823729191024998608095318'
+          - - Al2O3
+            - '0.002746172896672096471641542601'
+          - - CaO
+            - '0.02068584268059988759332322694'
+          - - MgO
+            - '0.0181123461691147280666931322'
+          - - SiO2
+            - '0.02138708120433400462693274304'
+          - - TiO2
+            - '0.003130282351468102422838540036'
+          - - V2O3
+            - '0.001868161195623165198825727248'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.280 g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.9
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_9_slag_cao
@@ -18362,8 +19487,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.01405823729191024998608095318'
+        - - Al2O3
+          - '0.002746172896672096471641542601'
+        - - CaO
+          - '0.02068584268059988759332322694'
+        - - MgO
+          - '0.0181123461691147280666931322'
+        - - SiO2
+          - '0.02138708120433400462693274304'
+        - - TiO2
+          - '0.003130282351468102422838540036'
+        - - V2O3
+          - '0.001868161195623165198825727248'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -18411,7 +19556,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.9; column_header=CaO, wt%; printed_cell=35
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280
+      g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_9_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280
+      g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_9_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -18454,6 +19620,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.01405823729191024998608095318'
+          - - Al2O3
+            - '0.002746172896672096471641542601'
+          - - CaO
+            - '0.02068584268059988759332322694'
+          - - MgO
+            - '0.0181123461691147280666931322'
+          - - SiO2
+            - '0.02138708120433400462693274304'
+          - - TiO2
+            - '0.003130282351468102422838540036'
+          - - V2O3
+            - '0.001868161195623165198825727248'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.280 g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.9
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_9_slag_feo
@@ -18498,8 +19698,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.01405823729191024998608095318'
+        - - Al2O3
+          - '0.002746172896672096471641542601'
+        - - CaO
+          - '0.02068584268059988759332322694'
+        - - MgO
+          - '0.0181123461691147280666931322'
+        - - SiO2
+          - '0.02138708120433400462693274304'
+        - - TiO2
+          - '0.003130282351468102422838540036'
+        - - V2O3
+          - '0.001868161195623165198825727248'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -18547,7 +19767,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.9; column_header=FeO, wt%; printed_cell=14
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280
+      g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_9_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280
+      g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_9_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -18590,6 +19831,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.01405823729191024998608095318'
+          - - Al2O3
+            - '0.002746172896672096471641542601'
+          - - CaO
+            - '0.02068584268059988759332322694'
+          - - MgO
+            - '0.0181123461691147280666931322'
+          - - SiO2
+            - '0.02138708120433400462693274304'
+          - - TiO2
+            - '0.003130282351468102422838540036'
+          - - V2O3
+            - '0.001868161195623165198825727248'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.280 g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.9
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_9_slag_mgo
@@ -18634,8 +19909,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.01405823729191024998608095318'
+        - - Al2O3
+          - '0.002746172896672096471641542601'
+        - - CaO
+          - '0.02068584268059988759332322694'
+        - - MgO
+          - '0.0181123461691147280666931322'
+        - - SiO2
+          - '0.02138708120433400462693274304'
+        - - TiO2
+          - '0.003130282351468102422838540036'
+        - - V2O3
+          - '0.001868161195623165198825727248'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -18683,7 +19978,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.9; column_header=MgO, wt%; printed_cell=11
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280
+      g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_9_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280
+      g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_9_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -18726,6 +20042,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.01405823729191024998608095318'
+          - - Al2O3
+            - '0.002746172896672096471641542601'
+          - - CaO
+            - '0.02068584268059988759332322694'
+          - - MgO
+            - '0.0181123461691147280666931322'
+          - - SiO2
+            - '0.02138708120433400462693274304'
+          - - TiO2
+            - '0.003130282351468102422838540036'
+          - - V2O3
+            - '0.001868161195623165198825727248'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.280 g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.9
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_9_slag_sio2
@@ -18770,8 +20120,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.01405823729191024998608095318'
+        - - Al2O3
+          - '0.002746172896672096471641542601'
+        - - CaO
+          - '0.02068584268059988759332322694'
+        - - MgO
+          - '0.0181123461691147280666931322'
+        - - SiO2
+          - '0.02138708120433400462693274304'
+        - - TiO2
+          - '0.003130282351468102422838540036'
+        - - V2O3
+          - '0.001868161195623165198825727248'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -18819,7 +20189,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.9; column_header=SiO2, wt%; printed_cell=30
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280
+      g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_9_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280
+      g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_9_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -18862,6 +20253,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.01405823729191024998608095318'
+          - - Al2O3
+            - '0.002746172896672096471641542601'
+          - - CaO
+            - '0.02068584268059988759332322694'
+          - - MgO
+            - '0.0181123461691147280666931322'
+          - - SiO2
+            - '0.02138708120433400462693274304'
+          - - TiO2
+            - '0.003130282351468102422838540036'
+          - - V2O3
+            - '0.001868161195623165198825727248'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.280 g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.9
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_9_slag_tio2
@@ -18906,8 +20331,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.01405823729191024998608095318'
+        - - Al2O3
+          - '0.002746172896672096471641542601'
+        - - CaO
+          - '0.02068584268059988759332322694'
+        - - MgO
+          - '0.0181123461691147280666931322'
+        - - SiO2
+          - '0.02138708120433400462693274304'
+        - - TiO2
+          - '0.003130282351468102422838540036'
+        - - V2O3
+          - '0.001868161195623165198825727248'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -18955,7 +20400,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.9; column_header=TiO2, wt%; printed_cell=4
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280
+      g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_9_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280
+      g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_9_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -18998,6 +20464,40 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.01405823729191024998608095318'
+          - - Al2O3
+            - '0.002746172896672096471641542601'
+          - - CaO
+            - '0.02068584268059988759332322694'
+          - - MgO
+            - '0.0181123461691147280666931322'
+          - - SiO2
+            - '0.02138708120433400462693274304'
+          - - TiO2
+            - '0.003130282351468102422838540036'
+          - - V2O3
+            - '0.001868161195623165198825727248'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.280 g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.9
   provenance:
     printed_phase: l
 - observation_id: vickerfalt-2024-autogenous-slag-thesis::vickerfalt_thesis_table6_s1_9_slag_v2o3
@@ -19042,8 +20542,28 @@ observations:
       tag: not_applicable
       reason: profile equilibrium_phase_composition does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: slag_metal_charge
+        components:
+        - - FeO
+          - '0.01405823729191024998608095318'
+        - - Al2O3
+          - '0.002746172896672096471641542601'
+        - - CaO
+          - '0.02068584268059988759332322694'
+        - - MgO
+          - '0.0181123461691147280666931322'
+        - - SiO2
+          - '0.02138708120433400462693274304'
+        - - TiO2
+          - '0.003130282351468102422838540036'
+        - - V2O3
+          - '0.001868161195623165198825727248'
+        - - Fe
+          - '0.01790670606142000179067060614'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -19091,7 +20611,28 @@ observations:
         pdf_page_index: 29
         table: '6'
         note: row_label=S1.9; column_header=V2O3, wt%; printed_cell=2
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280
+      g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_9_synthetic_slag
+  - kind: stated_default
+    affected_quantities:
+    - equilibrium_phase_composition
+    reason: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index 18)
+      names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i / M_i, 0.280
+      g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide. Section 2.2.2 adds
+      1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+    origin: vickerfalt_thesis_s1_9_synthetic_slag
+    stated_default:
+      axis: vanadium_oxide_basis
+      assumed_value: V2O3
+      original_reason: Section 2.2.2 names V2O5 while Table 2 labels the column V2O3.
+      basis: Table 2 specifies the nominal starting composition for each sample.
   source_id: vickerfalt-2024-autogenous-slag-thesis
   locator:
     page: 30
@@ -19134,5 +20675,39 @@ observations:
         section: 2.2.2 Study of phase relationship
         note: Argon was used for synthetic autogenous slag. The furnace reached atmospheric pressure, then heated at 1.5 K/min
           to 1873 K for 12 h before oil quenching.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: slag_metal_charge
+          components:
+          - - FeO
+            - '0.01405823729191024998608095318'
+          - - Al2O3
+            - '0.002746172896672096471641542601'
+          - - CaO
+            - '0.02068584268059988759332322694'
+          - - MgO
+            - '0.0181123461691147280666931322'
+          - - SiO2
+            - '0.02138708120433400462693274304'
+          - - TiO2
+            - '0.003130282351468102422838540036'
+          - - V2O3
+            - '0.001868161195623165198825727248'
+          - - Fe
+            - '0.01790670606142000179067060614'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 19
+        published_page: 8
+        pdf_page_index: 18
+        table: '2'
+        note: 'Assumptions: S1.9 uses the nominal Table 2 V2O3 basis by default. Section 2.2.2 (printed page 8, PDF index
+          18) names V2O5 for the same mixture. The weighed oxide is unresolved. With m_i = 5 g × wt_i / 100 and n_i = m_i
+          / M_i, 0.280 g corresponds to approximately 1.87 mmol V2O3 or 1.54 mmol V2O5, a difference of 0.33 mmol of oxide.
+          Section 2.2.2 adds 1 g metallic Fe separately, so n_Fe = 1 g / M_Fe.'
+        record: S1.9
   provenance:
     printed_phase: l

@@ -48,6 +48,7 @@ import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
@@ -63,11 +64,12 @@ from scripts.seed_reduced_real_cache import payload_count, seed_cache
 from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
 from simulator.optimize.evalspec import current_code_version
 from simulator.optimize.recipe import RecipeSchema
+from simulator.optimize.results_store import _decode_result_payload
 from simulator.grind_preflight import (
     GrindSourceGateError,
     assert_grind_feedstock_stage0_route_coverage,
     assert_strict_vapor_config,
-    assert_strict_vapor_result_store,
+    assert_strict_vapor_result_store as _assert_strict_vapor_result_store,
 )
 from simulator.reduced_real_determinism import (
     ControlQuantization,
@@ -86,6 +88,10 @@ from simulator.interpolation_uncertainty import (
     ranked_table_drain,
 )
 
+
+assert_strict_vapor_result_store = partial(
+    _assert_strict_vapor_result_store, decode_result_payload=_decode_result_payload
+)
 
 _LOGGER = logging.getLogger(__name__)
 _ACTIVE_CHILDREN: set[subprocess.Popen[Any]] = set()

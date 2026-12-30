@@ -5913,6 +5913,17 @@ def test_aithala_locators_resolve_to_their_pdf_asset():
 # rows and removes 5. Green's unchanged 52,292 ceiling admits that recount,
 # and 0 green rows gain warnings. The 52 car-new rows are unchanged, so
 # 52,282 + 52 = 52,334.
+# controller ruling b1307-restack-1: green recount at b877d66d69 is 52,286;
+# between d89649a90c and b877d66d69, cengizler-thesis-mno-activities adds 4
+# newly uncovered rows (green's 52,292 ceiling admits them). The 52 car-new
+# rows are unchanged (rankin-wright-1915 35, shornikov-1997 11, shults-1995 6),
+# so 52,286 + 52 = 52,338.
+# Uncovered extracts: green has 645 (cengizler-thesis-mno-activities is new),
+# and rankin-wright-1915-ajs-cao-al2o3-sio2 is the one car-new uncovered
+# extract (0 -> 35 rows), so 645 + 1 = 646.
+# On the landing batch 1120baad3e the recount is 52,292: Gaillard 2003 goes
+# from 32 to 38 uncovered rows. The 52 car-new rows are unchanged, so
+# 52,292 + 52 = 52,344. Extracts stay 646 and samples stay 3,881.
 # rankin-wright-1915-ajs-cao-al2o3-sio2: species.CaO.observations[
 #   rankin_wright_1915_tB_r1_invariant, rankin_wright_1915_tB_r2_invariant,
 #   rankin_wright_1915_tB_r3_invariant, rankin_wright_1915_tB_r4_invariant,
@@ -5957,8 +5968,8 @@ def test_aithala_locators_resolve_to_their_pdf_asset():
 #     shornikov_1997_cao_al2o3_t3_ca3al2o6_ref16].values.T_fus_as_printed
 #   species.CaAl12O19.observations[
 #     shornikov_1997_cao_al2o3_t3_caal12o19_ref30].values.T_fus_as_printed
-_UNCOVERED_OBSERVATIONS_CEILING = 52334
-_UNCOVERED_EXTRACTS_CEILING = 645
+_UNCOVERED_OBSERVATIONS_CEILING = 52344
+_UNCOVERED_EXTRACTS_CEILING = 646
 # The seven reviewed pureres reservoir pins add no unattested samples to
 # b280's 3879 census. The two R106zf-3 Shornikov rows add two more; the
 # four t-2067 Richter starting-material pins are source-attested.
@@ -6037,7 +6048,9 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   = 15245 on the accepted b289 tree. The merged-tree validator key-set probe
 #   measured 15859 total: 614 additions (228 Jung, 60 Morizane, 326 Park),
 #   no removed baseline keys, and no source ids outside those three.
-_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 15859
+#   + 1160 Cengizler Table X CSV pins (six per row except four illegible ratios/basicities).
+#   +    3 Gaillard Table 4 and 5 cells (7/2, 9/2-gl and 4/8).
+_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 17022
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -17028,8 +17041,9 @@ def test_gaillard_iron_addition_notice_names_the_omitted_default_and_feot_basis(
                     added_points.append((species, source_row, point))
                 elif str(products).startswith("#"):
                     glass_only_points.append((species, source_row, point))
-    assert len(added_points) == 60
-    assert len(glass_only_points) == 36
+    # Table 4 activities plus the Table 5 redox samples with known charges.
+    assert len(added_points) == 60 + 20
+    assert len(glass_only_points) == 36 + 22
 
     result = _migrate_real_extract(tmp_path / "current", name, extract_doc=doc)
     assert result.validation is not None

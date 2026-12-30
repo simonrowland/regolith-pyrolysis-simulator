@@ -117,24 +117,7 @@ def _without_reality_panels(text: str) -> str:
 def _expected_fixture_certified_counts() -> tuple[
     dict[tuple[str, str], int], dict[tuple[str, str, str], int]
 ]:
-    from simulator.battery.compilation_tier import (
-        _compilation_engines_for_pair,
-        is_compilation_evidence,
-    )
-    from simulator.battery.score import is_compilation_source
-
     context, engine, fixture_residuals, _candidates = _streaming_score_fixture()
-    def reaches_score_engine(residual) -> bool:
-        observation = context.observations[residual.reference]
-        origin = context.origins.get(residual.reference)
-        if not (
-            is_compilation_evidence(observation)
-            or is_compilation_source(observation.source_id, origin)
-        ):
-            return True
-        identity = observation.identity
-        return engine in _compilation_engines_for_pair((engine,), identity)
-
     certified = {
         residual.reference
         for residual in score_mod._measured_residuals(
@@ -144,12 +127,12 @@ def _expected_fixture_certified_counts() -> tuple[
         )
         if residual.numeric is not None and residual.rail is not None
     }
+    # Empty thermochemistry routes now reach the writer. They are numeric
+    # membership of the all-numeric tier and are not measured-certified.
     numeric = [
         residual
         for residual in fixture_residuals.values()
-        if residual.numeric is not None
-        and residual.rail is not None
-        and reaches_score_engine(residual)
+        if residual.numeric is not None and residual.rail is not None
     ]
     aggregate_counts = {
         (rail.value, engine.value): sum(
@@ -263,14 +246,31 @@ def _assert_certified_counts_match_fixture(
     )
 
 
-# Route pin: gas ΔfG and entropy rows routed away from Internal Analytical are no longer emitted.
+# Empty thermochemistry routes reach the writer. This fixture stubs compile,
+# so those rows are the authored residuals, not an engine result.
 PIN_RESIDUAL_JSONL = """\
 {"experiments":7001,"hard_issues":1685,"kind":"battery_store_stamp","observations":186648,"queue":124428,"revision":"2043bca61","rows_in":91208,"works":785}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-derived-00::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"0"},"rail":"thermochemistry","reference":"fixture-derived-00","score_eligible":false,"source_relation":"unknown","status":"no_band"}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-derived-01::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"0"},"rail":"thermochemistry","reference":"fixture-derived-01","score_eligible":false,"source_relation":"unknown","status":"no_band"}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-derived-02::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"0"},"rail":"thermochemistry","reference":"fixture-derived-02","score_eligible":false,"source_relation":"unknown","status":"no_band"}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-derived-03::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"1"},"rail":"thermochemistry","reference":"fixture-derived-03","score_eligible":false,"source_relation":"unknown","status":"no_band"}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-derived-04::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"1"},"rail":"thermochemistry","reference":"fixture-derived-04","score_eligible":false,"source_relation":"unknown","status":"no_band"}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-derived-05::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"2"},"rail":"thermochemistry","reference":"fixture-derived-05","score_eligible":false,"source_relation":"unknown","status":"no_band"}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-derived-06::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"2"},"rail":"thermochemistry","reference":"fixture-derived-06","score_eligible":false,"source_relation":"unknown","status":"no_band"}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-derived-07::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"3"},"rail":"thermochemistry","reference":"fixture-derived-07","score_eligible":false,"source_relation":"unknown","status":"no_band"}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-derived-08::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"4"},"rail":"thermochemistry","reference":"fixture-derived-08","score_eligible":false,"source_relation":"unknown","status":"no_band"}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-derived-09::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"50"},"rail":"thermochemistry","reference":"fixture-derived-09","score_eligible":false,"source_relation":"unknown","status":"no_band"}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-no-band::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"7"},"rail":"thermochemistry","reference":"fixture-no-band","score_eligible":false,"source_relation":"unknown","status":"no_band"}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-non-dex-dimensionless-band::internal-analytical","notices":[],"numeric":{"decision_band":{"band_basis":"derived_scatter","rule":"printed_1sigma: source-printed uncertainty","unit":"dimensionless","value":"0.231"},"operation":"absolute","unit":"dimensionless","value":"3"},"rail":"thermochemistry","reference":"fixture-non-dex-dimensionless-band","score_eligible":false,"source_relation":"unknown","status":"match"}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-printed::internal-analytical","notices":[],"numeric":{"decision_band":{"band_basis":"derived_scatter","rule":"printed_1sigma: source-printed uncertainty","unit":"kJ_per_declared_mol_basis","value":"2"},"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"1"},"rail":"thermochemistry","reference":"fixture-printed","score_eligible":false,"source_relation":"unknown","status":"match"}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-scaled-max-first::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"J_per_declared_mol_basis_per_K","value":"0.24"},"rail":"thermochemistry","reference":"fixture-scaled-max-first","score_eligible":false,"source_relation":"unknown","status":"no_band"}
+{"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-scaled-max-second::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"J_per_declared_mol_basis_per_K","value":"-0.24"},"rail":"thermochemistry","reference":"fixture-scaled-max-second","score_eligible":false,"source_relation":"unknown","status":"no_band"}
 {"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-measured-refusal::internal-analytical","notices":[],"rail":"vapour","reference":"fixture-measured-refusal","refusal":{"check_refs":[],"detail":{"reason":"fixture_unavailable"},"reason":"unsupported"},"score_eligible":false,"source_relation":"unknown","status":"refused"}
 {"candidate":"fixture-vapour-candidate","candidate_observation":{"admission":{"decided_by":{"date":"2026-09-13","evidence":{"page":1,"table":"I"},"worker":"test"},"reason":"canonical","status":"admitted"},"derivation":{"inputs":["raw-1"],"output_unit":"Pa","parameters":[],"references":[],"relation":"model"},"derived_from":["raw-1"],"evidence":{"class":{"tag":"value","value":"model_derived"},"model":"gibbs-duhem"},"experiment_id":"exp-1","identity":{"composition":{"reason":"pure-component p_sat","tag":"not_applicable"},"exposure":{"reason":"pure-component p_sat","tag":"not_applicable"},"fO2_Pa":{"reason":"pure-component p_sat","tag":"not_applicable"},"formation_elements":{"reason":"pure-component p_sat","tag":"not_applicable"},"per":{"reason":"pure-component p_sat","tag":"not_applicable"},"quantity":{"tag":"value","value":"p_sat"},"reaction":{"reason":"pure-component p_sat","tag":"not_applicable"},"reference_state":{"reason":"pure-component p_sat","tag":"not_applicable"},"reservoir":{"tag":"value","value":{"charge":{"tag":"value","value":0},"formula":"Na","phase":{"tag":"value","value":"l"}}},"sample_mass_kg":{"reason":"pure-component p_sat","tag":"not_applicable"},"species":{"charge":{"tag":"value","value":0},"formula":"Na","phase":{"tag":"value","value":"g"}},"standard_pressure_Pa":{"reason":"pure-component p_sat","tag":"not_applicable"},"subtype":{"reason":"pure-component p_sat","tag":"not_applicable"},"sweep_gas":{"reason":"pure-component p_sat","tag":"not_applicable"},"temperature_K":{"tag":"value","value":"1156"},"total_pressure_Pa":{"reason":"pure-component p_sat","tag":"not_applicable"},"wall":{"reason":"pure-component p_sat","tag":"not_applicable"}},"locator":{"page":1,"table":"I"},"notices":[],"observation_id":"fixture-vapour-candidate","point_conditions":{"temperature_K":{"locator":{"page":1,"table":"I"},"state":{"tag":"value","value":"1156"}}},"read_from":"pdf-1","source_id":"work-1","uncertainty":{"kind":"none"},"value":{"approximate":false,"kind":"point","point":"0.6"}},"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-measured-vapour::internal-analytical","notices":[],"numeric":{"decision_band":{"band_basis":"derived_scatter","rule":"measured fixture band","unit":"dimensionless","value":"1"},"operation":"dex","unit":"dimensionless","value":"0.5"},"rail":"vapour","reference":"fixture-measured-vapour","score_eligible":true,"source_relation":"unknown","status":"match"}
 """
 
-# Route pin: routed-away compilation engine pairs are summarized, removing their refusal strata.
+# Empty thermochemistry routes reach the writer. Certified-count columns
+# are stripped before comparison.
 PIN_SUMMARY_JSON = """\
 {
   "assumed_band": {
@@ -390,20 +390,69 @@ PIN_SUMMARY_JSON = """\
     },
     {
       "engine": "internal-analytical",
-      "flag_class_counts": {},
+      "flag_class_counts": {
+        "unflagged": 15
+      },
       "iqr_dex": null,
       "median_abs_dex": null,
       "median_dex": null,
-      "metric_strata": [],
-      "n": 0,
+      "metric_strata": [
+        {
+          "iqr": "0.24000",
+          "label": "absolute (J_per_declared_mol_basis_per_K)",
+          "median": "0.000",
+          "median_abs": "0.240",
+          "n": 2,
+          "operation": "absolute",
+          "quantity": "quantity_unknown",
+          "rms": "0.240",
+          "unit": "J_per_declared_mol_basis_per_K"
+        },
+        {
+          "iqr": null,
+          "label": "absolute (dimensionless)",
+          "median": "3",
+          "median_abs": "3",
+          "n": 1,
+          "operation": "absolute",
+          "quantity": "quantity_unknown",
+          "rms": "3",
+          "unit": "dimensionless"
+        },
+        {
+          "iqr": "2.50",
+          "label": "absolute (kJ_per_declared_mol_basis)",
+          "median": "1.5",
+          "median_abs": "1.5",
+          "n": 12,
+          "operation": "absolute",
+          "quantity": "quantity_unknown",
+          "rms": "14.67707963685782644757773530",
+          "unit": "kJ_per_declared_mol_basis"
+        }
+      ],
+      "n": 15,
       "n_dex": 0,
       "n_flagged": 0,
-      "n_inside_band": 0,
-      "n_no_band": 0,
+      "n_inside_band": 2,
+      "n_no_band": 13,
       "n_score_eligible": 0,
       "rail": "thermochemistry",
       "rms_dex": null,
-      "sources": [],
+      "sources": [
+        {
+          "flag_class_counts": {},
+          "n_flagged": 0,
+          "n_numeric": 14,
+          "source_id": "nist-janaf-4th"
+        },
+        {
+          "flag_class_counts": {},
+          "n_flagged": 0,
+          "n_numeric": 1,
+          "source_id": "other-compilation"
+        }
+      ],
       "tier": "all_numeric"
     },
     {
@@ -826,22 +875,92 @@ PIN_SUMMARY_JSON = """\
     {
       "band_width_dex": null,
       "data_scatter_ratio": null,
-      "decision_strata": [],
+      "decision_strata": [
+        {
+          "band_derived_n": null,
+          "band_kind": "no_band",
+          "band_value": [],
+          "bias_to_scatter_ratio": null,
+          "engine": "internal-analytical",
+          "family": "compilations-janaf",
+          "mad": "0.240",
+          "match_count": 0,
+          "max_abs_residual": "0.240",
+          "mismatch_count": 0,
+          "n": 2,
+          "no_band_count": 2,
+          "no_band_reason": null,
+          "quantity": "S",
+          "relation": "unknown",
+          "signed_median_residual": "0.000",
+          "tail_in_count": null,
+          "tail_out_count": null,
+          "unit": "J_per_declared_mol_basis_per_K"
+        },
+        {
+          "band_derived_n": null,
+          "band_kind": "printed_1sigma",
+          "band_value": [
+            "0.231",
+            "2"
+          ],
+          "bias_to_scatter_ratio": "1",
+          "engine": "internal-analytical",
+          "family": "compilations-janaf",
+          "mad": "1.5",
+          "match_count": 2,
+          "max_abs_residual": "50",
+          "mismatch_count": 0,
+          "n": 12,
+          "no_band_count": 10,
+          "no_band_reason": null,
+          "quantity": "delta_fG",
+          "relation": "unknown",
+          "signed_median_residual": "1.5",
+          "tail_in_count": null,
+          "tail_out_count": null,
+          "unit": [
+            "dimensionless",
+            "kJ_per_declared_mol_basis"
+          ]
+        },
+        {
+          "band_derived_n": null,
+          "band_kind": "no_band",
+          "band_value": [],
+          "bias_to_scatter_ratio": null,
+          "engine": "internal-analytical",
+          "family": "compilations-other",
+          "mad": "0",
+          "match_count": 0,
+          "max_abs_residual": "7",
+          "mismatch_count": 0,
+          "n": 1,
+          "no_band_count": 1,
+          "no_band_reason": null,
+          "quantity": "delta_fG",
+          "relation": "unknown",
+          "signed_median_residual": "7",
+          "tail_in_count": null,
+          "tail_out_count": null,
+          "unit": "kJ_per_declared_mol_basis"
+        }
+      ],
       "engine": "internal-analytical",
-      "match_rate": null,
+      "match_rate": 1.0,
       "match_rate_label": "band membership",
       "median_abs_dex": null,
       "median_dex": null,
-      "n": 0,
-      "n_candidates": 0,
+      "n": 15,
+      "n_candidates": 15,
       "n_definitional": 0,
-      "n_eligible_references": 0,
-      "n_inside_band": 0,
-      "n_match": 0,
-      "n_no_band": 0,
+      "n_eligible_references": 15,
+      "n_inside_band": 2,
+      "n_match": 2,
+      "n_no_band": 13,
       "n_refused": 0,
       "n_score_eligible": 0,
-      "n_scored": 0,
+      "n_scored": 15,
       "rail": "thermochemistry",
       "rms_dex": null,
       "rms_over_band": null,
@@ -910,7 +1029,8 @@ PIN_SUMMARY_JSON = """\
 }
 """
 
-# Route pin: routed-away compilation engine pairs now appear once in the direct report summary.
+# Empty thermochemistry routes reach the writer. This fixture stubs
+# compile, so those rows are the authored residuals, not engine output.
 PIN_REPORT = """\
 # Battery score report (schema v2.1)
 
@@ -959,23 +1079,59 @@ candidates. The reason is the refusal, not a borrowed rail.
 
 Co-equal descriptive headline (A) over every priced residual, certified and flagged. Every rail × engine cell is printed, n = 0 included. Dex statistics use DEX residuals only; every other metric stays in its own quantity / operation / unit stratum below and is never labelled dex. n certified is the measured (B) membership decision, consumed rather than recomputed. Does not change the measured/certified table.
 
-| rail | engine | n | n certified | n flagged | n dex | median dex | IQR dex | flag classes | sources |
-|---|---|---:|---:|---:|---:|---:|---:|---|---|
-| SiO_evolution | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
-| alkali_shuttle | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
-| melt_activity | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
-| pyrolysis_yield | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
-| redox | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
-| residue_composition | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
-| thermochemistry | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
-| vapour | internal-analytical | 1 | 1 | 0 | 1 | 0.5 | — | unflagged=1 | work-1(n=1,cert=1,flag=0) |
-| wall_deposition | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
+| rail | engine | numeric events | unique observations | unique source_ids | n certified | n flagged | n dex | median dex | IQR dex | top 3 flag classes | sources |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
+| SiO_evolution | internal-analytical | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
+| alkali_shuttle | internal-analytical | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
+| melt_activity | internal-analytical | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
+| pyrolysis_yield | internal-analytical | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
+| redox | internal-analytical | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
+| residue_composition | internal-analytical | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
+| thermochemistry | internal-analytical | 15 | 15 | 2 | 0 | 0 | 0 | — | — | — | nist-janaf-4th(n=14,cert=0,flag=0), other-compilation(n=1,cert=0,flag=0) |
+| vapour | internal-analytical | 1 | 1 | 1 | 1 | 0 | 1 | 0.5 | — | — | work-1(n=1,cert=1,flag=0) |
+| wall_deposition | internal-analytical | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
 
 ### All-numeric metric strata
 
 | rail | engine | quantity | metric | n | median | IQR |
 |---|---|---|---|---:|---:|---:|
+| thermochemistry | internal-analytical | quantity_unknown | absolute (J_per_declared_mol_basis_per_K) | 2 | 0.000 | 0.24000 |
+| thermochemistry | internal-analytical | quantity_unknown | absolute (dimensionless) | 1 | 3 | — |
+| thermochemistry | internal-analytical | quantity_unknown | absolute (kJ_per_declared_mol_basis) | 12 | 1.5 | 2.50 |
 | vapour | internal-analytical | quantity_unknown | dex | 1 | 0.5 | — |
+
+## Eligibility conjunct failure census
+
+Numeric residual events and unique observations where each current score_eligible conjunct is false. First failure follows the declared conjunct order; those event counts sum to numeric events minus eligible events.
+
+| rail | engine | first failing conjunct | first failing events | conjunct | failure events | unique observations |
+|---|---|---|---:|---|---:|---:|
+| thermochemistry | internal-analytical | — | 0 | status_match_or_mismatch | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | finite_numeric_point_endpoints | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | valid_metric_domain | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | reference_measured_evidence | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | admission_admitted | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | extract_review_permits_use | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | validity_gates_pass | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | identity_equal | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | source_relation_independent_complete_ancestry | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | candidate_engine_prediction_authority_allowed | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | no_blocking_qualification | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | selected_independent_lineage_level | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | not_flagged_stratum | 0 | 0 |
+| vapour | internal-analytical | — | 0 | status_match_or_mismatch | 0 | 0 |
+| vapour | internal-analytical | — | 0 | finite_numeric_point_endpoints | 0 | 0 |
+| vapour | internal-analytical | — | 0 | valid_metric_domain | 0 | 0 |
+| vapour | internal-analytical | — | 0 | reference_measured_evidence | 0 | 0 |
+| vapour | internal-analytical | — | 0 | admission_admitted | 0 | 0 |
+| vapour | internal-analytical | — | 0 | extract_review_permits_use | 0 | 0 |
+| vapour | internal-analytical | — | 0 | validity_gates_pass | 0 | 0 |
+| vapour | internal-analytical | — | 0 | identity_equal | 0 | 0 |
+| vapour | internal-analytical | — | 0 | source_relation_independent_complete_ancestry | 0 | 0 |
+| vapour | internal-analytical | — | 0 | candidate_engine_prediction_authority_allowed | 0 | 0 |
+| vapour | internal-analytical | — | 0 | no_blocking_qualification | 0 | 0 |
+| vapour | internal-analytical | — | 0 | selected_independent_lineage_level | 0 | 0 |
+| vapour | internal-analytical | — | 0 | not_flagged_stratum | 0 | 0 |
 
 ## Measured tier
 
@@ -1008,6 +1164,7 @@ Min–max of the stored (T, P, composition) of the numeric rows behind each per 
 | tier / stratum | rail | engine | n | T K (n) | total P Pa (n) | composition (n) |
 |---|---|---|---:|---|---|---|
 | measured | vapour | internal-analytical | 1 | 1156 (1) | — (0) | — (0) |
+| compilation | thermochemistry | internal-analytical | 15 | 298.15 (15) | — (0) | — (0) |
 
 ## Compilation tier
 
@@ -1024,15 +1181,20 @@ zero: |residual| ≤ ticket line.
 
 | compilation | rail | engine | relation | quantity | unit | n | signed median residual | MAD | bias-to-scatter ratio | max |residual| | median abs residual | RMS residual | band value | band kind | band source n | no-band reason | in-band | out-of-band | n no band | n same-source |
 |---|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|
-| (none) | (none) | (none) | (none) | (none) | (none) | 0 | — | — | — | — | — | — | — | — | — | — | — | 0 | 0 | 0 | 0 |
+| compilations-janaf | thermochemistry | internal-analytical | unknown | S | J_per_declared_mol_basis_per_K | 2 | 0.000 | 0.240 | — | 0.240 | 0.240 | 0.240 | — | no_band | — | — | no_band in-band=0 | no_band out-of-band=0 | 2 | 0 |
+| compilations-janaf | thermochemistry | internal-analytical | unknown | delta_fG | dimensionless | 1 | 3 | 0 | — | 3 | 3 | 3 | 0.231 | printed_1sigma | — | — | printed_1sigma in-band=1 | printed_1sigma out-of-band=0 | 0 | 0 |
+| compilations-janaf | thermochemistry | internal-analytical | unknown | delta_fG | kJ/mol | 11 | 1 | 1 | 1 | 50 | 1 | 15.18372334262760944930524278 | 2 | no_band,printed_1sigma | — | — | no_band in-band=0; printed_1sigma in-band=1 | no_band out-of-band=0; printed_1sigma out-of-band=0 | 10 | 0 |
+| compilations-other | thermochemistry | internal-analytical | unknown | delta_fG | kJ/mol | 1 | 7 | 0 | — | 7 | 7 | 7 | — | no_band | — | — | no_band in-band=0 | no_band out-of-band=0 | 1 | 0 |
 
 | engine | comparisons | definitional | refused | numeric | same-source | independent | match same-source | match independent |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| (none) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| internal-analytical | 15 | 0 | 0 | 15 | 0 | 0 | 0 | 0 |
 
 | compilation | quantity | reachable | predicted | definitional | refused | median abs residual | uncertainty |
 |---|---|---:|---:|---:|---:|---:|---|
-| (none) |  | 0 | 0 | 0 | 0 | — |  |
+| `compilations-janaf` | `S` | 2 | 2 | 0 | 0 | 0.240 | none |
+| `compilations-janaf` | `delta_fG` | 12 | 12 | 0 | 0 | 1.5 | none |
+| `compilations-other` | `delta_fG` | 1 | 1 | 0 | 0 | 7 | none |
 
 
 ### Unrouted compilation engine pairs
@@ -1080,7 +1242,7 @@ not enter either headline tier. Compilation rows are scored in the
 compilation tier above, still COMPILATION_ASSESSED, and never added
 to the measured tier. Do not validate an engine against a compilation it consumes.
 
-Diagnostic residuals in this file: 0.
+Diagnostic residuals in this file: 15.
 
 ## Pin failures
 
@@ -1093,7 +1255,8 @@ No mapped outcome changes.
 All mapped legacy keys have a v2.1 comparison slot.
 """
 
-# Route pin: routed-away compilation engine pairs are summarized in payload output, removing their refusal strata.
+# Empty thermochemistry routes reach the payload writer. Certified-count columns
+# are stripped before comparison.
 PIN_PAYLOAD_SUMMARY_JSON = """\
 {
   "assumed_band": {
@@ -1213,20 +1376,69 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
     },
     {
       "engine": "internal-analytical",
-      "flag_class_counts": {},
+      "flag_class_counts": {
+        "unflagged": 15
+      },
       "iqr_dex": null,
       "median_abs_dex": null,
       "median_dex": null,
-      "metric_strata": [],
-      "n": 0,
+      "metric_strata": [
+        {
+          "iqr": "0.2400",
+          "label": "absolute (J_per_declared_mol_basis_per_K)",
+          "median": "0.00",
+          "median_abs": "0.24",
+          "n": 2,
+          "operation": "absolute",
+          "quantity": "quantity_unknown",
+          "rms": "0.24",
+          "unit": "J_per_declared_mol_basis_per_K"
+        },
+        {
+          "iqr": null,
+          "label": "absolute (dimensionless)",
+          "median": "3",
+          "median_abs": "3",
+          "n": 1,
+          "operation": "absolute",
+          "quantity": "quantity_unknown",
+          "rms": "3",
+          "unit": "dimensionless"
+        },
+        {
+          "iqr": "2.50",
+          "label": "absolute (kJ_per_declared_mol_basis)",
+          "median": "1.5",
+          "median_abs": "1.5",
+          "n": 12,
+          "operation": "absolute",
+          "quantity": "quantity_unknown",
+          "rms": "14.67707963685782644757773530",
+          "unit": "kJ_per_declared_mol_basis"
+        }
+      ],
+      "n": 15,
       "n_dex": 0,
       "n_flagged": 0,
-      "n_inside_band": 0,
-      "n_no_band": 0,
+      "n_inside_band": 2,
+      "n_no_band": 13,
       "n_score_eligible": 0,
       "rail": "thermochemistry",
       "rms_dex": null,
-      "sources": [],
+      "sources": [
+        {
+          "flag_class_counts": {},
+          "n_flagged": 0,
+          "n_numeric": 14,
+          "source_id": "nist-janaf-4th"
+        },
+        {
+          "flag_class_counts": {},
+          "n_flagged": 0,
+          "n_numeric": 1,
+          "source_id": "other-compilation"
+        }
+      ],
       "tier": "all_numeric"
     },
     {
@@ -1634,21 +1846,91 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
     {
       "band_width_dex": null,
       "data_scatter_ratio": null,
-      "decision_strata": [],
+      "decision_strata": [
+        {
+          "band_derived_n": null,
+          "band_kind": "no_band",
+          "band_value": [],
+          "bias_to_scatter_ratio": null,
+          "engine": "internal-analytical",
+          "family": "compilations-janaf",
+          "mad": "0.24",
+          "match_count": 0,
+          "max_abs_residual": "0.24",
+          "mismatch_count": 0,
+          "n": 2,
+          "no_band_count": 2,
+          "no_band_reason": null,
+          "quantity": "S",
+          "relation": "unknown",
+          "signed_median_residual": "0.00",
+          "tail_in_count": null,
+          "tail_out_count": null,
+          "unit": "J_per_declared_mol_basis_per_K"
+        },
+        {
+          "band_derived_n": null,
+          "band_kind": "printed_1sigma",
+          "band_value": [
+            "0.231",
+            "2"
+          ],
+          "bias_to_scatter_ratio": "1",
+          "engine": "internal-analytical",
+          "family": "compilations-janaf",
+          "mad": "1.5",
+          "match_count": 2,
+          "max_abs_residual": "50",
+          "mismatch_count": 0,
+          "n": 12,
+          "no_band_count": 10,
+          "no_band_reason": null,
+          "quantity": "delta_fG",
+          "relation": "unknown",
+          "signed_median_residual": "1.5",
+          "tail_in_count": null,
+          "tail_out_count": null,
+          "unit": [
+            "dimensionless",
+            "kJ_per_declared_mol_basis"
+          ]
+        },
+        {
+          "band_derived_n": null,
+          "band_kind": "no_band",
+          "band_value": [],
+          "bias_to_scatter_ratio": null,
+          "engine": "internal-analytical",
+          "family": "compilations-other",
+          "mad": "0",
+          "match_count": 0,
+          "max_abs_residual": "7",
+          "mismatch_count": 0,
+          "n": 1,
+          "no_band_count": 1,
+          "no_band_reason": null,
+          "quantity": "delta_fG",
+          "relation": "unknown",
+          "signed_median_residual": "7",
+          "tail_in_count": null,
+          "tail_out_count": null,
+          "unit": "kJ_per_declared_mol_basis"
+        }
+      ],
       "engine": "internal-analytical",
-      "match_rate": null,
+      "match_rate": 1.0,
       "match_rate_label": "band membership",
       "median_abs_dex": null,
       "median_dex": null,
-      "n": 0,
-      "n_candidates": 0,
+      "n": 15,
+      "n_candidates": 15,
       "n_definitional": 0,
-      "n_inside_band": 0,
-      "n_match": 0,
-      "n_no_band": 0,
+      "n_inside_band": 2,
+      "n_match": 2,
+      "n_no_band": 13,
       "n_refused": 0,
       "n_score_eligible": 0,
-      "n_scored": 0,
+      "n_scored": 15,
       "rail": "thermochemistry",
       "rms_dex": null,
       "rms_over_band": null,
@@ -1735,23 +2017,59 @@ Engines: internal-analytical.
 
 Co-equal descriptive headline (A) over every priced residual, certified and flagged. Every rail × engine cell is printed, n = 0 included. Dex statistics use DEX residuals only; every other metric stays in its own quantity / operation / unit stratum below and is never labelled dex. n certified is the measured (B) membership decision, consumed rather than recomputed. Does not change the measured/certified table.
 
-| rail | engine | n | n certified | n flagged | n dex | median dex | IQR dex | flag classes | sources |
-|---|---|---:|---:|---:|---:|---:|---:|---|---|
-| SiO_evolution | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
-| alkali_shuttle | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
-| melt_activity | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
-| pyrolysis_yield | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
-| redox | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
-| residue_composition | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
-| thermochemistry | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
-| vapour | internal-analytical | 1 | 1 | 0 | 1 | 0.5 | — | unflagged=1 | work-1(n=1,cert=1,flag=0) |
-| wall_deposition | internal-analytical | 0 | 0 | 0 | 0 | — | — | — | — |
+| rail | engine | numeric events | unique observations | unique source_ids | n certified | n flagged | n dex | median dex | IQR dex | top 3 flag classes | sources |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
+| SiO_evolution | internal-analytical | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
+| alkali_shuttle | internal-analytical | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
+| melt_activity | internal-analytical | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
+| pyrolysis_yield | internal-analytical | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
+| redox | internal-analytical | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
+| residue_composition | internal-analytical | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
+| thermochemistry | internal-analytical | 15 | 15 | 2 | 0 | 0 | 0 | — | — | — | nist-janaf-4th(n=14,cert=0,flag=0), other-compilation(n=1,cert=0,flag=0) |
+| vapour | internal-analytical | 1 | 1 | 1 | 1 | 0 | 1 | 0.5 | — | — | work-1(n=1,cert=1,flag=0) |
+| wall_deposition | internal-analytical | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
 
 ### All-numeric metric strata
 
 | rail | engine | quantity | metric | n | median | IQR |
 |---|---|---|---|---:|---:|---:|
+| thermochemistry | internal-analytical | quantity_unknown | absolute (J_per_declared_mol_basis_per_K) | 2 | 0.00 | 0.2400 |
+| thermochemistry | internal-analytical | quantity_unknown | absolute (dimensionless) | 1 | 3 | — |
+| thermochemistry | internal-analytical | quantity_unknown | absolute (kJ_per_declared_mol_basis) | 12 | 1.5 | 2.50 |
 | vapour | internal-analytical | quantity_unknown | dex | 1 | 0.5 | — |
+
+## Eligibility conjunct failure census
+
+Numeric residual events and unique observations where each current score_eligible conjunct is false. First failure follows the declared conjunct order; those event counts sum to numeric events minus eligible events.
+
+| rail | engine | first failing conjunct | first failing events | conjunct | failure events | unique observations |
+|---|---|---|---:|---|---:|---:|
+| thermochemistry | internal-analytical | — | 0 | status_match_or_mismatch | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | finite_numeric_point_endpoints | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | valid_metric_domain | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | reference_measured_evidence | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | admission_admitted | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | extract_review_permits_use | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | validity_gates_pass | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | identity_equal | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | source_relation_independent_complete_ancestry | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | candidate_engine_prediction_authority_allowed | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | no_blocking_qualification | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | selected_independent_lineage_level | 0 | 0 |
+| thermochemistry | internal-analytical | — | 0 | not_flagged_stratum | 0 | 0 |
+| vapour | internal-analytical | — | 0 | status_match_or_mismatch | 0 | 0 |
+| vapour | internal-analytical | — | 0 | finite_numeric_point_endpoints | 0 | 0 |
+| vapour | internal-analytical | — | 0 | valid_metric_domain | 0 | 0 |
+| vapour | internal-analytical | — | 0 | reference_measured_evidence | 0 | 0 |
+| vapour | internal-analytical | — | 0 | admission_admitted | 0 | 0 |
+| vapour | internal-analytical | — | 0 | extract_review_permits_use | 0 | 0 |
+| vapour | internal-analytical | — | 0 | validity_gates_pass | 0 | 0 |
+| vapour | internal-analytical | — | 0 | identity_equal | 0 | 0 |
+| vapour | internal-analytical | — | 0 | source_relation_independent_complete_ancestry | 0 | 0 |
+| vapour | internal-analytical | — | 0 | candidate_engine_prediction_authority_allowed | 0 | 0 |
+| vapour | internal-analytical | — | 0 | no_blocking_qualification | 0 | 0 |
+| vapour | internal-analytical | — | 0 | selected_independent_lineage_level | 0 | 0 |
+| vapour | internal-analytical | — | 0 | not_flagged_stratum | 0 | 0 |
 
 ## Measured tier
 
@@ -1784,6 +2102,7 @@ Min–max of the stored (T, P, composition) of the numeric rows behind each per 
 | tier / stratum | rail | engine | n | T K (n) | total P Pa (n) | composition (n) |
 |---|---|---|---:|---|---|---|
 | measured | vapour | internal-analytical | 1 | 1156 (1) | — (0) | — (0) |
+| compilation | thermochemistry | internal-analytical | 15 | 298.15 (15) | — (0) | — (0) |
 
 ## Compilation tier
 
@@ -1800,16 +2119,30 @@ zero: |residual| ≤ ticket line.
 
 | compilation | rail | engine | relation | quantity | unit | n | signed median residual | MAD | bias-to-scatter ratio | max |residual| | median abs residual | RMS residual | band value | band kind | band source n | no-band reason | in-band | out-of-band | n no band | n same-source |
 |---|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|
-| (none) | (none) | (none) | (none) | (none) | (none) | 0 | — | — | — | — | — | — | — | — | — | — | — | 0 | 0 | 0 | 0 |
+| compilations-janaf | thermochemistry | internal-analytical | unknown | S | J_per_declared_mol_basis_per_K | 2 | 0.00 | 0.24 | — | 0.24 | 0.24 | 0.24 | — | no_band | — | — | no_band in-band=0 | no_band out-of-band=0 | 2 | 0 |
+| compilations-janaf | thermochemistry | internal-analytical | unknown | delta_fG | dimensionless | 1 | 3 | 0 | — | 3 | 3 | 3 | 0.231 | printed_1sigma | — | — | printed_1sigma in-band=1 | printed_1sigma out-of-band=0 | 0 | 0 |
+| compilations-janaf | thermochemistry | internal-analytical | unknown | delta_fG | kJ/mol | 11 | 1 | 1 | 1 | 50 | 1 | 15.18372334262760944930524278 | 2 | no_band,printed_1sigma | — | — | no_band in-band=0; printed_1sigma in-band=1 | no_band out-of-band=0; printed_1sigma out-of-band=0 | 10 | 0 |
+| compilations-other | thermochemistry | internal-analytical | unknown | delta_fG | kJ/mol | 1 | 7 | 0 | — | 7 | 7 | 7 | — | no_band | — | — | no_band in-band=0 | no_band out-of-band=0 | 1 | 0 |
 
 | engine | comparisons | definitional | refused | numeric | same-source | independent | match same-source | match independent |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| (none) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| internal-analytical | 15 | 0 | 0 | 15 | 0 | 0 | 0 | 0 |
 
 | compilation | quantity | reachable | predicted | definitional | refused | median abs residual | uncertainty |
 |---|---|---:|---:|---:|---:|---:|---|
-| (none) |  | 0 | 0 | 0 | 0 | — |  |
+| `compilations-janaf` | `S` | 2 | 2 | 0 | 0 | 0.24 | none |
+| `compilations-janaf` | `delta_fG` | 12 | 12 | 0 | 0 | 1.5 | none |
+| `compilations-other` | `delta_fG` | 1 | 1 | 0 | 0 | 7 | none |
 
+
+### Unrouted compilation engine pairs
+
+Each row summarizes compilation cells skipped before engine scoring.
+
+| engine | quantity | phase | skipped cells |
+|---|---|---|---:|
+| internal-analytical | S | g | 2 |
+| internal-analytical | delta_fG | g | 13 |
 
 ## Refusal census
 
@@ -2385,7 +2718,14 @@ def test_parallel_merge_and_recovery_preserve_green_decimal_band_bytes(
                 engines=engines,
                 workers=2,
             )
-            assert written == 2
+            # Residual lines only; the stamp is not in this count. Empty
+            # routes now reach the stub, so the merge is the whole pin.
+            expected_rows = sum(
+                1
+                for line in PIN_RESIDUAL_JSONL.splitlines()
+                if line and '"kind":"battery_store_stamp"' not in line
+            )
+            assert written == expected_rows
             assert metadata.aggregate is not None
             partial = path.with_name(path.name + ".partial")
             summary = path.with_suffix(".summary.json")

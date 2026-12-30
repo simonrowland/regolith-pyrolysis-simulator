@@ -25,6 +25,8 @@ _PRODUCTION_TARGETS: dict[
 ] = {}
 _STRING_TARGET_CACHE: dict[str, tuple[object, str]] = {}
 _LIVE_ALLOWLISTED_VIOLATIONS: set[tuple[str, str]] = set()
+# Successful mismatches for the current execution of each allowlisted node.
+_CURRENT_ALLOWLISTED_MISMATCHES: set[tuple[str, str]] = set()
 _ORIGINAL_MONKEYPATCH_SETATTR: dict[type, Any] = {}
 _ORIGINAL_MONKEYPATCH_UNDO: dict[type, Any] = {}
 _CURRENT_NODEID: str | None = None
@@ -60,6 +62,20 @@ def _baseid_covers_node(baseid: str, nodeid: str) -> bool:
         nodeid == baseid
         or nodeid.startswith(baseid + "::")
         or nodeid.startswith(baseid + "/")
+    )
+
+
+def _record_allowlisted_mismatch(violation: tuple[str, str]) -> None:
+    if violation not in _ALLOWLIST:
+        return
+    _CURRENT_ALLOWLISTED_MISMATCHES.add(violation)
+    _LIVE_ALLOWLISTED_VIOLATIONS.add(violation)
+
+
+def _forget_allowlisted_mismatches(nodeid: str) -> None:
+    canonical = strip_loadgroup_suffix(nodeid)
+    _CURRENT_ALLOWLISTED_MISMATCHES.difference_update(
+        {row for row in _CURRENT_ALLOWLISTED_MISMATCHES if row[1] == canonical}
     )
 
 
@@ -118,18 +134,21 @@ def assert_allowlist_rows_were_violated(nodeid: str) -> None:
     if os.environ.get(SIGNATURE_CENSUS_ENV):
         return
     canonical = strip_loadgroup_suffix(nodeid)
-    stale = {
+    expected = {
         (target, strip_loadgroup_suffix(test))
         for target, test in _ALLOWLIST
         if strip_loadgroup_suffix(test) == canonical
         and not _broader_patch_covers(target, canonical)
-    } - {
-        (target, strip_loadgroup_suffix(test))
-        for target, test in _LIVE_ALLOWLISTED_VIOLATIONS
     }
-    if stale:
-        rows = ", ".join(f"{target} in {test}" for target, test in sorted(stale))
-        raise AssertionError(f"stale monkeypatch signature allowlist rows: {rows}")
+    stale = expected - _CURRENT_ALLOWLISTED_MISMATCHES
+    try:
+        if stale:
+            rows = ", ".join(
+                f"{target} in {test}" for target, test in sorted(stale)
+            )
+            raise AssertionError(f"stale monkeypatch signature allowlist rows: {rows}")
+    finally:
+        _forget_allowlisted_mismatches(canonical)
 
 
 def previous_allowlist() -> frozenset[tuple[str, str]]:
@@ -422,20 +441,27 @@ def install_signature_guard_once() -> None:
         raising: bool = True,
     ) -> Any:
         replacement = name if isinstance(target, str) and value is _UNSET else value
+        allowlisted_mismatch = None
         if replacement is not _UNSET:
             # Fill the production-signature cache from the attribute as it
             # stands now, before this setattr replaces it. A module fixture
             # that runs first must not cache its own lambda as "not production".
-            _check_replacement(
+            allowlisted_mismatch = _check_replacement(
                 target,
                 _UNSET if isinstance(target, str) and value is _UNSET else name,
                 replacement,
                 _CURRENT_NODEID,
-                _cover_monkeypatch_id(instance),
             )
         if value is _UNSET:
-            return original_setattr(instance, target, name, raising=raising)
-        return original_setattr(instance, target, name, value, raising=raising)
+            result = original_setattr(instance, target, name, raising=raising)
+        else:
+            result = original_setattr(instance, target, name, value, raising=raising)
+        if allowlisted_mismatch is not None:
+            _record_allowlisted_mismatch(allowlisted_mismatch)
+            _remember_broader_cover(
+                allowlisted_mismatch[0], _cover_monkeypatch_id(instance)
+            )
+        return result
 
     def checked_undo(instance: Any) -> None:
         # pytest restores with builtin setattr, which does not pass this wrapper.
@@ -468,8 +494,7 @@ def _check_replacement(
     name: object,
     replacement: object,
     nodeid: str | None,
-    monkeypatch_id: int | None = None,
-) -> None:
+) -> tuple[str, str] | None:
     census_path = os.environ.get(SIGNATURE_CENSUS_ENV)
     census_target = _census_target_label(target, name) if census_path else ""
 
@@ -543,11 +568,9 @@ def _check_replacement(
         # The production signature was cached from the attribute before this
         # setattr. With no active test, do not record or raise.
         return
-    violation = (target_name, nodeid)
+    violation = (target_name, strip_loadgroup_suffix(nodeid))
     if violation in _ALLOWLIST:
-        _LIVE_ALLOWLISTED_VIOLATIONS.add(violation)
-        _remember_broader_cover(target_name, monkeypatch_id)
-        return
+        return violation
     raise TypeError(
         f"monkeypatch.setattr signature mismatch for {target_name} in {nodeid}: "
         f"production {production_signature} is incompatible with replacement "
@@ -762,6 +785,7 @@ def pytest_runtest_setup(item: object) -> Iterator[object]:
 
     nodeid = getattr(item, "nodeid", None)
     if isinstance(nodeid, str):
+        _forget_allowlisted_mismatches(nodeid)
         bind_signature_nodeid(nodeid)
         _note_active_broader_cover(nodeid)
     else:

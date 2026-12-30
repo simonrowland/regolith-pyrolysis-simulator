@@ -42,6 +42,7 @@ from simulator.battery.leaderboard import (
 from simulator.battery.reality_panel import (
     _build_identity_resolver,
     _load_reality_panel_observation_index,
+    _normalized_identity_values,
     _observation_source_index,
     _row_identifier_values,
     load_reality_panel_report,
@@ -61,6 +62,7 @@ from simulator.battery.pins import (
     PinBandRecord,
     PinChannel,
     load_pins,
+    migrate_pin_records,
     pin_failures,
     pin_to_plain,
 )
@@ -219,6 +221,43 @@ def _panel_free_markdown(text: str) -> str:
     if end >= 0:
         return text[:start] + text[end + 1 :]
     return text[:start].rstrip() + "\n"
+
+
+def _ledger_without_withhold_stamp(text: str) -> tuple[dict[str, object], list[str]]:
+    """Stamp and body with the withhold count removed.
+
+    The count is the visible record of a withheld row. It is not an identity,
+    so two ledgers may differ there and still hide the same rows.
+    """
+
+    lines = [line for line in text.splitlines() if line.strip()]
+    stamp = json.loads(lines[0])
+    stamp.pop("panel_withheld", None)
+    return stamp, lines[1:]
+
+
+def _assert_ledgers_hide_the_same_rows(full: str, public: str) -> None:
+    from simulator.battery.reality_panel import PANEL_WITHHOLD_HELD_OUT
+
+    full_stamp, full_body = _ledger_without_withhold_stamp(full)
+    public_stamp, public_body = _ledger_without_withhold_stamp(public)
+    assert full_body == public_body
+    assert full_stamp == public_stamp
+    full_withheld = json.loads(full.splitlines()[0]).get("panel_withheld") or []
+    public_withheld = json.loads(public.splitlines()[0]).get("panel_withheld") or []
+
+    def _count(records: object) -> int:
+        if not isinstance(records, list):
+            return 0
+        return sum(
+            int(row.get("count") or 0)
+            for row in records
+            if isinstance(row, dict) and row.get("reason") == PANEL_WITHHOLD_HELD_OUT
+        )
+
+    # The full ledger contains the public ledger's rows plus held-out rows.
+    # The extra rows are a larger count, not a body line.
+    assert _count(full_withheld) > _count(public_withheld)
 
 
 def _reality_panel_section(text: str) -> str:
@@ -3854,6 +3893,77 @@ def test_panel_identity_resolution_requires_observation_catalog() -> None:
             assert "requires observations" in str(exc)
         else:
             raise AssertionError("catalog-less panel identity resolution succeeded")
+
+
+def test_vaporock_pins_do_not_resolve_as_species_locators() -> None:
+    # NASA CEA uses bare species locators that collide with stripped pin keys.
+    catalog, index = _load_reality_panel_observation_index(
+        leaderboard_module.ROOT, sources=("nasa-cea-thermo",)
+    )
+    resolver = _build_identity_resolver(catalog, identity_index=index)
+    pins = {
+        record.old_key: record
+        for record in load_pins()["pin_band_records"]
+        if record.key.startswith("vapour_rail_validation_pins::")
+    }
+    vaporock = [
+        pins[f"vapour_rail_validation_pins::{species}::vaporock"]
+        for species in ("Al", "Ca", "Cr", "CrO2", "Fe", "K", "Mg", "Na", "SiO", "Ti")
+    ]
+    for pin in vaporock:
+        assert resolver.resolve(pin).source_class == "unresolvable"
+        assert _normalized_identity_values(pin.key) == (pin.key, pin.old_key)
+        assert _normalized_identity_values(pin.old_key) == (pin.old_key,)
+    panel = reality_panel_report_payloads(
+        [pin_to_plain(pin) for pin in vaporock], resolver=resolver, engines=()
+    )
+    assert panel is not None
+    assert panel["unresolved_counts"] == {"catalog_identity_not_found": 10}
+    failures = pin_failures(
+        [], vaporock, resolver=resolver, observations=catalog, catalog=catalog
+    )
+    assert failures == [
+        {"reason": "no_live_residual_for_reference", "unattributed_unmatched_count": 10}
+    ]
+
+
+def test_vapour_pin_evidence_resolves_against_real_catalog() -> None:
+    catalog, index = _load_reality_panel_observation_index(
+        leaderboard_module.ROOT,
+        sources=("kems-012-sossi-2019", "richter-et-al-2007", "kems-022-demaria-1971"),
+    )
+    resolver = _build_identity_resolver(catalog, identity_index=index)
+    # Check additions against both held-out and pending-independent sources
+    # in the panel manifest first. kems-022-demaria-1971 is still pending.
+    assert {
+        source
+        for identities in resolver._vapour_aliases.values()
+        for source in identities.values()
+    } == {"kems-012-sossi-2019", "richter-et-al-2007"}
+    migrated = {row["key"]: row for row in migrate_pin_records()["pin_band_records"]}
+    pins = {
+        record.old_key: record
+        for record in load_pins()["pin_band_records"]
+        if record.key.startswith("vapour_rail_validation_pins::")
+    }
+    for record in pins.values():
+        assert migrated[record.key]["aliases"] == list(record.aliases)
+
+    for species, source in (
+        ("K", "kems-012-sossi-2019"),
+        ("Mg", "richter-et-al-2007"),
+        ("SiO", "richter-et-al-2007"),
+    ):
+        pin = pins[f"vapour_rail_validation_pins::{species}::mass_spec"]
+        original = replace(pin, aliases=(pin.old_key,))
+        assert resolver.resolve(original).source_class == "unresolvable"
+        expected = resolver.resolve({"source_id": source})
+        assert expected.source_class in {"public", "held-out"}
+        assert expected.source_id == source
+        assert resolver.resolve(pin) == expected
+
+    na = pins["vapour_rail_validation_pins::Na::mass_spec"]
+    assert resolver.resolve(na).source_class != "public"
 
 
 def test_committed_public_pin_keys_have_explicit_unresolved_reasons(
@@ -7859,7 +7969,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
         typed_summaries.append(summary_path.read_text(encoding="utf-8"))
         typed_ledgers.append(ledger_path.read_text(encoding="utf-8"))
     assert _panel_free_json(typed_summaries[0]) == _panel_free_json(typed_summaries[1])
-    assert typed_ledgers[0] == typed_ledgers[1]
+    _assert_ledgers_hide_the_same_rows(typed_ledgers[0], typed_ledgers[1])
     assert json.loads(typed_summaries[0])["reality_panels"] == {
         "panel_id": "reality-panel-v1",
         "omitted": "partial_run",
@@ -8023,7 +8133,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
         )
         streamed_summaries.append(summary_path.read_text(encoding="utf-8"))
         streamed_aggregates.append(metadata.aggregate.reality_panel)
-    assert streamed_ledgers[0] == streamed_ledgers[1]
+    _assert_ledgers_hide_the_same_rows(streamed_ledgers[0], streamed_ledgers[1])
     assert _panel_free_json(streamed_summaries[0]) == _panel_free_json(
         streamed_summaries[1]
     )
@@ -8504,6 +8614,258 @@ def _write_complete_synthetic_panel_store(
         ),
         root,
     )
+
+
+def test_store_observations_preserve_entries_on_round_trip(tmp_path: Path) -> None:
+    import pickle
+    from copy import copy, deepcopy
+    from dataclasses import asdict, dataclass
+    from simulator.battery.migrate import _StoreObservations
+
+    entries = {"one": 1, "two": 2}
+    store = _StoreObservations(entries, root=tmp_path)
+
+    @dataclass
+    class Payload:
+        observations: dict
+
+    assert asdict(Payload(store))["observations"] == entries
+    assert store.copy() == entries
+    for result in (copy(store), deepcopy(store), pickle.loads(pickle.dumps(store))):
+        assert result == entries
+        assert result.root == tmp_path
+
+
+@pytest.mark.parametrize("path", [
+    "leaderboard", "payload-summary", "payload-report", "catalog-summary",
+    "catalog-report", "context-summary", "context-report", "legacy-report",
+    "score-cli", "score-fresh", "score-measured", "cache-smoke", "cache-equivalence",
+    "score-inputs", "score-stream", "residual-writer", "score-run",
+    "pin-failures", "empty-store", "empty-catalog", "panel", "partition",
+    "public-observations", "panel-report", "explicit-root", "cached-index", "checker",
+    "plain-index", "nonempty-plain-index",
+    "plain-context-summary", "plain-context-report",
+    "other-root-context-summary", "other-root-context-report",
+    "default-context-summary", "default-context-report",
+])
+def test_vapour_evidence_root_invariant(tmp_path: Path, monkeypatch, path: str) -> None:
+    from scripts import battery_cache_equivalence, cache_smoke
+    from simulator.battery import reality_panel as panel
+    from simulator.battery.migrate import _StoreObservations
+    from simulator.battery.pins import VAPOUR_PINS
+
+    root = tmp_path / "store"
+    _write_complete_synthetic_panel_store(
+        root, "independent", public_observation_id="kems-012-sossi-2019",
+        public_locator_record="richter-et-al-2007",
+    )
+    context = score_module.load_score_context(root)
+    store = context.observations
+    plain = dict(store)
+    if path.startswith(("plain-context-", "other-root-context-")):
+        context = replace(context, observations=plain)
+    if path.startswith("default-context-"):
+        # A context built without a root holds the checkout default; its store wins.
+        context = score_module.ScoreContext({}, {}, store)
+    # The data's own root wins over a different explicit root.
+    explicit_root = tmp_path if path.startswith("other-root-") else root
+    empty = _StoreObservations(root=root)
+    battery = root / "data" / "battery"
+    battery.mkdir(exist_ok=True)
+    (battery / "residuals.jsonl").write_text("")
+    pins = [
+        PinBandRecord(
+            key=f"{ref}::p_sat::vapour::mass_spec", old_key=ref,
+            aliases=(ref, f"{source}::{ref}"), evidence=str(VAPOUR_PINS),
+            expected_outcome="match",
+        )
+        for species, source in (
+            ("K", "kems-012-sossi-2019"), ("Mg", "richter-et-al-2007"),
+            ("SiO", "richter-et-al-2007"),
+        )
+        for ref in (f"vapour_rail_validation_pins::{species}::mass_spec",)
+    ]
+    # Stop at the real constructed resolver, before unrelated scoring or output.
+    class Built(Exception):
+        pass
+
+    init = panel._RealityPanelIdentityResolver.__init__
+
+    def capture(self, *args, **kwargs):
+        init(self, *args, **kwargs)
+        raise Built(self)
+
+    monkeypatch.setattr(panel._RealityPanelIdentityResolver, "__init__", capture)
+    if path == "residual-writer":
+        monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: {})
+    if path in {"score-fresh", "score-measured"}:
+        monkeypatch.setattr(
+            scorer_cli, "_write_compilation_comparisons_jsonl", lambda *_args, **_kwargs: None
+        )
+    spec = tmp_path / "slice.json"
+    if path == "cache-equivalence":
+        spec.write_text(json.dumps({"root": str(root)}))
+    if path == "checker":
+        monkeypatch.setattr(pin_sidecar_cli, "ROOT", root)
+        (battery / "compilation-comparisons.jsonl").write_text("")
+        (battery / "pins.yaml").write_text("{}")
+    payload = (
+        dict(observations=plain, catalog=store)
+        if path.startswith("catalog-") else dict(observations=store)
+    )
+    summary = tmp_path / "summary.json"
+    calls = {
+        "leaderboard": lambda: leaderboard((), catalog=store),
+        "payload-summary": lambda: score_module.write_headline_summary_from_payloads_json(
+            (), summary, engines=(), **payload
+        ),
+        "payload-report": lambda: render_score_report_from_payloads(
+            (), hostname="test", engines=(), output_directory=tmp_path, **payload
+        ),
+        "context-summary": lambda: score_module.write_headline_summary_json(
+            (), summary, context=context, engines=(), root=explicit_root
+        ),
+        "context-report": lambda: score_module.render_score_report(
+            (), context=context, engines=(), root=explicit_root
+        ),
+        "legacy-report": lambda: _render_score_report_from_payloads_legacy(
+            (), context=context, engines=()
+        ),
+        "score-cli": lambda: scorer_cli.main(["--root", str(root), "--report-only"]),
+        "score-fresh": lambda: scorer_cli.main(
+            ["--root", str(root), "--engines", "internal-analytical"]
+        ),
+        "score-measured": lambda: scorer_cli.main(
+            ["--root", str(root), "--measured-headline", "--engines", "internal-analytical"]
+        ),
+        "cache-smoke": lambda: cache_smoke._smoke_identity_inputs(context, root),
+        "cache-equivalence": lambda: battery_cache_equivalence.main([str(spec)]),
+        "score-inputs": lambda: panel._build_reality_panel_identity_inputs(
+            plain, catalog=store, identity_index=_observation_source_index(plain)
+        ),
+        "score-run": lambda: _score_store_to_jsonl(
+            context, summary, root=root, catalog=store, engines=()
+        ),
+        "checker": lambda: pin_sidecar_cli.main(
+            ["--residuals", str(battery / "residuals.jsonl")]
+        ),
+        "score-stream": lambda: score_module._ResidualJsonlStream(
+            summary, observations=plain, catalog=store, identity_index={}
+        ),
+        "residual-writer": lambda: score_module.write_residuals_jsonl(
+            (), plain, summary, root=root
+        ),
+        "pin-failures": lambda: pin_failures([], pins, observations=store),
+        "empty-store": lambda: pin_failures([], pins, observations=empty),
+        "empty-catalog": lambda: pin_failures([], pins, observations=plain, catalog=empty),
+        "panel": lambda: decide_reality_panel((), observations=plain, catalog=store),
+        "partition": lambda: partition_panel_rows((), observations=plain, catalog=store),
+        "public-observations": lambda: panel.public_observations(plain, catalog=store),
+        "panel-report": lambda: reality_panel_report_payloads((), observations=store, engines=()),
+        "explicit-root": lambda: leaderboard_module._build_default_panel_identity_resolver(
+            root=root, catalog=plain
+        ),
+        "nonempty-plain-index": lambda: _build_identity_resolver(
+            store, identity_index=dict(_observation_source_index(plain))
+        ),
+        "plain-index": lambda: _build_identity_resolver(
+            store, identity_index=_observation_source_index(plain)
+        ),
+        "cached-index": lambda: _build_identity_resolver(
+            plain, identity_index=_load_reality_panel_observation_index(root)[1]
+        ),
+    }
+    evidence = root / "data" / VAPOUR_PINS.name
+    for present in (False, True):
+        evidence.write_bytes(VAPOUR_PINS.read_bytes() if present else b"species: {}\n")
+        call = path.replace("plain-context-", "context-").replace("catalog-", "payload-")
+        call = call.removeprefix("other-root-").replace("default-context-", "context-")
+        with pytest.raises(Built) as caught:
+            calls[call]()
+        resolver = caught.value.args[0]
+        assert resolver.observation_sources.root == root
+        assert bool(resolver._vapour_aliases) == present
+        # An empty store has no observation to publish even with valid refs.
+        expected = "public" if present and path != "empty-store" else "unresolvable"
+        assert [resolver.source_class(pin) for pin in pins] == [expected] * 3
+
+
+def test_payload_writers_resolve_vapour_pins_from_store_not_destination(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from simulator.battery.pins import VAPOUR_PINS
+
+    root = tmp_path / "store"
+    _write_complete_synthetic_panel_store(
+        root,
+        "synthetic-independent",
+        public_observation_id="kems-012-sossi-2019",
+        public_locator_record="richter-et-al-2007",
+    )
+    evidence = root / "data" / VAPOUR_PINS.name
+    evidence.write_bytes(VAPOUR_PINS.read_bytes())
+    observations = score_module.load_score_context(root).observations
+    keys = {
+        f"vapour_rail_validation_pins::{species}::mass_spec"
+        for species in ("K", "Mg", "SiO")
+    }
+    pins = [pin for pin in load_pins()["pin_band_records"] if pin.old_key in keys]
+    assert len(pins) == 3
+    resolutions = []
+    build = score_module._score_report_identity_resolver
+
+    def capture(*args, **kwargs):
+        resolver = build(*args, **kwargs)
+        resolutions.append(tuple(resolver.source_class(pin) for pin in pins))
+        return resolver
+
+    monkeypatch.setattr(score_module, "_score_report_identity_resolver", capture)
+    for directory in (root / "data" / "battery", tmp_path):
+        directory.mkdir(exist_ok=True)
+        score_module.write_headline_summary_from_payloads_json(
+            (), directory / "summary.json", engines=(), observations=observations
+        )
+        report = render_score_report_from_payloads(
+            (), engines=(), hostname="fixture", observations=observations,
+            catalog=observations, pin_failures=[pin_to_plain(pin) for pin in pins],
+            output_directory=directory,
+        )
+        assert all(pin.key in report for pin in pins)
+    assert resolutions == [("public",) * 3] * 4
+
+    # The checkout still has the refs. A store without them must fail closed.
+    evidence.unlink()
+    score_module.write_headline_summary_from_payloads_json(
+        (), tmp_path / "summary.json", engines=(), observations=observations
+    )
+    assert resolutions[-1] == ("unresolvable",) * 3
+
+
+def test_default_resolver_tracks_redirected_vapour_evidence(
+    tmp_path: Path, monkeypatch, fresh_default_panel_identity_resolver
+) -> None:
+    source = "kems-012-sossi-2019"
+    pin = next(
+        record for record in load_pins()["pin_band_records"]
+        if record.old_key == "vapour_rail_validation_pins::K::mass_spec"
+    )
+    _write_complete_synthetic_panel_store(
+        tmp_path, "synthetic-independent", public_observation_id=source
+    )
+    evidence = tmp_path / "data" / "vapour_rail_validation_pins.yaml"
+    refs = []
+    validation = {"pinned_residual_dex": 1, "evidence_refs": refs}
+    payload = {"species": {"K": {"validations": {"mass_spec": validation}}}}
+    evidence.write_text(json.dumps(payload))
+    monkeypatch.setattr(leaderboard_module, "ROOT", tmp_path)
+
+    missing = leaderboard_module._default_panel_identity_resolver()
+    assert missing.resolve(pin).source_class == "unresolvable"
+    refs.append(f"data/literature/extracts/{source}.yaml")
+    evidence.write_text(json.dumps(payload))
+    restored = leaderboard_module._default_panel_identity_resolver()
+    assert restored is not missing
+    assert restored.resolve(pin).source_class == "public"
 
 
 def test_default_resolver_cache_tracks_diverged_registry_store(

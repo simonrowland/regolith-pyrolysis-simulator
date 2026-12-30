@@ -1,0 +1,101 @@
+schema_version: battery_work.v2.1
+work:
+  work_id: 2abc385e21efc47ba4ac422d26583d76df061e767c2e4252d73b619fe008cfb8
+  citation: Hakan Cengizler (1993). Thermodynamic activity of MnO in manganese slags and slag-metal equilibria. PhD thesis,
+    University of the Witwatersrand, Johannesburg.
+  source_ids:
+  - cengizler-thesis-mno-activities
+  source_files:
+    corpus_repo: regolith-corpus
+    corpus_commit:
+      tag: value
+      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
+    files:
+    - asset_id: pdf:cengizler-thesis-mno-activities
+      role: pdf
+      path: raw/cengizler-thesis-mno-activities/cengizler-thesis-mno-activities.pdf
+      sha256:
+        tag: value
+        value: 51077374084c1dcd3f7f6c31b3b268230022862be190077cf7adb4697822d8f4
+    - asset_id: pdftotext:cengizler-thesis-mno-activities
+      role: pdftotext
+      path: text/cengizler-thesis-mno-activities
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: tables:cengizler-thesis-mno-activities
+      role: table_csv
+      path: tables/cengizler-thesis-mno-activities
+      sha256:
+        tag: unknown
+        reason: INDEX does not give table sha256
+    - asset_id: unknown:cengizler-thesis-mno-activities
+      role: pdftotext
+      path: unknown
+      sha256:
+        tag: unknown
+        reason: INDEX does not give an unmatched-layer asset
+experiments:
+- experiment_id: 2abc385e21efc47ba4ac422d26583d76df061e767c2e4252d73b619fe008cfb8::experiment::slag-pt-mn
+  kind: literature
+  method:
+    tag: value
+    value: static_equilibrium
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 43
+        table: X
+        note: Caption 1500 °C converted to K
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 43
+              table: X
+              note: Caption 1500 °C converted to K
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 43
+              table: X
+              note: Caption 1500 °C converted to K
+        output_unit: K
+        references: []
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 2abc385e21efc47ba4ac422d26583d76df061e767c2e4252d73b619fe008cfb8
+  locator:
+    page: 11
+    equation: '48'
+  fO2_control:
+    channel:
+      tag: unknown
+      reason: printed oxygen partial pressure; extract does not classify an fO2 channel

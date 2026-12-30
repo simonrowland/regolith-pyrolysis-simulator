@@ -8,7 +8,7 @@ import json
 import os
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -18,6 +18,44 @@ from simulator.battery.pins import _UNATTRIBUTED_PIN_COUNT_FIELD
 
 
 REALITY_PANEL_ID = "reality-panel-v1"
+PANEL_WITHHOLD_HELD_OUT = "reality-panel-held-out"
+PANEL_WITHHOLD_UNRESOLVABLE = "reality-panel-unresolvable"
+
+
+def panel_withhold_reason(source_class: str) -> str | None:
+    """Typed reason for a row the public residual body must not carry.
+
+    The record names the class and, through ``panel_withheld_records``,
+    the count. It does not name the observation.
+    """
+
+    if source_class == "held-out":
+        return PANEL_WITHHOLD_HELD_OUT
+    if source_class == "unresolvable":
+        return PANEL_WITHHOLD_UNRESOLVABLE
+    return None
+
+
+def record_panel_withhold(counts: dict[str, int], source_class: str) -> str:
+    """Count one withheld row. A public class is a caller bug, not a drop."""
+
+    reason = panel_withhold_reason(source_class)
+    if reason is None:
+        raise ValueError(f"panel row is not withheld: {source_class!r}")
+    counts[reason] = counts.get(reason, 0) + 1
+    return reason
+
+
+def panel_withheld_records(
+    counts: Mapping[str, int],
+) -> list[dict[str, object]]:
+    """Stamp and census shape: reason and count, sorted, ids discarded."""
+
+    return [
+        {"reason": str(reason), "count": int(count)}
+        for reason, count in sorted(counts.items())
+        if int(count) > 0
+    ]
 _MANIFEST_PATH = (
     Path(__file__).resolve().parents[2]
     / "data"
@@ -216,7 +254,9 @@ def decide_reality_panel(
     identity_resolver = resolver or _build_identity_resolver(
         observations,
         comparison_rows=comparison_rows,
-        identity_index={} if identity_index is None else identity_index,
+        identity_index=_resolver_index(
+            observations, catalog=catalog, identity_index=identity_index
+        ),
     )
     scope = rows if scope_rows is None else tuple(scope_rows)
     _public_scope, held_out_scope = partition_panel_rows(
@@ -382,12 +422,19 @@ def _is_count_only_panel_row(row: Any) -> bool:
 def _normalized_identity_values(value: str) -> tuple[str, ...]:
     """Return catalog lookup forms for one row, pin, or alias identity."""
 
+    from simulator.battery.compilation_tier import parent_observation_id
+
     if "::" not in value and ":T=" not in value and not value.startswith(
         "engine:"
     ):
+        # A series cell id is ``parent#t<T>v<value>``. The catalog stores the
+        # parent. Leaving the parent out makes the reference unresolvable and
+        # the residual writer drops the row.
+        parent = parent_observation_id(value)
+        if parent != value:
+            return (value, parent)
         return (value,)
 
-    from simulator.battery.compilation_tier import parent_observation_id
     from simulator.battery.pins import _pin_reference_identities
 
     normalized: list[str] = []
@@ -400,6 +447,26 @@ def _normalized_identity_values(value: str) -> tuple[str, ...]:
     return tuple(normalized)
 
 
+def _evidence_root(
+    observations: Mapping[str, Any] | None,
+    *,
+    catalog: Mapping[str, Any] | None = None,
+    root: Path | None = None,
+    identity_index: Mapping[str, tuple[str, ...]] | None = None,
+) -> Path | None:
+    """The root carried by the data wins; ``root`` only serves data without one.
+
+    ``None`` keeps an unrooted index neutral until the resolver needs evidence.
+    """
+
+    return (
+        getattr(observations, "root", None)
+        or getattr(catalog, "root", None)
+        or getattr(identity_index, "root", None)
+        or root
+    )
+
+
 class _ObservationSourceIndex(dict[str, tuple[str, ...]]):
     """Normalized source lookup with the raw catalog identities beside it."""
 
@@ -407,13 +474,18 @@ class _ObservationSourceIndex(dict[str, tuple[str, ...]]):
         self,
         normalized: Mapping[str, tuple[str, ...]],
         exact: Mapping[str, tuple[str, ...]],
+        root: Path | None,
     ) -> None:
         super().__init__(normalized)
         self.exact = exact
+        self.root = root
 
 
 def _observation_source_index(
     observations: Mapping[str, Any] | None,
+    *,
+    root: Path | None = None,
+    catalog: Mapping[str, Any] | None = None,
 ) -> _ObservationSourceIndex:
     """Index stored identities and their supported stable-id interpretations."""
 
@@ -499,7 +571,9 @@ def _observation_source_index(
     normalized_index = {
         identity: tuple(sources) for identity, sources in sources_by_identity.items()
     }
-    return _ObservationSourceIndex(normalized_index, exact_index)
+    return _ObservationSourceIndex(
+        normalized_index, exact_index, _evidence_root(observations, catalog=catalog, root=root)
+    )
 
 
 def _reality_panel_identity_input_signature(
@@ -521,6 +595,7 @@ def _reality_panel_identity_input_signature(
         for path in iter_observation_store_paths(directory)
     ]
     paths.extend((ALIASES_PATH, _MANIFEST_PATH))
+    paths.append(root / "data" / "vapour_rail_validation_pins.yaml")
     if comparison_path is not None:
         paths.append(comparison_path)
     signature: list[tuple[str, int | None, int | None]] = []
@@ -648,7 +723,7 @@ def _cached_reality_panel_observation_index(
     """Load and index one immutable catalog snapshot per process and selection."""
 
     observations = _load_reality_panel_observation_catalog(root, sources=sources)
-    return observations, _observation_source_index(observations)
+    return observations, _observation_source_index(observations, root=root)
 
 
 _independent_identity_registry.cache_clear = (
@@ -694,13 +769,10 @@ class _RealityPanelIdentityResolver:
             if registry_check
             else frozenset()
         )
-        self.observation_sources = identity_index
-        exact_index = getattr(identity_index, "exact", None)
-        self.exact_observation_sources = (
-            exact_index
-            if exact_index is not None
-            else _observation_source_index(observations).exact
+        self.observation_sources = _resolver_index(
+            observations, identity_index=identity_index
         )
+        self.exact_observation_sources = self.observation_sources.exact
         self.comparison_sources: dict[str, _IdentityResolution] = {}
         for comparison in resolved_comparison_rows or ():
             resolution = self.resolve(
@@ -745,6 +817,28 @@ class _RealityPanelIdentityResolver:
                             or resolution.source_id,
                         )
 
+    @cached_property
+    def _vapour_aliases(self) -> dict[str, dict[str, str]]:
+        from simulator.battery.migrate import REPO_ROOT, load_yaml
+        from simulator.battery.pins import _vapour_pin_identities
+
+        root = self.observation_sources.root or REPO_ROOT
+        evidence = root / "data" / "vapour_rail_validation_pins.yaml"
+        if not evidence.is_file():
+            return {}
+
+        # Only bind aliases backed by the pin evidence. A supplied alias alone
+        # must never make an unrelated synthetic key public.
+        aliases = {}
+        for species, body in load_yaml(evidence).get("species", {}).items():
+            for channel, validation in body.get("validations", {}).items():
+                if "pinned_residual_dex" not in validation:
+                    continue
+                old_key, key, sources = _vapour_pin_identities(species, channel, validation)
+                for alias, source in sources.items():
+                    aliases[alias] = dict.fromkeys((alias, old_key, key), source)
+        return aliases
+
     def _matching_sources(
         self,
         identity: str,
@@ -787,6 +881,10 @@ class _RealityPanelIdentityResolver:
         rows = (row,) if matched_row is None else (row, matched_row)
         for candidate in rows:
             values = _row_identifier_values(candidate)
+            evidence_sources = {}
+            for form, alias in values:
+                if form == "alias" and "::vapour_rail_validation_pins::" in alias:
+                    evidence_sources.update(self._vapour_aliases.get(alias, {}))
             comparison_row = (
                 isinstance(candidate, Mapping)
                 and "reference_id" in candidate
@@ -812,9 +910,10 @@ class _RealityPanelIdentityResolver:
                     and exact_comparison.source_class != "unresolvable"
                 )
                 identity_matches: list[tuple[str, tuple[str, ...], Any]] = []
-                for identity in dict.fromkeys(
-                    (value, *_normalized_identity_values(value))
-                ):
+                identities = (value, *_normalized_identity_values(value))
+                if value in evidence_sources:
+                    identities += (evidence_sources[value],)
+                for identity in dict.fromkeys(identities):
                     if identity == value and (
                         exact_sources or exact_registry_hit or exact_comparison_match
                     ):
@@ -1049,6 +1148,29 @@ class _RealityPanelIdentityInputs:
     resolver: _RealityPanelIdentityResolver
 
 
+def _resolver_index(
+    observations: Mapping[str, Any] | None,
+    *,
+    catalog: Mapping[str, Any] | None = None,
+    identity_index: Mapping[str, tuple[str, ...]] | None = None,
+    root: Path | None = None,
+) -> _ObservationSourceIndex:
+    """Keep precomputed identity matches when a caller supplies a catalog."""
+    if identity_index is None:
+        return _observation_source_index(observations, catalog=catalog, root=root)
+    selected = _evidence_root(
+        observations, catalog=catalog, root=root, identity_index=identity_index
+    )
+    if isinstance(identity_index, _ObservationSourceIndex):
+        if identity_index.root == selected:
+            return identity_index
+        return _ObservationSourceIndex(identity_index, identity_index.exact, selected)
+    index = _observation_source_index(observations, catalog=catalog, root=selected)
+    if identity_index:
+        return _ObservationSourceIndex(identity_index, index.exact, selected)
+    return index
+
+
 def _build_identity_resolver(
     observations: Mapping[str, Any] | None,
     *,
@@ -1058,8 +1180,6 @@ def _build_identity_resolver(
 ) -> _RealityPanelIdentityResolver:
     if observations is None:
         raise TypeError("reality-panel identity resolution requires observations")
-    if not identity_index:
-        identity_index = _observation_source_index(observations)
     return _RealityPanelIdentityResolver(
         observations=observations,
         comparison_rows=comparison_rows,
@@ -1071,6 +1191,7 @@ def _build_identity_resolver(
 def _build_reality_panel_identity_inputs(
     observations: Mapping[str, Any] | None,
     *,
+    root: Path | None = None,
     catalog: Mapping[str, Any] | None = None,
     comparison_rows: Iterable[Mapping[str, object]] | None = None,
     identity_index: Mapping[str, tuple[str, ...]] | None = None,
@@ -1083,10 +1204,11 @@ def _build_reality_panel_identity_inputs(
     resolved_comparisons = (
         None if comparison_rows is None else tuple(comparison_rows)
     )
-    resolved_index = (
-        _observation_source_index(resolved_observations)
-        if identity_index is None
-        else identity_index
+    resolved_index = _resolver_index(
+        resolved_observations,
+        catalog=observations,
+        root=root,
+        identity_index=identity_index,
     )
     resolver = _build_identity_resolver(
         resolved_observations,
@@ -1116,7 +1238,9 @@ def partition_panel_rows(
     identity_resolver = resolver or _build_identity_resolver(
         observations,
         comparison_rows=comparison_rows,
-        identity_index={} if identity_index is None else identity_index,
+        identity_index=_resolver_index(
+            observations, catalog=catalog, identity_index=identity_index
+        ),
     )
     public_rows: list[Any] = []
     held_out_rows: list[Any] = []
@@ -1208,7 +1332,9 @@ def public_observations(
         raise TypeError("reality-panel identity resolution requires observations")
     identity_resolver = resolver or _build_identity_resolver(
         observations,
-        identity_index={} if identity_index is None else identity_index,
+        identity_index=_resolver_index(
+            observations, catalog=catalog, identity_index=identity_index
+        ),
     )
     public_rows, _held_out_rows = partition_panel_rows(
         observations.values(), resolver=identity_resolver, catalog=catalog
@@ -1260,6 +1386,7 @@ def reality_panel_report_payloads(
         exposure_class: set() for exposure_class in manifest_counts
     }
     unresolved_counts: dict[str, int] = {}
+    withheld_counts: dict[str, int] = {}
     for row in rows:
         if not isinstance(row, Mapping) or is_store_stamp_payload(row):
             continue
@@ -1267,7 +1394,10 @@ def reality_panel_report_payloads(
         if resolution.source_class == "unresolvable":
             reason = "catalog_identity_not_found"
             unresolved_counts[reason] = unresolved_counts.get(reason, 0) + 1
+            record_panel_withhold(withheld_counts, resolution.source_class)
             continue
+        if resolution.source_class == "held-out":
+            record_panel_withhold(withheld_counts, resolution.source_class)
         source_id = resolution.source_id
         exposure_class = (
             "independent"
@@ -1332,12 +1462,18 @@ def reality_panel_report_payloads(
             "refusal_counts": refusal_census_payloads(selected),
         }
 
-    return {
+    payload: dict[str, object] = {
         "panel_id": REALITY_PANEL_ID,
         "classes": classes,
         "headline_rows": headlines,
         "unresolved_counts": unresolved_counts,
     }
+    withheld_records = panel_withheld_records(withheld_counts)
+    if withheld_records:
+        payload["withheld_counts"] = {
+            str(row["reason"]): row["count"] for row in withheld_records
+        }
+    return payload
 
 
 def _suppress_small_independent_statistics(
@@ -1519,5 +1655,12 @@ def reality_panel_markdown_lines(panel: Mapping[str, object] | None) -> list[str
         lines.extend(
             f"- {reason}: {int(count)}"
             for reason, count in sorted(unresolved_counts.items())
+        )
+    withheld_counts = panel.get("withheld_counts")
+    if isinstance(withheld_counts, Mapping) and withheld_counts:
+        lines.extend(["", "Withheld rows by reason:"])
+        lines.extend(
+            f"- `{reason}`: {int(count)}"
+            for reason, count in sorted(withheld_counts.items())
         )
     return lines

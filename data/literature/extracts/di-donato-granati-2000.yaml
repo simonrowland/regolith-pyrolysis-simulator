@@ -15,6 +15,8 @@ extraction:
     against the page image. Figure curves were retained as figure-only context
     and were not digitized. Activities are transcribed as tabulated; mass
     percent and activity values are not re-derived.
+    The 29 MnO activities are held-out test data: do not fit or tune a model to
+    them and then score it on them.
   date: '2026-10-05'
   worker: x-di-donato-granati-2000-c2
 review_status: draft
@@ -130,32 +132,430 @@ benches:
     value:
       state: {tag: unknown, reason: not_applicable}
       locator: {page: 3, paragraph: experimental procedure, note: No mass spectrometry is used.}
+# DERIVED slag compositions. Step 2 (p. 3) determines oxide concentration
+# in the equilibrated slag after reaction and checks it by chemical analysis.
+# Interpret Tables 2–5 mass % c on that final-slag basis. Assume the ratios
+# of the three Table 1 oxides are conserved. For master percentages w_i
+# with sum S, each becomes w_i*(100-c)/S. Total = c + S*(100-c)/S = 100.
+# All eight S = 100, so c -> 0 returns the printed master. Tables 2–3
+# report iron as FeO only. No ferric split or per-run pO2 is supplied.
 species:
   FeO:
     observations:
-    - {observation_id: di_donato_2000_t2_slag1_r1, type: activity_coefficient, locator: {page: 14, table: '2', row: '1'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.015, FeO_mass_percent: 1.04, base_slag_id: 1}}
-    - {observation_id: di_donato_2000_t2_slag2_r1, type: activity_coefficient, locator: {page: 14, table: '2', row: '2'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.014, FeO_mass_percent: 1.04, base_slag_id: 2}}
-    - {observation_id: di_donato_2000_t2_slag3_r1, type: activity_coefficient, locator: {page: 14, table: '2', row: '3'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.013, FeO_mass_percent: 1.02, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t2_slag4_r1, type: activity_coefficient, locator: {page: 14, table: '2', row: '4'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.015, FeO_mass_percent: 1.00, base_slag_id: 4}}
-    - {observation_id: di_donato_2000_t2_slag4_r2, type: activity_coefficient, locator: {page: 14, table: '2', row: '4'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.063, FeO_mass_percent: 3.66, base_slag_id: 4}}
-    - {observation_id: di_donato_2000_t2_slag5_r1, type: activity_coefficient, locator: {page: 14, table: '2', row: '5'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.015, FeO_mass_percent: 1.00, base_slag_id: 5}}
-    - {observation_id: di_donato_2000_t2_slag5_r2, type: activity_coefficient, locator: {page: 14, table: '2', row: '5'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.122, FeO_mass_percent: 2.24, base_slag_id: 5}}
-    - {observation_id: di_donato_2000_t2_slag6_r1, type: activity_coefficient, locator: {page: 14, table: '2', row: '6'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.019, FeO_mass_percent: 0.98, base_slag_id: 6}}
-    - {observation_id: di_donato_2000_t2_slag6_r2, type: activity_coefficient, locator: {page: 14, table: '2', row: '6'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.067, FeO_mass_percent: 3.70, base_slag_id: 6}}
-    - {observation_id: di_donato_2000_t2_slag7_r1, type: activity_coefficient, locator: {page: 14, table: '2', row: '7'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.020, FeO_mass_percent: 1.10, base_slag_id: 7}}
-    - {observation_id: di_donato_2000_t2_slag8_r1, type: activity_coefficient, locator: {page: 14, table: '2', row: '8'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.029, FeO_mass_percent: 1.07, base_slag_id: 8}}
-    - {observation_id: di_donato_2000_t3_slag3_r1, type: activity_coefficient, locator: {page: 14, table: '3', row: '1'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.010, FeO_mass_percent: 0.9, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t3_slag3_r2, type: activity_coefficient, locator: {page: 14, table: '3', row: '2'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.011, FeO_mass_percent: 1.0, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t3_slag3_r3, type: activity_coefficient, locator: {page: 14, table: '3', row: '3'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.013, FeO_mass_percent: 1.0, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t3_slag3_r4, type: activity_coefficient, locator: {page: 14, table: '3', row: '4'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.012, FeO_mass_percent: 1.1, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t3_slag3_r5, type: activity_coefficient, locator: {page: 14, table: '3', row: '5'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.013, FeO_mass_percent: 1.3, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t3_slag3_r6, type: activity_coefficient, locator: {page: 14, table: '3', row: '6'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.026, FeO_mass_percent: 2.1, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t3_slag3_r7, type: activity_coefficient, locator: {page: 14, table: '3', row: '7'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.022, FeO_mass_percent: 2.2, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t3_slag3_r8, type: activity_coefficient, locator: {page: 14, table: '3', row: '8'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.024, FeO_mass_percent: 3.0, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t3_slag3_r9, type: activity_coefficient, locator: {page: 14, table: '3', row: '9'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.025, FeO_mass_percent: 3.7, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t3_slag3_r10, type: activity_coefficient, locator: {page: 14, table: '3', row: '10'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.030, FeO_mass_percent: 4.0, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t3_slag3_r11, type: activity_coefficient, locator: {page: 14, table: '3', row: '11'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.026, FeO_mass_percent: 4.1, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t3_slag3_r12, type: activity_coefficient, locator: {page: 14, table: '3', row: '12'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 0.027, FeO_mass_percent: 4.5, base_slag_id: 3}}
+    - observation_id: di_donato_2000_t2_slag1_r1
+      type: activity_coefficient
+      locator: {page: 14, table: '2', row: '1'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.015, FeO_mass_percent: 1.04, base_slag_id: 1}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 61.3552, SiO2: 2.9688, Al2O3: 34.6360, FeO: 1.04}
+          locator: {page: 14, table: '2', row: '1', note: 'DERIVED from p. 14 Table 1 slag 1 (CaO/SiO2/Al2O3 = 62/3/35%) and FeO 1.04 mass % in Table 2 row 1 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t2_slag2_r1
+      type: activity_coefficient
+      locator: {page: 14, table: '2', row: '2'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.014, FeO_mass_percent: 1.04, base_slag_id: 2}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 61.3552, SiO2: 4.9480, Al2O3: 32.6568, FeO: 1.04}
+          locator: {page: 14, table: '2', row: '2', note: 'DERIVED from p. 14 Table 1 slag 2 (CaO/SiO2/Al2O3 = 62/5/33%) and FeO 1.04 mass % in Table 2 row 2 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t2_slag3_r1
+      type: activity_coefficient
+      locator: {page: 14, table: '2', row: '3'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.013, FeO_mass_percent: 1.02, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.3982, SiO2: 0.9898, Al2O3: 39.5920, FeO: 1.02}
+          locator: {page: 14, table: '2', row: '3', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and FeO 1.02 mass % in Table 2 row 3 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t2_slag4_r1
+      type: activity_coefficient
+      locator: {page: 14, table: '2', row: '4'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.015, FeO_mass_percent: 1.00, base_slag_id: 4}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 61.38, SiO2: 8.91, Al2O3: 28.71, FeO: 1.00}
+          locator: {page: 14, table: '2', row: '4', note: 'DERIVED from p. 14 Table 1 slag 4 (CaO/SiO2/Al2O3 = 62/9/29%) and FeO 1.00 mass % in Table 2 row 4 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t2_slag4_r2
+      type: activity_coefficient
+      locator: {page: 14, table: '2', row: '4'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.063, FeO_mass_percent: 3.66, base_slag_id: 4}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 59.7308, SiO2: 8.6706, Al2O3: 27.9386, FeO: 3.66}
+          locator: {page: 14, table: '2', row: '4', note: 'DERIVED from p. 14 Table 1 slag 4 (CaO/SiO2/Al2O3 = 62/9/29%) and FeO 3.66 mass % in Table 2 row 4 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t2_slag5_r1
+      type: activity_coefficient
+      locator: {page: 14, table: '2', row: '5'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.015, FeO_mass_percent: 1.00, base_slag_id: 5}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 57.42, SiO2: 4.95, Al2O3: 36.63, FeO: 1.00}
+          locator: {page: 14, table: '2', row: '5', note: 'DERIVED from p. 14 Table 1 slag 5 (CaO/SiO2/Al2O3 = 58/5/37%) and FeO 1.00 mass % in Table 2 row 5 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t2_slag5_r2
+      type: activity_coefficient
+      locator: {page: 14, table: '2', row: '5'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.122, FeO_mass_percent: 2.24, base_slag_id: 5}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 56.7008, SiO2: 4.8880, Al2O3: 36.1712, FeO: 2.24}
+          locator: {page: 14, table: '2', row: '5', note: 'DERIVED from p. 14 Table 1 slag 5 (CaO/SiO2/Al2O3 = 58/5/37%) and FeO 2.24 mass % in Table 2 row 5 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t2_slag6_r1
+      type: activity_coefficient
+      locator: {page: 14, table: '2', row: '6'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.019, FeO_mass_percent: 0.98, base_slag_id: 6}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.4218, SiO2: 6.9314, Al2O3: 33.6668, FeO: 0.98}
+          locator: {page: 14, table: '2', row: '6', note: 'DERIVED from p. 14 Table 1 slag 6 (CaO/SiO2/Al2O3 = 59/7/34%) and FeO 0.98 mass % in Table 2 row 6 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t2_slag6_r2
+      type: activity_coefficient
+      locator: {page: 14, table: '2', row: '6'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.067, FeO_mass_percent: 3.70, base_slag_id: 6}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 56.817, SiO2: 6.741, Al2O3: 32.742, FeO: 3.70}
+          locator: {page: 14, table: '2', row: '6', note: 'DERIVED from p. 14 Table 1 slag 6 (CaO/SiO2/Al2O3 = 59/7/34%) and FeO 3.70 mass % in Table 2 row 6 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t2_slag7_r1
+      type: activity_coefficient
+      locator: {page: 14, table: '2', row: '7'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.020, FeO_mass_percent: 1.10, base_slag_id: 7}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 59.340, SiO2: 8.901, Al2O3: 30.659, FeO: 1.10}
+          locator: {page: 14, table: '2', row: '7', note: 'DERIVED from p. 14 Table 1 slag 7 (CaO/SiO2/Al2O3 = 60/9/31%) and FeO 1.10 mass % in Table 2 row 7 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t2_slag8_r1
+      type: activity_coefficient
+      locator: {page: 14, table: '2', row: '8'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.029, FeO_mass_percent: 1.07, base_slag_id: 8}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 59.3580, SiO2: 14.8395, Al2O3: 24.7325, FeO: 1.07}
+          locator: {page: 14, table: '2', row: '8', note: 'DERIVED from p. 14 Table 1 slag 8 (CaO/SiO2/Al2O3 = 60/15/25%) and FeO 1.07 mass % in Table 2 row 8 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t3_slag3_r1
+      type: activity_coefficient
+      locator: {page: 14, table: '3', row: '1'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.010, FeO_mass_percent: 0.9, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.469, SiO2: 0.991, Al2O3: 39.640, FeO: 0.9}
+          locator: {page: 14, table: '3', row: '1', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and FeO 0.9 mass % in Table 3 row 1 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t3_slag3_r2
+      type: activity_coefficient
+      locator: {page: 14, table: '3', row: '2'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.011, FeO_mass_percent: 1.0, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.41, SiO2: 0.99, Al2O3: 39.60, FeO: 1.0}
+          locator: {page: 14, table: '3', row: '2', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and FeO 1.0 mass % in Table 3 row 2 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t3_slag3_r3
+      type: activity_coefficient
+      locator: {page: 14, table: '3', row: '3'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.013, FeO_mass_percent: 1.0, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.41, SiO2: 0.99, Al2O3: 39.60, FeO: 1.0}
+          locator: {page: 14, table: '3', row: '3', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and FeO 1.0 mass % in Table 3 row 3 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t3_slag3_r4
+      type: activity_coefficient
+      locator: {page: 14, table: '3', row: '4'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.012, FeO_mass_percent: 1.1, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.351, SiO2: 0.989, Al2O3: 39.560, FeO: 1.1}
+          locator: {page: 14, table: '3', row: '4', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and FeO 1.1 mass % in Table 3 row 4 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t3_slag3_r5
+      type: activity_coefficient
+      locator: {page: 14, table: '3', row: '5'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.013, FeO_mass_percent: 1.3, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.233, SiO2: 0.987, Al2O3: 39.480, FeO: 1.3}
+          locator: {page: 14, table: '3', row: '5', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and FeO 1.3 mass % in Table 3 row 5 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t3_slag3_r6
+      type: activity_coefficient
+      locator: {page: 14, table: '3', row: '6'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.026, FeO_mass_percent: 2.1, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 57.761, SiO2: 0.979, Al2O3: 39.160, FeO: 2.1}
+          locator: {page: 14, table: '3', row: '6', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and FeO 2.1 mass % in Table 3 row 6 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t3_slag3_r7
+      type: activity_coefficient
+      locator: {page: 14, table: '3', row: '7'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.022, FeO_mass_percent: 2.2, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 57.702, SiO2: 0.978, Al2O3: 39.120, FeO: 2.2}
+          locator: {page: 14, table: '3', row: '7', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and FeO 2.2 mass % in Table 3 row 7 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t3_slag3_r8
+      type: activity_coefficient
+      locator: {page: 14, table: '3', row: '8'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.024, FeO_mass_percent: 3.0, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 57.23, SiO2: 0.97, Al2O3: 38.80, FeO: 3.0}
+          locator: {page: 14, table: '3', row: '8', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and FeO 3.0 mass % in Table 3 row 8 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t3_slag3_r9
+      type: activity_coefficient
+      locator: {page: 14, table: '3', row: '9'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.025, FeO_mass_percent: 3.7, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 56.817, SiO2: 0.963, Al2O3: 38.520, FeO: 3.7}
+          locator: {page: 14, table: '3', row: '9', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and FeO 3.7 mass % in Table 3 row 9 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t3_slag3_r10
+      type: activity_coefficient
+      locator: {page: 14, table: '3', row: '10'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.030, FeO_mass_percent: 4.0, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 56.64, SiO2: 0.96, Al2O3: 38.40, FeO: 4.0}
+          locator: {page: 14, table: '3', row: '10', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and FeO 4.0 mass % in Table 3 row 10 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t3_slag3_r11
+      type: activity_coefficient
+      locator: {page: 14, table: '3', row: '11'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.026, FeO_mass_percent: 4.1, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 56.581, SiO2: 0.959, Al2O3: 38.360, FeO: 4.1}
+          locator: {page: 14, table: '3', row: '11', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and FeO 4.1 mass % in Table 3 row 11 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t3_slag3_r12
+      type: activity_coefficient
+      locator: {page: 14, table: '3', row: '12'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 0.027, FeO_mass_percent: 4.5, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 56.345, SiO2: 0.955, Al2O3: 38.200, FeO: 4.5}
+          locator: {page: 14, table: '3', row: '12', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and FeO 4.5 mass % in Table 3 row 12 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
     context:
     - observation_id: di_donato_2000_sta409_method_and_absences
       type: apparatus
@@ -331,77 +731,1301 @@ species:
       - {figure: '10', pdf_page_index: 13, caption: 'Cr2O3 activity as a function of CaO/(Al2O3+SiO2) mass ratio in slags at different Cr2O3 concentration. Temperature: 1600 °C; Cr2O3 standard state: pure Cr2O3.'}
   MnO:
     observations:
-    - {observation_id: di_donato_2000_t4_slag1_r1, type: activity_coefficient, locator: {page: 15, table: '4', row: '1'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 3.4e-2, MnO_mass_percent: 1.0, base_slag_id: 1}}
-    - {observation_id: di_donato_2000_t4_slag1_r2, type: activity_coefficient, locator: {page: 15, table: '4', row: '2'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 7.8e-2, MnO_mass_percent: 2.4, base_slag_id: 1}}
-    - {observation_id: di_donato_2000_t4_slag1_r3, type: activity_coefficient, locator: {page: 15, table: '4', row: '3'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.6e-1, MnO_mass_percent: 5.4, base_slag_id: 1}}
-    - {observation_id: di_donato_2000_t4_slag1_r4, type: activity_coefficient, locator: {page: 15, table: '4', row: '4'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 3.4e-1, MnO_mass_percent: 12.5, base_slag_id: 1}}
-    - {observation_id: di_donato_2000_t4_slag1_r5, type: activity_coefficient, locator: {page: 15, table: '4', row: '5'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 5.8e-2, MnO_mass_percent: 1.8, base_slag_id: 1}}
-    - {observation_id: di_donato_2000_t4_slag1_r6, type: activity_coefficient, locator: {page: 15, table: '4', row: '6'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 9.0e-2, MnO_mass_percent: 2.8, base_slag_id: 1}}
-    - {observation_id: di_donato_2000_t4_slag2_r1, type: activity_coefficient, locator: {page: 15, table: '4', row: '7'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 6.0e-2, MnO_mass_percent: 1.8, base_slag_id: 2}}
-    - {observation_id: di_donato_2000_t4_slag2_r2, type: activity_coefficient, locator: {page: 15, table: '4', row: '8'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 5.9e-2, MnO_mass_percent: 1.8, base_slag_id: 2}}
-    - {observation_id: di_donato_2000_t4_slag2_r3, type: activity_coefficient, locator: {page: 15, table: '4', row: '9'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 5.9e-2, MnO_mass_percent: 1.7, base_slag_id: 2}}
-    - {observation_id: di_donato_2000_t4_slag3_r1, type: activity_coefficient, locator: {page: 15, table: '4', row: '10'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 5.4e-2, MnO_mass_percent: 1.7, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t4_slag4_r1, type: activity_coefficient, locator: {page: 15, table: '4', row: '11'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 6.1e-2, MnO_mass_percent: 1.7, base_slag_id: 4}}
-    - {observation_id: di_donato_2000_t4_slag4_r2, type: activity_coefficient, locator: {page: 15, table: '4', row: '12'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 6.2e-2, MnO_mass_percent: 1.7, base_slag_id: 4}}
-    - {observation_id: di_donato_2000_t4_slag4_r3, type: activity_coefficient, locator: {page: 15, table: '4', row: '13'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 6.3e-2, MnO_mass_percent: 1.7, base_slag_id: 4}}
-    - {observation_id: di_donato_2000_t4_slag5_r1, type: activity_coefficient, locator: {page: 15, table: '4', row: '14'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 2.7e-2, MnO_mass_percent: 0.7, base_slag_id: 5}}
-    - {observation_id: di_donato_2000_t4_slag5_r2, type: activity_coefficient, locator: {page: 15, table: '4', row: '15'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 5.8e-2, MnO_mass_percent: 1.6, base_slag_id: 5}}
-    - {observation_id: di_donato_2000_t4_slag5_r3, type: activity_coefficient, locator: {page: 15, table: '4', row: '16'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.7e-1, MnO_mass_percent: 5.1, base_slag_id: 5}}
-    - {observation_id: di_donato_2000_t4_slag5_r4, type: activity_coefficient, locator: {page: 15, table: '4', row: '17'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 3.5e-1, MnO_mass_percent: 12.3, base_slag_id: 5}}
-    - {observation_id: di_donato_2000_t4_slag6_r1, type: activity_coefficient, locator: {page: 15, table: '4', row: '18'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 2.8e-2, MnO_mass_percent: 0.7, base_slag_id: 6}}
-    - {observation_id: di_donato_2000_t4_slag6_r2, type: activity_coefficient, locator: {page: 15, table: '4', row: '19'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 3.4e-2, MnO_mass_percent: 0.9, base_slag_id: 6}}
-    - {observation_id: di_donato_2000_t4_slag6_r3, type: activity_coefficient, locator: {page: 15, table: '4', row: '20'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.6e-1, MnO_mass_percent: 4.6, base_slag_id: 6}}
-    - {observation_id: di_donato_2000_t4_slag7_r1, type: activity_coefficient, locator: {page: 15, table: '4', row: '21'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 3.5e-2, MnO_mass_percent: 0.9, base_slag_id: 7}}
-    - {observation_id: di_donato_2000_t4_slag7_r2, type: activity_coefficient, locator: {page: 15, table: '4', row: '22'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.1e-1, MnO_mass_percent: 3.0, base_slag_id: 7}}
-    - {observation_id: di_donato_2000_t4_slag7_r3, type: activity_coefficient, locator: {page: 15, table: '4', row: '23'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 2.0e-1, MnO_mass_percent: 5.7, base_slag_id: 7}}
-    - {observation_id: di_donato_2000_t4_slag7_r4, type: activity_coefficient, locator: {page: 15, table: '4', row: '24'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 2.7e-1, MnO_mass_percent: 8.3, base_slag_id: 7}}
-    - {observation_id: di_donato_2000_t4_slag7_r5, type: activity_coefficient, locator: {page: 15, table: '4', row: '25'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 4.2e-1, MnO_mass_percent: 14.5, base_slag_id: 7}}
-    - {observation_id: di_donato_2000_t4_slag8_r1, type: activity_coefficient, locator: {page: 15, table: '4', row: '26'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 3.7e-2, MnO_mass_percent: 0.9, base_slag_id: 8}}
-    - {observation_id: di_donato_2000_t4_slag8_r2, type: activity_coefficient, locator: {page: 15, table: '4', row: '27'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.0e-1, MnO_mass_percent: 2.8, base_slag_id: 8}}
-    - {observation_id: di_donato_2000_t4_slag8_r3, type: activity_coefficient, locator: {page: 15, table: '4', row: '28'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 2.5e-1, MnO_mass_percent: 7.2, base_slag_id: 8}}
-    - {observation_id: di_donato_2000_t4_slag8_r4, type: activity_coefficient, locator: {page: 15, table: '4', row: '29'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 4.1e-1, MnO_mass_percent: 13.5, base_slag_id: 8}}
+    - observation_id: di_donato_2000_t4_slag1_r1
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '1'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 3.4e-2, MnO_mass_percent: 1.0, base_slag_id: 1}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 61.38, SiO2: 2.97, Al2O3: 34.65, MnO: 1.0}
+          locator: {page: 15, table: '4', row: '1', note: 'DERIVED from p. 14 Table 1 slag 1 (CaO/SiO2/Al2O3 = 62/3/35%) and MnO 1.0 mass % in Table 4 row 1 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag1_r2
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '2'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 7.8e-2, MnO_mass_percent: 2.4, base_slag_id: 1}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 60.512, SiO2: 2.928, Al2O3: 34.160, MnO: 2.4}
+          locator: {page: 15, table: '4', row: '2', note: 'DERIVED from p. 14 Table 1 slag 1 (CaO/SiO2/Al2O3 = 62/3/35%) and MnO 2.4 mass % in Table 4 row 2 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag1_r3
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '3'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.6e-1, MnO_mass_percent: 5.4, base_slag_id: 1}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.652, SiO2: 2.838, Al2O3: 33.110, MnO: 5.4}
+          locator: {page: 15, table: '4', row: '3', note: 'DERIVED from p. 14 Table 1 slag 1 (CaO/SiO2/Al2O3 = 62/3/35%) and MnO 5.4 mass % in Table 4 row 3 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag1_r4
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '4'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 3.4e-1, MnO_mass_percent: 12.5, base_slag_id: 1}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 54.250, SiO2: 2.625, Al2O3: 30.625, MnO: 12.5}
+          locator: {page: 15, table: '4', row: '4', note: 'DERIVED from p. 14 Table 1 slag 1 (CaO/SiO2/Al2O3 = 62/3/35%) and MnO 12.5 mass % in Table 4 row 4 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag1_r5
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '5'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 5.8e-2, MnO_mass_percent: 1.8, base_slag_id: 1}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 60.884, SiO2: 2.946, Al2O3: 34.370, MnO: 1.8}
+          locator: {page: 15, table: '4', row: '5', note: 'DERIVED from p. 14 Table 1 slag 1 (CaO/SiO2/Al2O3 = 62/3/35%) and MnO 1.8 mass % in Table 4 row 5 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag1_r6
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '6'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 9.0e-2, MnO_mass_percent: 2.8, base_slag_id: 1}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 60.264, SiO2: 2.916, Al2O3: 34.020, MnO: 2.8}
+          locator: {page: 15, table: '4', row: '6', note: 'DERIVED from p. 14 Table 1 slag 1 (CaO/SiO2/Al2O3 = 62/3/35%) and MnO 2.8 mass % in Table 4 row 6 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag2_r1
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '7'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 6.0e-2, MnO_mass_percent: 1.8, base_slag_id: 2}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 60.884, SiO2: 4.910, Al2O3: 32.406, MnO: 1.8}
+          locator: {page: 15, table: '4', row: '7', note: 'DERIVED from p. 14 Table 1 slag 2 (CaO/SiO2/Al2O3 = 62/5/33%) and MnO 1.8 mass % in Table 4 row 7 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag2_r2
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '8'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 5.9e-2, MnO_mass_percent: 1.8, base_slag_id: 2}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 60.884, SiO2: 4.910, Al2O3: 32.406, MnO: 1.8}
+          locator: {page: 15, table: '4', row: '8', note: 'DERIVED from p. 14 Table 1 slag 2 (CaO/SiO2/Al2O3 = 62/5/33%) and MnO 1.8 mass % in Table 4 row 8 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag2_r3
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '9'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 5.9e-2, MnO_mass_percent: 1.7, base_slag_id: 2}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 60.946, SiO2: 4.915, Al2O3: 32.439, MnO: 1.7}
+          locator: {page: 15, table: '4', row: '9', note: 'DERIVED from p. 14 Table 1 slag 2 (CaO/SiO2/Al2O3 = 62/5/33%) and MnO 1.7 mass % in Table 4 row 9 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag3_r1
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '10'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 5.4e-2, MnO_mass_percent: 1.7, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 57.997, SiO2: 0.983, Al2O3: 39.320, MnO: 1.7}
+          locator: {page: 15, table: '4', row: '10', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and MnO 1.7 mass % in Table 4 row 10 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag4_r1
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '11'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 6.1e-2, MnO_mass_percent: 1.7, base_slag_id: 4}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 60.946, SiO2: 8.847, Al2O3: 28.507, MnO: 1.7}
+          locator: {page: 15, table: '4', row: '11', note: 'DERIVED from p. 14 Table 1 slag 4 (CaO/SiO2/Al2O3 = 62/9/29%) and MnO 1.7 mass % in Table 4 row 11 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag4_r2
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '12'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 6.2e-2, MnO_mass_percent: 1.7, base_slag_id: 4}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 60.946, SiO2: 8.847, Al2O3: 28.507, MnO: 1.7}
+          locator: {page: 15, table: '4', row: '12', note: 'DERIVED from p. 14 Table 1 slag 4 (CaO/SiO2/Al2O3 = 62/9/29%) and MnO 1.7 mass % in Table 4 row 12 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag4_r3
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '13'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 6.3e-2, MnO_mass_percent: 1.7, base_slag_id: 4}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 60.946, SiO2: 8.847, Al2O3: 28.507, MnO: 1.7}
+          locator: {page: 15, table: '4', row: '13', note: 'DERIVED from p. 14 Table 1 slag 4 (CaO/SiO2/Al2O3 = 62/9/29%) and MnO 1.7 mass % in Table 4 row 13 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag5_r1
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '14'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 2.7e-2, MnO_mass_percent: 0.7, base_slag_id: 5}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 57.594, SiO2: 4.965, Al2O3: 36.741, MnO: 0.7}
+          locator: {page: 15, table: '4', row: '14', note: 'DERIVED from p. 14 Table 1 slag 5 (CaO/SiO2/Al2O3 = 58/5/37%) and MnO 0.7 mass % in Table 4 row 14 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag5_r2
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '15'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 5.8e-2, MnO_mass_percent: 1.6, base_slag_id: 5}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 57.072, SiO2: 4.920, Al2O3: 36.408, MnO: 1.6}
+          locator: {page: 15, table: '4', row: '15', note: 'DERIVED from p. 14 Table 1 slag 5 (CaO/SiO2/Al2O3 = 58/5/37%) and MnO 1.6 mass % in Table 4 row 15 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag5_r3
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '16'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.7e-1, MnO_mass_percent: 5.1, base_slag_id: 5}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 55.042, SiO2: 4.745, Al2O3: 35.113, MnO: 5.1}
+          locator: {page: 15, table: '4', row: '16', note: 'DERIVED from p. 14 Table 1 slag 5 (CaO/SiO2/Al2O3 = 58/5/37%) and MnO 5.1 mass % in Table 4 row 16 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag5_r4
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '17'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 3.5e-1, MnO_mass_percent: 12.3, base_slag_id: 5}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 50.866, SiO2: 4.385, Al2O3: 32.449, MnO: 12.3}
+          locator: {page: 15, table: '4', row: '17', note: 'DERIVED from p. 14 Table 1 slag 5 (CaO/SiO2/Al2O3 = 58/5/37%) and MnO 12.3 mass % in Table 4 row 17 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag6_r1
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '18'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 2.8e-2, MnO_mass_percent: 0.7, base_slag_id: 6}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.587, SiO2: 6.951, Al2O3: 33.762, MnO: 0.7}
+          locator: {page: 15, table: '4', row: '18', note: 'DERIVED from p. 14 Table 1 slag 6 (CaO/SiO2/Al2O3 = 59/7/34%) and MnO 0.7 mass % in Table 4 row 18 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag6_r2
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '19'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 3.4e-2, MnO_mass_percent: 0.9, base_slag_id: 6}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.469, SiO2: 6.937, Al2O3: 33.694, MnO: 0.9}
+          locator: {page: 15, table: '4', row: '19', note: 'DERIVED from p. 14 Table 1 slag 6 (CaO/SiO2/Al2O3 = 59/7/34%) and MnO 0.9 mass % in Table 4 row 19 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag6_r3
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '20'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.6e-1, MnO_mass_percent: 4.6, base_slag_id: 6}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 56.286, SiO2: 6.678, Al2O3: 32.436, MnO: 4.6}
+          locator: {page: 15, table: '4', row: '20', note: 'DERIVED from p. 14 Table 1 slag 6 (CaO/SiO2/Al2O3 = 59/7/34%) and MnO 4.6 mass % in Table 4 row 20 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag7_r1
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '21'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 3.5e-2, MnO_mass_percent: 0.9, base_slag_id: 7}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 59.460, SiO2: 8.919, Al2O3: 30.721, MnO: 0.9}
+          locator: {page: 15, table: '4', row: '21', note: 'DERIVED from p. 14 Table 1 slag 7 (CaO/SiO2/Al2O3 = 60/9/31%) and MnO 0.9 mass % in Table 4 row 21 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag7_r2
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '22'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.1e-1, MnO_mass_percent: 3.0, base_slag_id: 7}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.20, SiO2: 8.73, Al2O3: 30.07, MnO: 3.0}
+          locator: {page: 15, table: '4', row: '22', note: 'DERIVED from p. 14 Table 1 slag 7 (CaO/SiO2/Al2O3 = 60/9/31%) and MnO 3.0 mass % in Table 4 row 22 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag7_r3
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '23'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 2.0e-1, MnO_mass_percent: 5.7, base_slag_id: 7}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 56.580, SiO2: 8.487, Al2O3: 29.233, MnO: 5.7}
+          locator: {page: 15, table: '4', row: '23', note: 'DERIVED from p. 14 Table 1 slag 7 (CaO/SiO2/Al2O3 = 60/9/31%) and MnO 5.7 mass % in Table 4 row 23 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag7_r4
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '24'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 2.7e-1, MnO_mass_percent: 8.3, base_slag_id: 7}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 55.020, SiO2: 8.253, Al2O3: 28.427, MnO: 8.3}
+          locator: {page: 15, table: '4', row: '24', note: 'DERIVED from p. 14 Table 1 slag 7 (CaO/SiO2/Al2O3 = 60/9/31%) and MnO 8.3 mass % in Table 4 row 24 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag7_r5
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '25'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 4.2e-1, MnO_mass_percent: 14.5, base_slag_id: 7}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 51.300, SiO2: 7.695, Al2O3: 26.505, MnO: 14.5}
+          locator: {page: 15, table: '4', row: '25', note: 'DERIVED from p. 14 Table 1 slag 7 (CaO/SiO2/Al2O3 = 60/9/31%) and MnO 14.5 mass % in Table 4 row 25 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag8_r1
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '26'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 3.7e-2, MnO_mass_percent: 0.9, base_slag_id: 8}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 59.460, SiO2: 14.865, Al2O3: 24.775, MnO: 0.9}
+          locator: {page: 15, table: '4', row: '26', note: 'DERIVED from p. 14 Table 1 slag 8 (CaO/SiO2/Al2O3 = 60/15/25%) and MnO 0.9 mass % in Table 4 row 26 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag8_r2
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '27'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.0e-1, MnO_mass_percent: 2.8, base_slag_id: 8}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.320, SiO2: 14.580, Al2O3: 24.300, MnO: 2.8}
+          locator: {page: 15, table: '4', row: '27', note: 'DERIVED from p. 14 Table 1 slag 8 (CaO/SiO2/Al2O3 = 60/15/25%) and MnO 2.8 mass % in Table 4 row 27 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag8_r3
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '28'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 2.5e-1, MnO_mass_percent: 7.2, base_slag_id: 8}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 55.680, SiO2: 13.920, Al2O3: 23.200, MnO: 7.2}
+          locator: {page: 15, table: '4', row: '28', note: 'DERIVED from p. 14 Table 1 slag 8 (CaO/SiO2/Al2O3 = 60/15/25%) and MnO 7.2 mass % in Table 4 row 28 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t4_slag8_r4
+      type: activity_coefficient
+      locator: {page: 15, table: '4', row: '29'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 4.1e-1, MnO_mass_percent: 13.5, base_slag_id: 8}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 51.900, SiO2: 12.975, Al2O3: 21.625, MnO: 13.5}
+          locator: {page: 15, table: '4', row: '29', note: 'DERIVED from p. 14 Table 1 slag 8 (CaO/SiO2/Al2O3 = 60/15/25%) and MnO 13.5 mass % in Table 4 row 29 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
   Cr2O3:
     observations:
-    - {observation_id: di_donato_2000_t5_slag1_r1, type: activity_coefficient, locator: {page: 16, table: '5', row: '1'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 4.69e-4, Cr2O3_mass_percent: 1.41, base_slag_id: 1}}
-    - {observation_id: di_donato_2000_t5_slag1_r2, type: activity_coefficient, locator: {page: 16, table: '5', row: '2'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.56e-2, Cr2O3_mass_percent: 4.64, base_slag_id: 1}}
-    - {observation_id: di_donato_2000_t5_slag1_r3, type: activity_coefficient, locator: {page: 16, table: '5', row: '3'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 7.11e-2, Cr2O3_mass_percent: 7.81, base_slag_id: 1}}
-    - {observation_id: di_donato_2000_t5_slag1_r4, type: activity_coefficient, locator: {page: 16, table: '5', row: '4'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 2.92e-1, Cr2O3_mass_percent: 12.99, base_slag_id: 1}}
-    - {observation_id: di_donato_2000_t5_slag1_r5, type: activity_coefficient, locator: {page: 16, table: '5', row: '5'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 6.20e-1, Cr2O3_mass_percent: 17.68, base_slag_id: 1}}
-    - {observation_id: di_donato_2000_t5_slag2_r1, type: activity_coefficient, locator: {page: 16, table: '5', row: '6'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 5.81e-4, Cr2O3_mass_percent: 1.41, base_slag_id: 2}}
-    - {observation_id: di_donato_2000_t5_slag2_r2, type: activity_coefficient, locator: {page: 16, table: '5', row: '7'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 2.65e-2, Cr2O3_mass_percent: 5.21, base_slag_id: 2}}
-    - {observation_id: di_donato_2000_t5_slag2_r3, type: activity_coefficient, locator: {page: 16, table: '5', row: '8'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.66e-1, Cr2O3_mass_percent: 9.87, base_slag_id: 2}}
-    - {observation_id: di_donato_2000_t5_slag2_r4, type: activity_coefficient, locator: {page: 16, table: '5', row: '9'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 5.38e-1, Cr2O3_mass_percent: 15.54, base_slag_id: 2}}
-    - {observation_id: di_donato_2000_t5_slag3_r1, type: activity_coefficient, locator: {page: 16, table: '5', row: '10'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.99e-4, Cr2O3_mass_percent: 1.01, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t5_slag3_r2, type: activity_coefficient, locator: {page: 16, table: '5', row: '11'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 2.39e-2, Cr2O3_mass_percent: 5.02, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t5_slag3_r3, type: activity_coefficient, locator: {page: 16, table: '5', row: '12'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.22e-1, Cr2O3_mass_percent: 8.92, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t5_slag3_r4, type: activity_coefficient, locator: {page: 16, table: '5', row: '13'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 2.99e-1, Cr2O3_mass_percent: 12.59, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t5_slag3_r5, type: activity_coefficient, locator: {page: 16, table: '5', row: '14'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 6.70e-1, Cr2O3_mass_percent: 17.95, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t5_slag3_r6, type: activity_coefficient, locator: {page: 16, table: '5', row: '15'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 9.65e-1, Cr2O3_mass_percent: 21.00, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t5_slag3_r7, type: activity_coefficient, locator: {page: 16, table: '5', row: '16'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.0, Cr2O3_mass_percent: 22.11, base_slag_id: 3}}
-    - {observation_id: di_donato_2000_t5_slag4_r1, type: activity_coefficient, locator: {page: 16, table: '5', row: '17'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 3.07e-4, Cr2O3_mass_percent: 0.85, base_slag_id: 4}}
-    - {observation_id: di_donato_2000_t5_slag4_r2, type: activity_coefficient, locator: {page: 16, table: '5', row: '18'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.33e-3, Cr2O3_mass_percent: 1.39, base_slag_id: 4}}
-    - {observation_id: di_donato_2000_t5_slag4_r3, type: activity_coefficient, locator: {page: 16, table: '5', row: '19'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.08e-1, Cr2O3_mass_percent: 6.46, base_slag_id: 4}}
-    - {observation_id: di_donato_2000_t5_slag4_r4, type: activity_coefficient, locator: {page: 16, table: '5', row: '20'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 2.46e-1, Cr2O3_mass_percent: 8.79, base_slag_id: 4}}
-    - {observation_id: di_donato_2000_t5_slag4_r5, type: activity_coefficient, locator: {page: 16, table: '5', row: '21'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 8.05e-1, Cr2O3_mass_percent: 14.60, base_slag_id: 4}}
-    - {observation_id: di_donato_2000_t5_slag5_r1, type: activity_coefficient, locator: {page: 16, table: '5', row: '22'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.27e-3, Cr2O3_mass_percent: 1.38, base_slag_id: 5}}
-    - {observation_id: di_donato_2000_t5_slag5_r2, type: activity_coefficient, locator: {page: 16, table: '5', row: '23'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 2.50e-2, Cr2O3_mass_percent: 3.78, base_slag_id: 5}}
-    - {observation_id: di_donato_2000_t5_slag5_r3, type: activity_coefficient, locator: {page: 16, table: '5', row: '24'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.34e-1, Cr2O3_mass_percent: 6.96, base_slag_id: 5}}
-    - {observation_id: di_donato_2000_t5_slag5_r4, type: activity_coefficient, locator: {page: 16, table: '5', row: '25'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 4.53e-1, Cr2O3_mass_percent: 11.49, base_slag_id: 5}}
-    - {observation_id: di_donato_2000_t5_slag5_r5, type: activity_coefficient, locator: {page: 16, table: '5', row: '26'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 8.47e-1, Cr2O3_mass_percent: 15.67, base_slag_id: 5}}
-    - {observation_id: di_donato_2000_t5_slag6_r1, type: activity_coefficient, locator: {page: 16, table: '5', row: '27'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 5.88e-4, Cr2O3_mass_percent: 1.00, base_slag_id: 6}}
-    - {observation_id: di_donato_2000_t5_slag6_r2, type: activity_coefficient, locator: {page: 16, table: '5', row: '28'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.60e-3, Cr2O3_mass_percent: 1.38, base_slag_id: 6}}
-    - {observation_id: di_donato_2000_t5_slag6_r3, type: activity_coefficient, locator: {page: 16, table: '5', row: '29'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 2.23e-2, Cr2O3_mass_percent: 3.37, base_slag_id: 6}}
-    - {observation_id: di_donato_2000_t5_slag6_r4, type: activity_coefficient, locator: {page: 16, table: '5', row: '30'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 9.94e-2, Cr2O3_mass_percent: 5.78, base_slag_id: 6}}
-    - {observation_id: di_donato_2000_t5_slag6_r5, type: activity_coefficient, locator: {page: 16, table: '5', row: '31'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 7.19e-1, Cr2O3_mass_percent: 13.29, base_slag_id: 6}}
-    - {observation_id: di_donato_2000_t5_slag6_r6, type: activity_coefficient, locator: {page: 16, table: '5', row: '32'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 8.69e-1, Cr2O3_mass_percent: 14.68, base_slag_id: 6}}
-    - {observation_id: di_donato_2000_t5_slag6_r7, type: activity_coefficient, locator: {page: 16, table: '5', row: '33'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.0, Cr2O3_mass_percent: 15.87, base_slag_id: 6}}
-    - {observation_id: di_donato_2000_t5_slag7_r1, type: activity_coefficient, locator: {page: 16, table: '5', row: '34'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 4.53e-4, Cr2O3_mass_percent: 0.84, base_slag_id: 7}}
-    - {observation_id: di_donato_2000_t5_slag7_r2, type: activity_coefficient, locator: {page: 16, table: '5', row: '35'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 2.02e-3, Cr2O3_mass_percent: 1.38, base_slag_id: 7}}
-    - {observation_id: di_donato_2000_t5_slag7_r3, type: activity_coefficient, locator: {page: 16, table: '5', row: '36'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.12e-1, Cr2O3_mass_percent: 5.62, base_slag_id: 7}}
-    - {observation_id: di_donato_2000_t5_slag7_r4, type: activity_coefficient, locator: {page: 16, table: '5', row: '37'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 4.15e-1, Cr2O3_mass_percent: 9.51, base_slag_id: 7}}
-    - {observation_id: di_donato_2000_t5_slag7_r5, type: activity_coefficient, locator: {page: 16, table: '5', row: '38'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 7.40e-1, Cr2O3_mass_percent: 12.45, base_slag_id: 7}}
-    - {observation_id: di_donato_2000_t5_slag8_r1, type: activity_coefficient, locator: {page: 16, table: '5', row: '39'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 1.62e-3, Cr2O3_mass_percent: 0.81, base_slag_id: 8}}
-    - {observation_id: di_donato_2000_t5_slag8_r2, type: activity_coefficient, locator: {page: 16, table: '5', row: '40'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 7.15e-3, Cr2O3_mass_percent: 1.33, base_slag_id: 8}}
-    - {observation_id: di_donato_2000_t5_slag8_r3, type: activity_coefficient, locator: {page: 16, table: '5', row: '41'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 7.84e-2, Cr2O3_mass_percent: 3.15, base_slag_id: 8}}
-    - {observation_id: di_donato_2000_t5_slag8_r4, type: activity_coefficient, locator: {page: 16, table: '5', row: '42'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 5.60e-1, Cr2O3_mass_percent: 7.15, base_slag_id: 8}}
-    - {observation_id: di_donato_2000_t5_slag8_r5, type: activity_coefficient, locator: {page: 16, table: '5', row: '43'}, T_range_K: [1873.15, 1873.15], experiment: sta409-equilibrium-1600c, phase: l, standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}, units: dimensionless, values: {method_class: measured_tabulated, quantity: activity, activity: 9.72e-1, Cr2O3_mass_percent: 9.47, base_slag_id: 8}}
+    - observation_id: di_donato_2000_t5_slag1_r1
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '1'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 4.69e-4, Cr2O3_mass_percent: 1.41, base_slag_id: 1}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 61.1258, SiO2: 2.9577, Al2O3: 34.5065, Cr2O3: 1.41}
+          locator: {page: 16, table: '5', row: '1', note: 'DERIVED from p. 14 Table 1 slag 1 (CaO/SiO2/Al2O3 = 62/3/35%) and Cr2O3 1.41 mass % in Table 5 row 1 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag1_r2
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '2'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.56e-2, Cr2O3_mass_percent: 4.64, base_slag_id: 1}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 59.1232, SiO2: 2.8608, Al2O3: 33.3760, Cr2O3: 4.64}
+          locator: {page: 16, table: '5', row: '2', note: 'DERIVED from p. 14 Table 1 slag 1 (CaO/SiO2/Al2O3 = 62/3/35%) and Cr2O3 4.64 mass % in Table 5 row 2 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag1_r3
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '3'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 7.11e-2, Cr2O3_mass_percent: 7.81, base_slag_id: 1}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 57.1578, SiO2: 2.7657, Al2O3: 32.2665, Cr2O3: 7.81}
+          locator: {page: 16, table: '5', row: '3', note: 'DERIVED from p. 14 Table 1 slag 1 (CaO/SiO2/Al2O3 = 62/3/35%) and Cr2O3 7.81 mass % in Table 5 row 3 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag1_r4
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '4'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 2.92e-1, Cr2O3_mass_percent: 12.99, base_slag_id: 1}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 53.9462, SiO2: 2.6103, Al2O3: 30.4535, Cr2O3: 12.99}
+          locator: {page: 16, table: '5', row: '4', note: 'DERIVED from p. 14 Table 1 slag 1 (CaO/SiO2/Al2O3 = 62/3/35%) and Cr2O3 12.99 mass % in Table 5 row 4 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag1_r5
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '5'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 6.20e-1, Cr2O3_mass_percent: 17.68, base_slag_id: 1}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 51.0384, SiO2: 2.4696, Al2O3: 28.8120, Cr2O3: 17.68}
+          locator: {page: 16, table: '5', row: '5', note: 'DERIVED from p. 14 Table 1 slag 1 (CaO/SiO2/Al2O3 = 62/3/35%) and Cr2O3 17.68 mass % in Table 5 row 5 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag2_r1
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '6'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 5.81e-4, Cr2O3_mass_percent: 1.41, base_slag_id: 2}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 61.1258, SiO2: 4.9295, Al2O3: 32.5347, Cr2O3: 1.41}
+          locator: {page: 16, table: '5', row: '6', note: 'DERIVED from p. 14 Table 1 slag 2 (CaO/SiO2/Al2O3 = 62/5/33%) and Cr2O3 1.41 mass % in Table 5 row 6 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag2_r2
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '7'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 2.65e-2, Cr2O3_mass_percent: 5.21, base_slag_id: 2}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.7698, SiO2: 4.7395, Al2O3: 31.2807, Cr2O3: 5.21}
+          locator: {page: 16, table: '5', row: '7', note: 'DERIVED from p. 14 Table 1 slag 2 (CaO/SiO2/Al2O3 = 62/5/33%) and Cr2O3 5.21 mass % in Table 5 row 7 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag2_r3
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '8'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.66e-1, Cr2O3_mass_percent: 9.87, base_slag_id: 2}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 55.8806, SiO2: 4.5065, Al2O3: 29.7429, Cr2O3: 9.87}
+          locator: {page: 16, table: '5', row: '8', note: 'DERIVED from p. 14 Table 1 slag 2 (CaO/SiO2/Al2O3 = 62/5/33%) and Cr2O3 9.87 mass % in Table 5 row 8 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag2_r4
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '9'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 5.38e-1, Cr2O3_mass_percent: 15.54, base_slag_id: 2}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 52.3652, SiO2: 4.2230, Al2O3: 27.8718, Cr2O3: 15.54}
+          locator: {page: 16, table: '5', row: '9', note: 'DERIVED from p. 14 Table 1 slag 2 (CaO/SiO2/Al2O3 = 62/5/33%) and Cr2O3 15.54 mass % in Table 5 row 9 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag3_r1
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '10'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.99e-4, Cr2O3_mass_percent: 1.01, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.4041, SiO2: 0.9899, Al2O3: 39.5960, Cr2O3: 1.01}
+          locator: {page: 16, table: '5', row: '10', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and Cr2O3 1.01 mass % in Table 5 row 10 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag3_r2
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '11'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 2.39e-2, Cr2O3_mass_percent: 5.02, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 56.0382, SiO2: 0.9498, Al2O3: 37.9920, Cr2O3: 5.02}
+          locator: {page: 16, table: '5', row: '11', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and Cr2O3 5.02 mass % in Table 5 row 11 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag3_r3
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '12'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.22e-1, Cr2O3_mass_percent: 8.92, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 53.7372, SiO2: 0.9108, Al2O3: 36.4320, Cr2O3: 8.92}
+          locator: {page: 16, table: '5', row: '12', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and Cr2O3 8.92 mass % in Table 5 row 12 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag3_r4
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '13'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 2.99e-1, Cr2O3_mass_percent: 12.59, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 51.5719, SiO2: 0.8741, Al2O3: 34.9640, Cr2O3: 12.59}
+          locator: {page: 16, table: '5', row: '13', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and Cr2O3 12.59 mass % in Table 5 row 13 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag3_r5
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '14'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 6.70e-1, Cr2O3_mass_percent: 17.95, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 48.4095, SiO2: 0.8205, Al2O3: 32.8200, Cr2O3: 17.95}
+          locator: {page: 16, table: '5', row: '14', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and Cr2O3 17.95 mass % in Table 5 row 14 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag3_r6
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '15'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 9.65e-1, Cr2O3_mass_percent: 21.00, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 46.61, SiO2: 0.79, Al2O3: 31.60, Cr2O3: 21.00}
+          locator: {page: 16, table: '5', row: '15', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and Cr2O3 21.00 mass % in Table 5 row 15 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag3_r7
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '16'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.0, Cr2O3_mass_percent: 22.11, base_slag_id: 3}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 45.9551, SiO2: 0.7789, Al2O3: 31.1560, Cr2O3: 22.11}
+          locator: {page: 16, table: '5', row: '16', note: 'DERIVED from p. 14 Table 1 slag 3 (CaO/SiO2/Al2O3 = 59/1/40%) and Cr2O3 22.11 mass % in Table 5 row 16 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag4_r1
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '17'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 3.07e-4, Cr2O3_mass_percent: 0.85, base_slag_id: 4}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 61.4730, SiO2: 8.9235, Al2O3: 28.7535, Cr2O3: 0.85}
+          locator: {page: 16, table: '5', row: '17', note: 'DERIVED from p. 14 Table 1 slag 4 (CaO/SiO2/Al2O3 = 62/9/29%) and Cr2O3 0.85 mass % in Table 5 row 17 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag4_r2
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '18'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.33e-3, Cr2O3_mass_percent: 1.39, base_slag_id: 4}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 61.1382, SiO2: 8.8749, Al2O3: 28.5969, Cr2O3: 1.39}
+          locator: {page: 16, table: '5', row: '18', note: 'DERIVED from p. 14 Table 1 slag 4 (CaO/SiO2/Al2O3 = 62/9/29%) and Cr2O3 1.39 mass % in Table 5 row 18 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag4_r3
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '19'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.08e-1, Cr2O3_mass_percent: 6.46, base_slag_id: 4}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 57.9948, SiO2: 8.4186, Al2O3: 27.1266, Cr2O3: 6.46}
+          locator: {page: 16, table: '5', row: '19', note: 'DERIVED from p. 14 Table 1 slag 4 (CaO/SiO2/Al2O3 = 62/9/29%) and Cr2O3 6.46 mass % in Table 5 row 19 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag4_r4
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '20'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 2.46e-1, Cr2O3_mass_percent: 8.79, base_slag_id: 4}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 56.5502, SiO2: 8.2089, Al2O3: 26.4509, Cr2O3: 8.79}
+          locator: {page: 16, table: '5', row: '20', note: 'DERIVED from p. 14 Table 1 slag 4 (CaO/SiO2/Al2O3 = 62/9/29%) and Cr2O3 8.79 mass % in Table 5 row 20 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag4_r5
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '21'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 8.05e-1, Cr2O3_mass_percent: 14.60, base_slag_id: 4}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 52.948, SiO2: 7.686, Al2O3: 24.766, Cr2O3: 14.60}
+          locator: {page: 16, table: '5', row: '21', note: 'DERIVED from p. 14 Table 1 slag 4 (CaO/SiO2/Al2O3 = 62/9/29%) and Cr2O3 14.60 mass % in Table 5 row 21 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag5_r1
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '22'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.27e-3, Cr2O3_mass_percent: 1.38, base_slag_id: 5}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 57.1996, SiO2: 4.9310, Al2O3: 36.4894, Cr2O3: 1.38}
+          locator: {page: 16, table: '5', row: '22', note: 'DERIVED from p. 14 Table 1 slag 5 (CaO/SiO2/Al2O3 = 58/5/37%) and Cr2O3 1.38 mass % in Table 5 row 22 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag5_r2
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '23'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 2.50e-2, Cr2O3_mass_percent: 3.78, base_slag_id: 5}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 55.8076, SiO2: 4.8110, Al2O3: 35.6014, Cr2O3: 3.78}
+          locator: {page: 16, table: '5', row: '23', note: 'DERIVED from p. 14 Table 1 slag 5 (CaO/SiO2/Al2O3 = 58/5/37%) and Cr2O3 3.78 mass % in Table 5 row 23 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag5_r3
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '24'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.34e-1, Cr2O3_mass_percent: 6.96, base_slag_id: 5}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 53.9632, SiO2: 4.6520, Al2O3: 34.4248, Cr2O3: 6.96}
+          locator: {page: 16, table: '5', row: '24', note: 'DERIVED from p. 14 Table 1 slag 5 (CaO/SiO2/Al2O3 = 58/5/37%) and Cr2O3 6.96 mass % in Table 5 row 24 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag5_r4
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '25'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 4.53e-1, Cr2O3_mass_percent: 11.49, base_slag_id: 5}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 51.3358, SiO2: 4.4255, Al2O3: 32.7487, Cr2O3: 11.49}
+          locator: {page: 16, table: '5', row: '25', note: 'DERIVED from p. 14 Table 1 slag 5 (CaO/SiO2/Al2O3 = 58/5/37%) and Cr2O3 11.49 mass % in Table 5 row 25 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag5_r5
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '26'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 8.47e-1, Cr2O3_mass_percent: 15.67, base_slag_id: 5}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 48.9114, SiO2: 4.2165, Al2O3: 31.2021, Cr2O3: 15.67}
+          locator: {page: 16, table: '5', row: '26', note: 'DERIVED from p. 14 Table 1 slag 5 (CaO/SiO2/Al2O3 = 58/5/37%) and Cr2O3 15.67 mass % in Table 5 row 26 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag6_r1
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '27'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 5.88e-4, Cr2O3_mass_percent: 1.00, base_slag_id: 6}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.41, SiO2: 6.93, Al2O3: 33.66, Cr2O3: 1.00}
+          locator: {page: 16, table: '5', row: '27', note: 'DERIVED from p. 14 Table 1 slag 6 (CaO/SiO2/Al2O3 = 59/7/34%) and Cr2O3 1.00 mass % in Table 5 row 27 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag6_r2
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '28'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.60e-3, Cr2O3_mass_percent: 1.38, base_slag_id: 6}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.1858, SiO2: 6.9034, Al2O3: 33.5308, Cr2O3: 1.38}
+          locator: {page: 16, table: '5', row: '28', note: 'DERIVED from p. 14 Table 1 slag 6 (CaO/SiO2/Al2O3 = 59/7/34%) and Cr2O3 1.38 mass % in Table 5 row 28 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag6_r3
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '29'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 2.23e-2, Cr2O3_mass_percent: 3.37, base_slag_id: 6}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 57.0117, SiO2: 6.7641, Al2O3: 32.8542, Cr2O3: 3.37}
+          locator: {page: 16, table: '5', row: '29', note: 'DERIVED from p. 14 Table 1 slag 6 (CaO/SiO2/Al2O3 = 59/7/34%) and Cr2O3 3.37 mass % in Table 5 row 29 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag6_r4
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '30'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 9.94e-2, Cr2O3_mass_percent: 5.78, base_slag_id: 6}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 55.5898, SiO2: 6.5954, Al2O3: 32.0348, Cr2O3: 5.78}
+          locator: {page: 16, table: '5', row: '30', note: 'DERIVED from p. 14 Table 1 slag 6 (CaO/SiO2/Al2O3 = 59/7/34%) and Cr2O3 5.78 mass % in Table 5 row 30 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag6_r5
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '31'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 7.19e-1, Cr2O3_mass_percent: 13.29, base_slag_id: 6}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 51.1589, SiO2: 6.0697, Al2O3: 29.4814, Cr2O3: 13.29}
+          locator: {page: 16, table: '5', row: '31', note: 'DERIVED from p. 14 Table 1 slag 6 (CaO/SiO2/Al2O3 = 59/7/34%) and Cr2O3 13.29 mass % in Table 5 row 31 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag6_r6
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '32'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 8.69e-1, Cr2O3_mass_percent: 14.68, base_slag_id: 6}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 50.3388, SiO2: 5.9724, Al2O3: 29.0088, Cr2O3: 14.68}
+          locator: {page: 16, table: '5', row: '32', note: 'DERIVED from p. 14 Table 1 slag 6 (CaO/SiO2/Al2O3 = 59/7/34%) and Cr2O3 14.68 mass % in Table 5 row 32 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag6_r7
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '33'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.0, Cr2O3_mass_percent: 15.87, base_slag_id: 6}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 49.6367, SiO2: 5.8891, Al2O3: 28.6042, Cr2O3: 15.87}
+          locator: {page: 16, table: '5', row: '33', note: 'DERIVED from p. 14 Table 1 slag 6 (CaO/SiO2/Al2O3 = 59/7/34%) and Cr2O3 15.87 mass % in Table 5 row 33 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag7_r1
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '34'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 4.53e-4, Cr2O3_mass_percent: 0.84, base_slag_id: 7}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 59.4960, SiO2: 8.9244, Al2O3: 30.7396, Cr2O3: 0.84}
+          locator: {page: 16, table: '5', row: '34', note: 'DERIVED from p. 14 Table 1 slag 7 (CaO/SiO2/Al2O3 = 60/9/31%) and Cr2O3 0.84 mass % in Table 5 row 34 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag7_r2
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '35'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 2.02e-3, Cr2O3_mass_percent: 1.38, base_slag_id: 7}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 59.1720, SiO2: 8.8758, Al2O3: 30.5722, Cr2O3: 1.38}
+          locator: {page: 16, table: '5', row: '35', note: 'DERIVED from p. 14 Table 1 slag 7 (CaO/SiO2/Al2O3 = 60/9/31%) and Cr2O3 1.38 mass % in Table 5 row 35 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag7_r3
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '36'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.12e-1, Cr2O3_mass_percent: 5.62, base_slag_id: 7}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 56.6280, SiO2: 8.4942, Al2O3: 29.2578, Cr2O3: 5.62}
+          locator: {page: 16, table: '5', row: '36', note: 'DERIVED from p. 14 Table 1 slag 7 (CaO/SiO2/Al2O3 = 60/9/31%) and Cr2O3 5.62 mass % in Table 5 row 36 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag7_r4
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '37'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 4.15e-1, Cr2O3_mass_percent: 9.51, base_slag_id: 7}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 54.2940, SiO2: 8.1441, Al2O3: 28.0519, Cr2O3: 9.51}
+          locator: {page: 16, table: '5', row: '37', note: 'DERIVED from p. 14 Table 1 slag 7 (CaO/SiO2/Al2O3 = 60/9/31%) and Cr2O3 9.51 mass % in Table 5 row 37 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag7_r5
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '38'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 7.40e-1, Cr2O3_mass_percent: 12.45, base_slag_id: 7}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 52.5300, SiO2: 7.8795, Al2O3: 27.1405, Cr2O3: 12.45}
+          locator: {page: 16, table: '5', row: '38', note: 'DERIVED from p. 14 Table 1 slag 7 (CaO/SiO2/Al2O3 = 60/9/31%) and Cr2O3 12.45 mass % in Table 5 row 38 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag8_r1
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '39'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 1.62e-3, Cr2O3_mass_percent: 0.81, base_slag_id: 8}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 59.5140, SiO2: 14.8785, Al2O3: 24.7975, Cr2O3: 0.81}
+          locator: {page: 16, table: '5', row: '39', note: 'DERIVED from p. 14 Table 1 slag 8 (CaO/SiO2/Al2O3 = 60/15/25%) and Cr2O3 0.81 mass % in Table 5 row 39 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag8_r2
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '40'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 7.15e-3, Cr2O3_mass_percent: 1.33, base_slag_id: 8}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 59.2020, SiO2: 14.8005, Al2O3: 24.6675, Cr2O3: 1.33}
+          locator: {page: 16, table: '5', row: '40', note: 'DERIVED from p. 14 Table 1 slag 8 (CaO/SiO2/Al2O3 = 60/15/25%) and Cr2O3 1.33 mass % in Table 5 row 40 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag8_r3
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '41'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 7.84e-2, Cr2O3_mass_percent: 3.15, base_slag_id: 8}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 58.1100, SiO2: 14.5275, Al2O3: 24.2125, Cr2O3: 3.15}
+          locator: {page: 16, table: '5', row: '41', note: 'DERIVED from p. 14 Table 1 slag 8 (CaO/SiO2/Al2O3 = 60/15/25%) and Cr2O3 3.15 mass % in Table 5 row 41 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag8_r4
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '42'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 5.60e-1, Cr2O3_mass_percent: 7.15, base_slag_id: 8}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 55.7100, SiO2: 13.9275, Al2O3: 23.2125, Cr2O3: 7.15}
+          locator: {page: 16, table: '5', row: '42', note: 'DERIVED from p. 14 Table 1 slag 8 (CaO/SiO2/Al2O3 = 60/15/25%) and Cr2O3 7.15 mass % in Table 5 row 42 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}
+    - observation_id: di_donato_2000_t5_slag8_r5
+      type: activity_coefficient
+      locator: {page: 16, table: '5', row: '43'}
+      T_range_K: [1873.15, 1873.15]
+      experiment: sta409-equilibrium-1600c
+      phase: l
+      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      units: dimensionless
+      values: {method_class: measured_tabulated, quantity: activity, activity: 9.72e-1, Cr2O3_mass_percent: 9.47, base_slag_id: 8}
+      point_conditions:
+        composition:
+          state:
+            tag: value
+            value:
+              basis: derived_composition
+              amount_basis: mass_percent
+              components: {CaO: 54.3180, SiO2: 13.5795, Al2O3: 22.6325, Cr2O3: 9.47}
+          locator: {page: 16, table: '5', row: '43', note: 'DERIVED from p. 14 Table 1 slag 8 (CaO/SiO2/Al2O3 = 60/15/25%) and Cr2O3 9.47 mass % in Table 5 row 43 (p. 3 Step 2). Assumptions: master-slag oxide ratios conserved; XmOn concentration taken as final-slag mass percent.'}

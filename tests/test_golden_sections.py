@@ -94,6 +94,9 @@ def test_runner_section_layout_matches_pinned_expectations(generated_runner_sect
     # records from hours 18-24 because no Fe0 pool forms. Mars and CI keep their
     # section counts.
     # Regenerated again on Mac-Studio-256-3 at ff8e137536 over green 8d957d27e2.
+    # b-1307 adds field-law_disclosures.json under diagnostics/field-run_metadata
+    # and hours/{0000,0001,0003,0005,0012} for lunar. Mars and CI add the
+    # same metadata section and hours/{0000,0006} and {0000,0010}, respectively.
     for scenario, (_, directory) in generated_runner_sections.items():
         files = read_sections(directory)
         # Content pins certify the historical migration, not future golden values.

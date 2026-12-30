@@ -22864,6 +22864,7 @@ key_map:
   janaf::_channel:T=0::melts::delta_fG_kJ_mol: janaf::_channel:T=0::melts::delta_fG_kJ_mol::delta_fG::thermochemistry::melts
   janaf::_channel:T=0::thermoengine::delta_fG_kJ_mol: janaf::_channel:T=0::thermoengine::delta_fG_kJ_mol::delta_fG::thermochemistry::thermoengine
   janaf::_channel:T=0::vaporock::delta_fG_kJ_mol: janaf::_channel:T=0::vaporock::delta_fG_kJ_mol::delta_fG::thermochemistry::vaporock
+  kems-012-sossi-2019::vapour_rail_validation_pins::K::mass_spec: vapour_rail_validation_pins::K::mass_spec::p_sat::vapour::mass_spec
   nasa-cea-thermo::cea_O2_gibbs:T=1000: nasa-cea-thermo::cea_O2_gibbs:T=1000::delta_fG::thermochemistry::nasa_cea_9
   nasa-cea-thermo::cea_O2_gibbs:T=2000: nasa-cea-thermo::cea_O2_gibbs:T=2000::delta_fG::thermochemistry::nasa_cea_9
   nasa-cea-thermo::cea_O2_gibbs:T=298.15: nasa-cea-thermo::cea_O2_gibbs:T=298.15::delta_fG::thermochemistry::nasa_cea_9
@@ -23739,6 +23740,8 @@ key_map:
   pankratz-1987-usbm-b689::page-0422:T=298.15::nasa_cea_9::delta_fG_kJ_mol: pankratz-1987-usbm-b689::page-0422:T=298.15::nasa_cea_9::delta_fG_kJ_mol::delta_fG::thermochemistry::nasa_cea_9
   pankratz-1987-usbm-b689::page-0422:T=298.15::vapour_rail_psat::log10_Psat_over_P0: pankratz-1987-usbm-b689::page-0422:T=298.15::vapour_rail_psat::log10_Psat_over_P0::delta_fG::thermochemistry::vapour_rail_psat
   pankratz-1987-usbm-b689::page-0422:T=368.3::vapour_rail_psat::log10_Psat_over_P0: pankratz-1987-usbm-b689::page-0422:T=368.3::vapour_rail_psat::log10_Psat_over_P0::delta_fG::thermochemistry::vapour_rail_psat
+  richter-et-al-2007::vapour_rail_validation_pins::Mg::mass_spec: vapour_rail_validation_pins::Mg::mass_spec::p_sat::vapour::mass_spec
+  richter-et-al-2007::vapour_rail_validation_pins::SiO::mass_spec: vapour_rail_validation_pins::SiO::mass_spec::p_sat::vapour::mass_spec
   vapour_rail_validation_pins::Al::vaporock: vapour_rail_validation_pins::Al::vaporock::p_sat::vapour::vaporock
   vapour_rail_validation_pins::Ca::vaporock: vapour_rail_validation_pins::Ca::vaporock::p_sat::vapour::vaporock
   vapour_rail_validation_pins::Cr::vaporock: vapour_rail_validation_pins::Cr::vaporock::p_sat::vapour::vaporock
@@ -327173,6 +327176,7 @@ pin_band_records:
   evidence: data/vapour_rail_validation_pins.yaml
   aliases:
   - vapour_rail_validation_pins::K::mass_spec
+  - kems-012-sossi-2019::vapour_rail_validation_pins::K::mass_spec
   centre: '0'
   metric:
     operation: dex
@@ -327199,6 +327203,7 @@ pin_band_records:
   evidence: data/vapour_rail_validation_pins.yaml
   aliases:
   - vapour_rail_validation_pins::Mg::mass_spec
+  - richter-et-al-2007::vapour_rail_validation_pins::Mg::mass_spec
   centre: '0'
   metric:
     operation: dex
@@ -327251,6 +327256,7 @@ pin_band_records:
   evidence: data/vapour_rail_validation_pins.yaml
   aliases:
   - vapour_rail_validation_pins::SiO::mass_spec
+  - richter-et-al-2007::vapour_rail_validation_pins::SiO::mass_spec
   centre: '0'
   metric:
     operation: dex

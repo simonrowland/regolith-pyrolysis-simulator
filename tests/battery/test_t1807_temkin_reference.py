@@ -170,7 +170,8 @@ def test_engine_request_preserves_and_rejects_temkin_coefficient_basis(
         score_module,
         "_activity_request_or_contract_refusal",
         lambda *_args, **_kwargs: (
-            SimpleNamespace(
+            F.activity_request(
+                Engine.THERMOENGINE,
                 payload={"composition_mol": {"FeO": 0.5, "SiO2": 0.5}}
             ),
             None,

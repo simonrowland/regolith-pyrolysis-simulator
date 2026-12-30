@@ -242,7 +242,7 @@ def diff_payloads(
             "only_tip": only_tip[:8],
             "only_green": only_green[:8],
             "real": real[:8],
-            "identity_composition_changes": identity_composition_changes[:8],
+            "identity_composition_changes": identity_composition_changes,
             "decimal_text_only": len(text_only),
         }
     report["real_total"] = real_total
@@ -253,6 +253,8 @@ def diff_payloads(
 
 
 def test_printed_residue_migrations_match_green_0418c0fd9(tmp_path: Path) -> None:
+    from simulator.battery.migrate import wt_pct_to_mole_fraction
+
     tip = migrate_sources(tmp_path / "tip")
     green_fixture = json.loads(GREEN_FIXTURE.read_text(encoding="utf-8"))
     report = diff_payloads(tip, green_fixture["sources"])
@@ -263,11 +265,43 @@ def test_printed_residue_migrations_match_green_0418c0fd9(tmp_path: Path) -> Non
         if isinstance(source_report, dict)
         and source_report["identity_composition_changes"]
     }
+    # Kang Tables 2 and 3 (pp. 806, 808), analyzed melt mass percentages
+    # in sample order, CaO / Al2O3 / SiO2 / MgO (Table 3 only).
+    kang = "kang-2007-sio2-activity-cas-low-silica"
+    tables = {
+        2: (
+            (49, 40, 11), (55, 36, 9), (47, 44, 9), (39, 52, 9), (48, 46, 6),
+            (54, 40, 6), (40, 54, 6), (46, 50, 4), (40, 56, 4), (54, 42, 4),
+        ),
+        3: (
+            (42, 41, 8, 9), (46, 35, 9, 10), (38, 46, 8, 8), (43, 42, 6, 9),
+            (46, 38, 6, 10), (36, 49, 5, 10), (41, 46, 3, 10), (36, 52, 3, 9),
+            (45, 42, 4, 9), (40, 42, 8, 10), (47, 36, 11, 6), (48, 31, 15, 6),
+        ),
+    }
+    kang_rows = {row["id"]: row for row in tip[kang]}
+    expected_ids = []
+    for table, samples in tables.items():
+        for sample, weights in enumerate(samples, start=301 if table == 2 else 401):
+            key = f"{kang}::kang_2007_t{table}_sample_{sample}_sio2_activity"
+            expected_ids.append(key)
+            expected = wt_pct_to_mole_fraction({
+                name: Decimal(weight)
+                for name, weight in zip(("CaO", "Al2O3", "SiO2", "MgO"), weights)
+            })
+            assert kang_rows[key]["identity_composition"] == {
+                "tag": "value",
+                "basis": expected.basis,
+                "amount_basis": "mole_fraction",
+                "components": [[name, _dec(x)] for name, x in sorted(expected.components)],
+                "proxy_flag": None,
+            }
+    assert composition_changes == {kang: expected_ids}
+
     row_id = (
         "kems-015-hashimoto-1983::"
         "hashimoto_1983_table1_starting_composition"
     )
-    assert composition_changes == {}, composition_changes
     tip_rows = {str(row["id"]): row for row in tip["kems-015-hashimoto-1983"]}
     green_rows = {
         str(row["id"]): row
