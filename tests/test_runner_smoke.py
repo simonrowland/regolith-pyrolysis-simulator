@@ -867,7 +867,7 @@ def test_completed_run_preserves_success_when_stage_purity_raises(
         raise RuntimeError("injected stage-purity failure")
 
     monkeypatch.setattr(
-        "simulator.runner.stage_purity_report",
+        "simulator.condensation.stage_purity_report",
         raise_stage_purity_error,
     )
 
@@ -1086,6 +1086,29 @@ def test_per_hour_summary_preserves_nonzero_shuttle_and_mre_snapshot_values():
     assert summary["shuttle_cycle"] == 6
     assert summary["mre_voltage_V"] == 1.45
     assert summary["mre_current_A"] == 987.6
+
+
+def test_hourly_metal_yields_exclude_uncondensed_headspace_stock():
+    ledger = AtomLedger()
+    ledger.load_external(
+        "process.overhead_gas", {"Na": 0.25, "K": 0.5},
+        source="vapour", material_origin="feedstock",
+    )
+    ledger.load_external(
+        "process.condensation_train", {"Na": 1.0},
+        source="condensate", material_origin="feedstock",
+    )
+    sim = SimpleNamespace(
+        atom_ledger=ledger,
+        _unspent_additive_reagents_kg=lambda: {},
+        record=SimpleNamespace(snapshots=()),
+        campaign_mgr=SimpleNamespace(last_pO2_enforcement=None),
+    )
+
+    summary = build_per_hour_summary(sim, HourSnapshot())
+
+    assert summary["product_ledger_kg_at_hour"] == {"Na": 1.0}
+    assert summary["metal_yields_kg"] == {"Na": 1.0}
 
 
 def test_per_hour_alkali_series_separate_cumulative_condensate_from_live_product():

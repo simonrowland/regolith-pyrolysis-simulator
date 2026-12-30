@@ -5623,7 +5623,7 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
     in_residual = False
     real_kg_by_account = sim.atom_ledger.kg_by_account
 
-    def _count_ledger_read(account):
+    def _count_ledger_read(account=None):
         if in_residual:
             ledger_reads_inside_residual.append(account)
         return real_kg_by_account(account)
@@ -6042,7 +6042,10 @@ def _alkali_duct_solve(monkeypatch, melt_bar, metal, closed_bar=None):
         return EvaporationFlux(species_kg_hr=dict(pressures))
 
     monkeypatch.setattr(evaporation_module.EvaporationMixin, "_calculate_evaporation", seed)
-    monkeypatch.setattr(sim, "_apply_analytic_evaporation_depletion", lambda flux: flux)
+    monkeypatch.setattr(
+        sim, "_apply_analytic_evaporation_depletion",
+        lambda evap_flux, dt_hr=1.0: evap_flux,
+    )
     flux = sim._calculate_surface_closed_evaporation(
         types.SimpleNamespace(vapor_pressures_Pa=pressures)
     )

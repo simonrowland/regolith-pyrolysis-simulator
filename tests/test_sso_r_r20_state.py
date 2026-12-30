@@ -695,8 +695,11 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
         flux.update_totals()
         return flux
 
-    monkeypatch.setattr(sim, "_apply_oxygen_reservoir_exchange", lambda: None)
-    monkeypatch.setattr(sim, "_apply_o2_bubbler", lambda: {})
+    monkeypatch.setattr(
+        sim, "_apply_oxygen_reservoir_exchange",
+        lambda *, gate_authority=None: None,
+    )
+    monkeypatch.setattr(sim, "_apply_o2_bubbler", lambda *, gate_authority=None: {})
     monkeypatch.setattr(sim, "_apply_char_feo_reduction", lambda: None)
     monkeypatch.setattr(sim, "_apply_native_fe_saturation_split", lambda **_: {})
     monkeypatch.setattr(
@@ -714,7 +717,10 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
         "_refresh_oxygen_reservoir_transport_pO2_for_vapor",
         lambda: None,
     )
-    monkeypatch.setattr(sim, "_get_equilibrium", lambda: SimpleNamespace())
+    monkeypatch.setattr(
+        sim, "_get_equilibrium",
+        lambda *, run_post_equilibrium_sulfsat=True: SimpleNamespace(),
+    )
     monkeypatch.setattr(
         sim,
         "_calculate_surface_closed_evaporation",
@@ -748,7 +754,7 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
     monkeypatch.setattr(
         sim,
         "_surface_backpressure_vector_for_flux",
-        lambda _flux: {"O2": 1.0e5, "SiO": 1.0e3},
+        lambda flux, *, equilibrium_pressures_Pa=None: {"O2": 1.0e5, "SiO": 1.0e3},
     )
 
     def commit_sio_producer(flux):
@@ -931,7 +937,7 @@ def test_production_hour_partial_cleaned_melt_o_debit_is_pro_rata(
         "_apply_oxygen_reservoir_exchange",
         lambda **_: sim.melt.oxygen_reservoir,
     )
-    monkeypatch.setattr(sim, "_apply_o2_bubbler", lambda: {})
+    monkeypatch.setattr(sim, "_apply_o2_bubbler", lambda *, gate_authority=None: {})
     monkeypatch.setattr(sim, "_apply_char_feo_reduction", lambda: None)
     monkeypatch.setattr(sim, "_apply_fe_redox_respeciation", lambda **_: {})
     monkeypatch.setattr(sim, "_apply_native_fe_saturation_split", lambda **_: {})
@@ -941,7 +947,7 @@ def test_production_hour_partial_cleaned_melt_o_debit_is_pro_rata(
     monkeypatch.setattr(
         sim,
         "_get_equilibrium",
-        lambda: SimpleNamespace(liquid_fraction=1.0),
+        lambda *, run_post_equilibrium_sulfsat=True: SimpleNamespace(liquid_fraction=1.0),
     )
     monkeypatch.setattr(sim, "_calculate_surface_closed_evaporation", lambda _eq: flux)
     monkeypatch.setattr(
@@ -971,7 +977,7 @@ def test_production_hour_partial_cleaned_melt_o_debit_is_pro_rata(
     monkeypatch.setattr(
         sim,
         "_surface_backpressure_vector_for_flux",
-        lambda _flux: {"Fe": 20.0},
+        lambda flux, *, equilibrium_pressures_Pa=None: {"Fe": 20.0},
     )
     monkeypatch.setattr(
         sim,
@@ -1346,15 +1352,21 @@ def test_c3_shuttle_na_and_na2_vapour_keep_mixed_parent_origins(
     monkeypatch.setattr(
         sim, "_establish_melt_redox_gate_authority_for_current_hour", lambda: None
     )
-    monkeypatch.setattr(sim, "_apply_oxygen_reservoir_exchange", lambda: None)
-    monkeypatch.setattr(sim, "_apply_o2_bubbler", lambda: None)
+    monkeypatch.setattr(
+        sim, "_apply_oxygen_reservoir_exchange",
+        lambda *, gate_authority=None: None,
+    )
+    monkeypatch.setattr(sim, "_apply_o2_bubbler", lambda *, gate_authority=None: None)
     monkeypatch.setattr(sim, "_apply_char_feo_reduction", lambda: None)
     monkeypatch.setattr(sim, "_apply_fe_redox_respeciation", lambda **_: None)
     monkeypatch.setattr(sim, "_apply_native_fe_saturation_split", lambda **_: None)
     monkeypatch.setattr(
         sim, "_refresh_oxygen_reservoir_transport_pO2_for_vapor", lambda: None
     )
-    monkeypatch.setattr(sim, "_get_equilibrium", lambda: SimpleNamespace())
+    monkeypatch.setattr(
+        sim, "_get_equilibrium",
+        lambda *, run_post_equilibrium_sulfsat=True: SimpleNamespace(),
+    )
     monkeypatch.setattr(
         sim, "_calculate_surface_closed_evaporation", evaporation_after_shuttle
     )
@@ -1383,7 +1395,8 @@ def test_c3_shuttle_na_and_na2_vapour_keep_mixed_parent_origins(
         lambda _flux, _melt: _NoCaptureRoute(),
     )
     monkeypatch.setattr(
-        sim, "_surface_backpressure_vector_for_flux", lambda _flux: {}
+        sim, "_surface_backpressure_vector_for_flux",
+        lambda flux, *, equilibrium_pressures_Pa=None: {},
     )
     monkeypatch.setattr(
         sim.overhead_model,
@@ -2863,7 +2876,7 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
     )
     monkeypatch.setattr(
         "simulator.thermal_train.thermal_train_parameters_from_mapping",
-        lambda: SimpleNamespace(
+        lambda payload=None: SimpleNamespace(
             cavern_capacity_kg=0.2 * OXYGEN_MOLAR_MASS_KG_PER_MOL
         ),
     )

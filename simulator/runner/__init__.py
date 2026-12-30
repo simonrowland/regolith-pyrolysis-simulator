@@ -2886,11 +2886,17 @@ def build_per_hour_summary(
         if getattr(sim, "atom_ledger", None) is not None
         else None
     )
-    products = (
-        queries.product_ledger()
-        if queries is not None
-        else sim.product_ledger()
-    )
+    if queries is None:
+        products = sim.product_ledger()
+    else:
+        products = queries.product_ledger()
+        # The flat ledger includes overhead vapour. The solved pV/(RT)
+        # stock is still gas, so live yield [kg] = ledger [kg] minus
+        # overhead [kg], even after the train has been emptied for reuse.
+        overhead = sim.atom_ledger.project_account_kg("process.overhead_gas")
+        for species in _METAL_PRODUCT_SPECIES:
+            if species in products:
+                products[species] -= overhead.get(species, 0.0)
     metal_yields = {
         species: float(products.get(species, 0.0))
         for species in _METAL_PRODUCT_SPECIES
@@ -2898,17 +2904,11 @@ def build_per_hour_summary(
     }
 
     if queries is not None:
-        # These are independent read-only projections: the product series is
-        # ``AccountingQueries.product_ledger()``; gross condensation sums the
-        # retained per-hour stage deltas; recycled mass sums existing ledger
-        # transitions from ``process.condensation_train`` to
-        # ``process.reagent_inventory``. This includes C3 alkali shuttle and
-        # C6 Mg recovery transfers; it does not write to the ledger.
-        # For Na/K in the C2A_STAGED replay, the exact closure is
-        # ``gross = product + recycled``: terminal.offgas is escaped loss,
-        # excluded from the product projection. The other product accounts
-        # are zero for these species on this route. The
-        # identity is scoped to this C3 Na/K route, not C6 Mg or other routes.
+        # Gross condensation sums stage deltas. Recycling sums transfers
+        # from the train to reagent inventory (C3 alkalis and C6 Mg).
+        # For C2A_STAGED Na/K, gross = live product + recycled because
+        # no other product account receives these metals. Offgas and
+        # overhead vapour are excluded from both sides of that identity.
         condensation_train_kg_cumulative = (
             queries.condensation_train_kg_cumulative()
         )
