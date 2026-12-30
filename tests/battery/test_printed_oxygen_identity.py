@@ -29,7 +29,7 @@ from simulator.battery.migrate import (
     observation_from_plain,
     to_plain,
 )
-from simulator.battery.records import Located, Value
+from simulator.battery.records import Located, Locator, State, Value
 from simulator.chemistry.fo2_buffers import evaluate_buffer
 from tests.battery.test_migrate import _scalar_extract, _write_min_tree
 
@@ -268,6 +268,24 @@ def test_printed_log_frame_reaches_engine_and_comparison(tmp_path, units, expect
     assert identity.fO2_Pa.value == row.identity.fO2_Pa.value == Decimal(expected_pa)
     assert 10**command == pytest.approx(float(expected_pa) / 100000, rel=1e-13, abs=0)
     assert notice is None
+
+
+@pytest.mark.parametrize(("value", "page"), [("-2", 2), ("-3", 1)])
+def test_existing_bar_log_does_not_inherit_another_logs_atm_frame(value, page):
+    from types import SimpleNamespace
+
+    from simulator.battery.oxygen_identity import _printed_oxygen_input
+
+    bar = Located(State.of(Decimal(value)), locator=Locator(page=page))
+    conditions, facts, _, _ = Migrator(root=ROOT)._merge_printed_oxygen(
+        "experiment", {"fO2_log": bar},
+        ({"log_fO2": {"value": "-2", "units": "log10(atm)"}},), Locator(page=1),
+    )
+    assert facts.log_fO2_reference_Pa == Decimal(101325)
+    assert conditions["fO2_log"] == bar
+    assert "fO2_log_reference_Pa" not in conditions
+    command, _ = _printed_oxygen_input(SimpleNamespace(point_conditions=conditions))
+    assert command == Decimal(value)
 
 
 def test_activity_row_fO2_log_reaches_identity(tmp_path: Path) -> None:

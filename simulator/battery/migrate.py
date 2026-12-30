@@ -27012,7 +27012,8 @@ class Migrator:
         merged = dict(point_conditions or {})
         if facts.log_fO2 is not None:
             log = merged.setdefault("fO2_log", facts.log_fO2)
-            if facts.log_fO2_reference_Pa != _BAR_PA:
+            # A retained point can come from another cell, even at the same log.
+            if facts.log_fO2_reference_Pa != _BAR_PA and log == facts.log_fO2:
                 merged["fO2_log_reference_Pa"] = Located(
                     State.of(facts.log_fO2_reference_Pa), locator=log.locator
                 )
