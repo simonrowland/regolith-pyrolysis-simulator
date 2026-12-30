@@ -2094,6 +2094,36 @@ def _composition_from_ideal_gas_volume(
     )
 
 
+_REPORTED_OXIDES_RULE = "normalized over reported oxides only"
+
+
+def _partial_analysis_rule(wt: Mapping[str, Decimal], context: object) -> str:
+    """Bound an explicitly partial oxide analysis before using its mole fractions."""
+    absent = context.get("oxide_absences_as_printed") if isinstance(context, Mapping) else None
+    if not isinstance(absent, Mapping) or not absent:
+        raise ValueError("partial analysis lacks located oxide absences")
+    names = ", ".join(sorted(absent))
+    if absent.keys() & wt.keys():
+        raise ValueError(f"unreported oxide also given a numeric amount: {names}")
+    # MnO is minor in these FeO-bearing silicate analyses. Do not infer this
+    # for an alkali or another potential major from closure alone.
+    if set(absent) != {"MnO"} or not {"FeO", "SiO2"} <= wt.keys():
+        raise ValueError(f"potential major oxide unreported: {names}")
+    # A complete analysis is used, with a notice, when its oxides sum to 95-105 wt%
+    # (_percent_composition_closure_error). A blank MnO cell gets the same limits.
+    # Below 100 the deficit bounds MnO: w <= 100 - S. Leaving out w wt% MnO from
+    # reported oxides holding n = 1.5 mol per 100 g overstates every X by
+    # (w / 70.94) / (n (100 - w) / 100). At the 5 wt% limit that is 4.9 %, or
+    # 0.021 dex in ideal a_FeO; at 1 wt% it is 0.004 dex. Nonideal gamma is not bounded.
+    total = sum(wt.values())
+    if total > 100:
+        return (
+            f"{_REPORTED_OXIDES_RULE}; unreported {names} not bounded by the "
+            f"printed oxide sum {total} wt%"
+        )
+    return f"{_REPORTED_OXIDES_RULE}; unreported {names} <= {100 - total} wt%"
+
+
 def _percent_composition_closure_error(
     components: Mapping[str, Decimal],
     basis: str,
@@ -3060,6 +3090,8 @@ def _composition_from_plain(
                 "mass-percent composition is not usable: "
             )
             raise ValueError(detail)
+        if payload.get("basis") == "reported_oxides_only":
+            metadata["analysis_selection_rule"] = _partial_analysis_rule(wt, closure_context)
         # Mass-to-mole conversion must not relabel a reconstructed analysis as printed.
         if payload.get("basis") == "derived_composition":
             metadata["basis"] = "derived_composition"
@@ -6524,6 +6556,14 @@ def _mass_percent_renormalization_notice(
         or located.inference is None
     ):
         return None
+    rule = composition_state.value.analysis_selection_rule
+    if rule and rule.startswith(_REPORTED_OXIDES_RULE):
+        return _hold_reason_notice(
+            f"out_of_certified_band: {rule}",
+            quantity=quantity,
+            origin=origin,
+            band="complete oxide analysis",
+        )
     oxide_prefix = "renormalized to 100 wt% from kept oxide total S="
     phase_prefix = "renormalized to 100 wt% from printed phase total S="
     source_prefix = next(

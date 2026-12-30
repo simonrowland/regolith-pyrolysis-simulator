@@ -23,7 +23,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 - PDFs with no extract: 0
 - Extracts with no PDF: 867
 - Alias groups needing owner/controller resolution: 94
-- Extracts with private/non-public row locators: 96
+- Extracts with private/non-public row locators: 97
 
 ## Sources
 
@@ -222,6 +222,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 | `gribchenkova-2017-al2o3-mgo` | Gribchenkova N. A., Smorchkov K. G., Kolmakov A. G. and Alikhanyan A. S. (2017). Vaporization in the Al2O3–MgO System. Inorganic Materials 53(5):514–518. | 10.1134/S0020168517050077 | ABSENT, `` | `raw/gribchenkova-2017-al2o3-mgo/gribchenkova-2017-al2o3-mgo.pdf` (present, 32e839cf); `text/gribchenkova-2017-al2o3-mgo/` (1 files, exists); `tables/gribchenkova-2017-al2o3-mgo/` (0 files, ABSENT) | `data/literature/extracts/gribchenkova-2017-al2o3-mgo.yaml` (3 rows, draft) | `ledger/gribchenkova-2017-al2o3-mgo.yaml`: — (—) |
 | `gronvold-sveen-1974-magnetite-high-temperature-cp` | Grønvold, F. and Sveen, A. (1974), “Heat capacity and thermodynamic properties of synthetic magnetite (Fe3O4) from 300 to 1050 K”, Journal of Chemical Thermodynamics 6, 859–872. | 10.1016/0021-9614(74)90230-4 | ABSENT, `` | `raw/gronvold-sveen-1974-magnetite-high-temperature-cp/gronvold-sveen-1974-magnetite-high-temperature-cp.pdf` (present, f1cfef87); `text/gronvold-sveen-1974-magnetite-high-temperature-cp/` (5 files, exists); `tables/gronvold-sveen-1974-magnetite-high-temperature-cp/` (0 files, ABSENT) | `data/literature/extracts/gronvold-sveen-1974-magnetite-high-temperature-cp.yaml` (15 rows, draft) | `ledger/gronvold-sveen-1974-magnetite-high-temperature-cp.yaml`: — (—) |
 | `guo-2021-mgo-activity-cmas-slag` | Guo, Y., Shen, F., Zheng, H., Wang, S., Jiang, X. and Gao, Q. (2021), "Activity of MgO in CaO–SiO2–MgO–Al2O3 Melts for Blast Furnace Slag at 1873 K", ISIJ International 61(11), 2724–2730. | 10.2355/isijinternational.ISIJINT-2021-224 | ABSENT, `` | `raw/guo-2021-mgo-activity-cmas-slag/guo-2021-mgo-activity-cmas-slag.pdf` (present, 5150f1d2); `text/guo-2021-mgo-activity-cmas-slag/` (4 files, exists); `tables/guo-2021-mgo-activity-cmas-slag/` (12 files, exists) | `data/literature/extracts/guo-2021-mgo-activity-cmas-slag.yaml` (1 rows, draft) | `ledger/guo-2021-mgo-activity-cmas-slag.yaml`: extracted (2026-10-05) |
+| `guo-2022-cmas-mgo-activity-tin` | Guo, Y., Shen, F., Zheng, H., Wang, S., Jiang, X. and Gao, Q. (2022), “Effect of temperature on MgO activity in the CaO-SiO2-MgO-Al2O3 system”, Materiali in tehnologije 56(1), 33–38. | 10.17222/mit.2021.262 | ABSENT, `` | `raw/guo-2022-cmas-mgo-activity-tin/guo-2022-cmas-mgo-activity-tin.pdf` (present, c17a2716); `text/guo-2022-cmas-mgo-activity-tin/` (3 files, exists); `tables/guo-2022-cmas-mgo-activity-tin/` (0 files, ABSENT) | `data/literature/extracts/guo-2022-cmas-mgo-activity-tin.yaml` (12 rows, draft, private_path) | `ledger/guo-2022-cmas-mgo-activity-tin.yaml`: — (—) |
 | `habermann-daane-1964` | Habermann & Daane, J. Chem. Phys. 41 (1964) 2818–2827 |  | ABSENT, `` | `raw/habermann-daane-1964/habermann-daane-1964.pdf` (ABSENT, ); `text/habermann-daane-1964/` (0 files, ABSENT); `tables/habermann-daane-1964/` (0 files, ABSENT) | `data/literature/extracts/habermann-daane-1964.yaml` (2 rows, draft) | `ledger/habermann-daane-1964.yaml`: extracted (2026-09-06) |
 | `hamuyuni-2016-copper-oxide-solubility-thesis-summary` | Hamuyuni, Joseph (2016). Solubility of high melting temperature oxides (CaO, Al2O3, Cr2O3) in copper oxide liquid. Aalto University Doctoral Dissertation 145/2016. Public thesis summary; the appendices containing the four journal papers are absent. |  | ABSENT, `` | `raw/hamuyuni-2016-copper-oxide-solubility-thesis-summary/hamuyuni-2016-copper-oxide-solubility-thesis-summary.pdf` (present, 6e758f90); `text/hamuyuni-2016-copper-oxide-solubility-thesis-summary/` (5 files, exists); `tables/hamuyuni-2016-copper-oxide-solubility-thesis-summary/` (0 files, ABSENT) | `data/literature/extracts/hamuyuni-2016-copper-oxide-solubility-thesis-summary.yaml` (0 rows, draft) | `ledger/hamuyuni-2016-copper-oxide-solubility-thesis-summary.yaml`: — (—) |
 | `hanson-jones-1998-am-cr-partitioning-olivine-liquid` | Hanson, B. & Jones, J. H. (1998), “The systematics of Cr3+ and Cr2+ partitioning between olivine and liquid in the presence of spinel”, American Mineralogist 83, 669–684. |  | ABSENT, `` | `raw/hanson-jones-1998-am-cr-partitioning-olivine-liquid/hanson-jones-1998-am-cr-partitioning-olivine-liquid.pdf` (present, 0678855f); `text/hanson-jones-1998-am-cr-partitioning-olivine-liquid/` (2 files, exists); `tables/hanson-jones-1998-am-cr-partitioning-olivine-liquid/` (0 files, ABSENT) | `data/literature/extracts/hanson-jones-1998-am-cr-partitioning-olivine-liquid.yaml` (98 rows, draft) | `ledger/hanson-jones-1998-am-cr-partitioning-olivine-liquid.yaml`: — (—) |
@@ -1102,6 +1103,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 - `gribchenkova-2017-al2o3-mgo`
 - `gronvold-sveen-1974-magnetite-high-temperature-cp`
 - `guo-2021-mgo-activity-cmas-slag`
+- `guo-2022-cmas-mgo-activity-tin`
 - `habermann-daane-1964`
 - `hamuyuni-2016-copper-oxide-solubility-thesis-summary`
 - `hanson-jones-1998-am-cr-partitioning-olivine-liquid`
@@ -1799,6 +1801,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 - `floss-1998-corundum-hibonite-evaporation-residues`
 - `fortin-2014-sulfur-saturation-natural-melts-thesis`
 - `georges-2000-potassium-evaporation-thesis`
+- `guo-2022-cmas-mgo-activity-tin`
 - `itoh-hino-banya-1998-spinel`
 - `jang-et-al-2016-cmas-feo-15-20-phase-equilibria`
 - `jgr-p-2024-mars-sam-clay-sulfate-ega`
