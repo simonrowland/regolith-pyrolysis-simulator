@@ -1075,6 +1075,25 @@ def test_preserved_uapp_rows_are_excluded_from_hero_with_mutation(
         assert ("vapour", "CaO", "openimcc", "unknown") in mutated.hero_series
 
 
+def test_bound_consistency_has_its_own_scorecard_count(tmp_path: Path) -> None:
+    path = tmp_path / "bounds.jsonl"
+    rows = [
+        {"kind": "battery_store_stamp", "revision": "bounds"},
+        _record(engine="openimcc", experiment="point", formula="Na",
+                temperature_K=1800, residual=-1, status="mismatch"),
+        _record(engine="openimcc", experiment="bound", formula="Na",
+                temperature_K=1800, residual=3, status="consistent_with_bound"),
+    ]
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    data = read_scores(path, rails=HERO_RAILS)
+    metric = data.hero_all_numeric_metrics["vapour", "openimcc"]
+    assert metric["n_consistent_with_bound"] == 1
+    view = metric["views"]["all"]
+    assert view["n"] == 1
+    assert float(view["rms_dex"]) == float(view["median_abs_dex"]) == 1
+    assert "consistent with bound n=1" in hero_plot._hero_scorecard_rows(data, "vapour")[0][1]
+
+
 def test_species_view_labels_major_curves_and_element_view_labels_elements(
     tmp_path: Path,
 ) -> None:
