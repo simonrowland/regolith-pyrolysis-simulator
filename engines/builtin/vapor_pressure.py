@@ -1224,6 +1224,7 @@ def _build_high_t_melt_activity_authority(
         )
     )
     base["notices"].extend(typed_openimcc_notices)
+    base["notices"].extend(openimcc_bridge.unavailable_trace_notices(bridge.notices))
     base.update(
         {
             "activities_by_oxide": dict(cleaned.single_cation_activities),

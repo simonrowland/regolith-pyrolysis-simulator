@@ -1030,6 +1030,14 @@ def engine_binding_identity(melt_pack: Any, gas_pack: Any) -> dict[str, str]:
     return result
 
 
+def unavailable_trace_notices(notices: Sequence[str]) -> list[dict[str, str]]:
+    """Use the package text, which also survives a disk cache read."""
+    return [
+        {"code": "trace_activity_unavailable", "message": str(notice)}
+        for notice in notices if "code=trace_activity_unavailable" in notice
+    ]
+
+
 def _evaluate_uncached(
     composition_mol: Mapping[str, float] | None = None,
     temperature_K: float | None = None,
@@ -1589,6 +1597,7 @@ class OpenImccMeltBackend(MeltBackend):
             pressure_bar=pressure_bar,
             fO2_log=fO2_log,
             status="ok",
+            warnings=[n["message"] for n in unavailable_trace_notices(result.notices)],
             activity_coefficients=dict(result.parent_oxide_activities),
             phase_assemblage_available=False,
             liquid_fraction=None,
