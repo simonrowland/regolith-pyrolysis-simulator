@@ -186,3 +186,36 @@ def test_isolated_migration_preserves_species_temperature_conditions_and_scored_
     assert bound["value"]["kind"] == "bound"
     assert bound["value"]["bound_operator"] == "<"
     assert bound["value_as_printed"] == "<0.5"
+
+
+def test_doped_air_charges_use_total_element_and_disclose_basis():
+    from simulator.battery.composition import _formula_molar_mass
+
+    result = _migrate().result
+    assert not result.validation.hard_issues
+    scored = {"Fe": 0, "V": 0}
+    for row in result.observations.values():
+        identity = row.identity
+        element = identity.species.formula
+        states = identity.valence_basis.value.numerator_oxidation_states
+        conditions = row.point_conditions
+        if conditions["atmosphere"].state.value != "air" or states == (2,):
+            assert identity.composition.is_unknown
+            continue
+        assert identity.composition.is_value, "missing doped charge"
+        assert conditions["composition"].locator.page == 2
+        assert conditions["composition"].state == identity.composition
+        amounts = identity.composition.value.as_map()
+        oxide, printed = {"Fe": ("Fe2O3", "0.27"), "V": ("V2O5", "0.30")}[element]
+        assert set(amounts) == {"Na2O", "SiO2", oxide}
+        # p. 154 gives mol% of the added oxide, rounded to two decimals.
+        assert round(100 * amounts[oxide] / sum(amounts.values()), 2) == Decimal(printed)
+        host = amounts["Na2O"] + amounts["SiO2"]
+        assert round(100 * amounts["Na2O"] / host) == (
+            33 if "row=2:" in row.observation_id else 15
+        )
+        host_g = sum(amounts[k] * _formula_molar_mass(k) for k in ("Na2O", "SiO2"))
+        assert host_g == pytest.approx(Decimal("99.5"))
+        assert 2 * amounts[oxide] * _formula_molar_mass(element) == pytest.approx(Decimal("0.5"))
+        scored[element] += 1
+    assert scored == {"Fe": 5, "V": 4}

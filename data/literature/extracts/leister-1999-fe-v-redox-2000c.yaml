@@ -95,16 +95,25 @@ species:
                 table: '2'
                 row: '2'
                 column: temperature (°C)
-            composition:
+            composition: &Fe33
               state:
-                tag: unknown
-                reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete
-                  normalized doped-glass composition; the oxide components are not reconstructed.
-              locator: &id002
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mol_inventory
+                  input_provenance: printed_starting_bulk
+                  components: {Na2O: '0.54086305879209', SiO2: '1.09811590724456', Fe2O3: '0.00447667651536'}
+              locator:
                 page: 2
                 pdf_page_index: 1
                 published_page: 154
                 section: Experimental procedure
+                note: >-
+                  Divide 99.5 g by the mean oxide molar mass of the 33/67 mol% Na2O/SiO2 host
+                  and split those moles in the same ratio. Add 0.5 g total Fe divided by twice
+                  its atomic mass as moles of Fe2O3, independent of measured valence.
+                  Assumptions: 0.5 wt% total Fe in the final nominal mixture with 99.5 g host.
+                  Per 100 g host instead gives 4975.12 ppm (24.88 ppm less).
             atmosphere:
               state:
                 tag: value
@@ -148,7 +157,11 @@ species:
               were then annealed.
             preservation: asserted_preserved
             quench_direction: not_stated
-            locator: *id002
+            locator: &id002
+              page: 2
+              pdf_page_index: 1
+              published_page: 154
+              section: Experimental procedure
         - sample_id: leister-1999-fe-v-redox-2000c_table2_row03
           sample_as_published: 33Na2O · 67SiO2
           glass_as_published: 33Na2O · 67SiO2
@@ -484,12 +497,25 @@ species:
                 table: '2'
                 row: '7'
                 column: temperature (°C)
-            composition:
+            composition: &Fe15
               state:
-                tag: unknown
-                reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete
-                  normalized doped-glass composition; the oxide components are not reconstructed.
-              locator: *id002
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mol_inventory
+                  input_provenance: printed_starting_bulk
+                  components: {Na2O: '0.24723637447882', SiO2: '1.40100612204666', Fe2O3: '0.00447667651536'}
+              locator:
+                page: 2
+                pdf_page_index: 1
+                published_page: 154
+                section: Experimental procedure
+                note: >-
+                  Divide 99.5 g by the mean oxide molar mass of the 15/85 mol% Na2O/SiO2 host
+                  and split those moles in the same ratio. Add 0.5 g total Fe divided by twice
+                  its atomic mass as moles of Fe2O3, independent of measured valence.
+                  Assumptions: 0.5 wt% total Fe in the final nominal mixture with 99.5 g host.
+                  Per 100 g host instead gives 4975.12 ppm (24.88 ppm less).
             atmosphere:
               state:
                 tag: value
@@ -561,12 +587,7 @@ species:
                 table: '2'
                 row: '8'
                 column: temperature (°C)
-            composition:
-              state:
-                tag: unknown
-                reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete
-                  normalized doped-glass composition; the oxide components are not reconstructed.
-              locator: *id002
+            composition: *Fe15
             atmosphere:
               state:
                 tag: value
@@ -638,12 +659,7 @@ species:
                 table: '2'
                 row: '9'
                 column: temperature (°C)
-            composition:
-              state:
-                tag: unknown
-                reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete
-                  normalized doped-glass composition; the oxide components are not reconstructed.
-              locator: *id002
+            composition: *Fe15
             atmosphere:
               state:
                 tag: value
@@ -715,12 +731,7 @@ species:
                 table: '2'
                 row: '10'
                 column: temperature (°C)
-            composition:
-              state:
-                tag: unknown
-                reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete
-                  normalized doped-glass composition; the oxide components are not reconstructed.
-              locator: *id002
+            composition: *Fe15
             atmosphere:
               state:
                 tag: value
@@ -2339,12 +2350,25 @@ species:
                 table: '3'
                 row: '2'
                 column: temperature (°C)
-            composition:
+            composition: &V33
               state:
-                tag: unknown
-                reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete
-                  normalized doped-glass composition; the oxide components are not reconstructed.
-              locator: *id002
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mol_inventory
+                  input_provenance: printed_starting_bulk
+                  components: {Na2O: '0.54086305879209', SiO2: '1.09811590724456', V2O5: '0.00490759007882'}
+              locator:
+                page: 2
+                pdf_page_index: 1
+                published_page: 154
+                section: Experimental procedure
+                note: >-
+                  Divide 99.5 g by the mean oxide molar mass of the 33/67 mol% Na2O/SiO2 host
+                  and split those moles in the same ratio. Add 0.5 g total V divided by twice
+                  its atomic mass as moles of V2O5, independent of measured valence.
+                  Assumptions: 0.5 wt% total V in the final nominal mixture with 99.5 g host.
+                  Per 100 g host instead gives 4975.12 ppm (24.88 ppm less).
             atmosphere:
               state:
                 tag: value
@@ -2731,12 +2755,25 @@ species:
                 table: '3'
                 row: '7'
                 column: temperature (°C)
-            composition:
+            composition: &V15
               state:
-                tag: unknown
-                reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete
-                  normalized doped-glass composition; the oxide components are not reconstructed.
-              locator: *id002
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mol_inventory
+                  input_provenance: printed_starting_bulk
+                  components: {Na2O: '0.24723637447882', SiO2: '1.40100612204666', V2O5: '0.00490759007882'}
+              locator:
+                page: 2
+                pdf_page_index: 1
+                published_page: 154
+                section: Experimental procedure
+                note: >-
+                  Divide 99.5 g by the mean oxide molar mass of the 15/85 mol% Na2O/SiO2 host
+                  and split those moles in the same ratio. Add 0.5 g total V divided by twice
+                  its atomic mass as moles of V2O5, independent of measured valence.
+                  Assumptions: 0.5 wt% total V in the final nominal mixture with 99.5 g host.
+                  Per 100 g host instead gives 4975.12 ppm (24.88 ppm less).
             atmosphere:
               state:
                 tag: value
@@ -3154,12 +3191,7 @@ species:
                 table: '3'
                 row: '2'
                 column: temperature (°C)
-            composition:
-              state:
-                tag: unknown
-                reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete
-                  normalized doped-glass composition; the oxide components are not reconstructed.
-              locator: *id002
+            composition: *V33
             atmosphere:
               state:
                 tag: value
@@ -3539,12 +3571,7 @@ species:
                 table: '3'
                 row: '7'
                 column: temperature (°C)
-            composition:
-              state:
-                tag: unknown
-                reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete
-                  normalized doped-glass composition; the oxide components are not reconstructed.
-              locator: *id002
+            composition: *V15
             atmosphere:
               state:
                 tag: value
