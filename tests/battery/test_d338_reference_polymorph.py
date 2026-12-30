@@ -919,3 +919,13 @@ def test_removing_the_pure_component_basis_returns_phase_unknown() -> None:
         "raoultian_pure_liquid_endmember",
     )
     assert "phase_unknown" in label
+
+
+def test_chromium_activity_at_janaf_node() -> None:
+    # At 1800 K Cr-014 and Cr-015 print -666.534 and -628.733 kJ/mol.
+    # Squaring 0.2 then applying the 37.801 kJ/mol penalty gives this value.
+    reference = _omitted_solid(
+        "CrO1.5", Decimal("1800"), "polymorph not named", point="0.2"
+    )
+    comparison = fusion_comparison_reference(reference, engine=Engine.INTERNAL_ANALYTICAL)
+    assert abs(comparison.value.point - Decimal("0.00319976444346428")) < Decimal("1e-16")
