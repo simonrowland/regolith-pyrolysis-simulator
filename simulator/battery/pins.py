@@ -1002,6 +1002,31 @@ def _vapour_pin_identities(
     return old_key, key, sources
 
 
+def _vapour_pins_path(root: Path) -> Path:
+    """The vapour pin ledger under ``root``. Other battery modules ask here."""
+    return root / "data" / VAPOUR_PINS.name
+
+
+def _vapour_pin_aliases(root: Path) -> dict[str, dict[str, str]]:
+    """Map each source-qualified pin alias to its keys and literature source.
+
+    Only aliases backed by the pin evidence are listed. A supplied alias alone
+    must never make an unrelated synthetic key public.
+    """
+    evidence = _vapour_pins_path(root)
+    if not evidence.is_file():
+        return {}
+    aliases = {}
+    for species, body in load_yaml(evidence).get("species", {}).items():
+        for channel, validation in body.get("validations", {}).items():
+            if "pinned_residual_dex" not in validation:
+                continue
+            old_key, key, sources = _vapour_pin_identities(species, channel, validation)
+            for alias, source in sources.items():
+                aliases[alias] = dict.fromkeys((alias, old_key, key), source)
+    return aliases
+
+
 def migrate_pin_records(root: Path | None = None) -> dict[str, Any]:
     """Lift existing pin sets into pin_band_records + exhaustive key_map."""
 
