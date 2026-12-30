@@ -3,8 +3,10 @@ from __future__ import annotations
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
 import yaml
 
+from simulator.battery import migrate
 from simulator.battery.migrate import Migrator, to_plain
 
 
@@ -130,12 +132,9 @@ def test_hayashi_isolated_migration_binds_conditions_and_only_declared_schema_ga
     assert migrated_ids == _EXPECTED_OBSERVATION_IDS
     for row in source_rows.values():
         conditions = row["point_conditions"]
-        composition_state = conditions["composition"]["state"]
         published = row["values"]["composition_as_published"]["components"]
         assert conditions["temperature_K"]["state"]["tag"] == "value"
         assert conditions["fO2_Pa"]["state"]["tag"] == "value"
-        assert composition_state["tag"] == "unknown"
-        assert "FeO1.5" in composition_state["reason"]
         assert "Fe2O3" not in published
         assert published["FeO1.5"]
         assert conditions["total_pressure_Pa"]["state"]["tag"] == "unknown"
@@ -144,16 +143,28 @@ def test_hayashi_isolated_migration_binds_conditions_and_only_declared_schema_ga
         row.observation_id.split("::", 1)[1]: row for row in observations
     }
     assert set(migrated_by_id) == set(source_rows)
-    for row in migrated_by_id.values():
+    for local_id, row in migrated_by_id.items():
         conditions = row.point_conditions
         assert conditions["temperature_K"].state.value == Decimal("1573")
         assert conditions["fO2_Pa"].state.is_value
-        assert conditions["composition"].state.is_unknown
-        assert "FeO1.5" in conditions["composition"].state.reason
         assert row.identity.temperature_K.value == Decimal("1573")
         assert row.identity.fO2_Pa.is_value
-        assert row.identity.composition.is_unknown
-        assert "FeO1.5" in row.identity.composition.reason
+        if not local_id.endswith(("_c12", "_c14")):
+            assert conditions["composition"].state.is_unknown
+            assert row.identity.composition.is_unknown
+            continue
+        published = source_rows[local_id]["values"]["composition_as_published"]["components"]
+        assert row.identity.composition.is_value
+        amounts = row.identity.composition.value.as_map()
+        assert set(amounts) == {"FeO", "Fe2O3", "CaO", "SiO2"}
+        assert sum(amounts.values()) == pytest.approx(Decimal(1))
+        # Compare atom ratios to the printed Si inventory, independent of closure.
+        for oxide, printed, atoms in (
+            ("FeO", "FeO", 1), ("Fe2O3", "FeO1.5", 2), ("CaO", "CaO", 1)
+        ):
+            assert atoms * amounts[oxide] / amounts["SiO2"] == pytest.approx(
+                Decimal(published[printed]) / Decimal(published["SiO2"])
+            ), f"atom ratio {local_id} {oxide}"
     for observation_id in (_obs_id(4, 3), _obs_id(7, 12), _obs_id(17, 15)):
         assert migrated_by_id[observation_id].identity.total_pressure_Pa.is_unknown
 
@@ -251,3 +262,14 @@ def test_hayashi_reviewed_evidence_classes_and_experiment_locator() -> None:
         "row": "E2",
         "column": "gammaFeO1.5",
     }
+
+
+def test_hayashi_requires_single_cation_conversion(monkeypatch) -> None:
+    resolve = migrate._kume_formula_unit_oxide
+
+    def without_halving(name, **kwargs):
+        return ("Fe2O3", Decimal(1)) if name == "FeO1.5" else resolve(name, **kwargs)
+
+    monkeypatch.setattr(migrate, "_kume_formula_unit_oxide", without_halving)
+    with pytest.raises(AssertionError, match="atom ratio .* Fe2O3"):
+        test_hayashi_isolated_migration_binds_conditions_and_only_declared_schema_gaps()
