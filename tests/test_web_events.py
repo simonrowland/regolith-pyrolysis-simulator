@@ -4013,7 +4013,10 @@ def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes():
             "Na": {"hot_wall": {"status": "extrapolated"}},
         },
         "evaporation_transport_notices_by_species": {
-            "Fe": {"status": "notice", "reason": "parity fixture"},
+            # The production writer nests each species' notice by process.
+            "Fe": {
+                "evaporation": {"status": "notice", "reason": "parity fixture"},
+            },
         },
     }
     operator_decision = {
@@ -4080,8 +4083,13 @@ def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes():
     # per_hour_summary 81), Fe / FeO_association_gas diagnostic admission
     # notices and anchor refs, MnO_gas extrapolation notices, and the redox
     # liquid-fraction gate's certified band, authority and magemin_sourced.
+    # b-1359 (1359-R1), leaf diff against 04cdd1a6 on studio-2: the export no
+    # longer erases the seeded evidence. 27 leaves added, all of them the Mg
+    # refusal and authority, the Na extrapolation and the Fe transport notice;
+    # 4 empty containers filled; 5 counts and flags of that evidence changed
+    # (n_species 0 -> 1 three times, has_refusals False -> True twice).
     assert actual_sha256 == (
-        "04cdd1a6dd9d33ecdebba85a067d86543625cbef3c061bc64b57220118cb917e"
+        "023babbbd5bda08ca598f842aa01b12419aba2d8539c5e1c77def57182aa3b65"
     )
 
 
