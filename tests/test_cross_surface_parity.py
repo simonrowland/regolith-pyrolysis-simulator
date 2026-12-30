@@ -156,15 +156,15 @@ def test_batch_cli_web_mol_ledger_parity(monkeypatch):
     assert batch.decisions == [
         ("PATH_AB", "A_staged"),
         ("BRANCH_ONE_TWO", "two"),
+        ("C6_PROCEED", "yes"),
     ]
 
     campaigns = _campaigns(batch.summaries)
-    # 2026-07-22 B1 re-baseline: composed physics lengthened the early
-    # campaigns (C4's no-signal window alone is 20 h), so the 20 h parity
-    # budget now ends inside C4. The subject here is CROSS-SURFACE LEDGER
-    # PARITY on a multi-campaign drive — the deep tail (final C2A, C6) is
-    # covered by the canonical-recipe and C6 tests at full length.
-    assert campaigns == ["C0", "C0B", "C2A_STAGED", "C3_NA", "C4"]
+    # 2026-12-30: C4's 20 h hold is a cap. Since 81686919c0 (d-388) C4 also
+    # ends once residual melt Na is at most 0.05% of feed Na, with Mg still in
+    # the melt. On this drive that happens after 6 h (stop detail
+    # na_residual), so the 20 h budget reaches the first hour of C6.
+    assert campaigns == ["C0", "C0B", "C2A_STAGED", "C3_NA", "C4", "C2A", "C6"]
     assert _campaign_transition_exercised(batch.summaries)
     assert web.campaign_event_count >= 1
 
@@ -218,7 +218,7 @@ def _install_alpha_fallback_fixture(monkeypatch) -> None:
         series_config = dict(
             kernel_config.get("evaporation_series_resistance", {}) or {}
         )
-        # This test compares surface wiring through C4, not the default
+        # This test compares surface wiring into C6, not the default
         # transport-domain policy. HKL-only is a modeled, explicit control and
         # keeps every surface on the same evaluable path.
         series_config["gas_resistance_enabled"] = False
