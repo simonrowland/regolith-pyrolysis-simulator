@@ -1051,6 +1051,7 @@ def _composition_projected_notice_key(notice: Mapping[str, Any]) -> tuple:
     return tuple(rows)
 
 
+_PROJECTED_DROP_ROWS_UNRECORDED = 'composition_projected_drop_rows_unrecorded'
 _FREEZE_GATE_ACCOUNT = 'process.cleaned_melt'
 _FREEZE_GATE_EPSILON = 1.0e-12
 # Typed refusal when a supplied fraction at the declared liquidus lies
@@ -3157,6 +3158,10 @@ class EvaporationMixin:
             curve = self._resolved_melt_redox_gate_authority()
         else:
             curve = self._resolved_melt_redox_gate_authority(gate_authority)
+        projected_notice = getattr(curve, 'composition_projected_notice', None)
+        if projected_notice is not None:
+            curve = self._kress91_floor_curve()
+            curve['composition_projected_notice'] = projected_notice
         if not isinstance(curve, Mapping):
             reason = str(
                 getattr(curve, 'reason', '')
@@ -3277,6 +3282,7 @@ class EvaporationMixin:
         if 'floor_T_C' in notice:
             stored_notice['floor_T_C'] = float(notice['floor_T_C'])
         for key in (
+            'dropped_components_unknown',
             'temperature_band_case',
             'temperature_band_status',
             'temperature_band_source',
@@ -4223,25 +4229,12 @@ class EvaporationMixin:
                             )
                 if curve is None:
                     detail = '; '.join(reasons[-6:]) or 'no liquidus engine available'
-                    # Keep the token even when the joined tail is long. The redox
-                    # gate must not read this refusal as a missing liquidus.
                     if any('composition_projected' in reason for reason in reasons):
-                        # Named projection, no parseable drop notice, and no
-                        # usable declared-provider bound. Typed refusal; a
-                        # RuntimeError would be re-raised as status=failed.
-                        detail = f'composition_projected; {detail}'
-                        raise EvaporationFluxRefusal(
-                            detail,
-                            {
-                                'reason_refused': (
-                                    'freeze_gate_no_liquidus_authority'
-                                ),
-                                'kind': 'composition_projected',
-                                'reason': 'composition_projected',
-                                'bounds_source': 'refused',
-                                'projected_bounds': 'invalid',
-                                'detail': detail,
-                            },
+                        # No drop rows or usable bounds. Signal the existing
+                        # redox floor fallback without inventing a measured drop.
+                        raise ProviderUnavailableError(
+                            _PROJECTED_DROP_ROWS_UNRECORDED,
+                            status='out_of_domain',
                         )
                     raise EvaporationFluxRefusal(
                         'liquid_fraction_provider_failed',
