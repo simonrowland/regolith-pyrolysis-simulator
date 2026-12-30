@@ -302,6 +302,12 @@ def _box_for_test_owned_engine_caches(
         monkeypatch,
         cache_off=request.node.get_closest_marker("engine_cache_off") is not None,
     )
+    if request.node.get_closest_marker("engine_cache_off") is not None:
+        from simulator.melt_backend import openimcc_bridge
+
+        monkeypatch.setattr(
+            openimcc_bridge, "_solve_molar", openimcc_bridge._solve_molar.__wrapped__
+        )
     with engine_cache.runner_engine_cache_snapshot(
         os.environ.get("REGOLITH_ENGINE_CACHE") or None,
         os.environ.get("REGOLITH_ENGINE_CACHE_MODE") or "",

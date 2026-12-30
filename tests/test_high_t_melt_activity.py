@@ -2985,3 +2985,21 @@ def test_missing_conversion_breaks_fe_pressure_parity(monkeypatch):
     )
     with pytest.raises(AssertionError, match="Fe liquid reference mismatch"):
         _check_fe_pressure(2000.0)
+
+
+def test_cleaned_melt_solve_reuse_is_exact_and_isolated(monkeypatch):
+    bridge = openimcc_bridge_module
+    monkeypatch.delenv("REGOLITH_ENGINE_CACHE", raising=False)
+    bridge._solve_molar.cache_clear()
+    melt = dict(BASE_MELT_MOL)
+    temperature = 2400.65
+    first = bridge.evaluate_cleaned_melt(melt, temperature)
+    expected = repr(first)
+    first.bridge.activity_coefficients["SiO2"]["standard_state"].clear()
+    assert repr(bridge.evaluate_cleaned_melt(melt, temperature)) == expected
+    assert bridge._solve_molar.cache_info().hits == 1
+    bridge.evaluate_cleaned_melt(melt, math.nextafter(temperature, math.inf))
+    melt["SiO2"] = math.nextafter(melt["SiO2"], math.inf)
+    bridge.evaluate_cleaned_melt(melt, temperature)
+    bridge.evaluate_cleaned_melt(melt, temperature, allow_extrapolation=True)
+    assert bridge._solve_molar.cache_info().misses == 4
