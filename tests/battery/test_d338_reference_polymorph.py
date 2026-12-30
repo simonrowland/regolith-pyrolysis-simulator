@@ -945,7 +945,10 @@ def test_dimer_comparison_uses_parent_species_and_preserves_printed_point() -> N
             assert reference.value.point == Decimal("0.2")
             assert any("offset_dex=-0.6989" in n.reason for n in comparison.notices)
         assert comparison.value.point == Decimal("0.04")
-        gamma = replace(liquid, identity=replace(liquid.identity, quantity=Quantity.ACTIVITY_COEFFICIENT))
+        assert fusion_comparison_reference(liquid, engine=Engine.CATALOG_EVALUATOR) is liquid
+        gamma = replace(
+            liquid, identity=replace(liquid.identity, quantity=Quantity.ACTIVITY_COEFFICIENT)
+        )
         assert fusion_comparison_reference(gamma, engine=Engine.OPENIMCC) is gamma
 
 
@@ -956,3 +959,25 @@ def test_zero_fusion_shift_breaks_chromium_pin(monkeypatch) -> None:
     monkeypatch.setattr(score, "_liquid_activity_from_solid", lambda point, *_a, **_kw: point)
     with pytest.raises(AssertionError):
         test_chromium_activity_at_janaf_node()
+
+
+def test_titania_gamma_keeps_oxide_denominator_and_discloses_shift() -> None:
+    solid = _omitted_solid("TiO2", Decimal("1800"), "not named", point="1")
+    gamma = replace(
+        solid, identity=replace(solid.identity, quantity=Quantity.ACTIVITY_COEFFICIENT)
+    )
+    # O-043 and O-044 at 1800 K give -621.013 and -611.221 kJ/mol.
+    for engine in (Engine.ALPHAMELTS, Engine.THERMOENGINE):
+        comparison = fusion_comparison_reference(gamma, engine=engine)
+        assert abs(comparison.value.point - Decimal("0.519813205525036")) < Decimal("1e-15")
+        assert comparison.identity.composition == gamma.identity.composition
+        assert any(
+            "solid to supercooled liquid" in n.reason and "offset_dex=-" in n.reason
+            and n.affected_quantities == (Quantity.ACTIVITY_COEFFICIENT,)
+            for n in comparison.notices
+        )
+    assert fusion_comparison_reference(gamma, engine=Engine.INTERNAL_ANALYTICAL) is gamma
+    cold = replace(gamma, identity=replace(gamma.identity, temperature_K=State.of(Decimal("250"))))
+    comparison = fusion_comparison_reference(cold, engine=Engine.ALPHAMELTS)
+    assert comparison.value.point != cold.value.point
+    assert any(n.authority is Authority.EXTRAPOLATED for n in comparison.notices)

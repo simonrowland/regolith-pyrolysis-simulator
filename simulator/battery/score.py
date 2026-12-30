@@ -5913,7 +5913,8 @@ def _fusion_comparison_bridge_block(
         return "not_admitted"
     if not isinstance(identity, Identity):
         return "not_identity"
-    if quantity_token(identity) is not Quantity.ACTIVITY:
+    quantity = quantity_token(identity)
+    if quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}:
         return "not_activity"
     if (
         identity.reference_state is None
@@ -5936,6 +5937,19 @@ def _fusion_comparison_bridge_block(
     ):
         return "convention"
     observed_reference_phase = phase_token(standard_state.endmember)
+    if quantity is Quantity.ACTIVITY_COEFFICIENT:
+        # MELTS reports gamma on oxide mole fractions. A single-cation
+        # denominator (IMCC), a different oxide, or activity alone cannot
+        # supply that gamma, even when the endmember names coincide.
+        from simulator.battery.generators.bench import _engine_reports_formula
+
+        if (
+            observed_reference_phase is not Phase.CR
+            or engine not in {Engine.ALPHAMELTS, Engine.THERMOENGINE}
+            or not _engine_reports_formula(engine.value, formula)[0]
+            or formula not in janaf_owner._FUSION_TABLES
+        ):
+            return "coefficient"
     magemin_native_formula = False
     if engine is Engine.MAGEMIN:
         from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
@@ -6060,9 +6074,20 @@ def _fusion_comparison_reference_with_verdict(
         )
     if block is not None and block != "magemin_native":
         return reference, None
+    quantity = quantity_token(identity)
+    coefficient = quantity is Quantity.ACTIVITY_COEFFICIENT
     standard_state = identity.reference_state.value
     formula = standard_state.endmember.formula
     observed_reference_phase = phase_token(standard_state.endmember)
+    if observed_reference_phase is Phase.L and formula in _DIMER_ACTIVITY_COMPONENTS:
+        from simulator.battery.generators.bench import _engine_reports_formula
+
+        comparison = _dimer_activity_reference(reference, identity, standard_state)
+        parent = comparison.identity.species.formula
+        if engine is not None and not _engine_reports_formula(engine.value, parent)[0]:
+            return reference, None
+        return comparison, None
+
     magemin_native_reference = any(
         _is_magemin_native_solid_reference_conversion(
             notice.kind.value, notice.reason
@@ -6079,7 +6104,7 @@ def _fusion_comparison_reference_with_verdict(
         if engine.value not in MELT_ACTIVITY_ENGINES:
             notice = Notice(
                 kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-                affected_quantities=(Quantity.ACTIVITY,),
+                affected_quantities=(quantity,),
                 reason=(
                     "solid/liquid reference conversion skipped: engine reference "
                     f"is unestablished for {engine.value}; measured "
@@ -6096,16 +6121,13 @@ def _fusion_comparison_reference_with_verdict(
                 None,
             )
 
-    if observed_reference_phase is Phase.L and formula in _DIMER_ACTIVITY_COMPONENTS:
-        return _dimer_activity_reference(reference, identity, standard_state), None
-
     temperature_K = temperature_of(identity)
     if temperature_K is None:
         if engine is None:
             return reference, None
         notice = Notice(
             kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-            affected_quantities=(Quantity.ACTIVITY,),
+            affected_quantities=(quantity,),
             reason=(
                 "fusion conversion missing input: activity observation has no "
                 "temperature_K"
@@ -6156,17 +6178,33 @@ def _fusion_comparison_reference_with_verdict(
         formula = standard_state.endmember.formula
         observed_reference_phase = phase_token(standard_state.endmember)
 
+    # For a coefficient beyond the pair's common range continue the
+    # endpoint chords, keeping the phase named by the source or the
+    # default JANAF pair when no polymorph was printed.
+    continued_pair = None
+    if coefficient:
+        from simulator.battery.generators.janaf import _fusion_table_pair
+
+        named = polymorph_token(standard_state.endmember)
+        try:
+            pair = _fusion_table_pair(formula, named)
+        except JANAFFusionPolymorphUnavailable:
+            pair = None  # The named-reference path below reports the missing table.
+        if pair and not all(_fusion_table_covers(table, temperature_K) for table in pair):
+            continued_pair = pair
+
     # d-338: a printed pure solid that names no polymorph takes the JANAF
     # crystal stable at T. polymorph is None is not that record — the
     # melt-activity benchmark's pure-solid identity never set the axis, and
     # ``_fusion_energy_when_polymorph_absent`` still converts it.
     if (
         observed_reference_phase is Phase.CR
+        and continued_pair is None
         and standard_state.endmember.polymorph is not None
         and _source_polymorph_is_unspecified(standard_state.endmember.polymorph)
     ):
         updated, refusal = _decide_omitted_reference_polymorph(
-            reference, identity, standard_state, formula, temperature_K
+            reference, identity, standard_state, formula, temperature_K, quantity=quantity
         )
         if refusal is not None:
             return (
@@ -6234,7 +6272,7 @@ def _fusion_comparison_reference_with_verdict(
             return None
         return Notice(
             kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-            affected_quantities=(Quantity.ACTIVITY,),
+            affected_quantities=(quantity,),
             reason=f"fusion conversion missing input for {formula}: {reason}",
             origin=reference.observation_id,
             band=f"JANAF fusion data for {formula}: {reason}",
@@ -6242,7 +6280,11 @@ def _fusion_comparison_reference_with_verdict(
 
     inferred_reference_notice: Notice | None = None
     try:
-        if engine is Engine.MAGEMIN:
+        if continued_pair:
+            fusion = janaf_owner._evaluate_fusion_pair(
+                formula, *continued_pair, temperature_K, extrapolate=True
+            )
+        elif engine is Engine.MAGEMIN:
             # The MAGEMin adapter resolves the source and target crystal
             # tables itself and reads only this oxide's liquid table. A liquid
             # reference names no crystal polymorph, so the source-named lookup
@@ -6336,7 +6378,7 @@ def _fusion_comparison_reference_with_verdict(
         except (ValueError, JANAFFusionPolymorphUnavailable) as exc:
             notice = Notice(
                 kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-                affected_quantities=(Quantity.ACTIVITY,),
+                affected_quantities=(quantity,),
                 reason=(
                     f"fusion conversion missing input for {formula}: MAGEMin "
                     f"native reference could not be resolved: {exc}"
@@ -6393,7 +6435,7 @@ def _fusion_comparison_reference_with_verdict(
         pair_detail = "; ".join(pair_diagnostics)
         conversion_notice = Notice(
             kind=NoticeKind.DERIVATION_USES_COMPILATION,
-            affected_quantities=(Quantity.ACTIVITY,),
+            affected_quantities=(quantity,),
             reason=(
                 "MAGEMin native solid-reference conversion; "
                 f"formula={formula}; source_reference={source_label}; "
@@ -6444,7 +6486,7 @@ def _fusion_comparison_reference_with_verdict(
         except (ValueError, JANAFFusionPolymorphUnavailable) as exc:
             notice = Notice(
                 kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-                affected_quantities=(Quantity.ACTIVITY,),
+                affected_quantities=(quantity,),
                 reason=(
                     f"fusion conversion missing input for {formula}: MAGEMin "
                     f"source reference could not be resolved for liquid basis: {exc}"
@@ -6487,7 +6529,7 @@ def _fusion_comparison_reference_with_verdict(
         )
         tridymite_notice = Notice(
             kind=NoticeKind.DERIVATION_USES_COMPILATION,
-            affected_quantities=(Quantity.ACTIVITY,),
+            affected_quantities=(quantity,),
             reason=(
                 f"B1259 tridymite→cristobalite offset applied; {original_reason}; "
                 f"DeltaG_cristobalite_minus_tridymite={delta_g_tr_J_per_mol} J/mol; "
@@ -6537,7 +6579,7 @@ def _fusion_comparison_reference_with_verdict(
         if gap is not None:
             melts_notice = Notice(
                 kind=NoticeKind.DERIVATION_USES_COMPILATION,
-                affected_quantities=(Quantity.ACTIVITY,),
+                affected_quantities=(quantity,),
                 reason=(
                     "MELTS liquid-endmember reference differs from the JANAF "
                     f"liquid reference; applied shift is approximate; {gap}; "
@@ -6560,13 +6602,14 @@ def _fusion_comparison_reference_with_verdict(
     if (
         fusion.liquid_status == "natural"
         and not tridymite_to_cristobalite
+        and not coefficient
     ):
         if magemin_native_reference:
             # The engine already named its solid standard. Convert that known
             # reference; do not invent a polymorph for an unprinted source.
             magemin_above_crossing_notice = Notice(
                 kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-                affected_quantities=(Quantity.ACTIVITY,),
+                affected_quantities=(quantity,),
                 reason=(
                     f"solid reference recorded at T={temperature_K} K; "
                     "MAGEMin native solid-reference activity converted numerically; "
@@ -6578,7 +6621,7 @@ def _fusion_comparison_reference_with_verdict(
         else:
             domain_notice = Notice(
                 kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-                affected_quantities=(Quantity.ACTIVITY,),
+                affected_quantities=(quantity,),
                 reason=(
                     f"solid reference recorded at T={temperature_K} K; "
                     "no numeric reference-state conversion applied"
@@ -6600,6 +6643,9 @@ def _fusion_comparison_reference_with_verdict(
             )
 
     assert reference.value.point is not None
+    # a = gamma*x. At fixed oxide mole fraction x the x cancels, so
+    # ln(gamma_l/gamma_s) = -(G_l-G_s)/(RT), J/mol over J/mol.
+    # TiO2 at 1800 K, O-044 minus O-043 = 9.792 kJ/mol, factor 0.519813.
     converted_activity = _liquid_activity_from_solid(
         reference.value.point,
         delta_g_fus_J_per_mol,
@@ -6614,15 +6660,28 @@ def _fusion_comparison_reference_with_verdict(
         fusion_distance = (
             f"distance_below_JANAF_Tm={fusion.crossing_K - temperature_K} K"
         )
+    label = "gamma" if coefficient else "activity"
+    if coefficient:
+        target = "supercooled liquid" if fusion.liquid_status == "metastable" else "liquid"
+        shift = f"gamma solid to {target}; offset_dex={-offset_dex}"
+    else:
+        shift = f"offset_dex=+{offset_dex}"
+    if continued_pair:
+        band_notice_detail += "; extrapolated JANAF endpoint chords outside " + ", ".join(
+            f"{table} [{points[0][0]}, {points[-1][0]}] K"
+            for table in continued_pair
+            for points, _ in (janaf_owner._fusion_table_points(table),)
+        )
     notice = Notice(
         kind=NoticeKind.DERIVATION_USES_COMPILATION,
-        affected_quantities=(Quantity.ACTIVITY,),
+        authority=Authority.EXTRAPOLATED if continued_pair else None,
+        affected_quantities=(quantity,),
         reason=(
             f"{FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION}; "
             "reference-state conversion (not model error); "
-            f"oxide={formula}; source_activity_solid={reference.value.point}; "
-            f"converted_activity_liquid={converted_activity}; "
-            f"offset_dex=+{offset_dex}; "
+            f"oxide={formula}; source_{label}_solid={reference.value.point}; "
+            f"converted_{label}_liquid={converted_activity}; "
+            f"{shift}; "
             f"DeltaG_fus={fusion.delta_g_fus_kJ_per_mol} kJ/mol; T={temperature_K} K; "
             f"{fusion_distance}; "
             f"source_sha256={fusion.source_sha256[0]}/"
@@ -6648,7 +6707,7 @@ def _fusion_comparison_reference_with_verdict(
             evidence=replace(
                 reference.evidence,
                 class_=State.unknown(
-                    "activity converted from a solid to liquid reference with JANAF fusion Gibbs energy"
+                    f"{label} converted from a solid to liquid reference with JANAF fusion Gibbs energy"
                 ),
             ),
             notices=union_notices(reference.notices, notices),
