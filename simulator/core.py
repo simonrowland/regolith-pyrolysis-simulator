@@ -894,18 +894,20 @@ def _no_admissible_liquidus_authority(
     if _SIO2_MIN_WT_PCT <= silica <= _SIO2_MAX_WT_PCT:
         return None
     if notice is not None:
+        # A remembered floor can carry another melt's amounts in this bucket.
+        current_reason = domain_reason or refusal_reason
         notice.update(
             temperature_C=T_K - CELSIUS_TO_KELVIN_OFFSET,
             sio2_wt_pct=silica,
             certified_band={'sio2_wt_pct': [_SIO2_MIN_WT_PCT, _SIO2_MAX_WT_PCT]},
-            provider_refusal_reason=refusal_reason or domain_reason,
+            provider_refusal_reason=current_reason,
             # d-496 condition 1. An earlier held curve is run history, so it is
             # not listed: a live and a cache-fed run must give the same notice.
             evaluated_composition_wt_pct=dict(bulk),
             magemin_domain_identity=asdict(identity),
             melt_fO2_log=float(sim._current_melt_redox_fO2_log()),
             rejected_candidates=[
-                {'candidate': 'magemin_gate', 'reason': refusal_reason or domain_reason},
+                {'candidate': 'magemin_gate', 'reason': current_reason},
                 {
                     'candidate': _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
                     'reason': 'silica_outside_certified_band',
@@ -5862,28 +5864,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             fO2_log=redox_key_fO2_log,
             **redox_state_kwargs,
         )
-        magemin_domain_identity = getattr(
-            self,
-            '_freeze_gate_current_magemin_domain_identity',
-            None,
-        )
-        magemin_identity_reusable = (
-            self._liquid_fraction_provider != 'magemin'
-            or (
-                magemin_domain_identity is not None
-                and magemin_domain_identity.reusable
-            )
-        )
         cache = getattr(self, '_freeze_gate_liquid_fraction_cache', None)
         curve = cache.get('curve') if isinstance(cache, dict) else None
         cache_notices = cache.get('repair_notices') if isinstance(cache, dict) else None
         record = None
         unrecorded_law_disclosures = False
         cache_hit = bool(
-            magemin_domain_reason is None
-            and magemin_identity_reusable
-            and isinstance(cache, dict)
+            isinstance(cache, dict)
             and cache.get('key') == key
+            and self._freeze_gate_memo_domain_allows(
+                magemin_domain_reason, redox_state, curve,
+                cache.get('provider_outcome'),
+            )
             and cache.get('disposition') in {'live', 'memo-hit'}
             and isinstance(curve, Mapping)
             and gate_curve_memo_is_cacheable(
@@ -5934,16 +5926,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             None,
         )
         core_memo_hit = False
-        if (
-            curve is None
-            and magemin_domain_reason is None
-            and magemin_identity_reusable
-            and isinstance(memo, dict)
-        ):
+        if curve is None and isinstance(memo, dict):
             memoized_record = memo.get(key)
             if (
                 isinstance(memoized_record, Mapping)
                 and isinstance(memoized_record.get('curve'), Mapping)
+                and self._freeze_gate_memo_domain_allows(
+                    magemin_domain_reason, redox_state, memoized_record['curve'],
+                    memoized_record.get('provider_outcome'),
+                )
                 and memoized_record.get('disposition') in {'live', 'memo-hit'}
                 and gate_curve_memo_is_cacheable(
                     self,
@@ -6084,8 +6075,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             for notice in cache_notices or ():
                 record_repair_notice(self, notice)
         cache_eligible = (
-            magemin_identity_reusable
-            and not core_memo_hit
+            not core_memo_hit
+            and self._freeze_gate_memo_domain_allows(
+                magemin_domain_reason, redox_state, normalized_curve,
+                normalized_record.get('provider_outcome'),
+            )
             and gate_curve_memo_is_cacheable(
                 self,
                 normalized_curve,

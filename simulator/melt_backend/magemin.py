@@ -1673,6 +1673,15 @@ class MAGEMinDomainIdentity:
     certified_band: Tuple[float, float] | None
     refusal_reason: str | None
 
+    @staticmethod
+    def refusal_code_for(reason: str | None) -> str | None:
+        """Amounts describe the bulk, not a change of domain verdict."""
+        return reason.partition(':')[0] if isinstance(reason, str) else None
+
+    @property
+    def refusal_code(self) -> str | None:
+        return self.refusal_code_for(self.refusal_reason)
+
     @property
     def reusable(self) -> bool:
         return (
@@ -1701,7 +1710,7 @@ class MAGEMinDomainIdentity:
             and self.projection_threshold_verdict
             == other.projection_threshold_verdict
             and self.certified_band == other.certified_band
-            and self.refusal_reason == other.refusal_reason
+            and self.refusal_code == other.refusal_code
         )
 
     def permits_clear_row_pin_advance_from(self, previous: object) -> bool:
