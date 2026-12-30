@@ -8645,7 +8645,8 @@ def test_store_observations_preserve_entries_on_round_trip(tmp_path: Path) -> No
     "public-observations", "panel-report", "explicit-root", "cached-index", "checker",
     "plain-index", "nonempty-plain-index",
     "plain-context-summary", "plain-context-report",
-    "conflict-context-summary", "conflict-context-report",
+    "other-root-context-summary", "other-root-context-report",
+    "default-context-summary", "default-context-report",
 ])
 def test_vapour_evidence_root_invariant(tmp_path: Path, monkeypatch, path: str) -> None:
     from scripts import battery_cache_equivalence, cache_smoke
@@ -8661,9 +8662,13 @@ def test_vapour_evidence_root_invariant(tmp_path: Path, monkeypatch, path: str) 
     context = score_module.load_score_context(root)
     store = context.observations
     plain = dict(store)
-    if path.startswith(("plain-context-", "conflict-context-")):
+    if path.startswith(("plain-context-", "other-root-context-")):
         context = replace(context, observations=plain)
-    explicit_root = tmp_path if path.startswith("conflict-") else root
+    if path.startswith("default-context-"):
+        # A context built without a root holds the checkout default; its store wins.
+        context = score_module.ScoreContext({}, {}, store)
+    # The data's own root wins over a different explicit root.
+    explicit_root = tmp_path if path.startswith("other-root-") else root
     empty = _StoreObservations(root=root)
     battery = root / "data" / "battery"
     battery.mkdir(exist_ok=True)
@@ -8773,13 +8778,8 @@ def test_vapour_evidence_root_invariant(tmp_path: Path, monkeypatch, path: str) 
     evidence = root / "data" / VAPOUR_PINS.name
     for present in (False, True):
         evidence.write_bytes(VAPOUR_PINS.read_bytes() if present else b"species: {}\n")
-        if path.startswith("conflict-"):
-            with pytest.raises(ValueError) as error:
-                calls[path.removeprefix("conflict-")]()
-            assert f"Explicit root {tmp_path} " in str(error.value)
-            assert str(root) in str(error.value)
-            continue
         call = path.replace("plain-context-", "context-").replace("catalog-", "payload-")
+        call = call.removeprefix("other-root-").replace("default-context-", "context-")
         with pytest.raises(Built) as caught:
             calls[call]()
         resolver = caught.value.args[0]

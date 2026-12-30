@@ -454,16 +454,17 @@ def _evidence_root(
     root: Path | None = None,
     identity_index: Mapping[str, tuple[str, ...]] | None = None,
 ) -> Path | None:
-    """Keep unrooted indexes neutral until the resolver needs evidence."""
+    """The root carried by the data wins; ``root`` only serves data without one.
 
-    data_root = (
+    ``None`` keeps an unrooted index neutral until the resolver needs evidence.
+    """
+
+    return (
         getattr(observations, "root", None)
         or getattr(catalog, "root", None)
         or getattr(identity_index, "root", None)
+        or root
     )
-    if data_root is not None and root is not None and data_root.resolve() != root.resolve():
-        raise ValueError(f"Explicit root {root} conflicts with evidence root {data_root}")
-    return data_root or root
 
 
 class _ObservationSourceIndex(dict[str, tuple[str, ...]]):
