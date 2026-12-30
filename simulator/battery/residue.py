@@ -20,15 +20,17 @@ from simulator.accounting.formulas import parse_formula
 from simulator.alpha_kinetics import _evaluate_extracted_arrhenius_alpha
 from simulator.battery.oxygen_balance import (
     OxygenBalanceBracketBoundary,
+    _ResiduePressures,
     _VacuumOxygenChannel,
     _net_evaporation_pressure_Pa,
     _solve_vacuum_oxygen_balance,
 )
 from simulator.battery.records import (
-    Experiment, Located, Locator, Observation, State, ThermalSchedule, ThermalSetpoint,
+    Experiment, Located, Locator, Notice, Observation, State, ThermalSchedule, ThermalSetpoint,
     Value, nominal_pressure_pa,
 )
-from simulator.battery.enums import ValueKind
+from simulator.battery.enums import NoticeKind, Quantity, ValueKind
+from simulator.battery.source_declarations import NEUMAN_2026_SOURCE_ID, ZHANG_2021_SOURCE_ID
 from simulator.source_ids import (
     HASHIMOTO_SOURCE_ID,
     RICHTER_CAI_SOURCE_ID,
@@ -703,6 +705,7 @@ class _HashimotoRunSetup:
     steps: int
     geometry_areas: dict[str, float]
     gas_channels: tuple[Any, ...]
+    flux_omissions: tuple[dict[str, str], ...]
     liquid_rows: tuple[dict[str, Any], ...]
     common_channels: tuple[ResidueChannel, ...]
     common_alpha_records: tuple[dict[str, Any], ...]
@@ -744,17 +747,22 @@ class _ChannelTerms:
     source: ResidueChannel
     molar_mass_kg_mol: float
     atom_counts: Mapping[str, float]
-    parent_moles_per_product: float
+    parent_moles_per_product: Mapping[str, float]
     parent_oxygen_demand: float
     oxide_per_product_kg: float
     o2_per_product_kg: float
 
     def is_active(self, inventory: Mapping[str, float]) -> bool:
         """Parentless oxygen stays active, including the gas pack's '' token."""
-        return (
-            self.parent_moles_per_product == 0.0
-            or inventory.get(self.source.parent_oxide or "", 0.0) > 0.0
-        )
+        return all(inventory.get(parent, 0.0) > 0 for parent in self.parent_moles_per_product)
+
+    def available_oxide_kg(self, inventory: Mapping[str, float]) -> float:
+        draws = self.parent_moles_per_product
+        if len(draws) == 1:
+            parent = next(iter(draws))
+            return float(inventory.get(parent, 0.0)) * _formula_terms(parent)[1]
+        extent = min(inventory.get(p, 0.0) / n for p, n in draws.items())
+        return extent * self.molar_mass_kg_mol * self.oxide_per_product_kg
 
 
 def _formula_terms(formula_text: str) -> tuple[dict[str, float], float]:
@@ -802,39 +810,48 @@ def _channel_terms(
                 "residue_alpha_source_missing", f"alpha source missing for {channel.species!r}"
             )
         atom_counts, molar_mass = _formula_terms(channel.formula)
-        parent_moles_per_product = 0.0
+        draws: dict[str, float] = {}
         parent_oxygen_demand = 0.0
         oxide_per_product_kg = 0.0
         o2_per_product_kg = 0.0
         if channel.parent_oxide:
-            parent_atoms, parent_molar_mass = _formula_terms(channel.parent_oxide)
-            gas_metals = {
-                element: count
-                for element, count in atom_counts.items()
-                if element != "O"
-            }
-            parent_metals = {
-                element: count
-                for element, count in parent_atoms.items()
-                if element != "O"
-            }
-            if not gas_metals or set(gas_metals) != set(parent_metals):
+            # Each cation comes from exactly one parent. Divide gas atoms
+            # by atoms per parent formula unit, then release excess O as O2:
+            # 1/2 Al2O3 + SiO2 -> AlSiO + 5/4 O2. Check the summed parent
+            # mass against gas plus oxygen independently of cation closure.
+            remaining = set(atom_counts) - {"O"}
+            parents = (channel.parent_oxide,)
+            if len(remaining) > 1:
+                from openimcc.gas import _oxygen_balance_parent
+
+                sources = _oxygen_balance_parent(channel.formula, channel.parent_oxide)
+                if isinstance(sources, tuple):
+                    parents = sources
+            for parent in parents:
+                atoms, mass = _formula_terms(parent)
+                metals = set(atoms) - {"O"}
+                if not metals or not metals <= remaining:
+                    raise ResidueInventoryRefusal(
+                        "residue_stoichiometry_invalid",
+                        f"{channel.species!r} cannot draw cations from {parent!r}",
+                    )
+                ratios = [atom_counts[e] / atoms[e] for e in atoms if e != "O"]
+                amount = ratios[0]
+                if any(not math.isclose(r, amount, rel_tol=1e-12, abs_tol=1e-14)
+                       for r in ratios[1:]):
+                    raise ResidueInventoryRefusal(
+                        "residue_stoichiometry_invalid",
+                        f"{channel.species!r} does not preserve parent non-oxygen atom ratios",
+                    )
+                remaining -= metals
+                draws[parent] = amount
+                parent_oxygen_demand += amount * atoms.get("O", 0.0)
+                oxide_per_product_kg += amount * mass / molar_mass
+            if remaining:
                 raise ResidueInventoryRefusal(
                     "residue_stoichiometry_invalid",
-                    f"{channel.species!r} and parent {channel.parent_oxide!r} do not share the same non-oxygen elements",
+                    f"{channel.species!r} lacks parents for {sorted(remaining)}",
                 )
-            ratios = [gas_metals[element] / parent_metals[element] for element in gas_metals]
-            parent_moles_per_product = ratios[0]
-            if any(
-                not math.isclose(ratio, parent_moles_per_product, rel_tol=1.0e-12, abs_tol=1.0e-14)
-                for ratio in ratios[1:]
-            ):
-                raise ResidueInventoryRefusal(
-                    "residue_stoichiometry_invalid",
-                    f"{channel.species!r} does not preserve parent non-oxygen atom ratios",
-                )
-            parent_oxygen_demand = parent_moles_per_product * parent_atoms.get("O", 0.0)
-            oxide_per_product_kg = parent_moles_per_product * parent_molar_mass / molar_mass
             oxygen_difference = parent_oxygen_demand - atom_counts.get("O", 0.0)
             _oxygen_atoms, oxygen_molar_mass = _formula_terms("O2")
             o2_per_product_kg = (
@@ -860,7 +877,7 @@ def _channel_terms(
                 source=channel,
                 molar_mass_kg_mol=molar_mass,
                 atom_counts=atom_counts,
-                parent_moles_per_product=parent_moles_per_product,
+                parent_moles_per_product=draws,
                 parent_oxygen_demand=parent_oxygen_demand,
                 oxide_per_product_kg=oxide_per_product_kg,
                 o2_per_product_kg=o2_per_product_kg,
@@ -964,7 +981,7 @@ def _finite_step_fluxes(
     include_below_threshold: bool = False,
 ) -> dict[str, float]:
     """Run the authoritative HKL provider at the solved channel pressures."""
-    parent_channels = [term for term in terms if term.parent_moles_per_product > 0.0]
+    parent_channels = [term for term in terms if term.parent_moles_per_product]
     if not parent_channels:
         return {}
     total_carrier_pressure_Pa = (
@@ -1006,8 +1023,7 @@ def _finite_step_fluxes(
                 for term in parent_channels
             },
             "available_oxide_kg": {
-                term.source.species: float(inventory_mol.get(term.source.parent_oxide or "", 0.0))
-                * _formula_terms(term.source.parent_oxide or "")[1]
+                term.source.species: term.available_oxide_kg(inventory_mol)
                 for term in parent_channels
             },
             "melt_surface_area_m2": area_m2,
@@ -1197,9 +1213,9 @@ def integrate_residue_inventory(
         active_parent_terms = [
             term
             for term in terms
-            if term.parent_moles_per_product > 0.0
+            if term.parent_moles_per_product
             and term.source.alpha > 0.0
-            and inventory.get(term.source.parent_oxide or "", 0.0) > 0.0
+            and term.is_active(inventory)
         ]
         if not active_parent_terms:
             pO2_steps.append(None)
@@ -1287,17 +1303,16 @@ def integrate_residue_inventory(
         channels_by_parent: defaultdict[str, list[tuple[_ChannelTerms, float]]] = defaultdict(list)
         for species, product_rate in requested_product_mol_s.items():
             term = term_by_species[species]
-            parent = term.source.parent_oxide
-            if parent is None or product_rate <= 0.0:
-                continue
-            channels_by_parent[parent].append((term, product_rate))
+            if product_rate > 0.0 and term.is_active(inventory):
+                for parent in term.parent_moles_per_product:
+                    channels_by_parent[parent].append((term, product_rate))
 
         actual_parent_debits: dict[str, float] = {}
         actual_products: dict[str, float] = {}
         for parent, parent_channels in channels_by_parent.items():
             available_parent = float(inventory.get(parent, 0.0))
             requested_parent_rate = math.fsum(
-                product_rate * term.parent_moles_per_product
+                product_rate * term.parent_moles_per_product[parent]
                 for term, product_rate in parent_channels
             )
             if available_parent <= 0.0 or requested_parent_rate <= 0.0:
@@ -1309,17 +1324,27 @@ def integrate_residue_inventory(
             )
             debit = min(available_parent, max(0.0, debit))
             actual_parent_debits[parent] = debit
-            inventory[parent] = max(0.0, available_parent - debit)
             for term, product_rate in parent_channels:
                 share = (
-                    product_rate * term.parent_moles_per_product
+                    product_rate * term.parent_moles_per_product[parent]
                     / requested_parent_rate
                 )
-                product_mol = (
-                    debit * share / term.parent_moles_per_product
+                product_mol = debit * share / term.parent_moles_per_product[parent]
+                species = term.source.species
+                actual_products[species] = min(actual_products.get(species, product_mol), product_mol)
+
+        # A mixed gas can use only the smallest allocation from its parents.
+        # Leave any surplus in the melt. Keep the analytic debit unchanged
+        # for parents that supply only single-parent gases.
+        for parent, parent_channels in channels_by_parent.items():
+            if any(len(term.parent_moles_per_product) > 1 for term, _ in parent_channels):
+                actual_parent_debits[parent] = math.fsum(
+                    actual_products[term.source.species] * term.parent_moles_per_product[parent]
+                    for term, _ in parent_channels
                 )
-                actual_products[term.source.species] = product_mol
-                evaporated[term.source.species] += product_mol
+            inventory[parent] = max(0.0, inventory[parent] - actual_parent_debits[parent])
+        for species, product_mol in actual_products.items():
+            evaporated[species] += product_mol
 
         oxygen_removed_mol = math.fsum(
             debit
@@ -1531,8 +1556,8 @@ def integrate_knudsen_residue_inventory(
             oxygen_draw = 0.0
             for term in terms:
                 rate = products[term.source.species]
-                if term.source.parent_oxide is not None:
-                    parent_draw[term.source.parent_oxide] += rate * term.parent_moles_per_product
+                for parent, amount in term.parent_moles_per_product.items():
+                    parent_draw[parent] += rate * amount
                 oxygen_draw += rate * term.atom_counts.get("O", 0.0)
             if amounts[oxygen_index] == 0.0 and oxygen_draw > 0.0:
                 raise ResidueInventoryRefusal("knudsen_near_saturation_oxygen_exhausted", "oxygen absent from the weighed charge")
@@ -1541,7 +1566,7 @@ def integrate_knudsen_residue_inventory(
 
         while xi < stop:
             event_indices = [i for i, k in enumerate(parents)
-                             if state[i] > 0.0 and any(term.source.parent_oxide == k for term in terms)]
+                             if state[i] > 0.0 and any(k in term.parent_moles_per_product for term in terms)]
             if state[oxygen_index] > 0.0:
                 event_indices.append(oxygen_index)
             events = []
@@ -1643,8 +1668,6 @@ def _translate_recorded_pressure_omissions(
     omissions = vapor.get("below_reporting_threshold_omissions")
     if not isinstance(omissions, Mapping) or not omissions:
         return
-    from simulator.battery.enums import NoticeKind, Quantity
-    from simulator.battery.records import Notice
     from simulator.diagnostic_helpers.binary_pot_battery import (
         _OxygenBalanceRefusal,
         _gas_formula_for_oxygen_balance,
@@ -1677,21 +1700,18 @@ def _translate_recorded_pressure_omissions(
         if formula in noticed:
             continue
         noticed.add(formula)
-        notices.append(
-            Notice(
-                kind=NoticeKind.INPUT_OMITTED,
-                affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
-                reason=(
-                    f"{formula} pressure omitted below reporting threshold "
-                    f"{threshold_pa!r} Pa; computed_pressure_Pa={computed_pa!r}; "
-                    f"field={record.get('field')!r}; "
-                    f"pressure_rail={record.get('pressure_rail')!r}; "
-                    "provenance=BuiltinVaporPressureProvider."
-                    "below_reporting_threshold_omissions"
-                ),
-                origin="Knudsen residue pressure adapter",
-            )
+        reason = (
+            "pressure at this evaluation below reporting threshold "
+            f"{threshold_pa!r} Pa; computed_pressure_Pa={computed_pa!r}; "
+            f"field={record.get('field')!r}; "
+            f"pressure_rail={record.get('pressure_rail')!r}; "
+            f"provenance={records_out[formula]['provenance']}"
         )
+        notices.append(_residue_flux_notice(
+            {"channel": formula, "reason": reason},
+            Quantity.RESIDUE_COMPONENT_COMPOSITION,
+            "Knudsen residue pressure adapter",
+        ))
 
 
 def _append_omission_notices(notices: list[Any], callbacks: Mapping[Any, Any]) -> None:
@@ -1699,6 +1719,121 @@ def _append_omission_notices(notices: list[Any], callbacks: Mapping[Any, Any]) -
         for notice in getattr(callback, "below_threshold_omission_notices", ()):
             if notice not in notices:
                 notices.append(notice)
+
+
+_RESIDUE_FLUX_OMISSION = " omitted from residue flux: "
+
+# t-2139, cedd8b5569 / OpenIMCC 9afdd1d5. Row-weighted median and maximum
+# of each channel's integrated molar share on the documented trajectory.
+# The Langmuir projection and bulk mass loss have different row populations.
+_FLUX_CENSUS = {
+    (NEUMAN_2026_SOURCE_ID, "langmuir"): {
+        "NaO": (0.000131704, 0.00139001), "KO": (0.0, 0.0),
+    },
+    (ZHANG_2021_SOURCE_ID, "langmuir"): {
+        "NaO": (0.0, 3.00243e-5), "KO": (0.0, 0.0),
+        "Rb": (0.195527, 0.384679), "RbO": (0.0, 3.99004e-5), "Rb2O": (0.0, 0.0),
+    },
+    (ZHANG_2021_SOURCE_ID, "mass-loss"): {
+        "NaO": (1.12562e-5, 3.00243e-5), "KO": (0.0, 0.0),
+        "Rb": (0.180758, 0.384679), "RbO": (1.31194e-5, 3.99004e-5), "Rb2O": (0.0, 0.0),
+    },
+}
+
+
+def _residue_flux_reason(omission: Mapping[str, str]) -> str:
+    return f"{omission['channel']}{_RESIDUE_FLUX_OMISSION}{omission['reason']}"
+
+
+def _residue_flux_notice(
+    omission: Mapping[str, str], quantity: Quantity, origin: str,
+    *, source_id: str | None = None, route: str = "",
+) -> Notice:
+    species = omission["channel"]
+    reason = _residue_flux_reason(omission)
+    fraction = _FLUX_CENSUS.get((source_id, route), {}).get(species)
+    if fraction is not None:
+        median, maximum = fraction
+        reason += (
+            f"; OpenIMCC 9afdd1d5 census ({source_id}, {route}) integrated molar "
+            f"flux fraction median={median:g}, max={maximum:g} (across rows)"
+        )
+    return Notice(
+        kind=NoticeKind.INPUT_OMITTED, affected_quantities=(quantity,),
+        reason=reason, origin=origin,
+    )
+
+
+def _unmodelled_residue_parents(
+    inventory: Mapping[str, float], channels: Sequence[tuple[str, Sequence[Any]]],
+) -> set[str]:
+    parents = {reaction[0] for _, reaction in channels}
+    return {oxide for oxide, n in inventory.items() if n > 0 and oxide not in parents}
+
+
+def _require_residue_channel(
+    engine: str,
+    element: str,
+    initial: Mapping[str, object],
+    not_modelled: frozenset[str],
+) -> None:
+    """Refuse a measured oxide or element retained solely for lack of a channel."""
+
+    if not not_modelled:
+        return
+    hosts: list[str] = []
+    for oxide, amount in initial.items():
+        try:
+            value = float(amount)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(value) or value <= 0.0:
+            continue
+        atoms, _molar_mass = _formula_terms(str(oxide))
+        if atoms.get(element, 0.0) > 0.0:
+            hosts.append(str(oxide))
+    if element in not_modelled or (hosts and all(oxide in not_modelled for oxide in hosts)):
+        raise ResidueInventoryRefusal(
+            "channel_missing", f"no evaporation channel for {element} on {engine}"
+        )
+
+
+def _residue_flux_channels(
+    engine: str,
+    channels: Sequence[tuple[str, Sequence[Any]]],
+    notices: list[Notice],
+    quantity: Quantity,
+    *,
+    source_id: str | None = None,
+    route: str = "knudsen",
+) -> tuple[tuple[str, Sequence[Any]], ...]:
+    """Select before pressure evaluation, oxygen balance and inventory debit."""
+    if engine != "internal-analytical":
+        return tuple(channels)
+    from simulator.chemistry.langmuir_knudsen import _vapor_pressure_data
+
+    catalog = _residue_catalog_rows(_vapor_pressure_data())
+    selected = []
+    omissions: list[dict[str, str]] = []
+    for species, reaction in channels:
+        # O and O2 have their own pressure projections, independent of the melt.
+        if species not in _OXYGEN_CHANNELS:
+            match = _residue_catalog_match(
+                species, reaction[0], catalog, omissions, "no internal-analytical pressure law"
+            )
+            if match is None:
+                continue
+            reason = _residue_flux_exclusion(match[1])
+            if reason is not None:
+                omissions.append({"channel": species, "reason": reason})
+                continue
+        selected.append((species, reaction))
+    notices.extend(
+        _residue_flux_notice(
+            item, quantity, "residue flux channel selection", source_id=source_id, route=route
+        ) for item in omissions
+    )
+    return tuple(selected)
 
 
 def _make_residue_pressure_model(
@@ -1715,15 +1850,8 @@ def _make_residue_pressure_model(
     floor_inversion_diagnostics: dict[str, dict[str, object]] | None = None,
 ) -> Callable[[Mapping[str, float], float], Mapping[str, float]]:
     """Build the engine pressure closure shared by the residue cohorts."""
-    pressure_exponents = {
-        str(species): (
-            1.0
-            if str(species) == "O2"
-            else -float(reaction[2]) / float(reaction[1])
-        )
-        for species, reaction in gas_channels
-    }
     if engine == "openimcc":
+        from openimcc.gas import _reaction_oxygen_policy
         from openimcc.kernel import ImccNonconvergenceError
 
         from simulator.diagnostic_helpers.binary_pot_battery import (
@@ -1731,6 +1859,10 @@ def _make_residue_pressure_model(
         )
         from simulator.melt_backend import openimcc_bridge
 
+        pressure_exponents = {
+            str(species): _reaction_oxygen_policy(species, reaction).pO2_exponent
+            for species, reaction in gas_channels
+        }
         pressure_state_cache: dict[
             tuple[tuple[str, float], ...], Mapping[str, float]
         ] = {}
@@ -1957,10 +2089,15 @@ def _make_residue_pressure_model(
                         separators=(",", ":"),
                     )
                 raise ResidueInventoryRefusal(missing_channels_reason, detail)
-            return {
-                str(species): float(pressures[str(species)])
+            selected = _ResiduePressures(
+                (str(species), float(pressures[str(species)]))
                 for species, _reaction in gas_channels
-            }
+            )
+            # The adapter's historical field holds activities by gas key,
+            # including the actual ferrous FeO activity used for Fe(g).
+            if selected.get("Fe", 0.0) > 0.0:
+                selected.feo_activity = response.activity_coefficients.get("Fe")
+            return selected
 
         if floor_inversion_diagnostics is not None:
             pressure_model._on_accepted_evaluation = accept_pressure_diagnostics
@@ -3191,8 +3328,7 @@ def _mass_loss_corner_bounds(
             # corner. Its physical finite-step ceiling is all available
             # parent, never a zero flux or a clipped logarithmic root.
             inventory_caps[channel.species] = (
-                float(inventory.get(term.source.parent_oxide, 0.0))
-                * _formula_terms(term.source.parent_oxide)[1]
+                term.available_oxide_kg(inventory)
             )
         else:
             selected_pressures[channel.species] = (
@@ -3360,6 +3496,13 @@ def predict_knudsen_residue_composition(
         gas_channels, omissions = _openimcc_gas_channels_and_omission_notices(tuple(initial), gas_pack)
         if omissions:
             raise ResidueInventoryRefusal("residue_gas_channel_missing", str(omissions))
+        gas_channels = _residue_flux_channels(
+            engine, gas_channels, notices, Quantity.RESIDUE_COMPONENT_COMPOSITION
+        )
+        if engine == "internal-analytical":
+            provenance["not_modelled_oxides"] = sorted(
+                _unmodelled_residue_parents(initial, gas_channels)
+            )
         channels = tuple(ResidueChannel(str(s), str(s), parent, 1.0,
                         "near-saturated molecular effusion; common orifice factor cancels")
                          for s, (parent, _, _) in gas_channels)
@@ -3401,8 +3544,7 @@ def predict_knudsen_residue_composition(
 
         return {
             "composition_wt_pct": composition, "linear_temperature_diagnostic": diagnostic,
-            "measured_mass_loss_fraction": target, "temperature_path": path,
-            "oxygen_sources": oxygen_sources, "notices": tuple(notices),
+            **provenance, "notices": tuple(notices),
             "initial_inventory_mol": dict(initial),
             "final_inventory_mol": dict(primary.residue_mol),
             "retained_oxygen_atoms_mol": primary.retained_oxygen_atoms_mol,
@@ -4371,6 +4513,12 @@ def _predict_mass_loss_fraction_after_duration(
     gas_channels, omissions = _openimcc_gas_channels_and_omission_notices(
         tuple(initial_inventory_mol), gas_pack
     )
+    omission_notices: list[Notice] = []
+    gas_channels = _residue_flux_channels(
+        engine, gas_channels, omission_notices, Quantity.MASS_LOSS_FRACTION,
+        source_id=getattr(observation, "source_id", None),
+        route="langmuir" if project_composition else "mass-loss",
+    )
     if omissions and not use_bounds:
         raise ResidueInventoryRefusal("residue_gas_channel_missing", str(omissions))
     if not gas_channels:
@@ -4384,12 +4532,15 @@ def _predict_mass_loss_fraction_after_duration(
         experiment, float(temperature_K), duration_s
     )
     metadata: dict[str, str] = {}
-    modelled_parents = {parent for _species, (parent, *_rest) in gas_channels}
+    unmodelled = _unmodelled_residue_parents(initial_inventory_mol, gas_channels)
     not_modelled = {
         oxide: amount * _formula_terms(oxide)[1]
-        for oxide, amount in initial_inventory_mol.items()
-        if amount > 0.0 and oxide not in modelled_parents
+        for oxide, amount in initial_inventory_mol.items() if oxide in unmodelled
     }
+    if project_composition and engine == "internal-analytical" and unmodelled:
+        # Preserve the per-cell channel decision even if a later root fails
+        # on another species shared by the whole trajectory.
+        provenance["not_modelled_oxides"] = sorted(unmodelled)
     unsupported_mass = math.fsum(not_modelled.values())
     if not_modelled:
         flags.add("mass_loss_not_modelled: missing evaporation channel; retain at initial inventory "
@@ -4449,7 +4600,6 @@ def _predict_mass_loss_fraction_after_duration(
     alpha_records: dict[tuple[str, float], dict[str, Any]] = {}
     # The shared callback names residue composition for Knudsen and Hashimoto.
     # This path keeps those notices and retargets only the mass-loss quantity.
-    omission_notices: list[Any] = []
     omission_records: dict[str, list[dict[str, Any]]] = {}
 
     def retain_omissions(pressure_model: object) -> None:
@@ -4614,7 +4764,7 @@ def _predict_mass_loss_fraction_after_duration(
             terms = _channel_terms(channels)
             parent_loss = {
                 term.source.species: result.evaporated_mol.get(term.source.species, 0.0)
-                * term.parent_moles_per_product * _formula_terms(term.source.parent_oxide)[1]
+                * math.fsum(n * _formula_terms(p)[1] for p, n in term.parent_moles_per_product.items())
                 for term in terms if term.source.parent_oxide is not None
             }
             if capture_assumed_alpha_loss:
@@ -5249,6 +5399,62 @@ def _hashimoto_integrate_geometry(
     )
 
 
+def _residue_flux_exclusion(row: Mapping[str, Any]) -> str | None:
+    """A reporting pressure alone does not authorize an inventory debit."""
+    # Neuman (2026), Table 1 reports melt FeO. Equations 9–10 concern K
+    # and Zn. The catalog's pure-Fe saturation reference is diagnostic:
+    # Fe(g) + ½ O2(g) ⇌ FeO(g), K = q_FeO / (q_Fe sqrt(q_O2)), q = p/p°.
+    # K and q are dimensionless. At fixed saturated p_Fe, p_FeO in Pa is
+    # K p_Fe sqrt(q_O2), tending to zero with oxygen (exponent +½).
+    # A neutral FeO(l) ⇌ FeO(g) debit would need q_FeO = K_vap a_FeO
+    # (exponent 0). Keep the separate Fe(g) release from the melt.
+    return "flux_dormant_reporting_only" if row.get("flux_dormant") is True else None
+
+
+def _residue_catalog_match(
+    species: str,
+    parent: str,
+    catalog_rows: Sequence[tuple[str, Mapping[str, Any]]],
+    omissions: list[dict[str, str]],
+    missing_reason: str,
+) -> tuple[str, Mapping[str, Any]] | None:
+    """Prefer the first active row. A reporting-only row still has a pressure law."""
+    dormant = None
+    for name, row in catalog_rows:
+        if not parent or row.get("formula") != species or row.get("parent_oxide") != parent:
+            continue
+        if _residue_flux_exclusion(row) is None:
+            return name, row
+        if dormant is None:
+            dormant = name, row
+    if dormant is None:
+        omissions.append({"channel": species, "reason": missing_reason})
+    return dormant
+
+
+def _residue_catalog_alpha(
+    name: str,
+    row: Mapping[str, Any],
+    temperature_K: float,
+    alpha_specs: Mapping[str, Any],
+    omissions: list[dict[str, str]],
+) -> tuple[float, dict[str, Any]] | None:
+    from simulator.condensation import alpha_s
+
+    spec = alpha_specs.get(name)
+    reason = _residue_flux_exclusion(row)
+    if reason is None and spec is None:
+        reason = "runtime_catalog_alpha_missing"
+    if reason is None:
+        context: dict[str, Any] = {"coefficient_spec": spec}
+        try:
+            return float(alpha_s(name, temperature_K, context)), context
+        except (TypeError, ValueError, ArithmeticError) as exc:
+            reason = f"runtime_catalog_alpha_invalid:{exc}"
+    omissions.append({"channel": row["formula"], "reason": reason})
+    return None
+
+
 def _hashimoto_run_setup(
     experiment: Mapping[str, Any],
     *,
@@ -5307,26 +5513,24 @@ def _hashimoto_run_setup(
     liquid_rows = _hashimoto_liquid_row_provenance(
         gas_pack, gas_channels, temperature_K
     )
+    flux_omissions = []
     catalog_matches: dict[str, tuple[str, Mapping[str, Any]]] = {}
     for species, (parent, _parent_moles, _pO2_exponent) in gas_channels:
         if not parent:
             continue
-        matches = [
-            (name, row)
-            for name, row in catalog_rows
-            if row.get("formula") == species
-            and row.get("parent_oxide") == parent
-        ]
-        active_matches = [
-            item for item in matches if item[1].get("flux_dormant") is not True
-        ]
-        if not matches:
-            raise ResidueInventoryRefusal(
-                "hashimoto_runtime_catalog_channel_missing",
-                f"no catalog row for {species}/{parent}",
-            )
-        catalog_matches[species] = (active_matches or matches)[0]
+        match = _residue_catalog_match(
+            species, parent, catalog_rows, flux_omissions, "hashimoto_runtime_catalog_channel_missing"
+        )
+        if match is None:
+            continue
+        catalog_matches[species] = match
 
+    # Retain all package rows in the gas diagnostics. Only channels with
+    # a catalog parent can debit the inventory in either alpha arm.
+    gas_channels = tuple(
+        (name, reaction) for name, reaction in gas_channels
+        if not reaction[0] or name in catalog_matches
+    )
     common_channels: list[ResidueChannel] = []
     common_alpha_records: list[dict[str, Any]] = []
     common_liquid_rows: list[dict[str, Any]] = []
@@ -5347,7 +5551,7 @@ def _hashimoto_run_setup(
             continue
 
         catalog_name, catalog_row = catalog_matches[species]
-        if catalog_row.get("flux_dormant") is True:
+        if _residue_flux_exclusion(catalog_row) is not None:
             continue
         common_source = (
             f"declared alpha=1 sensitivity; {catalog_name} runtime catalog row "
@@ -5395,7 +5599,8 @@ def _hashimoto_run_setup(
         initial_inventory_mol=initial_inventory_mol,
         steps=steps,
         geometry_areas=geometry_areas,
-        gas_channels=tuple(gas_channels),
+        gas_channels=gas_channels,
+        flux_omissions=tuple(flux_omissions),
         liquid_rows=tuple(liquid_rows),
         common_channels=tuple(common_channels),
         common_alpha_records=tuple(common_alpha_records),
@@ -5461,7 +5666,6 @@ def _predict_hashimoto_residue_cohort(
     from simulator.melt_backend import openimcc_bridge
     from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
     from simulator.evaporation import _load_evaporation_alpha_by_species
-    from simulator.condensation import alpha_s
     from simulator.vapour_rail.run_disclosure import (
         active_snapshot,
         disclosure_scope,
@@ -5538,28 +5742,13 @@ def _predict_hashimoto_residue_cohort(
                 continue
 
             catalog_name, catalog_row = setup.catalog_matches[species]
-            if catalog_row.get("flux_dormant") is True:
-                runtime_omissions.append(
-                    {"channel": species, "reason": "flux_dormant_reporting_only"}
-                )
+            evaluated = _residue_catalog_alpha(
+                catalog_name, catalog_row, temperature_K, setup.alpha_specs, runtime_omissions
+            )
+            if evaluated is None:
                 continue
-            alpha_spec = setup.alpha_specs.get(catalog_name)
-            if alpha_spec is None:
-                runtime_omissions.append(
-                    {"channel": species, "reason": "runtime_catalog_alpha_missing"}
-                )
-                continue
-            alpha_context: dict[str, Any] = {"coefficient_spec": alpha_spec}
-            try:
-                runtime_alpha = float(alpha_s(catalog_name, temperature_K, alpha_context))
-            except (TypeError, ValueError, ArithmeticError) as exc:
-                runtime_omissions.append(
-                    {
-                        "channel": species,
-                        "reason": f"runtime_catalog_alpha_invalid:{exc}",
-                    }
-                )
-                continue
+            runtime_alpha, alpha_context = evaluated
+            alpha_spec = setup.alpha_specs[catalog_name]
             raw_alpha = catalog_row.get("evaporation_alpha")
             source = (
                 str(raw_alpha.get("source") or raw_alpha.get("cite") or "runtime catalog")
@@ -5807,9 +5996,9 @@ def _predict_hashimoto_residue_cohort(
                         "active_for_this_arm": alpha_arm == "alpha_common_unity_sensitivity",
                     },
                     "alpha_by_channel": tuple(alpha_records),
-                    "runtime_catalog_omissions": tuple(runtime_omissions)
-                    if alpha_arm == "alpha_runtime_catalog"
-                    else (),
+                    "runtime_catalog_omissions": setup.flux_omissions + (
+                        tuple(runtime_omissions) if alpha_arm == "alpha_runtime_catalog" else ()
+                    ),
                     "oxygen_model": (
                         f"R1a engine-consistent alpha-weighted congruent vacuum oxygen balance ({engine})"
                     ),
@@ -6246,10 +6435,8 @@ def _sossi_openimcc_pressure_model(
     gas_channels: Sequence[tuple[Any, ...]],
     gas_pack: object,
     pO2_exponents: Mapping[str, float],
-    mno_channel_active: bool,
     melt_pack_identity: dict[str, str],
     melt_activity_input_policy: dict[str, Any],
-    melt_activity_extensions: dict[str, dict[str, Any]],
     openimcc_bridge: Any,
     nonconvergence_error: type[BaseException],
 ) -> Callable[[Mapping[str, float], float], Mapping[str, float]]:
@@ -6294,49 +6481,12 @@ def _sossi_openimcc_pressure_model(
                     f"Sossi residue cohort OpenIMCC timeout: {exc}",
                     reason="engine_timeout:openimcc:sossi_residue_cohort",
                 ) from exc
-            gas_parent_oxide_activities = dict(state.parent_oxide_activities)
-            gas_parent_oxides = tuple(state.parent_oxides)
-            if mno_channel_active:
-                from simulator.chemistry.melt_activity import melt_oxide_activity
-
-                mno_activity = melt_oxide_activity(
-                    "MnO", composition, temperature_K=temperature_K
-                )
-                if mno_activity is None:
-                    raise ResidueInventoryRefusal(
-                        "melt_activity_unavailable",
-                        "OpenIMCC Mn gas channel needs a caller-supplied MnO activity",
-                    )
-                mno_parent_activity = mno_activity.thermodynamic_parent_activity()
-                if (
-                    not math.isfinite(mno_parent_activity)
-                    or mno_parent_activity < 0.0
-                ):
-                    raise ResidueInventoryRefusal(
-                        "melt_activity_invalid",
-                        f"MnO activity extension returned {mno_parent_activity!r}",
-                    )
-                gas_parent_oxide_activities["MnO"] = mno_parent_activity
-                gas_parent_oxides += ("MnO",)
-                melt_activity_extensions.setdefault(
-                    "MnO",
-                    {
-                        "reason": (
-                            "MnO is outside the IMCC-SF04 melt-activity domain; "
-                            "the simulator constant-gamma extension supplies the "
-                            "activity required by the new Mn gas channel"
-                        ),
-                        "authority_level": mno_activity.evidence_tier,
-                        "certified_band_K": mno_activity.valid_range_K,
-                        "activity_provenance": mno_activity.provenance(),
-                    },
-                )
             gas_result = openimcc_bridge.evaluate_gas(
-                gas_parent_oxide_activities,
+                state.parent_oxide_activities,
                 temperature_K,
                 1.0,
                 gas_pack,
-                parent_oxides=gas_parent_oxides,
+                parent_oxides=state.parent_oxides,
                 allow_extrapolation=True,
                 gas_pack_selection=openimcc_bridge.DEFAULT_GAS_PACK_SELECTION,
             )
@@ -6400,7 +6550,6 @@ def _predict_sossi_residue_cohort(
     if engine not in {"openimcc", "internal-analytical"}:
         raise ResidueInventoryRefusal("sossi_engine_unsupported", engine)
     from simulator.battery.oxygen_balance import _OXYGEN_GAS_ALPHA_SOURCE
-    from simulator.condensation import alpha_s
     from simulator.diagnostic_helpers.binary_pot_battery import (
         _openimcc_gas_channels_and_omission_notices,
     )
@@ -6494,6 +6643,7 @@ def _predict_sossi_residue_cohort(
             if not math.isfinite(buffered_logp) or buffered_logp > 0.0:
                 raise ResidueInventoryRefusal("oxygen_condition_invalid", experiment_id)
 
+            flux_omissions: list[dict[str, str]] = []
             selected_channels: list[tuple[str, str, float, str]] = []
             missing_elements: list[str] = []
             for parent in inventory:
@@ -6504,27 +6654,22 @@ def _predict_sossi_residue_cohort(
                     for _name, row in catalog_rows
                     if row.get("formula")
                     and row.get("parent_oxide") == parent
-                    and row.get("flux_dormant") is not True
+                    and _residue_flux_exclusion(row) is None
                 ]
                 for species, channel_parent, _reaction_n, _reaction_o2 in available:
-                    matches = [
-                        (name, row)
-                        for name, row in catalog_rows
-                        if str(row.get("formula")) == species
-                        and row.get("parent_oxide") == channel_parent
-                        and row.get("flux_dormant") is not True
-                    ]
-                    if not matches:
+                    match = _residue_catalog_match(
+                        species, channel_parent, catalog_rows, flux_omissions,
+                        f"no active catalog row for {channel_parent}",
+                    )
+                    if match is None:
                         continue
-                    catalog_name, catalog_row = matches[0]
-                    alpha_spec = alpha_specs.get(catalog_name)
-                    if alpha_spec is None:
+                    catalog_name, catalog_row = match
+                    evaluated = _residue_catalog_alpha(
+                        catalog_name, catalog_row, temperature_K, alpha_specs, flux_omissions
+                    )
+                    if evaluated is None:
                         continue
-                    alpha_context: dict[str, Any] = {"coefficient_spec": alpha_spec}
-                    try:
-                        alpha = float(alpha_s(catalog_name, temperature_K, alpha_context))
-                    except (TypeError, ValueError, ArithmeticError):
-                        continue
+                    alpha, _context = evaluated
                     raw_alpha = catalog_row.get("evaporation_alpha")
                     source = (
                         str(raw_alpha.get("source") or raw_alpha.get("cite") or catalog_name)
@@ -6542,26 +6687,21 @@ def _predict_sossi_residue_cohort(
             pressure_cache: dict[tuple[tuple[str, float], ...], Mapping[str, float]] = {}
             melt_pack_identity: dict[str, str] = {}
             melt_activity_input_policy: dict[str, Any] = {}
-            melt_activity_extensions: dict[str, dict[str, Any]] = {}
             if engine == "openimcc":
+                from openimcc.gas import _reaction_oxygen_policy
+
                 pO2_exponents = {
-                    species: (1.0 if species == "O2" else -reaction_o2 / reaction_parent)
-                    for species, _parent, reaction_parent, reaction_o2 in gas_channels
+                    species: _reaction_oxygen_policy(species, (parent, n, o2)).pO2_exponent
+                    for species, parent, n, o2 in gas_channels
                 }
-                mno_channel_active = any(
-                    parent == "MnO"
-                    for _species, parent, _reaction_parent, _reaction_o2 in gas_channels
-                )
                 pressure_model = _sossi_openimcc_pressure_model(
                     pressure_cache,
                     temperature_K=temperature_K,
                     gas_channels=gas_channels,
                     gas_pack=gas_pack,
                     pO2_exponents=pO2_exponents,
-                    mno_channel_active=mno_channel_active,
                     melt_pack_identity=melt_pack_identity,
                     melt_activity_input_policy=melt_activity_input_policy,
-                    melt_activity_extensions=melt_activity_extensions,
                     openimcc_bridge=openimcc_bridge,
                     nonconvergence_error=ImccNonconvergenceError,
                 )
@@ -6924,7 +7064,10 @@ def _predict_sossi_residue_cohort(
                         ],
                         "geometry_sensitivity_band_ppm": bands,
                         "integration": geometry_refinement,
-                        "gas_channel_omissions": omissions,
+                        "gas_channel_omissions": tuple(omissions) + tuple(
+                            {"kind": NoticeKind.INPUT_OMITTED.value, "reason": _residue_flux_reason(item)}
+                            for item in flux_omissions
+                        ),
                         "channel_missing_elements": tuple(missing_elements),
                         "not_modelled": not_modelled_by_element,
                         "not_modelled_oxides": not_modelled_oxides,
@@ -6952,11 +7095,6 @@ def _predict_sossi_residue_cohort(
                         **(
                             {"melt_activity_input_policy": dict(melt_activity_input_policy)}
                             if melt_activity_input_policy
-                            else {}
-                        ),
-                        **(
-                            {"melt_activity_extensions": dict(melt_activity_extensions)}
-                            if melt_activity_extensions
                             else {}
                         ),
                         "assumption_flags": {
@@ -6987,9 +7125,6 @@ def _predict_sossi_residue_cohort(
 #   Rb has no analytical vapor-pressure row. OpenIMCC has gas stoichiometry
 #   for Rb but no Rb2O activity, so a positive Rb2O stays on the charge and
 #   the engine refuses. A missing NaO, KO or Rb channel is not set to 0.
-#   Not openimcc_bridge._OPENIMCC_CRMN_RELAXED_OXIDES: that set only exempts
-#   the same names from the cleaned-melt 1 wt% drop gate. This path keeps
-#   the mass and does not call that projection.
 _NEGLIGIBLE_OPENIMCC_SPECTATORS = frozenset({"Cr2O3", "MnO"})
 RESIDUE_SPECTATOR_FLAG_PREFIX = "residue_spectator:"
 
@@ -7010,13 +7145,11 @@ def _partition_openimcc_residue_composition(
     """Hold Cr2O3 and MnO when they are the only oxides outside the basis.
 
     Premise: the IMCC-SF04 parent basis is the certified composition domain.
-    The kernel raises on any other component, and the activity basis must
-    match the parent-mole sum, so a held oxide cannot be diluted inside the
-    call. Cr2O3 and MnO at the printed Neuman weights have catalog partial
+    This residue approximation is separate from the kernel's accepted
+    trace components. Cr2O3 and MnO at the printed Neuman weights have catalog partial
     pressures orders of magnitude below Na, K and Fe, so holding them does
     not invent a zero for a major flux. Any other positive oxide outside
-    the basis, including Rb2O and Fe2O3, is returned on the original mapping
-    so the engine's own refusal still fires.
+    the basis is passed through for the engine to evaluate or refuse.
 
     Effect on the other components: the activity call sees
     x_i = n_i / sum(n_domain), larger than the true melt fraction by

@@ -915,7 +915,7 @@ _PROJECTED_COMPOSITION_WARNING_TIERS = (
 # oxides from the bridge test); the bridge converts that mass basis to moles.
 # Activity and mole fraction are both dimensionless, so their ratio Gamma is
 # dimensionless too. This reproduces the wording-file sanity values: D066 is
-# 1.67e-6 / 9.44e-6 and published-core is 3.5e-9 / 2.4e-8 at 1473 / 1673 K.
+# 2.19e-6 / 1.13e-5 and published-core is 3.5e-9 / 2.4e-8 at 1473 / 1673 K.
 # The content digest keys each evaluation so packs sharing a model id cannot
 # reuse one another's numbers.
 _K2O_PACK_EVALUATIONS_BY_DIGEST: dict[str, dict[str, Any]] = {
@@ -932,13 +932,13 @@ _K2O_PACK_EVALUATIONS_BY_DIGEST: dict[str, dict[str, Any]] = {
             1673.15: True,
         },
     },
-    "02c88c04fe09f8f494adda8a76e1f95fee536d11b2b6d66639aaea097fce5e75": {
+    "0879f5a8e94dfd844ed5cfcd900677b496a89e717a85f320b3e0b374ebcdc3b0": {
         "pack_alias": "default",
         "model_id": "IMCC-SF04-D066",
-        "pack_version": "1.0.3-d066-v1",
+        "pack_version": "1.0.6-d066-v4",
         "gamma_ko0_5_by_temperature_K": {
-            1473.15: "1.67e-6",
-            1673.15: "9.44e-6",
+            1473.15: "2.19e-6",
+            1673.15: "1.13e-5",
         },
         "kcaal_si2o7_active_by_temperature_K": {
             1473.15: False,
@@ -1390,13 +1390,6 @@ def _build_high_t_melt_activity_authority(
                 ),
             }
         )
-        relaxed_projection = (
-            classification.get("openimcc_projection_crmn_relaxed")
-            if isinstance(classification, Mapping)
-            else None
-        )
-        if isinstance(relaxed_projection, Mapping):
-            base["openimcc_projection_crmn_relaxed"] = dict(relaxed_projection)
         held = {}
         # A numerical nonconvergence uses the nearest successful probe on
         # each side when both exist; otherwise it holds the nearest one-sided
@@ -1506,9 +1499,6 @@ def _build_high_t_melt_activity_authority(
         policy_notices.append(dict(cleaned.policy["notice"]))
     if cleaned.policy.get("fe2o3_fold"):
         policy_notices.append(dict(cleaned.policy["fe2o3_fold"]))
-    relaxed_projection = cleaned.policy.get("openimcc_projection_crmn_relaxed")
-    if isinstance(relaxed_projection, Mapping):
-        policy_notices.append(dict(relaxed_projection))
     from simulator.melt_backend.openimcc_bridge import (
         imcc_complex_saturation_notices,
     )
@@ -1552,9 +1542,6 @@ def _build_high_t_melt_activity_authority(
             ),
         }
     )
-    if isinstance(relaxed_projection, Mapping):
-        base["openimcc_projection_crmn_relaxed"] = dict(relaxed_projection)
-
     if projection_notice is not None:
         base.update({
             "fallback": True,
@@ -2012,15 +1999,6 @@ def _attach_high_t_activity_provenance(
             provenance["composition_projection_classification"] = dict(
                 classification
             )
-            relaxed_projection = (
-                classification.get("openimcc_projection_crmn_relaxed")
-                if isinstance(classification, Mapping)
-                else None
-            )
-            if isinstance(relaxed_projection, Mapping):
-                provenance["openimcc_projection_crmn_relaxed"] = dict(
-                    relaxed_projection
-                )
         source = str(vapor_pressure_sources.get(species) or "")
         if source and token not in source.split(":"):
             source = f"{source}:{token}"

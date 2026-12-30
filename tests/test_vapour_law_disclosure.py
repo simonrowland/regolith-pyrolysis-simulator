@@ -5038,10 +5038,8 @@ def _exercise_pressure_cache(_tmp_path, monkeypatch) -> None:
         gas_channels=(("Fe", "FeO", 1.0, 0.5),),
         gas_pack=object(),
         pO2_exponents={"Fe": -0.5},
-        mno_channel_active=False,
         melt_pack_identity={},
         melt_activity_input_policy={},
-        melt_activity_extensions={},
         openimcc_bridge=bridge,
         nonconvergence_error=RuntimeError,
     )

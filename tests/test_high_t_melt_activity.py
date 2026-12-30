@@ -187,10 +187,6 @@ _H133_QUANTIZED_MOL = {
     "Yb2O3": 0.021818392526605446,
     "Zn": 0.3142123351837479
 }
-_H133_WARM_SIO2_ACTIVITY = {
-    "ordinary": 0.020796595595499484,
-    "quantized": 0.02080166433881563,
-}
 
 
 ZHANG_KO0_5_COMPOSITION_WT_PCT = {
@@ -329,13 +325,14 @@ def _projected_weights(*, over_threshold: bool = False) -> dict[str, float]:
         "Cr2O3": 0.41,
         "MnO": 0.24,
         "P2O5": 0.12,
-        "NiO": 2.0 if over_threshold else 0.10,
+        "NiO": 0.10,
+        **({"ZrO2": 2.0} if over_threshold else {}),
     }
 
 
 def _cr_mn_projection_weights(
     *,
-    p2o5_wt_pct: float = 0.0,
+    zro2_wt_pct: float = 0.0,
     include_cr_mn: bool = True,
 ) -> dict[str, float]:
     cr2o3_wt_pct = 1.0 if include_cr_mn else 0.0
@@ -343,7 +340,7 @@ def _cr_mn_projection_weights(
     return {
         "Na2O": 5.0,
         "K2O": 1.0,
-        "SiO2": 50.5 - cr2o3_wt_pct - mno_wt_pct - p2o5_wt_pct,
+        "SiO2": 50.5 - cr2o3_wt_pct - mno_wt_pct - zro2_wt_pct,
         "FeO": 10.0,
         "MgO": 10.0,
         "CaO": 15.0,
@@ -351,7 +348,7 @@ def _cr_mn_projection_weights(
         "TiO2": 0.5,
         "Cr2O3": cr2o3_wt_pct,
         "MnO": mno_wt_pct,
-        "P2O5": p2o5_wt_pct,
+        "ZrO2": zro2_wt_pct,
     }
 
 
@@ -436,14 +433,13 @@ def test_successful_openimcc_physics_is_bit_identical() -> None:
         result,
         exclude_b813_temperature_notices=True,
     )
-    # Numeric-only hash captured from the green 4b95c7176 engine on studio-2.
+    # Numeric and metadata digests captured on the Studios with OpenIMCC dd512cb0.
     assert hashlib.sha256(
         json.dumps(numeric_payload, sort_keys=True).encode()
-    ).hexdigest() == "3d1181198c3ed5425d44a1d1c4fb3f96d1d4a36f3ceff918eb7d7a0d7ecdc8e5"
-    # Projected metadata digest captured from merged green cb20fb3d4 on studio-2.
+    ).hexdigest() == "451d4e0057affb174483a9ca2b4b7c1270c796aa0800f0371f8fbe10fb7066f0"
     assert hashlib.sha256(
         json.dumps((*numeric_payload, *metadata_payload), sort_keys=True).encode()
-    ).hexdigest() == "1064588935496b5f0ff99e1ff6e2908bc62f20e1845520ebe8aa321a91c76582"
+    ).hexdigest() == "ad71be78d4e8a13a7d81dd0a12c3b055410cbded02b26e480a47486997d57ca2"
 
 
 def test_1800_k_pre_switch_physics_pin() -> None:
@@ -455,11 +451,10 @@ def test_1800_k_pre_switch_physics_pin() -> None:
         result,
         exclude_b813_temperature_notices=True,
     )
-    # Numeric-only hash captured from the green 4b95c7176 engine on studio-2.
+    # Numeric and metadata digests captured on the Studios with OpenIMCC dd512cb0.
     assert hashlib.sha256(
         json.dumps(numeric_payload, sort_keys=True).encode()
     ).hexdigest() == "f82b65f10ddba00cbfdeaee41ac19406e2d81fc91a2e55518a2b5388a2137d01"
-    # Projected metadata digest captured from merged green cb20fb3d4 on studio-2.
     assert hashlib.sha256(
         json.dumps((*numeric_payload, *metadata_payload), sort_keys=True).encode()
     ).hexdigest() == "4557c916600edd636d29d482a0772385440fa4daf68a9d5a6d54139c5b344fdd"
@@ -650,11 +645,15 @@ def test_h133_nonconvergence_uses_temperature_neighbors_without_activity_seam(
             solved_anchor_calls.append(temperature_K)
         return result
 
-    monkeypatch.setattr(openimcc_bridge_module, "evaluate", refuse_h133_targets)
     cases = (
         ("ordinary", _H133_ORDINARY_MOL),
         ("quantized", _H133_QUANTIZED_MOL),
     )
+    direct = {
+        name: evaluate_cleaned_melt(composition, _H133_T_K).single_cation_activities["SiO2"]
+        for name, composition in cases
+    }
+    monkeypatch.setattr(openimcc_bridge_module, "evaluate", refuse_h133_targets)
     activities = {}
     for name, composition in cases:
         result = _provider().dispatch(_request(
@@ -677,7 +676,7 @@ def test_h133_nonconvergence_uses_temperature_neighbors_without_activity_seam(
         assert lower.single_cation_activities["SiO2"] > 0.0
         assert upper.single_cation_activities["SiO2"] > 0.0
         assert activity.activity_model == notice["method"]
-        warm_activity = _H133_WARM_SIO2_ACTIVITY[name]
+        warm_activity = direct[name]
         assert abs(activity.activity - warm_activity) / warm_activity < 0.01
         activities[name] = activity.activity
 
@@ -715,6 +714,7 @@ def test_refused_calls_use_bracketed_same_composition_temperature_neighbors(
 
     # Solver improvements may recover the targets. Force only their refusal;
     # nearby probes still solve the same composition with the live engine.
+    target = evaluate_cleaned_melt(refused_62["composition"], refused_62["T_K"])
     monkeypatch.setattr(openimcc_bridge_module, "evaluate", refuse_targets)
     solved_62 = _call_record("c2b7b4e", 62)
     assert refused_62["ok"] is False
@@ -726,9 +726,7 @@ def test_refused_calls_use_bracketed_same_composition_temperature_neighbors(
     assert authority["fallback_reason"]["code"] == "imcc_nonconvergence"
     bridge_parents = _ONE_STEP_PARENTS + ("Na2O",)
     errors = {}
-    solved_activity = dict(zip(
-        solved_62["parent_oxides"], solved_62["parent_activity"],
-    ))
+    solved_activity = target.bridge.parent_oxide_activities
     neighbor_results = {}
     for oxide in bridge_parents:
         activity = vapor_pressure_module._high_t_activity_for_parent(
@@ -1326,7 +1324,7 @@ def test_above_cap_openimcc_route_feeds_flux_with_provenance() -> None:
 
     assert high_t["provider"] == "openimcc"
     assert high_t["temperature_domain_status"] == "in_domain"
-    assert high_t["openimcc_pack_version"] == "1.0.3-d066-v1"
+    assert high_t["openimcc_pack_version"] == "1.0.6-d066-v4"
     assert high_t["openimcc_pack_digest"]
     assert set(high_t["activities_by_oxide"]) == {
         "Na2O",
@@ -1421,7 +1419,7 @@ def test_above_cap_openimcc_provenance_carries_complex_saturation_notice() -> No
     assert result["openimcc_extrapolated"] is False
 
 
-def test_relaxed_openimcc_preserves_constant_gamma_carrier_set() -> None:
+def test_openimcc_preserves_constant_gamma_carrier_set() -> None:
     composition = _moles_from_wt(_cr_mn_projection_weights())
     provider = _provider()
     regression_temperature_K = 1700.0 + 273.15
@@ -1452,9 +1450,7 @@ def test_relaxed_openimcc_preserves_constant_gamma_carrier_set() -> None:
     )
     openimcc_species = set(openimcc.diagnostic["vapor_pressures_Pa"])
     assert openimcc_species == constant_gamma_species
-    assert openimcc.diagnostic["high_t_melt_activity"][
-        "openimcc_projection_crmn_relaxed"
-    ]["code"] == "openimcc_projection_crmn_relaxed"
+    assert "openimcc_projection_crmn_relaxed" not in openimcc.diagnostic["high_t_melt_activity"]
     assert openimcc.diagnostic["vapor_pressures_Pa"]["Ti"] > 0.0
     assert (
         openimcc.diagnostic["vapor_pressure_numerator_provenance"]["Ti"][
@@ -1479,7 +1475,7 @@ def test_above_cap_k2o_keeps_constant_gamma_with_exclusion_provenance() -> None:
     assert high_t["openimcc_activities_by_oxide"]["K2O"] != constant_gamma.activity
     assert high_t["seam"]["K2O"]["ratio_dex_selected_over_below_cap"] == 0.0
     assert high_t["seam"]["K2O"]["would_be_openimcc_step_dex"] == pytest.approx(
-        -0.24814525336393226
+        -0.23315363445010703
     )
     assert high_t["authority_exclusions"]["K2O"]["tracking_id"] == "t-999"
     reason = high_t["authority_exclusions"]["K2O"]["reason"]
@@ -1568,7 +1564,7 @@ def test_ae95_depleted_melt_continuation_root_is_selected_by_provider() -> None:
     assert high_t["fallback"] is False
     assert "fallback_reason" not in high_t
     assert high_t["activities_by_oxide"]["SiO2"] == pytest.approx(
-        3.4859611072197934e-9,
+        3.4974271192541507e-9,
         rel=1e-9,
         abs=0.0,
     )
@@ -1765,7 +1761,8 @@ def test_unexpected_openimcc_activity_error_propagates(monkeypatch) -> None:
 
 
 def test_envelope_refusal_keeps_flagged_constant_gamma_prediction() -> None:
-    composition = {"Na2O": 2.0, "SiO2": 1.0}
+    composition = {**dict.fromkeys(openimcc_bridge_module.OPENIMCC_PARENT_OXIDES, 0.01),
+                   "Na2O": 2.0, "SiO2": 1.0}
     provider = _provider()
     predicted = provider.dispatch(
         _request(
@@ -2398,7 +2395,7 @@ def test_constant_gamma_reproduces_pre_c3_physics_above_cap() -> None:
 
 def test_projected_bulk_within_one_percent_has_notice_and_classifier_record() -> None:
     result = evaluate_cleaned_melt(
-        _moles_from_wt(_projected_weights()),
+        _moles_from_wt(_cr_mn_projection_weights(zro2_wt_pct=0.8)),
         CAP_PLUS_T_K,
     )
     policy = result.policy
@@ -2410,26 +2407,19 @@ def test_projected_bulk_within_one_percent_has_notice_and_classifier_record() ->
     assert policy["notice"]["code"] == "openimcc_projected_bulk"
 
 
-def test_cr_mn_projection_relaxes_threshold_and_reaches_provenance() -> None:
+def test_cr_mn_activities_reach_provenance_without_projection() -> None:
     composition = _moles_from_wt(_cr_mn_projection_weights())
     cleaned = evaluate_cleaned_melt(composition, CAP_PLUS_T_K)
-    classifier = cleaned.policy["composition_projection_classification"]
-
-    assert classifier["projection_verdict"] == "within_threshold"
-    assert classifier["dropped_total_wt_pct"] == pytest.approx(1.5)
-    assert classifier["thresholded_dropped_total_wt_pct"] == pytest.approx(0.0)
-    assert set(classifier["dropped_components"]) == {"Cr2O3", "MnO"}
-    relaxed = cleaned.policy["openimcc_projection_crmn_relaxed"]
-    assert relaxed["code"] == "openimcc_projection_crmn_relaxed"
-    assert relaxed["wt_pct"] == pytest.approx({"Cr2O3": 1.0, "MnO": 0.5})
-    assert relaxed["ruling"] == "owner 2026-09-27"
+    assert cleaned.policy["status"] == "direct"
+    assert cleaned.policy["dropped_total_wt_pct"] == 0.0
 
     result = _provider().dispatch(
         _request(composition, CAP_PLUS_T_K, high_t_melt_activity="openimcc")
     )
     high_t = result.diagnostic["high_t_melt_activity"]
     assert high_t["provider"] == "openimcc"
-    assert high_t["openimcc_projection_crmn_relaxed"] == relaxed
+    for oxide in ("Cr2O3", "MnO"):
+        assert high_t["activities_by_oxide"][oxide] == cleaned.single_cation_activities[oxide]
     provenance = result.diagnostic["vapor_pressure_numerator_provenance"]
     openimcc_rows = [
         row
@@ -2438,14 +2428,14 @@ def test_cr_mn_projection_relaxes_threshold_and_reaches_provenance() -> None:
     ]
     assert openimcc_rows
     assert all(
-        row["openimcc_projection_crmn_relaxed"] == relaxed
+        "openimcc_projection_crmn_relaxed" not in row
         for row in openimcc_rows
     )
 
 
 def test_non_cr_mn_projection_still_uses_one_percent_threshold() -> None:
     composition = _moles_from_wt(
-        _cr_mn_projection_weights(p2o5_wt_pct=1.5, include_cr_mn=False)
+        _cr_mn_projection_weights(zro2_wt_pct=1.5, include_cr_mn=False)
     )
 
     with pytest.raises(OpenImccCompositionPolicyRefusal) as refusal:
@@ -2466,23 +2456,23 @@ def test_non_cr_mn_projection_still_uses_one_percent_threshold() -> None:
 
 
 @pytest.mark.parametrize(
-    ("p2o5_wt_pct", "should_project"),
+    ("zro2_wt_pct", "should_project"),
     ((0.8, True), (1.2, False)),
 )
-def test_cr_mn_relaxation_does_not_change_other_projection_gate(
-    p2o5_wt_pct: float,
+def test_modelled_cr_mn_do_not_count_toward_projection_gate(
+    zro2_wt_pct: float,
     should_project: bool,
 ) -> None:
     composition = _moles_from_wt(
-        _cr_mn_projection_weights(p2o5_wt_pct=p2o5_wt_pct)
+        _cr_mn_projection_weights(zro2_wt_pct=zro2_wt_pct)
     )
 
     if should_project:
         result = evaluate_cleaned_melt(composition, CAP_PLUS_T_K)
         classifier = result.policy["composition_projection_classification"]
         assert classifier["projection_verdict"] == "within_threshold"
-        assert classifier["thresholded_dropped_total_wt_pct"] == pytest.approx(
-            p2o5_wt_pct
+        assert classifier["dropped_total_wt_pct"] == pytest.approx(
+            zro2_wt_pct
         )
         return
 
@@ -2524,7 +2514,8 @@ def test_projection_over_one_percent_refuses_and_provider_solves_projected(
     assert high_t["certified_effective_gamma_by_parent"] == {}
     assert not high_t.get("held_effective_gamma_by_parent")
     for parent, activity in expected.single_cation_activities.items():
-        if parent == "K2O":
+        assert high_t["openimcc_activities_by_oxide"][parent] == activity
+        if parent == "K2O" or parent not in vapor_pressure_module._HIGH_T_FLUX_OXIDES:
             continue
         selected = vapor_pressure_module._high_t_activity_for_parent(
             parent, composition, temperature_K=CAP_PLUS_T_K, authority=high_t,
@@ -2556,13 +2547,13 @@ def test_projected_solve_warns_above_five_percent_without_a_ceiling(
     omitted_wt_pct, high_omission,
 ) -> None:
     # Preserve the retained oxide ratios while allocating the specified
-    # wt% to P2O5. The original weights sum to 100 wt%; scaling them by
+    # wt% to ZrO2. The original weights sum to 100 wt%; scaling them by
     # the dimensionless retained fraction leaves 100 - omitted wt%.
     weights = {
         parent: wt * (100.0 - omitted_wt_pct) / 100.0
         for parent, wt in _cr_mn_projection_weights(include_cr_mn=False).items()
     }
-    weights["P2O5"] = omitted_wt_pct
+    weights["ZrO2"] = omitted_wt_pct
     result = _provider().dispatch(_request(_moles_from_wt(weights), CAP_PLUS_T_K))
     authority = result.diagnostic["high_t_melt_activity"]
     assert authority["provider"] == "openimcc"

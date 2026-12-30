@@ -240,6 +240,9 @@ def _materialize_refusal_snapshot_history(state: Mapping[str, Any]) -> None:
     history = getattr(record, 'snapshots', None)
     if isinstance(history, _RefusalSnapshotHistoryPrefix):
         record.snapshots = history.materialize()
+    inventory = state.get('_target_inventory_by_hour')
+    if isinstance(inventory, _RefusalSnapshotHistoryPrefix):
+        state['_target_inventory_by_hour'] = inventory.materialize()
     model = state.get('_condensation_model')
     for name in (
         'operating_history',
@@ -355,10 +358,12 @@ _TERMINAL_REFUSAL_RETAINED_ROOT_NAMES = frozenset({
     '_last_throttle_reason',
     '_last_vapor_pressure_diagnostic',
     '_last_vapor_pressures_source',
+    '_last_vapour_batch',
     '_last_vapour_batch_flux_overlay',
     '_last_vapour_batch_report',
     '_last_vapour_batch_resolve_error',
     '_last_wall_deposit_by_segment_species_delta',
+    'last_alkali_cartridge_swing_notices',
 })
 
 
@@ -629,6 +634,7 @@ from simulator.accounting import (
 from simulator.accounting.ledger import (
     KNOWN_LEDGER_ACCOUNTS,
     KNOWN_LEDGER_ACCOUNT_PREFIXES,
+    _snapshot_ledger_state,
     snapshot_atom_ledger,
 )
 from simulator.condensation_routing import (
@@ -16913,7 +16919,31 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 memo,
             )
         if defer_committed_history:
+            from simulator.condensation import _FrozenCatalogDict
+
+            # _update_target_inventory_diagnostic only appends fresh rows.
+            _share_append_only_refusal_history(
+                getattr(self, '_target_inventory_by_hour', None),
+                memo,
+                mutable_tail=0,
+                freeze_committed=False,
+            )
             condensation_model = getattr(self, '_condensation_model', None)
+            # The facade and its legacy rows remain mutable. Only the
+            # recursively frozen schema-v2 payload survives routes unchanged.
+            data = getattr(condensation_model, 'vapor_pressure_data', None)
+            payload = getattr(data, 'catalog_payload', None)
+            if isinstance(payload, _FrozenCatalogDict):
+                memo[id(payload)] = payload
+            # _route publishes fresh copies and reset_run_sticking_authority
+            # replaces both maps. The sticking notice itself has live writers.
+            for name in (
+                'last_condensation_refusals_by_species',
+                'last_condensation_authority_by_species',
+            ):
+                previous = getattr(condensation_model, name, None)
+                if isinstance(previous, dict):
+                    memo[id(previous)] = previous
             # Operating history edits its last row. The other three lists are
             # append-only for the hour, so the whole list committed at hour
             # start is shared instead of deep-copied.
@@ -16974,7 +17004,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             # A refused hour leaves no registry trace; restore every mutable
             # provider table before rebuilding the chemistry kernel.
             state['_terminal_refusal_chem_registry_tables'] = registry_tables
-        ledger = snapshot_atom_ledger(self.atom_ledger)
+        ledger = (
+            _snapshot_ledger_state(self.atom_ledger, defer_committed_events=True)
+            if defer_committed_history else snapshot_atom_ledger(self.atom_ledger)
+        )
         cost_state = None
         if hasattr(self, 'cost_ledger'):
             cost_state = {
@@ -17050,6 +17083,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             getattr(snapshot_model, 'vapour_fog_history', None),
             getattr(snapshot_model, 'stage_bulk_gas_history', None),
             getattr(snapshot_model, 'cold_spot_history', None),
+            terminal_refusal_state.get('_target_inventory_by_hour'),
             terminal_refusal_state.get('_yield_disposition_ledger_snapshots'),
         )
         try:
@@ -17072,7 +17106,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 _materialize_refusal_snapshot_history(terminal_refusal_state)
                 self._restore_terminal_refusal_hour_state(
                     terminal_refusal_state,
-                    terminal_refusal_ledger,
+                    snapshot_atom_ledger(terminal_refusal_ledger),
                     terminal_refusal_cost_state,
                 )
                 # Roll back quantities, but retain the reason the wall channel refused.
