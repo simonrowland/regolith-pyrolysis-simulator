@@ -52,6 +52,7 @@ from simulator.vapour_rail.batch import (
     FluxRefusal,
 )
 from simulator.vapour_rail.catalog import (
+    CompiledPressureEvaluator,
     OUT_OF_RANGE_STATUS,
     compile_vapour_rail_catalog,
 )
@@ -1314,6 +1315,221 @@ def test_t568_typed_evaluator_refuses_wrong_target_and_claimed_authority(
         **kwargs,
     )
     assert authority_result["refusal_code"] == "shadow_authority_violation"
+
+
+def test_typed_shadow_keeps_oxygen_receipt_as_primary_notice(monkeypatch) -> None:
+    payload = _minimal_family("K")
+    catalog = compile_vapour_rail_catalog(payload, u0_manifest=_u0_stub("K"))
+    evaluator = catalog._species["K"].evaluator
+    activity = SourceReactionActivity(
+        component_id="KO0.5",
+        value=0.25,
+        ln_value=math.log(0.25),
+        verdict=ActivityVerdictKind.STATUS_BEARING_VALUE,
+        bound_direction=None,
+        reason="typed_shadow_notice_precedence",
+        standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+        phase_assemblage_ref="test:liquid_melt",
+        chemical_potential_ref="test:mu",
+        state_fingerprint="state:test",
+        solve_group_id=None,
+        provider="test",
+        authority=False,
+        target_standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+    )
+    original_continuation = (
+        CompiledPressureEvaluator._out_of_domain_log10_continuation
+    )
+
+    def temperature_notice(self, temperature_K, *, temperature_notice=None):
+        assert temperature_notice is not None
+        temperature_notice["marker"] = "temperature-continuation"
+        return original_continuation(
+            self,
+            temperature_K,
+            temperature_notice=temperature_notice,
+        )
+
+    monkeypatch.setattr(
+        CompiledPressureEvaluator,
+        "_out_of_domain_log10_continuation",
+        temperature_notice,
+    )
+    result = evaluator.evaluate_typed_shadow(
+        2001.0,
+        activity=activity,
+        pO2_bar=1.0e-31,
+        expected_component_id="KO0.5",
+        expected_standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+        expected_state_fingerprint="state:test",
+    )
+
+    notices = result["extrapolation_notice"]
+    assert len(notices) == 1
+    assert notices[0]["reason"] == "pO2_outside_evaluator_band"
+    assert "extrapolation_notices" not in result
+
+
+def test_request_primary_uses_explicit_floor_notice_over_plural_source() -> None:
+    plural_notice = {"reason": "plural oxygen receipt"}
+    floor_notice = {"reason": "explicit oxygen floor inversion"}
+    state = VapourResolveState(
+        temperature_K=1500.0,
+        source_reaction_activity_provenance={
+            "K": {
+                "extrapolation_notice": [plural_notice],
+                "floor_inversion_notice": floor_notice,
+            },
+        },
+    )
+    result = refusal_closure(
+        requested=frozenset({"K"}),
+        rules=(_selector_rule("K"),),
+        ledger_snapshot={"process.cleaned_melt": {"P": 1.0}},
+        state=state,
+        catalog_species=_selector_catalog_species("K"),
+    )
+
+    extra = result.answers["K"].extra
+    assert extra["extrapolation_notice"] == floor_notice
+    assert floor_notice in extra["extrapolation_notices"]
+    assert plural_notice in extra["extrapolation_notices"]
+
+
+def test_floor_and_temperature_notice_precedence_matches_each_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The evaluator, shadow, and request path retain green's primary order."""
+    import simulator.vapour_rail.catalog as catalog_module
+
+    floor_notice = {"reason": "oxygen floor inversion"}
+    source_diagnostic_notice = {"reason": "source diagnostic admission"}
+    evaluator_diagnostic_notice = {"reason": "evaluator diagnostic admission"}
+    expected_temperature_notice = {
+        "reason": "temperature continuation",
+        "temperature_K": 2200.0,
+    }
+    original_o2_potential = catalog_module.o2_potential_from_pO2_bar
+    original_continuation = (
+        CompiledPressureEvaluator._out_of_domain_log10_continuation
+    )
+
+    def floor_only_receipt(**kwargs):
+        potential = original_o2_potential(**kwargs)
+        object.__setattr__(
+            potential,
+            "observation_or_setpoint_receipt",
+            {"floor_inversion_notice": floor_notice},
+        )
+        return potential
+
+    def temperature_continuation(
+        evaluator,
+        temperature_K,
+        *,
+        temperature_notice=None,
+    ):
+        result = original_continuation(
+            evaluator,
+            temperature_K,
+            temperature_notice=temperature_notice,
+        )
+        if temperature_notice is not None:
+            temperature_notice.update(expected_temperature_notice)
+        return result
+
+    monkeypatch.setattr(
+        catalog_module,
+        "o2_potential_from_pO2_bar",
+        floor_only_receipt,
+    )
+    monkeypatch.setattr(
+        CompiledPressureEvaluator,
+        "_out_of_domain_log10_continuation",
+        temperature_continuation,
+    )
+    catalog = compile_vapour_rail_catalog(
+        _minimal_family("K"),
+        u0_manifest=_u0_stub("K"),
+    )
+    evaluator = catalog.species["K"].evaluator
+    assert evaluator is not None
+    scalar = evaluator.evaluate(
+        2200.0,
+        source_activity=0.25,
+        pO2_bar=1.0,
+    )
+    activity = SourceReactionActivity(
+        component_id="KO0.5",
+        value=0.25,
+        ln_value=math.log(0.25),
+        verdict=ActivityVerdictKind.STATUS_BEARING_VALUE,
+        bound_direction=None,
+        reason="path-specific-notice-precedence",
+        standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+        phase_assemblage_ref="test:liquid_melt",
+        chemical_potential_ref="test:mu",
+        state_fingerprint="state:path-specific-notice-precedence",
+        solve_group_id=None,
+        provider="test",
+        authority=False,
+        target_standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+    )
+    shadow = evaluator.evaluate_typed_shadow(
+        2200.0,
+        activity=activity,
+        pO2_bar=1.0,
+        expected_component_id="KO0.5",
+        expected_standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+        expected_state_fingerprint="state:path-specific-notice-precedence",
+    )
+
+    request_species = _selector_catalog_species("K")
+    request_species["K"].evaluator.evaluate = lambda *_args, **_kwargs: (
+        SimpleNamespace(
+            pressure_pa=10.0,
+            out_of_range=True,
+            extrapolation_notice=expected_temperature_notice,
+            diagnostic_admission_notice=evaluator_diagnostic_notice,
+        )
+    )
+    request = refusal_closure(
+        requested=frozenset({"K"}),
+        rules=(_selector_rule("K"),),
+        ledger_snapshot={"process.cleaned_melt": {"P": 1.0}},
+        state=VapourResolveState(
+            temperature_K=2200.0,
+            source_reaction_activity_provenance={
+                "K": {
+                    "floor_inversion_notice": floor_notice,
+                    "diagnostic_admission_notice": source_diagnostic_notice,
+                },
+            },
+        ),
+        catalog_species=request_species,
+    )
+    request_primary = request.answers["K"].extra["extrapolation_notice"]
+
+    observed = (
+        ("main evaluator", scalar.extrapolation_notice["reason"]),
+        ("typed shadow", shadow["extrapolation_notice"][0]["reason"]),
+        ("request provenance", request_primary["reason"]),
+    )
+    expected = (
+        ("main evaluator", "temperature continuation"),
+        ("typed shadow", "temperature continuation"),
+        ("request provenance", "oxygen floor inversion"),
+    )
+    assert observed == expected
+    request_extra = request.answers["K"].extra
+    assert request_extra["extrapolation_notices"] == [
+        floor_notice,
+        expected_temperature_notice,
+    ]
+    assert request_extra["diagnostic_admission_notice"] == [
+        source_diagnostic_notice,
+        evaluator_diagnostic_notice,
+    ]
 
 
 def test_out_of_domain_k_at_1650c_is_flux_eligible_but_non_authoritative() -> None:
@@ -4221,6 +4437,24 @@ def test_compile_cache_uses_explicit_content_identity() -> None:
     assert "NaCl" not in cat_a.species
 
     payload_b = _minimal_family("NaCl", parent_oxide="Na2O", with_reaction=False)
+    # with_reaction=False is a cleaned-melt Antoine at activity exponent 0.
+    # The cache test needs that row to compile, so it carries fit evidence.
+    nacl = payload_b["families"]["nacl_test_family"]["physical_properties"][
+        "species"
+    ]["NaCl"]
+    # Ordinary fitted citation. diagnostic_only is not this fixture: that
+    # status admits only with law_provenance and an anchor disagreement.
+    nacl["pressure_models"][0]["provenance"] = [
+        {
+            "source_id": "fit-grid-source",
+            "observation_id": "fit-grid",
+        }
+    ]
+    nacl["backsolve"] = {
+        "residual_dex": 0.12,
+        "provenance": {"generated_by": "fit.py", "fit_objective": "minimax"},
+    }
+    nacl["validation"]["anchor_refs"] = ["anchor:test"]
     key_b = _compile_input_identity(
         payload_b, emit_u0_request_rules=False, u0_manifest=None
     )

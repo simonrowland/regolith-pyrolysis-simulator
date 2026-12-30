@@ -76,6 +76,7 @@ from simulator.config import (
     resolve_alphamelts_python_api_model,
     resolve_alphamelts_subprocess_settings,
 )
+from simulator.chemistry.kernel.errors import ProviderUnavailableError
 from simulator.melt_backend.base import (
     EquilibriumResult,
     FO2_GAS_ONLY_NOTICE,
@@ -120,6 +121,7 @@ from simulator.melt_backend.liquidus import (
     EquilibriumCrystallizationPathResult,
     LiquidFractionPathPoint,
     _equilibrium_path_from_cooling,
+    DEFAULT_LIQUIDUS_FINDER_MAX_T_C,
     LiquidusSampleError,
     LiquidusSolidusResult,
     find_liquidus_solidus_by_fraction,
@@ -137,6 +139,13 @@ from simulator.yaml_cache import load_cached_safe_yaml
 
 
 logger = logging.getLogger(__name__)
+
+
+class _AlphaMELTSSubprocessTransportUnavailable(
+    ProviderUnavailableError,
+    ImportError,
+):
+    """Typed provider absence retained as an optional-import failure."""
 
 
 def _ambient_calc_mode() -> str | None:
@@ -1401,7 +1410,13 @@ class _MELTSBackendSupport(MeltBackend):
             if self._engine_path is not None:
                 self._mode = 'subprocess'
             elif require_subprocess:
-                raise ImportError('AlphaMELTS subprocess transport unavailable')
+                raise _AlphaMELTSSubprocessTransportUnavailable(
+                    'AlphaMELTS subprocess transport unavailable',
+                    status='unavailable',
+                    diagnostic={
+                        'reason': 'alphamelts_subprocess_transport_unavailable',
+                    },
+                )
 
         if self._mode is None and resolved_mode == 'python_api':
             self._initialize_petthermotools(
@@ -2075,7 +2090,7 @@ class _MELTSBackendSupport(MeltBackend):
                                   Mapping[str, object]
                               ] = None,
                               min_T_C: float = 400.0,
-                              max_T_C: float = 2200.0,
+                              max_T_C: float = DEFAULT_LIQUIDUS_FINDER_MAX_T_C,
                               scan_step_C: float = 50.0,
                               tolerance_C: float = 2.0,
                               redox_state: RedoxState | None = None,

@@ -12,20 +12,32 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from simulator.reduced_real_determinism import (  # noqa: E402
-    PHYSICS_BUCKET_SCHEMA_VERSION,
+    _PT1_STORED_ROW_ADMISSION_COLUMNS,
+    _PT1StoredRow,
     PT1_EQUILIBRIUM_TABLE,
-    _physics_ladder_values_from_replay_key,
-    _replay_scope_hash,
+    PT1PersistentStoreCorrupt,
+    UncacheableKey,
+    _admit_stored_row,
+    _derive_pt1_key_indexes,
+    _pt1_physics_index_column_names,
+    _pt1_physics_index_columns,
+    _pt1_classify_table_layout,
+    _pt1_require_table_layout,
+    _pt1_sql_projection,
+    _pt1_table_columns,
+    _pt1_store_schema_version_is_supported,
+    _validate_pt1_key_indexes,
+    _validate_pt1_structural_integrity,
+    _sha256,
     cache_row_needs_rekey,
     canonical_json_bytes,
-    canonical_physics_bucket_key_from_replay_key,
     rekey_engine_version_provenance,
     rekey_row_matches_engine,
     replace_rekey_cache_identity,
@@ -44,11 +56,66 @@ class RekeyResult:
         yield self.rows_updated
 
 
-def _json_loads(raw: bytes) -> dict[str, Any]:
-    loaded = json.loads(raw.decode("utf-8"))
-    if not isinstance(loaded, dict):
-        raise ValueError("cache key root must be a JSON object")
-    return loaded
+_json_loads = json.loads
+def _physics_columns(key: dict[str, Any]) -> dict[str, Any]:
+    """Keep the rekey index hook while delegating its fields to the owner."""
+
+    try:
+        derived_indexes = _derive_pt1_key_indexes(key)
+    except UncacheableKey:
+        raise
+    except (TypeError, ValueError, OverflowError, ZeroDivisionError, KeyError) as exc:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 stored request key cannot derive physics indexes"
+        ) from exc
+    return _PhysicsIndexColumns(derived_indexes)
+
+
+class _PhysicsIndexColumns(dict[str, Any]):
+    def __init__(self, indexes: Any) -> None:
+        super().__init__(_pt1_physics_index_columns(indexes))
+        self.derived_indexes = indexes
+
+
+def _key_from_stored_row(
+    row: Mapping[str, Any],
+    *,
+    current_layout: bool = False,
+) -> dict[str, Any]:
+    values = dict(row)
+    key_hash = str(values.get("key_hash", ""))
+    table_columns = getattr(row, "table_columns", None)
+    if table_columns is None:
+        table_columns = row.keys()
+    admitted = _admit_stored_row(
+        values,
+        store_kind="pt1",
+        scope="key",
+        validate_store_schema_version=current_layout,
+        validate_interpolation_domain=True,
+        key_only=True,
+        table_columns=table_columns,
+    )
+    if admitted is None:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 cache row was rejected during rekey: {key_hash}"
+        )
+    return dict(admitted.entry["key"])
+
+
+def _rekey_row_projection(
+    table_columns: set[str],
+    *,
+    current_codec: bool,
+) -> str:
+    projection = (
+        _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
+        if current_codec
+        else _PT1_STORED_ROW_ADMISSION_COLUMNS["rekey"]
+    )
+    return _pt1_sql_projection(
+        column for column in projection if column in table_columns
+    )
 
 
 def _ensure_corpus_column(conn: sqlite3.Connection) -> None:
@@ -60,30 +127,74 @@ def _ensure_corpus_column(conn: sqlite3.Connection) -> None:
 
 
 def _table_columns(conn: sqlite3.Connection) -> set[str]:
-    return {
-        str(row["name"])
-        for row in conn.execute(f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})")
-    }
+    return set(_pt1_table_columns(conn, PT1_EQUILIBRIUM_TABLE))
 
 
-def _physics_columns(key: dict[str, Any]) -> dict[str, Any]:
-    physics_key = canonical_physics_bucket_key_from_replay_key(key)
-    physics_bytes = canonical_json_bytes(physics_key)
-    ladder_values = _physics_ladder_values_from_replay_key(key)
-    return {
-        "physics_bucket_schema_version": PHYSICS_BUCKET_SCHEMA_VERSION,
-        "physics_bucket_sha256": hashlib.sha256(physics_bytes).hexdigest(),
-        "replay_scope_sha256": _replay_scope_hash(physics_key),
-        "physics_key_bytes": sqlite3.Binary(physics_bytes),
-        "physics_bucket_h40_sha256": ladder_values["h40"]["sha256"],
-        "physics_bucket_h40_distance": ladder_values["h40"]["distance"],
-        "physics_bucket_h30_sha256": ladder_values["h30"]["sha256"],
-        "physics_bucket_h30_distance": ladder_values["h30"]["distance"],
-        "physics_bucket_h40c_sha256": ladder_values["h40c"]["sha256"],
-        "physics_bucket_h40c_distance": ladder_values["h40c"]["distance"],
-        "physics_bucket_h30c_sha256": ladder_values["h30c"]["sha256"],
-        "physics_bucket_h30c_distance": ladder_values["h30c"]["distance"],
-    }
+def _iter_rekey_rows(
+    conn: sqlite3.Connection,
+    *,
+    table_columns: set[str],
+):
+    layout = _pt1_classify_table_layout(table_columns)
+    if layout is None:
+        if (
+            "engine_version" in table_columns
+            or conn.execute(
+                f"SELECT 1 FROM {PT1_EQUILIBRIUM_TABLE} LIMIT 1"
+            ).fetchone()
+            is None
+        ):
+            _pt1_require_table_layout(table_columns)
+    current_layout = layout == "current"
+    current_columns_projection = layout in {
+        "current",
+        "codec_stamped_without_repair_notices",
+    } or (
+        layout is None and "payload_codec_version" in table_columns
+    )
+    validation_projection = _pt1_sql_projection(
+        _PT1_STORED_ROW_ADMISSION_COLUMNS[
+            "full" if current_columns_projection else "rekey"
+        ],
+        available_columns=table_columns,
+    )
+    scan_rows = conn.execute(
+        f"SELECT {validation_projection} FROM {PT1_EQUILIBRIUM_TABLE}"
+    )
+    while validation_batch := scan_rows.fetchmany(900):
+        grouped_hashes: dict[bool, list[str]] = {True: [], False: []}
+        for row in validation_batch:
+            structural = _validate_pt1_structural_integrity(
+                row,
+                table_columns,
+                scope="key",
+                key_only=True,
+                validate_store_schema_version=current_layout,
+                allow_legacy_seed_store_schema_stamp=False,
+            )
+            grouped_hashes[structural.payload_codec_is_current].append(
+                structural.row_hash
+            )
+        for current_codec, key_hashes in grouped_hashes.items():
+            if not key_hashes:
+                continue
+            selection = _rekey_row_projection(
+                table_columns,
+                current_codec=current_codec,
+            )
+            placeholders = ",".join("?" for _ in key_hashes)
+            batch_rows = conn.execute(
+                f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE} "
+                f"WHERE key_hash IN ({placeholders})",
+                tuple(key_hashes),
+            )
+            yield from (
+                (
+                    _PT1StoredRow(row, table_columns=table_columns),
+                    current_codec,
+                )
+                for row in batch_rows
+            )
 
 
 def _count_rows_needing_rekey(
@@ -93,10 +204,16 @@ def _count_rows_needing_rekey(
     target_corpus_version: str,
 ) -> int:
     count = 0
-    for (key_bytes,) in conn.execute(
-        f"SELECT key_bytes FROM {PT1_EQUILIBRIUM_TABLE}"
+    table_columns = _table_columns(conn)
+    current_layout = _pt1_classify_table_layout(table_columns) == "current"
+    for row, _current_codec in _iter_rekey_rows(
+        conn,
+        table_columns=table_columns,
     ):
-        key = _json_loads(bytes(key_bytes))
+        key = _key_from_stored_row(
+            row,
+            current_layout=current_layout,
+        )
         if not rekey_row_matches_engine(key, engine):
             continue
         if cache_row_needs_rekey(key, target_corpus_version):
@@ -185,13 +302,18 @@ def rekey_cache(
         _ensure_corpus_column(conn)
         updated = 0
         table_columns = _table_columns(conn)
-        for row in conn.execute(
-            f"""
-            SELECT key_hash, key_bytes, engine_version
-            FROM {PT1_EQUILIBRIUM_TABLE}
-            """
+        current_layout = _pt1_classify_table_layout(table_columns) == "current"
+        physics_index_columns = set(_pt1_physics_index_column_names())
+        physics_columns_present = physics_index_columns & table_columns
+        for row, _current_codec in _iter_rekey_rows(
+            conn,
+            table_columns=table_columns,
         ):
-            key = _json_loads(bytes(row["key_bytes"]))
+            row_values = dict(row)
+            key = _key_from_stored_row(
+                row,
+                current_layout=current_layout,
+            )
             if not rekey_row_matches_engine(key, engine):
                 continue
             if not cache_row_needs_rekey(key, target):
@@ -201,43 +323,78 @@ def rekey_cache(
             )
             if not replace_rekey_cache_identity(key, target):
                 continue
+            old_key_hash = str(row["key_hash"])
+            row_columns = set(row.keys())
+            artifact = row["artifact"] if "artifact" in row_columns else None
+            legacy_layout = not _pt1_store_schema_version_is_supported(
+                row_values.get("store_schema_version")
+            )
+            candidate_row = dict(row_values)
             key_bytes = canonical_json_bytes(key)
-            key_hash = hashlib.sha256(key_bytes).hexdigest()
-            physics_columns_present = {
-                "physics_bucket_schema_version",
-                "physics_bucket_sha256",
-                "replay_scope_sha256",
-                "physics_key_bytes",
-                "physics_bucket_h40_sha256",
-                "physics_bucket_h40_distance",
-                "physics_bucket_h30_sha256",
-                "physics_bucket_h30_distance",
-                "physics_bucket_h40c_sha256",
-                "physics_bucket_h40c_distance",
-                "physics_bucket_h30c_sha256",
-                "physics_bucket_h30c_distance",
-            } & table_columns
-            physics = _physics_columns(key) if physics_columns_present else {}
-            assignments = [
-                "key_bytes = ?",
-                "key_sha256 = ?",
-                "key_hash = ?",
-                "corpus_version = ?",
-                "engine_version = ?",
-            ]
-            values: list[Any] = [
-                sqlite3.Binary(key_bytes),
-                key_hash,
-                key_hash,
-                target,
-                provenance,
-            ]
-            for column, value in physics.items():
-                if column not in table_columns:
-                    continue
-                assignments.append(f"{column} = ?")
-                values.append(value)
-            values.append(row["key_hash"])
+            key_hash = _sha256(key_bytes)
+            candidate_row.update(
+                {
+                    "key_hash": key_hash,
+                    "key_bytes": sqlite3.Binary(key_bytes),
+                    "corpus_version": target,
+                    "engine_version": provenance,
+                }
+            )
+            if "key_sha256" in table_columns:
+                candidate_row["key_sha256"] = key_hash
+            try:
+                physics_columns = (
+                    _physics_columns(key) if physics_columns_present else {}
+                )
+                derived_indexes = getattr(
+                    physics_columns,
+                    "derived_indexes",
+                    None,
+                )
+                candidate_row.update(
+                    {
+                        column: value
+                        for column, value in physics_columns.items()
+                        if column in table_columns
+                    }
+                )
+                if derived_indexes is not None:
+                    _validate_pt1_key_indexes(
+                        candidate_row,
+                        artifact=artifact if isinstance(artifact, str) else None,
+                        key=key,
+                        key_hash=key_hash,
+                        expected_replay_scope_sha256=(
+                            derived_indexes.replay_scope_sha256
+                            if "replay_scope_sha256" in table_columns
+                            else None
+                        ),
+                        check_key_dependencies=not legacy_layout,
+                        require_indexable=bool(physics_columns_present),
+                        derived_indexes=derived_indexes,
+                    )
+            except UncacheableKey as exc:
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 stored request key is not indexable during rekey: "
+                    f"{old_key_hash}"
+                ) from exc
+            except PT1PersistentStoreCorrupt:
+                raise
+            update_columns = tuple(
+                column
+                for column in (
+                    "key_bytes",
+                    "key_sha256",
+                    "key_hash",
+                    "corpus_version",
+                    "engine_version",
+                    *sorted(physics_columns_present),
+                )
+                if column in candidate_row
+            )
+            assignments = [f'"{column}" = ?' for column in update_columns]
+            values = [candidate_row[column] for column in update_columns]
+            values.append(old_key_hash)
             conn.execute(
                 f"""
                 UPDATE {PT1_EQUILIBRIUM_TABLE}

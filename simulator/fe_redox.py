@@ -4,7 +4,10 @@ import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from simulator.melt_backend.magemin import MAGEMinDomainIdentity
 
 from simulator.environment import DEFAULT_VACUUM_FLOOR_BAR
 from simulator.feedstock_composition import (
@@ -607,6 +610,18 @@ def _non_absolute_redox_state_kwargs(
     return {'redox_state': redox_state}
 
 
+def redox_state_cache_identity_matches(
+    requested: RedoxState | None,
+    stored: RedoxState | None,
+) -> bool:
+    """Compare the non-absolute redox control carried by a cached value."""
+    requested_identity = (
+        requested.cache_identity() if requested is not None else None
+    )
+    stored_identity = stored.cache_identity() if stored is not None else None
+    return requested_identity == stored_identity
+
+
 def normalize_redox_state(
     fO2_log: float | None,
     redox_state: RedoxState | None = None,
@@ -996,6 +1011,8 @@ def _calphad_authority_weight(delta_iw_log10: float) -> float:
 
 
 LIQUID_MODEL_BELOW_LIQUIDUS_KIND = "liquid_model_below_liquidus"
+MAGEMIN_DOMAIN_IDENTITY_KIND = "magemin_domain_identity"
+LIQUIDUS_UNKNOWN_KIND = "liquidus_unknown"
 
 
 def _finite_domain_float(value: object, name: str) -> float:
@@ -1015,15 +1032,30 @@ class LiquidFeODomain:
     owner's statement that this evaluation is below the silicate liquidus.
     """
 
-    below_liquidus: bool
+    below_liquidus: bool | None
     temperature_K: float
     liquidus_T_C: float | None
     solidus_T_C: float | None
     source: str
+    domain_identity: "MAGEMinDomainIdentity"
+    liquidus_unknown: bool = False
+    reason: str | None = None
 
     def __post_init__(self) -> None:
-        if not isinstance(self.below_liquidus, bool):
-            raise TypeError("below_liquidus must be bool")
+        from simulator.melt_backend.magemin import MAGEMinDomainIdentity
+
+        if self.below_liquidus is not None and not isinstance(
+            self.below_liquidus, bool
+        ):
+            raise TypeError("below_liquidus must be bool or None")
+        if not isinstance(self.domain_identity, MAGEMinDomainIdentity):
+            raise TypeError(
+                "domain_identity must be MAGEMinDomainIdentity"
+            )
+        if not isinstance(self.liquidus_unknown, bool):
+            raise TypeError("liquidus_unknown must be bool")
+        if self.reason is not None and not isinstance(self.reason, str):
+            raise TypeError("reason must be str or None")
         temperature_K = _finite_domain_float(self.temperature_K, "temperature_K")
         if temperature_K <= 0.0:
             raise ValueError("temperature_K must be positive")
@@ -1071,10 +1103,21 @@ def _with_liquid_model_below_liquidus_notice(
     the domain, or a domain the owner marks liquid, leaves the dict unchanged.
     """
 
-    if liquid_domain is None or liquid_domain.below_liquidus is False:
+    if liquid_domain is None:
         return components
-    components["notices"] = [
-        {
+    notices: list[dict[str, object]] = []
+    if liquid_domain.liquidus_unknown:
+        notices.append({
+            "type": "typed_notice",
+            "kind": LIQUIDUS_UNKNOWN_KIND,
+            "temperature_K": liquid_domain.temperature_K,
+            "liquidus_T_C": liquid_domain.liquidus_T_C,
+            "solidus_T_C": liquid_domain.solidus_T_C,
+            "source": liquid_domain.source,
+            "authority": "unknown",
+        })
+    if liquid_domain.below_liquidus is True:
+        below_notice = {
             "type": "typed_notice",
             "kind": LIQUID_MODEL_BELOW_LIQUIDUS_KIND,
             "temperature_K": liquid_domain.temperature_K,
@@ -1083,7 +1126,45 @@ def _with_liquid_model_below_liquidus_notice(
             "source": liquid_domain.source,
             "authority": "extrapolated",
         }
-    ]
+        if liquid_domain.reason is not None:
+            below_notice["reason"] = liquid_domain.reason
+        notices.append(below_notice)
+    identity = liquid_domain.domain_identity
+    if identity.projection_threshold_verdict == "not_applicable":
+        if notices:
+            components["notices"] = notices
+        return components
+    silica_verdict = identity.silica_verdict
+    certified_band = identity.certified_band
+    identity_notice = {
+        "type": "typed_notice",
+        "kind": MAGEMIN_DOMAIN_IDENTITY_KIND,
+        "silica_verdict": silica_verdict,
+        "projection_threshold_verdict": identity.projection_threshold_verdict,
+        "certified_band": (
+            {"sio2_wt_pct": list(certified_band)}
+            if isinstance(certified_band, (tuple, list))
+            else None
+        ),
+        "refusal_reason": identity.refusal_reason,
+        "temperature_K": liquid_domain.temperature_K,
+        "liquidus_T_C": liquid_domain.liquidus_T_C,
+        "solidus_T_C": liquid_domain.solidus_T_C,
+        "source": liquid_domain.source,
+        "authority": (
+            "extrapolated"
+            if silica_verdict == "extrapolated"
+            else "unknown"
+            if liquid_domain.liquidus_unknown or silica_verdict != "in_band"
+            else "in_domain"
+        ),
+    }
+    if liquid_domain.liquidus_unknown:
+        identity_notice["liquidus_status"] = "unknown"
+    if silica_verdict != "in_band":
+        notices.append(identity_notice)
+    if notices:
+        components["notices"] = notices
     return components
 
 

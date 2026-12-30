@@ -9,13 +9,13 @@ scan:
   - hunt_ids column empty; --hunt-json not provided
   corpus_root: /Users/simonrowland/Repos/regolith-corpus
 counts:
-  sources: 874
-  extracts: 867
+  sources: 875
+  extracts: 868
   pdfs_present_in_worktree: 0
   extracts_with_private_locators: 97
   pdfs_tracked_99_kems_langmuir: 0
   pdfs_without_extract: 0
-  extracts_without_pdf: 867
+  extracts_without_pdf: 868
   alias_groups_needing_resolution: 94
 gaps:
   pdfs_without_extract: []
@@ -137,6 +137,7 @@ gaps:
   - costa-jacobson-2015
   - cottrell-2009-iron-xanes
   - dachs-geiger-2006-pyrope-grossular
+  - dahl-2006-isij-46-614_origin
   - dai-seetharaman-staffansson-1984-fe-na-o-thermochemistry
   - dans-loffler-1930-na-silicate-zirconia-phase-equilibria
   - darken-gurry-1946-iron-oxygen-ii
@@ -8620,6 +8621,64 @@ sources:
       error: null
       last_stage: null
       date: null
+    commit: b8dba98c6dc2a0978b7960e45018d6e22519bef0
+- source_id: dahl-2006-isij-46-614_origin
+  aliases: []
+  citation: Fredrik Dahl, Jenny Brandberg, and Du Sichen (2006). “Characterization of Melting of Some
+    Slags in the Al2O3-CaO-MgO-SiO2 Quaternary System.” ISIJ International, 46(4), 614–616.
+  doi: null
+  report_number: null
+  identifier: null
+  pdf_status: ABSENT
+  pdf_path: null
+  pdf_last_seen: []
+  pdf_sha256: null
+  pdf_tracked: null
+  sidecar_path: null
+  sidecar_missing_fields:
+  - citation
+  - doi
+  - license_or_oa_basis
+  - sha256
+  - retrieved_date
+  - retrieval_url
+  access_status: unknown
+  extracts:
+  - path: data/literature/extracts/dahl-2006-isij-46-614_origin.yaml
+    review_status: draft
+    rows: 0
+  battery_datasets: []
+  hunt_ids: []
+  copies: []
+  measurement_sets: []
+  corpus_status: available
+  corpus:
+    raw:
+      path: raw/dahl-2006-isij-46-614_origin/dahl-2006-isij-46-614_origin.pdf
+      present: true
+      sha256: b56250e9ba6ecb6318dfd156b01ba8bbc319dc4befe578c31f4231903530c2d7
+      matches_simulator: null
+    sidecar:
+      path: raw/dahl-2006-isij-46-614_origin/sidecar.yaml
+      present: true
+    text:
+      path: text/dahl-2006-isij-46-614_origin
+      exists: true
+      file_count: 1
+    tables:
+      path: tables/dahl-2006-isij-46-614_origin
+      exists: false
+      file_count: 0
+    extract:
+      path: extracts/dahl-2006-isij-46-614_origin.yaml
+      present: false
+      matches_simulator: null
+    ledger:
+      path: ledger/dahl-2006-isij-46-614_origin.yaml
+      present: true
+      error: null
+      last_stage: acquired
+      date: '2026-10-04'
     commit: b8dba98c6dc2a0978b7960e45018d6e22519bef0
 - source_id: dai-seetharaman-staffansson-1984-fe-na-o-thermochemistry
   aliases: []
@@ -33741,7 +33800,7 @@ sources:
   extracts:
   - path: data/literature/extracts/rankin-wright-1915-ajs-cao-al2o3-sio2.yaml
     review_status: draft
-    rows: 0
+    rows: 35
   battery_datasets: []
   hunt_ids: []
   copies: []
@@ -33767,7 +33826,7 @@ sources:
     extract:
       path: extracts/rankin-wright-1915-ajs-cao-al2o3-sio2.yaml
       present: true
-      matches_simulator: true
+      matches_simulator: false
     ledger:
       path: ledger/rankin-wright-1915-ajs-cao-al2o3-sio2.yaml
       present: true
@@ -38757,7 +38816,7 @@ sources:
   extracts:
   - path: data/literature/extracts/shornikov-1997-cao-al2o3.yaml
     review_status: draft
-    rows: 37
+    rows: 48
   battery_datasets: []
   hunt_ids: []
   copies: []
@@ -44194,7 +44253,7 @@ sources:
   extracts:
   - path: data/literature/extracts/shults-1995-calcium-aluminate-thermodynamics.yaml
     review_status: draft
-    rows: 1
+    rows: 7
   battery_datasets: []
   hunt_ids: []
   copies: []
@@ -44220,7 +44279,7 @@ sources:
     extract:
       path: extracts/shults-1995-calcium-aluminate-thermodynamics.yaml
       present: true
-      matches_simulator: true
+      matches_simulator: false
     ledger:
       path: ledger/shults-1995-calcium-aluminate-thermodynamics.yaml
       present: true

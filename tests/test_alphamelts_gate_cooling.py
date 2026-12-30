@@ -233,6 +233,15 @@ def test_gate_order_steps_down_before_hold_or_floor(
                                 'condensed_phase_reference_pressure_bar': 1},
     }))
     if prior_good:
+        if prior_good is True:
+            from simulator.melt_backend.magemin import (
+                magemin_domain_identity_from_evaluated_bulk,
+            )
+
+            identity, _ = magemin_domain_identity_from_evaluated_bulk(
+                sim.melt.composition_wt_pct(),
+            )
+            sim._freeze_gate_current_magemin_domain_identity = identity
         sim._remember_freeze_gate_provider_curve({
             'source': 'gate_liquid_fraction:fallback:' + (
                 'alphamelts-diagnostic' if prior_good == 'alphamelts' else 'magemin-shadow'
@@ -274,6 +283,47 @@ def test_gate_order_steps_down_before_hold_or_floor(
             assert solved['physical_overhead_pressure_bar'] == .05
             assert solved['solidus_bracket_C'] == [1000, 1010]
             assert solved['numerical_path_warning'] == 'original solved path warning'
+
+
+def test_identityless_magemin_held_curve_uses_kress_floor(
+    monkeypatch, request,
+):
+    from tests.chemistry.test_declared_liquid_fraction_provider import _sim
+
+    sim = _sim(
+        'magemin',
+        request.getfixturevalue('vapor_pressure_data'),
+        request.getfixturevalue('feedstocks_data'),
+        request.getfixturevalue('setpoints_data'),
+    )
+    sim._register_freeze_gate_liquid_fraction_providers()
+    magemin, alpha = sim._chem_registry.gate_provider_order
+
+    def failed(status, diagnostic):
+        return lambda request: IntentResult(
+            intent=request.intent,
+            status=status,
+            diagnostic=diagnostic,
+        )
+
+    monkeypatch.setattr(magemin, 'dispatch', failed('not_converged', {
+        'backend_status_reason': 'no_convergence',
+    }))
+    monkeypatch.setattr(alpha, 'dispatch', failed('not_converged', {
+        'backend_status_reason': 'incomplete_cooling_path',
+    }))
+    sim._remember_freeze_gate_provider_curve({
+        'source': 'gate_liquid_fraction:fallback:magemin-shadow',
+        'solidus_T_C': 1000,
+        'liquidus_T_C': 1300,
+    })
+
+    curve = sim._freeze_gate_curve_from_gate_dispatch([], fO2_log=-2)
+
+    assert curve['gate_provider_refusal']['qualification'] == (
+        'first_call_kress91_floor_prediction'
+    )
+    assert curve['solidus_T_C'] == 1200
 
 
 def test_retry_recovery_preserves_step_down_notice(
@@ -608,6 +658,9 @@ def test_later_hour_memo_hit_omits_environment_retries(
     assert diagnostic['environment_retries']['disposition'] == 'environment'
     sim._melt_redox_gate_authority_this_tick = record
     sim._melt_redox_gate_authority_tick_hour = int(sim.melt.hour)
+    sim._melt_redox_gate_authority_tick_verdict_identity = (
+        sim._freeze_gate_current_magemin_domain_identity
+    )
     sim._freeze_gate_liquid_fraction_factor()
     assert sim._last_freeze_gate_diagnostic['environment_retries'][
         'disposition'
@@ -855,3 +908,64 @@ def test_engine_worker_timeout_outside_planner_keeps_its_row(
     assert 'engine_worker_timeout' in attempt['reason']
     assert 'gate_provider_step_down' not in attempt['diagnostic']
     assert record['gate_provider_step_down']['realized_provider'] is None
+
+
+@pytest.mark.parametrize('primary_timeout', [False, True])
+def test_gate_retry_follows_declared_provider_timeout(
+    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data, primary_timeout,
+):
+    from tests.chemistry.test_declared_liquid_fraction_provider import _sim
+    from tests.chemistry.test_evaporation_freeze_gate import (
+        _lunar_composition_projected_diagnostic,
+    )
+
+    sim = _sim('magemin', vapor_pressure_data, feedstocks_data, setpoints_data)
+    sim._register_freeze_gate_liquid_fraction_providers()
+    magemin, alpha = sim._chem_registry.gate_provider_order
+    projected, _ = _lunar_composition_projected_diagnostic(sim)
+    calls = []
+
+    def timeout(request):
+        return IntentResult(
+            intent=request.intent, status='not_converged',
+            diagnostic={'backend_status_reason': 'engine_worker_timeout'},
+        )
+
+    def primary(request):
+        calls.append('magemin')
+        if len(calls) == 1:
+            return IntentResult(
+                intent=request.intent, status='ok',
+                diagnostic={'solidus_T_C': 1000, 'liquidus_T_C': 1300},
+            )
+        if primary_timeout:
+            return timeout(request)
+        return IntentResult(
+            intent=request.intent, status='out_of_domain',
+            diagnostic={**projected, 'solidus_T_C': 1100, 'liquidus_T_C': 1600},
+        )
+
+    def alternate(request):
+        calls.append('alphamelts')
+        return timeout(request)
+
+    monkeypatch.setattr(magemin, 'dispatch', primary)
+    monkeypatch.setattr(alpha, 'dispatch', alternate)
+    previous = sim._freeze_gate_curve_record()['curve']
+    assert previous['liquidus_T_C'] == 1300
+    curve = sim._freeze_gate_curve_from_gate_dispatch([], fO2_log=sim._freeze_gate_liquidus_fO2_log(
+        sim._current_melt_redox_fO2_log(),
+    ))
+    attempts = curve['gate_provider_step_down']['failed_providers']
+    assert attempts[1]['provider'] == 'alphamelts-diagnostic'
+    assert 'engine_worker_timeout' in attempts[1]['reason']
+    # Control: a declared MAGEMin timeout already retried before d-299 repair.
+    if primary_timeout:
+        assert calls[1:] == ['magemin', 'alphamelts'] * 2
+        assert curve['gate_provider_refusal']['qualification'] == 'held_last_good_curve'
+        assert curve['liquidus_T_C'] == previous['liquidus_T_C']
+    else:
+        assert calls[1:] == ['magemin', 'alphamelts']
+        assert 'environment_retries' not in curve
+        assert 'gate_provider_refusal' not in curve
+        assert curve['liquidus_T_C'] == 1600

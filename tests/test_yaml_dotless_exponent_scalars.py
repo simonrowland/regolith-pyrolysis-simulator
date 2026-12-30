@@ -225,6 +225,7 @@ def test_every_data_yaml_has_no_untyped_dotless_exponent_in_numeric_fields(yaml_
             continue
         relative = path.relative_to(REPO_ROOT).as_posix()
         if _source_extract(relative):
+            green_signatures: set[tuple[tuple[str, ...], object]] = set()
             try:
                 green_source = subprocess.check_output(
                     ["git", "show", f"{GREEN_SCALAR_BASE}:{relative}"],
@@ -233,13 +234,21 @@ def test_every_data_yaml_has_no_untyped_dotless_exponent_in_numeric_fields(yaml_
                     stderr=subprocess.PIPE,
                 )
             except subprocess.CalledProcessError as exc:
-                missing_baseline_path = (
-                    f"path '{relative}' exists on disk, but not in "
-                    f"'{GREEN_SCALAR_BASE}'"
-                )
-                if not exc.stderr or missing_baseline_path not in exc.stderr:
-                    raise
-                green_signatures = set()
+                try:
+                    subprocess.run(
+                        ["git", "cat-file", "-e", f"{GREEN_SCALAR_BASE}:{relative}"],
+                        cwd=REPO_ROOT,
+                        check=True,
+                    )
+                except subprocess.CalledProcessError:
+                    subprocess.run(
+                        ["git", "cat-file", "-e", f"{GREEN_SCALAR_BASE}^{{commit}}"],
+                        cwd=REPO_ROOT,
+                        check=True,
+                    )
+                    green_source = ""
+                else:
+                    raise exc
             else:
                 _green_exponents, green_losses = _load_with_source_nodes(
                     green_source

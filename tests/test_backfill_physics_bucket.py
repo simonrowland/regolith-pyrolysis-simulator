@@ -115,6 +115,27 @@ def test_backfill_physics_bucket_skips_internal_analytical_rows_before_bucket_de
     assert _null_physics_column_count(db_path) == 1
 
 
+def test_backfill_bad_payload_checksum_counts_row_invalid_without_writing_indexes(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "bad-payload-checksum.db"
+    _create_legacy_db(db_path)
+    key = _replay_key("bad-payload-checksum", setpoints_digest="checksum")
+    _insert_legacy_row(db_path, key)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} SET payload_sha256 = ?",
+            ("0" * 64,),
+        )
+
+    stats = backfill.run_backfill(db_path, dry_run=False)
+
+    assert stats.total_rows == 1
+    assert stats.invalid_rows == 1
+    assert stats.rows_updated == 0
+    assert _null_physics_column_count(db_path) == 1
+
+
 def test_backfill_accepts_new_schema_equilibrium_authority(tmp_path):
     db_path = tmp_path / "new-schema.db"
     _create_legacy_db(db_path)
@@ -130,6 +151,30 @@ def test_backfill_accepts_new_schema_equilibrium_authority(tmp_path):
 
     assert stats.invalid_rows == 0
     assert stats.rows_updated == 1
+
+
+def test_backfill_apply_refuses_generated_codec_column_before_mutation(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "generated-codec-backfill.sqlite"
+    _create_legacy_db(db_path)
+    codec_version = rrd._payload_codec_version("equilibrium_post_record")
+    assert codec_version is not None
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN payload_codec_version INTEGER "
+            f"GENERATED ALWAYS AS ({codec_version}) VIRTUAL"
+        )
+
+    digest_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="hidden or generated column",
+    ):
+        backfill.run_backfill(db_path, dry_run=False)
+
+    assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
 
 
 @pytest.mark.parametrize(

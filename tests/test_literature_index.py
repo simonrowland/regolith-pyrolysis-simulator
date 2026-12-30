@@ -509,14 +509,20 @@ def test_repo_hybrid_index_count_pins_match_green_plus_stack_deltas() -> None:
     extract_census = load_named_manifest(
         REPO_ROOT / "tests" / "manifests" / "literature_extract_source_ids.jsonl"
     )
-    excluded_extract = "bencze-yazhenskikh-2016-table-s1-k.yaml"
-    assert excluded_extract in extract_census
-    # The supplementary table uses literature_extract_table.v1, so build_index
-    # excludes it from the literature_extract.v1 index census.
+    excluded_extracts = {
+        "bencze-yazhenskikh-2016-table-s1-k.yaml",
+    }
+    assert excluded_extracts <= extract_census.keys()
+    dahl = yaml.safe_load(
+        (REPO_ROOT / "data" / "literature" / "extracts" /
+         "dahl-2006-isij-46-614_origin.yaml").read_text(encoding="utf-8")
+    )
+    assert dahl["review_status"] == "draft" and dahl["species"] == {}
+    # The Bencze supplementary table uses literature_extract_table.v1.
     expected_extracts = {
         path: source_id
         for path, source_id in extract_census.items()
-        if path != excluded_extract
+        if path not in excluded_extracts
     }
     indexed_extracts = {
         Path(extract["path"]).name: source["source_id"]
@@ -558,7 +564,7 @@ def test_repo_hybrid_index_count_pins_match_green_plus_stack_deltas() -> None:
         source_id: indexed_sidecar_gaps[source_id]["missing_fields"]
         for source_id in t1880_source_ids
     } == expected_sidecar_gaps
-    assert counts["sources"] == 874
+    assert counts["sources"] == 875
     # PDF status of every source with extracts, compared by source id against
     # a checked-in manifest so a changed status is named, and the
     # extracts_without_pdf count is pinned to that independent expectation
@@ -584,14 +590,14 @@ def test_repo_hybrid_index_count_pins_match_green_plus_stack_deltas() -> None:
 
     status = yaml.safe_load(COMMITTED_STATUS.read_text(encoding="utf-8"))
     # SOURCE_STATUS is restricted to green plus extracts in this merge stack.
-    assert status["counts"]["sources"] == 2338
+    assert status["counts"]["sources"] == 3265
     assert status["counts"]["by_stage"] == {
         "located": 206,
-        "inbox": 1244,
-        "in_progress": 198,
-        "ingested_partial": 183,
-        "ingested_complete": 149,
-        "unknown": 358,
+        "inbox": 2160,
+        "in_progress": 171,
+        "ingested_partial": 200,
+        "ingested_complete": 159,
+        "unknown": 369,
     }
 
 

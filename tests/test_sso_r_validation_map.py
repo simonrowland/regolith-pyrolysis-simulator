@@ -499,6 +499,126 @@ def test_run_row_uses_internal_o_branch_when_metal_loss_capacity_remains(
     assert calls[-1] == FE_REDOX_OXYGEN_SOURCE_EVAPORATIVE_METAL_LOSS
 
 
+def test_run_row_provider_failure_then_recovery_uses_one_pin(monkeypatch):
+    setpoints, feedstocks, vapor_pressures, calibration = _calibrated_inputs()
+    provider_outcomes = []
+    established = []
+    established_context = []
+    resolved = []
+    cleared_hours = []
+    simulator_type = validation_map.PyrolysisSimulator
+    original_register = simulator_type._register_freeze_gate_liquid_fraction_providers
+    original_establish = (
+        simulator_type._establish_melt_redox_gate_authority_for_current_hour
+    )
+    original_resolve = simulator_type._resolved_melt_redox_gate_authority
+    original_clear = simulator_type._clear_melt_redox_gate_authority_for_completed_hour
+
+    def register_fail_then_recover_providers(self):
+        from simulator.chemistry.kernel.dto import IntentResult
+
+        original_register(self)
+        magemin, alphamelts = self._chem_registry.gate_provider_order
+
+        def magemin_failure(request):
+            provider_outcomes.append(('magemin-shadow', 'failed'))
+            return IntentResult(
+                intent=request.intent,
+                status='not_converged',
+                diagnostic={'backend_status_reason': 'injected provider failure'},
+            )
+
+        def alphamelts_recovery(request):
+            provider_outcomes.append(('alphamelts-diagnostic', 'produced'))
+            return IntentResult(
+                intent=request.intent,
+                status='ok',
+                diagnostic={
+                    'solidus_T_C': 1000.0,
+                    'liquidus_T_C': 1700.0,
+                    'liquid_fraction_path': (
+                        (1000.0, 0.0),
+                        (1700.0, 1.0),
+                    ),
+                },
+            )
+
+        monkeypatch.setattr(magemin, 'dispatch', magemin_failure)
+        monkeypatch.setattr(alphamelts, 'dispatch', alphamelts_recovery)
+
+    def record_establish(self, *args, **kwargs):
+        authority = original_establish(self, *args, **kwargs)
+        established.append(authority)
+        established_context.append((
+            int(self.melt.hour),
+            getattr(
+                self,
+                '_melt_redox_gate_authority_tick_verdict_identity',
+                None,
+            ),
+        ))
+        return authority
+
+    def record_resolve(self, *args, **kwargs):
+        authority = original_resolve(self, *args, **kwargs)
+        resolved.append(authority)
+        return authority
+
+    def record_clear(self, completed_hour):
+        cleared_hours.append(int(completed_hour))
+        return original_clear(self, completed_hour)
+
+    monkeypatch.setattr(
+        simulator_type,
+        '_register_freeze_gate_liquid_fraction_providers',
+        register_fail_then_recover_providers,
+    )
+    monkeypatch.setattr(
+        simulator_type,
+        '_establish_melt_redox_gate_authority_for_current_hour',
+        record_establish,
+    )
+    monkeypatch.setattr(
+        simulator_type,
+        '_resolved_melt_redox_gate_authority',
+        record_resolve,
+    )
+    monkeypatch.setattr(
+        simulator_type,
+        '_clear_melt_redox_gate_authority_for_completed_hour',
+        record_clear,
+    )
+
+    row = validation_map.run_row(
+        1400.0,
+        validation_map.GasPoint(0.1, 5.0, 'n2_carrier'),
+        0.0,
+        calibration,
+        setpoints,
+        feedstocks,
+        vapor_pressures,
+        grid_scope_label=validation_map.GRID_SCOPE_SMOKE,
+    )
+
+    expected_step_down = [
+        ('magemin-shadow', 'failed'),
+        ('alphamelts-diagnostic', 'produced'),
+    ]
+    assert provider_outcomes == expected_step_down
+    assert row['row_passes_base_integrity'] is True
+    unique_authorities = []
+    for authority in established:
+        if not any(authority is known for known in unique_authorities):
+            unique_authorities.append(authority)
+    assert len(unique_authorities) == 1, established_context
+    assert unique_authorities[0]['source'] == (
+        'gate_liquid_fraction:fallback:alphamelts-diagnostic'
+    )
+    assert resolved
+    assert all(authority is unique_authorities[0] for authority in resolved)
+    assert cleared_hours == [0]
+
+
 def test_run_row_establishes_one_production_authority_pin(monkeypatch):
     setpoints, feedstocks, vapor_pressures, calibration = _calibrated_inputs()
     curve_calls = 0
@@ -546,10 +666,10 @@ def test_run_row_establishes_one_production_authority_pin(monkeypatch):
             provider_outcome="produced",
         )
 
-    def record_establish(self):
+    def record_establish(self, *, redox_state=None):
         nonlocal pin_window
         pin_window = True
-        authority = original_establish(self)
+        authority = original_establish(self, redox_state=redox_state)
         established.append(authority)
         return authority
 
@@ -604,6 +724,204 @@ def test_run_row_establishes_one_production_authority_pin(monkeypatch):
     assert resolved
     assert all(authority is established[0] for authority in resolved)
     assert cleared_hours == [0]
+
+
+@pytest.mark.parametrize(
+    (
+        'provider_failure',
+        'row_integrity',
+        'expected_curve_calls',
+        'expected_domain_verdicts',
+    ),
+    (
+        (
+            False,
+            True,
+            1,
+            (
+                ('in_band', 'clear', None),
+            ),
+        ),
+        (
+            True,
+            True,
+            1,
+            (
+                ('in_band', 'clear', None),
+            ),
+        ),
+    ),
+    ids=('live-authority', 'typed-provider-fallback'),
+)
+def test_run_row_domain_identity_cases_establish_provider_pin(
+    monkeypatch,
+    provider_failure,
+    row_integrity,
+    expected_curve_calls,
+    expected_domain_verdicts,
+):
+    setpoints, feedstocks, vapor_pressures, calibration = _calibrated_inputs()
+    curve_calls = 0
+    pin_window = False
+    established = []
+    resolved = []
+    cleared_hours = []
+    established_domain_verdicts = []
+    simulator_type = validation_map.PyrolysisSimulator
+    original_establish = (
+        simulator_type._establish_melt_redox_gate_authority_for_current_hour
+    )
+    original_resolve = simulator_type._resolved_melt_redox_gate_authority
+    original_clear = (
+        simulator_type._clear_melt_redox_gate_authority_for_completed_hour
+    )
+
+    def synthetic_gate_curve(self, *, redox_state=None):
+        from simulator.engine_binding_admission import (
+            GateCurveEvidence,
+            write_gate_curve_memo_record,
+        )
+
+        nonlocal curve_calls
+
+        def add_current_domain_diagnostic(curve):
+            if getattr(self, '_liquid_fraction_provider', None) != 'magemin':
+                return curve
+            identity = getattr(
+                self,
+                '_freeze_gate_current_magemin_domain_identity',
+                None,
+            )
+            assert identity is not None
+            if identity.silica_verdict == 'extrapolated':
+                assert identity.certified_band is not None
+                curve['authority'] = 'extrapolated'
+                curve['certified_band'] = {
+                    'sio2_wt_pct': list(identity.certified_band),
+                }
+            return curve
+
+        # This callback stands in for a produced curve and does not start the
+        # MAGEMin backend. Give the fixture a stable same-process producer pin
+        # so this test isolates authority pinning, not cold-version refusal.
+        evidence = GateCurveEvidence("a" * 64, False)
+
+        if not pin_window:
+            curve = add_current_domain_diagnostic({
+                'source': 'test_setup_real_curve',
+                'solidus_T_C': 1000.0,
+                'liquidus_T_C': 1700.0,
+                'path': ((1000.0, 0.0), (1700.0, 1.0)),
+            })
+            return write_gate_curve_memo_record(
+                self,
+                curve,
+                evidence=evidence,
+                redox_state=redox_state,
+                provider_outcome="produced",
+            )
+        curve_calls += 1
+        if provider_failure:
+            raise ProviderUnavailableError('validation row pin failure')
+        curve = add_current_domain_diagnostic({
+            'source': 'test_live_real_curve',
+            'solidus_T_C': 1000.0,
+            'liquidus_T_C': 1700.0,
+            'path': ((1000.0, 0.0), (1700.0, 1.0)),
+        })
+        return write_gate_curve_memo_record(
+            self,
+            curve,
+            evidence=evidence,
+            redox_state=redox_state,
+            provider_outcome="produced",
+        )
+
+    def record_establish(self, *args, **kwargs):
+        nonlocal pin_window
+        pin_window = True
+        authority = original_establish(self, *args, **kwargs)
+        established.append(authority)
+        identity = getattr(
+            self,
+            '_melt_redox_gate_authority_tick_verdict_identity',
+            None,
+        )
+        established_domain_verdicts.append(
+            (
+                getattr(identity, 'silica_verdict', None),
+                getattr(identity, 'projection_threshold_verdict', None),
+                getattr(identity, 'certified_band', None),
+            )
+        )
+        return authority
+
+    def record_resolve(self, *args, **kwargs):
+        authority = original_resolve(self, *args, **kwargs)
+        if pin_window:
+            resolved.append(authority)
+        return authority
+
+    def record_clear(self, completed_hour):
+        nonlocal pin_window
+        cleared_hours.append(int(completed_hour))
+        result = original_clear(self, completed_hour)
+        pin_window = False
+        return result
+
+    monkeypatch.setattr(
+        simulator_type,
+        '_freeze_gate_curve_record',
+        synthetic_gate_curve,
+    )
+    monkeypatch.setattr(
+        simulator_type,
+        '_establish_melt_redox_gate_authority_for_current_hour',
+        record_establish,
+    )
+    monkeypatch.setattr(
+        simulator_type,
+        '_resolved_melt_redox_gate_authority',
+        record_resolve,
+    )
+    monkeypatch.setattr(
+        simulator_type,
+        '_clear_melt_redox_gate_authority_for_completed_hour',
+        record_clear,
+    )
+
+    row = validation_map.run_row(
+        1650.0,
+        validation_map.GasPoint(1.0e-6, 10.0, 'n2_carrier'),
+        1.0 if provider_failure else 0.0,
+        calibration,
+        setpoints,
+        feedstocks,
+        vapor_pressures,
+        grid_scope_label=validation_map.GRID_SCOPE_SMOKE,
+    )
+
+    assert row['row_passes_base_integrity'] is row_integrity
+    assert curve_calls == expected_curve_calls, established_domain_verdicts
+    assert established_domain_verdicts == list(expected_domain_verdicts)
+    unique_authorities = []
+    for authority in established:
+        if not any(authority is known for known in unique_authorities):
+            unique_authorities.append(authority)
+    assert len(unique_authorities) == len(set(expected_domain_verdicts))
+    assert resolved
+    assert all(
+        any(authority is known for known in unique_authorities)
+        for authority in resolved
+    )
+    assert cleared_hours == [0]
+    if provider_failure:
+        # Controller ruling R106zf-sso (green hour-pin invariant,
+        # 6d727259cb): keep one authority pin and carry the changed domain
+        # identity on that pin without re-establishing it.
+        assert type(established[0]).__name__ == (
+            '_MeltRedoxLiquidusFloorFallback'
+        )
 
 
 def test_owner_pn2_anchor_reports_current_certification_state(
