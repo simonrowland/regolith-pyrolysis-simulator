@@ -9015,8 +9015,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -9056,6 +9081,18 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Natural bulk starting charge proxy by sample number only. De Maria p. 1368
+      cites Smales for 12022 only. Potassium depletes quickly (p. 1369), so later points are expected to drift from this bulk.'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1308.9:h=2bd6349d0eab
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1308.9:h=2bd6349d0eab
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -9064,7 +9101,7 @@ observations:
   source_id: kems-022-demaria-1971
   locator:
     published_page: 1370
-    pdf_page_index: 4
+    pdf_page_index: 3
     figure: '2'
     paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
     note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9076,10 +9113,46 @@ observations:
         value: '1308.9'
       locator:
         published_page: 1370
-        pdf_page_index: 4
+        pdf_page_index: 3
         figure: '2'
         paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
         note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1370
+        pdf_page_index: 3
+        figure: '2'
+        note: De Maria 12065 squares (key in Fig. 1, p. 1369) linked to smales-1971-lpsc-12022, PDF p. 2, p. 1254 Table 2,
+          Apollo 12 column 12065. XRF where available (including FeO, CaO and TiO2 in preference to GAA), INAA for Na2O, MnO
+          and Cr2O3, MSID for K2O.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -9091,7 +9164,7 @@ observations:
           value: '0.0000000006025596'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9101,7 +9174,7 @@ observations:
           value: '101325'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9200,7 +9273,7 @@ observations:
   source_id: kems-022-demaria-1971
   locator:
     published_page: 1370
-    pdf_page_index: 4
+    pdf_page_index: 3
     figure: '2'
     paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
     note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9212,7 +9285,7 @@ observations:
         value: '1314.06'
       locator:
         published_page: 1370
-        pdf_page_index: 4
+        pdf_page_index: 3
         figure: '2'
         paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
         note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9227,7 +9300,7 @@ observations:
           value: '0.00000002511886'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9237,7 +9310,7 @@ observations:
           value: '101325'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9287,8 +9360,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -9328,6 +9426,18 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Natural bulk starting charge proxy by sample number only. De Maria p. 1368
+      cites Smales for 12022 only. Potassium depletes quickly (p. 1369), so later points are expected to drift from this bulk.'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1351.35:h=56002e653246
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1351.35:h=56002e653246
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -9336,7 +9446,7 @@ observations:
   source_id: kems-022-demaria-1971
   locator:
     published_page: 1370
-    pdf_page_index: 4
+    pdf_page_index: 3
     figure: '2'
     paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
     note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9348,10 +9458,46 @@ observations:
         value: '1351.35'
       locator:
         published_page: 1370
-        pdf_page_index: 4
+        pdf_page_index: 3
         figure: '2'
         paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
         note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1370
+        pdf_page_index: 3
+        figure: '2'
+        note: De Maria 12065 squares (key in Fig. 1, p. 1369) linked to smales-1971-lpsc-12022, PDF p. 2, p. 1254 Table 2,
+          Apollo 12 column 12065. XRF where available (including FeO, CaO and TiO2 in preference to GAA), INAA for Na2O, MnO
+          and Cr2O3, MSID for K2O.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -9363,7 +9509,7 @@ observations:
           value: '0.000000001412538'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9373,7 +9519,7 @@ observations:
           value: '101325'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9472,7 +9618,7 @@ observations:
   source_id: kems-022-demaria-1971
   locator:
     published_page: 1370
-    pdf_page_index: 4
+    pdf_page_index: 3
     figure: '2'
     paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
     note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9484,7 +9630,7 @@ observations:
         value: '1366.12'
       locator:
         published_page: 1370
-        pdf_page_index: 4
+        pdf_page_index: 3
         figure: '2'
         paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
         note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9499,7 +9645,7 @@ observations:
           value: '0.00000004466836'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9509,7 +9655,7 @@ observations:
           value: '101325'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9559,8 +9705,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -9600,6 +9771,18 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Natural bulk starting charge proxy by sample number only. De Maria p. 1368
+      cites Smales for 12022 only. Potassium depletes quickly (p. 1369), so later points are expected to drift from this bulk.'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1392.76:h=d7fc0bac7bd7
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1392.76:h=d7fc0bac7bd7
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -9608,7 +9791,7 @@ observations:
   source_id: kems-022-demaria-1971
   locator:
     published_page: 1370
-    pdf_page_index: 4
+    pdf_page_index: 3
     figure: '2'
     paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
     note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9620,10 +9803,46 @@ observations:
         value: '1392.76'
       locator:
         published_page: 1370
-        pdf_page_index: 4
+        pdf_page_index: 3
         figure: '2'
         paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
         note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1370
+        pdf_page_index: 3
+        figure: '2'
+        note: De Maria 12065 squares (key in Fig. 1, p. 1369) linked to smales-1971-lpsc-12022, PDF p. 2, p. 1254 Table 2,
+          Apollo 12 column 12065. XRF where available (including FeO, CaO and TiO2 in preference to GAA), INAA for Na2O, MnO
+          and Cr2O3, MSID for K2O.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -9635,7 +9854,7 @@ observations:
           value: '0.000000001584893'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9645,7 +9864,7 @@ observations:
           value: '101325'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9695,8 +9914,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -9736,6 +9980,18 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Natural bulk starting charge proxy by sample number only. De Maria p. 1368
+      cites Smales for 12022 only. Potassium depletes quickly (p. 1369), so later points are expected to drift from this bulk.'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1428.57:h=c6fd0abe4489
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1428.57:h=c6fd0abe4489
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -9744,7 +10000,7 @@ observations:
   source_id: kems-022-demaria-1971
   locator:
     published_page: 1370
-    pdf_page_index: 4
+    pdf_page_index: 3
     figure: '2'
     paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
     note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9756,10 +10012,46 @@ observations:
         value: '1428.57'
       locator:
         published_page: 1370
-        pdf_page_index: 4
+        pdf_page_index: 3
         figure: '2'
         paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
         note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1370
+        pdf_page_index: 3
+        figure: '2'
+        note: De Maria 12065 squares (key in Fig. 1, p. 1369) linked to smales-1971-lpsc-12022, PDF p. 2, p. 1254 Table 2,
+          Apollo 12 column 12065. XRF where available (including FeO, CaO and TiO2 in preference to GAA), INAA for Na2O, MnO
+          and Cr2O3, MSID for K2O.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -9771,7 +10063,7 @@ observations:
           value: '0.000000002089296'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9781,7 +10073,7 @@ observations:
           value: '101325'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9831,8 +10123,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -9872,6 +10189,18 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Natural bulk starting charge proxy by sample number only. De Maria p. 1368
+      cites Smales for 12022 only. Potassium depletes quickly (p. 1369), so later points are expected to drift from this bulk.'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1457.73:h=7575b1f92baa
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1457.73:h=7575b1f92baa
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -9880,7 +10209,7 @@ observations:
   source_id: kems-022-demaria-1971
   locator:
     published_page: 1370
-    pdf_page_index: 4
+    pdf_page_index: 3
     figure: '2'
     paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
     note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9892,10 +10221,46 @@ observations:
         value: '1457.73'
       locator:
         published_page: 1370
-        pdf_page_index: 4
+        pdf_page_index: 3
         figure: '2'
         paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
         note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1370
+        pdf_page_index: 3
+        figure: '2'
+        note: De Maria 12065 squares (key in Fig. 1, p. 1369) linked to smales-1971-lpsc-12022, PDF p. 2, p. 1254 Table 2,
+          Apollo 12 column 12065. XRF where available (including FeO, CaO and TiO2 in preference to GAA), INAA for Na2O, MnO
+          and Cr2O3, MSID for K2O.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -9907,7 +10272,7 @@ observations:
           value: '0.000000003162278'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9917,7 +10282,7 @@ observations:
           value: '101325'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -9967,8 +10332,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -10008,6 +10398,18 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Natural bulk starting charge proxy by sample number only. De Maria p. 1368
+      cites Smales for 12022 only. Potassium depletes quickly (p. 1369), so later points are expected to drift from this bulk.'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1468.43:h=cff4ee42e531
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1468.43:h=cff4ee42e531
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -10016,7 +10418,7 @@ observations:
   source_id: kems-022-demaria-1971
   locator:
     published_page: 1370
-    pdf_page_index: 4
+    pdf_page_index: 3
     figure: '2'
     paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
     note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -10028,10 +10430,46 @@ observations:
         value: '1468.43'
       locator:
         published_page: 1370
-        pdf_page_index: 4
+        pdf_page_index: 3
         figure: '2'
         paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
         note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1370
+        pdf_page_index: 3
+        figure: '2'
+        note: De Maria 12065 squares (key in Fig. 1, p. 1369) linked to smales-1971-lpsc-12022, PDF p. 2, p. 1254 Table 2,
+          Apollo 12 column 12065. XRF where available (including FeO, CaO and TiO2 in preference to GAA), INAA for Na2O, MnO
+          and Cr2O3, MSID for K2O.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -10043,7 +10481,7 @@ observations:
           value: '0.000000003981072'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -10053,7 +10491,7 @@ observations:
           value: '101325'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -10103,8 +10541,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -10144,6 +10607,18 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Natural bulk starting charge proxy by sample number only. De Maria p. 1368
+      cites Smales for 12022 only. Potassium depletes quickly (p. 1369), so later points are expected to drift from this bulk.'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1479.29:h=3ee14b867cdc
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1479.29:h=3ee14b867cdc
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -10152,7 +10627,7 @@ observations:
   source_id: kems-022-demaria-1971
   locator:
     published_page: 1370
-    pdf_page_index: 4
+    pdf_page_index: 3
     figure: '2'
     paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
     note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -10164,10 +10639,46 @@ observations:
         value: '1479.29'
       locator:
         published_page: 1370
-        pdf_page_index: 4
+        pdf_page_index: 3
         figure: '2'
         paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
         note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1370
+        pdf_page_index: 3
+        figure: '2'
+        note: De Maria 12065 squares (key in Fig. 1, p. 1369) linked to smales-1971-lpsc-12022, PDF p. 2, p. 1254 Table 2,
+          Apollo 12 column 12065. XRF where available (including FeO, CaO and TiO2 in preference to GAA), INAA for Na2O, MnO
+          and Cr2O3, MSID for K2O.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -10179,7 +10690,7 @@ observations:
           value: '0.000000003981072'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -10189,7 +10700,7 @@ observations:
           value: '101325'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -10239,8 +10750,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -10280,6 +10816,18 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Natural bulk starting charge proxy by sample number only. De Maria p. 1368
+      cites Smales for 12022 only. Potassium depletes quickly (p. 1369), so later points are expected to drift from this bulk.'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1497.01:h=0230aa799c30
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1497.01:h=0230aa799c30
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -10288,7 +10836,7 @@ observations:
   source_id: kems-022-demaria-1971
   locator:
     published_page: 1370
-    pdf_page_index: 4
+    pdf_page_index: 3
     figure: '2'
     paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
     note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -10300,10 +10848,46 @@ observations:
         value: '1497.01'
       locator:
         published_page: 1370
-        pdf_page_index: 4
+        pdf_page_index: 3
         figure: '2'
         paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
         note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1370
+        pdf_page_index: 3
+        figure: '2'
+        note: De Maria 12065 squares (key in Fig. 1, p. 1369) linked to smales-1971-lpsc-12022, PDF p. 2, p. 1254 Table 2,
+          Apollo 12 column 12065. XRF where available (including FeO, CaO and TiO2 in preference to GAA), INAA for Na2O, MnO
+          and Cr2O3, MSID for K2O.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -10315,7 +10899,7 @@ observations:
           value: '0.000000005623413'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
@@ -10325,7 +10909,7 @@ observations:
           value: '101325'
         locator:
           published_page: 1370
-          pdf_page_index: 4
+          pdf_page_index: 3
           figure: '2'
           paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
           note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.

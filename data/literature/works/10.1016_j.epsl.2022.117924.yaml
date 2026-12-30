@@ -9,8 +9,14 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
     files:
+    - asset_id: pdf:su-zhang-2023-lunar-orange-glass-na-k-cu-degassing
+      role: pdf
+      path: raw/su-zhang-2023-lunar-orange-glass-na-k-cu-degassing/su-zhang-2023-lunar-orange-glass-na-k-cu-degassing.pdf
+      sha256:
+        tag: value
+        value: e257ffbf82975050e76320dfa0127b15699d712bce10095d2c6eedfcd3d0a2b3
     - asset_id: unknown:su-zhang-2023-lunar-orange-glass-na-k-cu-degassing
       role: pdftotext
       path: unknown

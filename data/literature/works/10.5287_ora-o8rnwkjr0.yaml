@@ -9,8 +9,14 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
     files:
+    - asset_id: pdf:rusiecka-2026-chlorine-data
+      role: pdf
+      path: raw/rusiecka-2026-chlorine-data/rusiecka-2026-chlorine-data.pdf
+      sha256:
+        tag: value
+        value: 4fdcf29e5b350a599e8b0853873b4918f07347be5ede3ad944121e9f58e5c666
     - asset_id: unknown:rusiecka-2026-chlorine-data
       role: pdftotext
       path: unknown

@@ -130,8 +130,17 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.6029569082739091261839831456'
+        - - Al2O3
+          - '0.2707103146534101040095411848'
+        - - SiO2
+          - '0.12633277707268076980647567'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -193,6 +202,86 @@ observations:
         table: '2'
         note: Sample 301, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.6029569082739091261839831456'
+          - - Al2O3
+            - '0.2707103146534101040095411848'
+          - - SiO2
+            - '0.12633277707268076980647567'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        published_page: 806
+        table: '2'
+        note: Same-sample analyzed slag composition for sample 301.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '49'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 301.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 301.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '40'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 301.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 301.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '11'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 301.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 301.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -551,8 +640,17 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.661061171901569277299751251'
+        - - Al2O3
+          - '0.2379775983963311322803308191'
+        - - SiO2
+          - '0.1009612297020995904199179298'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -614,6 +712,86 @@ observations:
         table: '2'
         note: Sample 302, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.661061171901569277299751251'
+          - - Al2O3
+            - '0.2379775983963311322803308191'
+          - - SiO2
+            - '0.1009612297020995904199179298'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        published_page: 806
+        table: '2'
+        note: Same-sample analyzed slag composition for sample 302.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '55'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 302.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 302.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '36'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 302.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 302.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '9'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 302.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 302.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -972,8 +1150,17 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.590456116484541351022907681'
+        - - Al2O3
+          - '0.3040164345018662267773305044'
+        - - SiO2
+          - '0.1055274490135924221997618146'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -1035,6 +1222,86 @@ observations:
         table: '2'
         note: Sample 303, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.590456116484541351022907681'
+          - - Al2O3
+            - '0.3040164345018662267773305044'
+          - - SiO2
+            - '0.1055274490135924221997618146'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        published_page: 806
+        table: '2'
+        note: Same-sample analyzed slag composition for sample 303.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '47'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 303.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 303.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '44'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 303.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 303.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '9'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 303.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 303.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -1393,8 +1660,17 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.5131619561806971942939406275'
+        - - Al2O3
+          - '0.3763117730448550515215360808'
+        - - SiO2
+          - '0.110526270774447754184523292'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -1456,6 +1732,86 @@ observations:
         table: '2'
         note: Sample 304, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.5131619561806971942939406275'
+          - - Al2O3
+            - '0.3763117730448550515215360808'
+          - - SiO2
+            - '0.110526270774447754184523292'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        published_page: 806
+        table: '2'
+        note: Same-sample analyzed slag composition for sample 304.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '39'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 304.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 304.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '52'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 304.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 304.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '9'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 304.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 304.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -1814,8 +2170,17 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.6083690043733275705193208762'
+        - - Al2O3
+          - '0.3206552024359132022161929569'
+        - - SiO2
+          - '0.07097579319075922726448616631'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -1877,6 +2242,86 @@ observations:
         table: '2'
         note: Sample 305, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.6083690043733275705193208762'
+          - - Al2O3
+            - '0.3206552024359132022161929569'
+          - - SiO2
+            - '0.07097579319075922726448616631'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        published_page: 806
+        table: '2'
+        note: Same-sample analyzed slag composition for sample 305.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '48'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 305.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 305.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '46'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 305.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 305.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '6'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 305.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 305.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -2235,8 +2680,17 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.6617684001635739156052339321'
+        - - Al2O3
+          - '0.2696043368539726675949748451'
+        - - SiO2
+          - '0.0686272629824534167997912222'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -2298,6 +2752,86 @@ observations:
         table: '2'
         note: Sample 306, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.6617684001635739156052339321'
+          - - Al2O3
+            - '0.2696043368539726675949748451'
+          - - SiO2
+            - '0.0686272629824534167997912222'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        published_page: 806
+        table: '2'
+        note: Same-sample analyzed slag composition for sample 306.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '54'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 306.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 306.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '40'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 306.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 306.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '6'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 306.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 306.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -2656,8 +3190,17 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.5312127225873698546005569665'
+        - - Al2O3
+          - '0.3944181151424407191245423641'
+        - - SiO2
+          - '0.07436916227018942627490066895'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -2719,6 +3262,86 @@ observations:
         table: '2'
         note: Sample 307, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.5312127225873698546005569665'
+          - - Al2O3
+            - '0.3944181151424407191245423641'
+          - - SiO2
+            - '0.07436916227018942627490066895'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        published_page: 806
+        table: '2'
+        note: Same-sample analyzed slag composition for sample 307.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '40'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 307.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 307.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '54'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 307.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 307.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '6'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 307.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 307.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -3077,8 +3700,17 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.595601937199582480107347452'
+        - - Al2O3
+          - '0.3560597571198828541295821733'
+        - - SiO2
+          - '0.04833830568053466576307037447'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -3140,6 +3772,86 @@ observations:
         table: '2'
         note: Sample 308, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.595601937199582480107347452'
+          - - Al2O3
+            - '0.3560597571198828541295821733'
+          - - SiO2
+            - '0.04833830568053466576307037447'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        published_page: 806
+        table: '2'
+        note: Same-sample analyzed slag composition for sample 308.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '46'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 308.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 308.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '50'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 308.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 308.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '4'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 308.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 308.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -3498,8 +4210,17 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.536676975647450773020536499'
+        - - Al2O3
+          - '0.4132335901309189826806476901'
+        - - SiO2
+          - '0.05008943422163024429881581061'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -3561,6 +4282,86 @@ observations:
         table: '2'
         note: Sample 309, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.536676975647450773020536499'
+          - - Al2O3
+            - '0.4132335901309189826806476901'
+          - - SiO2
+            - '0.05008943422163024429881581061'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        published_page: 806
+        table: '2'
+        note: Same-sample analyzed slag composition for sample 309.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '40'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 309.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 309.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '56'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 309.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 309.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '4'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 309.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 309.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -3919,8 +4720,17 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.6680450424009776462109398389'
+        - - Al2O3
+          - '0.2857695118573358512203344468'
+        - - SiO2
+          - '0.04618544574168650256872571381'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -3982,6 +4792,86 @@ observations:
         table: '2'
         note: Sample 310, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.6680450424009776462109398389'
+          - - Al2O3
+            - '0.2857695118573358512203344468'
+          - - SiO2
+            - '0.04618544574168650256872571381'
+          amount_basis: mole_fraction
+      locator:
+        page: 2
+        published_page: 806
+        table: '2'
+        note: Same-sample analyzed slag composition for sample 310.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '54'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 310.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 310.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '42'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 310.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 310.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '4'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 310.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: Same-sample analyzed slag composition for sample 310.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -4340,8 +5230,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4968159891736717169274302295'
+        - - Al2O3
+          - '0.2667379122975777791375842427'
+        - - SiO2
+          - '0.08832210751283578780851393939'
+        - - MgO
+          - '0.1481239910159147161264715883'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -4403,6 +5304,106 @@ observations:
         table: '3'
         note: Sample 401, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4968159891736717169274302295'
+          - - Al2O3
+            - '0.2667379122975777791375842427'
+          - - SiO2
+            - '0.08832210751283578780851393939'
+          - - MgO
+            - '0.1481239910159147161264715883'
+          amount_basis: mole_fraction
+      locator:
+        page: 4
+        published_page: 808
+        table: '3'
+        note: Same-sample analyzed slag composition for sample 401.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '42'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 401.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 401.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '41'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 401.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 401.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '8'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 401.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 401.
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '9'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 401.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 401.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -4784,8 +5785,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.5253355660110534367518660361'
+        - - Al2O3
+          - '0.2198374277354920893671958361'
+        - - SiO2
+          - '0.09593004416962933731335058815'
+        - - MgO
+          - '0.1588969620838251365675875399'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -4847,6 +5859,106 @@ observations:
         table: '3'
         note: Sample 402, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.5253355660110534367518660361'
+          - - Al2O3
+            - '0.2198374277354920893671958361'
+          - - SiO2
+            - '0.09593004416962933731335058815'
+          - - MgO
+            - '0.1588969620838251365675875399'
+          amount_basis: mole_fraction
+      locator:
+        page: 4
+        published_page: 808
+        table: '3'
+        note: Same-sample analyzed slag composition for sample 402.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '46'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 402.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 402.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '35'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 402.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 402.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '9'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 402.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 402.
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '10'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 402.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 402.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -5228,8 +6340,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4639977993559413015545212061'
+        - - Al2O3
+          - '0.3089191084865355381912054897'
+        - - SiO2
+          - '0.0911707387043821754897370303'
+        - - MgO
+          - '0.1359123534531409847645362741'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -5291,6 +6414,106 @@ observations:
         table: '3'
         note: Sample 403, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4639977993559413015545212061'
+          - - Al2O3
+            - '0.3089191084865355381912054897'
+          - - SiO2
+            - '0.0911707387043821754897370303'
+          - - MgO
+            - '0.1359123534531409847645362741'
+          amount_basis: mole_fraction
+      locator:
+        page: 4
+        published_page: 808
+        table: '3'
+        note: Same-sample analyzed slag composition for sample 403.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '38'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 403.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 403.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '46'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 403.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 403.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '8'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 403.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 403.
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '8'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 403.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 403.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -5672,8 +6895,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.5105573728165441986241951077'
+        - - Al2O3
+          - '0.2742710719426408815667673972'
+        - - SiO2
+          - '0.06649063941106280090611673961'
+        - - MgO
+          - '0.1486809158297521189029207547'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -5735,6 +6969,106 @@ observations:
         table: '3'
         note: Sample 404, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.5105573728165441986241951077'
+          - - Al2O3
+            - '0.2742710719426408815667673972'
+          - - SiO2
+            - '0.06649063941106280090611673961'
+          - - MgO
+            - '0.1486809158297521189029207547'
+          amount_basis: mole_fraction
+      locator:
+        page: 4
+        published_page: 808
+        table: '3'
+        note: Same-sample analyzed slag composition for sample 404.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '43'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 404.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 404.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '42'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 404.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 404.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '6'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 404.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 404.
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '9'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 404.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 404.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -6116,8 +7450,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.5323268667008165318153765062'
+        - - Al2O3
+          - '0.2418570590541902835031925354'
+        - - SiO2
+          - '0.06480447056350676777467662888'
+        - - MgO
+          - '0.1610116036814864169067543293'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -6179,6 +7524,106 @@ observations:
         table: '3'
         note: Sample 405, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.5323268667008165318153765062'
+          - - Al2O3
+            - '0.2418570590541902835031925354'
+          - - SiO2
+            - '0.06480447056350676777467662888'
+          - - MgO
+            - '0.1610116036814864169067543293'
+          amount_basis: mole_fraction
+      locator:
+        page: 4
+        published_page: 808
+        table: '3'
+        note: Same-sample analyzed slag composition for sample 405.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '46'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 405.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 405.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '38'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 405.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 405.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '6'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 405.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 405.
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '10'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 405.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 405.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -6560,8 +8005,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.441557236633325591464901627'
+        - - Al2O3
+          - '0.3305485093542116567344213541'
+        - - SiO2
+          - '0.05723842471314450519458145793'
+        - - MgO
+          - '0.1706558292993182466060955605'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -6623,6 +8079,106 @@ observations:
         table: '3'
         note: Sample 406, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.441557236633325591464901627'
+          - - Al2O3
+            - '0.3305485093542116567344213541'
+          - - SiO2
+            - '0.05723842471314450519458145793'
+          - - MgO
+            - '0.1706558292993182466060955605'
+          amount_basis: mole_fraction
+      locator:
+        page: 4
+        published_page: 808
+        table: '3'
+        note: Same-sample analyzed slag composition for sample 406.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '36'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 406.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 406.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '49'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 406.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 406.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '5'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 406.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 406.
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '10'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 406.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 406.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -7004,8 +8560,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4938984640269796698511181606'
+        - - Al2O3
+          - '0.3047658262798825315366589737'
+        - - SiO2
+          - '0.03372937050970662301182568165'
+        - - MgO
+          - '0.167606339183431175600397184'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -7067,6 +8634,106 @@ observations:
         table: '3'
         note: Sample 407, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4938984640269796698511181606'
+          - - Al2O3
+            - '0.3047658262798825315366589737'
+          - - SiO2
+            - '0.03372937050970662301182568165'
+          - - MgO
+            - '0.167606339183431175600397184'
+          amount_basis: mole_fraction
+      locator:
+        page: 4
+        published_page: 808
+        table: '3'
+        note: Same-sample analyzed slag composition for sample 407.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '41'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 407.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 407.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '46'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 407.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 407.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '3'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 407.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 407.
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '10'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 407.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 407.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -7448,8 +9115,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4504414229861725414334535454'
+        - - Al2O3
+          - '0.3578440344932946409300329079'
+        - - SiO2
+          - '0.03503404134946046837731539342'
+        - - MgO
+          - '0.1566805011710723492591981528'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -7511,6 +9189,106 @@ observations:
         table: '3'
         note: Sample 408, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4504414229861725414334535454'
+          - - Al2O3
+            - '0.3578440344932946409300329079'
+          - - SiO2
+            - '0.03503404134946046837731539342'
+          - - MgO
+            - '0.1566805011710723492591981528'
+          amount_basis: mole_fraction
+      locator:
+        page: 4
+        published_page: 808
+        table: '3'
+        note: Same-sample analyzed slag composition for sample 408.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '36'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 408.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 408.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '52'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 408.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 408.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '3'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 408.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 408.
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '9'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 408.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 408.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -7892,8 +9670,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.5334595964770939761953097252'
+        - - Al2O3
+          - '0.2738375028120362717953048243'
+        - - SiO2
+          - '0.04425702044267800146153726729'
+        - - MgO
+          - '0.148445880268191750547848183'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -7955,6 +9744,106 @@ observations:
         table: '3'
         note: Sample 409, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.5334595964770939761953097252'
+          - - Al2O3
+            - '0.2738375028120362717953048243'
+          - - SiO2
+            - '0.04425702044267800146153726729'
+          - - MgO
+            - '0.148445880268191750547848183'
+          amount_basis: mole_fraction
+      locator:
+        page: 4
+        published_page: 808
+        table: '3'
+        note: Same-sample analyzed slag composition for sample 409.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '45'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 409.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 409.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '42'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 409.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 409.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '4'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 409.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 409.
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '9'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 409.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 409.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -8336,8 +10225,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4734866279629079005922839712'
+        - - Al2O3
+          - '0.2734334451129316834901368354'
+        - - SiO2
+          - '0.08838343503578712350896808773'
+        - - MgO
+          - '0.164696491888373292408611106'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -8399,6 +10299,106 @@ observations:
         table: '3'
         note: Sample 410, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4734866279629079005922839712'
+          - - Al2O3
+            - '0.2734334451129316834901368354'
+          - - SiO2
+            - '0.08838343503578712350896808773'
+          - - MgO
+            - '0.164696491888373292408611106'
+          amount_basis: mole_fraction
+      locator:
+        page: 4
+        published_page: 808
+        table: '3'
+        note: Same-sample analyzed slag composition for sample 410.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '40'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 410.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 410.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '42'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 410.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 410.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '8'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 410.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 410.
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '10'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 410.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 410.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -8780,8 +10780,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.5502590352376673335964846027'
+        - - Al2O3
+          - '0.231806944353539694741724641'
+        - - SiO2
+          - '0.1201974272856057673378909798'
+        - - MgO
+          - '0.09773659312318720432389977632'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -8843,6 +10854,106 @@ observations:
         table: '3'
         note: Sample 411, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.5502590352376673335964846027'
+          - - Al2O3
+            - '0.231806944353539694741724641'
+          - - SiO2
+            - '0.1201974272856057673378909798'
+          - - MgO
+            - '0.09773659312318720432389977632'
+          amount_basis: mole_fraction
+      locator:
+        page: 4
+        published_page: 808
+        table: '3'
+        note: Same-sample analyzed slag composition for sample 411.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '47'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 411.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 411.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '36'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 411.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 411.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '11'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 411.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 411.
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '6'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 411.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 411.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value
@@ -9224,8 +11335,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.5492137199927348388824650182'
+        - - Al2O3
+          - '0.195081663976718885987866096'
+        - - SiO2
+          - '0.1601860019474757538846293397'
+        - - MgO
+          - '0.09551861408307052124503954564'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000000000044583'
@@ -9287,6 +11409,106 @@ observations:
         table: '3'
         note: Sample 412, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity
           retained; source-level equation/activity inconsistency is recorded in the method context.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.5492137199927348388824650182'
+          - - Al2O3
+            - '0.195081663976718885987866096'
+          - - SiO2
+            - '0.1601860019474757538846293397'
+          - - MgO
+            - '0.09551861408307052124503954564'
+          amount_basis: mole_fraction
+      locator:
+        page: 4
+        published_page: 808
+        table: '3'
+        note: Same-sample analyzed slag composition for sample 412.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '48'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 412.
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 412.
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '31'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 412.
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 412.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '15'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 412.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 412.
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '6'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 412.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: Same-sample analyzed slag composition for sample 412.
+        output_unit: mole_fraction
+        references: []
     fO2_Pa:
       state:
         tag: value

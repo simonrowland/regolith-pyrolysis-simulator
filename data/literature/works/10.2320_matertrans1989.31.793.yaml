@@ -9,8 +9,14 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
     files:
+    - asset_id: pdf:takeda-1990-sn-slag-matertrans
+      role: pdf
+      path: raw/takeda-1990-sn-slag-matertrans/takeda-1990-sn-slag-matertrans.pdf
+      sha256:
+        tag: value
+        value: 5293bd7b22d21f3c6096d5287108934ad0959689251c17679ab16672c371feae
     - asset_id: pdftotext:takeda-1990-sn-slag-matertrans
       role: pdftotext
       path: text/takeda-1990-sn-slag-matertrans

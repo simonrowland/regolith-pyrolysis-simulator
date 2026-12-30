@@ -8,8 +8,14 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
     files:
+    - asset_id: pdf:zagrtdenov-2025-chromite-magnesiochromite-dataset
+      role: pdf
+      path: raw/zagrtdenov-2025-chromite-magnesiochromite-dataset/zagrtdenov-2025-chromite-magnesiochromite-dataset.pdf
+      sha256:
+        tag: value
+        value: ce7d52987dce1de393953fe182c26537399ceb670bade5c12c4d08e101e3377a
     - asset_id: unknown:zagrtdenov-2025-chromite-magnesiochromite-dataset
       role: pdftotext
       path: unknown

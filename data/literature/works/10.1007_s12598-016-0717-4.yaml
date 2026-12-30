@@ -9,14 +9,14 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
     files:
-    - asset_id: pdftotext:wang-2017-sodium-stannate-formation-emf
-      role: pdftotext
-      path: text/wang-2017-sodium-stannate-formation-emf
+    - asset_id: pdf:wang-2017-sodium-stannate-formation-emf
+      role: pdf
+      path: raw/wang-2017-sodium-stannate-formation-emf/wang-2017-sodium-stannate-formation-emf.pdf
       sha256:
-        tag: unknown
-        reason: INDEX does not give text sha256
+        tag: value
+        value: 6995960ac2e2f8b12b6a8ee4269c4722aaea5712bd20a5f94ae900891b03af26
     - asset_id: unknown:wang-2017-sodium-stannate-formation-emf
       role: pdftotext
       path: unknown

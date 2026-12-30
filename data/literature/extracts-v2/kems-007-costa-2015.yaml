@@ -12664,8 +12664,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -12712,7 +12723,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1720.79:h=87272e2b1286
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1720.79:h=87272e2b1286
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -12732,6 +12755,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(1240.0,1169.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -12811,6 +12856,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1727.28:h=6ab81f795d2f
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -12868,8 +12920,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -12916,7 +12979,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1727.28:h=6ab81f795d2f
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1727.28:h=6ab81f795d2f
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -12936,6 +13011,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(1223.0,1154.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -13015,6 +13112,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1734.21:h=cc0d7abcec19
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -13072,8 +13176,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -13120,7 +13235,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1734.21:h=cc0d7abcec19
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1734.21:h=cc0d7abcec19
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -13140,6 +13267,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(1205.0,1136.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -13219,6 +13368,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1743.93:h=1494e6bb6e58
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -13276,8 +13432,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -13324,7 +13491,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1743.93:h=1494e6bb6e58
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1743.93:h=1494e6bb6e58
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -13344,6 +13523,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(1180.0,1118.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -13423,6 +13624,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1751.78:h=6b7626c4b3bc
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -13480,8 +13688,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -13528,7 +13747,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1751.78:h=6b7626c4b3bc
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1751.78:h=6b7626c4b3bc
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -13548,6 +13779,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(1160.0,1110.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -13627,6 +13880,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1758.11:h=c15800c8872b
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -13684,8 +13944,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -13732,7 +14003,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1758.11:h=c15800c8872b
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1758.11:h=c15800c8872b
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -13752,6 +14035,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(1144.0,1098.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -13831,6 +14136,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1768.09:h=4772968f55e1
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -13888,8 +14200,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -13936,7 +14259,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1768.09:h=4772968f55e1
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1768.09:h=4772968f55e1
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -13956,6 +14291,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(1119.0,1083.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -14035,6 +14392,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1778.19:h=706657490484
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -14092,8 +14456,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -14140,7 +14515,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1778.19:h=706657490484
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1778.19:h=706657490484
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -14160,6 +14547,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(1094.0,1068.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -14239,6 +14648,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1789.23:h=978b9a718636
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -14296,8 +14712,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -14344,7 +14771,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1789.23:h=978b9a718636
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1789.23:h=978b9a718636
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -14364,6 +14803,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(1067.0,1054.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -14443,6 +14904,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1805.84:h=deac1333a2cb
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -14500,8 +14968,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -14548,7 +15027,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1805.84:h=deac1333a2cb
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1805.84:h=deac1333a2cb
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -14568,6 +15059,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(1027.0,1030.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -14647,6 +15160,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1820.2:h=43476bfb10ce
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -14704,8 +15224,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -14752,7 +15283,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1820.2:h=43476bfb10ce
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1820.2:h=43476bfb10ce
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -14772,6 +15315,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(993.0,1008.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -14851,6 +15416,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1836.52:h=ce04fbf10d08
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -14908,8 +15480,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -14956,7 +15539,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1836.52:h=ce04fbf10d08
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1836.52:h=ce04fbf10d08
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -14976,6 +15571,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(955.0,982.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -15055,6 +15672,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1846.99:h=e6a0140b8119
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -15112,8 +15736,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -15160,7 +15795,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1846.99:h=e6a0140b8119
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1846.99:h=e6a0140b8119
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -15180,6 +15827,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(931.0,966.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -15259,6 +15928,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1858.45:h=a6ea6af3f64b
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -15316,8 +15992,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -15364,7 +16051,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1858.45:h=a6ea6af3f64b
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1858.45:h=a6ea6af3f64b
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -15384,6 +16083,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(905.0,951.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -15463,6 +16184,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1868.27:h=67a97e9df462
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -15520,8 +16248,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -15568,7 +16307,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1868.27:h=67a97e9df462
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1868.27:h=67a97e9df462
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -15588,6 +16339,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(883.0,936.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -15667,6 +16440,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1881.82:h=5973498ba899
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -15724,8 +16504,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -15772,7 +16563,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1881.82:h=5973498ba899
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1881.82:h=5973498ba899
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -15792,6 +16595,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(853.0,919.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -15871,6 +16696,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1890.51:h=0809a4063d82
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -15928,8 +16760,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -15976,7 +16819,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1890.51:h=0809a4063d82
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1890.51:h=0809a4063d82
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -15996,6 +16851,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(834.0,905.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -16075,6 +16952,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1898.35:h=af7c7e0ffbf3
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -16132,8 +17016,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -16180,7 +17075,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1898.35:h=af7c7e0ffbf3
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1898.35:h=af7c7e0ffbf3
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -16200,6 +17107,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(817.0,893.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -16279,6 +17208,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1907.19:h=fa7d70855b6e
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -16336,8 +17272,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -16384,7 +17331,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1907.19:h=fa7d70855b6e
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1907.19:h=fa7d70855b6e
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -16404,6 +17363,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(798.0,881.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -16483,6 +17464,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1913.28:h=4160295c755f
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::pressure_re_comparator
@@ -16540,8 +17528,19 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+        components:
+        - - MgO
+          - '0.6'
+        - - FeO
+          - '0.066666666667'
+        - - SiO2
+          - '0.333333333333'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -16588,7 +17587,19 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record is a plotted series; migration emits
           one child observation per marker
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_flagged_less_reliable: flag=Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol% and the balance
+      forsterite. Solid olivine starting charge only, with no measured in-run composition.'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1913.28:h=4160295c755f
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-007-costa-2015::costa_2015_mg_partial_pressure_re_piacente_comparator::T=1913.28:h=4160295c755f
   source_id: kems-007-costa-2015
   locator:
     page: 9
@@ -16608,6 +17619,28 @@ observations:
         figure: van't Hoff plot of the main species vaporized from the olivine samples (unnumbered figure caption)
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); digitized marker center pixel=(785.0,870.0)
           at 300 dpi; pixel uncertainty +/-(11.0,11.0) px
+    composition:
+      state:
+        tag: value
+        value:
+          basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+          components:
+          - - MgO
+            - '0.6'
+          - - FeO
+            - '0.066666666667'
+          - - SiO2
+            - '0.333333333333'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 9
+        pdf_page_index: 8
+        figure: van't Hoff plot, panel C
+        note: Costa and Jacobson attribute the Re-cell triangles to kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+          and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4 + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided
+          by 3.
   derivation:
     relation: identity:Pa
     inputs:
@@ -16687,6 +17720,13 @@ observations:
       comparator
     fit_equations_printed_beside_plot: not digitized; only marker points are extracted
     printed_calibration: Au melting point temperature calibration is printed; no pressure calibration is printed
+    measured_condensed_form:
+      state: crystalline
+      polymorph_name: olivine
+      solution_character: solid_solution
+      basis: mixed_evidence
+      note: Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa PDF p. 10 at assumed Fa mole fraction 0.10.
+        The labelled 1788–1852 °C interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
     printed_phase: gas
 - observation_id: kems-007-costa-2015::costa_2015_mg_siO_ion_intensity_ratio_digitized::T=1854.06:h=014b5fea1077
   experiment_id: a0a717aca2ebe8d209b17f883521efc828bd737ee63ca1fb99e23743c79ddeab::experiment::ratio_temperature_dependence

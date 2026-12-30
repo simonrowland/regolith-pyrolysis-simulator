@@ -10,8 +10,14 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
     files:
+    - asset_id: pdf:borisov-veksler-2021-k-fe-supplement
+      role: pdf
+      path: raw/borisov-veksler-2021-k-fe-supplement/borisov-veksler-2021-k-fe-supplement.pdf
+      sha256:
+        tag: value
+        value: 651581f1e05d899362e5d4ad933c9afff325905e87074b135255654b5d354f38
     - asset_id: unknown:borisov-veksler-2021-k-fe-supplement
       role: pdftotext
       path: unknown

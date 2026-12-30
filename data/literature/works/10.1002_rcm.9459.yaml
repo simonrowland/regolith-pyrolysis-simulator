@@ -10,8 +10,14 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
     files:
+    - asset_id: pdf:stolyarova-vorozhtcov-lopatin-2023-sro-al2o3-kems-supplement
+      role: pdf
+      path: raw/stolyarova-vorozhtcov-lopatin-2023-sro-al2o3-kems-supplement/stolyarova-vorozhtcov-lopatin-2023-sro-al2o3-kems-supplement.pdf
+      sha256:
+        tag: value
+        value: f251c8ed21e7f6661131c87aa74b14e4924b76f38b0fa0e181d6dbb09f17978d
     - asset_id: unknown:stolyarova-vorozhtcov-lopatin-2023-sro-al2o3-kems-supplement
       role: pdftotext
       path: unknown

@@ -10,8 +10,14 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
     files:
+    - asset_id: pdf:shilov-2025-sro-al2o3-sio2-kems-supplement
+      role: pdf
+      path: raw/shilov-2025-sro-al2o3-sio2-kems-supplement/shilov-2025-sro-al2o3-sio2-kems-supplement.pdf
+      sha256:
+        tag: value
+        value: 972d352db19cb03a00bb655a0bfd8cea90e914d56cc22346cc1cd8f71dfbd360
     - asset_id: unknown:shilov-2025-sro-al2o3-sio2-kems-supplement
       role: pdftotext
       path: unknown
