@@ -1,10 +1,12 @@
 """Source-owned declarations for narrowly scoped reader behaviour."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Callable
 
-from simulator.battery.enums import Phase
+from simulator.battery.enums import Phase, Quantity
+from simulator.battery.records import StatedDefault, as_decimal
 from simulator.reference_data.robie_hemingway_fisher_1978_usgs_b1452_loader import (
     SOURCE_ID as B1452_SOURCE_ID,
 )
@@ -36,6 +38,16 @@ class SourceRule:
     notice: str | None = None
 
 
+@dataclass(frozen=True)
+class QuantityLabelMapping:
+    """A source's own quantity label restated as a standard quantity."""
+
+    updates: Mapping[str, Any] = field(default_factory=dict)
+    apparent_gas: str | None = None
+    stated_default: StatedDefault | None = None
+
+
+BEYER_1980_SOURCE_ID = "beyer-brown-ferrante-1980-kalo2-thermodynamics"
 DISTIN_SOURCE_ID = "distin-1971-ferrous-silicate-melts"
 HASHIMOTO_RESIDUE_PREDICTOR = "hashimoto"
 SOSSI_RESIDUE_PREDICTOR = "sossi"
@@ -44,6 +56,7 @@ NEUMAN_2026_SOURCE_ID = "neuman-2026-levitation-k-isotopes"
 ZHANG_2021_SOURCE_ID = "zhang-2021-acsesc-si"
 RICHTER_RESIDUE_PREDICTOR = "richter_cai"
 MAVROGENES_SOURCE_ID = "mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas"
+POWELL_1971_SOURCE_ID = "powell-1971-alkali-sulfate-metasilicate-vapour"
 KEMS_137_SOURCE_ID = "kems-137-bischof-2023"
 B677_SOURCE_ID = "pankratz-1984-usbm-b677"
 B592_SOURCE_ID = "kelley-king-1961-usbm-b592"
@@ -97,7 +110,92 @@ def _b677_element_reference_resolver(
     return True, reactant.species
 
 
+def _powell_1971_label_mapping(
+    values: Mapping[str, Any], formula: str
+) -> QuantityLabelMapping:
+    gas = values.get("assumed_vapour_species")
+    mass = values.get("assumed_vapour_molecular_weight_g_mol")
+    if not (
+        values.get("quantity") == "apparent_knudsen_pressure_assumed_mw"
+        and (gas or mass)
+        and "apparent_pressure_torr" in values
+    ):
+        return QuantityLabelMapping()
+    # P′ is the author's single-gas equivalent of the measured flux.
+    apparent_gas = gas or f"{formula}(g)"
+    return QuantityLabelMapping(
+        updates={
+            "quantity": Quantity.P_PARTIAL.value,
+            "gas_species": apparent_gas,
+            "P": values["apparent_pressure_torr"],
+        },
+        apparent_gas=apparent_gas,
+        stated_default=StatedDefault(
+            axis="vapour_species",
+            assumed_value=apparent_gas,
+            original_reason="Apparent Knudsen P′ is not a measured partial pressure",
+            basis=(
+                f"Powell single-gas weight-loss reduction ({mass} g/mol)"
+                if mass else "Powell assumed vapour species"
+            ),
+        ),
+    )
+
+
+def _beyer_1980_label_mapping(
+    values: Mapping[str, Any], formula: str
+) -> QuantityLabelMapping:
+    del formula
+    if values.get("quantity") == "entropy_increment_from_S0":
+        return QuantityLabelMapping(
+            updates={"quantity": Quantity.S.value},
+            stated_default=StatedDefault(
+                axis="entropy_reference",
+                assumed_value="S(0) = 0 J/mol/K",
+                original_reason="Table 3 prints S(T) − S(0)",
+                basis="Third law for ordered crystalline KAlO2 (JANAF convention)",
+            ),
+        )
+    if values.get("quantity") != "enthalpy_increment_from_H0":
+        return QuantityLabelMapping()
+    # Rebase the same Table 3 column before the usual J/mol conversion.
+    points = values["points"]
+    reference = Decimal("298.15")
+    anchors = [p for p in points if as_decimal(p["T_K"]) == reference]
+    if len(anchors) != 1:
+        return QuantityLabelMapping()
+    anchor = as_decimal(anchors[0]["value"])
+    return QuantityLabelMapping(
+        updates={
+            "quantity": Quantity.H_MINUS_H298.value,
+            "reference_temperature_K": str(reference),
+            "points": [
+                dict(p, value=str(as_decimal(p["value"]) - anchor)) for p in points
+            ],
+            "derivation": {
+                **values["derivation"],
+                "relation": (
+                    f"{values['derivation']['relation']} Subtract Table 3 "
+                    f"H({reference} K) − H(0) = {anchor} J/mol from H(T) − H(0)."
+                ),
+            },
+        }
+    )
+
+
 SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
+    POWELL_1971_SOURCE_ID: {
+        "quantity_label_mapping": SourceRule(
+            _powell_1971_label_mapping,
+            "Powell (1971) reduces weight loss to an apparent pressure of one assumed gas",
+        ),
+    },
+    BEYER_1980_SOURCE_ID: {
+        "quantity_label_mapping": SourceRule(
+            _beyer_1980_label_mapping,
+            "Beyer, Brown & Ferrante (1980) Table 3 prints increments from 0 K",
+        ),
+    },
     ELIEZER_HOWALD_1978_SOURCE_ID: {
         "liquid_silica_activity_reference_default": SourceRule(
             True,
@@ -405,6 +503,17 @@ def declared_static_oxygen_partial_pressure(
     if not isinstance(rule.value, Decimal):
         raise TypeError(f"{source_id}: static oxygen partial pressure is not Decimal")
     return rule.value, rule.reason
+
+
+def declared_quantity_label_mapping(
+    source_id: str | None, values: Mapping[str, Any], formula: str
+) -> QuantityLabelMapping:
+    rule = SOURCE_DECLARATIONS.get(source_id or "", {}).get("quantity_label_mapping")
+    if rule is None:
+        return QuantityLabelMapping()
+    if not callable(rule.value):
+        raise TypeError(f"{source_id}: quantity label mapping is not callable")
+    return rule.value(values, formula)
 
 
 def declared_residue_predictor(source_id: str | None) -> str | None:

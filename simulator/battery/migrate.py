@@ -96,6 +96,7 @@ from simulator.battery.source_declarations import (
     SOURCE_DECLARATIONS,
     compilation_formation_basis_reason,
     compilation_formation_pressure,
+    declared_quantity_label_mapping,
 )
 from simulator.source_ids import RICHTER_CAI_SOURCE_ID, SOSSI_FEGLEY_SOURCE_ID
 from simulator.battery.oxygen_identity import (
@@ -28541,63 +28542,10 @@ class Migrator:
         source_notices = tuple(
             _notice_from_plain(notice) for notice in (obs.get("notices") or ())
         )
-        apparent_gas = None
-        comparison_default = None
-        if source_id == "powell-1971-alkali-sulfate-metasilicate-vapour":
-            gas = values.get("assumed_vapour_species")
-            mass = values.get("assumed_vapour_molecular_weight_g_mol")
-            if (
-                values.get("quantity") == "apparent_knudsen_pressure_assumed_mw"
-                and (gas or mass)
-                and "apparent_pressure_torr" in values
-            ):
-                # P′ is the author's single-gas equivalent of the measured flux.
-                apparent_gas = gas or f"{formula}(g)"
-                values.update(
-                    quantity=Quantity.P_PARTIAL.value,
-                    gas_species=apparent_gas,
-                    P=values["apparent_pressure_torr"],
-                )
-                comparison_default = StatedDefault(
-                    axis="vapour_species",
-                    assumed_value=apparent_gas,
-                    original_reason="Apparent Knudsen P′ is not a measured partial pressure",
-                    basis=(
-                        f"Powell single-gas weight-loss reduction ({mass} g/mol)"
-                        if mass else "Powell assumed vapour species"
-                    ),
-                )
-        elif source_id == "beyer-brown-ferrante-1980-kalo2-thermodynamics":
-            if values.get("quantity") == "entropy_increment_from_S0":
-                values["quantity"] = Quantity.S.value
-                comparison_default = StatedDefault(
-                    axis="entropy_reference",
-                    assumed_value="S(0) = 0 J/mol/K",
-                    original_reason="Table 3 prints S(T) − S(0)",
-                    basis="Third law for ordered crystalline KAlO2 (JANAF convention)",
-                )
-            elif values.get("quantity") == "enthalpy_increment_from_H0":
-                # Rebase the same Table 3 column before the usual J/mol conversion.
-                points = values["points"]
-                reference = Decimal("298.15")
-                anchors = [p for p in points if as_decimal(p["T_K"]) == reference]
-                if len(anchors) == 1:
-                    anchor = as_decimal(anchors[0]["value"])
-                    values.update(
-                        quantity=Quantity.H_MINUS_H298.value,
-                        reference_temperature_K=str(reference),
-                        points=[
-                            dict(p, value=str(as_decimal(p["value"]) - anchor))
-                            for p in points
-                        ],
-                        derivation={
-                            **values["derivation"],
-                            "relation": (
-                                f"{values['derivation']['relation']} Subtract Table 3 "
-                                f"H({reference} K) − H(0) = {anchor} J/mol from H(T) − H(0)."
-                            ),
-                        },
-                    )
+        label_mapping = declared_quantity_label_mapping(source_id, values, formula)
+        values.update(label_mapping.updates)
+        apparent_gas = label_mapping.apparent_gas
+        comparison_default = label_mapping.stated_default
         if comparison_default is not None:
             source_notices += (
                 Notice(
