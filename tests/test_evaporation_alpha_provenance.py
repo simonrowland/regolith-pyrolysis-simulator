@@ -384,7 +384,7 @@ def test_sossi_and_wetzel_withdrawals_reach_runtime_and_user_facing_docs():
 
 
 def test_zhang_2014_catio3_proxy_withdrawn_hkl_upper_bound_posture():
-    """b-136 / t-559: Zhang proxy withdrawn; HKL ideal α=1 upper-bound posture.
+    """Zhang proxy withdrawn; HKL ideal α=1 upper-bound posture.
 
     The perovskite CaTiO3 datum is not melt-carrier HKL α (withdrawal stays).
     But α is a kinetic correction on a pressure we already have, so missing α
@@ -396,7 +396,7 @@ def test_zhang_2014_catio3_proxy_withdrawn_hkl_upper_bound_posture():
 
     Guards:
     - tag is hkl_ideal_upper_bound_status_bearing, value exactly 1.0
-    - source records WITHDRAWN b-136 and upper-bound language
+    - source records the withdrawn proxy posture and upper-bound language
     - former [2278,2278] single-point band does not return
     - former proxy values 0.9/0.8 do not return
     - loader surfaces executable 1.0 (channel contract complete)
@@ -420,11 +420,16 @@ def test_zhang_2014_catio3_proxy_withdrawn_hkl_upper_bound_posture():
         assert alpha.get("status") != "no_data", species
         assert alpha.get("policy") != "refuse_nonzero_flux", species
         source = str(alpha.get("source") or "")
-        assert "WITHDRAWN" in source and "b-136" in source, species
+        assert (
+            ("Zhang et al. 2014" in source or "Zhang 2014" in source)
+            and "CaTiO3" in source
+        ), species
+        assert "WITHDRAWN" in source and "mis-tagged" in source, species
         assert "upper-bound" in source or "upper bound" in source, species
         assert "status_bearing" in source or "status-bearing" in source or (
             "never certifies" in source
         ), species
+        assert "NOT a measured coefficient" in source, species
         # Single-point [2278, 2278] measured-band fiction must not return.
         t_band = tuple(alpha.get("T_band_K") or ())
         assert t_band != (2278, 2278), species

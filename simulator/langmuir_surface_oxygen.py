@@ -1335,7 +1335,7 @@ def _solve_or_refuse(
         _load_evaporation_alpha_by_species,
     )
 
-    alphas = _load_evaporation_alpha_by_species(dict(legacy_catalog or {}))
+    alphas = _load_evaporation_alpha_by_species(dict(rows))
     from simulator.vacuum_oxygen_balance import (
         _OXYGEN_GAS_ALPHA,
         _OXYGEN_GAS_ALPHA_SOURCE,
