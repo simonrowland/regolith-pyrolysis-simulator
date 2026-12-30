@@ -219,3 +219,36 @@ def test_doped_air_charges_use_total_element_and_disclose_basis():
         assert 2 * amounts[oxide] * _formula_molar_mass(element) == pytest.approx(Decimal("0.5"))
         scored[element] += 1
     assert scored == {"Fe": 5, "V": 4}
+
+
+def test_air_valence_predictions_require_disclosed_defaults(monkeypatch):
+    from simulator.battery import fo2_ladder
+    from simulator.battery.enums import Engine
+    from simulator.battery.score import ScoreContext, compile_residual, predict_with_engine
+
+    result = _migrate().result
+    context = ScoreContext(result.works, result.experiments, result.observations)
+
+    def check_scores():
+        for row in result.observations.values():
+            if not row.identity.composition.is_value:
+                continue
+            prediction = predict_with_engine(
+                Engine.INTERNAL_ANALYTICAL, row, isolated=False,
+                experiment=result.experiments[row.experiment_id],
+            )
+            residual, _ = compile_residual(
+                row, Engine.INTERNAL_ANALYTICAL, context=context, prediction=prediction,
+                comparison_ids={row.observation_id},
+            )
+            assert residual.numeric is not None, "missing valence score"
+            for record in (prediction, residual):
+                reasons = [n.reason for n in record.notices]
+                assert sum("24.88 ppm" in s for s in reasons) == 1
+                assert any("ambient_air_default" in s for s in reasons)
+                assert any("stated_default_total_pressure" in s for s in reasons)
+
+    check_scores()
+    monkeypatch.setattr(fo2_ladder, "valence_pressure_defaults", lambda *args: (False, None))
+    with pytest.raises(AssertionError, match="missing valence score"):
+        check_scores()
