@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
+from copy import deepcopy
 from dataclasses import dataclass, field
 from functools import lru_cache
 from importlib import metadata
@@ -1292,6 +1293,34 @@ def _reraise_cached_openimcc_refusal(payload: Any) -> None:
         raise refusal_class(detail)
 
 
+def _solve_request(composition_mol, temperature_K, composition_kg, pack,
+                   allow_extrapolation, allow_out_of_envelope):
+    try:
+        return _evaluate_uncached(
+            composition_mol=composition_mol,
+            temperature_K=temperature_K,
+            composition_kg=composition_kg,
+            pack=pack,
+            allow_extrapolation=allow_extrapolation,
+            allow_out_of_envelope=allow_out_of_envelope,
+        ).to_hot()
+    except Exception as exc:
+        payload = _cacheable_openimcc_refusal_payload(exc)
+        if payload is None:
+            raise
+        return payload
+
+
+@lru_cache(maxsize=8)
+def _solve_molar(items, temperature_hex, pack, pack_version, pack_digest,
+                 allow_extrapolation, allow_out_of_envelope):
+    return _solve_request(
+        {name: float.fromhex(value) for name, value in items},
+        float.fromhex(temperature_hex), None, pack,
+        allow_extrapolation, allow_out_of_envelope,
+    )
+
+
 def _evaluate_with_timeout(
     composition_mol: Mapping[str, float] | None = None,
     temperature_K: float | None = None,
@@ -1314,21 +1343,21 @@ def _evaluate_with_timeout(
         allow_extrapolation=allow_extrapolation,
         allow_out_of_envelope=allow_out_of_envelope,
     )
+
     def solve() -> Any:
-        try:
-            return _evaluate_uncached(
-                composition_mol=composition_mol,
-                temperature_K=temperature_K,
-                composition_kg=composition_kg,
-                pack=pack,
-                allow_extrapolation=allow_extrapolation,
-                allow_out_of_envelope=allow_out_of_envelope,
-            ).to_hot()
-        except Exception as exc:
-            payload = _cacheable_openimcc_refusal_payload(exc)
-            if payload is None:
-                raise
-            return payload
+        from simulator.engine_cache import _CACHE_BYPASSED
+
+        if composition_mol is None or temperature_K is None or _CACHE_BYPASSED.get():
+            return _solve_request(composition_mol, temperature_K, composition_kg, pack,
+                                  allow_extrapolation, allow_out_of_envelope)
+        loaded = _load_pack(request["pack"])
+        # Keep the engine lookup and its counters outside this reuse boundary.
+        # Only the private hot payload is shared, never its nested dictionaries.
+        return deepcopy(_solve_molar(
+            tuple((name, float(value).hex()) for name, value in composition_mol.items()),
+            float(temperature_K).hex(), request["pack"], loaded.version,
+            _pack_digest(loaded), allow_extrapolation, allow_out_of_envelope,
+        ))
 
     payload = cached_engine_call(
         "openimcc",

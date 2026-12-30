@@ -705,9 +705,17 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "carries_disclosure": False,
         "how": 'Liquid-standard offset, no vapour law. Its own extrapolation notice is part of the value, and failures raise uncached.',
     },
+    'lru:simulator/melt_backend/openimcc_bridge.py:_solve_molar': {
+        "path": 'simulator/melt_backend/openimcc_bridge.py',
+        "line": 1315,
+        "kind": 'lru',
+        "name": '_solve_molar',
+        "carries_disclosure": False,
+        "how": 'Melt activities and typed refusals only. The vapour law runs downstream.',
+    },
     'lru:simulator/melt_backend/openimcc_bridge.py:_load_pack': {
         "path": 'simulator/melt_backend/openimcc_bridge.py',
-        "line": 970,
+        "line": 971,
         "kind": 'lru',
         "name": '_load_pack',
         "carries_disclosure": False,
