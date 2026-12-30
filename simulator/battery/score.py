@@ -3251,13 +3251,6 @@ _REFERENCE_POLYMORPH_REFUSAL_REASONS = frozenset(
         FEO1_5_OUTSIDE_HEMATITE_FIELD_REASON,
     }
 )
-# a(MO1.5) = a(M2O3)^(1/2) on the dimer's crystal. NaO0.5 is not in this
-# map: the ruling names Al, Cr, and Fe only.
-_ONE_CATION_OXIDE_DIMER = {
-    "AlO1.5": "Al2O3",
-    "CrO1.5": "Cr2O3",
-    "FeO1.5": "Fe2O3",
-}
 _QUENCH_OR_METASTABLE_WORD = re.compile(
     r"\b(?:quench(?:ed|ing)?|metastable)\b",
     re.IGNORECASE,
@@ -3388,6 +3381,24 @@ def _feo1_5_hematite_field_refusal(
     return None
 
 
+def _dimer_activity_reference(
+    reference: Observation, identity: Identity, standard: StandardState
+) -> Observation:
+    """Express the same pure-component activity per two one-cation units."""
+    from simulator.chemistry.structural_activity import normalize_formula_unit_moles
+
+    parents, _ = normalize_formula_unit_moles({standard.endmember.formula: 1.0})
+    ((formula, factor),) = parents.items()
+    assert factor == 0.5 and reference.value.point is not None
+    endmember = replace(standard.endmember, formula=formula)
+    standard = replace(standard, endmember=endmember, component_basis=formula)
+    return replace(
+        reference,
+        identity=replace(identity, reference_state=State.of(standard)),
+        value=replace(reference.value, point=reference.value.point ** 2),
+    )
+
+
 def _decide_omitted_reference_polymorph(
     reference: Observation,
     identity: Identity,
@@ -3442,12 +3453,7 @@ def _decide_omitted_reference_polymorph(
     # FeO1.5 is hematite only inside the Fe-030/Fe-032 fO2 field; otherwise
     # the printed point is kept and the refusal names that field.
     mapped_from: str | None = None
-    dimer = (
-        _ONE_CATION_OXIDE_DIMER.get(formula)
-        if identity_axis == "reference_state"
-        else None
-    )
-    if dimer is not None:
+    if identity_axis == "reference_state" and formula in {"AlO1.5", "CrO1.5", "FeO1.5"}:
         if formula == "FeO1.5":
             field_refusal = _feo1_5_hematite_field_refusal(
                 reference, identity, temperature_K
@@ -3455,19 +3461,12 @@ def _decide_omitted_reference_polymorph(
             if field_refusal is not None:
                 return None, field_refusal
         mapped_from = formula
-        formula = dimer
-        assert reference.value.point is not None
-        endmember = replace(endmember, formula=formula)
         assert standard_state is not None
-        standard_state = replace(
-            standard_state, endmember=endmember, component_basis=formula
-        )
-        identity = replace(identity, reference_state=State.of(standard_state))
-        reference = replace(
-            reference,
-            identity=identity,
-            value=replace(reference.value, point=reference.value.point ** 2),
-        )
+        reference = _dimer_activity_reference(reference, identity, standard_state)
+        identity = reference.identity
+        standard_state = identity.reference_state.value
+        endmember = standard_state.endmember
+        formula = endmember.formula
 
     def missing(detail: str) -> Notice:
         return _reference_polymorph_notice(
