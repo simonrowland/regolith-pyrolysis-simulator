@@ -810,6 +810,42 @@ class ChemistryKernel:
             )
         declared_accounts = frozenset(declared_accounts or ())
 
+        # Replay rounds the melt for equilibrium. A rounded-up species
+        # cannot fund a larger reaction than the ledger can settle.
+        melt = "process.cleaned_melt"
+        inventory_only = intent in {
+            ChemistryIntent.STAGE0_PRETREATMENT,
+            ChemistryIntent.CA_ALUMINOTHERMIC_STEP,
+        }
+        if (
+            melt in declared_accounts
+            and account_mol_overrides is not None
+            and melt in account_mol_overrides
+            and (inventory_only or intent in {
+                ChemistryIntent.FE_REDOX_RESPECIATION,
+                ChemistryIntent.ELECTROLYSIS_STEP,
+                ChemistryIntent.METALLOTHERMIC_STEP,
+            })
+        ):
+            raw = self._ledger.project_account_mol(melt)
+            rounded = account_mol_overrides[melt]
+            limits = {
+                species: raw.get(species, 0.0)
+                for species, mol in rounded.items()
+                if mol > raw.get(species, 0.0)
+            }
+            if inventory_only:
+                # These providers read melt only for inventory.
+                account_mol_overrides = {
+                    **account_mol_overrides, melt: {**rounded, **limits},
+                }
+            elif limits:
+                control_inputs = dict(control_inputs or {})
+                stock = dict(control_inputs.get("true_available_mol_by_species") or {})
+                for species, limit in limits.items():
+                    stock[species] = min(stock.get(species, limit), limit)
+                control_inputs["true_available_mol_by_species"] = stock
+
         account_view = build_provider_account_view(
             self._ledger,
             declared_accounts,
