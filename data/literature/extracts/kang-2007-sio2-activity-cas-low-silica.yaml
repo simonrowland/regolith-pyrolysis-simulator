@@ -510,6 +510,31 @@ species:
         locator: {page: 2, published_page: 806, table: '2', note: 'Sample 301, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 49
+                  Al2O3: 40
+                  SiO2: 11
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: "Same-sample analyzed slag composition for sample 301."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -537,6 +562,31 @@ species:
         locator: {page: 2, published_page: 806, table: '2', note: 'Sample 302, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 55
+                  Al2O3: 36
+                  SiO2: 9
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: "Same-sample analyzed slag composition for sample 302."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -564,6 +614,31 @@ species:
         locator: {page: 2, published_page: 806, table: '2', note: 'Sample 303, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 47
+                  Al2O3: 44
+                  SiO2: 9
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: "Same-sample analyzed slag composition for sample 303."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -591,6 +666,31 @@ species:
         locator: {page: 2, published_page: 806, table: '2', note: 'Sample 304, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 39
+                  Al2O3: 52
+                  SiO2: 9
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: "Same-sample analyzed slag composition for sample 304."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -618,6 +718,31 @@ species:
         locator: {page: 2, published_page: 806, table: '2', note: 'Sample 305, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 48
+                  Al2O3: 46
+                  SiO2: 6
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: "Same-sample analyzed slag composition for sample 305."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -645,6 +770,31 @@ species:
         locator: {page: 2, published_page: 806, table: '2', note: 'Sample 306, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 54
+                  Al2O3: 40
+                  SiO2: 6
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: "Same-sample analyzed slag composition for sample 306."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -672,6 +822,31 @@ species:
         locator: {page: 2, published_page: 806, table: '2', note: 'Sample 307, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 40
+                  Al2O3: 54
+                  SiO2: 6
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: "Same-sample analyzed slag composition for sample 307."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -699,6 +874,31 @@ species:
         locator: {page: 2, published_page: 806, table: '2', note: 'Sample 308, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 46
+                  Al2O3: 50
+                  SiO2: 4
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: "Same-sample analyzed slag composition for sample 308."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -726,6 +926,31 @@ species:
         locator: {page: 2, published_page: 806, table: '2', note: 'Sample 309, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 40
+                  Al2O3: 56
+                  SiO2: 4
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: "Same-sample analyzed slag composition for sample 309."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -753,6 +978,31 @@ species:
         locator: {page: 2, published_page: 806, table: '2', note: 'Sample 310, printed SiO2 activity; Table 2 heading multiplies the printed value by ×10^-3. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 54
+                  Al2O3: 42
+                  SiO2: 4
+            locator:
+              page: 2
+              published_page: 806
+              table: '2'
+              note: "Same-sample analyzed slag composition for sample 310."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -780,6 +1030,32 @@ species:
         locator: {page: 4, published_page: 808, table: '3', note: 'Sample 401, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 42
+                  Al2O3: 41
+                  SiO2: 8
+                  MgO: 9
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: "Same-sample analyzed slag composition for sample 401."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -808,6 +1084,32 @@ species:
         locator: {page: 4, published_page: 808, table: '3', note: 'Sample 402, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 46
+                  Al2O3: 35
+                  SiO2: 9
+                  MgO: 10
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: "Same-sample analyzed slag composition for sample 402."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -836,6 +1138,32 @@ species:
         locator: {page: 4, published_page: 808, table: '3', note: 'Sample 403, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 38
+                  Al2O3: 46
+                  SiO2: 8
+                  MgO: 8
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: "Same-sample analyzed slag composition for sample 403."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -864,6 +1192,32 @@ species:
         locator: {page: 4, published_page: 808, table: '3', note: 'Sample 404, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 43
+                  Al2O3: 42
+                  SiO2: 6
+                  MgO: 9
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: "Same-sample analyzed slag composition for sample 404."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -892,6 +1246,32 @@ species:
         locator: {page: 4, published_page: 808, table: '3', note: 'Sample 405, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 46
+                  Al2O3: 38
+                  SiO2: 6
+                  MgO: 10
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: "Same-sample analyzed slag composition for sample 405."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -920,6 +1300,32 @@ species:
         locator: {page: 4, published_page: 808, table: '3', note: 'Sample 406, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 36
+                  Al2O3: 49
+                  SiO2: 5
+                  MgO: 10
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: "Same-sample analyzed slag composition for sample 406."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -948,6 +1354,32 @@ species:
         locator: {page: 4, published_page: 808, table: '3', note: 'Sample 407, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 41
+                  Al2O3: 46
+                  SiO2: 3
+                  MgO: 10
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: "Same-sample analyzed slag composition for sample 407."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -976,6 +1408,32 @@ species:
         locator: {page: 4, published_page: 808, table: '3', note: 'Sample 408, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 36
+                  Al2O3: 52
+                  SiO2: 3
+                  MgO: 9
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: "Same-sample analyzed slag composition for sample 408."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -1004,6 +1462,32 @@ species:
         locator: {page: 4, published_page: 808, table: '3', note: 'Sample 409, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 45
+                  Al2O3: 42
+                  SiO2: 4
+                  MgO: 9
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: "Same-sample analyzed slag composition for sample 409."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -1032,6 +1516,32 @@ species:
         locator: {page: 4, published_page: 808, table: '3', note: 'Sample 410, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 40
+                  Al2O3: 42
+                  SiO2: 8
+                  MgO: 10
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: "Same-sample analyzed slag composition for sample 410."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -1060,6 +1570,32 @@ species:
         locator: {page: 4, published_page: 808, table: '3', note: 'Sample 411, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 47
+                  Al2O3: 36
+                  SiO2: 11
+                  MgO: 6
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: "Same-sample analyzed slag composition for sample 411."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'
@@ -1088,6 +1624,32 @@ species:
         locator: {page: 4, published_page: 808, table: '3', note: 'Sample 412, printed SiO2 activity; Table 3 heading multiplies the printed value by ×10^-4. Printed activity retained; source-level equation/activity inconsistency is recorded in the method context.'}
         experiment: copper-slag-equilibration-1873k
         T_range_K: [1873, 1873]
+        point_conditions:
+          temperature_K:
+            state:
+              tag: value
+              value: {kind: point, point: '1873'}
+            locator:
+              page: 2
+              published_page: 806
+              section: '2. Experimental'
+              note: "The source states all experiments were carried out at 1873 K."
+          composition:
+            state:
+              tag: value
+              value:
+                basis: analyzed_melt_mass_percent_as_published
+                amount_basis: mass_percent
+                components:
+                  CaO: 48
+                  Al2O3: 31
+                  SiO2: 15
+                  MgO: 6
+            locator:
+              page: 4
+              published_page: 808
+              table: '3'
+              note: "Same-sample analyzed slag composition for sample 412."
         standard_state: 'Activity of SiO2 relative to pure solid SiO2; the polymorph is not specified.'
         condensed_form: {state: solid SiO2, note: 'The authors state pure solid SiO2; no metastability category or polymorph is stated.'}
         polymorph_notes: 'The paper says pure solid SiO2 and does not identify its polymorph.'

@@ -3759,19 +3759,43 @@ def test_costa_2015_fo93fa7_composition_reaches_migrated_observations(
         for observation in measured_points
     )
 
-    comparator_rows = [
-        observation
-        for observation in result.observations.values()
-        if "costa_2015_fe_partial_pressure_re_piacente_comparator" in observation.observation_id
-        or "costa_2015_mg_partial_pressure_re_piacente_comparator" in observation.observation_id
+    assert sum("costa_2015_mg_partial_pressure_" in row.observation_id for row in mapped) == 9
+    fe_rows = [
+        row for row in result.observations.values()
+        if "costa_2015_fe_partial_pressure_re_piacente_comparator" in row.observation_id
     ]
-    assert len(comparator_rows) == 30
+    assert len(fe_rows) == 10
     assert all(
-        observation.identity.composition is not None
-        and observation.identity.composition.is_unknown
-        and observation.identity.composition.reason == "no composition mapped from source"
-        for observation in comparator_rows
+        row.identity.composition is not None
+        and row.identity.composition.is_unknown
+        and row.identity.composition.reason == "no composition mapped from source"
+        for row in fe_rows
     )
+
+    mg_rows = [
+        row for row in result.observations.values()
+        if "costa_2015_mg_partial_pressure_re_piacente_comparator" in row.observation_id
+    ]
+    assert len(mg_rows) == 20
+    # Piacente p. 289 prints 10% fayalite. Fo90Fa10 gives 1.8 MgO,
+    # 0.2 FeO and 1 SiO2 per formula unit under the mol% assumption.
+    for row in mg_rows:
+        composition = row.identity.composition
+        assert composition.is_value
+        assert composition.value.proxy_flag == INITIAL_CHARGE_ONLY_PROXY_FLAG
+        assert composition.value.amount_basis.value == "mole_fraction"
+        assert dict(composition.value.components) == {
+            "MgO": Decimal("0.60"),
+            "FeO": Decimal("0.066666666667"),
+            "SiO2": Decimal("0.333333333333"),
+        }
+        assert row.point_conditions["composition"].state.value == composition.value
+        assert any(
+            notice.kind is NoticeKind.SOURCE_DISAGREEMENT
+            and "Assume mol%" in notice.reason
+            and "Solid olivine starting charge" in notice.reason
+            for notice in row.notices
+        )
 
     closed_cell_pressure_rows = [
         observation
@@ -10148,12 +10172,83 @@ def _series_census(
     return census, mismatches, n_numeric, n_unavailable, per_source
 
 
+@pytest.mark.parametrize(
+    "source, count",
+    [
+        ("shornikov-2016-cao-mgo-silicate", 25),
+        ("kems-007-costa-2015", 20),
+        ("kems-022-demaria-1971", 8),
+    ],
+)
+def test_only_located_legacy_points_need_id_continuity(tmp_path, monkeypatch, source, count):
+    from simulator.battery import stable_ids
+
+    table = stable_ids._LOCATED_POINT_CONTINUITY
+    assert sum(map(len, table.values())) == 53
+    legacy = {
+        stable_ids.series_point_id(parent, temperature=t, extra=f"h={suffix}")
+        for parent, entries in table.items() if parent.startswith(source + "::")
+        for (t, _), suffix in entries.items()
+    }
+    assert len(legacy) == count
+
+    def ids(directory):
+        result = _migrate_real_extract(
+            tmp_path / directory, source + ".yaml", use_repository_index_row=True,
+        )
+        return set(result.observations)
+
+    current = ids("current")
+    monkeypatch.setattr(stable_ids, "_LOCATED_POINT_CONTINUITY", {})
+    ordinary = ids("ordinary")
+    assert current - ordinary == legacy
+    assert len(ordinary - current) == count
+
+
+def test_costa_distinct_located_points_keep_distinct_ids():
+    from simulator.battery import migrate, stable_ids
+
+    source = "kems-007-costa-2015"
+    name = "costa_2015_mg_partial_pressure_re_piacente_comparator"
+    path = REPO_ROOT / "data" / "literature" / "extracts" / (source + ".yaml")
+    doc = yaml.safe_load(path.read_text())
+    obs = next(
+        row for _, row in migrate.iter_extract_observations(doc)
+        if row.get("observation_id") == name
+    )
+    original = obs["values"]["points"][0]
+    for parent in (source + "::" + name, "new-source::mg-series"):
+        for temperature in (original["T_K"], 1920):
+            row = dict(original, T_K=temperature)
+            vector = deepcopy(row)
+            vector["point_conditions"]["composition"]["state"]["value"]["components"] = [
+                ["MgO", "0.59"], ["FeO", "0.07"], ["SiO2", "0.34"],
+            ]
+            relocated = deepcopy(row)
+            relocated["point_conditions"]["composition"]["locator"]["table"] = "B"
+            flagged = dict(row, flag="independent flag")
+            ids = {
+                stable_ids.series_point_id(
+                    parent, temperature=temperature,
+                    extra=stable_ids.series_row_extra(point, parent_id=parent),
+                )
+                for point in (row, vector, relocated, flagged)
+            }
+            assert len(ids) == 4
+
+
 def test_candidate_migration_preserves_green_ids_for_related_sources(
     tmp_path: Path,
 ) -> None:
     """Candidate migration retains green IDs across shared extraction paths."""
-    filenames = (
+    composition_bindings = (
+        "kang-2007-sio2-activity-cas-low-silica.yaml",
+        "shornikov-2016-cao-mgo-silicate.yaml",
+        "kems-007-costa-2015.yaml",
         "kems-022-demaria-1971.yaml",
+    )
+    filenames = (
+        *composition_bindings,
         "kems-023-demaria-1973.yaml",
         "smales-1971-lpsc-12022.yaml",
         "inoue-suito-1982-na-silicate-sulfur-partitions.yaml",
@@ -10180,6 +10275,8 @@ def test_candidate_migration_preserves_green_ids_for_related_sources(
             for observation in green_store.get("observations") or ()
             if isinstance(observation, Mapping) and observation.get("observation_id")
         }
+        if filename in composition_bindings:
+            assert candidate_ids == green_ids, filename
         assert green_ids <= candidate_ids, (
             f"{filename}: candidate migration renamed or dropped green IDs: "
             f"{sorted(green_ids - candidate_ids)}"
