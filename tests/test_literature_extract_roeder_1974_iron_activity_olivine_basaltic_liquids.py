@@ -330,7 +330,10 @@ def test_render_audit_binds_every_table1_value_and_condition_with_mutation_check
         and row.identity.species.phase.is_value
         for row in result.observations.values()
     )
-    assert result.observations[f"{SOURCE_ID}::{_observation_id(1, 'activity')}"].identity.composition.is_unknown
+    # Run 1's MnO cell is blank: its composition covers the reported oxides only.
+    run_1 = result.observations[f"{SOURCE_ID}::{_observation_id(1, 'activity')}"]
+    assert "MnO" not in run_1.identity.composition.value.as_map()
+    assert "unreported MnO" in run_1.identity.composition.value.analysis_selection_rule
     for run, page in ((1, 4), (23, 6), (45, 8)):
         row = result.observations[f"{SOURCE_ID}::{_observation_id(run, 'activity')}"]
         assert row.locator.page == page
