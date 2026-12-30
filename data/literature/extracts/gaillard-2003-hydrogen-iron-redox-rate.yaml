@@ -133,7 +133,7 @@ species:
         - residue_component_composition
         schema_gap: The table reports a starting obsidian composition, not an equilibrated phase, liquidus, condensate
           or residue composition. Fe3+/Fetot is typed separately under Fe.
-        composition_wt_pct_as_printed: &starting_obsidian
+        composition_wt_pct_as_printed:
           SiO2: '74.51'
           TiO2: '0.10'
           Al2O3: '13.25'
@@ -766,18 +766,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -842,18 +838,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -918,18 +910,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -994,18 +982,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -1070,18 +1054,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -1146,18 +1126,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -1222,18 +1198,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -1298,18 +1270,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -1374,18 +1342,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -1450,18 +1414,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -1526,18 +1486,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -1606,18 +1562,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -1686,18 +1638,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -1766,18 +1714,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -1846,18 +1790,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -1926,18 +1866,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -2006,18 +1942,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -2087,18 +2019,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -2168,18 +2096,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -2249,18 +2173,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -2330,18 +2250,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -2411,18 +2327,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -2492,18 +2404,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -2573,18 +2481,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           reference_pressure:
             value: 1
@@ -2650,18 +2554,14 @@ species:
             note: Table 2 is explicitly headed 1 atm furnace; converted 1 atm to Pa.
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: starting composition is reported in wt% and not normalized to mole fractions
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
             table: '1'
+            note: Starting obsidian composition is printed in wt%; no normalized mole composition is inferred.
         fO2_log:
           state:
             tag: unknown
@@ -2729,14 +2629,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -2797,14 +2692,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -2865,14 +2755,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -2933,14 +2818,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -3001,14 +2881,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -3069,14 +2944,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -3137,14 +3007,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -3205,14 +3070,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -3273,14 +3133,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -3341,14 +3196,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -3409,14 +3259,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -3477,14 +3322,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -3545,14 +3385,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -3857,14 +3692,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -3925,14 +3755,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -3993,14 +3818,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -4061,14 +3881,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -4129,14 +3944,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -4197,14 +4007,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -4265,14 +4070,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -4333,14 +4133,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -4401,14 +4196,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -4469,14 +4259,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -4537,14 +4322,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -4605,14 +4385,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428
@@ -4673,14 +4448,9 @@ species:
             column: Ptot
         composition:
           state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              basis: printed_wt_percent
-              proxy_flag: initial_charge_only
-              components: *starting_obsidian
+            tag: unknown
+            reason: No normalized mole composition is inferred from the starting-glass wt% table.
           locator:
-            row: starting obsidian (first row)
             page: 2
             pdf_page_index: 1
             published_page: 2428

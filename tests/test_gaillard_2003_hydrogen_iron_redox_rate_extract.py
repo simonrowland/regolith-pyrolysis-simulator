@@ -227,10 +227,6 @@ def test_isolated_migration_keeps_species_and_temperature_conditions() -> None:
             and set(("state", "locator")).issubset(condition)
             for condition in source["point_conditions"].values()
         )
-        if "composition" in source["point_conditions"]:
-            composition = record.point_conditions["composition"].state.value
-            assert composition.proxy_flag == "initial_charge_only"
-            assert record.identity.composition.value == composition
         if source["type"] == "partial_pressure":
             assert record.value.kind.value == "point"
         if "T_C" not in source["values"]:
