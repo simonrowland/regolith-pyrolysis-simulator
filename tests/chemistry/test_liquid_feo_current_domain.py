@@ -652,9 +652,25 @@ def test_live_and_shared_magemin_floor_have_same_authority(
     monkeypatch, tmp_path, vapor_pressure_data, feedstocks_data, setpoints_data,
 ):
     from simulator.chemistry.kernel.dto import IntentResult
+    from simulator.engine_binding_admission import BindingIdentity
     from tests.binding_admission_fixtures import install_synthetic_binding_receipt
 
-    install_synthetic_binding_receipt(tmp_path, monkeypatch, bind_direct_backend=True)
+    # A result is shared between runs only when its MAGEMin runtime is known.
+    install_synthetic_binding_receipt(
+        tmp_path, monkeypatch, bind_direct_backend=True,
+        identity_override=BindingIdentity(
+            'magemin', 'ig', 'magemin-ig-r1', 'subprocess',
+        ),
+        provenance_override={
+            'binding_provenance_verifiable': True,
+            'runtime_version': {
+                'tag': 'value', 'value': 'MAGEMin fixture runtime', 'reason': None,
+            },
+            'runtime_artifacts': {
+                'magemin_selected_binary': {'sha256': 'a' * 64},
+            },
+        },
+    )
     shared = {}
     notices = []
     calls = []
@@ -715,6 +731,8 @@ def test_magemin_floor_preserves_deferred_char_lance(
             SOLID_CHAR_CARBON_ACCOUNT, {CHAR_SPECIES: 1.0},
             source='char lance regression', material_origin='feedstock',
         )
+        # _liquid_feo_bulk replaced the ledger; the kernel commits to its own.
+        sim._chem_kernel = sim._build_chemistry_kernel()
         sim.melt.temperature_C = 1400.0
         sim.melt.p_total_mbar = 10.0
         sim.melt.campaign = CampaignPhase.C0
