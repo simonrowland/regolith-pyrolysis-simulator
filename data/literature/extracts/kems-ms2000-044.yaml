@@ -9,7 +9,7 @@ source:
   year: null
 extraction:
   method: >-
-    repaired_born_digital_tables; round-2 append-only superseding quotes and class tags; validated in an internal review, 2026-09-06, deepening; values OCR-repaired in a private pass, 2026-08-27; verified against the PDF page. PDF p. 6 reports the authors' aggregate comparison as “do not exceed the experimental error (1-3%).” Table 1 prints an exception at K2O x(SiO2)=0.811, 1173 K: 2.50e-15 experimental vs 2.47e-13 model. This aggregate range is not a per-row uncertainty statement and remains source context pending a ruling on per-row bands.
+    repaired_born_digital_tables; round-2 append-only superseding quotes and class tags; validated in an internal review, 2026-09-06, deepening; values OCR-repaired in a private pass, 2026-08-27; verified against the PDF page. PDF p. 6 reports the authors' aggregate comparison as “do not exceed the experimental error (1-3%).” Table 1 prints an exception at K2O x(SiO2)=0.811, 1173 K: 2.50e-15 experimental vs 2.47e-13 model. PDF p. 4 gives the 1-3% divergence for Na2O and K2O activities across effusion cells. The upper endpoint applies to those activities only. No propagated error is given for SiO2 derived by Gibbs-Duhem integration with a silica-saturation boundary. The sodium silicate rows reprint Zaitsev et al. (1999), Table 1, p. 1901.
   date: '2026-09-06'
   worker: fix-deep-ms2000
   provenance_path: raw/kems-ms2000-044/kems-ms2000-044.pdf
@@ -1379,7 +1379,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.805 T=1473 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.805 1473 0.860 0.854 7.19×10−10 7.13×10−10
         T_range_K:
         - 1473.0
@@ -1403,8 +1403,15 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: &table1_error
+          value: 3
+          units: '%'
+          confidence_level: not_stated
+          verbatim: 'Divergence never exceeded 1-3 per cent.'
+          note: Use ±3%, the upper endpoint of the range for measured alkali activities across cells.
+          locator: {page: 4}
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_na2o_activity::T=1473:row=1:h=133869b7e1b2"
         supersedes: ms2000_044_na2o_activity_xsio2_0805_t1473
         model_provenance:
           page: 22
@@ -1420,7 +1427,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.753 T=1273 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.753 1273 0.735 0.729 5.29×10−11 5.35×10−11
         T_range_K:
         - 1273.0
@@ -1444,8 +1451,9 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_na2o_activity::T=1273:row=3:h=443c022d43a2"
         supersedes: ms2000_044_na2o_activity_xsio2_0753_t1273
         model_provenance:
           page: 22
@@ -1461,7 +1469,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.709 T=1673 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.709 1673 0.536 0.537 3.24×10−8 3.24×10−8
         T_range_K:
         - 1673.0
@@ -1485,8 +1493,9 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_na2o_activity::T=1673:row=8:h=62b1d7107f97"
         supersedes: ms2000_044_na2o_activity_xsio2_0709_t1673
         model_provenance:
           page: 22
@@ -1502,7 +1511,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.671 T=1173 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.671 1173 0.342 0.337 4.67×10−11 4.72×10−11
         T_range_K:
         - 1173.0
@@ -1526,8 +1535,9 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_na2o_activity::T=1173:row=9:h=efab5a3aada7"
         supersedes: ms2000_044_na2o_activity_xsio2_0671_t1173
         model_provenance:
           page: 22
@@ -1543,7 +1553,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.625 T=1573 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.625 1573 0.199 0.196 7.63×10−8 7.65×10−8
         T_range_K:
         - 1573.0
@@ -1567,8 +1577,9 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_na2o_activity::T=1573:row=14:h=4babce4453cc"
         supersedes: ms2000_044_na2o_activity_xsio2_0625_t1573
         model_provenance:
           page: 22
@@ -1584,7 +1595,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.573 T=1473 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.573 1473 0.0703 0.0698 1.02×10−7 1.01×10−7
         T_range_K:
         - 1473.0
@@ -1608,8 +1619,9 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_na2o_activity::T=1473:row=16:h=2f58f213713a"
         supersedes: ms2000_044_na2o_activity_xsio2_0573_t1473
         model_provenance:
           page: 22
@@ -1625,7 +1637,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.524 T=1573 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.524 1573 0.0204 0.0201 1.53×10−6 1.56×10−6
         T_range_K:
         - 1573.0
@@ -1649,8 +1661,9 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_na2o_activity::T=1573:row=20:h=ec652fbe68ed"
         supersedes: ms2000_044_na2o_activity_xsio2_0524_t1573
         model_provenance:
           page: 22
@@ -1666,7 +1679,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.477 T=1373 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.477 1373 1.75×10−3 1.77×10−3 1.32×10−6 1.31×10−6
         T_range_K:
         - 1373.0
@@ -1690,8 +1703,9 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_na2o_activity::T=1373:row=21:h=aa58b34a8eba"
         supersedes: ms2000_044_na2o_activity_xsio2_0477_t1373
         model_provenance:
           page: 22
@@ -1707,7 +1721,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.430 T=1473 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.430 1473 3.80×10−4 3.83×10−4 1.83×10−5 1.83×10−5
         T_range_K:
         - 1473.0
@@ -1731,8 +1745,9 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_na2o_activity::T=1473:row=24:h=80d046be38e8"
         supersedes: ms2000_044_na2o_activity_xsio2_0430_t1473
         model_provenance:
           page: 22
@@ -1748,7 +1763,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.405 T=1423 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.405 1423 1.38×10−4 1.40×10−4 2.01×10−5 1.98×10−5
         T_range_K:
         - 1423.0
@@ -1772,8 +1787,9 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_na2o_activity::T=1423:row=25:h=d96f63014507"
         supersedes: ms2000_044_na2o_activity_xsio2_0405_t1423
         model_provenance:
           page: 22
@@ -1789,7 +1805,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.382 T=1383 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.382 1383 4.76×10−5 4.73×10−5 2.43×10−5 2.44×10−5
         T_range_K:
         - 1383.0
@@ -1813,8 +1829,9 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_na2o_activity::T=1383:row=27:h=92f66532bd9b"
         supersedes: ms2000_044_na2o_activity_xsio2_0382_t1383
         model_provenance:
           page: 22
@@ -1830,7 +1847,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.349 T=1373 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.349 1373 3.77×10−6 3.80×10−6 8.62×10−5 8.55×10−5
         T_range_K:
         - 1373.0
@@ -1854,8 +1871,9 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_na2o_activity::T=1373:row=29:h=00b987dbb8e9"
         supersedes: ms2000_044_na2o_activity_xsio2_0349_t1373
         model_provenance:
           page: 22
@@ -2029,7 +2047,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.892 T=1723 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.892 1723 0.880 0.878 8.981×10−11 8.92×10−11
         T_range_K:
         - 1723.0
@@ -2053,7 +2071,7 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
         supersedes: ms2000_044_k2o_activity_xsio2_0892_t1723_contested
         model_provenance:
@@ -2070,7 +2088,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.848 T=1573 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.848 1573 0.808 0.809 1.45×10-11 1.47×10-11
         T_range_K:
         - 1573.0
@@ -2094,7 +2112,7 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
         supersedes: ms2000_044_k2o_activity_xsio2_0848_t1573
         model_provenance:
@@ -2135,7 +2153,7 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
         supersedes: ms2000_044_k2o_activity_xsio2_0811_t1173
         model_provenance:
@@ -2157,7 +2175,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.770 T=1073 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.770 1073 0.597 0.601 1.87×10-16 1.87×10-16
         T_range_K:
         - 1073.0
@@ -2181,7 +2199,7 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
         supersedes: ms2000_044_k2o_activity_xsio2_0770_t1073
         model_provenance:
@@ -2198,7 +2216,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.722 T=1323 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.722 1323 0.381 0.384 1.15×10-12 1.14×10-12
         T_range_K:
         - 1323.0
@@ -2222,7 +2240,7 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
         supersedes: ms2000_044_k2o_activity_xsio2_0722_t1323
         model_provenance:
@@ -2239,7 +2257,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.722 T=1673 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.722 1673 0.389 0.394 8.80×10-10 8.71×10-10
         T_range_K:
         - 1673.0
@@ -2263,7 +2281,7 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
         supersedes: ms2000_044_k2o_activity_xsio2_0722_t1673
         model_provenance:
@@ -2280,7 +2298,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.674 T=1373 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.674 1373 0.101 0.101 7.54×10-11 7.41×10-11
         T_range_K:
         - 1373.0
@@ -2304,7 +2322,7 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
         supersedes: ms2000_044_k2o_activity_xsio2_0674_t1373
         model_provenance:
@@ -2321,7 +2339,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.630 T=1323 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.630 1323 1.87×10-2 1.90×10-2 5.84×10-10 5.77×10-10
         T_range_K:
         - 1323.0
@@ -2345,7 +2363,7 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
         supersedes: ms2000_044_k2o_activity_xsio2_0630_t1323
         model_provenance:
@@ -2362,7 +2380,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.630 T=1523 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.630 1523 2.67×10-2 2.64×10-2 2.01×10-8 1.98×10-8
         T_range_K:
         - 1523.0
@@ -2386,7 +2404,7 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
         supersedes: ms2000_044_k2o_activity_xsio2_0630_t1523
         model_provenance:
@@ -2403,7 +2421,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.591 T=1323 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.591 1323 1.11×10-2 1.12×10-2 1.35×10-9 1.33×10-9
         T_range_K:
         - 1323.0
@@ -2427,7 +2445,7 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
         supersedes: ms2000_044_k2o_activity_xsio2_0591_t1323
         model_provenance:
@@ -2444,7 +2462,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.543 T=1473 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.543 1473 9.69×10-3 9.61×10-3 3.50×10-8 3.48×10-8
         T_range_K:
         - 1473.0
@@ -2468,7 +2486,7 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
         supersedes: ms2000_044_k2o_activity_xsio2_0543_t1473
         model_provenance:
@@ -2485,7 +2503,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.500 T=1473 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No point-specific error in Table 1. The alkali series range is on p. 4.'
         quote: 0.500 1473 6.44×10-3 6.52×10-3 5.38×10-8 5.32×10-8
         T_range_K:
         - 1473.0
@@ -2509,7 +2527,7 @@ species:
           method_class: measured_direct
           admission_status: admitted
           system_class: silicate_melt
-        uncertainty: null
+        uncertainty: *table1_error
         equipment: {}
         supersedes: ms2000_044_k2o_activity_xsio2_0500_t1473
         model_provenance:
@@ -2888,7 +2906,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.805 T=1473 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.805 1473 0.860 0.854 7.19×10−10 7.13×10−10
         T_range_K:
         - 1473.0
@@ -2914,6 +2932,7 @@ species:
           system_class: silicate_melt
         uncertainty: null
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_sio2_activity::T=1473:row=1:h=4ee49d81436c"
         supersedes: ms2000_044_sio2_activity_na_system_xsio2_0805_t1473
         derived_from:
         - tables:kems-ms2000-044
@@ -2938,7 +2957,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.753 T=1273 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.753 1273 0.735 0.729 5.29×10−11 5.35×10−11
         T_range_K:
         - 1273.0
@@ -2964,6 +2983,7 @@ species:
           system_class: silicate_melt
         uncertainty: null
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_sio2_activity::T=1273:row=3:h=bcbf824bf796"
         supersedes: ms2000_044_sio2_activity_na_system_xsio2_0753_t1273
         derived_from:
         - tables:kems-ms2000-044
@@ -2988,7 +3008,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.709 T=1673 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.709 1673 0.536 0.537 3.24×10−8 3.24×10−8
         T_range_K:
         - 1673.0
@@ -3014,6 +3034,7 @@ species:
           system_class: silicate_melt
         uncertainty: null
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_sio2_activity::T=1673:row=8:h=8412f7c88b89"
         supersedes: ms2000_044_sio2_activity_na_system_xsio2_0709_t1673
         derived_from:
         - tables:kems-ms2000-044
@@ -3038,7 +3059,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.671 T=1173 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.671 1173 0.342 0.337 4.67×10−11 4.72×10−11
         T_range_K:
         - 1173.0
@@ -3064,6 +3085,7 @@ species:
           system_class: silicate_melt
         uncertainty: null
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_sio2_activity::T=1173:row=9:h=686def002897"
         supersedes: ms2000_044_sio2_activity_na_system_xsio2_0671_t1173
         derived_from:
         - tables:kems-ms2000-044
@@ -3088,7 +3110,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.625 T=1573 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.625 1573 0.199 0.196 7.63×10−8 7.65×10−8
         T_range_K:
         - 1573.0
@@ -3114,6 +3136,7 @@ species:
           system_class: silicate_melt
         uncertainty: null
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_sio2_activity::T=1573:row=14:h=be76fc8a2124"
         supersedes: ms2000_044_sio2_activity_na_system_xsio2_0625_t1573
         derived_from:
         - tables:kems-ms2000-044
@@ -3138,7 +3161,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.573 T=1473 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.573 1473 0.0703 0.0698 1.02×10−7 1.01×10−7
         T_range_K:
         - 1473.0
@@ -3164,6 +3187,7 @@ species:
           system_class: silicate_melt
         uncertainty: null
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_sio2_activity::T=1473:row=16:h=0f2ddeab0208"
         supersedes: ms2000_044_sio2_activity_na_system_xsio2_0573_t1473
         derived_from:
         - tables:kems-ms2000-044
@@ -3188,7 +3212,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.524 T=1573 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.524 1573 0.0204 0.0201 1.53×10−6 1.56×10−6
         T_range_K:
         - 1573.0
@@ -3214,6 +3238,7 @@ species:
           system_class: silicate_melt
         uncertainty: null
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_sio2_activity::T=1573:row=20:h=2e42269af43b"
         supersedes: ms2000_044_sio2_activity_na_system_xsio2_0524_t1573
         derived_from:
         - tables:kems-ms2000-044
@@ -3238,7 +3263,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.477 T=1373 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.477 1373 1.75×10−3 1.77×10−3 1.32×10−6 1.31×10−6
         T_range_K:
         - 1373.0
@@ -3264,6 +3289,7 @@ species:
           system_class: silicate_melt
         uncertainty: null
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_sio2_activity::T=1373:row=21:h=1d08fd0990e5"
         supersedes: ms2000_044_sio2_activity_na_system_xsio2_0477_t1373
         derived_from:
         - tables:kems-ms2000-044
@@ -3288,7 +3314,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.430 T=1473 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.430 1473 3.80×10−4 3.83×10−4 1.83×10−5 1.83×10−5
         T_range_K:
         - 1473.0
@@ -3314,6 +3340,7 @@ species:
           system_class: silicate_melt
         uncertainty: null
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_sio2_activity::T=1473:row=24:h=d5b6b85cd75f"
         supersedes: ms2000_044_sio2_activity_na_system_xsio2_0430_t1473
         derived_from:
         - tables:kems-ms2000-044
@@ -3338,7 +3365,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.405 T=1423 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.405 1423 1.38×10−4 1.40×10−4 2.01×10−5 1.98×10−5
         T_range_K:
         - 1423.0
@@ -3364,6 +3391,7 @@ species:
           system_class: silicate_melt
         uncertainty: null
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_sio2_activity::T=1423:row=25:h=e16baf12e279"
         supersedes: ms2000_044_sio2_activity_na_system_xsio2_0405_t1423
         derived_from:
         - tables:kems-ms2000-044
@@ -3388,7 +3416,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.382 T=1383 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.382 1383 4.76×10−5 4.73×10−5 2.43×10−5 2.44×10−5
         T_range_K:
         - 1383.0
@@ -3414,6 +3442,7 @@ species:
           system_class: silicate_melt
         uncertainty: null
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_sio2_activity::T=1383:row=27:h=d98d9995e939"
         supersedes: ms2000_044_sio2_activity_na_system_xsio2_0382_t1383
         derived_from:
         - tables:kems-ms2000-044
@@ -3438,7 +3467,7 @@ species:
           table: '1'
           page: 22
           row: Na2O-SiO2 x(SiO2)=0.349 T=1373 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.349 1373 3.77×10−6 3.80×10−6 8.62×10−5 8.55×10−5
         T_range_K:
         - 1373.0
@@ -3464,6 +3493,7 @@ species:
           system_class: silicate_melt
         uncertainty: null
         equipment: {}
+        duplicate_of_observation_id: "zaitsev-1999-na2o-sio2-pccp::zaitsev_1999_table1_sio2_activity::T=1373:row=29:h=9006807cf303"
         supersedes: ms2000_044_sio2_activity_na_system_xsio2_0349_t1373
         derived_from:
         - tables:kems-ms2000-044
@@ -3488,7 +3518,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.892 T=1723 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.892 1723 0.880 0.878 8.981×0-11 8.92×10-11
         T_range_K:
         - 1723.0
@@ -3538,7 +3568,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.848 T=1573 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.848 1573 0.808 0.809 1.45×10-11 1.47×10-11
         T_range_K:
         - 1573.0
@@ -3588,7 +3618,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.811 T=1173 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.811 1173 0.745 0.737 2.50×10-15 2.47×10-13
         T_range_K:
         - 1173.0
@@ -3638,7 +3668,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.770 T=1073 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.770 1073 0.597 0.601 1.87×10-16 1.87×10-16
         T_range_K:
         - 1073.0
@@ -3688,7 +3718,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.722 T=1323 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.722 1323 0.381 0.384 1.15×10-12 1.14×10-12
         T_range_K:
         - 1323.0
@@ -3738,7 +3768,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.722 T=1673 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.722 1673 0.389 0.394 8.80×10-10 8.71×10-10
         T_range_K:
         - 1673.0
@@ -3788,7 +3818,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.674 T=1373 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.674 1373 0.101 0.101 7.54×10-11 7.41×10-11
         T_range_K:
         - 1373.0
@@ -3838,7 +3868,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.630 T=1323 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.630 1323 1.87×10-2 1.90×10-2 5.84×10-10 5.77×10-10
         T_range_K:
         - 1323.0
@@ -3888,7 +3918,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.630 T=1523 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.630 1523 2.67×10-2 2.64×10-2 2.01×10-8 1.98×10-8
         T_range_K:
         - 1523.0
@@ -3938,7 +3968,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.591 T=1323 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.591 1323 1.11×10-2 1.12×10-2 1.35×10-9 1.33×10-9
         T_range_K:
         - 1323.0
@@ -3988,7 +4018,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.543 T=1473 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.543 1473 9.69×10-3 9.61×10-3 3.50×10-8 3.48×10-8
         T_range_K:
         - 1473.0
@@ -4038,7 +4068,7 @@ species:
           table: '1'
           page: 22
           row: K2O-SiO2 x(SiO2)=0.500 T=1473 K
-          note: 'Table 1 states no uncertainty for this point.'
+          note: 'No propagated error is stated for the Gibbs-Duhem calculation on p. 4.'
         quote: 0.500 1473 6.44×10-3 6.52×10-3 5.38×10-8 5.32×10-8
         T_range_K:
         - 1473.0
