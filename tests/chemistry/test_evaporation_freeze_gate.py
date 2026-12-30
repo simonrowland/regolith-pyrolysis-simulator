@@ -15,6 +15,8 @@ import pytest
 from simulator import evaporation as evaporation_module
 from simulator import engine_binding_admission as admission_module
 from simulator import engine_binding_admission
+from simulator.accounting.formulas import resolve_species_formula
+from simulator.accounting.ledger import AtomLedger
 import simulator.fe_redox as fe_redox_module
 from simulator.chemistry.kernel import (
     CapabilityProfile,
@@ -187,6 +189,91 @@ def _build_freeze_gate_sim(
     )
 
 
+def _install_magemin_subprocess_gate(sim, monkeypatch):
+    from pathlib import Path
+
+    from engines.magemin import MAGEMinShadowProvider
+    import simulator.melt_backend.magemin as magemin_module
+    from simulator.melt_backend.magemin import MAGEMinBackend
+
+    sim._register_freeze_gate_liquid_fraction_providers()
+    provider = sim._chem_registry.fallback_for(
+        ChemistryIntent.GATE_LIQUID_FRACTION
+    )
+    assert isinstance(provider, MAGEMinShadowProvider)
+    trace = {
+        'fail': False,
+        'provider_diagnostics': [],
+        'evaluated_compositions': [],
+        'domain_gate_inputs': [],
+    }
+    original_dispatch = provider.dispatch
+
+    def capture_provider_diagnostic(request):
+        result = original_dispatch(request)
+        trace['provider_diagnostics'].append(result.diagnostic)
+        return result
+
+    monkeypatch.setattr(provider, 'dispatch', capture_provider_diagnostic)
+    backend = MAGEMinBackend()
+    backend._available = True
+    backend._bridge = 'subprocess'
+    backend._binary_path = Path('/fake/MAGEMin')
+    backend._config = {'liquidus_finder_budget_s': 30.0}
+    backend.get_engine_version = lambda: 'magemin-test-subprocess'
+    original_validate = magemin_module._validate_magemin_projection_with_reason
+
+    def capture_domain_gate_input(composition, **kwargs):
+        trace['domain_gate_inputs'].append(dict(composition))
+        return original_validate(composition, **kwargs)
+
+    monkeypatch.setattr(
+        magemin_module,
+        '_validate_magemin_projection_with_reason',
+        capture_domain_gate_input,
+    )
+
+    def subprocess_result(**kwargs):
+        if trace['fail']:
+            return {'converged': False}
+        projection = kwargs['bulk_projection']
+        trace['evaluated_compositions'].append(
+            dict(projection.composition_wt_pct)
+        )
+        fraction = min(
+            1.0,
+            max(0.0, (float(kwargs['temperature_C']) - 1000.0) / 200.0),
+        )
+        phases = {}
+        if fraction > 0.0:
+            phases['liq'] = {'mass_kg': fraction}
+        if fraction < 1.0:
+            phases['ol'] = {'mass_kg': 1.0 - fraction}
+        operating_point = backend._fo2_operating_point(
+            kwargs['fO2_log'],
+            kwargs['fO2_log'],
+            True,
+            database=projection.database,
+            bulk_components=projection.composition_wt_pct,
+        )
+        operating_point.update({
+            'applied_fO2_buffer': 'qfm',
+            'applied_fO2_buffer_n': 0.0,
+        })
+        return {
+            'phases': phases,
+            'buffer_warnings': (),
+            'operating_point_diagnostics': operating_point,
+        }
+
+    backend._call_magemin = subprocess_result
+    provider._backend = backend
+    provider._backend_initialised = True
+    provider._backend_initialization_error = None
+    monkeypatch.setattr(provider, '_ensure_backend', lambda: backend)
+    return trace
+
+
 def _freeze_gate_redox_state_pair(*, distinct_buffers, monkeypatch):
     if not distinct_buffers:
         return (
@@ -247,7 +334,7 @@ def _freeze_gate_curve_with_outcome(
 def _freeze_gate_curve_fixture(sim, curve):
     """Give valid fixture bounds the production builder's endpoint path."""
     curve = dict(curve)
-    if 'path' in curve:
+    if curve.get('path'):
         return curve
     solidus_T_C = sim._optional_float(curve.get('solidus_T_C'))
     liquidus_T_C = sim._optional_float(curve.get('liquidus_T_C'))
@@ -802,6 +889,7 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
     }
     observed: dict[str, list[tuple]] = {}
     rebuild_counts: dict[str, int] = {}
+    freeze_gate_dispatch_counts: dict[str, int] = {}
     current_scenario = [None]
     equilibrium_count = [0]
     original_record = PyrolysisSimulator._freeze_gate_curve_record
@@ -815,6 +903,7 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
         PyrolysisSimulator._melt_redox_temperature_shift_is_liquid
     )
     original_equilibrate = MAGEMinBackend.equilibrate
+    original_dispatch_only = PyrolysisSimulator._dispatch_only
     logical_gate_reads: dict[tuple[str, int], list[tuple]] = {}
     resolved_curves = []
     current_read_scope = [None]
@@ -967,6 +1056,17 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
         equilibrium_count[0] += 1
         return original_equilibrate(self, *args, **kwargs)
 
+    def count_freeze_gate_dispatch(sim, intent, *args, **kwargs):
+        if (
+            intent is ChemistryIntent.GATE_LIQUID_FRACTION
+            and not getattr(sim, '_c0_forecast_context', False)
+        ):
+            name = current_scenario[0]
+            freeze_gate_dispatch_counts[name] = (
+                freeze_gate_dispatch_counts.get(name, 0) + 1
+            )
+        return original_dispatch_only(sim, intent, *args, **kwargs)
+
     monkeypatch.setattr(
         PyrolysisSimulator,
         '_freeze_gate_curve_record',
@@ -988,6 +1088,11 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
         record_resolved_temperature_shift_read,
     )
     monkeypatch.setattr(MAGEMinBackend, 'equilibrate', count_equilibrium)
+    monkeypatch.setattr(
+        PyrolysisSimulator,
+        '_dispatch_only',
+        count_freeze_gate_dispatch,
+    )
 
     for scenario in SCENARIOS:
         name = scenario['name']
@@ -1021,6 +1126,13 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
         for curves in logical_gate_reads.values()
         for curve in curves
     )
+    # r10's lunar run had one real provider dispatch for each of its seven
+    # committed curve records. The hourly verdict check must stay replay-neutral.
+    assert freeze_gate_dispatch_counts['lunar_mare_low_ti_C0_24h'] == 7, {
+        'dispatches': freeze_gate_dispatch_counts,
+        'curve_rows': observed.get('lunar_mare_low_ti_C0_24h'),
+        'rebuilds': rebuild_counts.get('lunar_mare_low_ti_C0_24h'),
+    }
     assert observed == expected
 
 
@@ -1257,6 +1369,9 @@ def _install_freeze_gate_curve(
         curve,
     )
     record['provider_outcome'] = GateCurveProviderOutcome.PRODUCED
+    # Measured zero: this fixture curve did not execute a flagged law.
+    # Omitting the field makes the core reader recompute it.
+    record['law_disclosures'] = []
     sim._freeze_gate_liquid_fraction_cache = {
         'key': _freeze_gate_key_for_current_state(sim),
         **record,
@@ -1519,6 +1634,1032 @@ def test_freeze_gate_dispatches_intrinsic_fo2_to_declared_gate(
         assert kwargs['fe_redox_policy'] == 'intrinsic'
 
 
+@pytest.mark.parametrize(
+    'composition_wt_pct',
+    [
+        {'SiO2': 29.999, 'MgO': 50.001, 'FeO': 20.0},
+        {'SiO2': 79.9, 'MgO': 19.6, 'MnO': 0.5},
+    ],
+)
+def test_magemin_freeze_gate_curve_keeps_provider_warning_and_flags(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+    composition_wt_pct,
+):
+    from simulator.reduced_real_determinism import (
+        _curve_from_payload,
+        _curve_payload,
+    )
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    composition_mol = {
+        species: amount / resolve_species_formula(
+            species,
+            sim.species_formula_registry,
+        ).molar_mass_kg_per_mol()
+        for species, amount in composition_wt_pct.items()
+    }
+    ledger = AtomLedger(registry=sim.atom_ledger.registry)
+    ledger.load_external_mol(
+        _CLEANED_MELT_ACCOUNT,
+        composition_mol,
+        source='d-447 provider diagnostic pin',
+        material_origin='feedstock',
+    )
+    sim.atom_ledger = ledger
+    trace = _install_magemin_subprocess_gate(sim, monkeypatch)
+
+    record = sim._freeze_gate_curve_record()
+    curve = record['curve']
+    expected_band = {'sio2_wt_pct': [30.0, 80.0]}
+    assert curve['authority'] == 'extrapolated'
+    assert curve['certified_band'] == expected_band
+    assert any(
+        'authority=extrapolated' in warning
+        for warning in curve['gate_provider_warnings']
+    )
+    if composition_wt_pct['SiO2'] == 79.9:
+        assert any(
+            'MnO' not in evaluated
+            for evaluated in trace['evaluated_compositions']
+        )
+        assert any(
+            evaluated.get('SiO2') == pytest.approx(79.9 / 99.5 * 100.0)
+            for evaluated in trace['domain_gate_inputs']
+        )
+        assert trace['provider_diagnostics'][0]['authority'] == 'extrapolated'
+        projected_diagnostic = trace['provider_diagnostics'][0][
+            'backend_diagnostics'
+        ][
+            'projected_liquidus_diagnostics'
+        ]
+        assert projected_diagnostic['authority'] == 'extrapolated'
+        assert projected_diagnostic['certified_band'] == expected_band
+
+    payload = _curve_payload(curve)
+    assert payload['authority'] == 'extrapolated'
+    assert payload['certified_band'] == expected_band
+    assert _curve_from_payload(payload)['certified_band'] == expected_band
+
+    sim._melt_redox_liquidus_gate_record()
+    redox_diagnostic = sim._last_melt_redox_liquidus_gate_diagnostic
+    assert redox_diagnostic['authority'] == 'extrapolated'
+    assert redox_diagnostic['certified_band'] == expected_band
+    sim._freeze_gate_liquid_fraction_factor(gate_authority=curve)
+    snapshot = sim._make_snapshot()
+    assert snapshot.liquid_fraction_gate['evaporation']['authority'] == (
+        'extrapolated'
+    )
+    assert snapshot.liquid_fraction_gate['evaporation']['certified_band'] == (
+        expected_band
+    )
+
+
+def test_magemin_ferric_fold_flags_the_evaluated_freeze_gate_bulk(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    composition_wt_pct = {
+        'SiO2': 79.9,
+        'MgO': 10.1,
+        'Fe2O3': 10.0,
+    }
+    composition_mol = {
+        species: amount / resolve_species_formula(
+            species,
+            sim.species_formula_registry,
+        ).molar_mass_kg_per_mol()
+        for species, amount in composition_wt_pct.items()
+    }
+    ledger = AtomLedger(registry=sim.atom_ledger.registry)
+    ledger.load_external_mol(
+        _CLEANED_MELT_ACCOUNT,
+        composition_mol,
+        source='d-447 ferric-fold evaluated-bulk regression',
+        material_origin='feedstock',
+    )
+    sim.atom_ledger = ledger
+    trace = _install_magemin_subprocess_gate(sim, monkeypatch)
+
+    curve = sim._freeze_gate_curve_record()['curve']
+
+    expected_band = {'sio2_wt_pct': [30.0, 80.0]}
+    assert any(
+        evaluated.get('SiO2', 0.0) > 80.0
+        for evaluated in trace['evaluated_compositions']
+    )
+    assert curve['authority'] == 'extrapolated'
+    assert curve['certified_band'] == expected_band
+    provider_diagnostic = trace['provider_diagnostics'][0]
+    assert provider_diagnostic['authority'] == 'extrapolated'
+    assert provider_diagnostic['certified_band'] == expected_band
+    assert provider_diagnostic['backend_diagnostics']['authority'] == (
+        'extrapolated'
+    )
+    assert provider_diagnostic['backend_diagnostics']['certified_band'] == (
+        expected_band
+    )
+
+
+def test_same_hour_magemin_pin_redispatches_after_char_crosses_silica_band(
+    monkeypatch,
+    tmp_path,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from simulator.account_ids import SOLID_CHAR_CARBON_ACCOUNT
+    from simulator.core import CHAR_SPECIES, FEO_CHAR_REDUCTION_MIN_T_C
+    from tests.binding_admission_fixtures import install_synthetic_binding_receipt
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    install_synthetic_binding_receipt(
+        tmp_path,
+        monkeypatch,
+        bind_direct_backend=True,
+        identity_override=admission_module.BindingIdentity(
+            'magemin', 'ig', 'magemin-ig-r1', 'subprocess'
+        ),
+        provenance_override={
+            'binding_provenance_verifiable': True,
+            'runtime_version': {
+                'tag': 'value',
+                'value': 'MAGEMin fixture runtime',
+                'reason': None,
+            },
+            'runtime_artifacts': {
+                'magemin_selected_binary': {'sha256': 'a' * 64},
+            },
+        },
+    )
+    ledger = AtomLedger(registry=sim.atom_ledger.registry)
+    ledger.load_external(
+        _CLEANED_MELT_ACCOUNT,
+        {'SiO2': 79.9, 'FeO': 20.1},
+        source='d-447 current-hour pin regression melt',
+        material_origin='feedstock',
+    )
+    # From 100 kg, 79.9 kg SiO2 exceeds 80 wt% after the melt loses 0.125 kg.
+    # FeO + C -> Fe + CO removes 28.010 g of CO per mol extent; 0.10 kg C
+    # supplies 8.326 mol and removes 0.233 kg CO, enough to cross the band.
+    ledger.load_external(
+        SOLID_CHAR_CARBON_ACCOUNT,
+        {CHAR_SPECIES: 0.10},
+        source='d-447 current-hour pin regression char',
+        material_origin='reagent',
+    )
+    sim.atom_ledger = ledger
+    sim._chem_kernel = sim._build_chemistry_kernel()
+    sim._project_cleaned_melt_from_atom_ledger()
+    sim.melt.temperature_C = FEO_CHAR_REDUCTION_MIN_T_C + 100.0
+    trace = _install_magemin_subprocess_gate(sim, monkeypatch)
+
+    first_record = sim._freeze_gate_curve_record()
+    assert first_record['curve']['source'].startswith('gate_liquid_fraction')
+    sim._establish_melt_redox_gate_authority_for_current_hour()
+    dispatches_before_reduction = len(trace['provider_diagnostics'])
+    assert dispatches_before_reduction == 1
+
+    reduction = sim._apply_char_feo_reduction()
+    assert reduction['extent_mol'] > 0.0
+    assert sim.melt.composition_wt_pct()['SiO2'] > 80.0
+
+    # The fixture is at 800 °C, below its mocked 1000 °C solidus; resolving
+    # the crossed bulk must still redispatch while the liquid fraction is 0.
+    assert sim._freeze_gate_liquid_fraction_factor() == pytest.approx(0.0)
+    assert len(trace['provider_diagnostics']) > dispatches_before_reduction
+    curve = sim._freeze_gate_liquid_fraction_cache['curve']
+    assert curve['authority'] == 'extrapolated'
+    assert curve['certified_band'] == {'sio2_wt_pct': [30.0, 80.0]}
+
+
+@pytest.mark.parametrize(
+    ('composition_wt_pct', 'expected_reasons'),
+    (
+        ({'MgO': 100.0}, {'silicate_window'}),
+        ({'MnO': 100.0}, {'silicate_window'}),
+        ({}, {'silicate_window', 'major_sum'}),
+    ),
+    ids=('zero-silica-mgo', 'no-positive-ig-mno', 'empty-cleaned-account'),
+)
+def test_same_hour_magemin_pin_never_resurrects_a_refused_bulk(
+    monkeypatch,
+    tmp_path,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+    composition_wt_pct,
+    expected_reasons,
+):
+    from tests.binding_admission_fixtures import install_synthetic_binding_receipt
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    install_synthetic_binding_receipt(
+        tmp_path,
+        monkeypatch,
+        bind_direct_backend=True,
+        identity_override=admission_module.BindingIdentity(
+            'magemin', 'ig', 'magemin-ig-r1', 'subprocess'
+        ),
+        provenance_override={
+            'binding_provenance_verifiable': True,
+            'runtime_version': {
+                'tag': 'value',
+                'value': 'MAGEMin fixture runtime',
+                'reason': None,
+            },
+            'runtime_artifacts': {
+                'magemin_selected_binary': {'sha256': 'a' * 64},
+            },
+        },
+    )
+
+    def load_bulk(composition, source):
+        ledger = AtomLedger(registry=sim.atom_ledger.registry)
+        composition_mol = {
+            species: amount / resolve_species_formula(
+                species,
+                sim.species_formula_registry,
+            ).molar_mass_kg_per_mol()
+            for species, amount in composition.items()
+        }
+        if composition_mol:
+            ledger.load_external_mol(
+                _CLEANED_MELT_ACCOUNT,
+                composition_mol,
+                source=source,
+                material_origin='feedstock',
+            )
+        sim.atom_ledger = ledger
+        sim._chem_kernel = sim._build_chemistry_kernel()
+        sim._project_cleaned_melt_from_atom_ledger()
+
+    load_bulk(
+        {'SiO2': 60.0, 'MgO': 40.0},
+        'same-hour pin valid baseline',
+    )
+    trace = _install_magemin_subprocess_gate(sim, monkeypatch)
+    successful = sim._freeze_gate_curve_record()['curve']
+    current_verdict, submitted_bulk_passes = (
+        sim._melt_redox_gate_current_pin_verdict()
+    )
+    assert submitted_bulk_passes
+    assert current_verdict.silica_verdict == 'in_band'
+    sim._establish_melt_redox_gate_authority_for_current_hour()
+    assert sim._melt_redox_gate_verdict_matches_current()
+    from simulator.melt_backend.magemin import MAGEMinDomainIdentity
+
+    unknown_identity = MAGEMinDomainIdentity(
+        'unknown', 'unknown', None, None,
+    )
+    assert not sim._melt_redox_gate_pin_verdicts_match(
+        unknown_identity,
+        unknown_identity,
+    )
+    assert len(trace['provider_diagnostics']) == 1
+
+    load_bulk(composition_wt_pct, 'same-hour pin refused current bulk')
+    if composition_wt_pct:
+        outcome = sim._establish_melt_redox_gate_authority_for_current_hour()
+    else:
+        with pytest.raises(EvaporationFluxRefusal) as refusal_error:
+            sim._establish_melt_redox_gate_authority_for_current_hour()
+        assert not isinstance(refusal_error.value.__cause__, MeltCompositionError)
+        outcome = None
+
+    if outcome is not None:
+        assert len(trace['provider_diagnostics']) == 2
+        assert outcome is not successful
+        assert outcome != successful
+        refusal = outcome.get('gate_provider_refusal')
+        assert isinstance(refusal, dict)
+        assert refusal['reason'] in expected_reasons
+
+    sim._clear_melt_redox_gate_authority_for_completed_hour(
+        int(sim.melt.hour)
+    )
+    if outcome is None:
+        with pytest.raises(EvaporationFluxRefusal) as fresh_refusal:
+            sim._freeze_gate_curve_record()
+        assert not isinstance(fresh_refusal.value.__cause__, MeltCompositionError)
+    else:
+        fresh_record = sim._freeze_gate_curve_record()
+        assert len(trace['provider_diagnostics']) == 3
+        assert fresh_record['curve'] != successful
+        assert fresh_record['curve']['gate_provider_refusal']['reason'] in (
+            expected_reasons
+        )
+
+
+def test_same_hour_liquid_feo_refresh_propagates_and_retries_refusal(
+    monkeypatch,
+    tmp_path,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from tests.binding_admission_fixtures import install_synthetic_binding_receipt
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    install_synthetic_binding_receipt(
+        tmp_path,
+        monkeypatch,
+        bind_direct_backend=True,
+        identity_override=admission_module.BindingIdentity(
+            'magemin', 'ig', 'magemin-ig-r1', 'subprocess'
+        ),
+        provenance_override={
+            'binding_provenance_verifiable': True,
+            'runtime_version': {
+                'tag': 'value',
+                'value': 'MAGEMin fixture runtime',
+                'reason': None,
+            },
+            'runtime_artifacts': {
+                'magemin_selected_binary': {'sha256': 'a' * 64},
+            },
+        },
+    )
+
+    def load_bulk(composition, source):
+        ledger = AtomLedger(registry=sim.atom_ledger.registry)
+        composition_mol = {
+            species: amount / resolve_species_formula(
+                species,
+                sim.species_formula_registry,
+            ).molar_mass_kg_per_mol()
+            for species, amount in composition.items()
+        }
+        if composition_mol:
+            ledger.load_external_mol(
+                _CLEANED_MELT_ACCOUNT,
+                composition_mol,
+                source=source,
+                material_origin='feedstock',
+            )
+        sim.atom_ledger = ledger
+        sim._chem_kernel = sim._build_chemistry_kernel()
+        sim._project_cleaned_melt_from_atom_ledger()
+
+    load_bulk({'SiO2': 60.0, 'MgO': 40.0}, 'same-hour FeO pin baseline')
+    trace = _install_magemin_subprocess_gate(sim, monkeypatch)
+    sim._establish_melt_redox_gate_authority_for_current_hour()
+    sim.liquid_feo_domain_at(1400.0 + 273.15)
+    pinned = sim._melt_redox_gate_authority_this_tick
+    calls_before_refusal = len(trace['provider_diagnostics'])
+
+    load_bulk({}, 'same-hour FeO pin refused replacement')
+    for _ in range(2):
+        with pytest.raises(EvaporationFluxRefusal):
+            sim.liquid_feo_domain_at(1400.0 + 273.15)
+        assert sim._melt_redox_gate_authority_this_tick is pinned
+    assert len(trace['provider_diagnostics']) == calls_before_refusal + 2
+
+
+def test_same_hour_floor_fallback_pin_rechecks_projection_threshold_verdict(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from simulator.engine_pool import EngineWorkerTimeout
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    _install_magemin_subprocess_gate(sim, monkeypatch)
+
+    def load_bulk(composition, source):
+        composition_mol = {
+            species: amount / resolve_species_formula(
+                species,
+                sim.species_formula_registry,
+            ).molar_mass_kg_per_mol()
+            for species, amount in composition.items()
+        }
+        ledger = AtomLedger(registry=sim.atom_ledger.registry)
+        ledger.load_external_mol(
+            _CLEANED_MELT_ACCOUNT,
+            composition_mol,
+            source=source,
+            material_origin='feedstock',
+        )
+        sim.atom_ledger = ledger
+        sim._chem_kernel = sim._build_chemistry_kernel()
+        sim._project_cleaned_melt_from_atom_ledger()
+
+    load_bulk(
+        {'SiO2': 50.0, 'MgO': 49.001, 'P2O5': 0.999},
+        'floor pin projection-threshold baseline',
+    )
+    successful = sim._freeze_gate_curve_record()
+    assert successful['curve'].get('gate_provider_refusal') is None
+    last_good_identity = sim._freeze_gate_last_good_curve[
+        'magemin_domain_identity'
+    ]
+    assert last_good_identity is not None, (
+        sim._freeze_gate_last_good_curve['curve'],
+        sim._freeze_gate_current_magemin_domain_identity,
+    )
+    assert last_good_identity.projection_threshold_verdict == 'clear'
+
+    provider = sim._chem_registry.fallback_for(
+        ChemistryIntent.GATE_LIQUID_FRACTION
+    )
+    backend = provider._backend
+    timeout_calls = []
+
+    def timeout_worker(**kwargs):
+        timeout_calls.append(kwargs['bulk_projection'].composition_wt_pct)
+        raise EngineWorkerTimeout('MAGEMin worker', 0.01, phase='job')
+
+    monkeypatch.setattr(backend, '_call_magemin', timeout_worker)
+    # Force a real provider call while preserving the successful last-good
+    # record. The timeout fallback fills the real held slot for this request.
+    sim._freeze_gate_liquid_fraction_cache = None
+    sim._freeze_gate_liquid_fraction_curve_memo.clear()
+    held_record = sim._freeze_gate_curve_record()
+    assert len(timeout_calls) == 2
+    assert held_record['curve']['gate_provider_refusal'][
+        'qualification'
+    ] == 'held_last_good_curve'
+    held_identity = sim._freeze_gate_held_curve_record['domain_identity']
+    assert held_identity.matches(last_good_identity)
+
+    load_bulk(
+        {'SiO2': 50.0, 'MgO': 48.999, 'P2O5': 1.001},
+        'floor pin projection-threshold crossing',
+    )
+    crossing_record = sim._freeze_gate_curve_record()
+    assert crossing_record['curve'] != held_record['curve']
+    assert crossing_record['curve'].get('gate_provider_refusal', {}).get(
+        'qualification'
+    ) != 'held_last_good_curve'
+    current_identity = sim._freeze_gate_current_magemin_domain_identity
+    assert current_identity.projection_threshold_verdict == 'refused'
+    assert not current_identity.matches(held_identity)
+
+
+@pytest.mark.parametrize('pin_kind', ('mapping', 'floor'))
+def test_same_hour_resolver_rejects_stale_mapping_and_floor_pins(
+    monkeypatch,
+    tmp_path,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+    pin_kind,
+):
+    from simulator.core import _MeltRedoxLiquidusFloorFallback
+    from tests.binding_admission_fixtures import install_synthetic_binding_receipt
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    install_synthetic_binding_receipt(
+        tmp_path,
+        monkeypatch,
+        bind_direct_backend=True,
+        identity_override=admission_module.BindingIdentity(
+            'magemin', 'ig', 'magemin-ig-r1', 'subprocess'
+        ),
+        provenance_override={
+            'binding_provenance_verifiable': True,
+            'runtime_version': {
+                'tag': 'value',
+                'value': 'MAGEMin fixture runtime',
+                'reason': None,
+            },
+            'runtime_artifacts': {
+                'magemin_selected_binary': {'sha256': 'a' * 64},
+            },
+        },
+    )
+    _install_magemin_subprocess_gate(sim, monkeypatch)
+    monkeypatch.setattr(sim, '_pt0_store', lambda: None, raising=False)
+
+    def load_bulk(silica_wt_pct, source):
+        composition = {
+            'SiO2': silica_wt_pct,
+            'MgO': 100.0 - silica_wt_pct,
+        }
+        composition_mol = {
+            species: amount / resolve_species_formula(
+                species,
+                sim.species_formula_registry,
+            ).molar_mass_kg_per_mol()
+            for species, amount in composition.items()
+        }
+        ledger = AtomLedger(registry=sim.atom_ledger.registry)
+        ledger.load_external_mol(
+            _CLEANED_MELT_ACCOUNT,
+            composition_mol,
+            source=source,
+            material_origin='feedstock',
+        )
+        sim.atom_ledger = ledger
+        sim._chem_kernel = sim._build_chemistry_kernel()
+        sim._project_cleaned_melt_from_atom_ledger()
+
+    load_bulk(79.999, 'hourly pin in-band silica verdict')
+    if pin_kind == 'floor':
+        original_curve_record = sim._freeze_gate_curve_record
+
+        def unavailable_curve_record(**_kwargs):
+            raise ProviderUnavailableError('liquidus unavailable for pin fixture')
+
+        sim._melt_redox_gate_current_pin_verdict()
+        monkeypatch.setattr(
+            sim,
+            '_freeze_gate_curve_record',
+            unavailable_curve_record,
+        )
+        stale_pin = sim._melt_redox_liquidus_gate_curve()
+        monkeypatch.setattr(
+            sim,
+            '_freeze_gate_curve_record',
+            original_curve_record,
+        )
+        assert isinstance(stale_pin, _MeltRedoxLiquidusFloorFallback)
+    else:
+        sim._freeze_gate_curve_record()
+        sim._establish_melt_redox_gate_authority_for_current_hour()
+        stale_pin = sim._melt_redox_gate_authority_this_tick
+        assert isinstance(stale_pin, dict)
+        assert sim._melt_redox_gate_record_is_admitted(stale_pin)
+    stale_identity = sim._freeze_gate_current_magemin_domain_identity
+    if pin_kind == 'mapping':
+        stale_identity = sim._melt_redox_gate_authority_tick_verdict_identity
+    assert stale_identity.projection_threshold_verdict == 'clear'
+    assert sim._melt_redox_gate_pin_verdicts_match(
+        stale_identity,
+        stale_pin.verdict_identity if pin_kind == 'floor' else stale_identity,
+    )
+    sim._melt_redox_gate_authority_this_tick = stale_pin
+    sim._melt_redox_gate_authority_tick_hour = int(sim.melt.hour)
+    sim._melt_redox_gate_authority_tick_verdict_identity = stale_identity
+
+    load_bulk(80.001, 'hourly pin extrapolated silica verdict')
+    record_resolutions = []
+    original_resolve_record = sim._melt_redox_liquidus_gate_record
+
+    def track_record_resolution(**kwargs):
+        record_resolutions.append(dict(kwargs))
+        return original_resolve_record(**kwargs)
+
+    monkeypatch.setattr(
+        sim,
+        '_melt_redox_liquidus_gate_record',
+        track_record_resolution,
+    )
+    try:
+        resolved = sim._resolved_melt_redox_gate_authority()
+    except EvaporationFluxRefusal:
+        resolved = None
+
+    assert record_resolutions
+    assert resolved is not stale_pin
+    assert not sim._melt_redox_gate_pin_verdicts_match(
+        sim._freeze_gate_current_magemin_domain_identity,
+        stale_identity,
+    )
+    assert sim._freeze_gate_current_magemin_domain_identity.silica_verdict == (
+        'extrapolated'
+    )
+    assert sim._melt_redox_gate_authority_tick_hour == int(sim.melt.hour)
+    assert sim._melt_redox_gate_pin_verdicts_match(
+        sim._freeze_gate_current_magemin_domain_identity,
+        sim._melt_redox_gate_authority_tick_verdict_identity,
+    )
+
+
+def test_pin_verdict_uses_domain_identity_and_skips_non_magemin(
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from simulator.melt_backend.magemin import MAGEMinDomainIdentity
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    current = MAGEMinDomainIdentity(
+        'extrapolated', 'clear', (30.0, 80.0), 'first diagnostic detail',
+    )
+    different_reason = MAGEMinDomainIdentity(
+        'extrapolated', 'clear', (30.0, 80.0), 'second diagnostic detail',
+    )
+    assert current.matches(MAGEMinDomainIdentity(
+        'extrapolated', 'clear', (30.0, 80.0), 'first diagnostic detail',
+    ))
+    assert not sim._melt_redox_gate_pin_verdicts_match(
+        current,
+        different_reason,
+    )
+    refused = MAGEMinDomainIdentity(
+        'extrapolated', 'refused', (30.0, 80.0), 'same refusal reason',
+    )
+    assert refused.matches(refused)
+    assert sim._melt_redox_gate_pin_verdicts_match(refused, refused)
+    assert not sim._melt_redox_gate_pin_verdicts_match(
+        refused,
+        MAGEMinDomainIdentity(
+            'extrapolated', 'refused', (30.0, 80.0), 'different refusal reason',
+        ),
+    )
+    assert not sim._melt_redox_gate_pin_verdicts_match(
+        current,
+        MAGEMinDomainIdentity(
+            'extrapolated', 'refused', (30.0, 80.0), 'first diagnostic detail',
+        ),
+    )
+    assert not sim._melt_redox_gate_pin_verdicts_match(
+        current,
+        MAGEMinDomainIdentity(
+            'extrapolated', 'clear', (31.0, 80.0), 'first diagnostic detail',
+        ),
+    )
+
+    sim._liquid_fraction_provider = 'alphamelts'
+    assert sim._melt_redox_gate_pin_verdicts_match(
+        None,
+        None,
+    )
+
+
+def test_same_hour_live_pin_survives_memo_admission_rejection(
+    monkeypatch,
+    tmp_path,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from tests.binding_admission_fixtures import install_synthetic_binding_receipt
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    install_synthetic_binding_receipt(
+        tmp_path,
+        monkeypatch,
+        bind_direct_backend=True,
+        identity_override=admission_module.BindingIdentity(
+            'magemin', 'ig', 'magemin-ig-r1', 'subprocess'
+        ),
+        provenance_override={
+            'binding_provenance_verifiable': True,
+            'runtime_version': {
+                'tag': 'value',
+                'value': 'MAGEMin fixture runtime',
+                'reason': None,
+            },
+            'runtime_artifacts': {
+                'magemin_selected_binary': {'sha256': 'a' * 64},
+            },
+        },
+    )
+    from simulator.engine_binding_admission import (
+        GateCurveEvidence,
+        write_gate_curve_memo_record,
+    )
+
+    calls = []
+    record = write_gate_curve_memo_record(
+        sim,
+        {
+            'source': 'test_live_gate_curve',
+            'solidus_T_C': 1000.0,
+            'liquidus_T_C': 1700.0,
+            'path': ((1000.0, 0.0), (1700.0, 1.0)),
+        },
+        evidence=GateCurveEvidence('a' * 64, False),
+        provider_outcome='produced',
+    )
+
+    def live_record(**_kwargs):
+        calls.append(None)
+        return record
+
+    monkeypatch.setattr(sim, '_melt_redox_liquidus_gate_record', live_record)
+    monkeypatch.setattr(
+        sim,
+        '_melt_redox_gate_record_is_admitted',
+        lambda *_args, **_kwargs: False,
+    )
+
+    curve = sim._establish_melt_redox_gate_authority_for_current_hour()
+    authority = sim._melt_redox_gate_authority_this_tick
+    assert isinstance(authority, dict)
+    assert curve is authority['curve']
+    assert calls == [None]
+
+    assert sim._resolved_melt_redox_gate_authority() is curve
+    assert calls == [None]
+
+
+@pytest.mark.parametrize("failure_mode", ("success", "timeout", "failed"))
+def test_retained_liquid_feo_curve_is_rejected_after_domain_identity_changes(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+    failure_mode,
+):
+    from simulator.engine_pool import EngineWorkerTimeout
+    from simulator.physical_constants import MBAR_PER_BAR
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    trace = _install_magemin_subprocess_gate(sim, monkeypatch)
+
+    def set_bulk(silica_wt_pct):
+        composition_wt_pct = {
+            'SiO2': silica_wt_pct,
+            'MgO': 90.0 - silica_wt_pct,
+            'FeO': 10.0,
+        }
+        composition_mol = {
+            species: amount / resolve_species_formula(
+                species,
+                sim.species_formula_registry,
+            ).molar_mass_kg_per_mol()
+            for species, amount in composition_wt_pct.items()
+        }
+        ledger = AtomLedger(registry=sim.atom_ledger.registry)
+        ledger.load_external_mol(
+            _CLEANED_MELT_ACCOUNT,
+            composition_mol,
+            source='r23 retained liquid-FeO identity regression',
+            material_origin='feedstock',
+        )
+        sim.atom_ledger = ledger
+        return composition_wt_pct
+
+    set_bulk(79.999)
+    record = sim._freeze_gate_curve_record()
+    sim._freeze_gate_cache_key_and_domain(
+        pressure_bar=float(sim.melt.p_total_mbar) / MBAR_PER_BAR,
+        fO2_log=sim._freeze_gate_redox_key_fO2_log(
+            fO2_log=float(sim._current_melt_redox_fO2_log()),
+        ),
+    )
+    retained_identity = sim._freeze_gate_current_magemin_domain_identity
+    sim._liquid_feo_resolved_curve_hour = int(sim.melt.hour)
+    sim._liquid_feo_resolved_curve = record['curve']
+    sim._liquid_feo_resolved_curve_domain_identity = retained_identity
+
+    current_bulk = set_bulk(80.001)
+    changed_key, _reason = sim._freeze_gate_cache_key_and_domain(
+        pressure_bar=float(sim.melt.p_total_mbar) / MBAR_PER_BAR,
+        fO2_log=sim._freeze_gate_redox_key_fO2_log(
+            fO2_log=float(sim._current_melt_redox_fO2_log()),
+        ),
+    )
+    assert not changed_key.magemin_domain_identity.matches(retained_identity)
+    provider = sim._chem_registry.fallback_for(
+        ChemistryIntent.GATE_LIQUID_FRACTION
+    )
+    timeout_calls = []
+
+    def timeout_worker(**kwargs):
+        timeout_calls.append(kwargs['bulk_projection'].composition_wt_pct)
+        raise EngineWorkerTimeout('MAGEMin worker', 0.01, phase='job')
+
+    if failure_mode == 'timeout':
+        monkeypatch.setattr(provider._backend, '_call_magemin', timeout_worker)
+    elif failure_mode == 'failed':
+        trace['fail'] = True
+    sim._freeze_gate_liquid_fraction_cache = None
+    sim._freeze_gate_liquid_fraction_curve_memo.clear()
+
+    def activity_read():
+        return sim._native_fe_saturation_state(
+            current_bulk,
+            fe3_over_sigma_fe=0.1,
+            T_K=1800.0 + 273.15,
+            pressure_bar=float(sim.melt.p_total_mbar) / MBAR_PER_BAR,
+            fO2_log=float(sim._current_melt_redox_fO2_log()),
+        )
+
+    for _read_number in (1, 2):
+        activity = activity_read()
+        notices = activity.get('notices', ())
+        identity_notice = next(
+            (
+                notice
+                for notice in notices
+                if notice.get('kind') == 'magemin_domain_identity'
+            ),
+            None,
+        )
+        assert sim._freeze_gate_current_magemin_domain_identity.silica_verdict == (
+            'extrapolated'
+        )
+        resolved_curve = sim._liquid_feo_resolved_curve
+        if (
+            isinstance(resolved_curve, dict)
+            and isinstance(resolved_curve.get('curve'), dict)
+        ):
+            resolved_curve = resolved_curve['curve']
+        resolved_source = (
+            resolved_curve.get('source')
+            if isinstance(resolved_curve, dict)
+            else None
+        )
+        if resolved_source == (
+            'gate_liquid_fraction:fallback:alphamelts-diagnostic'
+        ):
+            assert identity_notice is None
+            assert float(resolved_curve['liquidus_T_C']) < 1800.0
+            liquid_domain = sim.liquid_feo_domain_at(1800.0 + 273.15)
+            assert (
+                liquid_domain.domain_identity.projection_threshold_verdict
+                == 'not_applicable'
+            )
+            assert liquid_domain.below_liquidus is False
+            assert liquid_domain.liquidus_unknown is False
+            assert notices == []
+            continue
+        assert identity_notice is not None, (resolved_source, resolved_curve)
+        assert identity_notice['silica_verdict'] == 'extrapolated'
+        assert identity_notice['authority'] == 'extrapolated'
+        assert identity_notice['certified_band'] == {
+            'sio2_wt_pct': [30.0, 80.0],
+        }
+        assert 'liquidus_status' not in identity_notice
+        assert not any(
+            notice.get('kind') == 'liquidus_unknown'
+            for notice in notices
+        )
+    if failure_mode == 'timeout':
+        assert len(timeout_calls) >= 2
+
+
+def test_magemin_ferric_fold_clears_request_silica_flag_when_evaluated_in_band(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    composition_wt_pct = {
+        'SiO2': 29.999,
+        'MgO': 60.001,
+        'Fe2O3': 10.0,
+    }
+    composition_mol = {
+        species: amount / resolve_species_formula(
+            species,
+            sim.species_formula_registry,
+        ).molar_mass_kg_per_mol()
+        for species, amount in composition_wt_pct.items()
+    }
+    ledger = AtomLedger(registry=sim.atom_ledger.registry)
+    ledger.load_external_mol(
+        _CLEANED_MELT_ACCOUNT,
+        composition_mol,
+        source='d-447 ferric-fold in-band regression',
+        material_origin='feedstock',
+    )
+    sim.atom_ledger = ledger
+    trace = _install_magemin_subprocess_gate(sim, monkeypatch)
+
+    curve = sim._freeze_gate_curve_record()['curve']
+
+    assert any(
+        30.0 <= evaluated.get('SiO2', 0.0) <= 80.0
+        for evaluated in trace['evaluated_compositions']
+    )
+    assert 'authority' not in curve
+    assert 'certified_band' not in curve
+    provider_diagnostic = trace['provider_diagnostics'][0]
+    assert 'authority' not in provider_diagnostic
+    assert 'certified_band' not in provider_diagnostic
+
+
+def test_ferric_fold_silica_boundary_splits_the_real_freeze_gate_memo_key(
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from simulator.accounting.formulas import resolve_species_formula
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+
+    def key_for(silica_wt_pct):
+        composition_wt_pct = {
+            'SiO2': silica_wt_pct,
+            'MgO': 90.0 - silica_wt_pct,
+            'Fe2O3': 10.0,
+        }
+        composition_mol = {
+            species: amount / resolve_species_formula(
+                species,
+                sim.species_formula_registry,
+            ).molar_mass_kg_per_mol()
+            for species, amount in composition_wt_pct.items()
+        }
+        ledger = AtomLedger(registry=sim.atom_ledger.registry)
+        ledger.load_external_mol(
+            _CLEANED_MELT_ACCOUNT,
+            composition_mol,
+            source='d-447 ferric-fold memo boundary regression',
+            material_origin='feedstock',
+        )
+        sim.atom_ledger = ledger
+        key = sim._freeze_gate_cache_key_and_domain(
+            pressure_bar=float(sim.melt.p_total_mbar) / 1000.0,
+            fO2_log=sim._freeze_gate_redox_key_fO2_log(
+                fO2_log=sim._compute_intrinsic_melt_fO2(),
+            ),
+        )[0]
+        return key, sim._freeze_gate_current_magemin_domain_identity
+
+    below, below_identity = key_for(79.19845)
+    above, above_identity = key_for(79.19851)
+
+    assert below != above
+    assert below_identity.silica_verdict == 'in_band'
+    assert below_identity.reusable
+    from engines.magemin.domain import MAGEMinDomainGate
+
+    canonical_diagnostic = MAGEMinDomainGate.silica_extrapolation_diagnostic(
+        {'SiO2': 81.0}
+    )
+    assert canonical_diagnostic is not None
+    assert above_identity.silica_verdict == canonical_diagnostic['authority']
+    assert above_identity.certified_band == tuple(
+        canonical_diagnostic['certified_band']['sio2_wt_pct']
+    )
+
+
 def test_freeze_gate_enabled_refuses_instead_of_using_backend_liquidus(
     monkeypatch,
     vapor_pressure_data,
@@ -1628,6 +2769,11 @@ def test_freeze_gate_enabled_reaches_magemin_gate_fallback(
         ),
         provenance_override={
             "binding_provenance_verifiable": True,
+            "runtime_version": {
+                "tag": "value",
+                "value": "MAGEMin fixture runtime",
+                "reason": None,
+            },
             "runtime_artifacts": {
                 "magemin_selected_binary": {"sha256": "a" * 64},
             },
@@ -2064,7 +3210,7 @@ def test_uncacheable_gate_failure_survives_in_progress_redox_bootstrap(
     assert uncacheable_replay_disposition(sim)
     assert sim._freeze_gate_liquid_fraction_cache is None
     assert shared_cache == {}
-    assert store.entries == {}
+    assert store._entries == {}
     assert store.capture_sequence == []
 
 
@@ -2180,6 +3326,12 @@ def test_held_path_runner_payload_outcome_is_a_json_string(
         feedstocks_data,
         setpoints_data,
         enabled=True,
+    )
+    sim._freeze_gate_cache_key_and_domain(
+        pressure_bar=float(sim.melt.p_total_mbar) / 1000.0,
+        fO2_log=sim._freeze_gate_redox_key_fO2_log(
+            fO2_log=float(sim._current_melt_redox_fO2_log()),
+        ),
     )
     sim._remember_freeze_gate_provider_curve({
         'source': 'gate_liquid_fraction',
@@ -2683,6 +3835,69 @@ def test_invalid_projected_bounds_without_any_authority_is_typed_refusal(
     run_notice = sim.composition_projected_liquidus_run_notice()
     assert run_notice['notices'][0]['bounds_source'] == 'refused'
     assert run_notice['notices'][0]['projected_bounds'] == 'invalid'
+
+
+def test_cold_live_fill_invalid_projection_propagates_typed_refusal(
+    monkeypatch,
+    tmp_path,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    """A cold live-fill cannot turn invalid projection bounds into no gate."""
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+    )
+    from tests.binding_admission_fixtures import install_synthetic_binding_receipt
+
+    install_synthetic_binding_receipt(
+        tmp_path,
+        monkeypatch,
+        bind_direct_backend=True,
+        identity_override=admission_module.BindingIdentity(
+            'magemin', 'ig', 'magemin-ig-r1', 'subprocess'
+        ),
+        provenance_override={
+            'binding_provenance_verifiable': True,
+            'runtime_artifacts': {
+                'magemin_selected_binary': {'sha256': 'a' * 64},
+            },
+            'runtime_artifact': 'test-only',
+        },
+    )
+    store = PT0DeterminismStore('replay')
+    store.cached_real_miss_policy = 'live-fill'
+    sim.configure_pt0_determinism_store(store)
+    diagnostic, _notice = _lunar_composition_projected_diagnostic(sim)
+    projected_dispatch = _dispatch_projected_without_bounds(diagnostic)
+
+    def live_fill_dispatch(intent, *args, **kwargs):
+        if intent is ChemistryIntent.OVERHEAD_GAS_EQUILIBRIUM:
+            return _OVERHEAD_GAS_EQUILIBRIUM_STUB
+        return projected_dispatch(intent, *args, **kwargs)
+
+    monkeypatch.setattr(sim, '_dispatch_only', live_fill_dispatch)
+    sim.backend.find_liquidus_solidus = None
+    monkeypatch.setattr(
+        sim.atom_ledger,
+        'mol_by_account',
+        lambda *_args, **_kwargs: {},
+    )
+    sim.melt.temperature_C = 1500.0
+
+    with pytest.raises(
+        EvaporationFluxRefusal,
+        match='composition_projected',
+    ) as exc:
+        sim.liquid_feo_domain_at(1500.0 + 273.15)
+
+    assert exc.value.diagnostic['reason_refused'] == (
+        'freeze_gate_no_liquidus_authority'
+    )
+    assert exc.value.diagnostic['bounds_source'] == 'refused'
 
 
 def test_invalid_projected_notice_missing_is_typed_refusal(
@@ -3866,6 +5081,852 @@ def test_keyed_freeze_gate_memo_hits_without_local_slot_and_keeps_redox_key(
     assert len(calls) == 2
 
 
+@pytest.mark.parametrize(("composition_wt_pct", "expected_reason"), [
+    ({"Al2O3": 100.0}, "silicate_window"),
+    (
+        {"SiO2": 20.0, "MgO": 20.0, "NaCl": 60.0},
+        "forbidden_species",
+    ),
+])
+def test_magemin_out_of_domain_bulk_bypasses_freeze_gate_caches(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+    composition_wt_pct,
+    expected_reason,
+):
+    from simulator.melt_backend.magemin import MAGEMinBackend
+    from simulator.reduced_real_determinism import PT0CacheMiss
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    ledger_composition_wt_pct = dict(composition_wt_pct)
+    if 'FeOt' in ledger_composition_wt_pct:
+        ledger_composition_wt_pct['FeO'] = (
+            ledger_composition_wt_pct.get('FeO', 0.0)
+            + ledger_composition_wt_pct.pop('FeOt')
+        )
+    composition_mol = {
+        species: amount / resolve_species_formula(
+            species,
+            sim.species_formula_registry,
+        ).molar_mass_kg_per_mol()
+        for species, amount in ledger_composition_wt_pct.items()
+    }
+    ledger = AtomLedger(registry=sim.atom_ledger.registry)
+    ledger.load_external_mol(
+        _CLEANED_MELT_ACCOUNT,
+        composition_mol,
+        source='b-1225 cache refusal pin',
+        material_origin='feedstock',
+    )
+    sim.atom_ledger = ledger
+    key, domain_reason = sim._freeze_gate_cache_key_and_domain(
+        pressure_bar=float(sim.melt.p_total_mbar) / 1000.0,
+        fO2_log=sim._freeze_gate_redox_key_fO2_log(
+            fO2_log=float(sim._current_melt_redox_fO2_log()),
+        ),
+    )
+    assert domain_reason == expected_reason
+    live = MAGEMinBackend().equilibrate(
+        1200.0,
+        composition_kg=composition_wt_pct,
+        species_formula_registry=sim.species_formula_registry,
+    )
+    assert live.status == 'out_of_domain'
+    assert live.diagnostics['backend_status_reason'] == domain_reason
+    cached_record = gate_curve_memo_record(
+        {
+            'source': 'gate_liquid_fraction:test-cache',
+            'status': 'ok',
+            'solidus_T_C': 900.0,
+            'liquidus_T_C': 1300.0,
+            'path': ((900.0, 0.0), (1300.0, 1.0)),
+        },
+        None,
+        (),
+        'live',
+    )
+    sim._freeze_gate_liquid_fraction_cache = {
+        'key': key,
+        **cached_record,
+    }
+    sim._freeze_gate_shared_curve_cache = {key: cached_record}
+    sim._freeze_gate_liquid_fraction_curve_memo = {key: cached_record}
+    sim._freeze_gate_held_curve_record = {
+        'hour': int(sim.melt.hour),
+        'provider': 'magemin',
+        'record': cached_record,
+    }
+
+    class ReplaySpy:
+        replay_enabled = True
+
+        def __init__(self):
+            self.calls = 0
+
+        def replay_gate_curve(self, *_args, **_kwargs):
+            self.calls += 1
+            return cached_record['curve']
+
+    store = ReplaySpy()
+    monkeypatch.setattr(sim, '_pt0_store', lambda: store, raising=False)
+    live_dispatch_calls = []
+
+    def fail_live_dispatch(*_args, **_kwargs):
+        live_dispatch_calls.append(True)
+        raise RuntimeError('live gate dispatch reached')
+
+    monkeypatch.setattr(
+        sim,
+        '_freeze_gate_curve_from_gate_dispatch',
+        fail_live_dispatch,
+    )
+    # Strict replay refuses an out-of-domain identity before dispatch. A live
+    # call here would violate the fail-loud replay policy.
+    with pytest.raises(PT0CacheMiss, match='gate identity cannot be replayed'):
+        sim._freeze_gate_curve_record()
+    assert store.calls == 0
+    assert live_dispatch_calls == []
+
+    def fail_live_record(**_kwargs):
+        raise RuntimeError('live gate record reached')
+
+    monkeypatch.setattr(sim, '_freeze_gate_curve_record', fail_live_record)
+    with pytest.raises(RuntimeError, match='live gate record reached'):
+        sim._melt_redox_liquidus_gate_record()
+
+
+def test_same_hour_held_magemin_curve_is_bound_to_its_domain_verdict(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    trace = _install_magemin_subprocess_gate(sim, monkeypatch)
+
+    def set_bulk(silica_wt_pct):
+        composition_wt_pct = {
+            'SiO2': silica_wt_pct,
+            'MgO': 50.0,
+            'FeO': 100.0 - silica_wt_pct - 50.0,
+        }
+        composition_mol = {
+            species: amount / resolve_species_formula(
+                species,
+                sim.species_formula_registry,
+            ).molar_mass_kg_per_mol()
+            for species, amount in composition_wt_pct.items()
+        }
+        ledger = AtomLedger(registry=sim.atom_ledger.registry)
+        ledger.load_external_mol(
+            _CLEANED_MELT_ACCOUNT,
+            composition_mol,
+            source='same-hour held MAGEMin domain test',
+            material_origin='feedstock',
+        )
+        sim.atom_ledger = ledger
+
+    set_bulk(30.001)
+    successful_record = sim._freeze_gate_curve_record()
+    assert successful_record['curve'].get('authority') is None
+    sim._freeze_gate_liquid_fraction_cache = None
+    sim._freeze_gate_liquid_fraction_curve_memo.clear()
+
+    trace['fail'] = True
+    failed_record = sim._freeze_gate_curve_record()
+    assert failed_record['curve']['gate_provider_refusal'][
+        'qualification'
+    ] == 'held_last_good_curve'
+    assert sim._freeze_gate_held_curve_record['domain_identity'].matches(
+        sim._freeze_gate_current_magemin_domain_identity
+    )
+
+    set_bulk(29.999)
+    recomputed = sim._freeze_gate_curve_record()
+
+    assert trace['provider_diagnostics'][-1]['authority'] == 'extrapolated'
+    assert recomputed['curve'].get('gate_provider_refusal', {}).get(
+        'qualification'
+    ) != 'held_last_good_curve'
+
+
+def test_same_hour_held_magemin_curve_is_bound_to_redox_control(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    trace = _install_magemin_subprocess_gate(sim, monkeypatch)
+    state_a, state_b = _freeze_gate_redox_state_pair(
+        distinct_buffers=True,
+        monkeypatch=monkeypatch,
+    )
+    assert state_a.log_fO2_at(REDOX_STATE_REFERENCE_T_K) == (
+        state_b.log_fO2_at(REDOX_STATE_REFERENCE_T_K)
+    )
+
+    _set_freeze_gate_redox_state(sim, state_a)
+    successful_record = sim._freeze_gate_curve_record(redox_state=state_a)
+    assert successful_record['curve'].get('authority') is None
+    sim._freeze_gate_liquid_fraction_cache = None
+    sim._freeze_gate_liquid_fraction_curve_memo.clear()
+
+    trace['fail'] = True
+    held_record = sim._freeze_gate_curve_record(redox_state=state_a)
+    assert held_record['curve']['gate_provider_refusal'][
+        'qualification'
+    ] == 'held_last_good_curve'
+    assert sim._freeze_gate_held_curve_record['redox_state_identity'] == state_a
+
+    sim._freeze_gate_liquid_fraction_cache = None
+    sim._freeze_gate_liquid_fraction_curve_memo.clear()
+    previous_dispatches = len(trace['provider_diagnostics'])
+    other_control_record = sim._freeze_gate_curve_record(redox_state=state_b)
+
+    assert len(trace['provider_diagnostics']) == previous_dispatches + 1
+    assert other_control_record['curve'].get('gate_provider_refusal', {}).get(
+        'qualification'
+    ) != 'held_last_good_curve'
+
+
+def test_same_hour_floor_pin_is_bound_to_redox_control(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from simulator.melt_backend.magemin import MAGEMinDomainIdentity
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    state_a, state_b = _freeze_gate_redox_state_pair(
+        distinct_buffers=True,
+        monkeypatch=monkeypatch,
+    )
+    assert state_a.log_fO2_at(REDOX_STATE_REFERENCE_T_K) == (
+        state_b.log_fO2_at(REDOX_STATE_REFERENCE_T_K)
+    )
+    domain_identity = MAGEMinDomainIdentity(
+        'in_band',
+        'clear',
+        None,
+        None,
+    )
+    monkeypatch.setattr(
+        sim,
+        '_melt_redox_gate_current_pin_verdict',
+        lambda: (domain_identity, True),
+    )
+    fallback = sim._melt_redox_liquidus_floor_fallback(
+        source='none:liquidus_unavailable',
+        reason='test timeout',
+        liquidus_status='unavailable',
+        redox_state=state_a,
+    )
+    sim._melt_redox_gate_authority_this_tick = fallback
+    sim._melt_redox_gate_authority_tick_hour = int(sim.melt.hour)
+    sim._melt_redox_gate_authority_tick_verdict_identity = domain_identity
+
+    same_control = sim._melt_redox_gate_current_hour_pin(
+        redox_state=state_a,
+    )
+    assert same_control == (True, fallback, False)
+
+    sim._melt_redox_gate_authority_this_tick = fallback
+    sim._melt_redox_gate_authority_tick_hour = int(sim.melt.hour)
+    sim._melt_redox_gate_authority_tick_verdict_identity = domain_identity
+    other_control = sim._melt_redox_gate_current_hour_pin(
+        redox_state=state_b,
+    )
+    assert other_control == (False, None, True)
+    assert sim._melt_redox_gate_authority_this_tick is fallback
+
+
+def test_same_hour_floor_fallback_pin_retries_after_refused_replacement(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from simulator.melt_backend.magemin import MAGEMinDomainIdentity
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    pinned_verdict = MAGEMinDomainIdentity(
+        'in_band', 'clear', None, None,
+    )
+    current_verdict = MAGEMinDomainIdentity(
+        'extrapolated', 'clear', (30.0, 80.0), 'new bulk',
+    )
+    sim._freeze_gate_current_magemin_domain_identity = pinned_verdict
+    pinned = sim._melt_redox_liquidus_floor_fallback(
+        source='none:liquidus_unavailable',
+        reason='initial timeout',
+        liquidus_status='unavailable',
+    )
+    replacement = replace(
+        pinned,
+        reason='replacement floor',
+        verdict_identity=current_verdict,
+    )
+    sim._melt_redox_gate_authority_this_tick = pinned
+    sim._melt_redox_gate_authority_tick_hour = int(sim.melt.hour)
+    sim._melt_redox_gate_authority_tick_verdict_identity = pinned_verdict
+    monkeypatch.setattr(
+        sim,
+        '_melt_redox_gate_current_pin_verdict',
+        lambda: (current_verdict, True),
+    )
+
+    refresh_calls = []
+
+    def refresh(**_kwargs):
+        refresh_calls.append(None)
+        if len(refresh_calls) == 1:
+            raise EvaporationFluxRefusal(
+                'replacement unavailable', {'reason': 'temporary refusal'}
+            )
+        return replacement
+
+    monkeypatch.setattr(sim, '_melt_redox_liquidus_gate_record', refresh)
+
+    with pytest.raises(EvaporationFluxRefusal, match='replacement unavailable'):
+        sim.liquid_feo_domain_at(1400.0 + 273.15)
+    assert sim._melt_redox_gate_authority_this_tick is pinned
+
+    domain = sim.liquid_feo_domain_at(1400.0 + 273.15)
+    assert len(refresh_calls) == 2
+    assert domain.source == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+    assert sim._melt_redox_gate_authority_this_tick is replacement
+
+
+def test_worker_timeout_last_good_matches_current_evaluated_silica_verdict(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from simulator.engine_pool import EngineWorkerTimeout
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    _install_magemin_subprocess_gate(sim, monkeypatch)
+
+    def set_bulk(silica_wt_pct):
+        composition_wt_pct = {
+            'SiO2': silica_wt_pct,
+            'MgO': 50.0,
+            'FeO': 100.0 - silica_wt_pct - 50.0,
+        }
+        composition_mol = {
+            species: amount / resolve_species_formula(
+                species,
+                sim.species_formula_registry,
+            ).molar_mass_kg_per_mol()
+            for species, amount in composition_wt_pct.items()
+        }
+        ledger = AtomLedger(registry=sim.atom_ledger.registry)
+        ledger.load_external_mol(
+            _CLEANED_MELT_ACCOUNT,
+            composition_mol,
+            source='MAGEMin timeout last-good domain test',
+            material_origin='feedstock',
+        )
+        sim.atom_ledger = ledger
+
+    set_bulk(30.001)
+    successful_record = sim._freeze_gate_curve_record()
+    assert successful_record['curve'].get('authority') is None
+    last_good_identity = sim._freeze_gate_last_good_curve[
+        'magemin_domain_identity'
+    ]
+    assert last_good_identity.silica_verdict == 'in_band'
+
+    set_bulk(29.999)
+    provider = sim._chem_registry.fallback_for(
+        ChemistryIntent.GATE_LIQUID_FRACTION
+    )
+    backend = provider._backend
+    timeout_calls = []
+
+    def timeout_worker(**kwargs):
+        timeout_calls.append(kwargs['bulk_projection'].composition_wt_pct)
+        raise EngineWorkerTimeout(
+            'MAGEMin worker', 0.01, phase='job',
+        )
+
+    monkeypatch.setattr(backend, '_call_magemin', timeout_worker)
+    failed_record = sim._freeze_gate_curve_record()
+
+    assert len(timeout_calls) == 2
+    assert failed_record['curve']['gate_provider_refusal'][
+        'qualification'
+    ] == 'first_call_kress91_floor_prediction'
+    assert failed_record['curve']['gate_provider_refusal']['authority'] == (
+        'extrapolated (lower-rung)'
+    )
+    assert failed_record['curve']['gate_provider_refusal']['certified_band'] == {
+        'sio2_wt_pct': [30.0, 80.0],
+    }
+    assert failed_record['curve'] != successful_record['curve']
+    held_identity = sim._freeze_gate_held_curve_record['domain_identity']
+    assert held_identity.silica_verdict == 'extrapolated'
+    assert not held_identity.matches(last_good_identity)
+
+    # A floor is a tick-local answer to the identity that produced it. A new
+    # in-band request must run through the provider again instead of reading
+    # the out-of-band held floor.
+    sim._freeze_gate_last_good_curve = None
+    sim._freeze_gate_liquid_fraction_cache = None
+    sim._freeze_gate_liquid_fraction_curve_memo.clear()
+    set_bulk(30.001)
+    timeout_count = len(timeout_calls)
+    other_identity_record = sim._freeze_gate_curve_record()
+    assert len(timeout_calls) == timeout_count + 2
+    assert other_identity_record['curve']['gate_provider_refusal'][
+        'qualification'
+    ] == 'first_call_kress91_floor_prediction'
+    assert 'certified_band' not in other_identity_record['curve'][
+        'gate_provider_refusal'
+    ]
+    assert sim._freeze_gate_held_curve_record['domain_identity'].silica_verdict == (
+        'in_band'
+    )
+
+
+def test_double_timeout_held_curve_keeps_magemin_flag_for_feo_activity(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from simulator.engine_pool import EngineWorkerTimeout
+    from simulator.fe_redox import (
+        MAGEMIN_DOMAIN_IDENTITY_KIND,
+        calphad_ferrous_feo_activity_diagnostic,
+    )
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    _install_magemin_subprocess_gate(sim, monkeypatch)
+
+    def set_bulk(silica_wt_pct):
+        composition_wt_pct = {
+            'SiO2': silica_wt_pct,
+            'MgO': 10.0,
+            'FeO': 90.0 - silica_wt_pct,
+        }
+        composition_mol = {
+            species: amount / resolve_species_formula(
+                species,
+                sim.species_formula_registry,
+            ).molar_mass_kg_per_mol()
+            for species, amount in composition_wt_pct.items()
+        }
+        ledger = AtomLedger(registry=sim.atom_ledger.registry)
+        ledger.load_external_mol(
+            _CLEANED_MELT_ACCOUNT,
+            composition_mol,
+            source='same-domain MAGEMin timeout provenance test',
+            material_origin='feedstock',
+        )
+        sim.atom_ledger = ledger
+
+    set_bulk(80.001)
+    successful_curve = (
+        sim._establish_melt_redox_gate_authority_for_current_hour()
+    )
+    assert successful_curve['authority'] == 'extrapolated'
+    assert successful_curve['certified_band'] == {
+        'sio2_wt_pct': [30.0, 80.0],
+    }
+    last_good_identity = sim._freeze_gate_last_good_curve[
+        'magemin_domain_identity'
+    ]
+
+    completed_hour = int(sim.melt.hour)
+    sim._clear_melt_redox_gate_authority_for_completed_hour(completed_hour)
+    sim.melt.hour += 1
+    sim._freeze_gate_liquid_fraction_cache = None
+    sim._freeze_gate_liquid_fraction_curve_memo.clear()
+    sim._freeze_gate_shared_curve_cache = {}
+    backend = sim._chem_registry.fallback_for(
+        ChemistryIntent.GATE_LIQUID_FRACTION
+    )._backend
+    timeout_calls = []
+
+    def timeout_worker(**kwargs):
+        timeout_calls.append(kwargs['bulk_projection'].composition_wt_pct)
+        raise EngineWorkerTimeout('MAGEMin worker', 0.01, phase='job')
+
+    monkeypatch.setattr(backend, '_call_magemin', timeout_worker)
+    held_curve = sim._establish_melt_redox_gate_authority_for_current_hour()
+
+    assert len(timeout_calls) == 2
+    assert held_curve['authority'] == 'extrapolated'
+    assert held_curve['certified_band'] == {
+        'sio2_wt_pct': [30.0, 80.0],
+    }
+    assert held_curve['gate_provider_refusal']['qualification'] == (
+        'held_last_good_curve'
+    )
+    assert sim._freeze_gate_held_curve_record[
+        'domain_identity'
+    ].matches(last_good_identity)
+    assert held_curve['gate_provider_step_down']['magemin_sourced'] is True
+    assert sim._freeze_gate_last_good_curve[
+        'magemin_domain_identity'
+    ].matches(sim._freeze_gate_current_magemin_domain_identity)
+
+    temperature_K = 1800.0 + 273.15
+    activity = calphad_ferrous_feo_activity_diagnostic(
+        comp_wt=sim.melt.composition_wt_pct(),
+        fO2_log=float(sim._compute_intrinsic_melt_fO2()),
+        T_K=temperature_K,
+        pressure_bar=float(sim.melt.p_total_mbar) / 1000.0,
+        liquid_domain=sim.liquid_feo_domain_at(temperature_K),
+    )
+    identity_notice = next(
+        notice
+        for notice in activity['notices']
+        if notice['kind'] == MAGEMIN_DOMAIN_IDENTITY_KIND
+    )
+    assert identity_notice['authority'] == 'extrapolated'
+    assert identity_notice['certified_band'] == {
+        'sio2_wt_pct': [30.0, 80.0],
+    }
+
+
+@pytest.mark.parametrize(
+    ('composition_wt_pct', 'expected_reason'),
+    [
+        pytest.param({'MnO': 100.0}, 'silicate_window', id='no-positive-ig'),
+        pytest.param({}, 'major_sum', id='empty-cleaned-melt'),
+    ],
+)
+def test_freeze_gate_magemin_precheck_skips_silica_verdict(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+    composition_wt_pct,
+    expected_reason,
+):
+    import simulator.melt_backend.magemin as magemin_module
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    ledger = AtomLedger(registry=sim.atom_ledger.registry)
+    if composition_wt_pct:
+        composition_mol = {
+            species: amount / resolve_species_formula(
+                species,
+                sim.species_formula_registry,
+            ).molar_mass_kg_per_mol()
+            for species, amount in composition_wt_pct.items()
+        }
+        ledger.load_external_mol(
+            _CLEANED_MELT_ACCOUNT,
+            composition_mol,
+            source='MAGEMin precheck silica verdict regression',
+            material_origin='feedstock',
+        )
+    sim.atom_ledger = ledger
+
+    def unexpected_verdict(*_args, **_kwargs):
+        pytest.fail('precheck refusal must precede the silica verdict helper')
+
+    monkeypatch.setattr(
+        magemin_module,
+        'evaluated_silica_verdict',
+        unexpected_verdict,
+    )
+    key, reason = sim._freeze_gate_cache_key_and_domain(
+        pressure_bar=float(sim.melt.p_total_mbar) / 1000.0,
+        fO2_log=sim._freeze_gate_redox_key_fO2_log(
+            fO2_log=float(sim._current_melt_redox_fO2_log()),
+        ),
+    )
+
+    assert key is not None
+    assert reason == expected_reason
+
+
+@pytest.mark.parametrize(
+    ("composition_wt_pct", "projected_retry", "expected_gate_input"),
+    [
+        (
+            {"SiO2": 50.0, "MgO": 50.0},
+            False,
+            # 50+50=100 wt%; the submitted values are unchanged.
+            {"SiO2": 50.0, "MgO": 50.0},
+        ),
+        (
+            {"SiO2": 20.0, "MgO": 80.0},
+            False,
+            # 20+80=100 wt%; the submitted values are unchanged.
+            {"SiO2": 20.0, "MgO": 80.0},
+        ),
+        (
+            {
+                "SiO2": 50.0,
+                "MgO": 29.0,
+                "FeO": 10.0,
+                "P2O5": 10.0,
+                "MnO": 1.0,
+            },
+            True,
+            # Retained mass is 50+29+10=89; 100*(50,29,10)/89 gives
+            # (56.17977528089888, 32.58426966292135, 11.235955056179776).
+            {
+                "SiO2": 56.17977528089888,
+                "MgO": 32.58426966292135,
+                "FeO": 11.235955056179776,
+            },
+        ),
+        (
+            {"SiO2": 79.0, "MgO": 16.0, "P2O5": 5.0},
+            True,
+            # P2O5 is dropped; 100*(79,16)/95 gives (83.15789473684211,
+            # 16.842105263157894).
+            {"SiO2": 83.15789473684211, "MgO": 16.842105263157894},
+        ),
+        (
+            {"SiO2": 29.0, "MgO": 66.0, "P2O5": 5.0},
+            True,
+            # P2O5 is dropped; 100*(29,66)/95 gives (30.526315789473685,
+            # 69.47368421052632).
+            {"SiO2": 30.526315789473685, "MgO": 69.47368421052632},
+        ),
+        (
+            {
+                "SiO2": 50.0,
+                "MgO": 35.0,
+                "FeO": 5.0,
+                "O": 5.0,
+                "P2O5": 5.0,
+            },
+            True,
+            # FeO 5 + O 5 contributes 10 g FeO-equivalent; after dropping
+            # P2O5, 50+35+10=95 and 100*(50,35,10)/95 gives these values.
+            {
+                "SiO2": 52.63157894736842,
+                "MgO": 36.8421052631579,
+                "FeO": 10.526315789473685,
+            },
+        ),
+        (
+            {"SiO2": 20.0, "MgO": 20.0, "NaCl": 60.0},
+            False,
+            # NaCl is dropped; 20+20=40 and 100*(20,20)/40=(50,50).
+            {"SiO2": 50.0, "MgO": 50.0},
+        ),
+        (
+            {
+                "SiO2": 49.0,
+                "MgO": 20.0,
+                "Al2O3": 20.0,
+                "CaO": 8.5,
+                "H2O": 2.5,
+            },
+            False,
+            # 49+20+20+8.5+2.5=100 wt%; these values stay unchanged.
+            {
+                "SiO2": 49.0,
+                "MgO": 20.0,
+                "Al2O3": 20.0,
+                "CaO": 8.5,
+                "H2O": 2.5,
+            },
+        ),
+    ],
+)
+def test_magemin_cache_classifier_matches_live_gate_decision(
+    monkeypatch,
+    composition_wt_pct,
+    projected_retry,
+    expected_gate_input,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from simulator.melt_backend.base import project_melt_to_oxide_projection
+    from simulator.melt_backend.magemin import MAGEMinBackend
+    import simulator.melt_backend.magemin as magemin_module
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    composition_mol = {
+        species: amount / resolve_species_formula(
+            species,
+            sim.species_formula_registry,
+        ).molar_mass_kg_per_mol()
+        for species, amount in composition_wt_pct.items()
+    }
+    ledger = AtomLedger(registry=sim.atom_ledger.registry)
+    ledger.load_external_mol(
+        _CLEANED_MELT_ACCOUNT,
+        composition_mol,
+        source='b-1225 cache/live gate parity pin',
+        material_origin='feedstock',
+    )
+    sim.atom_ledger = ledger
+
+    owner_calls = []
+    gate_inputs = []
+    original_owner = MAGEMinBackend._submitted_bulk_and_domain_verdict
+    original_validate = (
+        magemin_module._validate_magemin_projection_with_reason
+    )
+
+    def capture_gate_input(composition, **kwargs):
+        gate_inputs.append(dict(composition))
+        return original_validate(composition, **kwargs)
+
+    def capture_owner(self, *args, **kwargs):
+        gate_start = len(gate_inputs)
+        bulk, verdict, domain_projection, threshold_reason = original_owner(
+            self,
+            *args,
+            **kwargs,
+        )
+        owner_calls.append((bulk, verdict, gate_inputs[gate_start:]))
+        return bulk, verdict, domain_projection, threshold_reason
+
+    monkeypatch.setattr(
+        magemin_module,
+        '_validate_magemin_projection_with_reason',
+        capture_gate_input,
+    )
+    monkeypatch.setattr(
+        MAGEMinBackend,
+        '_submitted_bulk_and_domain_verdict',
+        capture_owner,
+    )
+    _key, cache_reason = sim._freeze_gate_cache_key_and_domain(
+        pressure_bar=1.0,
+        fO2_log=-9.0,
+    )
+
+    backend = MAGEMinBackend()
+    equilibrium_kwargs = {
+        'composition_kg': composition_wt_pct,
+        'species_formula_registry': sim.species_formula_registry,
+    }
+    if projected_retry:
+        source_projection = project_melt_to_oxide_projection(
+            composition_kg=composition_wt_pct,
+            composition_mol=None,
+            oxide_basis=backend._MAGEMIN_INPUT_BASIS,
+            species_formula_registry=sim.species_formula_registry,
+        )
+        submitted_projection = backend._build_db_bulk_projection(
+            source_projection.oxide_wt_pct
+        )
+        equilibrium_kwargs['projected_oxide_wt_pct'] = (
+            submitted_projection.composition_wt_pct
+        )
+    live_result = backend.equilibrate(1200.0, **equilibrium_kwargs)
+    live_domain_reason = (
+        (live_result.diagnostics or {}).get('backend_status_reason')
+        if live_result.status == 'out_of_domain'
+        else None
+    )
+
+    projection_refusal = (
+        projected_retry
+        and cache_reason is not None
+        and getattr(_key, 'magemin_domain_identity', None) is not None
+        and _key.magemin_domain_identity.projection_threshold_verdict
+        == 'refused'
+    )
+    if projection_refusal:
+        # The cache classifies the original source bulk. The live call below
+        # receives the already-projected retry, which no longer contains the
+        # refused component and therefore cannot report that source refusal.
+        assert cache_reason.startswith('composition_projected_over_threshold:')
+        assert live_result.status == 'unavailable'
+    else:
+        assert cache_reason == live_domain_reason
+    if cache_reason is None:
+        assert live_result.status == 'unavailable'
+    elif not projection_refusal:
+        assert live_result.status == 'out_of_domain'
+
+    assert len(owner_calls) == 2
+    assert (owner_calls[0][1][0], owner_calls[0][1][2]) == (
+        owner_calls[1][1][0],
+        owner_calls[1][1][2],
+    )
+    assert len(owner_calls[0][2]) == 1
+    assert len(owner_calls[1][2]) == 1
+    for _bulk, _verdict, gate_input in owner_calls:
+        assert set(gate_input[0]) == set(expected_gate_input)
+        for species, amount in expected_gate_input.items():
+            assert gate_input[0][species] == pytest.approx(
+                amount, rel=0.0, abs=1e-9
+            )
+    if owner_calls[0][0] is not None and owner_calls[1][0] is not None:
+        cache_bulk = owner_calls[0][0].composition_wt_pct
+        live_bulk = owner_calls[1][0].composition_wt_pct
+        assert set(cache_bulk) == set(live_bulk)
+        for species, amount in cache_bulk.items():
+            assert amount == pytest.approx(
+                live_bulk[species], rel=0.0, abs=1e-9
+            )
+
+
 def test_absolute_redox_states_keep_freeze_gate_cache_reuse(
     vapor_pressure_data,
     feedstocks_data,
@@ -4489,7 +6550,11 @@ def test_redox_operation_holds_failed_authority_until_recovery_next_operation(
             'liquidus_T_C': 1700.0,
         }
         curve = _freeze_gate_curve_fixture(sim, curve)
-        return gate_curve_memo_record(curve, None, (), 'live')
+        return engine_binding_admission.write_gate_curve_memo_record(
+            sim,
+            curve,
+            provider_outcome=GateCurveProviderOutcome.PRODUCED,
+        )
 
     monkeypatch.setattr(
         sim,
@@ -4510,6 +6575,7 @@ def test_redox_operation_holds_failed_authority_until_recovery_next_operation(
         / math.log(10.0)
     )
 
+    assert sim._melt_redox_gate_authority_tick_hour is None
     assert curve_calls == 1
     assert fallback_fO2 == pytest.approx(expected_fO2)
     assert fallback_operation['respeciation_status'] == 'ok'
@@ -4567,6 +6633,8 @@ def test_full_tick_pins_failed_authority_and_poisoned_retry(
     )
     per_operation_sim._apply_fe_redox_respeciation()
     mixed_transition = per_operation_sim.atom_ledger.transitions[-1]
+    assert per_operation_calls == 1
+    assert per_operation_sim._melt_redox_gate_authority_tick_hour is None
     mixed_liquid_fraction = (
         per_operation_sim._freeze_gate_liquid_fraction_factor()
     )
@@ -5204,6 +7272,16 @@ def test_invalid_redox_gate_curve_does_not_poison_valid_retry(
                 'solidus_T_C': 1000.0,
                 'liquidus_T_C': 1700.0,
             })
+        if curve_calls > 1:
+            return engine_binding_admission.write_gate_curve_memo_record(
+                sim,
+                curve,
+                evidence=engine_binding_admission.GateCurveEvidence(
+                    'a' * 64,
+                    False,
+                ),
+                provider_outcome=GateCurveProviderOutcome.PRODUCED,
+            )
         return gate_curve_memo_record(
             curve,
             None,
@@ -5458,8 +7536,12 @@ def test_gate_curve_memo_evidence_is_stable_across_lazy_magemin_init(
     feedstocks_data,
     setpoints_data,
 ):
+    from contextlib import contextmanager
+    import subprocess
+
     from engines.magemin import MAGEMinShadowProvider
     from simulator.engine_binding_admission import gate_curve_memo_evidence
+    import simulator.melt_backend.magemin as magemin_module
     from simulator.melt_backend.magemin import MAGEMinBackend
 
     producer = _build_freeze_gate_sim(
@@ -5499,7 +7581,40 @@ def test_gate_curve_memo_evidence_is_stable_across_lazy_magemin_init(
         'liquidus_T_C': 1300.0,
     }
 
+    resolved_version = producer_backend.get_engine_version()
+    assert resolved_version != 'unavailable'
     producer_evidence = gate_curve_memo_evidence(
+        producer,
+        curve,
+        include_selected_bindings=False,
+    )
+
+    def unavailable_slot(_timeout_s):
+        raise magemin_module._MAGEMinEngineLifecycleError(
+            'MAGEMinSubprocessSlotTimeout', 'slot timed out'
+        )
+
+    monkeypatch.setattr(
+        magemin_module, '_magemin_subprocess_slot', unavailable_slot
+    )
+    slot_failure_evidence = gate_curve_memo_evidence(
+        producer,
+        curve,
+        include_selected_bindings=False,
+    )
+
+    @contextmanager
+    def available_slot(_timeout_s):
+        yield
+
+    def timed_out_probe(args, **_kwargs):
+        raise subprocess.TimeoutExpired(args, timeout=5)
+
+    monkeypatch.setattr(
+        magemin_module, '_magemin_subprocess_slot', available_slot
+    )
+    monkeypatch.setattr(magemin_module.subprocess, 'run', timed_out_probe)
+    probe_timeout_evidence = gate_curve_memo_evidence(
         producer,
         curve,
         include_selected_bindings=False,
@@ -5510,6 +7625,14 @@ def test_gate_curve_memo_evidence_is_stable_across_lazy_magemin_init(
         include_selected_bindings=False,
     )
 
+    for failure_evidence in (slot_failure_evidence, probe_timeout_evidence):
+        assert failure_evidence.identity == producer_evidence.identity
+        assert failure_evidence.provenance['runtime_version'] == (
+            producer_evidence.provenance['runtime_version']
+        )
+        assert failure_evidence.producer_evidence == (
+            producer_evidence.producer_evidence
+        )
     assert producer_evidence.identity == receiver_evidence.identity
     assert producer_evidence.provenance['runtime_version'] == (
         receiver_evidence.provenance['runtime_version']
@@ -5517,6 +7640,167 @@ def test_gate_curve_memo_evidence_is_stable_across_lazy_magemin_init(
     assert producer_evidence.producer_evidence == (
         receiver_evidence.producer_evidence
     )
+
+
+def test_cold_magemin_version_failures_do_not_store_or_reuse_gate_memos(
+    monkeypatch,
+    tmp_path,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from contextlib import contextmanager
+    import subprocess
+
+    from engines.magemin import MAGEMinShadowProvider
+    from simulator import engine_binding_admission as admission
+    from simulator import engine_local_config
+    import simulator.melt_backend.magemin as magemin_module
+    from simulator.melt_backend.magemin import MAGEMinBackend
+
+    monkeypatch.setattr(magemin_module, '_MAGEMIN_ENGINE_VERSION_CACHE', {})
+    monkeypatch.setattr(
+        engine_local_config,
+        'cache_version_for',
+        lambda _engine, *, required=False: None,
+    )
+    monkeypatch.setattr(
+        engine_local_config, 'warn_legacy_once', lambda *_args: None
+    )
+    monkeypatch.setattr(
+        admission, 'authorize_binding', lambda *_args, **_kwargs: {}
+    )
+    monkeypatch.setattr(
+        admission, 'selected_binding_identities', lambda *_args, **_kwargs: ()
+    )
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+    )
+    sim._register_freeze_gate_liquid_fraction_providers()
+    provider = sim._chem_registry.fallback_for(
+        ChemistryIntent.GATE_LIQUID_FRACTION
+    )
+    assert isinstance(provider, MAGEMinShadowProvider)
+    backend = MAGEMinBackend()
+    binary = tmp_path / 'MAGEMin'
+    binary.write_bytes(b'fixture MAGEMin binary identity')
+    backend._binary_path = binary
+    backend.is_available = lambda: True
+    provider._backend = backend
+    provider._backend_initialised = True
+    shared_cache = {}
+    sim._freeze_gate_shared_curve_cache = shared_cache
+
+    curve = {
+        'source': 'gate_liquid_fraction:fallback:magemin-shadow',
+        'status': 'ok',
+        'solidus_T_C': 900.0,
+        'liquidus_T_C': 1300.0,
+    }
+    dispatch_calls = []
+
+    def dispatch_curve(_reasons, **_kwargs):
+        dispatch_calls.append(True)
+        return _freeze_gate_curve_with_outcome(sim, curve)
+
+    monkeypatch.setattr(sim, '_freeze_gate_curve_from_gate_dispatch', dispatch_curve)
+
+    def unavailable_slot(_timeout_s):
+        raise magemin_module._MAGEMinEngineLifecycleError(
+            'MAGEMinSubprocessSlotTimeout', 'fixture slot failure'
+        )
+
+    monkeypatch.setattr(magemin_module, '_magemin_subprocess_slot', unavailable_slot)
+    monkeypatch.setattr(
+        magemin_module.subprocess,
+        'run',
+        lambda *_args, **_kwargs: pytest.fail('slot failure must skip probe'),
+    )
+    first = sim._freeze_gate_curve_record()
+    first_evidence = admission.gate_curve_memo_evidence(
+        sim,
+        curve,
+        include_selected_bindings=True,
+    )
+
+    assert first['disposition'] == 'live'
+    assert first_evidence.eligible is False
+    assert first_evidence.producer_evidence == 'evidence-unavailable'
+    assert first_evidence.provenance['runtime_version'] == {
+        'tag': 'unknown',
+        'value': None,
+        'reason': 'version getter failed: ValueError',
+    }
+    assert admission.gate_curve_memo_eligibility(sim, curve)
+    assert any(
+        notice['reason'] == 'MAGEMin runtime version unknown'
+        for notice in sim._engine_binding_admission_notices
+    )
+    assert sim._freeze_gate_liquid_fraction_cache is None
+    assert shared_cache == {}
+
+    @contextmanager
+    def acquired_slot(_timeout_s):
+        yield
+
+    def timed_out_probe(args, **_kwargs):
+        raise subprocess.TimeoutExpired(args, timeout=5)
+
+    monkeypatch.setattr(magemin_module, '_magemin_subprocess_slot', acquired_slot)
+    monkeypatch.setattr(magemin_module.subprocess, 'run', timed_out_probe)
+    second = sim._freeze_gate_curve_record()
+    second_evidence = admission.gate_curve_memo_evidence(
+        sim,
+        curve,
+        include_selected_bindings=True,
+    )
+
+    assert second['disposition'] == 'live'
+    assert second_evidence.eligible is False
+    assert second_evidence.producer_evidence == 'evidence-unavailable'
+    assert second_evidence.provenance['runtime_version'] == (
+        first_evidence.provenance['runtime_version']
+    )
+    assert len(dispatch_calls) == 2
+    assert sim._freeze_gate_liquid_fraction_cache is None
+    assert shared_cache == {}
+
+    def successful_probe(args, **_kwargs):
+        return subprocess.CompletedProcess(
+            args,
+            0,
+            stdout='MAGEMin 1.9.6\n',
+            stderr='',
+        )
+
+    monkeypatch.setattr(magemin_module.subprocess, 'run', successful_probe)
+    third = sim._freeze_gate_curve_record()
+    normal_evidence = admission.gate_curve_memo_evidence(
+        sim,
+        curve,
+        include_selected_bindings=True,
+    )
+    assert admission.gate_curve_memo_eligibility(sim, curve)
+    fourth = sim._freeze_gate_curve_record()
+
+    assert normal_evidence.eligible is True
+    assert normal_evidence.provenance['runtime_version'] == {
+        'tag': 'value',
+        'value': 'MAGEMin 1.9.6',
+        'reason': None,
+    }
+    assert third['disposition'] == 'live'
+    assert third['origin']['producer_evidence'] == (
+        normal_evidence.producer_evidence
+    )
+    assert fourth['disposition'] == 'memo-hit'
+    assert len(dispatch_calls) == 3
+    assert isinstance(sim._freeze_gate_liquid_fraction_cache, dict)
+    assert len(shared_cache) == 1
 
 
 def _installed_magemin_runtime_binaries():
@@ -6169,6 +8453,7 @@ def test_core_gate_curve_local_slot_reads_match_green_provenance_count(
         curve,
     )
     record['provider_outcome'] = GateCurveProviderOutcome.PRODUCED
+    record['law_disclosures'] = []
     sim._freeze_gate_liquid_fraction_cache = {
         'key': _freeze_gate_key_for_current_state(sim),
         **record,
@@ -6232,6 +8517,7 @@ def test_gate_memo_origin_reuses_live_binding_provenance_per_read(
         curve,
     )
     record['provider_outcome'] = GateCurveProviderOutcome.PRODUCED
+    record['law_disclosures'] = []
     sim._freeze_gate_liquid_fraction_cache = {
         'key': _freeze_gate_key_for_current_state(sim),
         **record,
@@ -6367,7 +8653,17 @@ def test_gate_memo_origin_missing_is_a_miss(
         'liquidus_T_C': 1300.0,
     }
     expected_curve = _freeze_gate_curve_fixture(sim, curve)
-    record = engine_binding_admission.write_gate_curve_memo_record(sim, curve)
+    record = engine_binding_admission.write_gate_curve_memo_record(
+        sim,
+        curve,
+        provider_outcome=GateCurveProviderOutcome.PRODUCED,
+    )
+    assert not engine_binding_admission.gate_curve_memo_reuse_eligible(
+        sim,
+        record['curve'],
+        None,
+        fresh_evidence=False,
+    )
     record['origin'] = None
     sim._freeze_gate_liquid_fraction_cache = {
         'key': _freeze_gate_key_for_current_state(sim),
@@ -6403,6 +8699,11 @@ def test_gate_memo_origin_rejects_install_fingerprint_change(
     first_digest = 'a' * 64
     provenance = [{
         'binding_provenance_verifiable': True,
+        'runtime_version': {
+            'tag': 'value',
+            'value': 'MAGEMin fixture runtime',
+            'reason': None,
+        },
         'runtime_artifacts': {
             'magemin_selected_binary': {'sha256': first_digest},
         },
@@ -6427,6 +8728,11 @@ def test_gate_memo_origin_rejects_install_fingerprint_change(
     }
     provenance[0] = {
         'binding_provenance_verifiable': True,
+        'runtime_version': {
+            'tag': 'value',
+            'value': 'MAGEMin fixture runtime',
+            'reason': None,
+        },
         'runtime_artifacts': {
             'magemin_selected_binary': {'sha256': 'b' * 64},
         },
@@ -6566,6 +8872,108 @@ def test_gate_memo_origin_unproven_is_miss_and_noticed(
     }
 
 
+def test_gate_memo_unproven_primary_with_admitted_binding_is_recomputed(
+    monkeypatch,
+    tmp_path,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from simulator.engine_binding_admission import (
+        BindingIdentity,
+        gate_curve_memo_evidence,
+        gate_curve_memo_origin_matches,
+        gate_curve_memo_reuse_eligible,
+    )
+    from simulator.reduced_real_determinism import GateCurveProviderOutcome
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+    )
+    identity = BindingIdentity(
+        'magemin', 'ig', 'magemin-ig-r1', 'subprocess'
+    )
+    provenance = {
+        'binding_provenance_verifiable': True,
+        'runtime_version': {
+            'tag': 'value',
+            'value': 'MAGEMin fixture runtime',
+            'reason': None,
+        },
+        'runtime_artifacts': {
+            'magemin_selected_binary': {'sha256': 'a' * 64},
+        },
+    }
+    monkeypatch.setattr(
+        admission_module,
+        'selected_binding_identities',
+        lambda *_args, **_kwargs: (identity,),
+    )
+    monkeypatch.setattr(
+        admission_module,
+        'selected_binding_provenance',
+        lambda *_args, **_kwargs: dict(provenance),
+    )
+    _write_gate_receipt_for_test(
+        monkeypatch,
+        tmp_path,
+        identity,
+        provenance,
+    )
+    sim.backend = SimpleNamespace(name='unregistered-gate-backend')
+    curve = {
+        'source': 'unit-test',
+        'solidus_T_C': 1000.0,
+        'liquidus_T_C': 1300.0,
+    }
+    evidence = gate_curve_memo_evidence(
+        sim,
+        curve,
+        include_selected_bindings=True,
+    )
+    assert evidence.producer_evidence == 'unproven'
+    assert evidence.eligible
+    record = engine_binding_admission.write_gate_curve_memo_record(
+        sim,
+        curve,
+        evidence=evidence,
+        provider_outcome=GateCurveProviderOutcome.PRODUCED,
+    )
+    assert not gate_curve_memo_origin_matches(
+        sim,
+        curve,
+        record['origin'],
+        fresh_evidence=False,
+    )
+    assert not gate_curve_memo_reuse_eligible(
+        sim,
+        curve,
+        record['origin'],
+        fresh_evidence=False,
+        evidence=evidence,
+    )
+    sim._freeze_gate_liquid_fraction_cache = {
+        'key': _freeze_gate_key_for_current_state(sim),
+        **record,
+        'law_disclosures': [],
+    }
+    producer_calls = []
+
+    def recompute(*_args, **_kwargs):
+        producer_calls.append(None)
+        return _freeze_gate_curve_with_outcome(sim, curve)
+
+    sim._freeze_gate_curve_from_gate_dispatch = recompute
+    result = sim._freeze_gate_curve_record()
+
+    assert result['curve'] == _freeze_gate_curve_fixture(sim, curve)
+    assert result['disposition'] == 'live'
+    assert len(producer_calls) == 1
+
+
 @pytest.mark.parametrize(
     'evidence_case',
     ['provenance-raises', 'null-digest', 'null-digest-missing-receipt'],
@@ -6587,6 +8995,11 @@ def test_gate_memo_evidence_unavailable_is_a_miss(
     provenance_calls = []
     provenance = {
         'binding_provenance_verifiable': True,
+        'runtime_version': {
+            'tag': 'value',
+            'value': 'MAGEMin fixture runtime',
+            'reason': None,
+        },
         'runtime_artifacts': {
             'magemin_selected_binary': {'sha256': None},
         },
@@ -6774,6 +9187,11 @@ def test_gate_memo_reuses_live_curve_without_metadata_receipt_digests(
     )
     provenance = {
         'binding_provenance_verifiable': False,
+        'runtime_version': {
+            'tag': 'value',
+            'value': 'MAGEMin fixture runtime',
+            'reason': None,
+        },
         'runtime_artifacts': {
             'magemin_selected_binary': {'sha256': 'a' * 64},
         },
@@ -6794,6 +9212,7 @@ def test_gate_memo_reuses_live_curve_without_metadata_receipt_digests(
     }
     record = engine_binding_admission.write_gate_curve_memo_record(sim, curve)
     record['provider_outcome'] = GateCurveProviderOutcome.PRODUCED
+    record['law_disclosures'] = []
     sim._freeze_gate_liquid_fraction_cache = {
         'key': _freeze_gate_key_for_current_state(sim),
         **record,
@@ -6823,6 +9242,11 @@ def test_gate_capture_rejects_foreign_origin_with_valid_consumer_receipt(
     )
     provenance = {
         'binding_provenance_verifiable': True,
+        'runtime_version': {
+            'tag': 'value',
+            'value': 'MAGEMin fixture runtime',
+            'reason': None,
+        },
         'runtime_artifacts': {
             'magemin_selected_binary': {'sha256': 'a' * 64},
         },
@@ -6845,12 +9269,15 @@ def test_gate_capture_rejects_foreign_origin_with_valid_consumer_receipt(
 
     sim._chem_registry = ProviderRegistry()
     register_synthetic_gate_curve_producer(sim)
-    curve = {
-        'source': 'gate_liquid_fraction:fallback:test',
-        'status': 'ok',
-        'solidus_T_C': 1000.0,
-        'liquidus_T_C': 1300.0,
-    }
+    curve = _freeze_gate_curve_fixture(
+        sim,
+        {
+            'source': 'gate_liquid_fraction:fallback:test',
+            'status': 'ok',
+            'solidus_T_C': 1000.0,
+            'liquidus_T_C': 1300.0,
+        },
+    )
     record = engine_binding_admission.write_gate_curve_memo_record(sim, curve)
     record['provider_outcome'] = GateCurveProviderOutcome.PRODUCED
     sim._freeze_gate_liquid_fraction_cache = {
@@ -6906,6 +9333,11 @@ def test_gate_capture_requires_curve_associated_with_active_record(
     )
     provenance = {
         'binding_provenance_verifiable': True,
+        'runtime_version': {
+            'tag': 'value',
+            'value': 'MAGEMin fixture runtime',
+            'reason': None,
+        },
         'runtime_artifacts': {
             'magemin_selected_binary': {'sha256': 'a' * 64},
         },
@@ -6928,12 +9360,15 @@ def test_gate_capture_requires_curve_associated_with_active_record(
 
     sim._chem_registry = ProviderRegistry()
     register_synthetic_gate_curve_producer(sim)
-    curve = {
-        'source': 'gate_liquid_fraction:fallback:test',
-        'status': 'ok',
-        'solidus_T_C': 1000.0,
-        'liquidus_T_C': 1300.0,
-    }
+    curve = _freeze_gate_curve_fixture(
+        sim,
+        {
+            'source': 'gate_liquid_fraction:fallback:test',
+            'status': 'ok',
+            'solidus_T_C': 1000.0,
+            'liquidus_T_C': 1300.0,
+        },
+    )
     record = engine_binding_admission.write_gate_curve_memo_record(sim, curve)
     record['provider_outcome'] = GateCurveProviderOutcome.FAILED
     sim._freeze_gate_liquid_fraction_cache = {
@@ -7073,6 +9508,7 @@ def test_core_gate_curve_memo_rejects_foreign_pid_or_configuration(
 
 @pytest.mark.parametrize('foreign_member', ['pid', 'configuration'])
 def test_per_tick_gate_authority_rejects_foreign_pid_or_configuration(
+    monkeypatch,
     foreign_member,
     vapor_pressure_data,
     feedstocks_data,
@@ -7083,6 +9519,7 @@ def test_per_tick_gate_authority_rejects_foreign_pid_or_configuration(
         feedstocks_data,
         setpoints_data,
         enabled=True,
+        liquid_fraction_provider='magemin',
     )
     curve = _freeze_gate_curve_fixture(sim, {
         'source': 'unit-test',
@@ -7101,6 +9538,20 @@ def test_per_tick_gate_authority_rejects_foreign_pid_or_configuration(
     sim._freeze_gate_liquid_fraction_curve_memo.clear()
     sim._melt_redox_gate_authority_this_tick = record
     sim._melt_redox_gate_authority_tick_hour = int(sim.melt.hour)
+    from simulator.melt_backend.magemin import MAGEMinDomainIdentity
+
+    matching_identity = MAGEMinDomainIdentity(
+        silica_verdict='in_band',
+        projection_threshold_verdict='clear',
+        certified_band=None,
+        refusal_reason=None,
+    )
+    monkeypatch.setattr(
+        sim,
+        '_melt_redox_gate_current_pin_verdict',
+        lambda: (matching_identity, True),
+    )
+    sim._melt_redox_gate_authority_tick_verdict_identity = matching_identity
     producer_calls = []
     sim._freeze_gate_curve_from_gate_dispatch = (
         lambda reasons, *, fO2_log, repair_notices=None, redox_state=None: (
@@ -7116,6 +9567,166 @@ def test_per_tick_gate_authority_rejects_foreign_pid_or_configuration(
     assert sim._melt_redox_gate_authority_this_tick['origin'][
         'producer_pid'
     ] == os.getpid()
+
+
+def test_per_tick_gate_authority_recomputes_unproven_primary_with_admitted_binding(
+    monkeypatch,
+    tmp_path,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    identity = admission_module.BindingIdentity(
+        'magemin', 'ig', 'magemin-ig-r1', 'subprocess'
+    )
+    provenance = {
+        'binding_provenance_verifiable': True,
+        'runtime_version': {
+            'tag': 'value',
+            'value': 'MAGEMin fixture runtime',
+            'reason': None,
+        },
+        'runtime_artifacts': {
+            'magemin_selected_binary': {'sha256': 'a' * 64},
+        },
+    }
+    monkeypatch.setattr(
+        admission_module,
+        'selected_binding_identities',
+        lambda *_args, **_kwargs: (identity,),
+    )
+    monkeypatch.setattr(
+        admission_module,
+        'selected_binding_provenance',
+        lambda *_args, **_kwargs: dict(provenance),
+    )
+    _write_gate_receipt_for_test(
+        monkeypatch,
+        tmp_path,
+        identity,
+        provenance,
+    )
+    sim.backend = SimpleNamespace(name='unregistered-gate-backend')
+    curve = _freeze_gate_curve_fixture(sim, {
+        'source': 'unit-test',
+        'solidus_T_C': 1000.0,
+        'liquidus_T_C': 1300.0,
+    })
+    evidence = engine_binding_admission.gate_curve_memo_evidence(
+        sim,
+        curve,
+        include_selected_bindings=True,
+    )
+    assert evidence.producer_evidence == 'unproven'
+    assert evidence.eligible
+    record = engine_binding_admission.write_gate_curve_memo_record(
+        sim,
+        curve,
+        evidence=evidence,
+        provider_outcome=GateCurveProviderOutcome.PRODUCED,
+    )
+    record['provider_outcome'] = GateCurveProviderOutcome.PRODUCED
+    sim._freeze_gate_liquid_fraction_cache = None
+    sim._freeze_gate_liquid_fraction_curve_memo.clear()
+    sim._melt_redox_gate_authority_this_tick = record
+    sim._melt_redox_gate_authority_tick_hour = int(sim.melt.hour)
+
+    from simulator.melt_backend.magemin import MAGEMinDomainIdentity
+
+    matching_identity = MAGEMinDomainIdentity(
+        silica_verdict='in_band',
+        projection_threshold_verdict='clear',
+        certified_band=None,
+        refusal_reason=None,
+    )
+    monkeypatch.setattr(
+        sim,
+        '_melt_redox_gate_current_pin_verdict',
+        lambda: (matching_identity, True),
+    )
+    sim._melt_redox_gate_authority_tick_verdict_identity = matching_identity
+    producer_calls = []
+    sim._freeze_gate_curve_from_gate_dispatch = (
+        lambda reasons, *, fO2_log, repair_notices=None, redox_state=None: (
+            producer_calls.append(fO2_log)
+            or _freeze_gate_curve_with_outcome(sim, curve)
+        )
+    )
+
+    assert sim._establish_melt_redox_gate_authority_for_current_hour() == curve
+    assert len(producer_calls) == 1
+
+
+def test_per_tick_gate_authority_matches_requested_buffer_offset_redox_state(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    state_a = RedoxState.buffer_offset(FE_FEO_BUFFER_STANDARD, 0.1)
+    state_b = RedoxState.buffer_offset(FE_FEO_BUFFER_STANDARD, 0.2)
+    _set_freeze_gate_redox_state(sim, state_a)
+    curve = _freeze_gate_curve_fixture(sim, {
+        'source': 'unit-test',
+        'solidus_T_C': 1000.0,
+        'liquidus_T_C': 1300.0,
+    })
+    record = engine_binding_admission.write_gate_curve_memo_record(
+        sim,
+        curve,
+        redox_state=state_a,
+    )
+    record['provider_outcome'] = GateCurveProviderOutcome.PRODUCED
+    sim._freeze_gate_liquid_fraction_cache = None
+    sim._freeze_gate_liquid_fraction_curve_memo.clear()
+    sim._melt_redox_gate_authority_this_tick = record
+    sim._melt_redox_gate_authority_tick_hour = int(sim.melt.hour)
+    from simulator.melt_backend.magemin import MAGEMinDomainIdentity
+
+    matching_identity = MAGEMinDomainIdentity(
+        silica_verdict='in_band',
+        projection_threshold_verdict='clear',
+        certified_band=None,
+        refusal_reason=None,
+    )
+    monkeypatch.setattr(
+        sim,
+        '_melt_redox_gate_current_pin_verdict',
+        lambda: (matching_identity, True),
+    )
+    sim._melt_redox_gate_authority_tick_verdict_identity = matching_identity
+    producer_calls = []
+    sim._freeze_gate_curve_from_gate_dispatch = (
+        lambda reasons, *, fO2_log, repair_notices=None, redox_state=None: (
+            producer_calls.append(redox_state)
+            or _freeze_gate_curve_with_outcome(sim, curve)
+        )
+    )
+
+    assert sim._establish_melt_redox_gate_authority_for_current_hour(
+        redox_state=state_a,
+    ) == curve
+    assert producer_calls == []
+
+    _set_freeze_gate_redox_state(sim, state_b)
+    assert sim._establish_melt_redox_gate_authority_for_current_hour(
+        redox_state=state_b,
+    ) == curve
+    assert producer_calls == [state_b]
 
 
 def test_core_gate_curve_memo_does_not_reuse_fallback_after_provider_unavailable(
@@ -7192,6 +9803,43 @@ def test_core_gate_curve_memo_predicts_and_flags_after_stable_out_of_domain(
     snapshot = sim._make_snapshot()
     assert snapshot.liquid_fraction_gate['redox']['gate_provider_refusal']['status'] == 'out_of_domain'
     assert len(provider_calls) == 1
+
+
+def test_core_gate_curve_memo_preserves_reason_only_refusal(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+    )
+    diagnostic = {
+        'backend_status': 'out_of_domain',
+        'reason': 'silicate_window',
+    }
+
+    def stable_out_of_domain(intent, *args, **kwargs):
+        assert intent is ChemistryIntent.GATE_LIQUID_FRACTION
+        return IntentResult(
+            intent=intent,
+            status='out_of_domain',
+            transition=None,
+            diagnostic=diagnostic,
+        )
+
+    monkeypatch.setattr(sim, '_dispatch_only', stable_out_of_domain)
+    curve = sim._melt_redox_liquidus_gate_curve()
+
+    assert curve['gate_provider_refusal']['qualification'] == (
+        'out_of_domain_kress91_floor_prediction'
+    )
+    assert curve['gate_provider_refusal']['reason'] == (
+        'silicate_window'
+    )
 
 
 
@@ -7397,6 +10045,96 @@ def test_replay_gate_curve_is_not_pinned_as_tick_authority(
     assert len(replay_calls) == 1
     assert sim._melt_redox_gate_authority_this_tick is prior_authority
     assert sim._melt_redox_gate_authority_tick_hour == prior_tick_hour
+
+
+@pytest.mark.parametrize(
+    ('silica_wt_pct', 'expect_miss'),
+    [(29.999, True), (30.001, False)],
+)
+def test_legacy_unflagged_gate_replay_row_is_missed_only_out_of_band(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+    silica_wt_pct,
+    expect_miss,
+):
+    from simulator.reduced_real_determinism import (
+        PT0CacheMiss,
+        _curve_payload,
+        canonical_replay_key,
+    )
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    composition_wt_pct = {
+        'SiO2': silica_wt_pct,
+        'MgO': 50.0,
+        'FeO': 50.0 - silica_wt_pct,
+    }
+    composition_mol = {
+        species: amount / resolve_species_formula(
+            species,
+            sim.species_formula_registry,
+        ).molar_mass_kg_per_mol()
+        for species, amount in composition_wt_pct.items()
+    }
+    ledger = AtomLedger(registry=sim.atom_ledger.registry)
+    ledger.load_external_mol(
+        _CLEANED_MELT_ACCOUNT,
+        composition_mol,
+        source='legacy MAGEMin gate row admission test',
+        material_origin='feedstock',
+    )
+    sim.atom_ledger = ledger
+    sim._register_freeze_gate_liquid_fraction_providers()
+
+    store = PT0DeterminismStore('replay')
+    monkeypatch.setattr(
+        store,
+        '_authorize_cached_real_replay',
+        lambda *_args, **_kwargs: None,
+    )
+    fO2_log = sim._freeze_gate_liquidus_fO2_log(
+        float(sim._current_melt_redox_fO2_log())
+    )
+    replay_key = canonical_replay_key(
+        sim,
+        artifact='freeze_gate_curve',
+        intent=ChemistryIntent.GATE_LIQUID_FRACTION,
+        fO2_log=fO2_log,
+        fe_redox_policy='intrinsic',
+        provider_role='fallback',
+        control_quantization=store.control_quantization,
+    )
+    legacy_curve = {
+        'source': 'gate_liquid_fraction:legacy',
+        'solidus_T_C': 1000.0,
+        'liquidus_T_C': 1300.0,
+        'path': ((1000.0, 0.0), (1300.0, 1.0)),
+    }
+    store._store(
+        'freeze_gate_curve',
+        replay_key,
+        {'curve': _curve_payload(legacy_curve)},
+        law_disclosures=[],
+    )
+
+    if expect_miss:
+        with pytest.raises(PT0CacheMiss):
+            store.replay_gate_curve(sim, fO2_log=fO2_log)
+        assert store.hits == 0
+        assert store.last_cache_state is None
+    else:
+        replayed = store.replay_gate_curve(sim, fO2_log=fO2_log)
+        assert replayed == legacy_curve
+        assert replayed.get('authority') is None
+        assert store.hits == 1
 
 
 @pytest.mark.parametrize('memo_form', ('local', 'shared'))
@@ -7616,7 +10354,7 @@ def test_failed_freeze_gate_refusal_preserves_repair_notices_without_memoizing(
         assert [notice['site'] for notice in sim._reduced_real_repair_notices] == ['SR18', 'SR18']
         assert sim._freeze_gate_liquid_fraction_cache is None
         assert shared_cache == {}
-        assert store.entries == {}
+        assert store._entries == {}
     assert len(gate_provider_calls) == 2
 
 

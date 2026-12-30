@@ -109,12 +109,11 @@ def test_short_run_payload_and_ledger_match_rollback_baseline_golden():
 
     assert execution.status == "ok"
     assert len(execution.snapshots) == 2
-    # Studio-3 actual for this Mars C2A 2 h payload (pins2 log, tree
-    # 9666fc129 plus the de32c69ca runner regen). Mars runs diverge between
-    # the laptop and studio-3, so this digest is not a laptop re-run.
-    # constack merge: repin on gate box
+    # Mars C2A 2 h on studio-2, d89649a90c to 12575999c6: 227 disclosure
+    # leaves added, all 13,191 existing leaves unchanged. Both runs were
+    # repeatable and studio-3 matched the new digest.
     assert hashlib.sha256(payload_bytes).hexdigest() == (
-        "c747931509ada2c6f1c02b5a76cb4a2b8f5a81a5ef349f689470caa444cb48b7"
+        "643eb506d0cd2302fc9592bd6b7b4158348fb2bccabd7b426a22750aabfe2c84"
     )
     assert hashlib.sha256(ledger_bytes).hexdigest() == (
         "c366b84c33ed81fb2a2c3c376df6cd20ac8366a5ae8e279d1679ba143a9bc4a3"

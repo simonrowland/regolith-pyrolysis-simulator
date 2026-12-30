@@ -108,10 +108,27 @@ def _assert_optimizer_stage_measurement(
         assert math.isfinite(float(trial["wall_cpu_ratio"]))
 
 
-# Premise: the slowest observed single-trial CPU was about 145.3 CPU-s
-# (s1 serial: 726.6 CPU-s / 5); Studio-3 medians were 143.0 CPU-s at
-# f30a49a628 and 83.2 CPU-s at be76d28ad. A 2x factor covers host/trial
-# variation; 2 * 145.3 CPU-s = 290.6 CPU-s, rounded up to 300 CPU-s.
+
+
+
+
+# Size the per-test CPU/wall guard to the complete measurement envelope. The
+# optimizer contributes 5 trials * 1,283 CPU-s/trial = 6,415 CPU-s; the other
+# stages contribute configured worker counts * 180 s = 1,980 CPU-s. Unit
+# check: each term is CPU-seconds, so the derived budget is 8,395 CPU-s.
+OPTIMIZER_RATCHET_CPU_BUDGET_SECONDS = math.ceil(
+    bench.OPTIMIZER_STAGE_TRIALS * bench.OPTIMIZER_STAGE_CHAIN_CPU_ESTIMATE_S
+    + sum(
+        bench.PROTOCOL["stage_process_repeats"][stage]
+        * bench.STAGE_WORKER_HANG_WALL_S
+        for stage in STAGE_NAMES
+        if stage != bench.OPTIMIZER_STAGE_NAME
+    )
+)
+
+
+# The full campaign-chain evaluation is a heavy serialized test. Its CPU
+# budget follows the sibling C0-to-C6 trajectory entry in the heavy roster.
 @pytest.mark.cpu_budget(300)
 @pytest.mark.nightly
 def test_optimizer_60h_stage_records_real_cold_work() -> None:
@@ -122,6 +139,76 @@ def test_optimizer_60h_stage_records_real_cold_work() -> None:
         bench._measure_optimizer_60h_eval_stage(trial_count=1),
         trial_count=1,
     )
+
+
+def test_lunar_highland_campaign_chain_work_volume_is_derived_from_config() -> None:
+    """Derive the route from config; require one step per traced hour.
+
+    Campaign endpoints determine actual durations, so the exact work volume is
+    the sum of completed executor trace durations, independently checked
+    against patched PyrolysisSimulator.step calls by the cold-work measurement.
+    The ordered route and duration caps come from this profile and setpoints.
+    """
+    from pathlib import Path
+
+    from simulator.config import load_config_bundle
+    from simulator.optimize.profiles import load_profile
+
+    profile = load_profile(
+        Path(__file__).resolve().parents[2]
+        / "data"
+        / "optimize_profiles"
+        / "lunar_highland.yaml"
+    )
+    assert profile["run"]["hours"] == bench.OPTIMIZER_PROFILE_RUN_HOURS == 60
+    assert (
+        profile["fidelities"]["internal-analytical"]["hours"]
+        == bench.OPTIMIZER_PROFILE_RUN_HOURS
+    )
+    assert all(
+        fidelity["hours"] == bench.OPTIMIZER_PROFILE_RUN_HOURS
+        for fidelity in profile["fidelities"].values()
+    )
+
+    expected_campaigns, duration_caps = bench._optimizer_campaign_limits(
+        profile,
+        load_config_bundle().setpoints,
+    )
+    assert expected_campaigns
+    assert set(expected_campaigns) == set(duration_caps)
+    recorded_trace = tuple(
+        {"campaign": campaign, "duration_h": 1}
+        for campaign in expected_campaigns
+    )
+    assert bench._assert_optimizer_campaign_work(
+        step_calls=len(recorded_trace),
+        campaign_stops=recorded_trace,
+        expected_campaigns=expected_campaigns,
+        duration_caps=duration_caps,
+    ) == len(recorded_trace)
+    with pytest.raises(AssertionError, match="step calls"):
+        bench._assert_optimizer_campaign_work(
+            step_calls=len(recorded_trace) + 1,
+            campaign_stops=recorded_trace,
+            expected_campaigns=expected_campaigns,
+            duration_caps=duration_caps,
+        )
+
+
+def test_optimizer_60h_eval_ratchet_is_visibly_unbaselined() -> None:
+    stage = load_baselines(BASELINE_PATH)["stages"][bench.OPTIMIZER_STAGE_NAME]
+    if stage.get("status") == "needs_rebaseline":
+        assert stage == {
+            "status": "needs_rebaseline",
+            "reason": bench.OPTIMIZER_REBASELINE_REASON,
+        }
+        pytest.skip(bench.OPTIMIZER_REBASELINE_REASON)
+    assert "status" not in stage
+    assert "reason" not in stage
+    assert math.isfinite(float(stage["ratchet_rate"]))
+    assert stage["ratchet_rate"] > 0.0
+
+
 
 
 @pytest.mark.nightly
