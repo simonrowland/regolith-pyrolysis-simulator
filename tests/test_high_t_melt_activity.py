@@ -440,10 +440,10 @@ def test_successful_openimcc_physics_is_bit_identical() -> None:
     assert hashlib.sha256(
         json.dumps(numeric_payload, sort_keys=True).encode()
     ).hexdigest() == "3d1181198c3ed5425d44a1d1c4fb3f96d1d4a36f3ceff918eb7d7a0d7ecdc8e5"
-    # Projected metadata digest captured from merged green cb20fb3d4 on studio-2.
+    # Studio-3, Openvapour c4: ASCII citation text; numeric payload unchanged.
     assert hashlib.sha256(
         json.dumps((*numeric_payload, *metadata_payload), sort_keys=True).encode()
-    ).hexdigest() == "1064588935496b5f0ff99e1ff6e2908bc62f20e1845520ebe8aa321a91c76582"
+    ).hexdigest() == "b34e2d31e91b9e1eac437f6ff9a5425f7b85df02777a02d4f29b2332d4930622"
 
 
 def test_1800_k_pre_switch_physics_pin() -> None:
@@ -459,10 +459,10 @@ def test_1800_k_pre_switch_physics_pin() -> None:
     assert hashlib.sha256(
         json.dumps(numeric_payload, sort_keys=True).encode()
     ).hexdigest() == "f82b65f10ddba00cbfdeaee41ac19406e2d81fc91a2e55518a2b5388a2137d01"
-    # Projected metadata digest captured from merged green cb20fb3d4 on studio-2.
+    # Studio-3, Openvapour c4: ASCII citation text; numeric payload unchanged.
     assert hashlib.sha256(
         json.dumps((*numeric_payload, *metadata_payload), sort_keys=True).encode()
-    ).hexdigest() == "4557c916600edd636d29d482a0772385440fa4daf68a9d5a6d54139c5b344fdd"
+    ).hexdigest() == "a885ef111fa78d01938c3b5fa2abfcf92626c0214fb4858c56e6211074892e3e"
 
 
 @pytest.mark.parametrize("temperature_K, expected", [(1650.0, False), (1800.0, True)])
