@@ -6,6 +6,7 @@ import copy
 import math
 from collections import defaultdict
 from collections.abc import Mapping
+from dataclasses import replace
 from numbers import Real
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -1167,6 +1168,7 @@ def _freeze_gate_notice_value(value: Any) -> float | str | None:
 
 # Lower authority when a projected bulk has no usable solidus/liquidus.
 # The projection is not this source: the calibration floor is.
+_KRESS91_REFUSAL_QUALIFICATION = 'out_of_domain_kress91_floor_prediction'
 _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE = (
     'kress91_liquid_calibration_floor'
 )
@@ -3651,6 +3653,71 @@ class EvaporationMixin:
             or curve.get('source') == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
         )
 
+    def _freeze_gate_hold_candidate(
+        self, redox_state: RedoxState | None,
+    ) -> Mapping[str, Any] | None:
+        """Check the part of hold eligibility known before dispatch."""
+        previous = self._freeze_gate_last_good_curve
+        if previous is None or previous['provider'] != self._liquid_fraction_provider:
+            return None
+        if not redox_state_cache_identity_matches(
+            redox_state,
+            previous.get('redox_state_identity'),
+        ):
+            return None
+        if self._freeze_gate_curve_uses_magemin_domain_identity(
+            previous.get('curve') or {}
+        ):
+            identity = getattr(
+                self, '_freeze_gate_current_magemin_domain_identity', None,
+            )
+            if identity is None or not identity.matches(
+                previous.get('magemin_domain_identity')
+            ):
+                return None
+        return previous
+
+    def _freeze_gate_memo_domain_allows(
+        self,
+        reason: str | None,
+        redox_state: RedoxState | None,
+        curve: Mapping[str, Any] | None = None,
+        outcome: str | None = None,
+    ) -> bool:
+        """Apply after full key lookup, or before storing under that key."""
+        from simulator.reduced_real_determinism import GateCurveProviderOutcome
+
+        identity = getattr(self, '_freeze_gate_current_magemin_domain_identity', None)
+        if self._liquid_fraction_provider != 'magemin':
+            return True
+        if reason is None:
+            # Unknown domains cannot vouch for solved curves.
+            return identity is not None and identity.reusable
+
+        # A refused silica verdict cannot authorize a solution, but the
+        # flagged key still identifies its exact refusal. PT-0 and the
+        # tick-local hold lack a reusable refusal record at lookup time.
+        # b-1435 keeps alternate environment failures out of this reuse decision.
+        if (
+            identity is None
+            or identity.refusal_code != identity.refusal_code_for(reason)
+            or not (identity.reusable or identity.silica_verdict == 'refused')
+            or outcome != GateCurveProviderOutcome.STABLE_REFUSAL
+            or not isinstance(curve, Mapping)
+            or curve.get('source') != _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+        ):
+            return False
+        refusal = curve.get('gate_provider_refusal')
+        return (
+            # Exclude unflagged floors, holds and other refusals under this key.
+            isinstance(refusal, Mapping)
+            and refusal.get('qualification') == _KRESS91_REFUSAL_QUALIFICATION
+            and identity.refusal_code_for(refusal.get('reason')) == identity.refusal_code
+            # Only live diagnostics can finish deciding a possible hold.
+            # Another run's floor must never take precedence over it.
+            and self._freeze_gate_hold_candidate(redox_state) is None
+        )
+
     def _hold_freeze_gate_provider_curve(
         self,
         failure: Mapping[str, Any],
@@ -3660,13 +3727,8 @@ class EvaporationMixin:
     ) -> dict[str, Any] | None:
         from simulator.reduced_real_determinism import _identity_gate_curve
 
-        previous = self._freeze_gate_last_good_curve
-        if previous is None or previous['provider'] != self._liquid_fraction_provider:
-            return None
-        if not redox_state_cache_identity_matches(
-            redox_state,
-            previous.get('redox_state_identity'),
-        ):
+        previous = self._freeze_gate_hold_candidate(redox_state)
+        if previous is None:
             return None
         diagnostic = failure['provider_diagnostic']
         realized_provider = previous.get('realized_provider')
@@ -3674,19 +3736,7 @@ class EvaporationMixin:
             previous.get('curve') or {}
         )
         if magemin_sourced:
-            # A failed attempt has no domain verdict. Match the last-good
-            # curve against the current request's pre-dispatch identity,
-            # which is computed from the evaluated bulk without the engine.
-            magemin_domain_identity = getattr(
-                self, '_freeze_gate_current_magemin_domain_identity', None,
-            )
-            if (
-                magemin_domain_identity is None
-                or not magemin_domain_identity.matches(
-                    previous.get('magemin_domain_identity')
-                )
-            ):
-                return None
+            magemin_domain_identity = self._freeze_gate_current_magemin_domain_identity
         else:
             backend_diagnostic = diagnostic.get('backend_diagnostics') or {}
             authority = diagnostic.get('authority')
@@ -3808,16 +3858,10 @@ class EvaporationMixin:
         magemin_domain_identity = getattr(
             self, '_freeze_gate_current_magemin_domain_identity', None,
         )
-        magemin_identity_reusable = (
-            self._liquid_fraction_provider != 'magemin'
-            or (
-                magemin_domain_identity is not None
-                and magemin_domain_identity.reusable
-            )
+        allow_unverified_outcome = self._freeze_gate_memo_domain_allows(
+            magemin_domain_reason, redox_state,
         )
-        # Classify MAGEMin before reading the held curve. Known disclosures
-        # are replayed into this run; absent provenance keeps the curve hit.
-        if magemin_domain_reason is None and magemin_identity_reusable:
+        if allow_unverified_outcome:
             held = self._freeze_gate_held_curve_record
             if (
                 isinstance(held, Mapping)
@@ -3862,10 +3906,7 @@ class EvaporationMixin:
             store is not None
             and getattr(store, 'replay_enabled', False)
             and getattr(store, 'cached_real_miss_policy', None) != 'live-fill'
-            and (
-                magemin_domain_reason is not None
-                or not magemin_identity_reusable
-            )
+            and not allow_unverified_outcome
         ):
             from simulator.reduced_real_determinism import PT0CacheMiss
 
@@ -3884,8 +3925,7 @@ class EvaporationMixin:
         if (
             store is not None
             and getattr(store, 'replay_enabled', False)
-            and magemin_domain_reason is None
-            and magemin_identity_reusable
+            and allow_unverified_outcome
         ):
             from simulator.reduced_real_determinism import PT0CacheMiss
 
@@ -3922,14 +3962,45 @@ class EvaporationMixin:
                     ),
                 )
                 return _gate_curve_live_publication(replay_record, curve)
+
+        def capture_gate_record(record: Mapping[str, Any], curve: Mapping[str, Any]) -> None:
+            # PT-0 rejects refused silica on readback even when this process
+            # can reuse the floor. In-band projection refusals still capture,
+            # but only when computed here: a remembered floor may carry the
+            # amounts of another melt in its bucket, and PT-0 keys are exact.
+            if (
+                getattr(store, 'capture_enabled', False)
+                and (
+                    magemin_domain_reason is None
+                    or record.get('disposition') == 'live'
+                )
+                and (magemin_domain_identity is None or magemin_domain_identity.reusable)
+                and gate_curve_memo_is_cacheable(
+                    self,
+                    curve,
+                    record.get('provider_outcome'),
+                    disposition=record.get('disposition', 'live'),
+                )
+            ):
+                store.capture_gate_curve(
+                    self,
+                    fO2_log=fO2_log,
+                    curve=curve,
+                    repair_notices=record['repair_notices'],
+                    law_disclosures=record.get('law_disclosures'),
+                    **redox_state_kwargs,
+                )
+
         cache = getattr(self, '_freeze_gate_liquid_fraction_cache', None)
         cached_curve = cache.get('curve') if isinstance(cache, dict) else None
         cached_notices = cache.get('repair_notices') if isinstance(cache, dict) else None
         if (
-            magemin_domain_reason is None
-            and magemin_identity_reusable
-            and cache
+            cache
             and cache.get('key') == key
+            and self._freeze_gate_memo_domain_allows(
+                magemin_domain_reason, redox_state, cached_curve,
+                cache.get('provider_outcome'),
+            )
             and cache.get('disposition') in {'live', 'memo-hit'}
             and gate_curve_memo_is_cacheable(
                 self,
@@ -3972,24 +4043,7 @@ class EvaporationMixin:
                             else {}
                         ),
                     )
-                    if (
-                        store is not None
-                        and getattr(store, 'capture_enabled', False)
-                    ):
-                        if gate_curve_memo_is_cacheable(
-                            self,
-                            curve,
-                            cache.get('provider_outcome'),
-                            disposition=cache.get('disposition', 'live'),
-                        ):
-                            store.capture_gate_curve(
-                                self,
-                                fO2_log=fO2_log,
-                                curve=curve,
-                                repair_notices=cached_notices,
-                                law_disclosures=published,
-                                **redox_state_kwargs,
-                            )
+                    capture_gate_record(hit, curve)
                     return _gate_curve_live_publication(hit, curve)
 
         # Opt-in caller-owned memo for workflows that build fresh simulator
@@ -4000,11 +4054,7 @@ class EvaporationMixin:
             '_freeze_gate_shared_curve_cache',
             None,
         )
-        if (
-            magemin_domain_reason is None
-            and magemin_identity_reusable
-            and isinstance(shared_curve_cache, dict)
-        ):
+        if isinstance(shared_curve_cache, dict):
             process_cached = shared_curve_cache.get(key)
             if isinstance(process_cached, Mapping):
                 shared_value = process_cached.get('curve')
@@ -4016,6 +4066,10 @@ class EvaporationMixin:
                 shared_notices = None
             if (
                 isinstance(process_cached, Mapping)
+                and self._freeze_gate_memo_domain_allows(
+                    magemin_domain_reason, redox_state, shared_value,
+                    process_cached.get('provider_outcome'),
+                )
                 and process_cached.get('disposition') in {'live', 'memo-hit'}
                 and gate_curve_memo_is_cacheable(
                     self,
@@ -4064,24 +4118,7 @@ class EvaporationMixin:
                             **record,
                             'key': key,
                         }
-                        if (
-                            store is not None
-                            and getattr(store, 'capture_enabled', False)
-                            and gate_curve_memo_is_cacheable(
-                                self,
-                                curve,
-                                record.get('provider_outcome'),
-                                disposition=record.get('disposition', 'live'),
-                            )
-                        ):
-                            store.capture_gate_curve(
-                                self,
-                                fO2_log=fO2_log,
-                                curve=curve,
-                                repair_notices=shared_notices,
-                                law_disclosures=published,
-                                **redox_state_kwargs,
-                            )
+                        capture_gate_record(record, curve)
                         return _gate_curve_live_publication(record, curve)
 
         previous_in_progress = bool(
@@ -4226,7 +4263,10 @@ class EvaporationMixin:
                     self,
                     curve,
                     self._freeze_gate_provider_outcome,
-                ) and magemin_identity_reusable
+                ) and self._freeze_gate_memo_domain_allows(
+                    magemin_domain_reason, redox_state, curve,
+                    self._freeze_gate_provider_outcome,
+                )
                 from simulator.engine_binding_admission import (
                     gate_curve_memo_evidence,
                     gate_curve_memo_reuse_eligible,
@@ -4291,24 +4331,7 @@ class EvaporationMixin:
                 ):
                     self._freeze_gate_liquid_fraction_cache = previous_cache
                 self._freeze_gate_curve_in_progress = previous_in_progress
-            if (
-                store is not None
-                and getattr(store, 'capture_enabled', False)
-                and gate_curve_memo_is_cacheable(
-                    self,
-                    curve,
-                    record.get('provider_outcome'),
-                    disposition=record.get('disposition', 'live'),
-                )
-            ):
-                store.capture_gate_curve(
-                    self,
-                    fO2_log=fO2_log,
-                    curve=curve,
-                    repair_notices=repair_notices,
-                    law_disclosures=disclosures,
-                    **redox_state_kwargs,
-                )
+            capture_gate_record(record, curve)
             return _gate_curve_live_publication(record, curve)
 
     @staticmethod
@@ -4634,10 +4657,17 @@ class EvaporationMixin:
             self._liquid_fraction_provider == 'magemin'
             and magemin_domain_identity != default_in_band_identity
         ):
+            # Like green, a remembered floor reports the computing hour's
+            # amounts, at most one composition bucket (1e-4 mol fraction)
+            # old. Keep the full live identity for diagnostics and d-517.
+            key_identity = replace(
+                magemin_domain_identity,
+                refusal_reason=magemin_domain_identity.refusal_code,
+            )
             key = _FlaggedFreezeGateCurveCacheKey(
                 schema='oxide_mol_fraction_p_fO2_v8',
                 **key_values,
-                magemin_domain_identity=magemin_domain_identity,
+                magemin_domain_identity=key_identity,
             )
         else:
             key = FreezeGateCurveCacheKey(
@@ -5172,7 +5202,7 @@ class EvaporationMixin:
                             or diagnostic.get('reason')
                         )
                     ),
-                    'qualification': 'out_of_domain_kress91_floor_prediction',
+                    'qualification': _KRESS91_REFUSAL_QUALIFICATION,
                     'authority': 'extrapolated',
                     'certified_band': {
                         'sio2_wt_pct': [_SIO2_MIN_WT_PCT, _SIO2_MAX_WT_PCT],

@@ -1858,7 +1858,11 @@ def test_cache_publication_paths_use_the_disclosure_chokepoint() -> None:
     assert body.index(bind) < body.index("replay_gate_curve(")
     assert body.index("replay_gate_curve(") < local_accept < shared_accept
     assert shared_accept < body.index(live_open)
-    assert body.index(live_open) < body.rindex("store.capture_gate_curve(")
+    # One writer serves the live, local and shared paths. The live call must
+    # come after the computation that records its laws.
+    assert body.count("store.capture_gate_curve(") == 1
+    assert body.count("capture_gate_record(") == 4
+    assert body.index(live_open) < body.rindex("capture_gate_record(")
     liquidus = core.split("    def _melt_redox_liquidus_gate_record(", 1)[1].split(
         "    def _melt_redox_liquid_fraction_factor(", 1
     )[0]
