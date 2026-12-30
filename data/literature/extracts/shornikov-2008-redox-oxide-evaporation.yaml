@@ -491,7 +491,7 @@ species:
     observations:
       - observation_id: shornikov_2008_t1_ca_reducing
         type: partial_pressure
-        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1'}
+        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 140, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
         experiment: table1_oxide_comparison
@@ -510,11 +510,11 @@ species:
             - pressure_atm: 2.49e-6
               pressure_as_printed: 2.49 × 10−6
               T_K: 2000.0
-              composition_mol: {CaO: 1.0}
+              composition_mol: {basis: pure_oxide_system, CaO: 1.0}
               oxide_as_printed: CaO
       - observation_id: shornikov_2008_t1_ca_neutral
         type: partial_pressure
-        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1'}
+        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 140, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
         experiment: table1_oxide_comparison
@@ -538,13 +538,13 @@ species:
             - pressure_atm: 1.74e-7
               pressure_as_printed: 1.74 × 10−7
               T_K: 2000.0
-              composition_mol: {CaO: 1.0}
+              composition_mol: {basis: pure_oxide_system, CaO: 1.0}
               oxide_as_printed: CaO
   Mg:
     observations:
       - observation_id: shornikov_2008_t1_mg_reducing
         type: partial_pressure
-        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1'}
+        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 141, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
         experiment: table1_oxide_comparison
@@ -563,11 +563,11 @@ species:
             - pressure_atm: 1.69e-5
               pressure_as_printed: 1.69 × 10−5*
               T_K: 2000.0
-              composition_mol: {MgO: 1.0}
+              composition_mol: {basis: pure_oxide_system, MgO: 1.0}
               oxide_as_printed: MgO
       - observation_id: shornikov_2008_t1_mg_neutral
         type: partial_pressure
-        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1'}
+        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 141, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
         experiment: table1_oxide_comparison
@@ -591,13 +591,13 @@ species:
             - pressure_atm: 3.39e-6
               pressure_as_printed: 3.39 × 10−6
               T_K: 2000.0
-              composition_mol: {MgO: 1.0}
+              composition_mol: {basis: pure_oxide_system, MgO: 1.0}
               oxide_as_printed: MgO
   Fe:
     observations:
       - observation_id: shornikov_2008_t1_fe_reducing
         type: partial_pressure
-        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1'}
+        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 142, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
         experiment: table1_oxide_comparison
@@ -616,11 +616,11 @@ species:
             - pressure_atm: 2.21e-3
               pressure_as_printed: 2.21 × 10−3*
               T_K: 2000.0
-              composition_mol: {FeO: 1.0}
+              composition_mol: {basis: pure_oxide_system, FeO: 1.0}
               oxide_as_printed: FeO
       - observation_id: shornikov_2008_t1_fe_neutral
         type: partial_pressure
-        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1'}
+        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 142, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
         experiment: table1_oxide_comparison
@@ -644,13 +644,13 @@ species:
             - pressure_atm: 2.11e-5
               pressure_as_printed: 2.11 × 10−5
               T_K: 2000.0
-              composition_mol: {FeO: 1.0}
+              composition_mol: {basis: pure_oxide_system, FeO: 1.0}
               oxide_as_printed: FeO
   Al:
     observations:
       - observation_id: shornikov_2008_t1_al_reducing
         type: partial_pressure
-        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1'}
+        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 143, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
         experiment: table1_oxide_comparison
@@ -669,11 +669,11 @@ species:
             - pressure_atm: 4.62e-8
               pressure_as_printed: 4.62 × 10−8
               T_K: 2000.0
-              composition_mol: {Al2O3: 1.0}
+              composition_mol: {basis: pure_oxide_system, Al2O3: 1.0}
               oxide_as_printed: Al2O3
       - observation_id: shornikov_2008_t1_al_neutral
         type: partial_pressure
-        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1'}
+        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 143, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
         experiment: table1_oxide_comparison
@@ -697,13 +697,13 @@ species:
             - pressure_atm: 5.36e-9
               pressure_as_printed: 5.36 × 10−9
               T_K: 2000.0
-              composition_mol: {Al2O3: 1.0}
+              composition_mol: {basis: pure_oxide_system, Al2O3: 1.0}
               oxide_as_printed: Al2O3
   SiO:
     observations:
       - observation_id: shornikov_2008_t1_sio_reducing
         type: partial_pressure
-        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1'}
+        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 144, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
         experiment: table1_oxide_comparison
@@ -722,11 +722,11 @@ species:
             - pressure_atm: 5.71e-4
               pressure_as_printed: 5.71 × 10−4
               T_K: 2000.0
-              composition_mol: {SiO2: 1.0}
+              composition_mol: {basis: pure_oxide_system, SiO2: 1.0}
               oxide_as_printed: SiO2
       - observation_id: shornikov_2008_t1_sio_neutral
         type: partial_pressure
-        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1'}
+        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 144, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
         experiment: table1_oxide_comparison
@@ -750,7 +750,7 @@ species:
             - pressure_atm: 1.44e-5
               pressure_as_printed: 1.44 × 10−5
               T_K: 2000.0
-              composition_mol: {SiO2: 1.0}
+              composition_mol: {basis: pure_oxide_system, SiO2: 1.0}
               oxide_as_printed: SiO2
   O:
     observations:
