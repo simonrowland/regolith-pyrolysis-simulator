@@ -5769,11 +5769,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         For MAGEMin, this is the cache key's exact comparison rule.
         MAGEMinDomainIdentity.matches owns reusability and compares the
         evaluated silica verdict, projection-threshold verdict, certified
-        band, and typed refusal reason.
+        band, and refusal code. Amounts in the reason text do not count.
 
         A projection refusal can still be reusable when its identity is
         reusable. The submitted-bulk pass flag is not a second pin key.
-        Matching refusals reuse the hourly authority; a changed reason
+        Matching refusals reuse the hourly authority; a changed code
         forces a fresh resolution.
 
         Missing or unknown identities still fail through matches and cannot
