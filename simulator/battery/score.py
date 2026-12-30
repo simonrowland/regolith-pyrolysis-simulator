@@ -175,6 +175,7 @@ from simulator.physical_constants import (
 )
 
 if TYPE_CHECKING:
+    from simulator.battery.fo2_ladder import ResolvedFo2
     from simulator.diagnostic_helpers.binary_pot_battery import Po2Request
     from simulator.reference_data.janaf import JANAFFusionConversionUncertainty
 from simulator.battery.migrate import (
@@ -11810,6 +11811,24 @@ def _predict_closed_fe_metal_saturated_feo_activity(
     )
 
 
+def _valence_pressure_input(
+    identity: Identity, observation: Observation, experiment: Experiment | None,
+    bench: Bench | None, notices: list[Notice],
+) -> tuple[Identity, ResolvedFo2 | None]:
+    from simulator.battery.fo2_ladder import valence_pressure_defaults
+
+    use_atm, air = valence_pressure_defaults(identity, observation, experiment, bench)
+    if use_atm:
+        pressure = _phase_total_pressure_input(
+            identity, observation, experiment, bench, quantity=Quantity.VALENCE_RATIO
+        )
+        if pressure is not None:
+            _, identity, notice = pressure
+            if notice is not None:
+                notices.append(notice)
+    return identity, air
+
+
 def _predict_redox(
     engine: Engine,
     observation: Observation,
@@ -11818,6 +11837,7 @@ def _predict_redox(
     *,
     handles: Mapping[str, object] | None = None,
     isolated: bool | None = None,
+    bench: Bench | None = None,
     experiment: Experiment | None = None,
 ) -> EnginePrediction:
     """Predict Fe redox or a pinned OpenIMCC Cr/Ti valence couple.
@@ -11905,6 +11925,15 @@ def _predict_redox(
             return refused(kress_basis.reason, kress_basis.detail)
 
     fo2_log = _printed_fe_redox_fo2_log(observation, identity)
+    if quantity_token(identity) is Quantity.VALENCE_RATIO:
+        from simulator.battery.fo2_ladder import fo2_tier_notice
+
+        identity, air = _valence_pressure_input(
+            identity, observation, experiment, bench, material_notices
+        )
+        if fo2_log is None and air is not None:
+            fo2_log = Decimal(str(air.log10_fO2_bar))
+            material_notices.append(fo2_tier_notice(Quantity.VALENCE_RATIO, air))
     handle: object | None = None
     if fo2_log is None and melts:
         # Missing printed fO2 is a refusal unless this engine computes its own.
@@ -15756,6 +15785,8 @@ def _predict_non_fe_oxide_valence(
             },
         )
     gated = replace(identity, composition=material.composition_state)
+    notices: list[Notice] = list(material.notices)
+    gated, _ = _valence_pressure_input(gated, observation, experiment, bench, notices)
     oxygen_input = _phase_fo2_input(
         gated,
         observation,
@@ -15868,7 +15899,6 @@ def _predict_non_fe_oxide_valence(
             },
             notices=material.notices,
         )
-    notices: list[Notice] = list(material.notices)
     if fo2_notice is not None:
         notices.append(fo2_notice)
     notices.append(
@@ -15988,6 +16018,7 @@ def _predict_named_fe_valence(
                 handles=handles,
                 isolated=isolated,
                 experiment=experiment,
+                bench=bench,
             )
         if engine is Engine.OPENIMCC:
             basis_state = identity.valence_basis
@@ -16041,6 +16072,7 @@ def _predict_named_fe_valence(
         handles=handles,
         isolated=isolated,
         experiment=experiment,
+        bench=bench,
     )
 
 
