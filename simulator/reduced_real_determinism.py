@@ -7314,23 +7314,13 @@ def gate_curve_provider_outcome_for_status(
 
     normalized_status = str(status).strip().lower()
     reasons = gate_curve_provider_diagnostic_reasons(diagnostic)
-    if normalized_status == "not_converged" and "engine_not_converged" in reasons:
-        backend_diagnostic = (
-            diagnostic.get("backend_diagnostics")
-            if isinstance(diagnostic, Mapping)
-            else None
-        )
-        mode_deficit_diagnostics = (diagnostic, backend_diagnostic)
-        if any(
-            isinstance(item, Mapping)
-            and item.get("magemin_mode_vector_mass_deficit") is True
-            and item.get("solved_fO2_log") is None
-            for item in mode_deficit_diagnostics
-        ):
-            # Preserve the reviewed generic outcome for a failed native fO2
-            # readback combined with an incomplete Mode vector. Evaporation
-            # applies the hold-or-floor qualification from these details.
-            return GateCurveProviderOutcome.FAILED
+    # A clamped control solve with an incomplete Mode vector is unusable, not a
+    # stable refusal. The recursion below applies this to nested solves too.
+    magemin_clamped_mode_deficit = (
+        isinstance(diagnostic, Mapping)
+        and diagnostic.get("magemin_mode_vector_mass_deficit") is True
+        and diagnostic.get("backend_status_reason") == "clamped_operating_point"
+    )
     # MAGEMinOutputError is unusable solver output; keep its flagged fallback.
     # Other providers' parse-empty contract failures remain fail-closed below.
     magemin_invalid_output = "mageminoutputerror" in reasons
@@ -7391,6 +7381,7 @@ def gate_curve_provider_outcome_for_status(
         or normalized_status == "not_converged"
         or magemin_invalid_output
         or magemin_bridge_numerical_failure
+        or magemin_clamped_mode_deficit
         or any(reason in numerical_reasons for reason in reasons)
     ):
         return GateCurveProviderOutcome.NUMERICAL_FAILURE
