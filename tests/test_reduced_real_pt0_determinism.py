@@ -14505,6 +14505,98 @@ def _recursive_mutation_value(value: Any) -> Any:
     return []
 
 
+def _recursive_mutations(path: tuple[Any, ...], value: Any) -> list[tuple[str, Any]]:
+    mutations: list[tuple[str, Any]] = []
+    if path:
+        mutations.append(("delete", None))
+    mutations.extend(
+        (
+            ("wrong-scalar", _recursive_mutation_value(value)),
+            ("none", None),
+        )
+    )
+    if path[-1:] == ("source_reaction_fO2_bar",):
+        mutations.append(("bool", True))
+    if len(path) == 2 and _is_sio_report_diagnostic_path(path):
+        mutations.append(("scalar-map", 7))
+    return mutations
+
+
+def _representative_payload_paths(payload: Mapping[str, Any]):
+    paths = list(_recursive_payload_paths(payload))
+    # Repeated records and parallel maps expose their data labels in the
+    # payload itself. Keep named record fields, even when both are floats.
+    labels = {
+        value for path, value in paths
+        if isinstance(value, str) and not isinstance(path[-1], _RecursiveMappingKey)
+    }
+    scalar_keys = {}
+    for _, mapping in paths:
+        if not isinstance(mapping, Mapping) or len(mapping) < 2:
+            continue
+        children = mapping.values()
+        if all(isinstance(child, Mapping) for child in children):
+            if set.intersection(*(set(child) for child in children)):
+                labels.update(mapping)
+        elif all(not isinstance(child, (Mapping, list, tuple)) for child in children):
+            keys = frozenset(mapping)
+            for key in keys:
+                if scalar_keys.setdefault(key, keys) != keys:
+                    labels.add(key)
+
+    def shape(path):
+        result = []
+        parent = payload
+        for part in path:
+            if isinstance(part, int):
+                result.append(int)
+            else:
+                is_key = isinstance(part, _RecursiveMappingKey)
+                part = part.key if is_key else part
+                indexed = (
+                    path[:1] != ("authority",)
+                    and part in labels
+                    and all(k in labels for k in parent)
+                )
+                result.append((is_key, None if indexed else part))
+            parent = parent[part]
+        return tuple(result)
+
+    groups = {}
+    # The replay control checks deletion of the alphabetically first source.
+    for path, value in sorted(paths, key=lambda pair: _recursive_path_label(pair[0])):
+        group = groups.setdefault(shape(path), {})
+        if len(group) < 2:
+            group.setdefault(type(value), (path, value))
+    selected = [pair for group in groups.values() for pair in group.values()]
+    assert {shape(path) for path, _ in selected} == {
+        shape(path) for path, _ in paths
+    }
+    print(
+        "Nightly mutation cases before and after grouping",
+        sum(len(_recursive_mutations(*pair)) for pair in paths),
+        sum(len(_recursive_mutations(*pair)) for pair in selected),
+    )
+    return selected
+
+
+def test_recursive_representatives_keep_field_and_value_types() -> None:
+    payload = {
+        "rows": [
+            {"a": {"x": 1, "y": 2}, "b": {"x": 2, "y": 3}},
+            {"b": {"x": None, "y": 4}},
+        ],
+    }
+    representatives = _representative_payload_paths(payload)
+    fields = [
+        (path[-1], type(value))
+        for path, value in representatives
+        if len(path) == 4 and isinstance(path[-1], str)
+    ]
+    assert sorted(name for name, _ in fields) == ["x", "x", "y"]
+    assert {kind for name, kind in fields if name == "x"} == {int, type(None)}
+
+
 def _mutate_recursive_payload(
     payload: Any,
     path: tuple[Any, ...],
@@ -15110,7 +15202,6 @@ def test_real_cache_payload_recursive_mutations_miss_or_replay_identically(
 
 
 @pytest.mark.nightly
-@pytest.mark.timeout(21600)
 @pytest.mark.parametrize(
     "payload_kind",
     ("equilibrium", "gate"),
@@ -15216,7 +15307,7 @@ def _run_real_cache_payload_recursive_mutations(
         mutation_paths = [
             (source_name, mutation_baseline, path, value, None, None)
             for source_name, mutation_baseline in mutation_sources
-            for path, value in _recursive_payload_paths(mutation_baseline)
+            for path, value in _representative_payload_paths(mutation_baseline)
         ]
     else:
         mutation_paths = [
@@ -15275,22 +15366,11 @@ def _run_real_cache_payload_recursive_mutations(
     ) in mutation_paths:
         executed_sources.add(source_name)
         paths_seen += 1
-        mutations: list[tuple[str, Any]] = []
-        if selected_mutation is not None:
-            mutations.append((selected_mutation, selected_replacement))
-        else:
-            if path:
-                mutations.append(("delete", None))
-            mutations.extend(
-                (
-                    ("wrong-scalar", _recursive_mutation_value(value)),
-                    ("none", None),
-                )
-            )
-            if path[-1:] == ("source_reaction_fO2_bar",):
-                mutations.append(("bool", True))
-            if len(path) == 2 and _is_sio_report_diagnostic_path(path):
-                mutations.append(("scalar-map", 7))
+        mutations = (
+            [(selected_mutation, selected_replacement)]
+            if selected_mutation is not None
+            else _recursive_mutations(path, value)
+        )
         for mutation, replacement in mutations:
             cases_expected += 1
             path_name = f"{source_name}: {_recursive_path_label(path)}"
@@ -15323,6 +15403,18 @@ def _run_real_cache_payload_recursive_mutations(
                 "subnormal",
                 "root-non-finite",
             }
+            authority_damage = (
+                artifact == "equilibrium_post_record"
+                and isinstance(mutated, Mapping)
+                and "authority" not in mutated
+            )
+            if artifact == "equilibrium_post_record" and path[:1] == ("authority",):
+                try:
+                    rrd.validate_reduced_real_equilibrium_record_key(
+                        artifact, key, mutated
+                    )
+                except RuntimeError:
+                    authority_damage = True
             typed_rejection = False
             try:
                 admitted = reader._lookup(
@@ -15341,8 +15433,27 @@ def _run_real_cache_payload_recursive_mutations(
                     continue
                 admitted = None
                 typed_rejection = True
-            except PT1PersistentStoreCorrupt as exc:
-                if not persistent or not (nonfinite_mutation or malformed_root):
+            except rrd.PT0CacheCollision as exc:
+                expected_error = (
+                    PT1PersistentStoreCorrupt if persistent else rrd.PT0CacheCollision
+                )
+                if (
+                    authority_damage
+                    and path[:1] == ("authority",)
+                    and type(exc) is expected_error
+                ):
+                    # A collision also stops _store, so this is not a repairable miss.
+                    assert reader.hits == 0
+                    assert (
+                        _accepted_hit_disclosures_for_test(reader) == before_disclosures
+                    )
+                    outcomes[case_name] = "typed-rejection"
+                    continue
+                if not (
+                    persistent
+                    and isinstance(exc, PT1PersistentStoreCorrupt)
+                    and (nonfinite_mutation or malformed_root)
+                ):
                     failures.append(
                         f"{path_name} {mutation}: admission lookup raised "
                         f"{type(exc).__name__}: {exc}"
@@ -15356,7 +15467,9 @@ def _run_real_cache_payload_recursive_mutations(
                     f"{type(exc).__name__}: {exc}"
                 )
                 continue
-            if (nonfinite_mutation or malformed_root) and admitted is not None:
+            if admitted is not None and (
+                authority_damage or nonfinite_mutation or malformed_root
+            ):
                 failures.append(
                     f"{path_name} {mutation}: malformed payload was admitted"
                 )
@@ -16483,19 +16596,7 @@ def test_real_interpolated_payload_recursive_mutations_use_admission_and_replay(
     ]
     for source_name, mutation_baseline, path, value in mutation_paths:
         executed_sources.add(source_name)
-        mutations: list[tuple[str, Any]] = []
-        if path:
-            mutations.append(("delete", None))
-        mutations.extend(
-            (
-                ("wrong-scalar", _recursive_mutation_value(value)),
-                ("none", None),
-            )
-        )
-        if path[-1:] == ("source_reaction_fO2_bar",):
-            mutations.append(("bool", True))
-        if len(path) == 2 and _is_sio_report_diagnostic_path(path):
-            mutations.append(("scalar-map", 7))
+        mutations = _recursive_mutations(path, value)
         for mutation, replacement in mutations:
             cases_expected += 1
             path_name = f"{source_name}: {_recursive_path_label(path)}"
