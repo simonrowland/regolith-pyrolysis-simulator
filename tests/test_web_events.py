@@ -3938,32 +3938,27 @@ def test_web_projection_does_not_advance_until_campaign_complete_session():
 
     assert len(session._step_results) == before_steps
     assert sim.melt.campaign is before_campaign
-    # Captured from the accepted b-1310 base e26c173b0 with the same ordinary
-    # zero-hour projection scenario. This pins green's cost_rollup rewrite
-    # independently of the candidate projection under test.
+    # b-1359 / 1359-R1: pin the e26c173b0 rollup on the exported document.
+    # The entire live record, including its own cost_rollup, must stay intact.
     expected_cost_rollup_sha256 = (
         "5265f73631d3db5a4bc3f63dd787ef5270336b34d0e664366fb791a93561ee51"
     )
     actual_cost_rollup_sha256 = hashlib.sha256(
         json.dumps(
-            sim.record.cost_rollup,
+            payload["run_metadata"]["cost_rollup_diagnostic"],
             sort_keys=True,
             allow_nan=False,
         ).encode()
     ).hexdigest()
     assert actual_cost_rollup_sha256 == expected_cost_rollup_sha256
 
-    before_record_without_rollup = copy.deepcopy(before_record.__dict__)
-    before_record_without_rollup.pop("cost_rollup")
-    actual_record_without_rollup = copy.deepcopy(sim.record.__dict__)
-    actual_record_without_rollup.pop("cost_rollup")
     assert json.dumps(
-        actual_record_without_rollup,
+        sim.record.__dict__,
         sort_keys=True,
         allow_nan=True,
         default=str,
     ) == json.dumps(
-        before_record_without_rollup,
+        before_record.__dict__,
         sort_keys=True,
         allow_nan=True,
         default=str,
