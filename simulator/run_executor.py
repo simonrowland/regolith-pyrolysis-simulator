@@ -294,12 +294,13 @@ def _campaigns_elapsed_from_session_history(
     return float(fallback)
 
 
-def _with_recorded_diagnostics(execution: RunExecution) -> RunExecution:
+def _with_recorded_diagnostics(
+    execution: RunExecution, *, reduced_real_cache: dict[str, Any],
+) -> RunExecution:
     """Read the same backend and campaign evidence for runs and live exports."""
     sim = execution.simulator
     session = execution.session
     failure_exc = execution.failure_exception
-    reduced_real_cache = _collect_reduced_real_cache_diagnostic(sim)
     latest_backend_status = str(
         getattr(
             sim,
@@ -337,10 +338,12 @@ def _recorded_c6_refusal(sim: PyrolysisSimulator) -> dict[str, Any]:
 
 def project_session(session: SimSession) -> RunExecution:
     """Describe the complete recorded session without entering the driver."""
-    # The runner output builder assigns record.cost_rollup. Give that write
-    # its own record while sharing the read-only history and engine objects.
+    # The runner output builder assigns record.cost_rollup, and a failing cost
+    # summary appends warnings to the cost ledger. Give both writes their own
+    # objects while sharing the read-only history and engine objects.
     sim = copy.copy(session.simulator)
     sim.record = copy.copy(sim.record)
+    sim.cost_ledger = copy.deepcopy(sim.cost_ledger)
     execution = RunExecution(
         session=session,
         simulator=sim,
@@ -356,7 +359,17 @@ def project_session(session: SimSession) -> RunExecution:
             session, fallback=0.0
         ),
     )
-    return _with_recorded_diagnostics(execution)
+    try:
+        cache_diagnostic = _collect_reduced_real_cache_diagnostic(sim)
+    except Exception as exc:  # noqa: BLE001 -- keep the backend evidence
+        cache_diagnostic = {
+            "status": "unavailable",
+            "reason": "reduced_real_cache_summary_failed",
+            "exception_type": type(exc).__name__,
+        }
+    return _with_recorded_diagnostics(
+        execution, reduced_real_cache=cache_diagnostic,
+    )
 
 
 def _publish_session_law_disclosure(method):
@@ -937,7 +950,10 @@ class RunExecutor:
                 campaigns_elapsed_start=campaigns_elapsed_start,
                 campaign_stops=tuple(campaign_stops),
             )
-            return _with_recorded_diagnostics(execution)
+            return _with_recorded_diagnostics(
+                execution,
+                reduced_real_cache=_collect_reduced_real_cache_diagnostic(sim),
+            )
         except Exception as envelope_exc:  # noqa: BLE001 -- reporting must survive
             if failure_exc is None:
                 raise

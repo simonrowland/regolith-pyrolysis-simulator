@@ -7117,6 +7117,50 @@ def test_web_export_is_repeatable_and_preserves_live_evidence():
     assert documents[0] == documents[1]
 
 
+def test_web_export_keeps_failed_cost_summary_out_of_live_ledger(monkeypatch):
+    import simulator.cost_ledger as cost_ledger
+
+    projector, session = _web_export_session()
+    session.advance()
+    live = session.simulator.cost_ledger
+    before = live.warnings
+
+    def fail(**_kwargs):
+        raise RuntimeError("cost summary unavailable")
+
+    monkeypatch.setattr(cost_ledger, "_build_cost_rollup_diagnostic", fail)
+    payload = web_events._full_runner_payload(session, projector=projector, status="ok")
+    assert "cost summary unavailable" in json.dumps(payload)
+    assert session.simulator.cost_ledger is live
+    assert live.warnings == before
+
+
+def test_web_export_keeps_backend_evidence_when_cache_summary_fails():
+    projector, session = _web_export_session()
+    session.advance()
+
+    class BrokenStore:
+        cached_real_miss_policy = None
+
+        def summary(self):
+            raise OSError("cache store closed")
+
+    expected = web_events._full_runner_payload(
+        session, projector=projector, status="failed", reason="poisoned",
+    )
+    session.simulator._pt0_determinism_store = BrokenStore()
+    payload = web_events._full_runner_payload(
+        session, projector=projector, status="failed", reason="poisoned",
+    )
+    assert payload["status"] == "failed"
+    assert payload["reason"] == "poisoned"
+    backend_keys = {key for key in expected["run_metadata"] if key.startswith("backend")}
+    assert backend_keys
+    for key in backend_keys:
+        assert payload["run_metadata"][key] == expected["run_metadata"][key]
+    assert "reduced_real_cache_summary_failed" in json.dumps(payload)
+
+
 def test_web_export_never_invokes_advancing_result_factory():
     def advance_session(session):
         session.advance()
