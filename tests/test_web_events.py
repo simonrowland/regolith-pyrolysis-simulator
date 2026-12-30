@@ -7053,3 +7053,74 @@ def test_every_refusal_payload_explains_itself_not_just_one_of_them():
         "refusal payload(s) emit the raw reason token as the operator-facing "
         f"message instead of routing through _refusal_message: {offenders}"
     )
+
+
+def _web_export_session(campaign="C0", factory=None):
+    from dataclasses import replace
+
+    projector = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign=campaign,
+        hours=1,
+        additives_kg={},
+        allow_fallback_vapor=True,
+        allow_unmeasured_alpha_fallback=True,
+        run_metadata_overrides={
+            "started_at_utc": "2026-11-01T00:00:00Z",
+            "kernel_commit_sha": "web-export",
+        },
+    )
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    config = replace(projector._session_config(), result_document_factory=factory)
+    session.start(config, backend=backend)
+    return projector, session
+
+
+def test_web_export_is_repeatable_and_preserves_live_evidence():
+    projector, session = _web_export_session()
+    session.advance()
+    sim = session.simulator
+    model = sim.condensation_model
+    model.last_condensation_refusals_by_species = {
+        "Mg": {"hot_wall": {"status": "refused"}}
+    }
+    model.last_sticking_alpha_provenance_notice = {
+        "wall_saturation_pressure_refusals_by_species": copy.deepcopy(
+            model.last_condensation_refusals_by_species
+        )
+    }
+    sim.record.cost_rollup = {"source": "live"}
+
+    def state():
+        return copy.deepcopy((
+            model.last_condensation_refusals_by_species,
+            model.last_sticking_alpha_provenance_notice,
+            model.last_condensation_authority_by_species,
+            sim.record.cost_rollup,
+            sim.melt.hour,
+            sim.atom_ledger.mol_by_account(),
+        ))
+
+    before = state()
+    documents = []
+    for _ in range(2):
+        payload = web_events._full_runner_payload(
+            session, projector=projector, status="ok"
+        )
+        documents.append(json.dumps(payload, allow_nan=False))
+        assert state() == before
+    assert documents[0] == documents[1]
+
+
+def test_web_export_never_invokes_advancing_result_factory():
+    def advance_session(session):
+        session.advance()
+        return {"status": "ok"}
+
+    projector, session = _web_export_session(factory=advance_session)
+    hour = session.simulator.melt.hour
+    payload = web_events._full_runner_payload(session, projector=projector, status="ok")
+    assert session.simulator.melt.hour == hour
+    assert payload["per_hour_summary"] == []

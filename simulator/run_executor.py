@@ -284,6 +284,70 @@ def _campaigns_elapsed_from_session_history(
     return float(fallback)
 
 
+def _with_recorded_diagnostics(execution: RunExecution) -> RunExecution:
+    """Read the same backend and campaign evidence for runs and live exports."""
+    sim = execution.simulator
+    session = execution.session
+    failure_exc = execution.failure_exception
+    reduced_real_cache = _collect_reduced_real_cache_diagnostic(sim)
+    latest_backend_status = str(
+        getattr(
+            sim,
+            "_backend_selection_status",
+            getattr(sim, "_last_backend_status", "ok"),
+        )
+    )
+    backend_status = _aggregate_backend_status(
+        getattr(sim, "_backend_status_history", ()),
+        latest_backend_status,
+        exception_status=_backend_status_from_honest_exception(failure_exc),
+    )
+    backend_authoritative = bool(getattr(sim, "_backend_authoritative", False))
+    return dataclasses.replace(
+        execution,
+        reduced_real_cache=reduced_real_cache,
+        backend_status=backend_status,
+        backend_authoritative=backend_authoritative,
+        campaigns_elapsed=_campaigns_elapsed_from_session_history(
+            session,
+            fallback=float(
+                getattr(
+                    getattr(session, "_config", None),
+                    "campaigns_elapsed",
+                    1.0,
+                )
+            ),
+        ),
+    )
+
+
+def _recorded_c6_refusal(sim: PyrolysisSimulator) -> dict[str, Any]:
+    return dict(getattr(sim, "_last_c6_refusal_diagnostic", {}) or {})
+
+
+def project_session(session: SimSession) -> RunExecution:
+    """Describe the complete recorded session without entering the driver."""
+    # The runner output builder assigns record.cost_rollup. Give that write
+    # its own record while sharing the read-only history and engine objects.
+    sim = copy.copy(session.simulator)
+    sim.record = copy.copy(sim.record)
+    execution = RunExecution(
+        session=session,
+        simulator=sim,
+        snapshots=tuple(sim.record.snapshots),
+        trace=PhysicsTrace.from_simulator(sim),
+        per_hour=tuple(session.per_hour_summaries()),
+        operator_decisions=tuple(session.operator_decisions()),
+        # As with a zero-step projection, no new decisions enter the shadow trace.
+        shadow_trace=tuple(_collect_shadow_trace(sim, [])),
+        refusal_diagnostic=_recorded_c6_refusal(sim),
+        campaigns_elapsed_start=_campaigns_elapsed_from_session_history(
+            session, fallback=0.0
+        ),
+    )
+    return _with_recorded_diagnostics(execution)
+
+
 def _publish_session_law_disclosure(method):
     """Copy the session-owned disclosure onto the simulator after the run.
 
@@ -365,13 +429,8 @@ class RunExecutor:
         status = "ok"
         error_message = ""
         reason = ""
-        # A live/web session may be projected after it has already advanced
-        # beyond a refused C6 campaign.  Seed from simulator state so the
-        # durable terminal artifact retains that campaign diagnostic even
-        # when this projection advances zero additional hours.
-        refusal_diagnostic = dict(
-            getattr(sim, "_last_c6_refusal_diagnostic", {}) or {}
-        )
+        # Preserve a prior C6 refusal when continuing a session.
+        refusal_diagnostic = _recorded_c6_refusal(sim)
         failure_exc: Exception | None = None
         hours = _coerce_nonnegative_hours(hours)
         snapshot_start = len(
@@ -604,8 +663,7 @@ class RunExecutor:
             )
         )
         if driver_finished:
-            # A zero-step hour_limit (as in web projections with hours=0)
-            # consumed no part of this execution's budget.
+            # A zero-step hour_limit consumed no part of this execution's budget.
             if (
                 driver_return_is_hour_limit is True
                 and not until_campaign_complete
@@ -851,35 +909,7 @@ class RunExecutor:
                 snapshots=all_snapshots,
             )
             trace = _slice_trace(PhysicsTrace.from_simulator(sim), snapshot_start)
-            reduced_real_cache = _collect_reduced_real_cache_diagnostic(sim)
-            latest_backend_status = str(
-                getattr(
-                    sim,
-                    "_backend_selection_status",
-                    getattr(sim, "_last_backend_status", "ok"),
-                )
-            )
-            backend_status = _aggregate_backend_status(
-                getattr(sim, "_backend_status_history", ()),
-                latest_backend_status,
-                exception_status=_backend_status_from_honest_exception(failure_exc),
-            )
-            # Default CLOSED, matching the sibling site below. The attribute is
-            # always set -- build_simulator assigns it at backends.py:226
-            # immediately before returning, and `sim` is dereferenced several
-            # times just above here, so it is neither None nor unbuilt. The
-            # default is therefore dead today.
-            #
-            # It is unified anyway because the two sites disagreed: this one
-            # defaulted True while its sibling defaulted False, for the same
-            # attribute, in the same file. A dead default that says AUTHORITATIVE
-            # on the honest-exception path is the wrong thing to leave lying
-            # around -- if the lifecycle ever changes, the failure it waits for
-            # is a failed run being trusted.
-            backend_authoritative = bool(
-                getattr(sim, "_backend_authoritative", False)
-            )
-            return RunExecution(
+            execution = RunExecution(
                 session=session,
                 simulator=sim,
                 snapshots=snapshots,
@@ -891,24 +921,12 @@ class RunExecutor:
                 error_message=error_message,
                 reason=reason,
                 refusal_diagnostic=refusal_diagnostic,
-                reduced_real_cache=reduced_real_cache,
                 run_flags=tuple(run_flags),
-                backend_status=backend_status,
-                backend_authoritative=backend_authoritative,
                 failure_exception=failure_exc,
-                campaigns_elapsed=_campaigns_elapsed_from_session_history(
-                    session,
-                    fallback=float(
-                        getattr(
-                            getattr(session, "_config", None),
-                            "campaigns_elapsed",
-                            1.0,
-                        )
-                    ),
-                ),
                 campaigns_elapsed_start=campaigns_elapsed_start,
                 campaign_stops=tuple(campaign_stops),
             )
+            return _with_recorded_diagnostics(execution)
         except Exception as envelope_exc:  # noqa: BLE001 -- reporting must survive
             if failure_exc is None:
                 raise
