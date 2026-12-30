@@ -415,13 +415,14 @@ def test_successful_openimcc_physics_is_bit_identical() -> None:
         result,
         exclude_b813_temperature_notices=True,
     )
-    # Numeric and metadata digests captured on the Studios with OpenIMCC dd512cb0.
+    # Both digests move with the JANAF conversion of the FeO, SiO2 and Na2O activities
+    # above 1950 K; the metadata also names each activity's liquid standard.
     assert hashlib.sha256(
         json.dumps(numeric_payload, sort_keys=True).encode()
     ).hexdigest() == "566ebb564abdd68b3fc1c1136ca0765fffea0026fca33da17b4129da9476e42e"
     assert hashlib.sha256(
         json.dumps((*numeric_payload, *metadata_payload), sort_keys=True).encode()
-    ).hexdigest() == "ad71be78d4e8a13a7d81dd0a12c3b055410cbded02b26e480a47486997d57ca2"
+    ).hexdigest() == "da4bb3e0c296f6bef8a30c738599a647ec1f075e6ad2b56ac3e7435a5467db61"
 
 
 def test_1800_k_pre_switch_physics_pin() -> None:
