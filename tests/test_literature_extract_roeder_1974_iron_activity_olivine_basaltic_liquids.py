@@ -165,15 +165,12 @@ def _assert_source_cells_match_audit(document: dict, audit: dict[int, dict[str, 
             composition = conditions["composition"]
             assert composition["locator"]["page"] == source_row["page"]
             assert composition["locator"]["table"] == "1"
-            if cells["MnO"] is None:
-                assert composition["state"]["tag"] == "unknown"
-                assert "full melt composition is not reported" in composition["state"]["reason"]
-            else:
-                assert composition["state"]["tag"] == "value"
-                assert composition["state"]["value"]["amount_basis"] == "mass_percent"
-                assert composition["state"]["value"]["components"] == {
-                    oxide: cells[oxide] for oxide in OXIDES
-                }
+            assert composition["state"]["tag"] == "value"
+            printed = composition["state"]["value"]
+            assert printed["amount_basis"] == "mass_percent"
+            assert printed["components"] == {
+                oxide: cells[oxide] for oxide in OXIDES if cells[oxide] is not None
+            }
         assert activity["T_C"] == cells["Temp."]
         assert activity["derived_from"] == [
             ACTIVITY_RELATION_ID,
@@ -255,7 +252,17 @@ def _assert_migrated_cells_match_audit(result, audit: dict[int, dict[str, object
             assert standard_state.iron_saturation_composition is None
 
             composition = row.point_conditions["composition"]
-            if cells["MnO"] is None:
+            if run in {4, 11, 12, 14, 19, 32, 42}:
+                expected = wt_pct_to_mole_fraction({
+                    oxide: Decimal(cells[oxide]) for oxide in OXIDES if oxide != "MnO"
+                })
+                assert composition.state.value.as_map() == expected.as_map()
+                assert row.identity.composition == composition.state
+                rule = composition.state.value.analysis_selection_rule
+                assert "reported oxides only" in rule and "MnO" in rule
+                assert str(100 - Decimal(cells["Total"])) + " wt%" in rule
+                assert any(rule in notice.reason for notice in row.notices)
+            elif cells["MnO"] is None:
                 assert composition.state.is_unknown
                 assert row.identity.composition.is_unknown
             else:
@@ -334,3 +341,15 @@ def test_render_audit_binds_every_table1_value_and_condition_with_mutation_check
         assert isinstance(standard_state, StandardState)
         assert standard_state.endmember.formula == "Fe(1-x)O"
         assert standard_state.iron_saturation_composition is None
+
+
+def test_unreported_oxide_cannot_become_a_measured_zero(tmp_path: Path) -> None:
+    document = _document()
+    row = next(row for row in document["species"]["FeO"]["observations"]
+               if row["observation_id"] == _observation_id(4, "activity"))
+    row["point_conditions"]["composition"]["state"]["value"]["components"]["MnO"] = "0"
+    result = _migrate_real_extract(tmp_path, EXTRACT.name, extract_doc=document)
+    state = result.observations[f"{SOURCE_ID}::{row['observation_id']}"].identity.composition
+    assert state.is_unknown and "MnO" in state.reason
+    with pytest.raises(AssertionError):
+        _assert_source_cells_match_audit(document, _audit_rows())

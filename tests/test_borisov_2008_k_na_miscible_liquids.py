@@ -477,6 +477,13 @@ def test_scoring_gap_compositions_and_temperatures_reach_migration(tmp_path):
     for observation_id, row in phase_composition_rows.items():
         assert "composition_wt_pct" not in row["values"]
         refusal = row["point_conditions"]["composition"]
+        sample = row["values"].get("sample_id")
+        if observation_id.startswith("borisov2008_t3_") and len(table3_compositions[sample]) == 6:
+            expected = wt_pct_to_mole_fraction(table3_compositions[sample])
+            actual = migrated[observation_id].identity.composition.value
+            assert actual.as_map() == expected.as_map()
+            assert actual.input_provenance == "scored_phase_analysis"
+            continue
         assert refusal["state"]["tag"] == "unknown"
         assert refusal["locator"] is not None
         assert refusal["state"]["reason"]
