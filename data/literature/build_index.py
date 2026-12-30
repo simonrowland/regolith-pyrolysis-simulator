@@ -7,7 +7,7 @@ from artefacts; never hand-set.
 from __future__ import annotations
 
 import argparse, fnmatch, hashlib, json, os, re, subprocess, sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import yaml
@@ -616,9 +616,17 @@ def robie_hemingway_index_row(
         compilations,
     )
 
+def _corpus_file_counts(corpus: Path) -> Counter | None:
+    _, tracked = git_tracked_set(corpus)
+    if tracked is None:
+        return None
+    return Counter(tuple(path.split("/", 2)[:2]) for path in tracked
+                   if path.startswith(("text/", "tables/")))
+
+
 def corpus_pointers(corpus: Path, source_id: str, pdf_sha: str | None,
                     extract_path: Path, commit: str | None,
-                    extract_doc: dict | None = None) -> dict:
+                    extract_doc: dict | None = None, *, file_counts: Counter | None = None) -> dict:
     if not corpus_available(corpus, commit):
         return dict.fromkeys(("raw", "sidecar", "text", "tables", "extract", "ledger", "commit"))
     raw_rel = f"raw/{source_id}/{source_id}.pdf"
@@ -657,7 +665,20 @@ def corpus_pointers(corpus: Path, source_id: str, pdf_sha: str | None,
     sidecar = raw.parent / "sidecar.yaml"
     extract = corpus / "extracts" / f"{source_id}.yaml"
     ledger = corpus / "ledger" / f"{source_id}.yaml"
-    raw_sha = sha256_file(raw) if raw.is_file() else None
+    # The sidecar records what we hold, including copies archived off this disk.
+    disk_sha = sha256_file(raw) if raw.is_file() else None
+    if sidecar.is_file():
+        metadata = load_yaml(sidecar)
+        present = str(metadata.get("present")).lower() in {"yes", "true"}
+        raw_sha = next(
+            (entry.get("sha256") for entry in metadata.get("files") or []
+             if entry.get("name") == raw.name), None
+        ) or metadata.get("sha256")
+        if disk_sha and raw_sha and disk_sha != raw_sha:
+            raise ValueError(f"{raw}: disk sha256 {disk_sha} differs from {sidecar} sha256 {raw_sha}")
+    else:
+        present = disk_sha is not None
+        raw_sha = disk_sha
     ledger_error = None
     try:
         # SafeLoader (not CSafeLoader): INDEX.yaml stores the error string, and
@@ -686,12 +707,18 @@ def corpus_pointers(corpus: Path, source_id: str, pdf_sha: str | None,
         ledger_error = f"Unrecognised stages shape: {type(raw_stages).__name__}"
     last = max(stages, key=lambda stage: (str(stages[stage].get("date") or ""),
                                          list(stages).index(stage))) if stages else None
+    if file_counts is None and (corpus / ".git").exists():
+        file_counts = _corpus_file_counts(corpus)
+
     def directory(name):
         path = corpus / name / source_id
-        return {"path": posix(path.relative_to(corpus)), "exists": path.is_dir(),
-                "file_count": sum(p.is_file() for p in path.rglob("*")) if path.is_dir() else 0}
+        count = (file_counts[name, source_id] if file_counts is not None
+                 else sum(p.is_file() for p in path.rglob("*")))
+        return {"path": posix(path.relative_to(corpus)),
+                "exists": count > 0 if file_counts is not None else path.is_dir(),
+                "file_count": count}
     return {
-        "raw": {"path": posix(raw.relative_to(corpus)), "present": raw.is_file(), "sha256": raw_sha,
+        "raw": {"path": posix(raw.relative_to(corpus)), "present": present, "sha256": raw_sha,
                 "matches_simulator": raw_sha == pdf_sha if raw_sha and pdf_sha else None},
         "sidecar": {"path": posix(sidecar.relative_to(corpus)), "present": sidecar.is_file()},
         "text": directory("text"), "tables": directory("tables"),
@@ -885,7 +912,9 @@ def build_index(root: Path, *, private_roots: list[Path] | None = None, hunt_jso
     root = root.resolve()
     corpus = regolith_corpus_root()
     corpus_commit = None
+    file_counts = None
     if (corpus / ".git").exists():
+        file_counts = _corpus_file_counts(corpus)
         try:
             result = subprocess.run(["git", "-C", str(corpus), "rev-parse", "HEAD"], capture_output=True, text=True)
             corpus_commit = result.stdout.strip() if result.returncode == 0 else None
@@ -967,7 +996,7 @@ def build_index(root: Path, *, private_roots: list[Path] | None = None, hunt_jso
             "corpus_status": "available" if corpus_available(corpus, corpus_commit) else "unavailable",
             "corpus": corpus_pointers(corpus, source_id, (pdf or {}).get("sha256"),
                                       root / "data/literature/extracts" / f"{source_id}.yaml", corpus_commit,
-                                      extract_doc=(extract or {}).get("doc")),
+                                      extract_doc=(extract or {}).get("doc"), file_counts=file_counts),
         })
     janaf_row = nist_janaf_index_row(root, corpus, corpus_commit, compilations)
     if janaf_row is not None and all(row["source_id"] != janaf_row["source_id"] for row in rows):
@@ -1013,6 +1042,8 @@ def render_md(index: dict) -> str:
         "", "## Scan", "",
         f"- root: `{scan['root']}`",
         f"- corpus root: `{scan['corpus_root']}` (raw/text/tables/ledger paths below are relative to this root)",
+        "- For corpus raw files, present means we hold a copy, including in the archive. "
+        "Without a sidecar, the index checks the local file.",
         "- Ledger stage: latest dated event; same-date ties use ledger insertion order.",
         f"- private_roots_scanned: {_ticks(scan['private_roots_scanned']).replace('—', '(none)')}",
         f"- private_roots_not_scanned: {_ticks(scan['private_roots_not_scanned']).replace('—', '(none)')}",

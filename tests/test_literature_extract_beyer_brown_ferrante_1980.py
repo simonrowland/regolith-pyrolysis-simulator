@@ -90,12 +90,26 @@ def test_beyer_1980_full_cell_transcription_and_isolated_migration():
     assert len(migrated) == 308
     assert migrator.result.validation is not None
     assert not migrator.result.validation.hard_issues
-    assert sum(row.value.kind.value == "unavailable" for row in migrated) == 178
+    assert sum(row.value.kind.value == "unavailable" for row in migrated) == 60
     expected_schema_gaps = {
-        "beyer80_table3_entropy_increment_from_zero",
         "beyer80_table3_negative_gibbs_function_over_T",
-        "beyer80_table3_enthalpy_increment_from_zero",
         "beyer80_transition_enthalpy_schema_gap",
+    }
+    entropy = [r for r in migrated if r.identity.quantity.value is Quantity.S]
+    rebased = [r for r in migrated if "table3_enthalpy" in r.observation_id]
+    assert len(entropy) == len(rebased) == 59
+    assert all(
+        any(n.stated_default and "S(0) = 0" in n.reason for n in row.notices)
+        for row in entropy
+    )
+    assert all(
+        row.identity.quantity.value is Quantity.H_MINUS_H298
+        and row.derivation and "13355" in row.derivation.relation
+        for row in rebased
+    )
+    # Both sides of the 810 K transition survive subtraction of the 298.15 K anchor.
+    assert {r.value.point for r in rebased if r.identity.temperature_K.value == 810} == {
+        Decimal("48.405"), Decimal("49.705")
     }
     unknown_quantity_ids = {
         row.observation_id.split("::")[1]

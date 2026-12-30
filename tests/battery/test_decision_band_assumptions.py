@@ -497,14 +497,8 @@ def test_real_source_rows_assert_scorer_owned_assumption_outcomes():
     ``unparseable_printed_uncertainty`` (the 6.0% median-misfit note). MS2000
     Table 1 activities were 24 measured and 24 non-measured
     ``unparseable_printed_uncertainty`` (the note "Table 1 states no uncertainty
-    for this point."). Those cells are now ``UncertaintyKind.NONE``
-    (6002e7f575, 414715770e, 9bff044d6f). The four old refusal counts are 0.
-    A measured row with no printed uncertainty and no matching method class
-    records ``method_class_applicability_unknown`` and does not invent a band.
-    A non-measured row stays out of the stratum. Both cohorts still have a
-    numeric comparison whose headline ``decision_band`` is None and whose
-    status is ``NO_BAND``. A band returned on that comparison fails the pin
-    even when the assumed stratum stays empty.
+    for this point."). The Sossi rows remain bandless. MS2000 has a printed range
+    for measured alkalis only. Sodium-system reprints are excluded.
     """
 
     context = _survey_context()
@@ -594,29 +588,26 @@ def test_real_source_rows_assert_scorer_owned_assumption_outcomes():
         if (
             observation.source_id == "kems-ms2000-044"
             and token is Quantity.ACTIVITY
-            and observation.uncertainty.kind is UncertaintyKind.NONE
             and observation.admission.status is AdmissionStatus.ADMITTED
         ):
-            cohort = (
-                "measured"
-                if evidence.is_value and evidence.value in MEASURED_EVIDENCE
-                else "other"
-            )
-            counts[("ms2000_none", cohort)] += 1
+            if (observation.provenance or {}).get("duplicate_of_observation_id"):
+                counts["ms2000_reprints"] += 1
+                F.assert_reprint_refusal(residual, observation, "primary_missing")
+                continue
             assert reason is None
             assert residual.assumed_band is None
+            assert residual.assumed_band_details is None
             assert residual.numeric is not None
-            assert residual.numeric.decision_band is None
-            assert residual.status is score.ResidualStatus.NO_BAND
-            if cohort == "measured":
-                assert residual.assumed_band_details is not None
-                assert "band" not in residual.assumed_band_details
-                assert (
-                    residual.assumed_band_details["refusal"]["reason"]
-                    == "method_class_applicability_unknown"
-                )
+            if evidence.is_value and evidence.value in MEASURED_EVIDENCE:
+                counts["ms2000_measured"] += 1
+                assert observation.uncertainty.kind is UncertaintyKind.PRINTED
+                assert residual.numeric.decision_band is not None
+                assert residual.numeric.decision_band.band_basis == "row_printed"
             else:
-                assert residual.assumed_band_details is None
+                counts["ms2000_derived"] += 1
+                assert observation.uncertainty.kind is UncertaintyKind.NONE
+                assert residual.numeric.decision_band is None
+                assert residual.status is score.ResidualStatus.NO_BAND
             continue
         if reason not in {
             "printed_uncertainty_unit_unmapped",
@@ -641,20 +632,15 @@ def test_real_source_rows_assert_scorer_owned_assumption_outcomes():
     assert counts["sossi_residue_none"] == 516
     assert counts[("kems-012-sossi-2019", "printed_uncertainty_unit_unmapped")] == 0
     assert counts[("kems-012-sossi-2019", "unparseable_printed_uncertainty")] == 0
-    assert counts[("ms2000_none", "measured")] == 24
-    assert counts[("ms2000_none", "other")] == 24
+    assert counts["ms2000_reprints"] == 24
+    assert counts["ms2000_measured"] == 12
+    assert counts["ms2000_derived"] == 12
     assert counts[("kems-ms2000-044", "unparseable_printed_uncertainty", "measured")] == 0
     assert counts[("kems-ms2000-044", "unparseable_printed_uncertainty", "other")] == 0
 
 
-def test_derived_ms2000_headline_band_fails_the_real_source_survey(monkeypatch):
-    """Restoring a headline band on the 24 derived MS2000 activities turns the pin red.
-
-    Those rows are outside the assumed stratum, so the stratum checks pass
-    while ``numeric.decision_band`` is filled and match status leaves
-    ``NO_BAND``. Removing both headline asserts lets this mutation complete.
-    """
-
+def test_spurious_derived_ms2000_headline_band_fails_the_real_source_survey(monkeypatch):
+    """Applying the alkali range to derived silica must fail the survey."""
     original = score.compile_residual
     mutated = False
 

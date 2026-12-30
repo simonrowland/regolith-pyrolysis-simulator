@@ -709,6 +709,7 @@ class Authority(StrEnum):
 
 
 class ResidualStatus(StrEnum):
+    CONSISTENT_WITH_BOUND = "consistent_with_bound"
     MATCH = "match"
     MISMATCH = "mismatch"
     NO_BAND = "no_band"
@@ -721,6 +722,7 @@ class ResidualExclusionKind(StrEnum):
 
 
 _RESIDUAL_STATUS_BUCKET = {
+    ResidualStatus.CONSISTENT_WITH_BOUND: "numeric",
     ResidualStatus.MATCH: "numeric",
     ResidualStatus.MISMATCH: "numeric",
     ResidualStatus.NO_BAND: "numeric",
@@ -733,6 +735,15 @@ def residual_status_bucket(status: ResidualStatus) -> str:
     """Exhaustive status family used by scoring, validation, and reporting."""
 
     return _RESIDUAL_STATUS_BUCKET[status]
+
+
+def point_error_eligible(status: object) -> bool:
+    """Given a numeric residual, may its distance enter point statistics?
+
+    A satisfied inequality records the distance to the bound for audit only.
+    A violated bound retains its signed shortfall as an error.
+    """
+    return status != ResidualStatus.CONSISTENT_WITH_BOUND
 
 
 def residual_status_token(status: object) -> ResidualStatus | None:
