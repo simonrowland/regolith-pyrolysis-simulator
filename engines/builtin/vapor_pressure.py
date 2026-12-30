@@ -755,6 +755,7 @@ def _same_composition_temperature_bridge(
 
     from simulator.melt_backend.openimcc_bridge import evaluate_cleaned_melt
 
+    producer = None
     points: list[tuple[float, dict[str, float]]] = []
     attempted: list[float] = []
     domain_low, domain_high = openimcc_bridge._temperature_domain_K()
@@ -779,6 +780,11 @@ def _same_composition_temperature_bridge(
                 )
             except refusal_types:
                 continue
+            identity = (cleaned.bridge.pack_version, cleaned.bridge.pack_digest)
+            if producer is None:
+                producer = identity
+            elif producer != identity:
+                continue  # Never interpolate between different melt packs.
             probe_authority = {
                 "provider": "openimcc",
                 "activities_by_oxide": {
@@ -893,6 +899,7 @@ def _same_composition_temperature_bridge(
                 "anchor_gap_K": float(anchor_gap_K),
             }
     return {
+        "producer": producer,
         "call_count": len(attempted),
         "attempted_temperatures_K": attempted,
         "cap_K": _TEMPERATURE_BRIDGE_CAP_K,
@@ -1182,6 +1189,7 @@ def _build_high_t_melt_activity_authority(
                 "parent": parent,
                 "method": method,
                 "gamma_applied": float(continuation["gamma"]),
+                "standard": "pack_native",
                 **anchor_details,
                 "bridge_call_count": bridge_result["call_count"],
                 "bridge_cap_K": bridge_result["cap_K"],
@@ -1193,6 +1201,8 @@ def _build_high_t_melt_activity_authority(
             }
             held[parent] = notice
             base["notices"].append(notice)
+        if held:
+            base["openimcc_pack_version"], base["openimcc_pack_digest"] = bridge_result["producer"]
         base["held_effective_gamma_by_parent"] = held
         return base
 
@@ -1217,6 +1227,7 @@ def _build_high_t_melt_activity_authority(
     base.update(
         {
             "activities_by_oxide": dict(cleaned.single_cation_activities),
+            "openimcc_activity_standard": "pack_native",
             "openimcc_activities_by_oxide": dict(
                 cleaned.single_cation_activities
             ),
@@ -1276,6 +1287,9 @@ def _build_high_t_melt_activity_authority(
             if has_openimcc_activity
             else None
         )
+        if (vapour_selected and openimcc_activity is not None and openimcc_activity > 0
+                and oxide not in _HIGH_T_ACTIVITY_AUTHORITY_EXCLUSIONS):
+            openimcc_activity = _vapour_value(base, oxide, openimcc_activity)
         ratio_dex = None
         if (
             legacy_activity is not None
@@ -1363,6 +1377,9 @@ def _build_high_t_melt_activity_authority(
             "below_cap_activity": legacy_activity,
             "below_cap_activity_basis": legacy_basis,
             "openimcc_activity": openimcc_activity,
+            "openimcc_activity_standard": base.get("vapour_liquid_standard", {}).get(
+                oxide, "pack_native"
+            ),
             "ratio_dex_openimcc_over_below_cap": ratio_dex,
             "selected_activity": selected_activity,
             "selected_activity_basis": selected_activity_basis,
@@ -1387,6 +1404,7 @@ def _build_high_t_melt_activity_authority(
             gamma_last = float(selected.effective_gamma)
             record: dict[str, Any] = {
                 "gamma_last": gamma_last,
+                "standard": "pack_native",
                 "temperature_K": float(temperature_K),
                 "hour": None,
                 "window_K": None,
@@ -1398,6 +1416,45 @@ def _build_high_t_melt_activity_authority(
                 record["ln_gamma_last"] = math.log(gamma_last)
             certificates[parent] = record
     return base
+
+
+def _vapour_value(authority: dict[str, Any], parent: str, native: float) -> float:
+    """Translate a native single-cation activity or gamma at the use temperature."""
+    from simulator.melt_backend.liquid_reference import vapour_factor
+
+    factor, standard, reason = vapour_factor(
+        parent, authority["temperature_K"], authority["openimcc_pack_version"],
+        authority["openimcc_pack_digest"],
+    )
+    authority.setdefault("vapour_liquid_standard", {})[parent] = standard
+    if reason:
+        authority["notices"].append({
+            "code": "openimcc_liquid_standard_offset_unavailable",
+            "type": "typed_notice", "authority": "extrapolated", "parent": parent,
+            "message": f"{parent} kept on pack_native liquid standard: {reason}",
+        })
+    return native * factor
+
+
+def _vapour_liquid_authority(authority):
+    if not authority:
+        return authority
+    # Keep the diagnostic activities and certificates native. Interpolate
+    # native gammas first, then shift at the target T, once per parent.
+    held = authority.get("held_effective_gamma_by_parent")
+    if held:
+        translated = {}
+        for parent, record in held.items():
+            gamma = _vapour_value(authority, parent, record["gamma_applied"])
+            translated[parent] = {
+                **record, "standard": authority["vapour_liquid_standard"][parent],
+                "gamma_applied": gamma,
+            }
+        return {**authority, "held_effective_gamma_by_parent": translated}
+    activities = dict(authority["activities_by_oxide"])
+    for parent in authority.get("vapour_liquid_standard", {}):
+        activities[parent] = authority["seam"][parent]["selected_activity"]
+    return {**authority, "activities_by_oxide": activities}
 
 
 def _high_t_activity_for_parent(
@@ -1562,6 +1619,8 @@ def _attach_high_t_activity_provenance(
         provenance["melt_activity_temperature_K"] = authority.get(
             "temperature_K"
         )
+        if parent_oxide in authority.get("vapour_liquid_standard", {}):
+            provenance["melt_activity_standard"] = authority["vapour_liquid_standard"][parent_oxide]
         seam = authority.get("seam", {}).get(parent_oxide, {})
         exclusion = (
             seam.get("authority_exclusion")
@@ -2952,7 +3011,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             below_cap_fe_activity_basis=below_cap_fe_activity_basis,
         )
         vapour_activity_authority = (
-            high_t_activity_authority
+            _vapour_liquid_authority(high_t_activity_authority)
             if openimcc_binding_selected_by_inputs(
                 temperature_K=T_K, controls=controls, quantity_class="vapour",
             ) else None
@@ -4557,6 +4616,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                         reason = "outside_openimcc_activity_coverage"
                     selected_parent_provenance[parent] = {
                         "provider": "openimcc" if from_openimcc else "internal-analytical",
+                        "standard": "pack_native" if from_openimcc else "legacy",
                         "authority": (
                             below_cap_fe_activity_basis if analytical_fe
                             else selected.activity_model

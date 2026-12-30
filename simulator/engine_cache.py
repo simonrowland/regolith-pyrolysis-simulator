@@ -468,7 +468,7 @@ def cacheable_refusal(result) -> bool:
 
 ENGINE_CHEMISTRY_VERSION = {
     "openimcc": 2,
-    "internal-analytical": 6,
+    "internal-analytical": 7,
     "vaporock": 1,
     "magemin": 4,
     "alphamelts": 6,
@@ -502,6 +502,7 @@ ENGINE_CHEMISTRY_VERSION = {
 # alphamelts v6: 2026-12-08 alphaMELTS binary pin unchanged, ehkrs2 K2O-SiO2 prelaunch refusal (0e70304cb7, 12ebdddb49, bebbba2f60) - an imposed-fO2 two-component K2O-SiO2 melt now returns the cacheable refusal alphamelts_aborts_k2o_sio2_melt instead of the v5 not_converged/subprocess_fe_free_absolute_fo2_crash row or, for near-binary K2O-SiO2 melts that missed that guard, the v5 subprocess_died/out_of_domain SIGABRT row
 # internal-analytical v5: 2026-12-09 restack combines the separate v4 oxide-admission and t-539 Mg-seam changes; each branch used v4 for different output chemistry
 # internal-analytical v6: 2026-12-21 OpenIMCC D066 v4 changes high-temperature melt activities and vapour pressures
+# internal-analytical v7: JANAF liquid activities for builtin vapour above 1950 K
 
 
 _ENGINE_CACHE_ROOT = Path(__file__).resolve().parents[1]

@@ -418,7 +418,7 @@ def test_successful_openimcc_physics_is_bit_identical() -> None:
     # Numeric and metadata digests captured on the Studios with OpenIMCC dd512cb0.
     assert hashlib.sha256(
         json.dumps(numeric_payload, sort_keys=True).encode()
-    ).hexdigest() == "451d4e0057affb174483a9ca2b4b7c1270c796aa0800f0371f8fbe10fb7066f0"
+    ).hexdigest() == "566ebb564abdd68b3fc1c1136ca0765fffea0026fca33da17b4129da9476e42e"
     assert hashlib.sha256(
         json.dumps((*numeric_payload, *metadata_payload), sort_keys=True).encode()
     ).hexdigest() == "ad71be78d4e8a13a7d81dd0a12c3b055410cbded02b26e480a47486997d57ca2"
@@ -2849,3 +2849,117 @@ def test_domain_edge_mutation_makes_openimcc_binding_test_red(monkeypatch) -> No
         assert result.diagnostic.get("high_t_melt_activity", {}).get(
             "provider"
         ) == "openimcc"
+
+
+@pytest.mark.parametrize("temperature_K", [2000.0, 2200.0])
+def test_vapour_liquid_standard(temperature_K):
+    from openimcc.liquid_reference import parent_liquid_standard_offset
+    from simulator.physical_constants import GAS_CONSTANT
+
+    melt = evaluate_cleaned_melt(BASE_MELT_MOL, temperature_K)
+    diagnostic = _provider().dispatch(
+        _request(BASE_MELT_MOL, temperature_K, pO2_bar=1e-6, intrinsic_fO2_log=-6)
+    ).diagnostic
+    authority = diagnostic["high_t_melt_activity"]
+    assert authority["openimcc_activities_by_oxide"] == dict(melt.single_cation_activities)
+    for parent, species in (("FeO", "Fe"), ("SiO2", "SiO"), ("Na2O", "Na")):
+        offset = parent_liquid_standard_offset(parent, temperature_K)
+        activity = diagnostic["activities"][species]
+        if parent == "Na2O":
+            activity **= 2
+        # Compare chemical potentials per parent formula, including Na2O.
+        ratio = activity / melt.bridge.parent_oxide_activities[parent]
+        assert GAS_CONSTANT * temperature_K * math.log(ratio) == pytest.approx(
+            offset.value_J_per_mol, abs=1e-8
+        )
+        assert authority["vapour_liquid_standard"][parent] == offset.janaf_table_id
+        assert authority["certified_effective_gamma_by_parent"][parent]["standard"] == "pack_native"
+
+
+@pytest.mark.engine_cache_off
+def test_unavailable_liquid_offset_is_disclosed(monkeypatch):
+    from openimcc import liquid_reference
+
+    def missing(*args):
+        raise ValueError("no liquid reference")
+
+    monkeypatch.setattr(liquid_reference, "parent_liquid_standard_offset", missing)
+    diagnostic = _provider().dispatch(_request(BASE_MELT_MOL, 2000.)).diagnostic
+    authority = diagnostic["high_t_melt_activity"]
+    assert diagnostic["activities"]["Fe"] == authority["openimcc_activities_by_oxide"]["FeO"]
+    assert any(n["code"] == "openimcc_liquid_standard_offset_unavailable"
+               and n["parent"] == "FeO" for n in authority["notices"])
+
+
+@pytest.mark.engine_cache_off
+def test_neighbour_uses_native_gamma_and_target_liquid_reference(monkeypatch):
+    from openimcc.liquid_reference import parent_liquid_standard_offset
+    from simulator.physical_constants import GAS_CONSTANT
+
+    target = 2000.0
+    anchor = evaluate_cleaned_melt(BASE_MELT_MOL, target + 25)
+    evaluate = openimcc_bridge_module.evaluate
+
+    def one_anchor(**kwargs):
+        if kwargs["temperature_K"] == target + 25:
+            return evaluate(**kwargs)
+        raise ImccNonconvergenceError("one-sided probe", {})
+
+    monkeypatch.setattr(openimcc_bridge_module, "evaluate", one_anchor)
+    diagnostic = _provider().dispatch(_request(BASE_MELT_MOL, target)).diagnostic
+    held = diagnostic["high_t_melt_activity"]["held_effective_gamma_by_parent"]["FeO"]
+    assert held["standard"] == "pack_native"
+    ratio = diagnostic["activities"]["Fe"] / anchor.single_cation_activities["FeO"]
+    assert GAS_CONSTANT * target * math.log(ratio) == pytest.approx(
+        parent_liquid_standard_offset("FeO", target).value_J_per_mol, abs=1e-8
+    )
+
+
+def _check_fe_pressure(temperature_K):
+    from openimcc.profiles import load_profile
+    from simulator.chemistry.ellingham_thermo import ellingham_delta_g_kj_per_mol_o2
+    from simulator.physical_constants import PA_PER_BAR
+    from simulator.state import GAS_CONSTANT  # Ellingham pressure rail uses six significant figures.
+
+    po2 = 1e-6
+    diagnostic = _provider().dispatch(
+        _request(BASE_MELT_MOL, temperature_K, pO2_bar=po2, intrinsic_fO2_log=-6)
+    ).diagnostic
+    melt = evaluate_cleaned_melt(BASE_MELT_MOL, temperature_K)
+    native = _openimcc.evaluate_gas(
+        melt.bridge.parent_oxide_activities, temperature_K, po2,
+        _openimcc.load_gas_datapack(),
+    )["Fe"]
+    # Isolate the gas-table difference with unit JANAF FeO(l) on both
+    # sides. The published profile uses Fe-019. The engine's reaction
+    # forms two FeO per O2, hence half its kJ/mol O2 per mol Fe.
+    unit_gas_bar = _openimcc.evaluate_gas(
+        {"FeO": 1.0}, temperature_K, po2, load_profile("published").gas_datapack,
+        parent_oxides=("FeO",),
+    )["Fe"]
+    reference = diagnostic["vapor_pressure_numerator_provenance"]["Fe"]
+    assert reference["raw_metal_activity_root"] < 1
+    unit_engine_pa = reference["P_reference_Antoine_Pa"] * math.exp(
+        500 * ellingham_delta_g_kj_per_mol_o2("Fe", temperature_K)
+        / (GAS_CONSTANT * temperature_K)
+    ) / math.sqrt(po2)
+    table_ratio = unit_engine_pa / (unit_gas_bar * PA_PER_BAR)
+    assert diagnostic["vapor_pressures_Pa"]["Fe"] == pytest.approx(
+        native * PA_PER_BAR * table_ratio, rel=1e-10
+    ), "Fe liquid reference mismatch"
+
+
+@pytest.mark.parametrize("temperature_K", [2000.0, 2200.0])
+def test_fe_pressure_matches_native_gas_at_fixed_oxygen(temperature_K):
+    _check_fe_pressure(temperature_K)
+
+
+@pytest.mark.engine_cache_off
+def test_missing_conversion_breaks_fe_pressure_parity(monkeypatch):
+    from simulator.melt_backend import liquid_reference
+
+    monkeypatch.setattr(
+        liquid_reference, "vapour_factor", lambda *args: (1.0, "pack_native", None)
+    )
+    with pytest.raises(AssertionError, match="Fe liquid reference mismatch"):
+        _check_fe_pressure(2000.0)
