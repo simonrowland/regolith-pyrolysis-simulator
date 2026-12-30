@@ -50,7 +50,7 @@ import inspect
 import copy
 import gc
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 import logging
 import math
 from pathlib import Path
@@ -881,7 +881,7 @@ def _no_admissible_liquidus_authority(
         inputs = sim._silicate_provider_melt_inputs(ChemistryIntent.GATE_LIQUID_FRACTION)
         if inputs is None:
             return None
-        _, domain_reason = sim._freeze_gate_magemin_domain_identity_and_reason(
+        identity, domain_reason = sim._freeze_gate_magemin_domain_identity_and_reason(
             inputs, evaluated_bulk=bulk,
         )
     except Exception:
@@ -899,6 +899,18 @@ def _no_admissible_liquidus_authority(
             sio2_wt_pct=silica,
             certified_band={'sio2_wt_pct': [_SIO2_MIN_WT_PCT, _SIO2_MAX_WT_PCT]},
             provider_refusal_reason=refusal_reason or domain_reason,
+            # d-496 condition 1. An earlier held curve is run history, so it is
+            # not listed: a live and a cache-fed run must give the same notice.
+            evaluated_composition_wt_pct=dict(bulk),
+            magemin_domain_identity=asdict(identity),
+            melt_fO2_log=float(sim._current_melt_redox_fO2_log()),
+            rejected_candidates=[
+                {'candidate': 'magemin_gate', 'reason': refusal_reason or domain_reason},
+                {
+                    'candidate': _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+                    'reason': 'silica_outside_certified_band',
+                },
+            ],
         )
     return _NO_LIQUID_AUTHORITY
 

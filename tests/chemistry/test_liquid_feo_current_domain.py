@@ -581,7 +581,18 @@ def test_silica_free_floor_authority(
     assert notice['temperature_C'] == pytest.approx(1400.0)
     assert notice['sio2_wt_pct'] == 0.0
     assert notice['certified_band']['sio2_wt_pct'] == [30.0, 80.0]
-    assert notice['provider_refusal_reason'] == floor['gate_provider_refusal']['reason']
+    refusal_reason = floor['gate_provider_refusal']['reason']
+    assert notice['provider_refusal_reason'] == refusal_reason
+    assert sum(notice['evaluated_composition_wt_pct'].values()) == pytest.approx(100.0)
+    assert notice['magemin_domain_identity']['silica_verdict'] != 'in_band'
+    assert notice['melt_fO2_log'] == sim._current_melt_redox_fO2_log()
+    assert notice['rejected_candidates'] == [
+        {'candidate': 'magemin_gate', 'reason': refusal_reason},
+        {
+            'candidate': _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+            'reason': 'silica_outside_certified_band',
+        },
+    ]
     event = sim._apply_native_fe_saturation_split(gate_authority=floor)
     assert event['native_fe_event_reason'] == reason
     assert 'not_liquid' not in event['native_fe_event']
