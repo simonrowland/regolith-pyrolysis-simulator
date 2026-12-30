@@ -21526,6 +21526,8 @@ _OXYGEN_LOG_REFERENCE_PA = {
     "log10 bar": _BAR_PA,
     "log10(atm)": PA_PER_ATM_DEC,
     "log10 atm": PA_PER_ATM_DEC,
+    "log10(pa)": Decimal(1),
+    "log10 pa": Decimal(1),
     "log": _BAR_PA,
     "dex": _BAR_PA,
 }

@@ -232,6 +232,35 @@ def _logged(result, quantity: Quantity, log: str):
     return matches[0]
 
 
+@pytest.mark.parametrize(
+    ("units", "expected_pa"),
+    [("log10(atm)", "1013.25"), ("log10(bar)", "1000"), ("log10(Pa)", "0.01")],
+)
+def test_printed_log_frame_reaches_engine_and_comparison(tmp_path, units, expected_pa):
+    from simulator.battery.score import _phase_fo2_input
+    from tests.battery.test_waypoints import _bench
+
+    result = _migrate_fixture(
+        tmp_path,
+        quantity="activity",
+        point={
+            "T_K": 1673,
+            "activity": "0.2",
+            "log_fO2": {"value": "-2", "units": units},
+            "locator": {"published_page": 1, "table": "1", "row": "1"},
+        },
+    )
+    row = _logged(result, Quantity.ACTIVITY, "-2")
+    experiment = result.experiments[row.experiment_id]
+    command, identity, notice = _phase_fo2_input(
+        row.identity, row, experiment, _bench(),
+        quantity=Quantity.ACTIVITY, temperature_K=1673,
+    )
+    assert identity.fO2_Pa.value == row.identity.fO2_Pa.value == Decimal(expected_pa)
+    assert 10**command == pytest.approx(float(expected_pa) / 100000, rel=1e-13, abs=0)
+    assert notice is None
+
+
 def test_activity_row_fO2_log_reaches_identity(tmp_path: Path) -> None:
     result = _migrate_fixture(
         tmp_path,

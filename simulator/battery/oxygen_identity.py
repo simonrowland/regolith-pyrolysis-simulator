@@ -8,9 +8,9 @@ imports this module. It is a leaf: it does not import the migrator or the
 scorer.
 
 Printed gas descriptions and their evaluation temperature are interpreted
-here as part of the same oxygen identity domain. Predictor inputs stay the
-printed log; these helpers resolve only the pascal identity and admission
-evidence inputs.
+here as part of the same oxygen identity domain. The row retains the
+printed log. Engine commands use bar and comparison identities retain the
+exact pascal conversion.
 """
 
 from __future__ import annotations
@@ -23,10 +23,11 @@ from typing import Any, Mapping, Sequence
 from simulator.battery.decimal_tokens import decimal_token as _dec_str
 from simulator.battery.enums import ValueKind
 from simulator.battery.records import Located, Value
-from simulator.physical_constants import BAR_PA_DECIMAL
+from simulator.physical_constants import ATM_PA_DECIMAL, BAR_PA_DECIMAL
 
 # 1 bar = 1e5 Pa exactly. An atmosphere frame passes 101325 Pa instead.
 BAR_PA = BAR_PA_DECIMAL
+
 
 def log10_fo2_to_pa(
     log10_fO2: Decimal, reference_pressure_pa: Decimal = BAR_PA
@@ -68,6 +69,27 @@ def _oxygen_pressure_point(located: object) -> Decimal | None:
     if isinstance(raw, Decimal) and raw.is_finite():
         return raw
     return None
+
+
+def _printed_oxygen_input(observation: object) -> tuple[Decimal, Decimal] | None:
+    """Return (log10 bar, exact Pa) for a printed point, without rounding through float."""
+    located = (getattr(observation, "point_conditions", None) or {}).get("fO2_log")
+    log = _oxygen_pressure_point(located)
+    if log is None or located.inference is not None:
+        return None
+    # Migration retains x = log10(f/P0) on the point and P0 * 10**x in
+    # identity.fO2_Pa. Located has no units field. Accept a non-bar frame
+    # only on exact agreement with that conversion. A conflicting pressure
+    # must still fail comparison, so never just copy the reference identity.
+    # log10(f/bar) = x + log10(P0 / bar), e.g. -2 atm -> 0.0101325 bar.
+    state = getattr(getattr(observation, "identity", None), "fO2_Pa", None)
+    bar_pressure = log10_fo2_to_pa(log)
+    if state is not None and state.is_value and state.value != bar_pressure:
+        for reference in (ATM_PA_DECIMAL, Decimal(1)):
+            pressure = log10_fo2_to_pa(log, reference)
+            if pressure == state.value:
+                return log + (reference / BAR_PA).log10(), pressure
+    return log, bar_pressure
 
 
 def _gas_mixture_evaluation_temperature(
