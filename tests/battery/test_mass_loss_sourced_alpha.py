@@ -1219,14 +1219,16 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
         )
         assert_omission(notice, matched)
 
-    state["missing"] = (("Zr", ("ZrO2", 1.0, -1.0)),)
+    # Ca is a catalog pressure law with a live parent. Losing the
+    # response without a threshold record is a genuine missing input.
+    state["missing"] = (("Ca", ("CaO", 1.0, -1.0)),)
     with pytest.raises(ResidueInventoryRefusal) as failure:
         residue.predict_mass_loss_fraction(
             "internal-analytical", experiment, temperature_K=temperature_K,
             source_document=fig3_source, observation=row,
         )
     assert failure.value.reason == "residue_pressure_channels_missing"
-    assert failure.value.detail == "Zr"
+    assert failure.value.detail == "Ca"
     preheat_computed = 1e-30 * (segment_temperatures[0] - 273.15)
     # A failed preheat diagnostic still permits an attempt at the first
     # documented segment. Preserve both independent engine observations.
@@ -1246,7 +1248,7 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
     )
     assert refused.value is None
     assert refused.refusal_detail["reason"] == "residue_pressure_channels_missing"
-    assert refused.refusal_detail["detail"] == "Zr"
+    assert refused.refusal_detail["detail"] == "Ca"
     refused_omissions = [
         notice for notice in refused.notices
         if notice.kind is NoticeKind.INPUT_OMITTED
