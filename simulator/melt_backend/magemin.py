@@ -3157,6 +3157,21 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             binary_path = self._locate_binary(None)
         return binary_path
 
+    @staticmethod
+    def _locked_binary_version(binary: Path) -> Optional[str]:
+        from simulator.engine_local_config import load_engine_lock, sha256_file
+
+        try:
+            pin = load_engine_lock().engines['magemin']
+            if (
+                pin.reference_version_banner is not None
+                and sha256_file(binary) == f'sha256:{pin.reference_sha256}'
+            ):
+                return pin.reference_version_banner
+        except (OSError, ValueError):
+            pass
+        return None
+
     def get_engine_version(self) -> str:
         from simulator.engine_local_config import (
             cache_version_for,
@@ -3189,11 +3204,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 else None
             )
             if legacy is None:
-                # A failed probe has the same typed-unknown representation as
-                # a missing binary. The binding-admission resolver marks this
-                # sentinel unknown instead of treating a scheduling failure
-                # as a path-derived engine version.
-                legacy = 'unavailable'
+                legacy = self._locked_binary_version(resolved_binary_path)
+            if legacy is None:
                 try:
                     with (
                         _magemin_subprocess_slot(60),
@@ -3204,7 +3216,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                                 str(resolved_binary_path),
                                 '--version',
                                 '--db',
-                            self._effective_database(),
+                                self._effective_database(),
                             ],
                             cwd=tmpdir,
                             capture_output=True,
@@ -3215,20 +3227,20 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     lines = (result.stdout or result.stderr).strip().splitlines()
                     if result.returncode == 0 and lines:
                         legacy = lines[0].strip()
-                        if version_key is not None:
-                            _MAGEMIN_ENGINE_VERSION_CACHE[version_key] = legacy
                 except (
                     _MAGEMinEngineLifecycleError,
                     OSError,
                     subprocess.TimeoutExpired,
                 ):
                     pass
+            if legacy and version_key is not None:
+                _MAGEMIN_ENGINE_VERSION_CACHE[version_key] = legacy
         warn_legacy_once(
             'magemin',
             'engines.local.toml absent; using legacy MAGEMin '
             'path-based identity for cache comparison',
         )
-        return legacy
+        return legacy or 'unavailable'
 
     def _import_magemin_bridge(
         self, *, requested: Optional[Any]
