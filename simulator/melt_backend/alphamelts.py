@@ -7466,10 +7466,13 @@ class _MELTSBackendSupport(MeltBackend):
         )
         with open(path) as f:
             data = load_cached_safe_yaml(f.read()) or {}
-        self._vapor_pressure_catalog_payload = data
-        from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
+        from simulator.vapour_rail.catalog import (
+            VaporPressureCompatibilityView,
+            vapor_pressure_legacy_view,
+        )
 
-        data = vapor_pressure_legacy_view(data)
+        data = VaporPressureCompatibilityView(vapor_pressure_legacy_view(data), data)
+        self._vapor_pressure_catalog_payload = data
         table = {}
         for group in ('metals', 'oxide_vapors'):
             for species, spec in (data.get(group) or {}).items():

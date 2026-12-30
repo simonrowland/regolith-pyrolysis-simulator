@@ -1244,7 +1244,6 @@ def _balance_gases(
     legacy: Mapping[str, Any],
     parent_rows: Mapping[str, MeltOxideActivity],
     temperature_K: float,
-    vapor_pressure_data: Mapping[str, Any],
 ) -> list[tuple[str, str, float, str]]:
     """Hot-train gases whose parent oxide is in the bulk and that evaluate.
 
@@ -1283,7 +1282,7 @@ def _balance_gases(
                     temperature_K,
                     1.0e-8,
                     activity,
-                    vapor_pressure_data,
+                    legacy,
                 )
             except (_NoVapourPressureRow, _MissingPO2):
                 continue
@@ -1402,10 +1401,13 @@ def predict_oxide_activity_vapour(
         )
     activity_rows = _parent_activity_rows(account, fractions, temperature)
     from simulator.chemistry.ellingham_graph import _load_default_vapor_pressure_data
-    from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
+    from simulator.vapour_rail.catalog import (
+        VaporPressureCompatibilityView,
+        vapor_pressure_legacy_view,
+    )
 
     payload = _load_default_vapor_pressure_data()
-    legacy = vapor_pressure_legacy_view(payload)
+    legacy = VaporPressureCompatibilityView(vapor_pressure_legacy_view(payload), payload)
     resolved_species = _resolve_legacy_species(species, legacy)
     if resolved_species == "ambiguous":
         return _refused_oxide_activity_vapour(
@@ -1429,16 +1431,14 @@ def predict_oxide_activity_vapour(
         p_bar: float,
     ) -> tuple[float, tuple[float, float] | None]:
         return _table_pressure_Pa(
-            species_key, temperature, p_bar, source_activity, payload
+            species_key, temperature, p_bar, source_activity, legacy
         )
 
     try:
         if supplied_pO2 is not None:
             used_pO2 = supplied_pO2
         elif oxygen_balance is not None:
-            included = _balance_gases(
-                legacy, activity_rows, temperature, payload
-            )
+            included = _balance_gases(legacy, activity_rows, temperature)
             # Parents are the oxide each gas was admitted under. O2 is the
             # balance variable, parentless, so its exponent is y/2.
             species_parents: dict[str, str | None] = {
@@ -1452,7 +1452,7 @@ def predict_oxide_activity_vapour(
                 pressures: dict[str, float] = {}
                 for formula, key, activity, _gas_parent in included:
                     gas_pressure, _band = _activity_corrected_pressure_Pa(
-                        key, temperature, oxygen, activity, payload
+                        key, temperature, oxygen, activity, legacy
                     )
                     if not math.isfinite(gas_pressure) or gas_pressure < 0.0:
                         raise OxideActivityVapourBalanceError(
