@@ -577,3 +577,21 @@ def test_compile_residual_applies_nonzero_standard_conversion_exactly_once(
     assert residual.numeric is not None
     assert residual.numeric.operation.value == "dex"
     assert float(residual.numeric.value) == pytest.approx(0.3073, abs=0.00005)
+
+
+@pytest.mark.parametrize("temperature", ["1950", "2000", "2200"])
+@pytest.mark.parametrize("parent", ["FeO", "Na2O", "SiO2"])
+def test_vapour_range_scorer_offset_matches_shipped_liquid_pair(parent, temperature):
+    from openimcc.liquid_reference import parent_liquid_standard_offset
+
+    sources = _openimcc_sources(
+        pack_version=_OPENIMCC_DEFAULT_VERSION,
+        pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
+        condensate_digest=_CONDENSATE_DIGEST,
+    )
+    standard, refusal = score_module._resolve_activity_standard(
+        Engine.OPENIMCC, sources, parent, Decimal(temperature), Quantity.ACTIVITY
+    )
+    assert refusal is None
+    expected = parent_liquid_standard_offset(parent, float(temperature))
+    assert standard.offset_j_mol == Decimal(str(expected.value_J_per_mol))
