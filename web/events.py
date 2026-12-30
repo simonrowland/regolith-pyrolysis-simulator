@@ -59,7 +59,7 @@ from simulator.melt_backend.alphamelts import AlphaMELTSBackend
 from simulator.recipe import recipe_schema_version
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
 from simulator.recipe_io import RecipeIOError, normalize_recipe_patch
-from simulator.run_executor import project_session
+from simulator.run_executor import project_session, session_campaign_stops
 from simulator.runner import (
     PyrolysisRun,
     RunnerError,
@@ -2912,6 +2912,9 @@ def _available_runner_payload(
             'backend': config.backend_name,
             'track': config.track,
         }
+    stops = session_campaign_stops(session)
+    if stops:
+        metadata['campaign_stops'] = list(stops)
     metadata_overrides = getattr(projector, 'run_metadata_overrides', None)
     if isinstance(metadata_overrides, Mapping):
         started_at_utc = metadata_overrides.get('started_at_utc')

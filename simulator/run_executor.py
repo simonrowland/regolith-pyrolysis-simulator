@@ -171,6 +171,16 @@ def campaign_stop_record(
     return record
 
 
+def session_campaign_stops(session: SimSession | None) -> tuple[dict[str, Any], ...]:
+    """Read completed stops in step order, omitting absent stop evidence."""
+    records = []
+    for result in getattr(session, "_step_results", ()) or ():
+        record = campaign_stop_record(getattr(result, "campaign_summary", None))
+        if record is not None:
+            records.append(record)
+    return tuple(records)
+
+
 def completed_runner_status(
     status: Any,
     reason: Any,
@@ -341,6 +351,7 @@ def project_session(session: SimSession) -> RunExecution:
         # As with a zero-step projection, no new decisions enter the shadow trace.
         shadow_trace=tuple(_collect_shadow_trace(sim, [])),
         refusal_diagnostic=_recorded_c6_refusal(sim),
+        campaign_stops=session_campaign_stops(session),
         campaigns_elapsed_start=_campaigns_elapsed_from_session_history(
             session, fallback=0.0
         ),

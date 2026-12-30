@@ -7124,3 +7124,25 @@ def test_web_export_never_invokes_advancing_result_factory():
     payload = web_events._full_runner_payload(session, projector=projector, status="ok")
     assert session.simulator.melt.hour == hour
     assert payload["per_hour_summary"] == []
+
+
+@pytest.mark.parametrize("export", [
+    web_events._full_runner_payload,
+    web_events._available_runner_payload,
+])
+def test_web_export_reports_live_c4_time_cap(export):
+    from simulator.run_executor import campaign_stop_record
+
+    projector, session = _web_export_session(campaign="C4")
+    sim = session.simulator
+    sim.record.branch = "two"
+    sim.campaign_mgr.campaigns["C4"]["max_target_acquisition_hr"] = 1.0
+    step = session.advance()
+    expected = campaign_stop_record(step.campaign_summary)
+    assert expected["campaign"] == "C4"
+    assert expected["stop_reason"] == "time_cap"
+    payload = export(
+        session, projector=projector, status="ok", reason="",
+        error_message="", refusal_diagnostic=None,
+    )
+    assert payload["run_metadata"]["campaign_stops"] == [expected]
