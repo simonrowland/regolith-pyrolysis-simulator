@@ -2241,9 +2241,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.2819956616052060737527114967'
+        - - Fe2O3
+          - '0.08242950108459869848156182213'
+        - - CaO
+          - '0.3752711496746203904555314534'
+        - - SiO2
+          - '0.2603036876355748373101952278'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000101325'
@@ -2344,16 +2354,6 @@ observations:
               note: Printed pO2 = 10^-9 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -2658,9 +2658,19 @@ observations:
       tag: not_applicable
       reason: profile activity_coefficient does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.2819956616052060737527114967'
+        - - Fe2O3
+          - '0.08242950108459869848156182213'
+        - - CaO
+          - '0.3752711496746203904555314534'
+        - - SiO2
+          - '0.2603036876355748373101952278'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000101325'
@@ -2761,16 +2771,6 @@ observations:
               note: Printed pO2 = 10^-9 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -3625,9 +3625,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.186413902053712480252764613'
+        - - Fe2O3
+          - '0.0521327014218009478672985782'
+        - - CaO
+          - '0.3854660347551342812006319115'
+        - - SiO2
+          - '0.3759873617693522906793048973'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000101325'
@@ -3728,16 +3738,6 @@ observations:
               note: Printed pO2 = 10^-9 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -4042,9 +4042,19 @@ observations:
       tag: not_applicable
       reason: profile activity_coefficient does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.186413902053712480252764613'
+        - - Fe2O3
+          - '0.0521327014218009478672985782'
+        - - CaO
+          - '0.3854660347551342812006319115'
+        - - SiO2
+          - '0.3759873617693522906793048973'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.000101325'
@@ -4145,16 +4155,6 @@ observations:
               note: Printed pO2 = 10^-9 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -4463,9 +4463,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.1350210970464135021097046414'
+        - - Fe2O3
+          - '0.05485232067510548523206751055'
+        - - CaO
+          - '0.4187763713080168776371308017'
+        - - SiO2
+          - '0.3913502109704641350210970464'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.00101325'
@@ -4566,16 +4576,6 @@ observations:
               note: Printed pO2 = 10^-8 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -4880,9 +4880,19 @@ observations:
       tag: not_applicable
       reason: profile activity_coefficient does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.1350210970464135021097046414'
+        - - Fe2O3
+          - '0.05485232067510548523206751055'
+        - - CaO
+          - '0.4187763713080168776371308017'
+        - - SiO2
+          - '0.3913502109704641350210970464'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.00101325'
@@ -4983,16 +4993,6 @@ observations:
               note: Printed pO2 = 10^-8 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -5301,9 +5301,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.1563829787234042553191489362'
+        - - Fe2O3
+          - '0.0638297872340425531914893617'
+        - - CaO
+          - '0.4297872340425531914893617021'
+        - - SiO2
+          - '0.35'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.00101325'
@@ -5404,16 +5414,6 @@ observations:
               note: Printed pO2 = 10^-8 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -5718,9 +5718,19 @@ observations:
       tag: not_applicable
       reason: profile activity_coefficient does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.1563829787234042553191489362'
+        - - Fe2O3
+          - '0.0638297872340425531914893617'
+        - - CaO
+          - '0.4297872340425531914893617021'
+        - - SiO2
+          - '0.35'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.00101325'
@@ -5821,16 +5831,6 @@ observations:
               note: Printed pO2 = 10^-8 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -6685,9 +6685,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.1610810810810810810810810811'
+        - - Fe2O3
+          - '0.07891891891891891891891891892'
+        - - CaO
+          - '0.3848648648648648648648648649'
+        - - SiO2
+          - '0.3751351351351351351351351351'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.0101325'
@@ -6788,16 +6798,6 @@ observations:
               note: Printed pO2 = 10^-7 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -7102,9 +7102,19 @@ observations:
       tag: not_applicable
       reason: profile activity_coefficient does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.1610810810810810810810810811'
+        - - Fe2O3
+          - '0.07891891891891891891891891892'
+        - - CaO
+          - '0.3848648648648648648648648649'
+        - - SiO2
+          - '0.3751351351351351351351351351'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.0101325'
@@ -7205,16 +7215,6 @@ observations:
               note: Printed pO2 = 10^-7 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -7523,9 +7523,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.1412275936990765888104291146'
+        - - Fe2O3
+          - '0.08636610537751222161868549701'
+        - - CaO
+          - '0.4160782183595871808799565454'
+        - - SiO2
+          - '0.356328082563824008690928843'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.0101325'
@@ -7626,16 +7636,6 @@ observations:
               note: Printed pO2 = 10^-7 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -7940,9 +7940,19 @@ observations:
       tag: not_applicable
       reason: profile activity_coefficient does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.1412275936990765888104291146'
+        - - Fe2O3
+          - '0.08636610537751222161868549701'
+        - - CaO
+          - '0.4160782183595871808799565454'
+        - - SiO2
+          - '0.356328082563824008690928843'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.0101325'
@@ -8043,16 +8053,6 @@ observations:
               note: Printed pO2 = 10^-7 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -8361,9 +8361,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.1099839829151094500800854245'
+        - - Fe2O3
+          - '0.06780565936999466097170315003'
+        - - CaO
+          - '0.4025627335824879871863320876'
+        - - SiO2
+          - '0.419647624132407901761879338'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.0101325'
@@ -8464,16 +8474,6 @@ observations:
               note: Printed pO2 = 10^-7 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -8778,9 +8778,19 @@ observations:
       tag: not_applicable
       reason: profile activity_coefficient does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.1099839829151094500800854245'
+        - - Fe2O3
+          - '0.06780565936999466097170315003'
+        - - CaO
+          - '0.4025627335824879871863320876'
+        - - SiO2
+          - '0.419647624132407901761879338'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.0101325'
@@ -8881,16 +8891,6 @@ observations:
               note: Printed pO2 = 10^-7 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -9199,9 +9199,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.09606986899563318777292576419'
+        - - Fe2O3
+          - '0.09061135371179039301310043668'
+        - - CaO
+          - '0.4050218340611353711790393013'
+        - - SiO2
+          - '0.4082969432314410480349344978'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.101325'
@@ -9302,16 +9312,6 @@ observations:
               note: Printed pO2 = 10^-6 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -9616,9 +9616,19 @@ observations:
       tag: not_applicable
       reason: profile activity_coefficient does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.09606986899563318777292576419'
+        - - Fe2O3
+          - '0.09061135371179039301310043668'
+        - - CaO
+          - '0.4050218340611353711790393013'
+        - - SiO2
+          - '0.4082969432314410480349344978'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.101325'
@@ -9719,16 +9729,6 @@ observations:
               note: Printed pO2 = 10^-6 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -10037,9 +10037,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.1114175399889685603971318257'
+        - - Fe2O3
+          - '0.1031439602868174296745725317'
+        - - CaO
+          - '0.4236072807501378929950358522'
+        - - SiO2
+          - '0.3618312189740761169332597904'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.101325'
@@ -10140,16 +10150,6 @@ observations:
               note: Printed pO2 = 10^-6 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -10434,9 +10434,19 @@ observations:
       tag: not_applicable
       reason: profile activity_coefficient does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.1114175399889685603971318257'
+        - - Fe2O3
+          - '0.1031439602868174296745725317'
+        - - CaO
+          - '0.4236072807501378929950358522'
+        - - SiO2
+          - '0.3618312189740761169332597904'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '0.101325'
@@ -10537,16 +10547,6 @@ observations:
               note: Printed pO2 = 10^-6 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -11351,9 +11351,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.0430594900849858356940509915'
+        - - Fe2O3
+          - '0.1331444759206798866855524079'
+        - - CaO
+          - '0.4067988668555240793201133144'
+        - - SiO2
+          - '0.4169971671388101983002832861'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '10.1325'
@@ -11454,16 +11464,6 @@ observations:
               note: Printed pO2 = 10^-4 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -11748,9 +11748,19 @@ observations:
       tag: not_applicable
       reason: profile activity_coefficient does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.0430594900849858356940509915'
+        - - Fe2O3
+          - '0.1331444759206798866855524079'
+        - - CaO
+          - '0.4067988668555240793201133144'
+        - - SiO2
+          - '0.4169971671388101983002832861'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '10.1325'
@@ -11851,16 +11861,6 @@ observations:
               note: Printed pO2 = 10^-4 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -12149,9 +12149,19 @@ observations:
       tag: not_applicable
       reason: profile activity does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.0485601355166572557876905703'
+        - - Fe2O3
+          - '0.1349520045172219085262563523'
+        - - CaO
+          - '0.4268774703557312252964426877'
+        - - SiO2
+          - '0.3896103896103896103896103896'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '10.1325'
@@ -12252,16 +12262,6 @@ observations:
               note: Printed pO2 = 10^-4 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value
@@ -12546,9 +12546,19 @@ observations:
       tag: not_applicable
       reason: profile activity_coefficient does not use reservoir
     composition:
-      tag: unknown
-      reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-        The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
+      tag: value
+      value:
+        basis: printed_mole_fraction
+        components:
+        - - FeO
+          - '0.0485601355166572557876905703'
+        - - Fe2O3
+          - '0.1349520045172219085262563523'
+        - - CaO
+          - '0.4268774703557312252964426877'
+        - - SiO2
+          - '0.3896103896103896103896103896'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: value
       value: '10.1325'
@@ -12649,16 +12659,6 @@ observations:
               note: Printed pO2 = 10^-4 atm; converted to Pa for the identity axis. The raw pO2 is retained in values.oxygen_partial_pressure.
         output_unit: Pa
         references: []
-    composition:
-      state:
-        tag: unknown
-        reason: Table 1(b) prints component FeO1.5. That token is not a parseable species formula and no Fe2O3 amount is inferred.
-          The printed mol% map including FeO1.5 stays verbatim in values.composition_as_published.
-      locator:
-        page: 3
-        published_page: 2400068 (3 of 8)
-        pdf_page_index: 2
-        table: 1(b)
     gas_mix:
       state:
         tag: value

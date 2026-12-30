@@ -20005,11 +20005,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 311818
+advisory issues: 311700
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 311818 |
+| `identity_incomplete` | 311700 |
 
 ## Notices
 

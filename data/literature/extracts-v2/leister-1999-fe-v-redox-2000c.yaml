@@ -3155,7 +3155,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1773.15:row=7:h=0418a4b73091
+- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1773.15:row=7:h=0dbc47b377b4
   experiment_id: d8c9fe41465abfc2ee9b842d7c757449cee0cd9061faf623db9ca72bbebe86dd::leister-1999-fe-v-redox-2000c
   identity:
     quantity:
@@ -3197,8 +3197,18 @@ observations:
       tag: not_applicable
       reason: profile valence_ratio does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: derived_composition
+        components:
+        - - Na2O
+          - '0.24723637447882'
+        - - SiO2
+          - '1.40100612204666'
+        - - Fe2O3
+          - '0.00447667651536'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: invalid total pressure for printed air fO2; no value assigned
@@ -3251,7 +3261,7 @@ observations:
     affected_quantities:
     - valence_ratio
     reason: invalid total pressure for printed air fO2; no value assigned
-    origin: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1773.15:row=7:h=0418a4b73091
+    origin: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1773.15:row=7:h=0dbc47b377b4
   source_id: leister-1999-fe-v-redox-2000c
   locator:
     page: 3
@@ -3310,14 +3320,27 @@ observations:
         table: '2'
     composition:
       state:
-        tag: unknown
-        reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete normalized doped-glass
-          composition; the oxide components are not reconstructed.
+        tag: value
+        value:
+          basis: derived_composition
+          components:
+          - - Na2O
+            - '0.24723637447882'
+          - - SiO2
+            - '1.40100612204666'
+          - - Fe2O3
+            - '0.00447667651536'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
       locator:
         page: 2
         published_page: 154
         pdf_page_index: 1
         section: Experimental procedure
+        note: 'Divide 99.5 g by the mean oxide molar mass of the 15/85 mol% Na2O/SiO2 host and split those moles in the same
+          ratio. Add 0.5 g total Fe divided by twice its atomic mass as moles of Fe2O3, independent of measured valence. Assumptions:
+          0.5 wt% total Fe in the final nominal mixture with 99.5 g host. Per 100 g host instead gives 4975.12 ppm (24.88
+          ppm less).'
     atmosphere:
       state:
         tag: value
@@ -3430,7 +3453,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1823.15:row=8:h=6ab5218add07
+- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1823.15:row=8:h=634eed0f31ab
   experiment_id: d8c9fe41465abfc2ee9b842d7c757449cee0cd9061faf623db9ca72bbebe86dd::leister-1999-fe-v-redox-2000c
   identity:
     quantity:
@@ -3472,8 +3495,18 @@ observations:
       tag: not_applicable
       reason: profile valence_ratio does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: derived_composition
+        components:
+        - - Na2O
+          - '0.24723637447882'
+        - - SiO2
+          - '1.40100612204666'
+        - - Fe2O3
+          - '0.00447667651536'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: invalid total pressure for printed air fO2; no value assigned
@@ -3526,7 +3559,7 @@ observations:
     affected_quantities:
     - valence_ratio
     reason: invalid total pressure for printed air fO2; no value assigned
-    origin: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1823.15:row=8:h=6ab5218add07
+    origin: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1823.15:row=8:h=634eed0f31ab
   source_id: leister-1999-fe-v-redox-2000c
   locator:
     page: 3
@@ -3585,14 +3618,27 @@ observations:
         table: '2'
     composition:
       state:
-        tag: unknown
-        reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete normalized doped-glass
-          composition; the oxide components are not reconstructed.
+        tag: value
+        value:
+          basis: derived_composition
+          components:
+          - - Na2O
+            - '0.24723637447882'
+          - - SiO2
+            - '1.40100612204666'
+          - - Fe2O3
+            - '0.00447667651536'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
       locator:
         page: 2
         published_page: 154
         pdf_page_index: 1
         section: Experimental procedure
+        note: 'Divide 99.5 g by the mean oxide molar mass of the 15/85 mol% Na2O/SiO2 host and split those moles in the same
+          ratio. Add 0.5 g total Fe divided by twice its atomic mass as moles of Fe2O3, independent of measured valence. Assumptions:
+          0.5 wt% total Fe in the final nominal mixture with 99.5 g host. Per 100 g host instead gives 4975.12 ppm (24.88
+          ppm less).'
     atmosphere:
       state:
         tag: value
@@ -3959,7 +4005,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1873.15:row=2:h=64a99c37b654
+- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1873.15:row=2:h=ea40415c99b5
   experiment_id: d8c9fe41465abfc2ee9b842d7c757449cee0cd9061faf623db9ca72bbebe86dd::leister-1999-fe-v-redox-2000c
   identity:
     quantity:
@@ -4001,8 +4047,18 @@ observations:
       tag: not_applicable
       reason: profile valence_ratio does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: derived_composition
+        components:
+        - - Na2O
+          - '0.54086305879209'
+        - - SiO2
+          - '1.09811590724456'
+        - - Fe2O3
+          - '0.00447667651536'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: invalid total pressure for printed air fO2; no value assigned
@@ -4055,7 +4111,7 @@ observations:
     affected_quantities:
     - valence_ratio
     reason: invalid total pressure for printed air fO2; no value assigned
-    origin: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1873.15:row=2:h=64a99c37b654
+    origin: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1873.15:row=2:h=ea40415c99b5
   source_id: leister-1999-fe-v-redox-2000c
   locator:
     page: 3
@@ -4114,14 +4170,27 @@ observations:
         table: '2'
     composition:
       state:
-        tag: unknown
-        reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete normalized doped-glass
-          composition; the oxide components are not reconstructed.
+        tag: value
+        value:
+          basis: derived_composition
+          components:
+          - - Na2O
+            - '0.54086305879209'
+          - - SiO2
+            - '1.09811590724456'
+          - - Fe2O3
+            - '0.00447667651536'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
       locator:
         page: 2
         published_page: 154
         pdf_page_index: 1
         section: Experimental procedure
+        note: 'Divide 99.5 g by the mean oxide molar mass of the 33/67 mol% Na2O/SiO2 host and split those moles in the same
+          ratio. Add 0.5 g total Fe divided by twice its atomic mass as moles of Fe2O3, independent of measured valence. Assumptions:
+          0.5 wt% total Fe in the final nominal mixture with 99.5 g host. Per 100 g host instead gives 4975.12 ppm (24.88
+          ppm less).'
     atmosphere:
       state:
         tag: value
@@ -4488,7 +4557,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1873.15:row=9:h=b0e5708c36e2
+- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1873.15:row=9:h=cfa8eed05375
   experiment_id: d8c9fe41465abfc2ee9b842d7c757449cee0cd9061faf623db9ca72bbebe86dd::leister-1999-fe-v-redox-2000c
   identity:
     quantity:
@@ -4530,8 +4599,18 @@ observations:
       tag: not_applicable
       reason: profile valence_ratio does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: derived_composition
+        components:
+        - - Na2O
+          - '0.24723637447882'
+        - - SiO2
+          - '1.40100612204666'
+        - - Fe2O3
+          - '0.00447667651536'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: invalid total pressure for printed air fO2; no value assigned
@@ -4584,7 +4663,7 @@ observations:
     affected_quantities:
     - valence_ratio
     reason: invalid total pressure for printed air fO2; no value assigned
-    origin: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1873.15:row=9:h=b0e5708c36e2
+    origin: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1873.15:row=9:h=cfa8eed05375
   source_id: leister-1999-fe-v-redox-2000c
   locator:
     page: 3
@@ -4643,14 +4722,27 @@ observations:
         table: '2'
     composition:
       state:
-        tag: unknown
-        reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete normalized doped-glass
-          composition; the oxide components are not reconstructed.
+        tag: value
+        value:
+          basis: derived_composition
+          components:
+          - - Na2O
+            - '0.24723637447882'
+          - - SiO2
+            - '1.40100612204666'
+          - - Fe2O3
+            - '0.00447667651536'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
       locator:
         page: 2
         published_page: 154
         pdf_page_index: 1
         section: Experimental procedure
+        note: 'Divide 99.5 g by the mean oxide molar mass of the 15/85 mol% Na2O/SiO2 host and split those moles in the same
+          ratio. Add 0.5 g total Fe divided by twice its atomic mass as moles of Fe2O3, independent of measured valence. Assumptions:
+          0.5 wt% total Fe in the final nominal mixture with 99.5 g host. Per 100 g host instead gives 4975.12 ppm (24.88
+          ppm less).'
     atmosphere:
       state:
         tag: value
@@ -4763,7 +4855,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1973.15:row=10:h=e30410e08ec2
+- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1973.15:row=10:h=639813acd9e9
   experiment_id: d8c9fe41465abfc2ee9b842d7c757449cee0cd9061faf623db9ca72bbebe86dd::leister-1999-fe-v-redox-2000c
   identity:
     quantity:
@@ -4805,8 +4897,18 @@ observations:
       tag: not_applicable
       reason: profile valence_ratio does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: derived_composition
+        components:
+        - - Na2O
+          - '0.24723637447882'
+        - - SiO2
+          - '1.40100612204666'
+        - - Fe2O3
+          - '0.00447667651536'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: invalid total pressure for printed air fO2; no value assigned
@@ -4859,7 +4961,7 @@ observations:
     affected_quantities:
     - valence_ratio
     reason: invalid total pressure for printed air fO2; no value assigned
-    origin: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1973.15:row=10:h=e30410e08ec2
+    origin: leister-1999-fe-v-redox-2000c::leister_1999_table2_fe3_valence_fraction::T=1973.15:row=10:h=639813acd9e9
   source_id: leister-1999-fe-v-redox-2000c
   locator:
     page: 3
@@ -4918,14 +5020,27 @@ observations:
         table: '2'
     composition:
       state:
-        tag: unknown
-        reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete normalized doped-glass
-          composition; the oxide components are not reconstructed.
+        tag: value
+        value:
+          basis: derived_composition
+          components:
+          - - Na2O
+            - '0.24723637447882'
+          - - SiO2
+            - '1.40100612204666'
+          - - Fe2O3
+            - '0.00447667651536'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
       locator:
         page: 2
         published_page: 154
         pdf_page_index: 1
         section: Experimental procedure
+        note: 'Divide 99.5 g by the mean oxide molar mass of the 15/85 mol% Na2O/SiO2 host and split those moles in the same
+          ratio. Add 0.5 g total Fe divided by twice its atomic mass as moles of Fe2O3, independent of measured valence. Assumptions:
+          0.5 wt% total Fe in the final nominal mixture with 99.5 g host. Per 100 g host instead gives 4975.12 ppm (24.88
+          ppm less).'
     atmosphere:
       state:
         tag: value
@@ -6563,7 +6678,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table3_v4_valence_fraction::T=1873.15:row=2:h=20c4ca063a98
+- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table3_v4_valence_fraction::T=1873.15:row=2:h=92ca8aef8ed8
   experiment_id: d8c9fe41465abfc2ee9b842d7c757449cee0cd9061faf623db9ca72bbebe86dd::leister-1999-fe-v-redox-2000c
   identity:
     quantity:
@@ -6605,8 +6720,18 @@ observations:
       tag: not_applicable
       reason: profile valence_ratio does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: derived_composition
+        components:
+        - - Na2O
+          - '0.54086305879209'
+        - - SiO2
+          - '1.09811590724456'
+        - - V2O5
+          - '0.00490759007882'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: invalid total pressure for printed air fO2; no value assigned
@@ -6659,7 +6784,7 @@ observations:
     affected_quantities:
     - valence_ratio
     reason: invalid total pressure for printed air fO2; no value assigned
-    origin: leister-1999-fe-v-redox-2000c::leister_1999_table3_v4_valence_fraction::T=1873.15:row=2:h=20c4ca063a98
+    origin: leister-1999-fe-v-redox-2000c::leister_1999_table3_v4_valence_fraction::T=1873.15:row=2:h=92ca8aef8ed8
   source_id: leister-1999-fe-v-redox-2000c
   locator:
     page: 5
@@ -6718,14 +6843,27 @@ observations:
         table: '3'
     composition:
       state:
-        tag: unknown
-        reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete normalized doped-glass
-          composition; the oxide components are not reconstructed.
+        tag: value
+        value:
+          basis: derived_composition
+          components:
+          - - Na2O
+            - '0.54086305879209'
+          - - SiO2
+            - '1.09811590724456'
+          - - V2O5
+            - '0.00490759007882'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
       locator:
         page: 2
         published_page: 154
         pdf_page_index: 1
         section: Experimental procedure
+        note: 'Divide 99.5 g by the mean oxide molar mass of the 33/67 mol% Na2O/SiO2 host and split those moles in the same
+          ratio. Add 0.5 g total V divided by twice its atomic mass as moles of V2O5, independent of measured valence. Assumptions:
+          0.5 wt% total V in the final nominal mixture with 99.5 g host. Per 100 g host instead gives 4975.12 ppm (24.88 ppm
+          less).'
     atmosphere:
       state:
         tag: value
@@ -7349,7 +7487,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table3_v4_valence_fraction::T=1873.15:row=7:h=3ba38e763d13
+- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table3_v4_valence_fraction::T=1873.15:row=7:h=e97fa39b7912
   experiment_id: d8c9fe41465abfc2ee9b842d7c757449cee0cd9061faf623db9ca72bbebe86dd::leister-1999-fe-v-redox-2000c
   identity:
     quantity:
@@ -7391,8 +7529,18 @@ observations:
       tag: not_applicable
       reason: profile valence_ratio does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: derived_composition
+        components:
+        - - Na2O
+          - '0.24723637447882'
+        - - SiO2
+          - '1.40100612204666'
+        - - V2O5
+          - '0.00490759007882'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: invalid total pressure for printed air fO2; no value assigned
@@ -7445,7 +7593,7 @@ observations:
     affected_quantities:
     - valence_ratio
     reason: invalid total pressure for printed air fO2; no value assigned
-    origin: leister-1999-fe-v-redox-2000c::leister_1999_table3_v4_valence_fraction::T=1873.15:row=7:h=3ba38e763d13
+    origin: leister-1999-fe-v-redox-2000c::leister_1999_table3_v4_valence_fraction::T=1873.15:row=7:h=e97fa39b7912
   source_id: leister-1999-fe-v-redox-2000c
   locator:
     page: 5
@@ -7504,14 +7652,27 @@ observations:
         table: '3'
     composition:
       state:
-        tag: unknown
-        reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete normalized doped-glass
-          composition; the oxide components are not reconstructed.
+        tag: value
+        value:
+          basis: derived_composition
+          components:
+          - - Na2O
+            - '0.24723637447882'
+          - - SiO2
+            - '1.40100612204666'
+          - - V2O5
+            - '0.00490759007882'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
       locator:
         page: 2
         published_page: 154
         pdf_page_index: 1
         section: Experimental procedure
+        note: 'Divide 99.5 g by the mean oxide molar mass of the 15/85 mol% Na2O/SiO2 host and split those moles in the same
+          ratio. Add 0.5 g total V divided by twice its atomic mass as moles of V2O5, independent of measured valence. Assumptions:
+          0.5 wt% total V in the final nominal mixture with 99.5 g host. Per 100 g host instead gives 4975.12 ppm (24.88 ppm
+          less).'
     atmosphere:
       state:
         tag: value
@@ -9155,7 +9316,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table3_v5_valence_fraction::T=1873.15:row=2:h=2a043a088fde
+- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table3_v5_valence_fraction::T=1873.15:row=2:h=e154a3c64dde
   experiment_id: d8c9fe41465abfc2ee9b842d7c757449cee0cd9061faf623db9ca72bbebe86dd::leister-1999-fe-v-redox-2000c
   identity:
     quantity:
@@ -9197,8 +9358,18 @@ observations:
       tag: not_applicable
       reason: profile valence_ratio does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: derived_composition
+        components:
+        - - Na2O
+          - '0.54086305879209'
+        - - SiO2
+          - '1.09811590724456'
+        - - V2O5
+          - '0.00490759007882'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: invalid total pressure for printed air fO2; no value assigned
@@ -9251,7 +9422,7 @@ observations:
     affected_quantities:
     - valence_ratio
     reason: invalid total pressure for printed air fO2; no value assigned
-    origin: leister-1999-fe-v-redox-2000c::leister_1999_table3_v5_valence_fraction::T=1873.15:row=2:h=2a043a088fde
+    origin: leister-1999-fe-v-redox-2000c::leister_1999_table3_v5_valence_fraction::T=1873.15:row=2:h=e154a3c64dde
   source_id: leister-1999-fe-v-redox-2000c
   locator:
     page: 5
@@ -9310,14 +9481,27 @@ observations:
         table: '3'
     composition:
       state:
-        tag: unknown
-        reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete normalized doped-glass
-          composition; the oxide components are not reconstructed.
+        tag: value
+        value:
+          basis: derived_composition
+          components:
+          - - Na2O
+            - '0.54086305879209'
+          - - SiO2
+            - '1.09811590724456'
+          - - V2O5
+            - '0.00490759007882'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
       locator:
         page: 2
         published_page: 154
         pdf_page_index: 1
         section: Experimental procedure
+        note: 'Divide 99.5 g by the mean oxide molar mass of the 33/67 mol% Na2O/SiO2 host and split those moles in the same
+          ratio. Add 0.5 g total V divided by twice its atomic mass as moles of V2O5, independent of measured valence. Assumptions:
+          0.5 wt% total V in the final nominal mixture with 99.5 g host. Per 100 g host instead gives 4975.12 ppm (24.88 ppm
+          less).'
     atmosphere:
       state:
         tag: value
@@ -9926,7 +10110,7 @@ observations:
     references: []
   provenance:
     printed_phase: glass
-- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table3_v5_valence_fraction::T=1873.15:row=7:h=f09af4b2d8f3
+- observation_id: leister-1999-fe-v-redox-2000c::leister_1999_table3_v5_valence_fraction::T=1873.15:row=7:h=985991168b1a
   experiment_id: d8c9fe41465abfc2ee9b842d7c757449cee0cd9061faf623db9ca72bbebe86dd::leister-1999-fe-v-redox-2000c
   identity:
     quantity:
@@ -9968,8 +10152,18 @@ observations:
       tag: not_applicable
       reason: profile valence_ratio does not use reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: derived_composition
+        components:
+        - - Na2O
+          - '0.24723637447882'
+        - - SiO2
+          - '1.40100612204666'
+        - - V2O5
+          - '0.00490759007882'
+        amount_basis: mol_inventory
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: invalid total pressure for printed air fO2; no value assigned
@@ -10022,7 +10216,7 @@ observations:
     affected_quantities:
     - valence_ratio
     reason: invalid total pressure for printed air fO2; no value assigned
-    origin: leister-1999-fe-v-redox-2000c::leister_1999_table3_v5_valence_fraction::T=1873.15:row=7:h=f09af4b2d8f3
+    origin: leister-1999-fe-v-redox-2000c::leister_1999_table3_v5_valence_fraction::T=1873.15:row=7:h=985991168b1a
   source_id: leister-1999-fe-v-redox-2000c
   locator:
     page: 5
@@ -10081,14 +10275,27 @@ observations:
         table: '3'
     composition:
       state:
-        tag: unknown
-        reason: The paper reports the binary host and a separate oxide dopant amount, but not a complete normalized doped-glass
-          composition; the oxide components are not reconstructed.
+        tag: value
+        value:
+          basis: derived_composition
+          components:
+          - - Na2O
+            - '0.24723637447882'
+          - - SiO2
+            - '1.40100612204666'
+          - - V2O5
+            - '0.00490759007882'
+          amount_basis: mol_inventory
+          input_provenance: printed_starting_bulk
       locator:
         page: 2
         published_page: 154
         pdf_page_index: 1
         section: Experimental procedure
+        note: 'Divide 99.5 g by the mean oxide molar mass of the 15/85 mol% Na2O/SiO2 host and split those moles in the same
+          ratio. Add 0.5 g total V divided by twice its atomic mass as moles of V2O5, independent of measured valence. Assumptions:
+          0.5 wt% total V in the final nominal mixture with 99.5 g host. Per 100 g host instead gives 4975.12 ppm (24.88 ppm
+          less).'
     atmosphere:
       state:
         tag: value

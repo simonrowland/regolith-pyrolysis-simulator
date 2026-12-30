@@ -598,7 +598,7 @@ context:
     - liquidus_composition
     - condensate_composition
     schema_gap: No existing token represents a master-slag starting composition with only a CaO/SiO2 mass ratio and TiO2 wt%.
-      It is not an equilibrated phase result, and the missing oxide amounts cannot be reconstructed.
+      It is not an equilibrated phase result, and serves only as input to the nominal ternary reconstruction.
     rows:
     - slag: '1'
       CaO_SiO2_mass_ratio_wt_as_printed: '1.25'
