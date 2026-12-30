@@ -15201,16 +15201,22 @@ def test_real_cache_payload_recursive_mutations_miss_or_replay_identically(
     )
 
 
+# The 4,426 equilibrium cases take 775 s CPU in memory and 1,041 s in PT-1
+# (loaded M4 Max, 2026-12-30). Six interleaved parts keep each test inside the
+# default CPU budget; every case runs in exactly one part.
 @pytest.mark.nightly
 @pytest.mark.parametrize(
-    "payload_kind",
-    ("equilibrium", "gate"),
-    ids=("production-equilibrium-capture", "production-gate-capture"),
+    "payload_kind,part,parts",
+    [("equilibrium", part, 6) for part in range(6)] + [("gate", 0, 1)],
+    ids=[f"production-equilibrium-capture-{part + 1}of6" for part in range(6)]
+    + ["production-gate-capture"],
 )
 @pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
 def test_real_cache_payload_recursive_mutations_exhaustive_nightly(
     tmp_path: Path,
     payload_kind: str,
+    part: int,
+    parts: int,
     persistent: bool,
 ) -> None:
     _run_real_cache_payload_recursive_mutations(
@@ -15218,6 +15224,7 @@ def test_real_cache_payload_recursive_mutations_exhaustive_nightly(
         payload_kind,
         persistent,
         exhaustive_sweep=True,
+        part=slice(part, None, parts),
     )
 
 
@@ -15227,6 +15234,7 @@ def _run_real_cache_payload_recursive_mutations(
     persistent: bool,
     *,
     exhaustive_sweep: bool,
+    part: slice = slice(None),
 ) -> None:
     from simulator.evaporation import EvaporationFluxRefusal
 
@@ -15308,7 +15316,7 @@ def _run_real_cache_payload_recursive_mutations(
             (source_name, mutation_baseline, path, value, None, None)
             for source_name, mutation_baseline in mutation_sources
             for path, value in _representative_payload_paths(mutation_baseline)
-        ]
+        ][part]
     else:
         mutation_paths = [
             (
@@ -15618,35 +15626,42 @@ def _run_real_cache_payload_recursive_mutations(
         outcome in {"admitted", "typed-outcome"}
         for outcome in outcomes.values()
     )
+
+    def assert_outcome(case: str, expected: str) -> None:
+        # One part of a split sweep need not hold a named case. The daily
+        # curated run and an unsplit sweep must.
+        if part.step in (None, 1) or case in outcomes:
+            assert outcomes[case] == expected
+
     if artifact == "equilibrium_post_record":
         source_species = sorted(baseline["last_vapor_pressures_source"])[0]
         admitted_source_path = (
             "encoded-row: root.last_vapor_pressures_source"
             f"[key={source_species!r}] delete"
         )
-        assert outcomes[admitted_source_path] == "admitted"
+        assert_outcome(admitted_source_path, "admitted")
         source_reaction_path = (
             "encoded-row: "
             "root.last_vapor_pressure_diagnostic.source_reaction_fO2_bar"
         )
-        assert outcomes[f"{source_reaction_path} bool"] == "miss"
+        assert_outcome(f"{source_reaction_path} bool", "miss")
         high_t_cap_path = (
             "encoded-row: "
             "root.last_vapor_pressure_diagnostic.high_t_melt_activity."
             "vaporock_cap_K wrong-scalar"
         )
-        assert outcomes[high_t_cap_path] == "miss"
+        assert_outcome(high_t_cap_path, "miss")
     else:
         admitted_step_down_path = (
             "real-gate-step-down-output: "
             "root.curve.gate_provider_step_down.failed_providers[0].status delete"
         )
-        assert outcomes[admitted_step_down_path] == "admitted"
+        assert_outcome(admitted_step_down_path, "admitted")
         realized_provider_path = (
             "real-gate-step-down-output: "
             "root.curve.gate_provider_step_down.realized_provider delete"
         )
-        assert outcomes[realized_provider_path] == "miss"
+        assert_outcome(realized_provider_path, "miss")
 
 
 def _assert_pt0_store_writer_admission_boundaries(
