@@ -12,7 +12,7 @@ from typing import Any
 
 from simulator.accounting.exceptions import AccountingError, PoolWithdrawalError
 from simulator.accounting.formulas import resolve_species_formula
-from simulator.scalar_boundary import is_declared_real_scalar
+from simulator.scalar_boundary import IMMUTABLE_SCALAR_TYPES, is_declared_real_scalar
 
 EMPTY_KG_TOLERANCE = 1e-12
 MATERIAL_ORIGINS = frozenset({"feedstock", "reagent"})
@@ -186,6 +186,8 @@ class _FrozenMapping(Mapping[Any, Any]):
 
 
 def _freeze_meta(value: Any) -> Any:
+    if type(value) in IMMUTABLE_SCALAR_TYPES:
+        return value
     if isinstance(value, Mapping):
         return _FrozenMapping(
             {key: _freeze_meta(item) for key, item in value.items()}

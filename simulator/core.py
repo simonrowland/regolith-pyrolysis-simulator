@@ -247,12 +247,6 @@ def _materialize_refusal_snapshot_history(state: Mapping[str, Any]) -> None:
 
 
 _REFUSAL_MISSING = object()
-# deepcopy's atomic dispatch returns these exact built-in scalar types as-is.
-# Retain inline checks at list items, tuple items, dict keys and dict values:
-# a helper call per leaf costs more across ~5 million leaves per 24 h run.
-_REFUSAL_IMMUTABLE_LEAF_TYPES = frozenset({
-    type(None), bool, int, float, complex, str, bytes,
-})
 
 
 # These owners retain their identity across rollback.
@@ -375,7 +369,7 @@ def _deepcopy_refusal_list(
     copied.extend(
         item
         if (
-            type(item) in _REFUSAL_IMMUTABLE_LEAF_TYPES
+            type(item) in IMMUTABLE_SCALAR_TYPES
             and id(item) not in memo
         )
         else _deepcopy_refusal_value(item, memo)
@@ -390,7 +384,7 @@ def _deepcopy_refusal_tuple(
     copied_items = [
         item
         if (
-            type(item) in _REFUSAL_IMMUTABLE_LEAF_TYPES
+            type(item) in IMMUTABLE_SCALAR_TYPES
             and id(item) not in memo
         )
         else _deepcopy_refusal_value(item, memo)
@@ -421,7 +415,7 @@ def _deepcopy_refusal_dict(
         copied_item = (
             item
             if (
-                type(item) in _REFUSAL_IMMUTABLE_LEAF_TYPES
+                type(item) in IMMUTABLE_SCALAR_TYPES
                 and id(item) not in memo
             )
             else _deepcopy_refusal_value(item, memo)
@@ -429,7 +423,7 @@ def _deepcopy_refusal_dict(
         copied_key = (
             key
             if (
-                type(key) in _REFUSAL_IMMUTABLE_LEAF_TYPES
+                type(key) in IMMUTABLE_SCALAR_TYPES
                 and id(key) not in memo
             )
             else _deepcopy_refusal_value(key, memo)
@@ -662,7 +656,7 @@ from simulator.melt_regime import (
     melt_regime,
 )
 from simulator.config_flags import bool_feature_flag
-from simulator.scalar_boundary import is_declared_real_scalar
+from simulator.scalar_boundary import IMMUTABLE_SCALAR_TYPES, is_declared_real_scalar
 from simulator.lab_geometry import LabGeometryError, parse_lab_geometry
 from simulator.lab_schedule import LabScheduleValidationError, interpolate_schedule_points
 from simulator.accounting.completeness import (

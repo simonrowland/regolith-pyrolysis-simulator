@@ -296,3 +296,18 @@ def test_declared_stage0_products_require_explicit_credit_or_source():
 
     with pytest.raises(ValueError, match="stage 0|Stage 0|source|credit"):
         sim.load_batch("bad_bonus", mass_kg=1000.0)
+
+
+def test_lot_meta_detaches_mutable_scalar_subclass():
+    from simulator.accounting import MaterialLot
+
+    class TaggedFloat(float):
+        pass
+
+    tagged = TaggedFloat(0.125)
+    tagged.labels = ["original"]
+    lot = MaterialLot("process.cleaned_melt", {"FeO": 1.0}, meta={"row": [tagged]})
+    tagged.labels.clear()
+    saved = lot.meta["row"][0]
+    assert saved.hex() == "0x1.0000000000000p-3"
+    assert saved.labels == ["original"]

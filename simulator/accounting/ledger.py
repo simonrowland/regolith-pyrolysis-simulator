@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
+from simulator.scalar_boundary import IMMUTABLE_SCALAR_TYPES
 from simulator.accounting.exceptions import (
     AccountCreditPolicyError,
     AccountingError,
@@ -463,6 +464,13 @@ class AtomLedger:
 
     def gross_account_flow_events(self) -> tuple[dict[str, Any], ...]:
         return tuple(deepcopy(self._gross_account_flow_events))
+
+    def _gross_events_for_account(self, account: str) -> list[dict[str, Any]]:
+        """Detach only the events the hourly projection will publish."""
+        return deepcopy([
+            event for event in self._gross_account_flow_events
+            if event["account"] == account
+        ])
 
     def cumulative_origin_unattributed_atom_moles(self) -> dict[str, float]:
         return dict(self._cumulative_origin_unattributed_atom_moles)
@@ -1836,15 +1844,10 @@ def snapshot_atom_ledger(ledger: Any) -> Any:
     return snapshot
 
 
-_LEDGER_IMMUTABLE_STATE_TYPES = frozenset({
-    type(None), bool, int, float, complex, str, bytes,
-})
-
-
 def _clone_owned_ledger_state(value: Any, memo: dict[int, Any]) -> Any:
     # The snapshot owns mutable containers; immutable scalar leaves are shared
     # unchanged, so they do not need a memo lookup or entry.
-    if type(value) in _LEDGER_IMMUTABLE_STATE_TYPES:
+    if type(value) in IMMUTABLE_SCALAR_TYPES:
         return value
     identity = id(value)
     if identity in memo:

@@ -190,11 +190,7 @@ def capture_ledger_snapshot(sim: Any, snapshot: Any) -> None:
             gross_flows.get("withdrawals", {}),
             _CONDENSATION_ACCOUNT,
         ),
-        "gross_events": [
-            copy.deepcopy(event)
-            for event in ledger.gross_account_flow_events()
-            if event.get("account") == _CONDENSATION_ACCOUNT
-        ],
+        "gross_events": ledger._gross_events_for_account(_CONDENSATION_ACCOUNT),
     }
 
 

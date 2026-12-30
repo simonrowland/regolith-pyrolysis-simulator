@@ -95,6 +95,12 @@ def test_campaign_snapshot_captures_only_condensation_origin_state() -> None:
         event["direction"] for event in snapshot["gross_events"]
     ] == ["inputs"]
 
+    capture_ledger_snapshot(sim, SimpleNamespace(hour=1, campaign="C0", campaign_hour=1))
+    committed = ledger.gross_account_flow_events()
+    snapshot["gross_events"][0]["material_origin_atom_moles"]["Na"].clear()
+    assert ledger.gross_account_flow_events() == committed
+    assert ledger_snapshots_from_sim(sim)[1]["gross_events"] == [committed[-1]]
+
 
 @pytest.mark.parametrize("element, dimer", [("Na", "Na2"), ("K", "K2")])
 @pytest.mark.parametrize("corrupt_origin", [False, True])

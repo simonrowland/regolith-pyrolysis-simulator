@@ -1094,14 +1094,22 @@ def test_returned_authority_notice_cannot_mutate_model_history() -> None:
         species_partial_pressures_mbar={"Fe": 1.0},
         campaign_name="C0",
     )
+    carriers = _carrier_authority("Fe")
     route = model.route(
         EvaporationFlux(
             species_kg_hr={"Fe": 1.0},
             total_kg_hr=1.0,
-            carrier_authority_by_species=_carrier_authority("Fe"),
+            carrier_authority_by_species=carriers,
         ),
         MeltState(temperature_C=1700.0),
     )
+
+    route.carrier_authority_by_species["Fe"]["pressure"]["kind"] = "tampered"
+    assert carriers["Fe"]["pressure"]["kind"] == "value"
+    assert route.condensation_authority_by_species["Fe"]["carrier_authority"]["pressure"]["kind"] == "value"
+    route.condensation_authority_by_species["Fe"]["carrier_authority"]["pressure"]["kind"] = "changed"
+    stored_authority = model.last_condensation_authority_by_species["Fe"]
+    assert stored_authority["carrier_authority"]["pressure"]["kind"] == "value"
 
     returned_record = route.sticking_alpha_provenance_notice[
         "vapour_carrier_authority_by_species"

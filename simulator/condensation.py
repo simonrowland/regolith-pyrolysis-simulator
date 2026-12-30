@@ -3807,15 +3807,15 @@ class CondensationModel:
             carrier_authority_status_by_species[species] = promoted
             if reason is not None:
                 non_debiting_reason_by_species[species] = reason
+        # These working maps only read carrier records. Model state, history
+        # and each result field detach them separately at publication.
         condensation_authority_by_species: dict[str, dict[str, Any]] = {
             species: {
                 'status': status,
                 'authoritative_for_condensation': (
                     status == VAPOUR_CARRIER_AUTHORITY_AUTHORITATIVE
                 ),
-                'carrier_authority': copy.deepcopy(
-                    carrier_authority_by_species.get(species, {})
-                ),
+                'carrier_authority': carrier_authority_by_species.get(species, {}),
             }
             for species, status in sorted(
                 carrier_authority_status_by_species.items()
@@ -4479,9 +4479,7 @@ class CondensationModel:
                     'mass_closure_error_kg_hr': abs(
                         float(rate_kg_hr) - retained_source_mass
                     ),
-                    'carrier_authority': copy.deepcopy(
-                        carrier_authority_by_species.get(species, {})
-                    ),
+                    'carrier_authority': carrier_authority_by_species.get(species, {}),
                 }
                 continue
 
@@ -5021,9 +5019,7 @@ class CondensationModel:
                     'mass_closure_error_kg_hr': authority[
                         'mass_closure_error_kg_hr'
                     ],
-                    'carrier_authority': copy.deepcopy(
-                        authority.get('carrier_authority', {})
-                    ),
+                    'carrier_authority': authority.get('carrier_authority', {}),
                 })
                 condensation_refusals_by_species[species] = existing
 

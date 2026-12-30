@@ -7,6 +7,11 @@ import numbers
 from decimal import Decimal
 from typing import Any
 
+# deepcopy returns these exact built-ins unchanged. Subclasses may own state.
+IMMUTABLE_SCALAR_TYPES = frozenset({
+    type(None), bool, int, float, complex, str, bytes,
+})
+
 
 def is_declared_real_scalar(
     value: Any,

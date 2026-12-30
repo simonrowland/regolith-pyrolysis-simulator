@@ -45,7 +45,7 @@ from simulator.session import (
     _at_stage0_exit as _session_at_stage0_exit,
     drive_session,
 )
-from simulator.scalar_boundary import is_declared_real_scalar
+from simulator.scalar_boundary import IMMUTABLE_SCALAR_TYPES, is_declared_real_scalar
 from simulator.run_diagnostics import (
     UNRESOLVED_RUN_DIAGNOSTIC_CODE,
     guard_run_diagnostic,
@@ -1270,12 +1270,13 @@ def _json_safe(value: Any) -> Any:
     stringified pseudo-numbers.
     """
 
-    if isinstance(value, Mapping):
-        return {str(k): _json_safe(v) for k, v in value.items()}
-    if isinstance(value, (set, frozenset)):
-        return sorted((_json_safe(item) for item in value), key=repr)
-    if isinstance(value, (list, tuple)):
-        return [_json_safe(item) for item in value]
+    if type(value) not in IMMUTABLE_SCALAR_TYPES:
+        if type(value) is dict or isinstance(value, Mapping):
+            return {str(k): _json_safe(v) for k, v in value.items()}
+        if isinstance(value, (set, frozenset)):
+            return sorted((_json_safe(item) for item in value), key=repr)
+        if isinstance(value, (list, tuple)):
+            return [_json_safe(item) for item in value]
     if isinstance(value, (str, bool)) or value is None:
         return value
     if isinstance(value, (int, float)):
