@@ -485,9 +485,11 @@ def single_cation_activity_and_fraction(
     """
 
     parent = str(parent_oxide)
-    cations = float(MELT_OXIDE_CATIONS_PER_FORMULA.get(parent, 1.0))
+    cations = _cations_per_oxide(parent, parse_untabulated_oxides=True) or 1.0
     activity = float(parent_activity) ** (1.0 / cations)
-    fraction = single_cation_mole_fractions(account_mol).get(parent, 0.0)
+    fraction = single_cation_mole_fractions(
+        account_mol, parse_untabulated_oxides=True
+    ).get(parent, 0.0)
     return activity, fraction
 
 
@@ -495,7 +497,7 @@ def single_cation_component_formula(parent_oxide: str) -> str:
     """Return the one-cation endmember formula corresponding to an oxide."""
 
     parent = str(parent_oxide)
-    cations = float(MELT_OXIDE_CATIONS_PER_FORMULA.get(parent, 1.0))
+    cations = _cations_per_oxide(parent, parse_untabulated_oxides=True) or 1.0
     if cations == 1.0:
         return parent
     match = re.fullmatch(r"([A-Z][a-z]?)[0-9]*O([0-9]*)", parent)

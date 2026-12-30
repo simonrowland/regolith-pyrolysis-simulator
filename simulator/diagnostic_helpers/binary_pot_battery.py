@@ -1615,39 +1615,6 @@ def reported_activity_coefficients(result: Any) -> dict[str, float]:
     return gammas
 
 
-def _imcc_activity_coefficient_reports(
-    parent_activities: Mapping[str, float], composition_mol: Mapping[str, float]
-) -> tuple[dict[str, float], dict[str, dict[str, Any]]]:
-    """Build single-cation Gamma values and their reference-state labels."""
-
-    from simulator.chemistry.melt_activity import (
-        single_cation_activity_and_fraction,
-        single_cation_component_formula,
-    )
-
-    values: dict[str, float] = {}
-    details: dict[str, dict[str, Any]] = {}
-    for oxide, parent_activity in parent_activities.items():
-        single_activity, fraction = single_cation_activity_and_fraction(
-            str(oxide), float(parent_activity), composition_mol
-        )
-        if fraction <= 0.0:
-            continue
-        component = single_cation_component_formula(str(oxide))
-        gamma = single_activity / fraction
-        values[component] = gamma
-        details[component] = {
-            "value": gamma,
-            "coefficient_basis": "single_cation",
-            "standard_state": {
-                "convention": "raoultian_pure_endmember",
-                "phase": "l",
-                "component_basis": component,
-            },
-        }
-    return values, details
-
-
 def _plain_data(value: Any) -> Any:
     """JSON-safe copy. Commissioning notices carry tuples; report dumps do not."""
 
@@ -3375,26 +3342,27 @@ class _OpenImccBatteryBackend:
                         "model and oxygen-balance core needed for a reactive cell",
                     ) from exc
 
-                channels, _omission_notices = (
-                    _openimcc_gas_channels_and_omission_notices(
-                        result.parent_oxides, self._gas
-                    )
+                from openimcc.gas import gas_channel_metadata
+
+                # Mixed channels such as AlSiO consume more than one oxide.
+                # Use the engine's reaction metadata for their demand and
+                # exponent, retaining its formula-derived molecular masses.
+                channels = gas_channel_metadata(
+                    result.parent_oxide_activities,
+                    temperature_K,
+                    self._gas,
+                    parent_oxides=result.parent_oxides,
                 )
-                base_species = oxygen_balance_species_metadata(
-                    {name: parent or None for name, (parent, _ng, _no2) in channels}
+                formulas = oxygen_balance_species_metadata(
+                    {name: None for name, channel in channels.items() if channel.available}
                 )
-                for name, (parent, n_gas, n_o2) in channels:
-                    expected = -n_o2 / n_gas if parent else (
-                        1.0 if name == "O2" else 0.5
+                base_species = {
+                    name: formula._replace(
+                        parent_oxygen_demand=channels[name].parent_oxygen_demand,
+                        pO2_exponent=channels[name].neutral_pO2_exponent,
                     )
-                    if not math.isclose(
-                        base_species[name].pO2_exponent, expected, abs_tol=1e-12
-                    ):
-                        raise _OxygenBalanceRefusal(
-                            "imcc_gas_oxygen_balance_failed",
-                            f"openimcc reaction exponent for {name!r} "
-                            "does not match formula metadata",
-                        )
+                    for name, formula in formulas.items()
+                }
 
                 def pressure_model(pO2_bar: float) -> Mapping[str, float]:
                     return evaluate_gas(
@@ -3436,6 +3404,7 @@ class _OpenImccBatteryBackend:
             )
             notices.extend(omission_notices)
             gas_diagnostics = {
+                "omitted_channels": dict(getattr(gas_result, "omitted_channels", {})),
                 "domain_flags": dict(getattr(gas_result, "domain_flags", {})),
                 "provenance_class": dict(getattr(gas_result, "provenance_class", {})),
                 "oxygen_balance": dict(balance),
@@ -3513,6 +3482,7 @@ class _OpenImccBatteryBackend:
                 )
                 notices.extend(omission_notices)
                 gas_diagnostics = {
+                    "omitted_channels": dict(getattr(gas_result, "omitted_channels", {})),
                     "domain_flags": dict(gas_result.domain_flags),
                     "provenance_class": dict(gas_result.provenance_class),
                 }

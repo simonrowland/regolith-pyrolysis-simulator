@@ -467,8 +467,8 @@ def cacheable_refusal(result) -> bool:
     )
 
 ENGINE_CHEMISTRY_VERSION = {
-    "openimcc": 1,
-    "internal-analytical": 5,
+    "openimcc": 2,
+    "internal-analytical": 7,
     "vaporock": 1,
     "magemin": 4,
     "alphamelts": 6,
@@ -486,6 +486,7 @@ ENGINE_CHEMISTRY_VERSION = {
 # vaporock v1: 2026-11-08 VapoRock 0159678a8eefb51dfe3f12bb646dc38507a07230 - initial cache version
 # internal-analytical v1: 2026-11-08 simulator code at d5e6b8dc2 - initial cache version
 # openimcc v1: 2026-11-08 OpenIMCC pin 66ec4a3d8fd4c0741ca2fdf9cf0569d4daec7d84 - initial cache version
+# openimcc v2: 2026-12-21 OpenIMCC pin 9afdd1d5c8565215bc5b4df46e209e0cf192915b - joint MnO solve, trace activities and redox v6
 # magemin v3: 2026-11-17 MAGEMin build and patch changes altered native activities (7e55ce7f24, c204deaf36)
 # alphamelts v3: 2026-11-17 shared _MELTSBackendSupport numeric changes altered cached results (93bbb34d5d, df3abcff40)
 # thermoengine v3: 2026-11-17 shared _MELTSBackendSupport numeric changes altered cached results (93bbb34d5d, df3abcff40)
@@ -500,6 +501,8 @@ ENGINE_CHEMISTRY_VERSION = {
 # thermoengine v5: 2026-12-06 ThermoEngine pin unchanged, t-539 Mg boiling seam (0b7973c3b5) - Ellingham-fallback Mg vapour pressure moves in 1363.15-1366 K
 # alphamelts v6: 2026-12-08 alphaMELTS binary pin unchanged, ehkrs2 K2O-SiO2 prelaunch refusal (0e70304cb7, 12ebdddb49, bebbba2f60) - an imposed-fO2 two-component K2O-SiO2 melt now returns the cacheable refusal alphamelts_aborts_k2o_sio2_melt instead of the v5 not_converged/subprocess_fe_free_absolute_fo2_crash row or, for near-binary K2O-SiO2 melts that missed that guard, the v5 subprocess_died/out_of_domain SIGABRT row
 # internal-analytical v5: 2026-12-09 restack combines the separate v4 oxide-admission and t-539 Mg-seam changes; each branch used v4 for different output chemistry
+# internal-analytical v6: 2026-12-21 OpenIMCC D066 v4 changes high-temperature melt activities and vapour pressures
+# internal-analytical v7: JANAF liquid activities for builtin vapour above 1950 K
 
 
 _ENGINE_CACHE_ROOT = Path(__file__).resolve().parents[1]
@@ -650,12 +653,12 @@ def species_from_natural_key(key: bytes) -> frozenset[str] | None:
 
 ENGINE_CHEMISTRY_VERSION_IDENTITY_AT = {
     "openimcc": {
-        "identity": "commit:66ec4a3d8fd4c0741ca2fdf9cf0569d4daec7d84",
-        "date": "2026-11-08",
+        "identity": "commit:c1ba626c306a74cb6301afcca994338357fe444a",
+        "date": "2026-12-21",
     },
     "internal-analytical": {
-        "identity": "source-sha256:ac03c54243b61890960158318fb40a52972f301e9ac1dc9c381fa3a495818740",
-        "date": "2026-11-18",
+        "identity": "source-sha256:04d90ba2cb56c344b5e6eb24f468f5e4a145390559c24c7c8f886dc4b46ab95f",
+        "date": "2026-12-21",
     },
     "vaporock": {
         "identity": "version:1.0.0;record-sha256:89e860e3d6995f542337748019c4f6198f76c127ce3ca90fbbc2063bd401fc5a",
@@ -675,7 +678,7 @@ ENGINE_CHEMISTRY_VERSION_IDENTITY_AT = {
     },
 }
 
-OPENIMCC_CANONICAL_OUTPUT_SHA256 = "2eafdcb2139bb1cce9309ceff1aa0b981b609f305406dff8b1d7c3e3002fa69d"
+OPENIMCC_CANONICAL_OUTPUT_SHA256 = "bc4aee11e50288b3268892e5221ff9e5f4256f87e0801dc4c4b1903a65db278b"
 
 _TABLE = "engine_outputs"
 _SPECIES_TABLE = "engine_output_species"

@@ -132,13 +132,9 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     pytest.importorskip("openimcc")
     import openimcc
 
+    from simulator.battery.enums import NoticeKind
     import simulator.battery.residue as residue
     from simulator.melt_backend import openimcc_bridge
-    from simulator.chemistry.melt_activity import melt_oxide_activity
-
-    monkeypatch.setattr(
-        openimcc_bridge, "DEFAULT_BACKEND_PACK_NAME", "published-core"
-    )
 
     def no_evaporation(inventory, *_args, **_kwargs):
         return SimpleNamespace(
@@ -153,13 +149,7 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     initial_inventory, _, _ = residue._sossi_initial_inventory(
         experiment, starting_trace
     )
-    temperature_K = residue._hashimoto_point_value(
-        experiment["thermal_schedule"]["setpoints_and_holds"][0]["temperature_K"]
-    )
-    expected_mno_activity = melt_oxide_activity(
-        "MnO", initial_inventory, temperature_K=temperature_K
-    )
-    assert expected_mno_activity is not None
+    solved_mno = []
     evaluated_compositions: list[dict[str, float]] = []
     gas_activity_inputs: list[dict[str, float]] = []
     original_melt_evaluate = openimcc_bridge._evaluate_uncached
@@ -167,7 +157,9 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
 
     def capture_melt_evaluate(**kwargs):
         evaluated_compositions.append(dict(kwargs["composition_mol"]))
-        return original_melt_evaluate(**kwargs)
+        result = original_melt_evaluate(**kwargs)
+        solved_mno.append(result.parent_oxide_activities["MnO"])
+        return result
 
     def capture_gas_evaluate(activities, *args, **kwargs):
         gas_activity_inputs.append(dict(activities))
@@ -191,7 +183,7 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
 
     gas_pack = openimcc.load_gas_datapack()
     package_identity = openimcc.engine_binding_identity(
-        openimcc_bridge._load_pack("published-core"), gas_pack
+        openimcc.load_datapack(), gas_pack
     )
     expected_identity = {
         "engine_binding_digest": package_identity.digest,
@@ -200,6 +192,13 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
         "gas_table_digest": package_identity.gas_table_digest,
     }
     assert prediction.provenance["engine_binding_identity"] == expected_identity
+    omissions = prediction.provenance["gas_channel_omissions"]
+    for species in ("AlSiO", "Si2O2"):
+        assert any(
+            row["kind"] == NoticeKind.INPUT_OMITTED.value
+            and species in row["reason"] and "catalog" in row["reason"]
+            for row in omissions
+        )
     assert "gas_pack_digest" not in prediction.provenance
     assert "liquid_pack_digest" not in prediction.provenance
     initial_parents = set(prediction.provenance["initial_inventory_mol"])
@@ -210,16 +209,66 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     assert channel_parents | not_modelled_parents == initial_parents
     assert channel_parents.isdisjoint(not_modelled_parents)
     assert evaluated_compositions
-    assert all("MnO" not in composition for composition in evaluated_compositions)
-    mno_inputs = [activities for activities in gas_activity_inputs if "MnO" in activities]
-    assert mno_inputs
-    assert mno_inputs[0]["MnO"] == pytest.approx(
-        expected_mno_activity.thermodynamic_parent_activity()
+    assert evaluated_compositions[0]["MnO"] == initial_inventory["MnO"]
+    assert gas_activity_inputs[0]["MnO"] == solved_mno[0]
+    assert "melt_activity_extensions" not in prediction.provenance
+
+
+@pytest.mark.parametrize(
+    ("engine", "mn_ppm", "ti_ppm"),
+    [
+        ("openimcc", "0x1.4993324a9f7d6p+9", "0x1.032f06121ac17p+10"),
+        ("internal-analytical", "0x1.53201472bd0a7p+9", "0x1.0339bd07a4e86p+10"),
+    ],
+)
+def test_sossi_channel_selection_preserves_primary_ppm(engine, mn_ppm, ti_ppm, monkeypatch):
+    """First run before the catalog selection move, cedd8b5569."""
+    from simulator.battery.residue import _predict_sossi_residue_cohort
+
+    source = yaml.safe_load(SOURCE.read_text())
+    experiment = source["experiments"][0]
+    run = experiment["experiment_id"]
+    prediction, = _predict_sossi_residue_cohort(
+        [experiment],
+        yaml.safe_load((ROOT / "data/vapor_pressures.yaml").read_text()),
+        starting_trace_ppm_by_experiment={run: _starting_trace_ppm(source)},
+        buffered_fO2_log_by_experiment={run: -10.0},
+        engine=engine,
     )
-    mno_extension = prediction.provenance["melt_activity_extensions"]["MnO"]
-    assert mno_extension["authority_level"] == expected_mno_activity.evidence_tier
-    assert mno_extension["certified_band_K"] is None
-    assert mno_extension["activity_provenance"] == expected_mno_activity.provenance()
+    assert prediction.primary_element_ppm["Mn"].hex() == mn_ppm
+    assert prediction.primary_element_ppm["Ti"].hex() == ti_ppm
+    if engine == "internal-analytical":
+        return
+
+    from simulator.battery import score
+    from simulator.battery.enums import Engine, NoticeKind, Quantity
+
+    context = score.load_score_context(sources=(SOURCE.stem,))
+    row = next(
+        obs for obs in context.observations.values()
+        if obs.experiment_id.endswith("::" + run)
+        and obs.identity.species.formula == "Mn"
+        and score.quantity_token(obs.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    )
+    cache = {}
+    score._residue_prediction_cache_entry(
+        cache, SOURCE.stem, Engine.OPENIMCC, value={run: prediction}
+    )
+
+    def check_disclosure():
+        scored = score._sossi_residue_prediction(context, row, Engine.OPENIMCC, cache)
+        assert scored.value is not None, scored.refusal_detail
+        omitted = {
+            notice.reason.split()[0] for notice in scored.notices
+            if notice.kind is NoticeKind.INPUT_OMITTED
+        }
+        assert {"AlSiO", "Si2O2"} <= omitted
+        assert omitted.isdisjoint(row["species"] for row in prediction.provenance["alpha_by_channel"])
+
+    check_disclosure()
+    monkeypatch.setattr(score, "_catalog_omission_notices", lambda *args: ())
+    with pytest.raises(AssertionError):
+        check_disclosure()
 
 
 def _predict_sossi_ti_only_cohort(monkeypatch, *, book_missing_as_zero=False):
@@ -260,7 +309,9 @@ def _predict_sossi_ti_only_cohort(monkeypatch, *, book_missing_as_zero=False):
 
     def evaluate_gas(*_args, **kwargs):
         gas_calls.append(kwargs)
-        return {species: 1.0e-6 for species in selected}
+        return openimcc_bridge._GasPressures(
+            {species: 1.0e-6 for species in selected}, {}, {}
+        )
 
     def isolated(_evaluate, **_kwargs):
         return SimpleNamespace(to_hot=lambda: {"fixture": True})
@@ -547,6 +598,10 @@ def test_sossi_scorer_projects_channelled_and_missing_elements(monkeypatch) -> N
                 channel_missing_elements=("Gd",),
                 provenance={
                     "integration": {"primary": {"status": "converged"}},
+                    "gas_channel_omissions": ({
+                        "kind": NoticeKind.INPUT_OMITTED.value,
+                        "reason": "AlSiO omitted from residue flux: no active catalog row",
+                    },),
                     "density_kg_m3": 2700.0,
                     "density_source": _SOSSI_DENSITY_SOURCE,
                     "element_ppm_intervals": {
@@ -605,6 +660,10 @@ def test_sossi_scorer_projects_channelled_and_missing_elements(monkeypatch) -> N
     assert prediction.identity == manganese.identity
     assert prediction.version is None
     assert "code_revision" not in prediction.refusal_detail
+    assert any(
+        notice.kind is NoticeKind.INPUT_OMITTED and "AlSiO" in notice.reason
+        for notice in prediction.notices
+    )
     assert any(
         notice.reason == "bc_open_furnace_langmuir_limit_diagnostic"
         for notice in prediction.notices

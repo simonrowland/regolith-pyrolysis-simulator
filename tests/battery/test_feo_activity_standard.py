@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import math
+from dataclasses import replace
 from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path
@@ -14,7 +17,7 @@ from simulator.battery.enums import (
     Engine,
     EvidenceClass,
     ExecutionState,
-    RefusalReason,
+    Quantity,
     ResidualStatus,
 )
 from simulator.battery.records import Composition, Execution
@@ -29,53 +32,21 @@ import simulator.battery.score as score_module
 from tests.battery import factories as F
 
 
-_JANAF_FE019_CONDENSATE_DIGEST = (
-    "b9c497901404b03b1d1e20bec58f2d4c0903f481af17ae82bfcf97ea7f4bf5e8"
-)
-_OPENIMCC_DEFAULT_VERSION = "1.0.3-d066-v1"
+_CONDENSATE_DIGEST = "493c67d5ba23b75767cc3ce4bd6e571bd2400162b3affdbbc581a7b0ae75362e"
+_OPENIMCC_DEFAULT_VERSION = "1.0.6-d066-v4"
 _OPENIMCC_DEFAULT_PACK_DIGEST = (
-    "02c88c04fe09f8f494adda8a76e1f95fee536d11b2b6d66639aaea097fce5e75"
+    "0879f5a8e94dfd844ed5cfcd900677b496a89e717a85f320b3e0b374ebcdc3b0"
 )
 _OPENIMCC_DEFAULT_REDOX_PACK_DIGEST = (
-    "28ac36dfef019b8f0fe3e11a86030c65dbfdae6733d10532d2bdb942cf3dc67b"
+    "4beed3886a70ddda484fd2da46c1da74c8a0ea23dd8e6125cca4ecdadaf7cdbc"
 )
-# d-443 additive stratum. Both digests stay 0 dex, no_band. Each line gains
-# only assumed_band_details={eligible: false, evidence_class: measured_direct,
-# refusal: method_class_applicability_unknown}. Neither row enters the band.
-# OpenIMCC exclusions stay (source_relation_independent_complete_ancestry,)
-# and score_eligible stays false. Chain Ban-ya Fe_tO (t-1802 Eq. 23 / d-432)
-# does not move these fixtures: cf2a0c7fe and f96f7cace serialize the same bytes.
-# internal-analytical before d-443: eb6b8cce0b5487f44c7f6a0705d92a3f4ffc4a0248af489784610026544f624d
-# openimcc before d-443: 803a03d510720e9d63f7644f9e91546eee250b35d286fadaea69c48bfcd74a24
-_RESIDUAL_SHA256_BEFORE_STANDARD_STEP = {
-    Engine.INTERNAL_ANALYTICAL: (
-        "61b0c0bb1105c233265d2e0175899f2c28bb0db324798c8e850025c8864acac0"
-    ),
-    Engine.OPENIMCC: (
-        "87e4d99db4de9feed4a80902d51b1ef2f8c137b548b07ab44fc768dd6bcee33e"
-    ),
-}
-# b217 pinned the N_Fe2+^0 multiply:
-# sha 3b1518942a5ca7524b6e4be8e2c98fd375db44c5835bd830a4acff0a54e32ce0
-# dex -0.013180332034779389
-# The offer frame is a_D * f from the Darken & Gurry factor.
-# The numeric pin is green; the digest captures the current JANAF and d-333 notices.
-# d-443 adds assumed_band_details only. Dex stays -0.10057837869175247.
-# Provenance value_Pa stays 0.01295993251002745564044143855. Status stays
-# no_band. The row does not enter the band: eligible false, evidence_class
-# measured_reduced, refusal method_class_applicability_unknown. Chain Ban-ya
-# Fe_tO (t-1802 Eq. 23 / d-432) does not move this row: cf2a0c7fe and
-# f96f7cace serialize the same bytes.
-# W1 intentionally applies the apparatus-evidence disclosure to MELT_ACTIVITY
-# as well as vapour rows; test_w1203w1score.py pins that activity-rail case.
-# Distin is an admitted FeO(l) activity measurement whose levitation method is
-# not a closed method token, so its serialized extrapolated-authority notice
-# belongs in this line's pin even though the closed-redox prediction is stable.
-# sha before d-443: 6ca537f3aebbf954650edbfa6a1c2cac43c4daef05def1348711beccf0123a9a
 _DISTIN_1880_RESIDUAL_SHA256 = (
-    "3ab147dae0083f05e2653dccfbdd9944fc774307a30139959d62ffd98cb91b01"
+    "14163a94dd0976cd2b9da0ae90735e0402c13c098b8515b07396328d42ecfdeb"
 )
-_DISTIN_1880_RESIDUAL_DEX = Decimal("-0.10057837869175247")
+_DISTIN_1880_RESIDUAL_DEX = Decimal("-0.003980084850405924")
+_INTERNAL_RESIDUAL_SHA256 = (
+    "61b0c0bb1105c233265d2e0175899f2c28bb0db324798c8e850025c8864acac0"
+)
 
 
 def _openimcc_sources(
@@ -94,13 +65,14 @@ def _case(
     coefficient_sources: tuple[str, ...],
     *,
     temperature_K: Decimal = Decimal("1643.15"),
+    formula: str = "FeO",
 ):
     temperature = temperature_K
     experiment = F.tabulation_experiment(T_K=temperature)
     identity = F.activity_identity(
-        formula="FeO",
+        formula=formula,
         T_K=temperature,
-        component_basis="FeO",
+        component_basis=formula,
         composition=Composition(
             "oxides",
             (("FeO", Decimal("0.2")), ("SiO2", Decimal("0.8"))),
@@ -141,37 +113,118 @@ def _case(
     return context, experiment, reference, prediction
 
 
-@pytest.mark.parametrize(
-    ("engine", "sources", "expected_digest"),
-    (
-        (
-            Engine.INTERNAL_ANALYTICAL,
-            ("nasa-cea-thermo",),
-            _RESIDUAL_SHA256_BEFORE_STANDARD_STEP[Engine.INTERNAL_ANALYTICAL],
-        ),
-        (
-            Engine.OPENIMCC,
-            _openimcc_sources(
-                pack_version=_OPENIMCC_DEFAULT_VERSION,
-                pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
-                condensate_digest=_JANAF_FE019_CONDENSATE_DIGEST,
-            ),
-            _RESIDUAL_SHA256_BEFORE_STANDARD_STEP[Engine.OPENIMCC],
-        ),
-    ),
-)
-def test_declared_zero_offset_feo_standards_preserve_residual_bytes(
-    engine: Engine,
-    sources: tuple[str, ...],
-    expected_digest: str,
-) -> None:
+@pytest.mark.parametrize("temperature, shift", [(1673.15, 0.295), (1873.15, 0.202), (2073.15, 0.127)])
+def test_openimcc_standard_conversion_and_authority(temperature, shift):
+    sources = _openimcc_sources(
+        pack_version=_OPENIMCC_DEFAULT_VERSION,
+        pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
+        condensate_digest=_CONDENSATE_DIGEST,
+    )
+    context, _, reference, prediction = _case(
+        Engine.OPENIMCC, sources, temperature_K=Decimal(str(temperature))
+    )
+    residual, _ = compile_residual(
+        reference, Engine.OPENIMCC, context=context, prediction=prediction
+    )
+    assert float(residual.numeric.value) == pytest.approx(shift, abs=0.001)
+    authority = "anchored" if temperature == 1673.15 else "extrapolated"
+    assert any("DG46-MASSON65" in n.reason and authority in n.reason for n in residual.notices)
+
+
+@pytest.mark.parametrize("formula, shift, authority", [
+    ("SiO2", 0.0007, "extrapolated"),
+    ("Na2O", 0.00784, "anchored"),
+    ("NaO0.5", 0.00392, "anchored"),
+])
+@pytest.mark.parametrize("quantity", [Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT])
+def test_openimcc_rbt84_offset(formula, shift, authority, quantity):
+    sources = _openimcc_sources(
+        pack_version=_OPENIMCC_DEFAULT_VERSION,
+        pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
+        condensate_digest=_CONDENSATE_DIGEST,
+    )
+    _, _, _, prediction = _case(
+        Engine.OPENIMCC, sources, temperature_K=Decimal("1873.15")
+    )
+    identity = prediction.identity
+    identity = replace(identity, quantity=quantity, species=replace(identity.species, formula=formula))
+    converted, refusal = score_module._canonicalize_activity_prediction(
+        replace(prediction, identity=identity)
+    )
+    assert refusal is None
+    assert float((converted.value / prediction.value).log10()) == pytest.approx(shift, abs=0.0001)
+    assert any(authority in n.reason for n in converted.notices)
+
+
+@pytest.mark.parametrize("parent", ["Na2O", "SiO2"])
+def test_below_gas_domain_extends_the_certified_edge(parent):
+    from openimcc.liquid_reference import parent_liquid_standard, parent_liquid_standard_offset
+
+    sources = _openimcc_sources(
+        pack_version=_OPENIMCC_DEFAULT_VERSION,
+        pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
+        condensate_digest=_CONDENSATE_DIGEST,
+    )
+    standard, refusal = score_module._resolve_activity_standard(
+        Engine.OPENIMCC, sources, parent, Decimal("1173"), Quantity.ACTIVITY
+    )
+    assert refusal is None
+    assert standard.notice.authority is Authority.EXTRAPOLATED
+    assert "outside declared G(T) interval" in standard.notice.reason
+    edge = parent_liquid_standard(parent).certified_T_K[0]
+    assert str(edge) in standard.notice.band
+    first = parent_liquid_standard_offset(parent, edge).value_J_per_mol
+    second = parent_liquid_standard_offset(parent, edge + 1).value_J_per_mol
+    assert (float(standard.offset_j_mol) - first) / (1173 - edge) == pytest.approx(second - first)
+
+
+@pytest.mark.parametrize("parent", ["MgO", "CaO", "Al2O3", "TiO2"])
+def test_matching_openimcc_janaf_parents_have_zero_offset(parent):
+    sources = _openimcc_sources(
+        pack_version=_OPENIMCC_DEFAULT_VERSION,
+        pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
+        condensate_digest=_CONDENSATE_DIGEST,
+    )
+    standard, refusal = score_module._resolve_activity_standard(
+        Engine.OPENIMCC, sources, parent, Decimal("1673.15"), Quantity.ACTIVITY
+    )
+    assert refusal is None
+    assert standard.offset_j_mol == 0
+
+
+@pytest.mark.parametrize("parent", ["K2O", "MnO"])
+def test_no_janaf_liquid_uses_flagged_pack_basis(parent):
+    sources = _openimcc_sources(
+        pack_version=_OPENIMCC_DEFAULT_VERSION,
+        pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
+        condensate_digest=_CONDENSATE_DIGEST,
+    )
+    _, _, _, prediction = _case(Engine.OPENIMCC, sources)
+    identity = prediction.identity
+    prediction = replace(prediction, identity=replace(
+        identity, species=replace(identity.species, formula=parent)
+    ))
+    converted, refusal = score_module._canonicalize_activity_prediction(prediction)
+    assert refusal is None
+    assert converted.value == prediction.value
+    notice = converted.notices[-1]
+    assert score_module._is_flagged_stratum_notice(notice)
+    assert notice.kind is score_module.NoticeKind.STATED_DEFAULT
+    assert notice.stated_default.original_reason == "basis_unverified"
+    assert "construction_method=" in notice.reason
+    assert "crystal_table_id=" in notice.reason
+
+
+def test_declared_zero_offset_feo_standards_preserve_residual_bytes() -> None:
+    engine = Engine.INTERNAL_ANALYTICAL
+    sources = ("nasa-cea-thermo",)
     context, _experiment, reference, prediction = _case(engine, sources)
-    resolver = getattr(score_module, "_resolve_feo_activity_standard", None)
-    converter = getattr(score_module, "_canonicalize_feo_activity_prediction", None)
+    resolver = getattr(score_module, "_resolve_activity_standard", None)
+    converter = getattr(score_module, "_canonicalize_activity_prediction", None)
     assert callable(resolver)
     assert callable(converter)
 
-    standard, refusal = resolver(engine, prediction.coefficient_sources)
+    standard, refusal = resolver(engine, prediction.coefficient_sources, "FeO", None, Quantity.ACTIVITY)
     assert refusal is None
     assert standard is not None
     assert standard.name == "JANAF-type"
@@ -192,10 +245,36 @@ def test_declared_zero_offset_feo_standards_preserve_residual_bytes(
     assert before.numeric is not None
     assert before.numeric.value.as_tuple() == Decimal("0.0").as_tuple()
     assert before_bytes == after_bytes
-    assert sha256(before_bytes).hexdigest() == expected_digest
+    assert sha256(before_bytes).hexdigest() == _INTERNAL_RESIDUAL_SHA256
 
 
-def test_openimcc_feo_row_refuses_a_changed_condensate_digest() -> None:
+@pytest.fixture
+def raw_predictions(monkeypatch):
+    raw = []
+    canonicalize = score_module._canonicalize_activity_prediction
+
+    def capture(prediction, **kwargs):
+        raw.append(prediction)
+        return canonicalize(prediction, **kwargs)
+
+    monkeypatch.setattr(score_module, "_canonicalize_activity_prediction", capture)
+    return raw
+
+
+def _assert_unverified_basis(residual, candidate, raw_value, detail):
+    assert residual.refusal is None
+    assert residual.numeric is not None
+    assert candidate.value.point == raw_value
+    notice, = (n for n in residual.notices
+               if n.stated_default and n.stated_default.axis == "liquid_standard")
+    assert notice.kind is score_module.NoticeKind.STATED_DEFAULT
+    assert notice.stated_default.original_reason == "basis_unverified"
+    assert "zero offset" in notice.reason
+    assert json.loads(notice.stated_default.basis) == detail
+    assert score_module.FLAGGED_STRATUM_STATED_DEFAULT in score_module.flagged_strata((notice,))
+
+
+def test_openimcc_feo_row_flags_a_changed_condensate_digest() -> None:
     actual_digest = "a" * 64
     sources = _openimcc_sources(
         pack_version=_OPENIMCC_DEFAULT_VERSION,
@@ -204,45 +283,39 @@ def test_openimcc_feo_row_refuses_a_changed_condensate_digest() -> None:
     )
     context, _experiment, reference, prediction = _case(Engine.OPENIMCC, sources)
 
-    residual, _candidate = compile_residual(
+    residual, candidate = compile_residual(
         reference, Engine.OPENIMCC, context=context, prediction=prediction
     )
 
-    assert residual.status is ResidualStatus.REFUSED
-    assert residual.refusal is not None
-    assert residual.refusal.reason is RefusalReason.METRIC_DOMAIN
-    assert residual.refusal.detail == {
+    _assert_unverified_basis(residual, candidate, prediction.value, {
         "reason": "openimcc_feo_condensate_table_digest_mismatch",
-        "expected_condensate_table_digest": _JANAF_FE019_CONDENSATE_DIGEST,
+        "expected_condensate_table_digest": _CONDENSATE_DIGEST,
         "actual_condensate_table_digest": actual_digest,
-    }
+    })
 
 
-def test_openimcc_closed_redox_feo_row_refuses_changed_redox_pack_digest() -> None:
+def test_openimcc_closed_redox_feo_row_flags_changed_redox_pack_digest() -> None:
     actual_digest = "c" * 64
     context, _experiment, reference, prediction = _case(
         Engine.OPENIMCC,
         (f"openimcc-redox-pack:sha256:{actual_digest}",),
     )
 
-    residual, _candidate = compile_residual(
+    residual, candidate = compile_residual(
         reference, Engine.OPENIMCC, context=context, prediction=prediction
     )
 
-    assert residual.status is ResidualStatus.REFUSED
-    assert residual.refusal is not None
-    assert residual.refusal.reason is RefusalReason.METRIC_DOMAIN
-    assert residual.refusal.detail == {
+    _assert_unverified_basis(residual, candidate, prediction.value, {
         "reason": "openimcc_feo_redox_pack_digest_mismatch",
         "expected_redox_pack_digest": _OPENIMCC_DEFAULT_REDOX_PACK_DIGEST,
         "actual_redox_pack_digest": actual_digest,
-    }
+    })
 
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
-def test_openimcc_feo_row_refuses_when_gas_load_loses_condensate_identity(
-    monkeypatch: pytest.MonkeyPatch,
+def test_openimcc_feo_row_flags_when_gas_load_loses_condensate_identity(
+    monkeypatch: pytest.MonkeyPatch, raw_predictions,
 ) -> None:
     import openimcc
 
@@ -264,21 +337,18 @@ def test_openimcc_feo_row_refuses_when_gas_load_loses_condensate_identity(
         Engine.OPENIMCC,
         (),
     )
-    residual, _candidate = compile_residual(
+    residual, candidate = compile_residual(
         reference,
         Engine.OPENIMCC,
         context=context,
         handles={"openimcc": handle},
     )
 
-    assert residual.status is ResidualStatus.REFUSED
-    assert residual.refusal is not None
-    assert residual.refusal.reason is RefusalReason.METRIC_DOMAIN
-    assert residual.refusal.detail == {
+    _assert_unverified_basis(residual, candidate, raw_predictions[0].value, {
         "reason": "openimcc_feo_gas_datapack_load_failed_condensate_identity_missing",
         "gas_load_failure": "RuntimeError: test gas datapack failure",
         "missing_identity": "condensate_table_digest",
-    }
+    })
 
 
 @pytest.fixture(scope="module")
@@ -294,9 +364,31 @@ def distin_migration():
     return migrator.result
 
 
-def test_distin_closed_redox_residual_pins_green_value_and_serialized_line(
-    distin_migration,
-) -> None:
+@pytest.fixture(scope="module")
+def janaf_redox_pack():
+    from openimcc import redox
+    from openimcc.redox_pack import load_redox_pack
+
+    return load_redox_pack(Path(redox.__file__).parent / "data/packs/openimcc-redox-v1.json")
+
+
+def test_redox_fe019_parent_skips_the_default_melt_shift(monkeypatch, janaf_redox_pack):
+    from openimcc import profiles
+
+    default = profiles.load_profile("openimcc")
+    monkeypatch.setattr(type(default), "redox_pack", property(lambda self: janaf_redox_pack))
+    sources = (
+        f"openimcc-redox-pack:sha256:{janaf_redox_pack.canonical_digest}",
+        f"openimcc-condensate-table:sha256:{_CONDENSATE_DIGEST}",
+    )
+    _, _, _, prediction = _case(Engine.OPENIMCC, sources)
+    converted, refusal = score_module._canonicalize_activity_prediction(prediction)
+    assert refusal is None
+    assert converted.value == prediction.value
+    assert any("Fe-019 to JANAF Fe-019" in n.reason for n in converted.notices)
+
+
+def _score_distin(distin_migration):
     observation = next(
         row
         for row in distin_migration.observations.values()
@@ -310,13 +402,39 @@ def test_distin_closed_redox_residual_pins_green_value_and_serialized_line(
         benches=distin_migration.benches,
         root=Path(REPO_ROOT),
     )
-    residual, candidate = compile_residual(
+    return compile_residual(
         observation,
         Engine.OPENIMCC,
         context=context,
         comparison_ids={observation.observation_id},
     )
 
+
+# engine_cache_off: force the auxiliary gas lookup after the closed redox solve.
+@pytest.mark.engine_cache_off
+def test_closed_redox_preserves_produced_feo_without_auxiliary_table(
+    distin_migration, monkeypatch, raw_predictions,
+):
+    import openimcc
+
+    def missing_table():
+        raise FileNotFoundError("missing condensates")
+
+    monkeypatch.setattr(openimcc, "load_gas_datapack", missing_table)
+    residual, candidate = _score_distin(distin_migration)
+    _assert_unverified_basis(residual, candidate, raw_predictions[0].value, {
+        "reason": "openimcc_feo_gas_datapack_load_failed_condensate_identity_missing",
+        "gas_load_failure": "FileNotFoundError: missing condensates",
+        "missing_identity": "condensate_table_digest",
+    })
+
+
+def test_distin_closed_redox_residual_pins_converted_value_and_serialized_line(
+    distin_migration, janaf_redox_pack, raw_predictions,
+) -> None:
+    from openimcc import redox
+
+    residual, candidate = _score_distin(distin_migration)
     assert residual.status is ResidualStatus.NO_BAND
     assert residual.numeric is not None
     assert residual.numeric.value == _DISTIN_1880_RESIDUAL_DEX
@@ -341,37 +459,81 @@ def test_distin_closed_redox_residual_pins_green_value_and_serialized_line(
             "fo2_tier": 3,
             "physics_rung": None,
             "route": "openimcc_closed_fe_metal_saturation",
-            "value_Pa": "0.01295993251002745564044143855",
+            "value_Pa": "0.02022084627693526699090953590",
         }
     }
+    # Fe(metal) + 1/2 O2 = FeO(l), with unit metal activity, gives
+    # ln a_FeO = ln K_Fe + 1/2 ln(fO2/bar) on each row's own basis.
+    producer = redox._load_default_redox_pack()
+    raw, = raw_predictions
+    assert f"openimcc-redox-pack:sha256:{producer.canonical_digest}" in raw.coefficient_sources
+    temperature = float(score_module.temperature_of(candidate.identity))
+    assert temperature == 2153.15
+    condition = candidate.provenance["selected_oxygen_condition"]
+    fo2_bar = float(condition["value_Pa"]) / score_module.PA_PER_BAR
+    for pack, activity in ((producer, raw.value), (janaf_redox_pack, candidate.value.point)):
+        assert math.log(float(activity)) == pytest.approx(
+            redox._ln_k_fe(pack, temperature) + 0.5 * math.log(fo2_bar), abs=1e-10
+        )
     serialized = dumps_residual_line(residual, candidate).encode("utf-8")
     assert sha256(serialized).hexdigest() == _DISTIN_1880_RESIDUAL_SHA256
 
 
-def test_nondefault_openimcc_profile_refuses_an_undeclared_feo_standard() -> None:
+@pytest.mark.parametrize("pack_name", [
+    "published-core", "published-ext", "d066-ext", "d066-kca-sensitivity",
+])
+@pytest.mark.parametrize("parent", ["SiO2", "FeO"])
+def test_alternate_pack_activity_uses_its_declared_janaf_standard(pack_name, parent):
+    import openimcc
+    from simulator.melt_backend import openimcc_bridge
+
+    melt = openimcc_bridge.evaluate(
+        composition_mol={"FeO": 0.2, "SiO2": 0.8}, temperature_K=1800.0,
+        pack=pack_name,
+    )
+    activity = Decimal(str(melt.parent_oxide_activities[parent]))
+    assert activity > 0
+    sources = _openimcc_sources(
+        pack_version=melt.pack_version,
+        pack_digest=melt.pack_digest,
+        condensate_digest=openimcc.load_gas_datapack().condensate_table_digest,
+    )
+    context, _, reference, prediction = _case(
+        Engine.OPENIMCC, sources, temperature_K=Decimal(1800), formula=parent,
+    )
+    residual, candidate = compile_residual(
+        reference, Engine.OPENIMCC, context=context,
+        prediction=replace(prediction, value=activity),
+    )
+    # These packs declare O-038 and Fe-019. Neither takes the default
+    # D066 v4 shift, even when the battery uses the default gas table.
+    assert residual.refusal is None
+    assert residual.numeric is not None
+    assert candidate.value.point == activity
+
+
+def test_nondefault_openimcc_profile_flags_an_undeclared_feo_standard() -> None:
     sources = _openimcc_sources(
         pack_version="1.0.3-d066-ext-v1",
         pack_digest="b" * 64,
-        condensate_digest=_JANAF_FE019_CONDENSATE_DIGEST,
+        condensate_digest=_CONDENSATE_DIGEST,
     )
     context, _experiment, reference, prediction = _case(Engine.OPENIMCC, sources)
 
-    residual, _candidate = compile_residual(
+    residual, candidate = compile_residual(
         reference, Engine.OPENIMCC, context=context, prediction=prediction
     )
 
-    assert residual.status is ResidualStatus.REFUSED
-    assert residual.refusal is not None
-    assert residual.refusal.reason is RefusalReason.METRIC_DOMAIN
-    assert residual.refusal.detail == {
+    _assert_unverified_basis(residual, candidate, prediction.value, {
         "reason": "feo_activity_standard_not_declared",
         "engine": Engine.OPENIMCC.value,
         "profile": "1.0.3-d066-ext-v1",
-    }
+        "actual_pack_digest": "b" * 64,
+    })
 
 
 def test_nonzero_feo_standard_conversion_matches_hand_value() -> None:
-    converter = getattr(score_module, "_canonical_log10_feo_activity", None)
+    converter = getattr(score_module, "_canonical_log10_activity", None)
     assert callable(converter)
 
     canonical = converter(
@@ -395,9 +557,9 @@ def test_compile_residual_applies_nonzero_standard_conversion_exactly_once(
     )
     monkeypatch.setattr(
         score_module,
-        "_resolve_feo_activity_standard",
-        lambda _engine, _sources: (
-            score_module._FeOActivityStandard(
+        "_resolve_activity_standard",
+        lambda _engine, _sources, *_args: (
+            score_module._ActivityStandard(
                 name="hand-value test",
                 offset_j_mol=Decimal("9701.7"),
             ),
@@ -415,3 +577,21 @@ def test_compile_residual_applies_nonzero_standard_conversion_exactly_once(
     assert residual.numeric is not None
     assert residual.numeric.operation.value == "dex"
     assert float(residual.numeric.value) == pytest.approx(0.3073, abs=0.00005)
+
+
+@pytest.mark.parametrize("temperature", ["1950", "2000", "2200"])
+@pytest.mark.parametrize("parent", ["FeO", "Na2O", "SiO2"])
+def test_vapour_range_scorer_offset_matches_shipped_liquid_pair(parent, temperature):
+    from openimcc.liquid_reference import parent_liquid_standard_offset
+
+    sources = _openimcc_sources(
+        pack_version=_OPENIMCC_DEFAULT_VERSION,
+        pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
+        condensate_digest=_CONDENSATE_DIGEST,
+    )
+    standard, refusal = score_module._resolve_activity_standard(
+        Engine.OPENIMCC, sources, parent, Decimal(temperature), Quantity.ACTIVITY
+    )
+    assert refusal is None
+    expected = parent_liquid_standard_offset(parent, float(temperature))
+    assert standard.offset_j_mol == Decimal(str(expected.value_J_per_mol))
