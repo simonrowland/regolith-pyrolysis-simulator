@@ -929,3 +929,30 @@ def test_chromium_activity_at_janaf_node() -> None:
     )
     comparison = fusion_comparison_reference(reference, engine=Engine.INTERNAL_ANALYTICAL)
     assert abs(comparison.value.point - Decimal("0.00319976444346428")) < Decimal("1e-16")
+
+
+def test_dimer_comparison_uses_parent_species_and_preserves_printed_point() -> None:
+    for printed, parent in (("CrO1.5", "Cr2O3"), ("AlO1.5", "Al2O3")):
+        solid = _omitted_solid(printed, Decimal("1800"), "not named", point="0.2")
+        liquid = replace(
+            solid, identity=F.activity_identity(formula=printed, component_basis=printed)
+        )
+        for reference in (solid, liquid):
+            comparison = fusion_comparison_reference(reference, engine=Engine.INTERNAL_ANALYTICAL)
+            assert comparison.identity.species.formula == parent
+            assert comparison.identity.reference_state.value.endmember.formula == parent
+            assert reference.identity.species.formula == printed
+            assert reference.value.point == Decimal("0.2")
+            assert any("offset_dex=-0.6989" in n.reason for n in comparison.notices)
+        assert comparison.value.point == Decimal("0.04")
+        gamma = replace(liquid, identity=replace(liquid.identity, quantity=Quantity.ACTIVITY_COEFFICIENT))
+        assert fusion_comparison_reference(gamma, engine=Engine.OPENIMCC) is gamma
+
+
+def test_zero_fusion_shift_breaks_chromium_pin(monkeypatch) -> None:
+    import pytest
+    from simulator.battery import score
+
+    monkeypatch.setattr(score, "_liquid_activity_from_solid", lambda point, *_a, **_kw: point)
+    with pytest.raises(AssertionError):
+        test_chromium_activity_at_janaf_node()

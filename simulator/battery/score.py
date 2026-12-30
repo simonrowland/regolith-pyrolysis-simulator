@@ -3381,10 +3381,20 @@ def _feo1_5_hematite_field_refusal(
     return None
 
 
+_DIMER_ACTIVITY_COMPONENTS = frozenset({"AlO1.5", "CrO1.5", "FeO1.5"})
+
+
 def _dimer_activity_reference(
     reference: Observation, identity: Identity, standard: StandardState
 ) -> Observation:
-    """Express the same pure-component activity per two one-cation units."""
+    """Express the same pure-component activity per two one-cation units.
+
+    Both chemical potentials (sample and pure standard) double per mole
+    of M2O3, so RT ln(a_parent) = 2 RT ln(a_single). Thus the dimensionless
+    activity squares and the signed shift in dex is log10(a_single).
+    CrO1.5 at 0.2 gives Cr2O3 at 0.04, AlO1.5 at 0.0253 gives 0.00064009.
+    This is not a gamma conversion because the mole fractions also change.
+    """
     from simulator.chemistry.structural_activity import normalize_formula_unit_moles
 
     parents, _ = normalize_formula_unit_moles({standard.endmember.formula: 1.0})
@@ -3392,9 +3402,26 @@ def _dimer_activity_reference(
     assert factor == 0.5 and reference.value.point is not None
     endmember = replace(standard.endmember, formula=formula)
     standard = replace(standard, endmember=endmember, component_basis=formula)
+    species = identity.species
+    assert species is not None
+    phase = phase_token(endmember)
+    notice = Notice(
+        kind=NoticeKind.DERIVATION_USES_COMPILATION,
+        affected_quantities=(Quantity.ACTIVITY,),
+        reason=(
+            f"activity formula unit {species.formula}({phase}) to {formula}({phase}); "
+            f"offset_dex={reference.value.point.log10()}"
+        ),
+        origin=reference.observation_id,
+        band="exact pure-component formula-unit change",
+    )
     return replace(
         reference,
-        identity=replace(identity, reference_state=State.of(standard)),
+        identity=replace(
+            identity, species=replace(species, formula=formula),
+            reference_state=State.of(standard),
+        ),
+        notices=union_notices(reference.notices, (notice,)),
         value=replace(reference.value, point=reference.value.point ** 2),
     )
 
@@ -3453,7 +3480,7 @@ def _decide_omitted_reference_polymorph(
     # FeO1.5 is hematite only inside the Fe-030/Fe-032 fO2 field; otherwise
     # the printed point is kept and the refusal names that field.
     mapped_from: str | None = None
-    if identity_axis == "reference_state" and formula in {"AlO1.5", "CrO1.5", "FeO1.5"}:
+    if identity_axis == "reference_state" and formula in _DIMER_ACTIVITY_COMPONENTS:
         if formula == "FeO1.5":
             field_refusal = _feo1_5_hematite_field_refusal(
                 reference, identity, temperature_K
@@ -5878,7 +5905,7 @@ def _fusion_comparison_bridge_block(
     in the owner; they are not these gates. The verdict still lets a
     temperature notice and an omitted-polymorph refusal run before the
     MAGEMin native return. After a rewrite that return is membership of the
-    rewritten formula, not this token: the printed species no longer matches.
+    rewritten formula, not the original endmember.
     """
 
     identity = reference.identity
@@ -5920,6 +5947,7 @@ def _fusion_comparison_bridge_block(
     # still blocks.
     if not (
         observed_reference_phase is Phase.CR
+        or (observed_reference_phase is Phase.L and formula in _DIMER_ACTIVITY_COMPONENTS)
         or _unprinted_pure_condensed_reference(standard_state.endmember)
         or (
             engine is Engine.MAGEMIN
@@ -6068,6 +6096,9 @@ def _fusion_comparison_reference_with_verdict(
                 None,
             )
 
+    if observed_reference_phase is Phase.L and formula in _DIMER_ACTIVITY_COMPONENTS:
+        return _dimer_activity_reference(reference, identity, standard_state), None
+
     temperature_K = temperature_of(identity)
     if temperature_K is None:
         if engine is None:
@@ -6169,9 +6200,9 @@ def _fusion_comparison_reference_with_verdict(
     if engine is Engine.MAGEMIN:
         from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
 
-        # AlO1.5 and CrO1.5 rewrite to Al2O3 and Cr2O3 while species stays
-        # on the printed formula. The block token is then "species", so it
-        # is not the native-absence test. Membership is.
+        # AlO1.5 and CrO1.5 rewrite to Al2O3 and Cr2O3 on the working
+        # observation. Check native support for that parent
+        # before indexing the table.
         native = MAGEMIN_NATIVE_MELT_ACTIVITIES.get(formula)
         if native is None:
             return reference, None
