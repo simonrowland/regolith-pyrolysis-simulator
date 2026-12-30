@@ -165,12 +165,14 @@ from simulator.battery.input_provenance import (
     printed_single_melt_evidence,
     single_phase_printed_bulk_policy,
 )
+from simulator.melt_backend.liquid_reference import (
+    _canonical_log10_activity, liquid_offset, melt_profile, single_cation_offset,
+)
 from simulator.physical_constants import (
     ATM_PA_DECIMAL,
     BAR_PA_DECIMAL,
-    GAS_CONSTANT,
-    _SECONDS_PER_MINUTE,
     GAS_CONSTANT_DECIMAL,
+    _SECONDS_PER_MINUTE,
     PA_PER_BAR,
 )
 
@@ -740,15 +742,12 @@ def _resolve_activity_standard(
         )
 
     import openimcc
-    from openimcc.gas import ImccGasTemperatureOutsideDomainError
     from openimcc.liquid_reference import (
         NoJANAFLiquidReference,
         feo_liquid_standard,
         parent_liquid_standard,
-        parent_liquid_standard_offset,
     )
     from openimcc.profiles import load_profile
-    from simulator.melt_backend.openimcc_bridge import _PACK_RESOURCE_NAMES, _load_pack
 
     origin = "openimcc.liquid_reference.parent_liquid_standard_offset"
 
@@ -811,14 +810,9 @@ def _resolve_activity_standard(
         else:
             version = _source_value(coefficient_sources, "openimcc-pack-version:")
             digest = _source_value(coefficient_sources, "openimcc-pack-digest:")
-            for name in _PACK_RESOURCE_NAMES:
-                pack = _load_pack(name)
-                if version == pack.version and digest == pack.binding_digest:
-                    if name != "default":
-                        # Alternate melts still use the battery's default gas table.
-                        profile = replace(load_profile("openimcc"), melt_pack=pack)
-                    break
-            else:
+            try:
+                profile = melt_profile(version, digest)
+            except LookupError:
                 return unverified({
                     "reason": "feo_activity_standard_not_declared" if parent == "FeO"
                     else "openimcc_activity_standard_not_declared",
@@ -841,36 +835,15 @@ def _resolve_activity_standard(
             "actual_condensate_table_digest": condensate_digest,
         })
 
-    explanation = ""
     try:
-        # Match the producer's declaration to a shipped FeO(l) row only
-        # after checking the auxiliary table identity used by the battery.
-        if parent == "FeO" and declared != feo_liquid_standard().standard_id:
-            profile = load_profile("published")
-            standard = feo_liquid_standard(profile)
-            if declared != standard.standard_id:
-                return unverified({
-                    "reason": "openimcc_liquid_standard_offset_unavailable",
-                    "parent": parent, "standard": declared,
-                })
-        try:
-            offset = parent_liquid_standard_offset(parent, float(temperature_K), profile)
-        except ImccGasTemperatureOutsideDomainError as exc:
-            if not standard.certified_T_K:
-                raise
-            low, high = standard.certified_T_K
-            edge, step = (low, 1.0) if temperature_K < low else (high, -1.0)
-            # One kelvin into the certified window gives the local slope
-            # in J/(mol K). Extend that tangent only on a typed domain gap.
-            anchor = parent_liquid_standard_offset(parent, edge, profile)
-            inner = parent_liquid_standard_offset(parent, edge + step, profile)
-            slope = (inner.value_J_per_mol - anchor.value_J_per_mol) / step
-            offset = replace(
-                anchor,
-                value_J_per_mol=anchor.value_J_per_mol + slope * (float(temperature_K) - edge),
-                authority="extrapolated",
-            )
-            explanation = f" (linear extension from {edge:g} K: {exc})"
+        standard, offset, explanation = liquid_offset(
+            parent, temperature_K, profile, standard, declared
+        )
+    except LookupError:
+        return unverified({
+            "reason": "openimcc_liquid_standard_offset_unavailable",
+            "parent": parent, "standard": declared,
+        })
     except (KeyError, openimcc.ImccRefusal, OSError, RuntimeError, ValueError) as exc:
         return unverified({
             "reason": "openimcc_liquid_standard_offset_unavailable",
@@ -902,30 +875,6 @@ def _resolve_activity_standard(
     return _ActivityStandard(
         standard.standard_id, Decimal(str(offset.value_J_per_mol)), notice
     ), None
-
-
-def _canonical_log10_activity(
-    log10_engine_activity: Decimal,
-    temperature_K: Decimal,
-    offset_j_mol: Decimal,
-) -> Decimal:
-    """Convert activity or gamma on the scored formula unit to its JANAF basis."""
-
-    if offset_j_mol == 0:
-        return log10_engine_activity
-    # Premise: μ = μ° + RT ln a for the same chemical potential. With
-    # offset = G°(liquid | engine) - G°(liquid | JANAF), equating the two
-    # μ values gives ln(a_canon) = ln(a_engine) + offset/(RT), then dividing
-    # by ln(10) gives log10(a_canon) = log10(a_engine) + offset/(RT ln 10).
-    # Unit check: J/mol divided by (J/(mol K) × K × ln 10) is dimensionless;
-    # the ln-to-log10 conversion is the explicit ln(10) divisor. Sanity:
-    # FeO +9438.6 J/mol at 1673.15 K gives +0.295 dex.
-    denominator = (
-        Decimal(str(GAS_CONSTANT))
-        * temperature_K
-        * Decimal(10).ln()
-    )
-    return log10_engine_activity + offset_j_mol / denominator
 
 
 def _canonicalize_activity_prediction(
@@ -988,11 +937,7 @@ def _canonicalize_activity_prediction(
         return prediction, None
     offset = standard.offset_j_mol
     if formula != parent and prediction.engine is Engine.OPENIMCC:
-        from simulator.chemistry.melt_activity import MELT_OXIDE_CATIONS_PER_FORMULA
-
-        # The package reports J/mol of parent oxide. NaO0.5 has half a
-        # Na2O formula unit, so both log(a) and log(gamma) shift by half.
-        offset /= Decimal(str(MELT_OXIDE_CATIONS_PER_FORMULA[parent]))
+        offset = single_cation_offset(parent, offset)
     log10_canonical = _canonical_log10_activity(
         prediction.value.log10(),
         temperature_K,
