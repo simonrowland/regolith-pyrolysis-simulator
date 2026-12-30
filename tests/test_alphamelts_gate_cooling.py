@@ -908,3 +908,63 @@ def test_engine_worker_timeout_outside_planner_keeps_its_row(
     assert 'engine_worker_timeout' in attempt['reason']
     assert 'gate_provider_step_down' not in attempt['diagnostic']
     assert record['gate_provider_step_down']['realized_provider'] is None
+
+
+@pytest.mark.parametrize('primary_timeout', [False, True])
+def test_gate_retry_follows_declared_provider_timeout(
+    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data, primary_timeout,
+):
+    from tests.chemistry.test_declared_liquid_fraction_provider import _sim
+    from tests.chemistry.test_evaporation_freeze_gate import (
+        _lunar_composition_projected_diagnostic,
+    )
+
+    sim = _sim('magemin', vapor_pressure_data, feedstocks_data, setpoints_data)
+    sim._register_freeze_gate_liquid_fraction_providers()
+    magemin, alpha = sim._chem_registry.gate_provider_order
+    projected, _ = _lunar_composition_projected_diagnostic(sim)
+    calls = []
+
+    def timeout(request):
+        return IntentResult(
+            intent=request.intent, status='not_converged',
+            diagnostic={'backend_status_reason': 'engine_worker_timeout'},
+        )
+
+    def primary(request):
+        calls.append('magemin')
+        if len(calls) == 1:
+            return IntentResult(
+                intent=request.intent, status='ok',
+                diagnostic={'solidus_T_C': 1000, 'liquidus_T_C': 1300},
+            )
+        if primary_timeout:
+            return timeout(request)
+        return IntentResult(
+            intent=request.intent, status='out_of_domain',
+            diagnostic={**projected, 'solidus_T_C': 1100, 'liquidus_T_C': 1600},
+        )
+
+    def alternate(request):
+        calls.append('alphamelts')
+        return timeout(request)
+
+    monkeypatch.setattr(magemin, 'dispatch', primary)
+    monkeypatch.setattr(alpha, 'dispatch', alternate)
+    previous = sim._freeze_gate_curve_record()['curve']
+    assert previous['liquidus_T_C'] == 1300
+    curve = sim._freeze_gate_curve_from_gate_dispatch([], fO2_log=sim._freeze_gate_liquidus_fO2_log(
+        sim._current_melt_redox_fO2_log(),
+    ))
+    attempts = curve['gate_provider_step_down']['failed_providers']
+    assert attempts[1]['provider'] == 'alphamelts-diagnostic'
+    assert 'engine_worker_timeout' in attempts[1]['reason']
+    if primary_timeout:
+        assert calls[1:] == ['magemin', 'alphamelts'] * 2
+        assert curve['gate_provider_refusal']['qualification'] == 'held_last_good_curve'
+        assert curve['liquidus_T_C'] == previous['liquidus_T_C']
+    else:
+        assert calls[1:] == ['magemin', 'alphamelts']
+        assert 'environment_retries' not in curve
+        assert 'gate_provider_refusal' not in curve
+        assert curve['liquidus_T_C'] == 1600
