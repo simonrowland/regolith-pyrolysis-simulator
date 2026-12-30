@@ -5862,28 +5862,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             fO2_log=redox_key_fO2_log,
             **redox_state_kwargs,
         )
-        magemin_domain_identity = getattr(
-            self,
-            '_freeze_gate_current_magemin_domain_identity',
-            None,
-        )
-        magemin_identity_reusable = (
-            self._liquid_fraction_provider != 'magemin'
-            or (
-                magemin_domain_identity is not None
-                and magemin_domain_identity.reusable
-            )
-        )
         cache = getattr(self, '_freeze_gate_liquid_fraction_cache', None)
         curve = cache.get('curve') if isinstance(cache, dict) else None
         cache_notices = cache.get('repair_notices') if isinstance(cache, dict) else None
         record = None
         unrecorded_law_disclosures = False
         cache_hit = bool(
-            magemin_domain_reason is None
-            and magemin_identity_reusable
-            and isinstance(cache, dict)
+            isinstance(cache, dict)
             and cache.get('key') == key
+            and self._freeze_gate_memo_domain_allows(
+                magemin_domain_reason, redox_state, curve,
+                cache.get('provider_outcome'),
+            )
             and cache.get('disposition') in {'live', 'memo-hit'}
             and isinstance(curve, Mapping)
             and gate_curve_memo_is_cacheable(
@@ -5934,16 +5924,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             None,
         )
         core_memo_hit = False
-        if (
-            curve is None
-            and magemin_domain_reason is None
-            and magemin_identity_reusable
-            and isinstance(memo, dict)
-        ):
+        if curve is None and isinstance(memo, dict):
             memoized_record = memo.get(key)
             if (
                 isinstance(memoized_record, Mapping)
                 and isinstance(memoized_record.get('curve'), Mapping)
+                and self._freeze_gate_memo_domain_allows(
+                    magemin_domain_reason, redox_state, memoized_record['curve'],
+                    memoized_record.get('provider_outcome'),
+                )
                 and memoized_record.get('disposition') in {'live', 'memo-hit'}
                 and gate_curve_memo_is_cacheable(
                     self,
@@ -6084,8 +6073,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             for notice in cache_notices or ():
                 record_repair_notice(self, notice)
         cache_eligible = (
-            magemin_identity_reusable
-            and not core_memo_hit
+            not core_memo_hit
+            and self._freeze_gate_memo_domain_allows(
+                magemin_domain_reason, redox_state, normalized_curve,
+                normalized_record.get('provider_outcome'),
+            )
             and gate_curve_memo_is_cacheable(
                 self,
                 normalized_curve,
