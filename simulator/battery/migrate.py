@@ -27010,8 +27010,12 @@ class Migrator:
             return point_conditions, facts, used_fallback, facts
         printed_facts = facts
         merged = dict(point_conditions or {})
-        if facts.log_fO2 is not None and "fO2_log" not in merged:
-            merged["fO2_log"] = facts.log_fO2
+        if facts.log_fO2 is not None:
+            log = merged.setdefault("fO2_log", facts.log_fO2)
+            if facts.log_fO2_reference_Pa != _BAR_PA:
+                merged["fO2_log_reference_Pa"] = Located(
+                    State.of(facts.log_fO2_reference_Pa), locator=log.locator
+                )
         if (
             facts.oxygen_partial_pressure_Pa is not None
             and "fO2_Pa" not in merged

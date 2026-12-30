@@ -16,7 +16,7 @@ from simulator.battery.enums import (
     ValueKind,
 )
 from simulator.battery.identity import ValenceBasis, profile_for
-from simulator.battery.migrate import Migrator, _log_fO2_to_pa
+from simulator.battery.migrate import Migrator, _log_fO2_to_pa, wt_pct_to_mole_fraction
 from tools.validate_literature_extracts import check_all_fidelity_samples_match
 
 
@@ -53,12 +53,6 @@ def _render_pins(document: dict) -> None:
     assert len(wet) == 6
     assert len(moss) == 6
     assert table2[0]["sample_code_as_published"] == "CASIF5"
-    for index in (58, 67):
-        assert table2[index]["sample_code_as_published"] == "MASVIIF5"
-    for index in (58, 67):
-        assert table2[index]["sample_code_as_published"] == "MASVIIF5"
-    for index in (58, 67):
-        assert table2[index]["sample_code_as_published"] == "MASVIIF5"
     for index in (58, 67):
         assert table2[index]["sample_code_as_published"] == "MASVIIF5"
     assert table2[0]["value_as_published"] == "0.556"
@@ -156,6 +150,13 @@ def test_mysen_isolated_migration_preserves_rows_conditions_and_identity() -> No
     )
 
     points = _source_observations(source)["mysen_1985_table2_mossbauer_fe3_sumfe"]["values"]["points"]
+    # Table 3 CAS IV and Figure 2 CAS I and MAS I, after adding 5 wt% Fe2O3.
+    charges = {
+        "CASIVF5": {"CaO": "30.969653", "Al2O3": "19.113186", "SiO2": "44.917161", "Fe2O3": "5"},
+        "CASIF5": {"CaO": "9.5", "Al2O3": "5.795", "SiO2": "79.705", "Fe2O3": "5"},
+        "MASIF5": {"MgO": "7.125", "Al2O3": "6.46", "SiO2": "81.415", "Fe2O3": "5"},
+    }
+    assert charges.keys() <= {p["sample_code_as_published"] for p in points}
     for row, point in zip(table2, points, strict=True):
         assert row.evidence.class_.value is EvidenceClass.MEASURED_REDUCED
         assert row.identity.temperature_K.is_value
@@ -187,6 +188,9 @@ def test_mysen_isolated_migration_preserves_rows_conditions_and_identity() -> No
             composition = conditions["composition"]
             assert composition.state.value == row.identity.composition.value
             assert composition.state.value.basis == "derived_composition"
+            if code in charges:
+                expected = wt_pct_to_mole_fraction({k: Decimal(v) for k, v in charges[code].items()})
+                assert dict(composition.state.value.components) == dict(expected.components)
             assert composition.locator.page in (3, 9)
             assert "Assumptions:" in composition.locator.note
             assert "Pt wire" in composition.locator.note

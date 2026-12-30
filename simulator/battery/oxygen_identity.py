@@ -23,7 +23,7 @@ from typing import Any, Mapping, Sequence
 from simulator.battery.decimal_tokens import decimal_token as _dec_str
 from simulator.battery.enums import ValueKind
 from simulator.battery.records import Located, Value
-from simulator.physical_constants import ATM_PA_DECIMAL, BAR_PA_DECIMAL
+from simulator.physical_constants import BAR_PA_DECIMAL
 
 # 1 bar = 1e5 Pa exactly. An atmosphere frame passes 101325 Pa instead.
 BAR_PA = BAR_PA_DECIMAL
@@ -73,23 +73,18 @@ def _oxygen_pressure_point(located: object) -> Decimal | None:
 
 def _printed_oxygen_input(observation: object) -> tuple[Decimal, Decimal] | None:
     """Return (log10 bar, exact Pa) for a printed point, without rounding through float."""
-    located = (getattr(observation, "point_conditions", None) or {}).get("fO2_log")
+    conditions = getattr(observation, "point_conditions", None) or {}
+    located = conditions.get("fO2_log")
     log = _oxygen_pressure_point(located)
     if log is None or located.inference is not None:
         return None
-    # Migration retains x = log10(f/P0) on the point and P0 * 10**x in
-    # identity.fO2_Pa. Located has no units field. Accept a non-bar frame
-    # only on exact agreement with that conversion. A conflicting pressure
-    # must still fail comparison, so never just copy the reference identity.
-    # log10(f/bar) = x + log10(P0 / bar), e.g. -2 atm -> 0.0101325 bar.
-    state = getattr(getattr(observation, "identity", None), "fO2_Pa", None)
-    bar_pressure = log10_fo2_to_pa(log)
-    if state is not None and state.is_value and state.value != bar_pressure:
-        for reference in (ATM_PA_DECIMAL, Decimal(1)):
-            pressure = log10_fo2_to_pa(log, reference)
-            if pressure == state.value:
-                return log + (reference / BAR_PA).log10(), pressure
-    return log, bar_pressure
+    # For x = log10(f/P0), log10(f/bar) = x + log10(P0/bar).
+    # Only non-bar logs carry P0. Compute Pa directly from x so a rounded
+    # or conflicting comparison pressure can never select the command.
+    reference = _oxygen_pressure_point(conditions.get("fO2_log_reference_Pa"))
+    if reference is None:
+        return log, log10_fo2_to_pa(log)
+    return log + (reference / BAR_PA).log10(), log10_fo2_to_pa(log, reference)
 
 
 def _gas_mixture_evaluation_temperature(

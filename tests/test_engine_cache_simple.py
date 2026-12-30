@@ -189,6 +189,7 @@ def test_internal_analytical_backend_hits_before_its_nested_engine_call(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from simulator.diagnostic_helpers.binary_pot_battery import (
+        PO2_COMMANDED,
         _call_cached_backend_equilibrate,
     )
     from simulator.melt_backend.base import _call_with_hard_timeout
@@ -213,11 +214,14 @@ def test_internal_analytical_backend_hits_before_its_nested_engine_call(
         )
         return SimpleNamespace(status="ok", liquid_fraction=1.0, activity_coefficients={"FeO": nested["answer"]})
 
-    for _ in range(2):
-        assert _call_cached_backend_equilibrate(handle, {}, solve).activity_coefficients == {"FeO": 7}
+    for pressure in (0.01, 0.0101325):
+        kwargs = {"po2_request": Po2Request(mode=PO2_COMMANDED, po2_bar=pressure)}
+        for _ in range(2):
+            cell = _call_cached_backend_equilibrate(handle, kwargs, solve)
+            assert cell.activity_coefficients == {"FeO": 7}
     counts = _engine_cache_counters(reset=True)
-    assert counts["internal-analytical"]["hits"] == 1
-    assert counts["internal-analytical"]["stores"] == 1
+    assert counts["internal-analytical"]["hits"] == 2
+    assert counts["internal-analytical"]["stores"] == 2
     assert counts.get("openimcc", {}) == {}
 
 

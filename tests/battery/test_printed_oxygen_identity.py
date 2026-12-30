@@ -26,6 +26,8 @@ from simulator.battery.migrate import (
     _BOUNDED_FO2_REASON,
     _band_text,
     _log_fO2_to_pa,
+    observation_from_plain,
+    to_plain,
 )
 from simulator.battery.records import Located, Value
 from simulator.chemistry.fo2_buffers import evaluate_buffer
@@ -251,6 +253,13 @@ def test_printed_log_frame_reaches_engine_and_comparison(tmp_path, units, expect
         },
     )
     row = _logged(result, Quantity.ACTIVITY, "-2")
+    row = observation_from_plain(to_plain(row))
+    reference = row.point_conditions.get("fO2_log_reference_Pa")
+    if units == "log10(bar)":
+        assert reference is None
+    else:
+        assert reference.state.value == Decimal(expected_pa) * 100
+        assert reference.locator == row.point_conditions["fO2_log"].locator
     experiment = result.experiments[row.experiment_id]
     command, identity, notice = _phase_fo2_input(
         row.identity, row, experiment, _bench(),
@@ -531,6 +540,7 @@ def test_activity_buffer_offset_uses_canonical_qfm(tmp_path: Path) -> None:
         },
     )
     observation = _activity_control(result, "FMQ+2.7")
+    assert "fO2_log_reference_Pa" not in observation.point_conditions
     _assert_buffer_conversion(
         observation,
         buffer="QFM",
