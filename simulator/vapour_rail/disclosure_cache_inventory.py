@@ -1735,6 +1735,16 @@ def classify_controller_cache_line(
                 "ScoreContext caches the reality-panel source identity index, not a chemistry result.",
                 None,
             )
+    if path == "simulator/battery/reality_panel.py" and stripped == "@cached_property":
+        source = lines
+        if source is None:
+            source = (_repo_root() / path).read_text(encoding="utf-8").splitlines()
+        if _def_after(source, lineno - 1) == "_vapour_aliases":
+            return (
+                "inert",
+                "The identity resolver caches pin aliases and their literature sources, not a chemistry result.",
+                None,
+            )
 
     if path == "simulator/optimize/physics.py" and re.search(
         r"\bshared_cache\s*(?::|=)", text
