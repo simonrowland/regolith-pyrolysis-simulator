@@ -511,7 +511,6 @@ def test_repo_hybrid_index_count_pins_match_green_plus_stack_deltas() -> None:
     )
     excluded_extracts = {
         "bencze-yazhenskikh-2016-table-s1-k.yaml",
-        "dahl-2006-isij-46-614_origin.yaml",
     }
     assert excluded_extracts <= extract_census.keys()
     dahl = yaml.safe_load(
@@ -519,8 +518,7 @@ def test_repo_hybrid_index_count_pins_match_green_plus_stack_deltas() -> None:
          "dahl-2006-isij-46-614_origin.yaml").read_text(encoding="utf-8")
     )
     assert dahl["review_status"] == "draft" and dahl["species"] == {}
-    # The Bencze supplementary table uses literature_extract_table.v1. The
-    # Dahl draft was added after green and is awaiting the train's INDEX rebuild.
+    # The Bencze supplementary table uses literature_extract_table.v1.
     expected_extracts = {
         path: source_id
         for path, source_id in extract_census.items()
@@ -566,7 +564,7 @@ def test_repo_hybrid_index_count_pins_match_green_plus_stack_deltas() -> None:
         source_id: indexed_sidecar_gaps[source_id]["missing_fields"]
         for source_id in t1880_source_ids
     } == expected_sidecar_gaps
-    assert counts["sources"] == 873
+    assert counts["sources"] == 874
     # PDF status of every source with extracts, compared by source id against
     # a checked-in manifest so a changed status is named, and the
     # extracts_without_pdf count is pinned to that independent expectation
@@ -579,9 +577,6 @@ def test_repo_hybrid_index_count_pins_match_green_plus_stack_deltas() -> None:
     expected_pdf_status = load_named_manifest(
         REPO_ROOT / "tests" / "manifests" / "literature_source_pdf_status.jsonl"
     )
-    # d-255/d-282 assign INDEX regeneration to the train. The committed index
-    # is green's until that rebuild; Dahl is a new draft source in this stack.
-    expected_pdf_status.pop("dahl-2006-isij-46-614_origin", None)
     assert_named_rows(
         indexed_pdf_status,
         expected_pdf_status,
