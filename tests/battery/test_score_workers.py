@@ -319,6 +319,8 @@ def test_dirty_process_pickles_the_prepared_run_once_and_spawns(
     import simulator.battery.score as score_mod
     from simulator.battery import score_run
 
+    # A cold parsed-YAML cache also calls pickle.dump; count only the score hand-off.
+    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE", "off")
     context = _worker_fixture(experiment_count=4)
     captured: dict[str, object] = {}
     dumped: list[str] = []
