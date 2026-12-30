@@ -5988,7 +5988,8 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   measured 15859 total: 614 additions (228 Jung, 60 Morizane, 326 Park),
 #   no removed baseline keys, and no source ids outside those three.
 #   + 1160 Cengizler Table X CSV pins (six per row except four illegible ratios/basicities).
-_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 17019
+#   +    3 Gaillard Table 4 and 5 cells (7/2, 9/2-gl and 4/8).
+_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 17022
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -16955,8 +16956,9 @@ def test_gaillard_iron_addition_notice_names_the_omitted_default_and_feot_basis(
                     added_points.append((species, source_row, point))
                 elif str(products).startswith("#"):
                     glass_only_points.append((species, source_row, point))
-    assert len(added_points) == 60
-    assert len(glass_only_points) == 36
+    # Table 4 activities plus the Table 5 redox samples with known charges.
+    assert len(added_points) == 60 + 20
+    assert len(glass_only_points) == 36 + 22
 
     result = _migrate_real_extract(tmp_path / "current", name, extract_doc=doc)
     assert result.validation is not None

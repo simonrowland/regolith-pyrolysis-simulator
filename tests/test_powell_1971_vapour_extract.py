@@ -4,6 +4,7 @@ from pathlib import Path
 
 import yaml
 
+from simulator.battery.migrate import torr_to_pa
 from tests.battery import factories
 
 
@@ -22,7 +23,7 @@ def test_powell_1971_vapour_rows_and_schema_gap_set() -> None:
     migrator.finalize()
     observations = migrator.result.observations
     assert len(observations) == 290
-    assert len(migrator.result.queue) == 643
+    assert len(migrator.result.queue) == 292
     assert not [
         issue
         for issue in migrator.result.validation.issues
@@ -53,7 +54,6 @@ def test_powell_1971_vapour_rows_and_schema_gap_set() -> None:
         for family in extract["species"].values()
         for row in family["observations"]
         if row["values"]["quantity"] in {
-            "apparent_knudsen_pressure_assumed_mw",
             "torsion_effusion_total_pressure",
             "vaporisation_enthalpy_per_mole_gas_unresolved_reaction",
             "quoted_salt_vapour_pressure_unresolved_gas_species",
@@ -61,7 +61,23 @@ def test_powell_1971_vapour_rows_and_schema_gap_set() -> None:
         }
     }
     assert quantity_unknown == expected_unknown
-    assert len(quantity_unknown) == 167
+    assert len(quantity_unknown) == 50
+    apparent = [
+        row for row in observations.values()
+        if row.observation_id.endswith("_apparent_knudsen_pressure")
+    ]
+    assert len(apparent) == 117
+    for row in apparent:
+        assert row.identity.quantity.value == "p_partial"
+        assert row.identity.species.phase.value == "g"
+        assert row.value.point is not None and row.identity.temperature_K.is_value
+        assert any(
+            n.stated_default and "Apparent Knudsen" in n.reason
+            and n.stated_default.assumed_value == f"{row.identity.species.formula}(g)"
+            for n in row.notices
+        )
+    first = observations[f"{EXTRACT.stem}::powell_1971_t01_r02_apparent_knudsen_pressure"]
+    assert first.value.point == torr_to_pa("7.37e-4")
     species_absent = {
         observation_id
         for observation_id, observation in observations.items()
@@ -81,9 +97,7 @@ def test_powell_1971_vapour_rows_and_schema_gap_set() -> None:
         f"{EXTRACT.stem}::{observation_id}"
         for observation_id in (
             "powell_1971_t01_r05_mass_loss_rate",
-            "powell_1971_t01_r05_apparent_knudsen_pressure",
             "powell_1971_t01_r13_mass_loss_rate",
-            "powell_1971_t01_r13_apparent_knudsen_pressure",
             "powell_1971_p101_r04_dissociation_and_kp",
             "powell_1971_p101_r05_dissociation_and_kp",
         )
