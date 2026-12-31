@@ -616,10 +616,7 @@ def test_di_donato_pure_phases_and_chromium_input_caveat() -> None:
     chromium = 0
     for row in rows:
         oxide = row.identity.reference_state.value.endmember
-        if oxide.formula == "MnO":
-            assert oxide.phase.is_unknown
-            continue
-        assert oxide.phase.value.value == {"FeO": "l", "Cr2O3": "cr"}[oxide.formula]
+        assert oxide.phase.value.value == {"FeO": "l", "MnO": "cr", "Cr2O3": "cr"}[oxide.formula]
         if oxide.formula == "Cr2O3":
             chromium += 1
             assert any(

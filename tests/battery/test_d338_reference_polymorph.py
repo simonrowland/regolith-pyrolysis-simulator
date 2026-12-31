@@ -693,7 +693,7 @@ def test_unprinted_pure_oxide_infers_solid_or_liquid_at_T() -> None:
     assert compared.value.point == na2o.value.point
     assert _near_melting(compared) is None
 
-    mno = _printed_activity(
+    mno = _without_reference_phase(
         "di-donato-granati-2000.yaml",
         "di_donato_2000_t4_slag1_r1",
         "0.034",
@@ -767,7 +767,7 @@ def test_liquid_activity_conversion_sign_pins_mno_magnitude() -> None:
     a_s*exp(-dG/RT). The notice field is not the expected value.
     """
 
-    mno = _printed_activity(
+    mno = _without_reference_phase(
         "di-donato-granati-2000.yaml",
         "di_donato_2000_t4_slag1_r1",
         "0.034",
@@ -801,7 +801,7 @@ def test_enthalpy_estimate_near_melting_names_the_cited_marker() -> None:
     is pinned on the Shornikov SiO2 row in the margin test.
     """
 
-    mno = _printed_activity(
+    mno = _without_reference_phase(
         "di-donato-granati-2000.yaml",
         "di_donato_2000_t4_slag1_r1",
         "0.034",

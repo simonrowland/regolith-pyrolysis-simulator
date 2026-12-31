@@ -737,7 +737,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: &ref_MnO {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: value, value: cr}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: true, inference: "Infer the stable pure phase at 1600 C from Step 1 (pure oxide at unit activity equilibrated with Pt and gas) and the pure-oxide standard state captions. The phase is not printed."}
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 3.4e-2, MnO_mass_percent: 1.0, base_slag_id: 1}
       point_conditions:
@@ -755,7 +755,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 7.8e-2, MnO_mass_percent: 2.4, base_slag_id: 1}
       point_conditions:
@@ -773,7 +773,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.6e-1, MnO_mass_percent: 5.4, base_slag_id: 1}
       point_conditions:
@@ -791,7 +791,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 3.4e-1, MnO_mass_percent: 12.5, base_slag_id: 1}
       point_conditions:
@@ -809,7 +809,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 5.8e-2, MnO_mass_percent: 1.8, base_slag_id: 1}
       point_conditions:
@@ -827,7 +827,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 9.0e-2, MnO_mass_percent: 2.8, base_slag_id: 1}
       point_conditions:
@@ -845,7 +845,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 6.0e-2, MnO_mass_percent: 1.8, base_slag_id: 2}
       point_conditions:
@@ -863,7 +863,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 5.9e-2, MnO_mass_percent: 1.8, base_slag_id: 2}
       point_conditions:
@@ -881,7 +881,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 5.9e-2, MnO_mass_percent: 1.7, base_slag_id: 2}
       point_conditions:
@@ -899,7 +899,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 5.4e-2, MnO_mass_percent: 1.7, base_slag_id: 3}
       point_conditions:
@@ -917,7 +917,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 6.1e-2, MnO_mass_percent: 1.7, base_slag_id: 4}
       point_conditions:
@@ -935,7 +935,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 6.2e-2, MnO_mass_percent: 1.7, base_slag_id: 4}
       point_conditions:
@@ -953,7 +953,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 6.3e-2, MnO_mass_percent: 1.7, base_slag_id: 4}
       point_conditions:
@@ -971,7 +971,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.7e-2, MnO_mass_percent: 0.7, base_slag_id: 5}
       point_conditions:
@@ -989,7 +989,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 5.8e-2, MnO_mass_percent: 1.6, base_slag_id: 5}
       point_conditions:
@@ -1007,7 +1007,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.7e-1, MnO_mass_percent: 5.1, base_slag_id: 5}
       point_conditions:
@@ -1025,7 +1025,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 3.5e-1, MnO_mass_percent: 12.3, base_slag_id: 5}
       point_conditions:
@@ -1043,7 +1043,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.8e-2, MnO_mass_percent: 0.7, base_slag_id: 6}
       point_conditions:
@@ -1061,7 +1061,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 3.4e-2, MnO_mass_percent: 0.9, base_slag_id: 6}
       point_conditions:
@@ -1079,7 +1079,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.6e-1, MnO_mass_percent: 4.6, base_slag_id: 6}
       point_conditions:
@@ -1097,7 +1097,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 3.5e-2, MnO_mass_percent: 0.9, base_slag_id: 7}
       point_conditions:
@@ -1115,7 +1115,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.1e-1, MnO_mass_percent: 3.0, base_slag_id: 7}
       point_conditions:
@@ -1133,7 +1133,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.0e-1, MnO_mass_percent: 5.7, base_slag_id: 7}
       point_conditions:
@@ -1151,7 +1151,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.7e-1, MnO_mass_percent: 8.3, base_slag_id: 7}
       point_conditions:
@@ -1169,7 +1169,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 4.2e-1, MnO_mass_percent: 14.5, base_slag_id: 7}
       point_conditions:
@@ -1187,7 +1187,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 3.7e-2, MnO_mass_percent: 0.9, base_slag_id: 8}
       point_conditions:
@@ -1205,7 +1205,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.0e-1, MnO_mass_percent: 2.8, base_slag_id: 8}
       point_conditions:
@@ -1223,7 +1223,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.5e-1, MnO_mass_percent: 7.2, base_slag_id: 8}
       point_conditions:
@@ -1241,7 +1241,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: false}
+      standard_state: *ref_MnO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 4.1e-1, MnO_mass_percent: 13.5, base_slag_id: 8}
       point_conditions:
