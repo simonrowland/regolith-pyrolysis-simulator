@@ -3476,11 +3476,89 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         return reservoir
 
+    def _settle_outflow_oxygen(self, same_hour_inlet_o2_mol: float) -> None:
+        surface = self._surface_backpressure_diagnostic
+        q = surface['balance_flux_kg_hr'].get('O2', 0.) / OXYGEN_MOLAR_MASS_KG_PER_MOL
+        cover = self.overhead_model.surface_cover_partials_Pa(self.melt).get('O2', 0.)
+        interface = surface.get(
+            'interface_oxygen_Pa', self._surface_backpressure_partials_Pa.get('O2', cover),
+        )
+        reservoir = self.melt.oxygen_reservoir
+        T_K = self.melt.temperature_C + 273.15
+        gate = self._resolved_melt_redox_gate_authority()
+        base, reference = self._melt_fO2_reference_state_at_temperature(
+            T_K, gate_authority=gate,
+        )
+        capacity = self._melt_redox_source_capacity_mol_per_ln_fO2(
+            fO2_log=base, T_K=T_K, gate_authority=gate,
+        )
+        reservoir.melt_redox_capacity_mol_per_ln_fO2 = capacity
+        alpha = self._oxygen_exchange_fraction(reservoir, T_K)
+        gas = self._overhead_holdup_mol().get('O2', 0.)
+        iron = self.atom_ledger.mol_by_account('process.cleaned_melt')
+
+        # Only the source contribution to interface pressure scales with
+        # remaining flow. At q=0 the cover alone sets p [Pa]. Integrating
+        # passive exchange for 1 h gives U=C_m alpha ln(p/f) [mol O2].
+        # Bisect the increasing residual on the physically funded interval:
+        # 0.1 mol Fe2O3 can supply at most 0.05 mol O2. A root outside
+        # the interval settles at the corresponding exhausted stock.
+        def pressure(u):
+            return cover + (interface - cover) * (1 - u / q) if q else cover
+
+        low = -iron.get('Fe2O3', 0.) / 2
+        high = min(gas, iron.get('FeO', 0.) / 4)
+        floor = self._oxygen_numerical_floor_bar()
+        ln_f = base * math.log(10.)
+        for _ in range(80):
+            u = (low + high) / 2
+            if u == low or u == high:
+                break
+            log_ratio = math.log(max(floor, pressure(u) / PA_PER_BAR)) - ln_f
+            if u < capacity * alpha * log_ratio:
+                low = u
+            else:
+                high = u
+        uptake = (low + high) / 2 if capacity > OXYGEN_RESERVOIR_NOOP_MOL else 0.
+        diagnostic = self._apply_fe_redox_respeciation(
+            outflow_uptake_mol=uptake, update_reservoir_state=False, gate_authority=gate,
+        )
+        applied = diagnostic.get('o2_debit_mol', 0.) - diagnostic.get('o2_credit_mol', 0.)
+        if applied:
+            reservoir.melt_intrinsic_fO2_log = base + applied / (capacity * math.log(10.))
+            reservoir.reference_T_K = reference
+            reservoir.exchange_transition_name = diagnostic['transition_name']
+            reservoir.exchange_o2_mol = -applied
+            reservoir.exchange_o2_kg = -applied * OXYGEN_MOLAR_MASS_KG_PER_MOL
+            reservoir.exchange_direction = 'headspace_to_melt' if applied > 0 else 'melt_to_headspace'
+            self._sync_oxygen_reservoir_mirror()
+            diagnostic['ferric_divergence_after'] = self._ledger_ferric_fraction_diagnostic()
+            reservoir.ferric_divergence = dict(diagnostic['ferric_divergence_after'])
+        diagnostic.update(
+            released_o2_mol=q, melt_o2_uptake_mol=applied,
+            interface_oxygen_Pa=interface, post_uptake_oxygen_Pa=pressure(applied),
+            same_hour_inlet_o2_mol=same_hour_inlet_o2_mol,
+            committed_overhead_o2_before_respeciation_mol=gas,
+        )
+        self._fe_redox_respeciation_diagnostics_this_hr[-1] = dict(diagnostic)
+        if diagnostic.get('reason') or applied > 0.:
+            self._redox_source_notices_this_hr.append({
+                'kind': 'melt_o2_uptake_withheld' if not applied else 'melt_o2_uptake',
+                'reason': diagnostic.get('reason', 'evaporation_priced_before_uptake'),
+                'message': 'Evaporation uses interface O2 before uptake. At high U/q, '
+                           'Fe and SiO may be understated by at most sqrt(p_int/p(U)).',
+            })
+
     def _settle_evaporative_redox_after_batch(
         self,
         *,
         same_hour_inlet_o2_mol: float,
     ) -> None:
+        if self._uses_surface_outflow() and self._surface_backpressure_diagnostic.get(
+            'committed_flux_balance'
+        ):
+            self._settle_outflow_oxygen(same_hour_inlet_o2_mol)
+            return
         # Parent/shared-O2 caps reserve inventory for the whole carrier batch.
         # Only after every carrier commits may Fe re-speciation consume FeO.
         reservoir = self.melt.oxygen_reservoir
@@ -7839,6 +7917,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         oxygen_source: str = FE_REDOX_OXYGEN_SOURCE_OVERHEAD,
         fO2_log_override: Optional[float] = None,
         internal_o2_capacity_mol: Optional[float] = None,
+        outflow_uptake_mol: float | None = None,
         update_reservoir_state: bool = True,
         gate_authority: _MeltRedoxGateAuthority | object = (
             _RESOLVE_MELT_REDOX_GATE_AUTHORITY
@@ -7854,6 +7933,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         oxygen_source = str(oxygen_source or FE_REDOX_OXYGEN_SOURCE_OVERHEAD)
         if (
             oxygen_source == FE_REDOX_OXYGEN_SOURCE_OVERHEAD
+            and outflow_uptake_mol is None
             and abs(self.melt.oxygen_reservoir.exchange_o2_mol)
             > OXYGEN_RESERVOIR_NOOP_MOL
         ):
@@ -7955,6 +8035,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             'oxygen_source': oxygen_source,
             'internal_o2_capacity_mol': buffer_capacity_mol,
         }
+        if outflow_uptake_mol is not None:
+            control_inputs['source'] = 'passive outflow oxygen split'
+            control_inputs['outflow_uptake_mol'] = outflow_uptake_mol
         result = self._dispatch_only(
             ChemistryIntent.FE_REDOX_RESPECIATION,
             control_inputs=control_inputs,
@@ -8104,6 +8187,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             breakdown['notices'] = notices
         return breakdown
 
+    def _oxygen_exchange_fraction(self, reservoir: OxygenReservoirState, T_K: float) -> float:
+        reservoir.k_O_m_s, reservoir.k_O_source = self._oxygen_exchange_k_m_s(T_K)
+        reservoir.effective_melt_depth_m = self._oxygen_exchange_effective_melt_depth_m()
+        tau_s = reservoir.effective_melt_depth_m / reservoir.k_O_m_s
+        reservoir.tau_hr = tau_s / 3600.
+        return 1.0 - math.exp(-3600.0 / tau_s)
+
     def _apply_oxygen_reservoir_exchange(
         self,
         *,
@@ -8137,10 +8227,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._surface_backpressure_pO2_bar(),
         )
         control_floor = self._headspace_control_floor_pO2_bar()
-        k_O, k_source = self._oxygen_exchange_k_m_s(T_K)
-        h_eff_m = self._oxygen_exchange_effective_melt_depth_m()
-        tau_s = h_eff_m / k_O
-        alpha = 1.0 - math.exp(-3600.0 / tau_s)
         C_m = self._melt_redox_source_capacity_mol_per_ln_fO2(
             fO2_log=base_fO2_log,
             T_K=T_K,
@@ -8156,14 +8242,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             headspace_ledger_pO2_bar=ledger_pO2,
             headspace_transport_pO2_bar=transport_pO2,
             headspace_control_floor_pO2_bar=control_floor,
-            k_O_m_s=k_O,
-            k_O_source=k_source,
-            effective_melt_depth_m=h_eff_m,
-            tau_hr=tau_s / 3600.0,
             melt_redox_capacity_mol_per_ln_fO2=C_m,
             headspace_capacity_mol_per_ln_pO2=C_h,
         )
 
+        alpha = self._oxygen_exchange_fraction(reservoir, T_K)
         if C_m <= OXYGEN_RESERVOIR_NOOP_MOL:
             reservoir.exchange_direction = 'none:no_melt_redox_capacity'
             self.melt.oxygen_reservoir = reservoir
@@ -17727,14 +17810,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
         1. Check if paused for a decision
         2. Update temperature (ramp toward campaign target)
-        3. Apply passive oxygen-reservoir exchange from carried-in headspace
+        3. Exchange carried oxygen only in hours without surface outflow
         4. Apply configured O2 bubbler redox source/pass-through
         5. Commit C3/MRE/C6/C7 source-producing reactions
-        6. Repartition FeO/Fe2O3 from the post-source redox state
-        7. Apply native-Fe split from the re-speciated melt state
+        6. Without outflow, repartition FeO/Fe2O3 from the post-source redox state
+        7. Apply native-Fe split from the current melt state
         8. Refresh thermodynamic equilibrium (via melt backend)
         9. Calculate evaporation flux and route it through condensation
-        10. Repartition any evaporation-induced FeO/Fe2O3 redox shift
+        10. Settle FeO/Fe2O3, splitting outflow oxygen between melt and outlet
         11. Update overhead gas & turbine pressure
         12. Calculate energy consumption this hour
         13. Check campaign endpoint criteria
@@ -17806,7 +17889,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._apply_c2a_knudsen_pressure_adjustment()
         self._apply_teststand_chamber_pressure()
         self._establish_melt_redox_gate_authority_for_current_hour()
-        self._apply_oxygen_reservoir_exchange()
+        surface_outflow = self._uses_surface_outflow()
+        if surface_outflow:
+            # Clear last hour's exchange and refresh the opening pressure.
+            # Wait for the committed hourly source before exchanging atoms.
+            self._re_reference_melt_fO2_to_temperature()
+            self._refresh_oxygen_reservoir_without_exchange()
+        else:
+            self._apply_oxygen_reservoir_exchange()
         self._apply_o2_bubbler()
         # t-325: un-lanced solid char reduces melt FeO at T >= 700 C
         # (Ellingham C/CO vs Fe/FeO). Equilibrium-limited one-step.
@@ -17866,7 +17956,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._step_c7_ca_aluminothermic()
 
         evaporation_campaign = self.melt.campaign in EVAPORATION_ROUTE_PHASES
-        self._apply_fe_redox_respeciation()
+        if not surface_outflow:
+            self._apply_fe_redox_respeciation()
         self._apply_native_fe_saturation_split(sample_time_h=sample_time_h)
         self._refresh_oxygen_reservoir_transport_pO2_for_vapor()
 
@@ -17952,7 +18043,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         overhead_flux = evap_flux
         inlet_flux = self._c0_capped_transport_inlet(evap_flux)
         self._commit_pending_subsolidus_release()
-        surface_outflow = self._uses_surface_outflow()
         effective_transport_capacity = (
             None if surface_outflow
             else self._controlled_o2_transport_capacity(inlet_flux)

@@ -185,21 +185,29 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                 },
             )
 
-        target_ferric = max(
-            0.0,
-            min(
-                1.0,
-                kress91_fe3_over_sigma_fe(
-                    fO2_log=fO2_log,
-                    mol_fractions=mol_fractions,
-                    T_K=T_K,
-                    pressure_bar=pressure_bar,
-                ),
-            ),
-        )
         current_ferric = 2.0 * fe2o3_mol / total_fe_mol
-        target_fe2o3_mol = 0.5 * target_ferric * total_fe_mol
-        delta_fe2o3_mol = target_fe2o3_mol - fe2o3_mol
+        if "outflow_uptake_mol" in controls:
+            # The passive split already integrated the potential difference.
+            # 4 FeO + O2 <-> 2 Fe2O3 gives 2U mol ferric oxide, including
+            # -0.1 mol on releasing 0.05 mol O2. Zero U leaves iron alone.
+            delta_fe2o3_mol = 2.0 * float(controls["outflow_uptake_mol"])
+            target_fe2o3_mol = fe2o3_mol + delta_fe2o3_mol
+            target_ferric = 2.0 * target_fe2o3_mol / total_fe_mol
+        else:
+            target_ferric = max(
+                0.0,
+                min(
+                    1.0,
+                    kress91_fe3_over_sigma_fe(
+                        fO2_log=fO2_log,
+                        mol_fractions=mol_fractions,
+                        T_K=T_K,
+                        pressure_bar=pressure_bar,
+                    ),
+                ),
+            )
+            target_fe2o3_mol = 0.5 * target_ferric * total_fe_mol
+            delta_fe2o3_mol = target_fe2o3_mol - fe2o3_mol
         diagnostic = {
             **band_diagnostic,
             "respeciation_status": "ok",

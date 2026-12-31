@@ -438,3 +438,105 @@ def test_steady_stock_unchanged():
         feed = c * p * 3600
         old, new = model._drawdown(stock, beta, T, .031998, feed_mol=feed)
         assert stock * (1 - old) + feed * (1 - new) == pytest.approx(stock, rel=1e-9)
+
+
+def _split_hour(monkeypatch, *, opening=0., interface=10**-3.58, temperature=1600.,
+                liquid=True, crown=False, q=.97):
+    from simulator.core import OXYGEN_MOLAR_MASS_KG_PER_MOL
+    from simulator.state import Atmosphere, CampaignPhase
+    from tests.test_overhead_accounting import _gas_train_sim
+
+    sim = _gas_train_sim(mass_kg=1.)
+    sim._configure_overhead_headspace(headspace_config={
+        "enabled": True, "volume_m3": 1., "temperature_offset_K": 0.,
+        "downstream_pressure_bar": 0.,
+    })
+    melt = sim.melt
+    melt.campaign = CampaignPhase.C4
+    melt.atmosphere = Atmosphere.CONTROLLED_O2
+    melt.temperature_C = temperature
+    melt.p_total_mbar = 10.
+    melt.pO2_mbar = .2 if crown else 0.
+    if not crown:
+        melt.campaign = CampaignPhase.C3_NA
+        melt.atmosphere = Atmosphere.PN2_SWEEP
+    monkeypatch.setattr(sim, "_resolved_melt_redox_gate_authority", lambda *a, **kw: None)
+    monkeypatch.setattr(sim, "_melt_redox_temperature_shift_is_liquid", lambda *a, **kw: liquid)
+    monkeypatch.setattr(sim, "_melt_redox_source_capacity_mol_per_ln_fO2", lambda **kw: 4.62)
+    monkeypatch.setattr(sim, "_oxygen_exchange_effective_melt_depth_m", lambda: .079992)
+    monkeypatch.setattr(sim, "_oxygen_exchange_k_m_s", lambda t: (2e-5, "test"))
+    ledger = sim.atom_ledger
+    ledger.load_external_mol("process.cleaned_melt", {"Fe2O3": .1},
+                             source="test", material_origin="feedstock")
+    if opening:
+        ledger.load_external_mol("process.overhead_gas", {"O2": opening},
+                                 source="test", material_origin="feedstock")
+    sim._reset_redox_source_diagnostics_for_hour()
+    sim._refresh_oxygen_reservoir_without_exchange(
+        melt_intrinsic_fO2_log=-3.95, reference_T_K=temperature + 273.15,
+    )
+    if q:
+        ledger.load_external_mol("process.overhead_gas", {"O2": q},
+                                 source="test", material_origin="feedstock")
+    sim._surface_backpressure_partials_Pa = {"O2": interface * 1e5}
+    sim._surface_backpressure_diagnostic = {
+        "committed_flux_balance": True,
+        "balance_flux_kg_hr": {"O2": q * OXYGEN_MOLAR_MASS_KG_PER_MOL},
+        "interface_oxygen_Pa": interface * 1e5,
+    }
+    before = ledger.mol_by_account("process.cleaned_melt")
+    sim._settle_evaporative_redox_after_batch(same_hour_inlet_o2_mol=0.)
+    after = ledger.mol_by_account("process.cleaned_melt")
+    breakdown = sim._redox_source_breakdown_diagnostic()
+    split = breakdown["fe_redox_respeciation"]
+    u = split["melt_o2_uptake_mol"]
+    assert split["released_o2_mol"] == pytest.approx(q)
+    # 4 FeO + O2 -> 2 Fe2O3. Check both elements against real postings.
+    gas = ledger.mol_by_account("process.overhead_gas").get("O2", 0.)
+    ferrous = after["FeO"] - before["FeO"]
+    ferric = after.get("Fe2O3", 0.) - before["Fe2O3"]
+    assert gas == pytest.approx(opening + q - u)
+    assert ferric == pytest.approx(2 * u)
+    assert ferrous + 2 * ferric == pytest.approx(0.)
+    assert ferrous + 3 * ferric + 2 * (gas - q - opening) == pytest.approx(0.)
+    assert melt.oxygen_reservoir.melt_intrinsic_fO2_log == pytest.approx(
+        -3.95 + u / (4.62 * math.log(10))
+    )
+    return u, breakdown, sim
+
+
+@pytest.mark.parametrize("crown", [False, True])
+def test_outflow_oxygen_split(monkeypatch, crown):
+    from scipy.optimize import brentq
+
+    # Independent pressure root in bar. The crown retains a 20 Pa cover.
+    cover = .0002 if crown else 0.
+    interface = 10**-3.58
+
+    def uptake(p):
+        return 4.62 * (1 - math.exp(-1 / 1.111)) * math.log(p / 10**-3.95)
+
+    p = brentq(lambda p: uptake(p) - .97 * (interface - p) / (interface - cover),
+               10**-3.95, interface)
+    u, _, _ = _split_hour(monkeypatch, crown=crown)
+    assert u == pytest.approx(min(.97, uptake(p)))
+    trace, _, _ = _split_hour(monkeypatch, opening=1e-6, crown=crown)
+    assert trace == pytest.approx(u, rel=1e-5)
+
+
+def test_outflow_oxygen_release(monkeypatch):
+    u, _, sim = _split_hour(monkeypatch, interface=1e-10)
+    assert u < 0.
+    assert sim.atom_ledger.mol_by_account("process.cleaned_melt").get("Fe2O3", 0.) == 0.
+
+
+@pytest.mark.parametrize("temperature,liquid", [(2150., True), (1600., False)])
+def test_outflow_oxygen_withheld(monkeypatch, temperature, liquid):
+    u, breakdown, sim = _split_hour(monkeypatch, temperature=temperature, liquid=liquid)
+    assert u == 0.
+    notice, = breakdown["notices"]
+    assert notice["kind"] == "melt_o2_uptake_withheld"
+    assert notice["reason"] == ("fe_redox_respeciation_temperature_unauthorized"
+                                if liquid else "fe_redox_respeciation_not_liquid")
+    transport = sim._surface_transport(sim._cold_train_capacity_policy()[0], {})
+    assert transport.outflow_mol["O2"] > 0.
