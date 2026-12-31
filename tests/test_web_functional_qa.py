@@ -652,35 +652,37 @@ def test_headless_full_run_ledgers_and_product_story_web(
     #   melt (Cr2O3)            +9.982    offgas (mostly CrO)  +45.519
     #   condensation train      +2.210    wall segments         +0.518
     #   cartridge residue      -16.354    stored chromia       -41.876
-    # Cause, from an hour-by-hour log of both versions: up to melt hour 100
-    # every account agrees within 0.4 mmol. On the C2A ramp from 1790 to
-    # 1850 C (hours 102-110) OpenIMCC's FeO activity evaporates more FeO
-    # (melt FeO 933.3 -> 915.7 mol at hour 110) and the melt stays more
-    # oxidised (log fO2 -6.390 -> -6.075 at hour 106). Less Cr leaves the
-    # melt there, so less reaches the cartridge residue. Above 2000 C, where
-    # FeO runs out, less Cr is stored as chromia and more leaves as CrO.
+    # Hour-by-hour log of both versions: the sampled hours up to 100 differ
+    # by less than 0.4 mmol Cr in every account. For one and the same melt
+    # (e02ada499f at hour 100, 1775 C) the activity the vapour calculation
+    # uses is a(FeO) = 0.08270 before and 0.09349 after, +0.053 dex: the
+    # liquid FeO reference gives +0.136 dex, the new pack itself -0.083 dex.
+    # From hour 88 to 106 (1685 to 1820 C) 49.6 -> 56.3 mol Fe leave the
+    # melt, its log fO2 at hour 106 is -6.390 -> -6.075, 10.5 mmol more Cr
+    # stay in it and 6.5 mmol less are in the cartridge residue. At hour 140
+    # (2075 C) stored chromia is 44.3 mmol Cr lower; the offgas is higher
+    # from hour 160 on (2200 C), at the end through CrO.
+    # The two versions also differ in the overhead oxygen limit; its share
+    # was not separated.
     assert rump.get("Cr2O3", 0.0) == pytest.approx(0.7049437250202553, rel=1e-9)
     # completion.products is the two-decimal product_ledger map asserted
     # above; this Cr comes from process.condensation_train, not the ingot panel.
     # OpenIMCC 6baec5da: 0.21201159668960468 -> 0.2121265213807001 kg; both
-    # round to 0.21. The old 0.02 pin was stale on green and masked by the rump assert.
+    # round to 0.21.
     assert cr_product_kg == 0.21
     # Keep the offgas pins at 1e-6 relative tolerance.
     assert cro_offgas_kg == pytest.approx(_PINNED_CRO_OFFGAS_KG, rel=1e-6)
     assert cr_offgas_eq_kg == pytest.approx(_PINNED_CR_OFFGAS_EQ_KG, rel=1e-6)
-    # Green 0.01 -> car 0.01 kg Cr; the former zero pin was already stale on
-    # green, and the ferric-first C3 change does not move this story value.
+    # The metal-ingot panel shows 0.01 kg Cr, rounded to two decimals.
     assert story["metal_ingots"]["species_kg"].get("Cr", 0.0) == 0.01
     assert story["escaped_to_vacuum"]["species_kg"].get("CrO", 0.0) == pytest.approx(
         round(cro_offgas_kg, 2), abs=0.005
     )
     # This subtotal covers Cr in the melt rump, train, terminal offgas,
-    # cartridge residue, and stored chromia. It omits wall-deposit segments
-    # and drain-tap metal; those excluded accounts hold the ~0.0999 kg Cr-eq
-    # gap to the full ledger total (2.459768801802826 -> 2.459768801802823 kg).
-    # The replaced 2.46 kg subtotal centre was stale on green.
-    # OpenIMCC 6baec5da: 2.3598970200420823 -> 2.359870108466693 kg; the
-    # wall segments outside this subtotal gain the difference.
+    # cartridge residue, and stored chromia. It omits the two wall-deposit
+    # segments, which hold the rest of the 2.4597688 kg Cr in the ledger:
+    # 0.09987178 -> 0.09989869 kg with OpenIMCC 6baec5da, while this subtotal
+    # goes 2.3598970200420823 -> 2.359870108466693 kg.
     train_kg = sim.atom_ledger.project_account_kg(CONDENSATION_TRAIN_ACCOUNT)
     residue_kg = sim.atom_ledger.project_account_kg(
         ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT
