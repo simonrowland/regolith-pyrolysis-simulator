@@ -2156,6 +2156,9 @@ assert all(
     if candidate.observation_id.startswith("engine:openimcc:")
 )
 assert summary["n_inside_band"] == 56
+# Median and RMS re-pinned with the OpenIMCC update 66ec4a3d -> 3a34ae3a: its new
+# potassium silicate melt constants raise a(K2O) and with it p(K). The oxygen ratio
+# test above shows the size for one melt; this aggregate is not split by term.
 assert abs(float(summary["median_dex"]) - (-0.19068318829283099)) < 0.00000001
 assert abs(float(summary["rms_dex"]) - 0.2063429411922418) < 0.00000001
 print(json.dumps({"headline": summary, "lineage": "independent"}))
