@@ -35,7 +35,7 @@ dependencies = [
     # Recipe optimizer strategies (python -m simulator.optimize); a default install.
     "optuna==4.8.0",
     # OpenIMCC: high-temperature melt activities (sister project); a default install.
-    "openimcc @ git+https://github.com/simonrowland/openimcc@615374ba9390fed2bd6f906571c2ea96c76e79ad",
+    "openimcc @ git+https://github.com/simonrowland/openimcc@3a34ae3ab28a00499ea67078ab3e679e8f4ca521",
     # PetThermoTools and the other engine distributions are installed
     # editable by install-engines.py after the base environment sync.
     # vaporock (VAPOR_PRESSURE diagnostic overlay) is intentionally NOT a pip dependency.

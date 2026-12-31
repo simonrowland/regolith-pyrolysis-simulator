@@ -1790,3 +1790,25 @@ def test_unavailable_trace_notices_survive_reopen(monkeypatch, tmp_path):
     monkeypatch.setattr(bridge, "unavailable_trace_notices", lambda notices: [])
     with pytest.raises(AssertionError):
         observe()
+
+
+def test_positive_chromium_and_zinc_reach_gas_channels():
+    from openimcc import load_gas_datapack
+    from simulator.melt_backend import openimcc_bridge as bridge
+
+    temperature = 1873.0
+    # Fe supplies the redox couple needed to evaluate ZnO alongside Cr2O3.
+    composition = {
+        "SiO2": 0.4, "FeO": 0.1, "MgO": 0.2, "CaO": 0.2, "Al2O3": 0.1,
+        "Cr2O3": 1e-5, "ZnO": 1e-5,
+    }
+    melt = evaluate_cleaned_melt(composition, temperature).bridge
+    gas = bridge.evaluate_gas(
+        melt.parent_oxide_activities, temperature, 1e-9, load_gas_datapack(),
+        parent_oxides=melt.parent_oxides, allow_extrapolation=True,
+    )
+    assert composition.keys() <= set(melt.parent_oxides)
+    for oxide, species in (("Cr2O3", "Cr"), ("ZnO", "Zn")):
+        assert melt.parent_oxide_activities[oxide] > 0
+        assert species not in gas.omitted_channels
+        assert gas[species] > 0
