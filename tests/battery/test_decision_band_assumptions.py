@@ -570,7 +570,7 @@ def test_real_source_rows_assert_scorer_owned_assumption_outcomes():
             and token is Quantity.RESIDUE_COMPONENT_COMPOSITION
             and observation.uncertainty.kind is UncertaintyKind.NONE
         ):
-            # 344 admitted + 172 superseded = the old 430 + 86 points.
+            # 473 admitted + 172 superseded.
             counts["sossi_residue_none"] += 1
             assert evidence.is_value and evidence.value in MEASURED_EVIDENCE
             assert reason is None
@@ -629,7 +629,7 @@ def test_real_source_rows_assert_scorer_owned_assumption_outcomes():
     assert counts["kambayashi"] == 20
     assert counts[("kambayashi_formula", "MgO")] == 10
     assert counts[("kambayashi_formula", "SiO2")] == 10
-    assert counts["sossi_residue_none"] == 516
+    assert counts["sossi_residue_none"] == 645
     assert counts[("kems-012-sossi-2019", "printed_uncertainty_unit_unmapped")] == 0
     assert counts[("kems-012-sossi-2019", "unparseable_printed_uncertainty")] == 0
     assert counts["ms2000_reprints"] == 24
