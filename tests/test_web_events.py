@@ -46,6 +46,7 @@ from web.events import (
     _tick_payload,
 )
 from web.run_store import RunArtifactStore
+from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
 
 # Thread-rendezvous guards throughout this module: these bound a HANG, they do
 # not assert a latency. Any test that means to claim "within N seconds" should
@@ -3995,7 +3996,72 @@ def test_recorded_document_on_unstarted_session_passes_through_flags():
     ).encode()
 
 
-def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes():
+def _gate_engine_failures(value, path=""):
+    """Where a payload says that a gate engine was repeated or failed."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in {"environment_retries", "gate_provider_refusal"}:
+                reason = item.get("reason") if isinstance(item, dict) else item
+                yield f"{path}/{key}: {reason}"
+            elif key == "failed_providers" and isinstance(item, (list, tuple)):
+                for attempt in item:
+                    if isinstance(attempt, dict):
+                        yield (
+                            f"{path}/{key}: {attempt.get('provider')}: "
+                            f"{attempt.get('reason')}"
+                        )
+            yield from _gate_engine_failures(item, f"{path}/{key}")
+    elif isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            yield from _gate_engine_failures(item, f"{path}[{index}]")
+
+
+def _payload_mismatch_report(payload, text, actual_sha256, expected_sha256, path):
+    """Explain a hash mismatch: a hash alone cannot, if it does not repeat."""
+    try:
+        path.write_text(text, encoding="utf-8")
+        saved = f"payload written to {path}"
+    except OSError as exc:
+        saved = f"payload not written: {exc}"
+    failures = "; ".join(_gate_engine_failures(payload)) or "none"
+    return (
+        f"payload hash {actual_sha256}, expected {expected_sha256}; {saved}; "
+        f"gate engine failures in it: {failures[:2000]}"
+    )
+
+
+def test_payload_mismatch_report_names_gate_failures_and_survives_a_failed_write(
+    tmp_path,
+):
+    payload = {
+        "per_hour_summary": [{
+            "gate": {
+                "environment_retries": {"reason": "warm_call_timeout"},
+                "gate_provider_step_down": {
+                    "failed_providers": [
+                        {"provider": "magemin-shadow", "reason": "x" * 5000},
+                        None,
+                    ],
+                },
+            },
+            "other": {"gate_provider_refusal": None},
+        }],
+    }
+    text = json.dumps(payload)
+    saved = tmp_path / "payload.json"
+    report = _payload_mismatch_report(payload, text, "aaa", "bbb", saved)
+    assert saved.read_text(encoding="utf-8") == text
+    assert "payload hash aaa, expected bbb" in report
+    assert "/per_hour_summary[0]/gate/environment_retries: warm_call_timeout" in report
+    assert "failed_providers: magemin-shadow: xxx" in report
+    assert len(report) < 2500
+    unwritable = tmp_path / "missing" / "payload.json"
+    report = _payload_mismatch_report({}, "{}", "aaa", "bbb", unwritable)
+    assert "payload hash aaa, expected bbb; payload not written: " in report
+    assert report.endswith("gate engine failures in it: none")
+
+
+def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes(tmp_path):
     refusal_by_species = {
         "Mg": {
             "hot_wall": {
@@ -4072,8 +4138,15 @@ def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes():
     # Captured from the accepted b-1310 base e26c173b0 with this exact fixture.
     # Hashing the full canonical payload catches any sticking or shadow-trace
     # drift without comparing two calls to the candidate implementation.
+    actual_text = json.dumps(actual, sort_keys=True, allow_nan=False)
+    # Not hashed: the record of a gate request that was repeated after a time
+    # limit. One cut-off MAGEMin call in the second request adds that record,
+    # changes no value, and gave the unexplained hash 2b7e9f11 of 2026-12-31.
+    # Two in a row select the floor curve, and the helper raises on that.
     actual_sha256 = hashlib.sha256(
-        json.dumps(actual, sort_keys=True, allow_nan=False).encode()
+        json.dumps(
+            deterministic_gate_payload(actual), sort_keys=True, allow_nan=False
+        ).encode()
     ).hexdigest()
     # t-220 changes only /per_hour_summary[0]/mass_balance_pct here:
     # 1.1368683772161604e-14 (green) -> 0.0 (ledger closure).
@@ -4088,9 +4161,17 @@ def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes():
     # refusal and authority, the Na extrapolation and the Fe transport notice;
     # 4 empty containers filled; 5 counts and flags of that evidence changed
     # (n_species 0 -> 1 three times, has_refusals False -> True twice).
-    assert actual_sha256 == (
+    expected_sha256 = (
         "023babbbd5bda08ca598f842aa01b12419aba2d8539c5e1c77def57182aa3b65"
     )
+    if actual_sha256 != expected_sha256:
+        pytest.fail(_payload_mismatch_report(
+            actual,
+            actual_text,
+            actual_sha256,
+            expected_sha256,
+            tmp_path / "actual_payload.json",
+        ))
 
 
 def test_run_loop_captures_detached_mol_ledger_at_hour_boundary(monkeypatch):
@@ -6532,7 +6613,10 @@ def test_web_pause_resume_is_result_neutral(monkeypatch, tmp_path):
             for result in drive_auto_apply(unpaused_state["session"], 3)
         ]
 
-        assert paused_results == unpaused_results
+        # Only one of the two runs may have had to repeat a timed-out request.
+        assert deterministic_gate_payload(
+            paused_results
+        ) == deterministic_gate_payload(unpaused_results)
         assert (
             paused_state["session"].simulator.product_ledger()
             == unpaused_state["session"].simulator.product_ledger()

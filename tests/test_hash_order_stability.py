@@ -18,6 +18,37 @@ def _seeded_output(source: str, seed: str) -> str:
     ).strip()
 
 
+def _assert_same_output(first: str, second: str) -> None:
+    """Fail with the first differing place only.
+
+    A bare assert on two run payloads (about 23 MB each, on one line) keeps
+    pytest busy with its diff until the test's time limit, so a real difference
+    looked like a hang.
+    """
+    if first == second:
+        return
+    at = len(os.path.commonprefix([first, second]))
+    start, end = max(0, at - 200), at + 80
+    pytest.fail(
+        f"outputs differ from character {at} on "
+        f"(lengths {len(first)} and {len(second)}):\n"
+        f"  first:  {first[start:end]!r}\n"
+        f"  second: {second[start:end]!r}",
+        pytrace=False,
+    )
+
+
+def test_output_difference_is_reported_briefly() -> None:
+    same = '{"hour":1,' * 200_000
+    _assert_same_output(same, same)
+    with pytest.raises(pytest.fail.Exception) as failure:
+        _assert_same_output(same + '"T_C":225.0}', same + '"T_C":226.0}')
+    message = str(failure.value)
+    assert f"from character {len(same) + 8} on" in message
+    assert '"T_C":225.0' in message and '"T_C":226.0' in message
+    assert len(message) < 1000
+
+
 @pytest.mark.parametrize(
     "source",
     [
@@ -47,11 +78,14 @@ def _seeded_output(source: str, seed: str) -> str:
         ),
         pytest.param(
             """import json
+from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
 from tests.test_runner_smoke import SCENARIOS, _run_scenario
 s = next(s for s in SCENARIOS if s['name'] == 'lunar_mare_low_ti_C0_24h')
 p = _run_scenario(s)
 assert p.get('status') == 'ok', f"runner refused before hash: status={p.get('status')!r}, reason={p.get('reason')!r}, error_message={p.get('error_message')!r}"
 assert p.get('per_hour_summary')
+# A gate request repeated after a time limit is about the machine, not the seed.
+p = deterministic_gate_payload(p)
 print(json.dumps(p, sort_keys=True, separators=(',', ':'), allow_nan=False))""",
             id="capture-relaxation-defensive",
         ),
@@ -59,7 +93,7 @@ print(json.dumps(p, sort_keys=True, separators=(',', ':'), allow_nan=False))""",
 )
 def test_hash_seed_does_not_change_site_output(source: str) -> None:
     """Compare production consumers under different process hash orders."""
-    assert _seeded_output(source, "0") == _seeded_output(source, "1")
+    _assert_same_output(_seeded_output(source, "0"), _seeded_output(source, "1"))
 
 
 @pytest.mark.parametrize(
@@ -187,7 +221,7 @@ print(list(result.records[0].runtime['metric_by_T'][0]['metrics']))""",
     ],
 )
 def test_t1462_hash_seeds_agree(source: str) -> None:
-    assert _seeded_output(source, "1") == _seeded_output(source, "5")
+    _assert_same_output(_seeded_output(source, "1"), _seeded_output(source, "5"))
 
 
 def test_t1462_origin_iteration_permutations(monkeypatch) -> None:

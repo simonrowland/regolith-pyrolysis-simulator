@@ -24,6 +24,7 @@ from simulator.thermal_train import (
     thermal_train_section_ownership,
     vapor_cp_j_per_mol_k,
 )
+from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
 
 
 def _setpoints() -> dict:
@@ -620,10 +621,10 @@ def test_real_deterministic_runs_are_record_and_ledger_byte_neutral() -> None:
 
     never_called = execute()
     called = execute()
-    result_document = lambda session: json.dumps(
-        session.result_document(), sort_keys=True, default=str
+    as_bytes = lambda document: json.dumps(
+        document, sort_keys=True, default=str
     ).encode()
-    result_before = result_document(called)
+    result_before = as_bytes(called.result_document())
     optimize_modules_before = {
         name for name in sys.modules if name == "simulator.optimize" or name.startswith("simulator.optimize.")
     }
@@ -631,8 +632,12 @@ def test_real_deterministic_runs_are_record_and_ledger_byte_neutral() -> None:
     optimize_modules_after = {
         name for name in sys.modules if name == "simulator.optimize" or name.startswith("simulator.optimize.")
     }
-    called_record = dataclasses.asdict(called.simulator.record)
-    never_record = dataclasses.asdict(never_called.simulator.record)
+    called_record = deterministic_gate_payload(
+        dataclasses.asdict(called.simulator.record)
+    )
+    never_record = deterministic_gate_payload(
+        dataclasses.asdict(never_called.simulator.record)
+    )
     called_record_bytes = json.dumps(
         called_record, sort_keys=True, default=str
     ).encode()
@@ -646,7 +651,12 @@ def test_real_deterministic_runs_are_record_and_ledger_byte_neutral() -> None:
         called_record_bytes, never_record_bytes, called_record, never_record,
     )
     assert ledger_bytes(called) == ledger_bytes(never_called)
-    assert result_document(called) == result_before == result_document(never_called)
+    # The report must change nothing on its own session, retry records included.
+    # Between two runs, only one may have had to repeat a gate request.
+    assert as_bytes(called.result_document()) == result_before
+    assert as_bytes(deterministic_gate_payload(called.result_document())) == (
+        as_bytes(deterministic_gate_payload(never_called.result_document()))
+    )
     assert optimize_modules_after == optimize_modules_before
     assert called.result_document()["objectives"] is None
     assert called.result_document()["eval_spec"] is None

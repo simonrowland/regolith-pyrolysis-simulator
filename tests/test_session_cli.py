@@ -16,6 +16,7 @@ import pytest
 
 from simulator.session_cli import SessionScriptRunner, run_script
 from simulator.backend_names import ANALYTICAL_BACKEND_SERIALIZATION_TOKEN
+from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -322,6 +323,72 @@ def test_session_cli_reports_redox_breakdown_when_respeciation_attempts_exist():
     assert all("ferric_divergence" in breakdown for breakdown in attempted)
 
 
+def _session_text(frames: list[dict]) -> str:
+    return "".join(
+        json.dumps(frame, sort_keys=True, separators=(",", ":")) + "\n"
+        for frame in frames
+    )
+
+
+def _runner_text(document: dict) -> str:
+    return json.dumps(document, indent=2, allow_nan=False) + "\n"
+
+
+def _assert_same_output(first: str, second: str, read, write) -> None:
+    """Byte equality; only a repeated gate request may differ.
+
+    The freeze gate repeats a request that hit its time limit and leaves a
+    record of that. Differing outputs must each be exactly what the CLI writes,
+    and equal as text once the helper has dropped such records. The helper
+    raises if a timeout changed the curve.
+    """
+    if first == second:
+        return
+    documents = [read(first), read(second)]
+    assert [write(document) for document in documents] == [first, second]
+    kept = [write(deterministic_gate_payload(document)) for document in documents]
+    assert kept[0] == kept[1]
+
+
+def test_same_output_accepts_only_a_retry_record():
+    clean = _runner_text({"T_C": 25.0, "ok": False, "gate": {"source": "gate"}})
+    retried = _runner_text({
+        "T_C": 25.0,
+        "ok": False,
+        "gate": {"source": "gate", "environment_retries": {"hour": 0}},
+    })
+    reordered = _runner_text({
+        "ok": False,
+        "T_C": 25.0,
+        "gate": {"source": "gate", "environment_retries": {"hour": 0}},
+    })
+    _assert_same_output(clean, clean, json.loads, _runner_text)
+    _assert_same_output(clean, retried, json.loads, _runner_text)
+    for first, second in (
+        (clean, retried.replace("25.0", "26.0")),
+        (clean, retried.replace("false", "0")),
+        (clean, clean + "\n"),
+        (retried, retried + "\n"),
+        (clean, retried.replace("  ", " ")),
+        (retried, reordered),
+    ):
+        with pytest.raises(AssertionError):
+            _assert_same_output(first, second, json.loads, _runner_text)
+
+    frame = {"hour": 1, "gate": {"source": "gate"}}
+    retried_frame = {"hour": 1, "gate": {"source": "gate", "environment_retries": {}}}
+    _assert_same_output(
+        _session_text([frame]), _session_text([retried_frame]), _frames, _session_text
+    )
+    with pytest.raises(AssertionError):
+        _assert_same_output(
+            _session_text([frame]),
+            _session_text([retried_frame, frame]),
+            _frames,
+            _session_text,
+        )
+
+
 def test_session_script_is_byte_deterministic():
     script = """
     start --feedstock=lunar_mare_low_ti --campaign=C0 --backend=stub
@@ -335,7 +402,7 @@ def test_session_script_is_byte_deterministic():
 
     assert first.returncode == 0, first.stderr
     assert second.returncode == 0, second.stderr
-    assert first.stdout == second.stdout
+    _assert_same_output(first.stdout, second.stdout, _frames, _session_text)
 
 
 def test_session_bad_out_of_state_verb_emits_error_and_continues():
@@ -536,4 +603,9 @@ def test_run_subcommand_matches_runner_byte_for_byte(tmp_path: Path):
 
     assert simulator_result.returncode == 0, simulator_result.stderr
     assert runner_result.returncode == 0, runner_result.stderr
-    assert simulator_output.read_bytes() == runner_output.read_bytes()
+    _assert_same_output(
+        simulator_output.read_bytes().decode(),
+        runner_output.read_bytes().decode(),
+        json.loads,
+        _runner_text,
+    )
