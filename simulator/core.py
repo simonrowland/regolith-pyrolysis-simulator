@@ -16006,7 +16006,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
     def _c0_capacity_scale(demand_kg_hr: float, capacity_kg_hr: float) -> float:
         if demand_kg_hr <= 0.0 or demand_kg_hr <= capacity_kg_hr:
             return 1.0
-        return 0.0 if capacity_kg_hr == 0.0 else capacity_kg_hr / demand_kg_hr
+        # Multiplying and summing the species can round the load one ulp high.
+        return math.nextafter(capacity_kg_hr / demand_kg_hr, 0.)
 
     def _predict_c0_exit(
         self,
@@ -16830,24 +16831,34 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
     def _withhold_unbookable_vapour(self, flux):
         from engines.builtin.evaporation_transition import _subfloor_legs_kg
 
-        withheld = {}
-        for species, rate in flux.species_kg_hr.items():
+        rates = flux.species_kg_hr
+        stoich = {}
+        for species, rate in rates.items():
             data = (self.vapor_pressures.get("metals", {}).get(species)
                     or self.vapor_pressures.get("oxide_vapors", {}).get(species))
-            if not data or rate <= 0:
-                continue
-            stoich = self._evaporation_stoich(species, data)
-            # The one-hour evaporation transition sends the entire product
-            # to overhead. Condensation is a separate, later transition.
-            legs = _subfloor_legs_kg(
-                rate, rate, rate * stoich["oxide_per_product_kg"],
-                rate * stoich["O2_per_product_kg"],
-            )
-            if legs:
-                withheld[species] = {"rate_kg_hr": rate, "subfloor_legs_kg": legs}
-        for species in withheld:
-            del flux.species_kg_hr[species]
+            if data and rate > 0:
+                stoich[species] = self._evaporation_stoich(species, data)
+
+        withheld = {}
+
+        def filter_legs():
+            for species, row in stoich.items():
+                if species not in rates:
+                    continue
+                # The full one-hour product goes to overhead before condensation.
+                rate = rates[species]
+                legs = _subfloor_legs_kg(rate, rate, rate * row["oxide_per_product_kg"],
+                                         rate * row["O2_per_product_kg"])
+                if legs:
+                    withheld[species] = {"rate_kg_hr": rates.pop(species), "subfloor_legs_kg": legs}
+
+        filter_legs()
         if withheld:
+            # Losing producers can starve Cr oxides. Only consumers can
+            # shrink on this pass, so any further omission frees oxygen.
+            stock = self.atom_ledger.kg_by_account("process.overhead_gas").get("O2", 0.)
+            self._cap_shared_oxygen(rates, stoich.items(), stock)
+            filter_legs()
             flux.update_totals()
             self._flag_withheld_vapour(withheld)
         return bool(withheld)
@@ -18075,6 +18086,35 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # is capped this step. Outside C0 this leaves the flux alone.
         evap_flux = self._cap_c0_joint_release_to_pipe_capacity(evap_flux)
         capped = evap_flux.total_kg_hr != solved_kg_hr
+        # Book the commanded inlet before filtering the vapour
+        # so oxygen consumers, walls and the melt draw from one gas
+        # inventory. The N2 sweep feed is n_O2,in = n_sweep * pO2,in /
+        # pN2,in; the pressure ratio is dimensionless and mol/s * 3600 s/h
+        # gives mol for this one-hour step. Sanity: 0.01 mol/s with a 1/10
+        # inlet pressure ratio contributes 3.6 mol O2/h.
+        same_hour_inlet_o2_mol = self._surface_inlet_o2_mol()
+        if same_hour_inlet_o2_mol > 0.0:
+            self.atom_ledger.load_external_mol(
+                'process.overhead_gas',
+                {OXYGEN_SPECIES: same_hour_inlet_o2_mol},
+                source='same-hour carrier inlet oxygen',
+                material_origin='reagent',
+            )
+            # Premise: the existing counter is external O2 retained from
+            # earlier hours, and this load adds a new commanded inlet.
+            # Algebra: E' = min(E + I, N_O2), where E and inlet I are mol
+            # O2 and N_O2 is live overhead O2 mol. The cap keeps external
+            # inventory within physical inventory; I=0 or N_O2=0 adds no
+            # external share. This prevents a later bleed from classifying
+            # commanded inlet oxygen as product O2.
+            overhead_o2_mol = self.atom_ledger.physical_mol_by_account(
+                'process.overhead_gas'
+            ).get(OXYGEN_SPECIES, 0.0)
+            self._o2_bubbler_external_o2_in_overhead_mol = min(
+                self._o2_bubbler_external_o2_overhead_mol()
+                + same_hour_inlet_o2_mol,
+                max(0.0, float(overhead_o2_mol or 0.0)),
+            )
         withheld = self._withhold_unbookable_vapour(evap_flux)
         if exchange and (capped or withheld):
             # Held-back oxide supplies neither metal nor O2. At the solved
@@ -18087,7 +18127,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 exchange.spare = 0.
                 exchange.c0_capped = True
             _, trial = exchange.net(
-                exchange.pressure, q / 3600, self._surface_inlet_o2_mol() / 3600,
+                exchange.pressure, q / 3600, same_hour_inlet_o2_mol / 3600,
                 self._oxide_vapour_flows_mol_s(evap_flux),
             )
             exchange.accept(trial)
@@ -18147,35 +18187,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # remainder the snapshot copies.
         note_pre_evaporation_melt_oxide_kg(self)
         self._update_melt_composition(evap_flux)
-        # Book the commanded inlet before solving the committed surface
-        # vector, so wall stock, Kress pO2, and the redox debit see one gas
-        # inventory. The N2 sweep feed is n_O2,in = n_sweep * pO2,in /
-        # pN2,in; the pressure ratio is dimensionless and mol/s * 3600 s/h
-        # gives mol for this one-hour step. Sanity: 0.01 mol/s with a 1/10
-        # inlet pressure ratio contributes 3.6 mol O2/h.
-        same_hour_inlet_o2_mol = self._surface_inlet_o2_mol()
-        if same_hour_inlet_o2_mol > 0.0:
-            self.atom_ledger.load_external_mol(
-                'process.overhead_gas',
-                {OXYGEN_SPECIES: same_hour_inlet_o2_mol},
-                source='same-hour carrier inlet oxygen',
-                material_origin='reagent',
-            )
-            # Premise: the existing counter is external O2 retained from
-            # earlier hours, and this load adds a new commanded inlet.
-            # Algebra: E' = min(E + I, N_O2), where E and inlet I are mol
-            # O2 and N_O2 is live overhead O2 mol. The cap keeps external
-            # inventory within physical inventory; I=0 or N_O2=0 adds no
-            # external share. This prevents a later bleed from classifying
-            # commanded inlet oxygen as product O2.
-            overhead_o2_mol = self.atom_ledger.physical_mol_by_account(
-                'process.overhead_gas'
-            ).get(OXYGEN_SPECIES, 0.0)
-            self._o2_bubbler_external_o2_in_overhead_mol = min(
-                self._o2_bubbler_external_o2_overhead_mol()
-                + same_hour_inlet_o2_mol,
-                max(0.0, float(overhead_o2_mol or 0.0)),
-            )
         # Re-solve on the committed inlet before Kress. The wall lock
         # keeps the staged hourly credit out of the pressure calculation.
         surface_partials_Pa = self._surface_backpressure_vector_for_flux(

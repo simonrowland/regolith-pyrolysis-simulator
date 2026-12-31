@@ -8336,44 +8336,28 @@ class EvaporationMixin:
                             interval_hr=dt_hr,
                         )
 
-        # The current tick's producer transitions are committed before any
-        # O2-consuming vapor. Treat their post-parent-depletion coproduct as
-        # available for this interval: rate [kg product/h] times O2/product
-        # [kg/kg] times dt [h] is an O2 inventory [kg]. This matches the
-        # source-first ledger order and prevents Cr2O3 + O2 -> CrO2 from being
-        # forced to zero only because the pool was empty at tick start.
-        same_hour_o2_credit_kg_hr = 0.0
-        for parent_oxide in sorted(parent_groups):
-            for entry in parent_groups[parent_oxide]:
-                rate_kg_hr = float(effective_rates.get(entry['species'], 0.0))
-                O2_per_product_kg = float(
-                    entry['stoich'].get('O2_per_product_kg', 0.0)
-                )
-                oxygen_destination = str(
-                    entry['stoich'].get('oxygen_destination') or ''
-                )
-                if (
-                    rate_kg_hr > 0.0
-                    and O2_per_product_kg > 0.0
-                    and oxygen_destination != 'reservoir.fo2_buffer'
-                ):
-                    same_hour_o2_credit_kg_hr += (
-                        rate_kg_hr * O2_per_product_kg
-                    )
-        available_o2_kg += same_hour_o2_credit_kg_hr * dt_hr
+        entries = ((entry['species'], entry['stoich'])
+                   for parent in sorted(parent_groups) for entry in parent_groups[parent])
+        return self._cap_shared_oxygen(effective_rates, entries, available_o2_kg,
+                                       dt_hr, inventory_notices_out, _note, deplete=True)
 
-        o2_draws: list[tuple[str, float]] = []
-        for parent_oxide in sorted(parent_groups):
-            for entry in parent_groups[parent_oxide]:
-                species = entry['species']
-                rate_kg_hr = float(effective_rates.get(species, 0.0))
-                O2_per_product_kg = float(
-                    entry['stoich'].get('O2_per_product_kg', 0.0))
-                if rate_kg_hr > 1e-12 and O2_per_product_kg < -1e-12:
-                    o2_draws.append(
-                        (species, rate_kg_hr * abs(O2_per_product_kg)))
+    def _cap_shared_oxygen(self, effective_rates, entries, available_o2_kg,
+                           dt_hr=1., inventory_notices_out=None, _note=None, *, deplete=False):
+        # Source-first booking: kg/h of vapour times kg O2/kg times h
+        # adds to the opening inventory before consumers share it.
+        same_hour_o2_credit_kg_hr = 0.
+        o2_draws = []
+        for species, stoich in entries:
+            rate = effective_rates.get(species, 0.)
+            oxygen = float(stoich.get('O2_per_product_kg', 0.))
+            if rate > 0 and oxygen > 0 and stoich.get('oxygen_destination') != 'reservoir.fo2_buffer':
+                same_hour_o2_credit_kg_hr += rate * oxygen
+            elif rate > 1e-12 and oxygen < -1e-12:
+                o2_draws.append((species, -rate * oxygen))
+        available_o2_kg += same_hour_o2_credit_kg_hr * dt_hr
         total_o2_draw_kg_hr = sum(draw for _species, draw in o2_draws)
-        if total_o2_draw_kg_hr <= 1e-12:
+        requested_o2_kg = total_o2_draw_kg_hr * dt_hr
+        if total_o2_draw_kg_hr <= 1e-12 or (not deplete and requested_o2_kg <= available_o2_kg):
             return effective_rates
 
         if available_o2_kg <= 1e-12:
@@ -8428,15 +8412,17 @@ class EvaporationMixin:
                     }
             for species, _draw in o2_draws:
                 effective_rates.pop(species, None)
-                _note(species, 0.0)
+                if _note:
+                    _note(species, 0.0)
             return effective_rates
 
-        max_fraction = math.nextafter(1.0, 0.0)
-        k_hr = total_o2_draw_kg_hr / float(available_o2_kg)
-        depletion_fraction = -math.expm1(-k_hr * dt_hr)
-        depletion_fraction = max(0.0, min(max_fraction, depletion_fraction))
+        # Integrate kinetics once. After filtering, only clip unfunded
+        # demand, retaining the same proportional split and rounding.
+        depletion_fraction = math.nextafter(1.0, 0.0)
+        if deplete:
+            k_hr = total_o2_draw_kg_hr / float(available_o2_kg)
+            depletion_fraction = min(depletion_fraction, -math.expm1(-k_hr * dt_hr))
         allowed_o2_draw_kg = float(available_o2_kg) * depletion_fraction
-        requested_o2_kg = total_o2_draw_kg_hr * dt_hr
         by_species_draw = dict(o2_draws)
         withheld_rates_kg_hr: dict[str, float] = {}
         for species, required_o2_kg_hr in o2_draws:
@@ -8457,11 +8443,13 @@ class EvaporationMixin:
                     # therefore has no committed transition. Units kg/h.
                     withheld_rates_kg_hr[species] = current_rate
                 effective_rates.pop(species, None)
-                _note(species, allowed_rate if allowed_rate > 0.0 else 0.0)
+                if _note:
+                    _note(species, allowed_rate if allowed_rate > 0.0 else 0.0)
             else:
                 applied = min(current_rate, allowed_rate)
                 effective_rates[species] = applied
-                _note(species, applied)
+                if _note:
+                    _note(species, applied)
         if requested_o2_kg >= available_o2_kg or withheld_rates_kg_hr:
             notice = {
                 'limiter': 'oxygen',

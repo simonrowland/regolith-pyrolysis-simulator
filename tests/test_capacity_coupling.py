@@ -1301,6 +1301,49 @@ def test_catalog_intrinsic_fo2_refuses_without_exact_solve_diagnostic():
             )
 
 
+@pytest.mark.parametrize("large", [False, True])
+def test_booked_oxygen_limits_chromium_after_producers_are_withheld(large):
+    sim = _real_capacity_sim()
+    # TiO and AlO each release 9e-13 kg O2, below the booking floor.
+    # Cr2O3 + 1/2 O2 -> 2 CrO2. At the larger draw, 1e-8 kg of
+    # opening O2 funds part of the CrO2 even without either producer.
+    stock = 1e-8 if large else 0.
+    if stock:
+        sim.atom_ledger.load_external("process.overhead_gas", {"O2": stock},
+                                      source="test", material_origin="reagent")
+    rates = {"TiO": 9e-13 * 63.866 / 15.999, "AlO": 9e-13 * 42.9805385 / 7.9995,
+             "CrO2": 1e-6 if large else 4e-12 * 83.9941 / 7.9995}
+    flux = sim._apply_analytic_evaporation_depletion(EvaporationFlux(species_kg_hr=rates))
+    before = flux.species_kg_hr["CrO2"]
+    sim._withhold_unbookable_vapour(flux)
+    assert not {"TiO", "AlO"}.intersection(flux.species_kg_hr)
+    for sp, rate in flux.species_kg_hr.items():
+        sim._credit_evaporation_transition(
+            sp, rate, rate, sim.vapor_pressures["oxide_vapors"][sp],
+            apply_evaporative_redox_source_terms=False,
+        )
+    if large:
+        assert 0 < flux.species_kg_hr["CrO2"] < before
+    else:
+        assert not flux.species_kg_hr
+    assert sim.atom_ledger.assert_balanced()
+
+
+def test_c0_scaled_transport_stays_at_or_below_capacity():
+    sim = _real_capacity_sim()
+    sim.melt.campaign = CampaignPhase.C0
+    sim.melt.temperature_C = 1600.
+    sim.melt.p_total_mbar = 0.
+    sim._overhead_headspace_config["enabled"] = False
+    flux = EvaporationFlux(species_kg_hr={"Fe": 4e-6, "Na": 1.})
+    flux.update_totals()
+    sim._cap_c0_joint_release_to_pipe_capacity(flux)
+    transport = sim.overhead_model.estimate_transport_state(
+        flux, sim.melt, p_downstream_bar=sim._headspace_downstream_pressure_bar(None),
+    )
+    assert 0. < transport["pipe_capacity_used_pct"] <= 100.
+
+
 @pytest.mark.parametrize("species,mass,nu", [("TiO", .063866, .5), ("AlO", .0429805385, .25)])
 @pytest.mark.parametrize("oxygen_kg", [5e-13, 2e-12])
 def test_coupled_oxygen_booking_floor(species, mass, nu, oxygen_kg):
@@ -1621,9 +1664,8 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     assert cap_record["capacity_kg_hr"] == pytest.approx(
         capacity_kg_hr, rel=0.0, abs=0.0
     )
-    assert cap_record["scale"] == pytest.approx(
-        capacity_kg_hr / demand_kg_hr, rel=0.0, abs=0.0
-    )
+    scale = math.nextafter(capacity_kg_hr / demand_kg_hr, 0.0)
+    assert cap_record["scale"] == scale
     released_kg_hr = snapshot.evap_flux.total_kg_hr
     released_species = {
         str(species): float(rate)
@@ -1656,7 +1698,6 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     ) <= math.ulp(capacity_kg_hr)
     # A fold onto the largest admitted species would put that species
     # above its own scaled share of the measured inlet.
-    scale = capacity_kg_hr / demand_kg_hr
     for species, released_i in released_species.items():
         own_share = demand_species.get(species, 0.0) * scale
         assert released_i <= own_share + 4.0 * math.ulp(
