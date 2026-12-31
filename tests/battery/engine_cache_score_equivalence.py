@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Mapping
 
@@ -19,6 +20,7 @@ def assert_residue_score_cache_equivalence(
     test_experiment_ids: tuple[str, ...],
     required_reason: str | None,
     max_rows: int = 20,
+    unsupported_species: frozenset[str] = frozenset(),
 ) -> None:
     import pytest
 
@@ -64,9 +66,15 @@ def assert_residue_score_cache_equivalence(
     assert off
     # Keeps the test small: a source with more printed cells per run states its own count.
     assert len(off.splitlines()) <= max_rows
-    # These admitted cohorts are not outside-species refusals; Sossi's
-    # missing-channel rows carry the typed notice asserted below.
-    assert b'"outside_supported_species"' not in off
+    # A cohort of refusals would compare nothing. Species the scorer does not
+    # model yet are named by the caller, so a new refusal and a new prediction
+    # both show up here; missing-channel rows carry the notice asserted below.
+    refused = {
+        context.observations[json.loads(row)["reference"]].identity.species.formula
+        for row in off.splitlines()
+        if b'"outside_supported_species"' in row
+    }
+    assert refused == unsupported_species
     if required_reason is not None:
         assert f'"reason":"{required_reason}"'.encode() in off
     _assert_runs_match_off(

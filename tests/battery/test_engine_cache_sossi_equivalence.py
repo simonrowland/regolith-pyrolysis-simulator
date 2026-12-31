@@ -36,6 +36,10 @@ def test_scored_sossi_residues_match_off_cold_warm_and_parallel_cache(
         # transcription and 13 from Table 2. The added elements share the same
         # two run predictions, so the test stays small.
         max_rows=42,
+        # Table 2 elements the residue scorer does not model yet (t-2156).
+        unsupported_species=frozenset(
+            "Ag Cd Cr Cu Ga Ge K Li Mo Na Pb Rb Zn".split()
+        ),
     )
 
 
