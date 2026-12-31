@@ -747,6 +747,24 @@ def test_plante_series_points_inherit_activity_reference():
                for row in rows if "::rows:" in row.observation_id)
 
 
+def test_declared_coefficients_are_exact_decimals():
+    """The store writes a float as text; an unquoted one would differ after a rebuild."""
+    declared = 0
+    for path in sorted((REPO_ROOT / "data/literature/extracts").glob("*.yaml")):
+        text = path.read_text(encoding="utf-8")
+        if "feo_activity_reference:" not in text and "fe2o3_activity_reference:" not in text:
+            continue
+        provenance = score_module.load_yaml(path)["provenance"]
+        for key in ("feo_activity_reference", "fe2o3_activity_reference"):
+            record = provenance.get(key)
+            if record is None:
+                continue
+            declared += 1
+            for field in ("coefficients", "pressure_coefficients"):
+                assert all(type(x) in (int, str) for x in record.get(field, ())), (path.name, key)
+    assert declared >= 12
+
+
 def test_hayashi_direct_and_store_scope_reference_to_feo(tmp_path):
     source = "hayashi-2025-ca-fe-silicate-redox-activities"
     for directory in ("extracts", "extracts-v2"):
