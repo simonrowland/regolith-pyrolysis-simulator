@@ -72,7 +72,7 @@ OPENIMCC_INSTALL_HINT = (
 )
 OPENIMCC_RECORDED_PIN = (
     "openimcc @ git+https://github.com/simonrowland/openimcc"
-    "@3a34ae3ab28a00499ea67078ab3e679e8f4ca521"
+    "@6baec5da023520ac571ca5a08c293c7d9c80fe12"
 )
 DEFAULT_GAS_PACK_SELECTION = "default"
 

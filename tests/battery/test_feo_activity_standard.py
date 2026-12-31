@@ -437,7 +437,7 @@ def test_closed_redox_preserves_produced_feo_without_auxiliary_table(
 def test_distin_closed_redox_residual_pins_converted_value_and_serialized_line(
     distin_migration, janaf_redox_pack, raw_predictions,
 ) -> None:
-    from openimcc import redox
+    from openimcc import profiles, redox
 
     residual, candidate = _score_distin(distin_migration)
     assert residual.status is ResidualStatus.NO_BAND
@@ -469,7 +469,7 @@ def test_distin_closed_redox_residual_pins_converted_value_and_serialized_line(
     }
     # Fe(metal) + 1/2 O2 = FeO(l), with unit metal activity, gives
     # ln a_FeO = ln K_Fe + 1/2 ln(fO2/bar) on each row's own basis.
-    producer = redox._load_default_redox_pack()
+    producer = profiles.load_profile("openimcc").redox_pack
     raw, = raw_predictions
     assert f"openimcc-redox-pack:sha256:{producer.canonical_digest}" in raw.coefficient_sources
     temperature = float(score_module.temperature_of(candidate.identity))
