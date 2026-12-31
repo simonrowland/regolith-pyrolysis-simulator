@@ -1155,6 +1155,7 @@ def silica_free_redox_sim(monkeypatch, vapor_pressure_data, feedstocks_data, set
         sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = -8.0
         sim.melt.oxygen_reservoir.reference_T_K = 1673.15
         sim._sync_oxygen_reservoir_mirror()
+        sim._reset_redox_source_diagnostics_for_hour()
         ledger = sim.atom_ledger
         ledger.move('remove silica', _CLEANED_MELT_ACCOUNT, 'terminal.offgas', {
             'SiO2': ledger.project_account_kg(_CLEANED_MELT_ACCOUNT)['SiO2'],
@@ -1171,8 +1172,26 @@ def silica_free_redox_sim(monkeypatch, vapor_pressure_data, feedstocks_data, set
     return build
 
 
-def test_crown_na_matches_dosed_reduction_without_liquid_authority(silica_free_redox_sim):
+@pytest.mark.parametrize('positive_margin', [False, True])
+def test_crown_na_matches_dosed_reduction_without_liquid_authority(
+    silica_free_redox_sim, monkeypatch, positive_margin,
+):
+    from engines.builtin.metallothermic_step import BuiltinMetallothermicStepProvider
     from simulator.account_ids import CROWN_ACCOUNT
+
+    # The Na/Fe crossover (~1184 C) is below the 1200 C floor. Check the
+    # actual refusal first. To exercise a booked source at the same 1400 C
+    # gate, give both routes only the favourable Na margin from 1150 C.
+    if positive_margin:
+        provider = BuiltinMetallothermicStepProvider
+        priority = provider._na_thermo_priority
+
+        def favourable_margin(targets, temperature_C, composition_mol):
+            order, audit = priority(targets, temperature_C, composition_mol)
+            audit['margin'] = priority(targets, 1150.0, composition_mol)[1]['margin']
+            return order, audit
+
+        monkeypatch.setattr(provider, '_na_thermo_priority', staticmethod(favourable_margin))
 
     crown = silica_free_redox_sim()
     dose = silica_free_redox_sim()
@@ -1189,9 +1208,13 @@ def test_crown_na_matches_dosed_reduction_without_liquid_authority(silica_free_r
     ledger.load_external_mol(CROWN_ACCOUNT, {'Na': 10.0}, material_origin='feedstock')
     crown._book_crown_exchange({'species': 'Na', 'mol': 1, 'capture_mol': -10}, 0.0)
     after = ledger.mol_by_account(_CLEANED_MELT_ACCOUNT)['Fe2O3']
-    assert after < before
+    if positive_margin:
+        assert after < before
+    else:
+        assert after == before
+        assert crown._redox_source_notices_this_hr[-1]['reason'] == 'thermodynamic_margin_nonpositive'
     assert after == pytest.approx(dose.atom_ledger.mol_by_account(_CLEANED_MELT_ACCOUNT)['Fe2O3'])
-    assert crown._redox_source_terms_this_hr['redox_source:crown_return_Na'] == pytest.approx(
+    assert crown._redox_source_terms_this_hr.get('redox_source:crown_return_Na', 0.0) == pytest.approx(
         -0.5 * (before - after)
     )
     crown._settle_evaporative_redox_after_batch(same_hour_inlet_o2_mol=0.0)
@@ -1207,6 +1230,7 @@ def test_unreadable_crown_fraction_retains_na(silica_free_redox_sim, monkeypatch
     from simulator.account_ids import CROWN_ACCOUNT
 
     sim = silica_free_redox_sim()
+
     def unavailable(**kwargs):
         raise RuntimeError('no liquid-fraction authority is available')
 
