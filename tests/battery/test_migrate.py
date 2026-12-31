@@ -833,6 +833,12 @@ def test_shornikov_2018_activity_methods_are_bound_to_equations_and_mutation(
                 and f"_{suffix}" in row.observation_id
             ]
             assert len(rows) == 12, suffix
+            if suffix == "eq27":
+                assert any(
+                    "inferred=true" in notice.reason
+                    and "Eqs. (27) and (28) define the activities" in notice.reason
+                    for notice in rows[0].notices
+                )
             for row in rows:
                 assert row.identity.temperature_K.is_value
                 assert row.identity.temperature_K.value == Decimal("2100")
