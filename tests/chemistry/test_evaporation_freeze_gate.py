@@ -788,12 +788,23 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
                 1368.75,
                 ((921.875, 0.0), (1368.75, 1.0)),
             ),
-            # The 1750 °C hold uses OpenIMCC above the 1950 K switch.
-            # With D066 v4 it leaves 5.36 mol Fe2O3 instead of 6.13.
-            # The ferric-first Na stage now rebuilds at melt hour 19,
-            # one hour earlier, with unchanged solidus and liquidus.
+            # The 1750 °C hold uses OpenIMCC above the 1950 K switch and leaves
+            # 6.73 mol Fe2O3 where the previous package left 6.13. The cache key
+            # rounds oxide mole fractions to four decimals: SiO2 ends the hold
+            # at 0.4768. The Na dosed in melt hour 17 reduces ferric oxide
+            # (Fe2O3 + 2 Na = 2 FeO + Na2O, two more moles of oxide per mole),
+            # which moves SiO2 to 0.4767, so hour 18 asks once more and gets
+            # the same solidus and liquidus.
             (
                 'C3_NA',
+                'gate_liquid_fraction:fallback:magemin-shadow:composition_projected',
+                921.875,
+                1368.75,
+                ((921.875, 0.0), (1368.75, 1.0)),
+            ),
+            # C4 asks at hour 20 because FeO moves by one step (0.0001).
+            (
+                'C4',
                 'gate_liquid_fraction:fallback:magemin-shadow:composition_projected',
                 921.875,
                 1368.75,
@@ -1136,9 +1147,10 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
         for curves in logical_gate_reads.values()
         for curve in curves
     )
-    # r10's lunar run had one real provider dispatch for each of its seven
-    # committed curve records. The hourly verdict check must stay replay-neutral.
-    assert freeze_gate_dispatch_counts['lunar_mare_low_ti_C0_24h'] == 7, {
+    # The lunar run has one real provider dispatch for each of its eight
+    # committed curve records (hours 0, 5, 13, 14, 16, 17, 18 and 20). The
+    # hourly verdict check must stay replay-neutral.
+    assert freeze_gate_dispatch_counts['lunar_mare_low_ti_C0_24h'] == 8, {
         'dispatches': freeze_gate_dispatch_counts,
         'curve_rows': observed.get('lunar_mare_low_ti_C0_24h'),
         'rebuilds': rebuild_counts.get('lunar_mare_low_ti_C0_24h'),
