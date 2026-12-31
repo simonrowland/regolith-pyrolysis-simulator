@@ -34,6 +34,98 @@ from simulator.silent_zero import (
 )
 
 
+def test_equilibrium_gas_row_keeps_factor_specific_error_fields():
+    from engines.builtin.vapor_pressure import (
+        VaporPressureComputationError,
+        VaporPressureNumericalOverflowError,
+    )
+    from simulator.chemistry.openvapour import evaluate_gas_row_Pa
+
+    with pytest.raises(
+        VaporPressureComputationError,
+        match=r"species=K field=P_effective_activity value=inf",
+    ):
+        evaluate_gas_row_Pa(
+            {
+                "species": "K",
+                "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                "oxide_activity_exponent": 1.0,
+            },
+            1800.0,
+            activity_callback=lambda: float("inf"),
+            oxygen_channels_bar={"pO2": 1.0},
+            reference_pressure_kind="antoine",
+            activity_exponent=1.0,
+            species="K",
+            nonfinite_field="P_effective_activity",
+            activity_nonfinite_field="P_effective_activity",
+            oxygen_nonfinite_field="P_effective_pO2",
+            reference_pressure_field="P_reference_Pa",
+        )
+
+    with pytest.raises(
+        VaporPressureNumericalOverflowError,
+        match=r"species=K field=P_reference_Pa",
+    ) as reference_error:
+        evaluate_gas_row_Pa(
+            {
+                "species": "K",
+                "antoine": {"A": 400.0, "B": 0.0, "C": 0.0},
+            },
+            1800.0,
+            activity_callback=lambda: 1.0,
+            oxygen_channels_bar={"pO2": 1.0},
+            reference_pressure_kind="antoine",
+            species="K",
+            nonfinite_field="P_effective_activity",
+            activity_nonfinite_field="P_effective_activity",
+            oxygen_nonfinite_field="P_effective_pO2",
+            reference_pressure_field="P_reference_Pa",
+        )
+    assert type(reference_error.value) is VaporPressureNumericalOverflowError
+    assert str(reference_error.value) == (
+        "vapor_pressure_numerical_overflow: species=K "
+        "field=P_reference_Pa log_pressure=400.0"
+    )
+
+
+@pytest.mark.parametrize(
+    ("activity", "activity_exponent", "pO2", "pO2_exponent"),
+    (
+        (1e308, 2.0, 1.0, 0.0),
+        (1.0, 1.0, 2.0, 1100.0),
+    ),
+    ids=("activity-power", "oxygen-power"),
+)
+def test_equilibrium_gas_factor_power_overflow_matches_base(
+    activity, activity_exponent, pO2, pO2_exponent
+):
+    from simulator.chemistry.openvapour import evaluate_gas_row_Pa
+
+    with pytest.raises(OverflowError) as power_error:
+        evaluate_gas_row_Pa(
+            {
+                "species": "K",
+                "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                "oxide_activity_exponent": activity_exponent,
+                "pO2_exponent": pO2_exponent,
+                "pO2_reference_bar": 1.0,
+            },
+            1800.0,
+            activity_callback=lambda: activity,
+            oxygen_channels_bar={"pO2": pO2},
+            reference_pressure_kind="antoine",
+            species="K",
+            nonfinite_field="P_effective_activity",
+            activity_nonfinite_field="P_effective_activity",
+            oxygen_nonfinite_field="P_effective_pO2",
+            reference_pressure_field="P_reference_Pa",
+        )
+    assert type(power_error.value) is OverflowError
+    assert power_error.value.args == (34, "Result too large")
+    assert str(power_error.value) == "(34, 'Result too large')"
+
+
 def _minimal_sim(*, temperature_C, p_total_mbar):
     return SimpleNamespace(
         melt=SimpleNamespace(

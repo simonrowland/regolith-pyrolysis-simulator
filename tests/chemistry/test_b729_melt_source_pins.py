@@ -41,7 +41,7 @@ def test_b984_sio_fallback_consolidation_pin(vapor_pressure_data):
             1600.0, {"SiO2": 1.0}, {"SiO2": 100.0}, pO2_bar=oxygen,
         )["SiO"].hex())
         rows[2].append(_oxide_vapor_pressure_Pa(
-            species="SiO", data={}, P_reference_Pa=reference,
+            species="SiO", data={}, temperature_K=1873.15, reference_pressure_Pa=reference,
             oxide_activity=1.0, activity_exponent=1.0,
             pO2_bar=oxygen, vacuum_floor_bar=1e-9,
         )[0].hex())
