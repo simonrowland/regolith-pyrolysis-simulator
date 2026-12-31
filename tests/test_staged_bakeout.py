@@ -428,7 +428,17 @@ def test_c2a_staged_ferric_divergence_remains_diagnostic():
     assert divergence["status"] in {"ok", "warning"}
     assert divergence["implied_ferric_fraction"] >= 0.0
     assert divergence["ledger_ferric_fraction"] >= 0.0
-    assert 0.0 <= divergence["delta_abs"] <= 0.05
+    # The run ends frozen at 1150 C with the oxygen value of the last liquid
+    # hour, so Kress implies more ferric iron than the solid ledger books.
+    # That gap is allowed only with its named reason.
+    assert divergence["delta_abs"] >= 0.0
+    assert (
+        divergence["delta_abs"] <= FERRIC_DIVERGENCE_WARNING_THRESHOLD
+        or divergence.get("attribution") in {
+            "managed_floor_unbacked",
+            "sub_liquid_respeciation_deferred",
+        }
+    )
     assert divergence["warning"] is (
         divergence["delta_abs"] > FERRIC_DIVERGENCE_WARNING_THRESHOLD
     )

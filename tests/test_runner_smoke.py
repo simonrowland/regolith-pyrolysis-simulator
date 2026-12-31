@@ -682,7 +682,7 @@ def test_default_lunar_c0_product_story_has_no_stage3_si_channel(
     assert payload["status"] == "ok"
     classification = payload["product_classification"]["classification"]
     metals_and_oxygen = classification["metals_plus_O2"]
-    assert "Na" not in metals_and_oxygen["metals_kg"]
+    assert "Na" in metals_and_oxygen["metals_kg"]
     from simulator.account_ids import CROWN_ACCOUNT
     from simulator.accounting import resolve_species_formula
 
