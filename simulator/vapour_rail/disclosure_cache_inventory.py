@@ -239,7 +239,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/engine_cache.py:runtime_identity': {
         "path": 'simulator/engine_cache.py',
-        "line": 1606,
+        "line": 1605,
         "kind": 'lru',
         "name": 'runtime_identity',
         "carries_disclosure": False,
@@ -303,7 +303,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'sqlite:simulator/engine_cache.py:engine_outputs': {
         "path": 'simulator/engine_cache.py',
-        "line": 1859,
+        "line": 1858,
         "kind": 'sqlite',
         "name": 'engine_outputs',
         "carries_disclosure": True,

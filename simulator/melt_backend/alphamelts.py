@@ -94,11 +94,7 @@ from simulator.melt_backend.base import (
     _external_signal_exit,
     _signal_name,
 )
-from simulator.engine_pool import (
-    EngineWorkerRemoteError,
-    EngineWorkerTimeout,
-    WarmEngineWorker,
-)
+from simulator.engine_pool import EngineWorkerRemoteError
 from simulator.melt_backend.alphamelts_contract import (
     AlphaMELTSSubprocessRunMode,
 )
@@ -175,7 +171,6 @@ ALPHAMELTS_REAP_GRACE_S = 1.0
 # artifact has no fork, spawn, exec, system, or setsid surface. Arbitrary
 # launchers that detach a descendant are outside this process-group contract.
 ALPHAMELTS_DESCENDANT_CONTAINMENT = 'process_group'
-PETTHERMOTOOLS_WARM_CALL_TIMEOUT_S = 3.0
 MELTS_OXIDE_BASIS = (
     'SiO2', 'TiO2', 'Al2O3', 'FeO', 'Fe2O3', 'MgO', 'CaO',
     'Na2O', 'K2O', 'Cr2O3', 'MnO', 'P2O5', 'NiO', 'CoO',
@@ -1002,77 +997,6 @@ def _run_petthermotools_worker(
         connection.close()
 
 
-def _bootstrap_petthermotools_worker(model_code: int):
-    """Import PetThermoTools and retain the ``MELTSdynamic`` loader.
-
-    This bootstrap does not construct a payload. ``_handle_petthermotools_request``
-    constructs one ``MELTSdynamic`` per ``equilibrate_MELTS`` / ``findLiq_MELTS``
-    call.
-    """
-    try:
-        module = _petthermotools_external_call(
-            lambda: importlib.import_module('petthermotools')
-        )
-    except _PetThermoToolsExternalCallFailure as exc:
-        if not isinstance(exc.__cause__, ImportError):
-            raise
-        module = _petthermotools_external_call(
-            lambda: importlib.import_module('PetThermoTools')
-        )
-    loader = _petthermotools_external_call(
-        lambda: getattr(module, 'MELTSdynamic', None)
-    )
-    if loader is None:
-        meltsdynamic = _petthermotools_external_call(
-            lambda: importlib.import_module('meltsdynamic')
-        )
-        loader = _petthermotools_external_call(
-            lambda: getattr(meltsdynamic, 'MELTSdynamic', None)
-        )
-    if loader is None:
-        raise ImportError('MELTSdynamic loader not found')
-    resource = {
-        'module': module,
-        'loader': loader,
-        'model_code': int(model_code),
-    }
-    version = _petthermotools_external_call(
-        lambda: getattr(module, '__version__', None)
-    )
-    return resource, str(version or 'available')
-
-
-def _handle_petthermotools_request(resource, request, _errlog):
-    """Run one PetThermoTools operation from a warm-worker resource.
-
-    For ``equilibrate_MELTS`` and ``findLiq_MELTS``, construct a new
-    ``MELTSdynamic`` via ``resource['loader']`` for this call. Other
-    operations pass through without that construction. This function does
-    not compare reused-versus-fresh payloads, so payload mutation is not an
-    established cause of request-order dependence here.
-    """
-    operation = str(request['operation'])
-    call_kwargs = dict(request.get('kwargs') or {})
-    if operation in {'equilibrate_MELTS', 'findLiq_MELTS'}:
-        # Keep imports resident; construct a fresh MELTSdynamic for this
-        # operation. This module has no reused-versus-fresh A/B of
-        # PetThermoTools output, so reconstruction is the implemented
-        # isolation, not a measured counterfactual.
-        loader = resource['loader']
-        model_code = resource['model_code']
-        call_kwargs['melts'] = _petthermotools_external_call(
-            lambda: loader(model_code)
-        )
-    module = resource['module']
-    function = _petthermotools_external_call(
-        lambda: getattr(module, operation)
-    )
-    args = tuple(request.get('args') or ())
-    return _petthermotools_external_call(
-        lambda: function(*args, **call_kwargs)
-    )
-
-
 def _petthermotools_external_call(call):
     try:
         return call()
@@ -1093,36 +1017,6 @@ def _decode_petthermotools_remote_failure(
         exception_class or 'Exception',
         message or detail,
     )
-
-
-_PETTHERMOTOOLS_OPTIONAL_IMPORT_NAMES = frozenset({
-    'ImportError',
-    'ModuleNotFoundError',
-})
-
-
-def _reraise_petthermotools_startup_failure(
-    exc: EngineWorkerRemoteError,
-) -> None:
-    """Apply the shared remote decoder to the first worker start."""
-
-    external_failure = _decode_petthermotools_remote_failure(
-        exc.exc_name,
-        exc.detail,
-    )
-    origin_name = (
-        external_failure.exception_class
-        if external_failure is not None
-        else exc.exc_name
-    )
-    if origin_name in _PETTHERMOTOOLS_OPTIONAL_IMPORT_NAMES:
-        raise ImportError(
-            'PetThermoTools worker initialization failed: '
-            f'{exc.detail}\n{exc.remote_traceback}'
-        ) from exc
-    if external_failure is not None:
-        raise external_failure from exc
-    raise exc
 
 
 PETTHERMOTOOLS_NON_PHASE_KEYS = {
@@ -1203,9 +1097,6 @@ class _MELTSBackendSupport(MeltBackend):
         self._pet_melts = None
         self._pet_import_error: tuple[str, str] | None = None
         self._pet_payload_preloaded = False
-        self._pet_worker: Optional[WarmEngineWorker] = None
-        self._pet_warm_enabled = False
-        self._pet_warm_timeout_s = PETTHERMOTOOLS_WARM_CALL_TIMEOUT_S
         self._engine_version: Optional[str] = None
         self._vaporock_available = False
         self._vaporock_helper: Optional[VapoRockBackend] = None
@@ -1307,6 +1198,11 @@ class _MELTSBackendSupport(MeltBackend):
         config = self._alphamelts_config(config)
         self.close()
         requested_mode = self._normalize_mode(config.get('mode'))
+        warm_worker_requested = bool(config.get('warm_worker', False))
+        warm_worker_refusal = (
+            'PetThermoTools warm_worker is disabled because reused processes '
+            'give wrong numbers.'
+        )
         self._mode = None
         self._engine_path = None
         self._binary_path = None
@@ -1318,14 +1214,7 @@ class _MELTSBackendSupport(MeltBackend):
         self._python_api_model = None
         # PetThermoTools remains opt-in until its compiled MELTSdynamic
         # runtime is installed and passes the native byte-identity gate.
-        # When selected, it uses the same kill/respawn isolation primitive.
-        self._pet_warm_enabled = bool(config.get('warm_worker', False))
-        self._pet_warm_timeout_s = _validated_timeout_s(
-            config.get(
-                'petthermotools_warm_call_timeout_s',
-                PETTHERMOTOOLS_WARM_CALL_TIMEOUT_S,
-            )
-        )
+        # Each native operation runs in a fresh child process.
         self._redox_buffer = self._normalize_redox_buffer(
             config.get('fO2_buffer', config.get('redox_buffer')))
         self._fo2_offset = self._optional_float(config.get('fO2_offset'))
@@ -1366,6 +1255,9 @@ class _MELTSBackendSupport(MeltBackend):
             or requested_mode == 'python_api'
         )
         require_subprocess = requested_mode == 'subprocess'
+
+        if warm_worker_requested and require_petthermotools:
+            raise AlphaMELTSConfigurationError(warm_worker_refusal)
 
         if (
             self._mode is None
@@ -1412,6 +1304,8 @@ class _MELTSBackendSupport(MeltBackend):
             resolved_mode = resolve_alphamelts_transport_mode(
                 config.get('mode'), backend=self
             )
+        if warm_worker_requested and resolved_mode == 'python_api':
+            raise AlphaMELTSConfigurationError(warm_worker_refusal)
         if self._mode is None and resolved_mode == 'subprocess':
             if self._engine_path is not None:
                 self._mode = 'subprocess'
@@ -1432,10 +1326,8 @@ class _MELTSBackendSupport(MeltBackend):
         return self._mode is not None
 
     def close(self) -> None:
-        """Idempotently release transport-owned native resources."""
-        if self._pet_worker is not None:
-            self._pet_worker.close()
-            self._pet_worker = None
+        """PetThermoTools calls use per-solve processes and retain no worker."""
+        return None
 
     def _initialize_petthermotools(
         self,
@@ -1452,24 +1344,6 @@ class _MELTSBackendSupport(MeltBackend):
             self._pet_module = self._import_petthermotools()
             self._engine_version = None
             self._preload_petthermotools_payload(self._pet_module)
-            if self._pet_warm_enabled:
-                diagnostic_path = (
-                    _regolith_diagnostics_root()
-                    / 'petthermotools-diagnostics.log'
-                )
-                self._pet_worker = WarmEngineWorker(
-                    name='PetThermoTools native operation',
-                    bootstrap=_bootstrap_petthermotools_worker,
-                    handler=_handle_petthermotools_request,
-                    bootstrap_args=(self._melts_model_code(),),
-                    startup_timeout_s=self._timeout_s,
-                    call_timeout_s=self._pet_warm_timeout_s,
-                    diagnostic_log_path=diagnostic_path,
-                )
-                try:
-                    self._pet_worker.start()
-                except EngineWorkerRemoteError as exc:
-                    _reraise_petthermotools_startup_failure(exc)
             self._pet_available = True
             self._mode = 'python_api'
         except ImportError:
@@ -1477,9 +1351,6 @@ class _MELTSBackendSupport(MeltBackend):
             self._pet_module = None
             self._pet_melts = None
             self._pet_payload_preloaded = False
-            if self._pet_worker is not None:
-                self._pet_worker.close()
-                self._pet_worker = None
             self._pet_import_error = (
                 'ImportError',
                 'PetThermoTools Python path unavailable: '
@@ -3679,9 +3550,6 @@ class _MELTSBackendSupport(MeltBackend):
 
             return self._fail_closed_on_clamped_operating_point(eq)
 
-        except EngineWorkerTimeout:
-            # The worker was already killed and will respawn on the next call.
-            raise
         except Exception:
             # Keep the original type. A PetThermoTools failure is already
             # origin-tagged at the library call; wrapping it as a bare
@@ -3709,49 +3577,13 @@ class _MELTSBackendSupport(MeltBackend):
         args: tuple = (),
         kwargs: Optional[Mapping[str, object]] = None,
     ):
-        """Execute a native PetThermoTools operation behind a hard deadline."""
-        worker = self._pet_worker
-        if worker is None:
-            timeout_s = _validated_timeout_s(self._timeout_s)
-            return self._run_petthermotools_cold(
-                operation,
-                args=args,
-                kwargs=kwargs,
-                timeout_s=timeout_s,
-            )
-        timeout_s = _validated_timeout_s(self._pet_warm_timeout_s)
-        try:
-            return worker.call({
-                'operation': operation,
-                'args': tuple(args),
-                'kwargs': dict(kwargs or {}),
-            }, timeout_s=timeout_s)
-        except EngineWorkerTimeout:
-            raise
-        except TimeoutError as exc:
-            raise _alphamelts_backend_failure_error(
-                ALPHAMELTS_REASON_TIMEOUT,
-                f'PetThermoTools {operation} exceeded hard timeout of '
-                f'{timeout_s:g}s',
-            ) from exc
-        except EngineWorkerRemoteError as exc:
-            if exc.exc_name in {'ImportError', '_PetThermoToolsUnavailable'}:
-                raise _PetThermoToolsUnavailable(
-                    f'PetThermoTools {operation} failed: {exc.detail}\n'
-                    f'{exc.remote_traceback}'
-                ) from exc
-            external_failure = _decode_petthermotools_remote_failure(
-                exc.exc_name,
-                exc.detail,
-            )
-            if external_failure is not None:
-                raise external_failure from exc
-            raise
-        except RuntimeError as exc:
-            raise _alphamelts_backend_failure_error(
-                ALPHAMELTS_REASON_SUBPROCESS_DIED,
-                f'PetThermoTools {operation} worker exited without a result',
-            ) from exc
+        """Execute a native PetThermoTools operation in a fresh process."""
+        return self._run_petthermotools_cold(
+            operation,
+            args=args,
+            kwargs=kwargs,
+            timeout_s=_validated_timeout_s(self._timeout_s),
+        )
 
     def _run_petthermotools_cold(
         self,
@@ -3777,6 +3609,9 @@ class _MELTSBackendSupport(MeltBackend):
             daemon=True,
         )
         try:
+            # A reused process returned wrong numbers: 1350 °C after 1200 °C
+            # differed in 163/216 values (h -1.363e6 vs -1.185e6 J;
+            # log fO2 -11.90 vs -8.23).
             process.start()
         except Exception as exc:
             child.close()
@@ -4026,11 +3861,6 @@ class _MELTSBackendSupport(MeltBackend):
         ):
             self._mode = None
             raise
-        except EngineWorkerTimeout as exc:
-            return None, (
-                f'PetThermoTools findLiq failed '
-                f'({type(exc).__name__}): {exc}',
-            )
         except ImportError as exc:
             return None, (
                 f'PetThermoTools findLiq unavailable '
@@ -4430,10 +4260,9 @@ class _MELTSBackendSupport(MeltBackend):
                     'returncode': result.returncode,
                     'signal': signal_name,
                 }
-                # PetThermoTools worker deaths (warm exit, cold start, cold
-                # EOF) stay unchanged: those paths have no .melts input
-                # and no alphaMELTS stderr. They raise, they do not return
-                # this result.
+                # PetThermoTools process failures (startup and EOF) stay
+                # unchanged: those paths have no .melts input and no
+                # alphaMELTS stderr. They raise, they do not return this result.
                 failure.update(_subprocess_died_diagnostics(
                     melts_path,
                     result.stderr,

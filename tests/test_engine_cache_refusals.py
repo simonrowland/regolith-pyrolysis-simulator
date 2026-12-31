@@ -2319,12 +2319,64 @@ def test_alphamelts_worker_death_is_not_stored(tmp_path, monkeypatch):
 
     _enable_disk_cache(tmp_path, monkeypatch)
     backend = AlphaMELTSBackend()
+    backend._import_petthermotools = lambda: object()
+    backend._preload_petthermotools_payload = lambda _module: None
 
-    class _DeadWorker:
-        def call(self, *_args, **_kwargs):
-            raise RuntimeError("worker exited")
+    class _VaporHelper:
+        def initialize(self, _config):
+            pass
 
-    backend._pet_worker = _DeadWorker()
+        def is_available(self):
+            return True
+
+    backend._vaporock_helper = _VaporHelper()
+    assert backend.initialize({"mode": "python_api"}) is True
+
+    class _Parent:
+        def close(self):
+            pass
+
+        def poll(self, timeout=0.0):
+            return True
+
+        def recv(self):
+            raise EOFError("worker exited")
+
+    class _Child:
+        def close(self):
+            pass
+
+    class _Process:
+        def __init__(
+            self, group=None, target=None, name=None, args=(),
+            kwargs=None, daemon=None,
+        ):
+            pass
+
+        def start(self):
+            pass
+
+        def join(self, timeout=None):
+            pass
+
+        def is_alive(self):
+            return False
+
+    class _Context:
+        def Pipe(self, duplex=True):
+            assert duplex
+            return _Parent(), _Child()
+
+        def Process(
+            self, group=None, target=None, name=None, args=(),
+            kwargs=None, daemon=None,
+        ):
+            return _Process(target=target, args=args, daemon=daemon)
+
+    monkeypatch.setattr(
+        "simulator.melt_backend.alphamelts.multiprocessing.get_context",
+        lambda method=None: _Context(),
+    )
 
     def solve():
         return backend._run_petthermotools_isolated("equilibrate_MELTS")
