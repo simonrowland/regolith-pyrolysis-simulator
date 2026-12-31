@@ -544,6 +544,19 @@ def signal_is_binary_fault(signal_name: object) -> bool:
     return isinstance(signal_name, str) and signal_name in _BINARY_FAULT_SIGNALS
 
 
+def _signal_name(returncode: int) -> str:
+    import signal
+
+    try:
+        return signal.Signals(-int(returncode)).name
+    except ValueError:
+        return f'signal {-int(returncode)}'
+
+
+def _external_signal_exit(returncode: int) -> bool:
+    return returncode < 0 and not signal_is_binary_fault(_signal_name(returncode))
+
+
 def _equilibrium_refusal_status(
     status: Any, diagnostics: Any,
 ) -> str:

@@ -91,7 +91,8 @@ from simulator.melt_backend.base import (
     imposed_absolute_fo2_without_iron_couple,
     liquid_fraction_from_phase_masses,
     other_redox_without_iron_couple_refusal,
-    signal_is_binary_fault,
+    _external_signal_exit,
+    _signal_name,
 )
 from simulator.engine_pool import (
     EngineWorkerRemoteError,
@@ -661,7 +662,19 @@ def _run_alphamelts_subprocess(
                     timeout=execution_timeout_s,
                 )
             else:
-                stdout, stderr = interact(process, time.monotonic() + execution_timeout_s)
+                try:
+                    stdout, stderr = interact(process, time.monotonic() + execution_timeout_s)
+                except (BrokenPipeError, EOFError) as exc:
+                    # Pipe closure can precede the exit status. Reap before
+                    # cleanup can send its own signal and obscure the cause.
+                    remaining = max(0.0, deadline - time.monotonic())
+                    try:
+                        code = process.wait(timeout=min(reap_reserve_s, remaining))
+                    except subprocess.TimeoutExpired:
+                        code = 0  # Still running: no sign of an end from outside.
+                    if code == 0:
+                        raise ValueError('interactive process ended prematurely') from exc
+                    stdout, stderr = '', ''
         except subprocess.TimeoutExpired as exc:
             try:
                 group_killed = _kill_alphamelts_process_group(process)
@@ -755,13 +768,6 @@ def _annotate_alphamelts_backend_failure(
     if message is not None:
         payload.setdefault('backend_status_reason_message', message)
     return payload
-
-
-def _signal_name(returncode: int) -> str:
-    try:
-        return signal.Signals(-int(returncode)).name
-    except ValueError:
-        return f'signal {-int(returncode)}'
 
 
 def _crash_stderr_tail(stderr: str | None) -> str:
@@ -2480,6 +2486,8 @@ class _MELTSBackendSupport(MeltBackend):
                        ALPHAMELTS_DELTAT=str(-step_C), ALPHAMELTS_MINT=str(stop_T_C),
                        ALPHAMELTS_MAXT=str(start_T_C), ALPHAMELTS_CELSIUS_OUTPUT='true')
 
+            premature_eof = False
+
             def interact(process, deadline):
                 # One cooling path reads about 10k pipe chunks. Repeated str
                 # += copies the whole transcript each time, so the parent
@@ -2490,6 +2498,7 @@ class _MELTSBackendSupport(MeltBackend):
                     selector.register(process.stderr, selectors.EVENT_READ, 'stderr')
 
                     def menu(command=None):
+                        nonlocal premature_eof
                         if command is not None:
                             process.stdin.write(command)
                             process.stdin.flush()
@@ -2508,7 +2517,8 @@ class _MELTSBackendSupport(MeltBackend):
                             for key, _ in selector.select(remaining):
                                 data = os.read(key.fileobj.fileno(), 65536).decode(errors='replace')
                                 if not data:
-                                    raise ValueError('cooling process ended before completed row')
+                                    premature_eof = True
+                                    raise EOFError
                                 output_parts[key.data].append(data)
                                 if key.data == 'stdout':
                                     parts.append(data)
@@ -2569,6 +2579,10 @@ class _MELTSBackendSupport(MeltBackend):
                     input='', env=env, timeout=DEFAULT_LIQUIDUS_FINDER_BUDGET_S,
                     interact=interact,
                 )
+                if _external_signal_exit(result.returncode):
+                    diagnostics['reason'] = ALPHAMELTS_REASON_EXIT_SIGNAL
+                if premature_eof:
+                    raise ValueError('cooling process ended before completed row')
                 if (result.returncode != 0 or not points
                         or melt_regime(liquid_fraction=points[-1].liquid_fraction, epsilon=0) is not MeltRegime.FROZEN):
                     raise ValueError('incomplete cooling path: no checked solidus')
@@ -2577,7 +2591,7 @@ class _MELTSBackendSupport(MeltBackend):
                     status='not_converged', warnings=(*path_warnings, str(exc)),
                     diagnostics={**diagnostics,
                                  'reason': ('timeout' if isinstance(exc, subprocess.TimeoutExpired)
-                                            else 'incomplete_cooling_path'),
+                                            else diagnostics.get('reason', 'incomplete_cooling_path')),
                                  'last_completed_temperature_C': points[-1].temperature_C if points else None,
                                  'completed_rows': len(points)},
                 )
@@ -4431,7 +4445,7 @@ class _MELTSBackendSupport(MeltBackend):
                 # score cell's refusal_reason stays engine_crash.
                 reason_code = (
                     ALPHAMELTS_REASON_SUBPROCESS_DIED
-                    if signal_is_binary_fault(signal_name)
+                    if not _external_signal_exit(result.returncode)
                     else ALPHAMELTS_REASON_EXIT_SIGNAL
                 )
                 return self._subprocess_operational_failure_result(

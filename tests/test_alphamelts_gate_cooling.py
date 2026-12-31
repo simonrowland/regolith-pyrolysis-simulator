@@ -104,20 +104,51 @@ def test_terminal_input_outcome_pin_before_owner_reuse(reason):
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
-def test_exit_zero_without_rows_is_a_failed_provider(monkeypatch):
+@pytest.mark.parametrize('code, reason', [
+    (0, 'incomplete_cooling_path'), (-9, 'exit_signal'), (-6, 'incomplete_cooling_path'),
+])
+def test_exit_without_rows_is_a_failed_provider(monkeypatch, code, reason):
     backend = AlphaMELTSBackend()
     backend._mode = 'subprocess'
     backend._timeout_s = 20
     monkeypatch.setattr(backend, '_composition_for_liquidus_finder', lambda **_: {'SiO2': 50, 'MgO': 50})
     monkeypatch.setattr('simulator.melt_backend.alphamelts._run_alphamelts_subprocess',
-                        lambda *a, **kw: subprocess.CompletedProcess(a, 0, '', ''))
+                        lambda *a, **kw: subprocess.CompletedProcess(a, code, '', ''))
     result = backend.gate_cooling_path(
         pressure_bar=1, fO2_log=-2, composition_mol_by_account={}, species_formula_registry={},
     )
     assert result.status == 'not_converged'
-    assert result.diagnostics['reason'] == 'incomplete_cooling_path'
+    assert result.diagnostics['reason'] == reason
     assert result.solidus_T_C is None
     assert not result.liquid_fraction_path
+
+
+# engine_cache_off: exercise the interactive pipes of a real subprocess.
+@pytest.mark.engine_cache_off
+@pytest.mark.parametrize('interrupt, ending, reason, warning', [
+    ("exec 0<&-; printf 'Your choice:'", 'sleep 0.05\nkill -KILL $$', 'exit_signal', None),
+    ("exec 1>&- 2>&-", 'sleep 0.05\nkill -KILL $$', 'exit_signal',
+     'cooling process ended before completed row'),
+    ("exec 1>&- 2>&-", 'exec sleep 30', 'incomplete_cooling_path',
+     'interactive process ended prematurely'),
+], ids=['broken-pipe', 'eof-before-exit', 'eof-still-running'])
+def test_interactive_gate_classifies_closed_pipes(
+    monkeypatch, tmp_path, interrupt, ending, reason, warning,
+):
+    binary = tmp_path / 'alphamelts'
+    binary.write_text(f"#!/bin/sh\n{interrupt}\n{ending}\n")
+    binary.chmod(0o700)
+    backend = AlphaMELTSBackend()
+    backend._mode = 'subprocess'
+    backend._binary_path = binary
+    backend._timeout_s = 20
+    monkeypatch.setattr(backend, '_composition_for_liquidus_finder', lambda **_: {'SiO2': 50, 'MgO': 50})
+    result = backend.gate_cooling_path(
+        pressure_bar=1, fO2_log=-2, composition_mol_by_account={}, species_formula_registry={},
+    )
+    assert result.diagnostics['reason'] == reason
+    if warning:
+        assert result.warnings[-1] == warning
 
 
 @pytest.mark.parametrize('contract_failure', [False, True])
