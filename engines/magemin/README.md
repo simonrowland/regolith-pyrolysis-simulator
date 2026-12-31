@@ -33,7 +33,7 @@ raises and never silently averages.
 
 The source checkout and compiled artifacts live under
 `~/repos/engine-bin/MAGEMin/<commit>/`, as declared in
-`engines/engines.lock.toml`. Run `install-engines.py` to clone and build the
+`openvapour/install/engines.lock.toml`. Run `install-engines.py` to clone and build the
 locked revision; it records the exact executable path in the checkout's
 generated `engines/engines.local.toml`. Only the provider, domain and parity
 Python modules in this directory are tracked.

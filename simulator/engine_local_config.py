@@ -4,15 +4,12 @@ from __future__ import annotations
 
 import atexit
 import ctypes
-import hashlib
 import json
 import logging
 import os
-import platform
 import re
 import shutil
 import socket
-import subprocess
 import sys
 import threading
 import tomllib
@@ -22,35 +19,39 @@ from pathlib import Path
 from pathlib import PurePosixPath
 from typing import Any, Mapping
 
+from openvapour.install.find import (
+    alphamelts_candidates as _legacy_alphamelts_binary_candidates,
+    explicit_engine_install_path as engine_install_path,
+    engine_install_root,
+    git_rev,
+    installed_identity_digest,
+    magemin_binary_candidates as _legacy_magemin_binary_candidates,
+    normalize_digest,
+    reference_digest,
+    sha256_combined,
+    sha256_file,
+)
+from openvapour.install.pins import (
+    EngineLock,
+    EnginePin,
+    EnginePlatformAsset,
+    artifact_for_platform,
+    engine_lock_path,
+    load_engine_lock,
+    thermoengine_artifact_names,
+)
+
 logger = logging.getLogger(__name__)
 _WARNING_REPEAT_COUNTS: dict[str, int] = {}
 _WARNING_REPEAT_LOCK = threading.RLock()
 _BINARY_SHA256_CACHE: dict[tuple[str, int, int], str] = {}
 _BINARY_SHA256_CACHE_LOCK = threading.Lock()
-_ALPHAMELTS_BINARY_NAMES = (
-    "alphamelts2",
-    "alphamelts_macos",
-    "alphamelts_linux",
-    "alphamelts_win64.exe",
-)
+
 _LEGACY_ENGINE_PATH_COMMANDS = {
     "alphamelts": "alphamelts",
     "magemin": "MAGEMin",
 }
-
 _CONFIG_FILENAME = "engines.local.toml"
-_LOCK_FILENAME = "engines.lock.toml"
-_REQUIRED_ENGINE_KEYS = frozenset(
-    {
-        "alphamelts",
-        "magemin",
-        "petthermotools",
-        "pysulfsat",
-        "thermobar",
-        "thermoengine",
-        "vaporock",
-    }
-)
 
 
 def _cache_version_label(engine: str, version: str) -> str:
@@ -106,55 +107,6 @@ class EngineLocalConfig:
 
 
 @dataclass(frozen=True)
-class EnginePlatformAsset:
-    url: str
-    pin: str
-    archive_filename: str
-    artifacts: tuple[str, ...]
-    runtime_artifact: str
-    reference_sha256: str | None = None
-    reference_sha256_source: str | None = None
-
-
-@dataclass(frozen=True)
-class EnginePin:
-    key: str
-    name: str
-    source_kind: str
-    url: str
-    pin: str
-    directory: str
-    release_version: str = ""
-    build_commands: tuple[tuple[str, ...], ...] = ()
-    build_env: Mapping[str, str] = field(default_factory=dict)
-    identity_extra: Mapping[str, str] = field(default_factory=dict)
-    editable_subdir: str | None = None
-    patches: tuple[str, ...] = ()
-    artifacts: tuple[str, ...] = ()
-    runtime_artifact: str | None = None
-    runtime_directory: str | None = None
-    reference_sha256: str | None = None
-    reference_sha256_source: str | None = None
-    platform_assets: Mapping[str, EnginePlatformAsset] = field(default_factory=dict)
-    reference_version_banner: str | None = None
-
-    @property
-    def install_dir(self) -> Path:
-        return Path(self.directory) / self.pin
-
-    @property
-    def version(self) -> str:
-        if self.source_kind == "git":
-            return f"source {self.pin}"
-        return self.release_version
-
-
-@dataclass(frozen=True)
-class EngineLock:
-    engines: Mapping[str, EnginePin]
-
-
-@dataclass(frozen=True)
 class EngineDrift:
     code: str
     engine: str
@@ -186,330 +138,8 @@ def config_path() -> Path:
     return repo_root() / "engines" / _CONFIG_FILENAME
 
 
-def engine_lock_path() -> Path:
-    return repo_root() / "engines" / _LOCK_FILENAME
-
-
-def engine_install_root() -> Path:
-    return Path.home() / "repos" / "engine-bin"
-
-
-def engine_install_path(
-    lock: EngineLock,
-    root: Path,
-    engine: str,
-    *,
-    platform_key: str | None = None,
-) -> Path:
-    pin = lock.engines[str(engine).strip().lower()]
-    if pin.source_kind == "artifact":
-        asset = artifact_for_platform(pin, platform_key)
-        return Path(root).expanduser() / pin.directory / asset.pin
-    return Path(root).expanduser() / pin.install_dir
-
-
-def artifact_for_platform(
-    pin: EnginePin,
-    platform_key: str | None = None,
-) -> EnginePlatformAsset:
-    if pin.source_kind != "artifact":
-        raise ValueError(f"{pin.name} is not a release artifact")
-    key = platform_key or f"{platform.system()}-{platform.machine()}"
-    try:
-        return pin.platform_assets[key]
-    except KeyError as exc:
-        raise ValueError(f"{pin.name} has no locked asset for {key}") from exc
-
-
 def checkout_matches_pin(pin: EnginePin, path: Path) -> bool:
     return path.is_dir() and git_rev(path) == pin.pin
-
-
-def _relative_lock_path(value: Any, field_name: str) -> str:
-    text = str(value or "").strip()
-    candidate = PurePosixPath(text)
-    if not text or candidate.is_absolute() or ".." in candidate.parts:
-        raise ValueError(f"engine lock {field_name} must be a safe relative path")
-    return text
-
-
-def _string_tuple(value: Any, field_name: str) -> tuple[str, ...]:
-    if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
-        raise ValueError(f"engine lock {field_name} must be an array of strings")
-    return tuple(item.strip() for item in value)
-
-
-def _parse_platform_asset(
-    engine_key: str,
-    platform_key: str,
-    raw: Any,
-) -> EnginePlatformAsset:
-    field_prefix = f"engines.{engine_key}.platform_assets.{platform_key}"
-    if not isinstance(raw, Mapping):
-        raise ValueError(f"engine lock {field_prefix} must be a table")
-
-    def required(name: str) -> str:
-        value = str(raw.get(name) or "").strip()
-        if not value:
-            raise ValueError(f"engine lock {field_prefix}.{name} is required")
-        return value
-
-    url = required("url")
-    pin = required("sha256").lower()
-    if not re.fullmatch(r"[0-9a-f]{64}", pin):
-        raise ValueError(f"engine lock {field_prefix}.sha256 must be a full SHA-256")
-    archive_filename = _relative_lock_path(
-        raw.get("archive_filename"), f"{field_prefix}.archive_filename"
-    )
-    artifacts = tuple(
-        _relative_lock_path(path, f"{field_prefix}.artifacts")
-        for path in _string_tuple(raw.get("artifacts", []), f"{field_prefix}.artifacts")
-    )
-    runtime_artifact = _relative_lock_path(
-        raw.get("runtime_artifact"), f"{field_prefix}.runtime_artifact"
-    )
-    if archive_filename not in artifacts or runtime_artifact not in artifacts:
-        raise ValueError(
-            f"engine lock {field_prefix} requires archive and runtime artifacts"
-        )
-
-    reference_sha256 = str(raw.get("reference_sha256") or "").strip().lower() or None
-    if reference_sha256 is not None and not re.fullmatch(
-        r"[0-9a-f]{64}", reference_sha256
-    ):
-        raise ValueError(
-            f"engine lock {field_prefix}.reference_sha256 must be a 64-character SHA-256"
-        )
-    reference_source_raw = raw.get("reference_sha256_source")
-    reference_source = (
-        str(reference_source_raw).strip()
-        if reference_source_raw not in (None, "")
-        else None
-    )
-    if reference_sha256 is not None and reference_source != runtime_artifact:
-        raise ValueError(
-            f"engine lock {field_prefix}.reference_sha256_source must name "
-            "the runtime artifact"
-        )
-
-    return EnginePlatformAsset(
-        url=url,
-        pin=pin,
-        archive_filename=archive_filename,
-        artifacts=artifacts,
-        runtime_artifact=runtime_artifact,
-        reference_sha256=reference_sha256,
-        reference_sha256_source=reference_source,
-    )
-
-
-def _parse_engine_pin(key: str, raw: Any) -> EnginePin:
-    if not isinstance(raw, Mapping):
-        raise ValueError(f"engine lock engines.{key} must be a table")
-
-    def required(name: str) -> str:
-        value = str(raw.get(name) or "").strip()
-        if not value:
-            raise ValueError(f"engine lock engines.{key}.{name} is required")
-        return value
-
-    source_kind = required("source_kind")
-    if source_kind not in {"git", "artifact"}:
-        raise ValueError(
-            f"engine lock engines.{key}.source_kind must be 'git' or 'artifact'"
-        )
-    url = str(raw.get("url") or "").strip()
-    if source_kind == "git" and not url:
-        raise ValueError(f"engine lock engines.{key}.url is required for git sources")
-    pin = required("commit").lower() if source_kind == "git" else ""
-    if source_kind == "git" and not re.fullmatch(r"[0-9a-f]{40}", pin):
-        raise ValueError(
-            f"engine lock engines.{key}.commit must be a full "
-            "40-character hexadecimal pin"
-        )
-
-    build_commands_raw = raw.get("build_commands", [])
-    if not isinstance(build_commands_raw, list):
-        raise ValueError(f"engine lock engines.{key}.build_commands must be an array")
-    build_commands: list[tuple[str, ...]] = []
-    for index, command in enumerate(build_commands_raw):
-        if (
-            not isinstance(command, list)
-            or not command
-            or any(not isinstance(part, str) or not part for part in command)
-        ):
-            raise ValueError(
-                f"engine lock engines.{key}.build_commands[{index}] "
-                "must be a non-empty array of strings"
-            )
-        build_commands.append(tuple(command))
-
-    build_env_raw = raw.get("build_env", {})
-    if not isinstance(build_env_raw, Mapping) or any(
-        not isinstance(env_key, str) or not isinstance(env_value, str)
-        for env_key, env_value in build_env_raw.items()
-    ):
-        raise ValueError(f"engine lock engines.{key}.build_env must be a string table")
-    identity_extra_raw = raw.get("identity_extra", {})
-    if not isinstance(identity_extra_raw, Mapping) or any(
-        not isinstance(extra_key, str) or not isinstance(value, str)
-        for extra_key, value in identity_extra_raw.items()
-    ):
-        raise ValueError(f"engine lock engines.{key}.identity_extra must be a string table")
-
-    platform_assets: dict[str, EnginePlatformAsset] = {}
-    artifacts: tuple[str, ...] = ()
-    editable_subdir: str | None = None
-    runtime_artifact: str | None = None
-    runtime_directory: str | None = None
-    reference_sha256: str | None = None
-    reference_sha256_source: str | None = None
-    release_version = ""
-    if source_kind == "artifact":
-        platform_assets_raw = raw.get("platform_assets")
-        if not isinstance(platform_assets_raw, Mapping):
-            raise ValueError(f"engine lock engines.{key}.platform_assets table is required")
-        required_platforms = {
-            "Darwin-arm64",
-            "Darwin-x86_64",
-            "Linux-x86_64",
-            "Windows-AMD64",
-        }
-        missing_platforms = required_platforms - set(platform_assets_raw)
-        if missing_platforms:
-            raise ValueError(
-                f"engine lock engines.{key} is missing platform assets: "
-                + ", ".join(sorted(missing_platforms))
-            )
-        platform_assets = {
-            str(platform_key): _parse_platform_asset(key, str(platform_key), asset_raw)
-            for platform_key, asset_raw in platform_assets_raw.items()
-        }
-        release_version = required("version")
-    else:
-        artifacts = tuple(
-            _relative_lock_path(path, f"engines.{key}.artifacts")
-            for path in _string_tuple(raw.get("artifacts", []), f"engines.{key}.artifacts")
-        )
-        editable_subdir_raw = raw.get("editable_subdir")
-        editable_subdir = (
-            _relative_lock_path(editable_subdir_raw, f"engines.{key}.editable_subdir")
-            if editable_subdir_raw not in (None, "")
-            else None
-        )
-        runtime_artifact_raw = raw.get("runtime_artifact")
-        runtime_artifact = (
-            _relative_lock_path(runtime_artifact_raw, f"engines.{key}.runtime_artifact")
-            if runtime_artifact_raw not in (None, "")
-            else None
-        )
-        runtime_directory_raw = raw.get("runtime_directory")
-        runtime_directory = (
-            _relative_lock_path(runtime_directory_raw, f"engines.{key}.runtime_directory")
-            if runtime_directory_raw not in (None, "")
-            else None
-        )
-        reference_sha256 = str(raw.get("reference_sha256") or "").strip().lower() or None
-        if reference_sha256 is not None and not re.fullmatch(
-            r"[0-9a-f]{64}", reference_sha256
-        ):
-            raise ValueError(
-                f"engine lock engines.{key}.reference_sha256 must be a 64-character sha256"
-            )
-        reference_sha256_source_raw = raw.get("reference_sha256_source")
-        reference_sha256_source = (
-            str(reference_sha256_source_raw).strip()
-            if reference_sha256_source_raw not in (None, "")
-            else None
-        )
-        if reference_sha256 is not None and reference_sha256_source is None:
-            raise ValueError(
-                f"engine lock engines.{key}.reference_sha256_source is required "
-                "with reference_sha256"
-            )
-        if reference_sha256_source not in (None, "combined"):
-            reference_sha256_source = _relative_lock_path(
-                reference_sha256_source, f"engines.{key}.reference_sha256_source"
-            )
-    banner = raw.get("reference_version_banner")
-    if "reference_version_banner" in raw:
-        if not isinstance(banner, str) or not banner.strip():
-            raise ValueError(
-                f"engine lock engines.{key}.reference_version_banner must be a non-empty string"
-            )
-        if reference_sha256 is None:
-            raise ValueError(
-                f"engine lock engines.{key}.reference_version_banner requires reference_sha256"
-            )
-    return EnginePin(
-        key=key,
-        name=required("name"),
-        source_kind=source_kind,
-        url=url,
-        pin=pin,
-        directory=_relative_lock_path(raw.get("directory"), f"engines.{key}.directory"),
-        release_version=release_version,
-        build_commands=tuple(build_commands),
-        build_env=dict(build_env_raw),
-        identity_extra=dict(identity_extra_raw),
-        editable_subdir=editable_subdir,
-        patches=_string_tuple(raw.get("patches", []), f"engines.{key}.patches"),
-        artifacts=artifacts,
-        runtime_artifact=runtime_artifact,
-        runtime_directory=runtime_directory,
-        reference_sha256=reference_sha256,
-        reference_sha256_source=reference_sha256_source,
-        platform_assets=platform_assets,
-        reference_version_banner=banner,
-    )
-
-
-def load_engine_lock(path: Path | None = None) -> EngineLock:
-    lock_file = path or engine_lock_path()
-    if not lock_file.is_file():
-        raise FileNotFoundError(f"engine lock missing: {lock_file}")
-    raw = tomllib.loads(lock_file.read_text(encoding="utf-8"))
-    if raw.get("schema_version") != 1:
-        raise ValueError("engine lock schema_version must be 1")
-    engines_raw = raw.get("engines")
-    if not isinstance(engines_raw, Mapping):
-        raise ValueError("engine lock [engines] table is required")
-    missing = _REQUIRED_ENGINE_KEYS - set(engines_raw)
-    if missing:
-        raise ValueError(
-            "engine lock is missing required engines: " + ", ".join(sorted(missing))
-        )
-    engines = {
-        str(key).strip().lower(): _parse_engine_pin(str(key).strip().lower(), entry)
-        for key, entry in engines_raw.items()
-    }
-    return EngineLock(engines=engines)
-
-
-def thermoengine_artifact_names(lock: EngineLock) -> tuple[str, ...]:
-    return tuple(
-        PurePosixPath(path).name
-        for path in lock.engines["thermoengine"].artifacts
-    )
-
-
-def _installed_identity_digest(
-    pin: EnginePin,
-    install_dir: Path,
-    asset: EnginePlatformAsset | None = None,
-) -> str:
-    if pin.key in {"magemin", "alphamelts"}:
-        relative = asset.runtime_artifact if asset is not None else pin.runtime_artifact
-        artifact = install_dir / PurePosixPath(relative or "")
-        return sha256_file(artifact) if artifact.is_file() else ""
-    if pin.key == "thermoengine":
-        artifacts = [install_dir / PurePosixPath(path) for path in pin.artifacts]
-        if not all(path.is_file() for path in artifacts):
-            return ""
-        return sha256_combined(*(path.read_bytes() for path in artifacts))
-    if pin.source_kind == "git":
-        return f"sha256:{pin.pin}"
-    return ""
 
 
 def render_locked_config(
@@ -535,7 +165,7 @@ def render_locked_config(
     }
     identities: dict[str, EngineIdentity] = {}
     for key, pin in lock.engines.items():
-        digest = _installed_identity_digest(pin, dirs[key], assets.get(key))
+        digest = installed_identity_digest(pin, dirs[key], assets.get(key), sha256_file)
         if digest:
             identities[key] = EngineIdentity(
                 name=key,
@@ -569,6 +199,10 @@ def write_locked_config(
     platform_key: str | None = None,
 ) -> Path:
     return write_config(render_locked_config(lock, root, platform_key=platform_key))
+
+
+def _legacy_engine_path_command(engine: str) -> str | None:
+    return _LEGACY_ENGINE_PATH_COMMANDS.get(str(engine).strip().lower())
 
 
 def _is_within(path: Path, parent: Path) -> bool:
@@ -780,34 +414,9 @@ def check_engine_install(
                     )
                 )
 
-        reference_sha256 = (
-            artifact_pin.reference_sha256
-            if artifact_pin is not None
-            else pin.reference_sha256
-        )
+        reference_sha256 = (artifact_pin if artifact_pin is not None else pin).reference_sha256
         if reference_sha256 is not None:
-            source = (
-                artifact_pin.reference_sha256_source
-                if artifact_pin is not None
-                else pin.reference_sha256_source
-            )
-            if source == "combined":
-                source_paths = [engine_dir / PurePosixPath(path) for path in expected_artifacts]
-                if all(path.is_file() for path in source_paths):
-                    parts = [path.read_bytes() for path in source_paths]
-                    parts.append((pin.pin or "").encode("utf-8"))
-                    actual_reference = sha256_combined(*parts).removeprefix("sha256:")
-                else:
-                    actual_reference = ""
-            elif source is not None:
-                source_path = engine_dir / PurePosixPath(source)
-                actual_reference = (
-                    sha256_file(source_path).removeprefix("sha256:")
-                    if source_path.is_file()
-                    else ""
-                )
-            else:
-                actual_reference = ""
+            actual_reference = reference_digest(pin, engine_dir, artifact_pin, sha256_file)
             if actual_reference and actual_reference != reference_sha256:
                 drifts.append(
                     EngineDrift(
@@ -859,10 +468,6 @@ def check_engine_install(
         drifts=tuple(drifts),
         artifact_shas=tuple(artifact_shas),
     )
-
-
-def sha256_file(path: Path) -> str:
-    return f"sha256:{hashlib.sha256(path.read_bytes()).hexdigest()}"
 
 
 def _cached_binary_sha256(binary_path: str | Path) -> str | None:
@@ -926,34 +531,6 @@ def _cache_version_for_binary(
         version=reported_version,
         digest=digest,
     ).cache_version()
-
-
-def sha256_combined(*parts: bytes) -> str:
-    hasher = hashlib.sha256()
-    for part in parts:
-        hasher.update(part)
-    return f"sha256:{hasher.hexdigest()}"
-
-
-def git_rev(clone_root: Path) -> str:
-    try:
-        rev = subprocess.check_output(
-            ["git", "-C", str(clone_root), "rev-parse", "HEAD"],
-            text=True,
-            stderr=subprocess.DEVNULL,
-        ).strip()
-        return rev or "unknown"
-    except Exception:
-        return "unknown"
-
-
-def normalize_digest(value: str) -> str:
-    text = str(value or "").strip()
-    if not text:
-        return ""
-    if text.startswith("sha256:"):
-        return text
-    return f"sha256:{text}"
 
 
 def _parse_identity_block(
@@ -1141,40 +718,6 @@ def warn_legacy_once(engine: str, message: str) -> None:
         stacklevel=3,
     ):
         logger.warning(message)
-
-
-def _legacy_engine_path_command(engine: str) -> str | None:
-    return _LEGACY_ENGINE_PATH_COMMANDS.get(str(engine).strip().lower())
-
-
-def _legacy_magemin_binary_candidates(
-    engine_root: Path,
-    *,
-    sibling_root: Path | None = None,
-) -> tuple[Path, ...]:
-    """Return MAGEMin's in-tree and optional sibling checkout candidates."""
-    root = Path(engine_root)
-    candidates = (root / "MAGEMin", root / "bin" / "MAGEMin")
-    if sibling_root is not None:
-        candidates += (Path(sibling_root) / "MAGEMin" / "MAGEMin",)
-    return candidates
-
-
-def _legacy_alphamelts_binary_candidates(engine_root: Path) -> tuple[Path, ...]:
-    """Return candidates in the same direct-first order as the runtime adapter."""
-    root = Path(engine_root)
-    if not root.exists():
-        return ()
-    candidates = [root / name for name in _ALPHAMELTS_BINARY_NAMES]
-    if any(candidate.exists() for candidate in candidates):
-        return tuple(candidates)
-    candidates.extend(
-        child / name
-        for child in sorted(root.iterdir())
-        if child.is_dir()
-        for name in _ALPHAMELTS_BINARY_NAMES
-    )
-    return tuple(candidates)
 
 
 def find_alphamelts_binary(engine_root: Path | None = None) -> Path | None:

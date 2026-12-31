@@ -26,7 +26,8 @@ from simulator.engine_local_config import (
 )
 
 
-LOCK_PATH = Path(__file__).resolve().parents[1] / "engines" / "engines.lock.toml"
+REPO = Path(__file__).resolve().parents[1]
+LOCK_PATH = REPO / "openvapour" / "install" / "engines.lock.toml"
 
 
 def _checked_extra_builds(
@@ -50,7 +51,7 @@ def _checked_extra_builds(
 
 
 def _load_install_engines_module():
-    installer_path = LOCK_PATH.parents[1] / "install-engines.py"
+    installer_path = REPO / "install-engines.py"
     spec = importlib.util.spec_from_file_location("install_engines_test", installer_path)
     assert spec is not None and spec.loader is not None
     installer = importlib.util.module_from_spec(spec)
@@ -158,7 +159,7 @@ def test_build_magemin_applies_locked_patches_before_build_and_is_idempotent(
     installer = _load_install_engines_module()
     lock = load_engine_lock(LOCK_PATH)
     pin = lock.engines["magemin"]
-    patch_root = LOCK_PATH.parents[1] / "patches" / "magemin"
+    patch_root = REPO / "patches" / "magemin"
     patch_hunks = tuple(
         _patch_hunks(patch_root / f"{patch_name}.patch")
         for patch_name in pin.patches
@@ -248,7 +249,7 @@ def test_build_magemin_applies_locked_patches_before_build_and_is_idempotent(
         env=git_env,
     ).strip()
 
-    monkeypatch.setattr(installer, "ROOT", LOCK_PATH.parents[1])
+    monkeypatch.setattr(installer, "ROOT", REPO)
     build_count = tmp_path / "build-invocations"
     build_check = "import hashlib; from pathlib import Path; " + "; ".join(
         f"assert hashlib.sha256(Path({str(path)!r}).read_bytes()).hexdigest() == {hashlib.sha256(data).hexdigest()!r}"
@@ -1270,6 +1271,10 @@ def test_stdlib_bootstrap_and_check_entrypoint_are_read_only(tmp_path: Path) -> 
     fixture_repo = tmp_path / "repo"
     (fixture_repo / "engines").mkdir(parents=True)
     (fixture_repo / "simulator").mkdir()
+    package = fixture_repo / "openvapour"
+    package.mkdir()
+    shutil.copyfile(repo / "openvapour" / "__init__.py", package / "__init__.py")
+    shutil.copytree(repo / "openvapour" / "install", package / "install")
     shutil.copyfile(
         repo / "simulator" / "engine_local_config.py",
         fixture_repo / "simulator" / "engine_local_config.py",
@@ -1279,7 +1284,7 @@ def test_stdlib_bootstrap_and_check_entrypoint_are_read_only(tmp_path: Path) -> 
         fixture_repo / "engine_local_config_loader.py",
     )
     shutil.copyfile(repo / "install-engines.py", fixture_repo / "install-engines.py")
-    lock_text = (repo / "engines" / "engines.lock.toml").read_text(encoding="utf-8")
+    lock_text = LOCK_PATH.read_text(encoding="utf-8")
     lock_text = "\n".join(
         line for line in lock_text.splitlines()
         if not line.startswith(("reference_sha256", "reference_version_banner"))
@@ -1289,10 +1294,9 @@ def test_stdlib_bootstrap_and_check_entrypoint_are_read_only(tmp_path: Path) -> 
         f'sha256 = "{archive_sha}"' if line.startswith("sha256 = ") else line
         for line in lock_text.splitlines()
     ) + "\n"
-    (fixture_repo / "engines" / "engines.lock.toml").write_text(
-        lock_text, encoding="utf-8"
-    )
-    fixture_lock = load_engine_lock(fixture_repo / "engines" / "engines.lock.toml")
+    fixture_lock_path = package / "install" / LOCK_PATH.name
+    fixture_lock_path.write_text(lock_text, encoding="utf-8")
+    fixture_lock = load_engine_lock(fixture_lock_path)
 
     home = tmp_path / "readonly-home"
     install_root = home / "repos" / "engine-bin"

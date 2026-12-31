@@ -3162,11 +3162,11 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             return None
 
         project_root = Path(__file__).resolve().parent.parent.parent
-        candidates = [
-            project_root / 'engines' / 'magemin' / 'MAGEMin',
-            project_root / 'engines' / 'magemin' / 'bin' / 'MAGEMin',
-            project_root.parent / 'MAGEMin' / 'MAGEMin',
-        ]
+        from openvapour.install.find import magemin_binary_candidates
+
+        candidates = magemin_binary_candidates(
+            project_root / 'engines' / 'magemin', sibling_root=project_root.parent,
+        )
         for candidate in candidates:
             if candidate.exists() and os.access(candidate, os.X_OK):
                 return candidate
@@ -3191,15 +3191,12 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
 
     @staticmethod
     def _locked_binary_version(binary: Path) -> Optional[str]:
+        from openvapour.install.find import locked_binary_version
         from simulator.engine_local_config import load_engine_lock, sha256_file
 
         try:
             pin = load_engine_lock().engines['magemin']
-            if (
-                pin.reference_version_banner is not None
-                and sha256_file(binary) == f'sha256:{pin.reference_sha256}'
-            ):
-                return pin.reference_version_banner
+            return locked_binary_version(pin, binary, sha256_file)
         except (OSError, ValueError):
             pass
         return None

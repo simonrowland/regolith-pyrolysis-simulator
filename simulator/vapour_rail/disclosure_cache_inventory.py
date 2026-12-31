@@ -1303,7 +1303,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/engine_local_config.py:_BINARY_SHA256_CACHE': {
         "path": 'simulator/engine_local_config.py',
-        "line": 28,
+        "line": 47,
         "kind": 'store',
         "name": '_BINARY_SHA256_CACHE',
         "carries_disclosure": False,

@@ -26,6 +26,7 @@ from scripts.compare_engine_routes import (
     ROOT, NATIVE_ENV, native_os, battery_cell, emit, exact, melts_dispatch, observe, observe_warnings,
     qualification_cell, without_vaporock,
 )
+from openvapour.install import find
 from simulator import engine_local_config as local, engine_pool
 from simulator.diagnostic_helpers import binary_pot_battery as battery
 from simulator.melt_backend import alphamelts as am
@@ -204,7 +205,7 @@ def executable(stack, log, case):
         exists = Path.exists
 
         def present(self):
-            if self == selected or self.name in (*local._ALPHAMELTS_BINARY_NAMES, "run_alphamelts.command"):
+            if self == selected or self.name in (*find._ALPHAMELTS_BINARY_NAMES, "run_alphamelts.command"):
                 return False
             return exists(self)
 

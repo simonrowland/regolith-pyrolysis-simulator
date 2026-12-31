@@ -266,7 +266,7 @@ python3 install-engines.py --check
 `--check` is read-only: it reports lock drift, extra engine builds under
 `~/repos`, the local TOML path/digest drift, and each host artifact SHA-256.
 Native artifact SHA differences are informational because the committed source
-pin is authoritative. To bump a source, edit and review `engines/engines.lock.toml`;
+pin is authoritative. To bump a source, edit and review `openvapour/install/engines.lock.toml`;
 `--update` has been removed.
 
 The simulator runs without them, on the built-in analytical model. See

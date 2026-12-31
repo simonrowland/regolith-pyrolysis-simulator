@@ -1456,26 +1456,9 @@ class _MELTSBackendSupport(MeltBackend):
         return self._python_api_model
 
     def _find_project_binary(self, engine_root: Path) -> Optional[Path]:
-        if not engine_root.exists():
-            return None
-        binary_names = (
-            'alphamelts2',
-            'alphamelts_macos',
-            'alphamelts_linux',
-            'alphamelts_win64.exe',
-        )
-        for name in binary_names:
-            direct = engine_root / name
-            if direct.exists():
-                return direct
-        for child in sorted(engine_root.iterdir()):
-            if not child.is_dir():
-                continue
-            for name in binary_names:
-                candidate = child / name
-                if candidate.exists():
-                    return candidate
-        return None
+        from openvapour.install.find import find_project_alphamelts_binary
+
+        return find_project_alphamelts_binary(engine_root)
 
     def _discover_subprocess_transport(
         self,

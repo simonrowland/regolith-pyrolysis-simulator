@@ -12,7 +12,7 @@ thermodynamic engines:
     VapoRock cannot be imported without it.
   * alphaMELTS - the pinned app artifact installed by install-dependencies.py.
 
-Engine source pins and build commands live in engines/engines.lock.toml.
+Engine source pins and build commands live in openvapour/install/engines.lock.toml.
 Versioned installs live under ~/repos/engine-bin/<engine>/<pin>/ and are shared
 by every checkout on the host. Existing clones at a different pin are preserved.
 The installer is idempotent; change the lock to update an engine.

@@ -38,7 +38,7 @@ The launcher binds to `127.0.0.1:3000` by default. Override with `REGOLITH_HOST`
 python3 install-engines.py
 ```
 
-The installers use `engines/engines.lock.toml` and place engine sources and
+The installers use `openvapour/install/engines.lock.toml` and place engine sources and
 artifacts under `~/repos/engine-bin/<engine>/<pin>/`, shared by every checkout.
 `install-dependencies.py` downloads and verifies the pinned alphaMELTS archive;
 `install-engines.py` installs the pinned editable packages and builds MAGEMin
@@ -52,7 +52,7 @@ Skip the native compiles (editable clones only — PetThermoTools, Thermobar, Py
 python3 install-engines.py --skip-compiles
 ```
 
-Note that with `--skip-compiles` the VapoRock clone is installed but will still fail to import, because ThermoEngine was not built. Check for drift without changing files with `python3 install-engines.py --check`. To bump a source, review a commit that changes its pin in `engines/engines.lock.toml`; `--update` has been removed.
+Note that with `--skip-compiles` the VapoRock clone is installed but will still fail to import, because ThermoEngine was not built. Check for drift without changing files with `python3 install-engines.py --check`. To bump a source, review a commit that changes its pin in `openvapour/install/engines.lock.toml`; `--update` has been removed.
 
 With the operational chain installed, the active backend selection log line (see `docs/melt-backends.md`) confirms the selected `MeltBackend`; `run_metadata.engines_used.registry.vapor_pressure` shows `authoritative: "builtin-vapor-pressure"` with VapoRock, when importable, under `shadows`. Silent fallback to backend vapor pressures is forbidden unless `chemistry_kernel.allow_fallback_vapor: true` is set in setpoints.
 
