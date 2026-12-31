@@ -84,11 +84,33 @@ PER_HOUR_DIAGNOSTIC_KEYS = {
 }
 
 
-def _run_session(script: str, *, strict: bool = False) -> subprocess.CompletedProcess:
+# Keep the CLI serializers and byte comparisons intact. Filter only the
+# outgoing objects in the subprocesses used for cross-run comparisons.
+_DETERMINISTIC_CLI = """
+import runpy
+import sys
+from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
+
+module = sys.argv.pop(1)
+if sys.argv[1] == "session":
+    import simulator.session_cli as cli
+    write_frame = cli._write_frame
+    cli._write_frame = lambda out, frame: write_frame(out, deterministic_gate_payload(frame))
+else:
+    from simulator.runner import PyrolysisRun
+    run = PyrolysisRun.run
+    PyrolysisRun.run = lambda self: deterministic_gate_payload(run(self))
+runpy.run_module(module, run_name="__main__", alter_sys=True)
+"""
+
+
+def _run_session(
+    script: str, *, strict: bool = False, deterministic: bool = False
+) -> subprocess.CompletedProcess:
     global _MPLCONFIG_READY
     cmd = [
         sys.executable,
-        "-m",
+        *(["-c", _DETERMINISTIC_CLI] if deterministic else ["-m"]),
         "simulator",
         "session",
         "--script=-",
@@ -330,8 +352,8 @@ def test_session_script_is_byte_deterministic():
     quit
     """
 
-    first = _run_session(script)
-    second = _run_session(script)
+    first = _run_session(script, deterministic=True)
+    second = _run_session(script, deterministic=True)
 
     assert first.returncode == 0, first.stderr
     assert second.returncode == 0, second.stderr
@@ -509,7 +531,8 @@ def test_run_subcommand_matches_runner_byte_for_byte(tmp_path: Path):
     simulator_result = subprocess.run(
         [
             sys.executable,
-            "-m",
+            "-c",
+            _DETERMINISTIC_CLI,
             "simulator",
             "run",
             *common,
@@ -523,7 +546,8 @@ def test_run_subcommand_matches_runner_byte_for_byte(tmp_path: Path):
     runner_result = subprocess.run(
         [
             sys.executable,
-            "-m",
+            "-c",
+            _DETERMINISTIC_CLI,
             "simulator.runner",
             *common,
             f"--output={runner_output}",

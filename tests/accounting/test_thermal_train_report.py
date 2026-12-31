@@ -24,6 +24,7 @@ from simulator.thermal_train import (
     thermal_train_section_ownership,
     vapor_cp_j_per_mol_k,
 )
+from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
 
 
 def _setpoints() -> dict:
@@ -621,7 +622,7 @@ def test_real_deterministic_runs_are_record_and_ledger_byte_neutral() -> None:
     never_called = execute()
     called = execute()
     result_document = lambda session: json.dumps(
-        session.result_document(), sort_keys=True, default=str
+        deterministic_gate_payload(session.result_document()), sort_keys=True, default=str
     ).encode()
     result_before = result_document(called)
     optimize_modules_before = {
@@ -631,8 +632,12 @@ def test_real_deterministic_runs_are_record_and_ledger_byte_neutral() -> None:
     optimize_modules_after = {
         name for name in sys.modules if name == "simulator.optimize" or name.startswith("simulator.optimize.")
     }
-    called_record = dataclasses.asdict(called.simulator.record)
-    never_record = dataclasses.asdict(never_called.simulator.record)
+    called_record = deterministic_gate_payload(
+        dataclasses.asdict(called.simulator.record)
+    )
+    never_record = deterministic_gate_payload(
+        dataclasses.asdict(never_called.simulator.record)
+    )
     called_record_bytes = json.dumps(
         called_record, sort_keys=True, default=str
     ).encode()

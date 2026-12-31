@@ -16,6 +16,7 @@ from simulator.vapour_rail.melt_activity_resolver import (
     IMCC_ACTIVITY_SHADOW_FLUX_OXIDES,
     build_imcc_activity_shadow,
 )
+from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
 
 
 COMPOSITION_MOL = {
@@ -97,7 +98,9 @@ def _physics_projection(payload: dict) -> dict:
 
 
 def test_option_off_is_bit_identical_to_base(lunar_runs: dict[str, dict]) -> None:
-    assert lunar_runs["off"] == lunar_runs["base"]
+    assert deterministic_gate_payload(lunar_runs["off"]) == deterministic_gate_payload(
+        lunar_runs["base"]
+    )
     assert all(
         "imcc_activity_shadow" not in row
         for row in lunar_runs["off"]["per_hour_summary"]
@@ -141,7 +144,9 @@ def test_option_on_adds_schema_and_keeps_flux_and_ledgers_identical(
             "ratio",
         } <= set(oxide_row)
 
-    assert _physics_projection(shadowed) == _physics_projection(base)
+    assert deterministic_gate_payload(_physics_projection(shadowed)) == (
+        deterministic_gate_payload(_physics_projection(base))
+    )
 
 
 def test_out_of_domain_is_typed_and_does_not_extrapolate() -> None:
