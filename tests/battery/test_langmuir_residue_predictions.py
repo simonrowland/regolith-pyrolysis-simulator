@@ -1721,9 +1721,9 @@ def test_langmuir_shared_cache_keeps_integration_disclosures_across_cell_order(
     accepted: list[object] = []
     accept = run_disclosure.accept_stored_memo
 
-    def record_accept(memo):
-        accepted.append(memo)
-        return accept(memo)
+    def record_accept(record, *, owner=None):
+        accepted.append(record)
+        return accept(record, owner=owner)
 
     monkeypatch.setattr(run_disclosure, "accept_stored_memo", record_accept)
 
