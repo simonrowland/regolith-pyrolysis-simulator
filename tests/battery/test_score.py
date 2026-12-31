@@ -1355,6 +1355,21 @@ def test_model_caveats_keep_fallback_exclusions(quantity) -> None:
     assert score_mod._owner_no_band_reasons(notices) == (band.reason,)
 
 
+def test_unmapped_mass_loss_assumption_keeps_its_flagged_stratum() -> None:
+    reason = "mass_loss_method_assumption: a wording the table does not know"
+    assert score_mod._mass_loss_substitution(reason) == (None, None)
+    for kind in (NoticeKind.FALLBACK, NoticeKind.ENGINE_MODEL_CAVEAT):
+        notice = Notice(
+            kind=kind,
+            affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
+            reason=reason,
+            origin="engine:openimcc",
+        )
+        assert score_mod.flagged_strata((notice,)) == (
+            score_mod.FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION,
+        )
+
+
 def test_fallback_report_counts_each_incomplete_notice_once_per_row() -> None:
     missing = {"kind": "fallback", "reason": "no destination", "source": "a"}
     candidate_only = {"kind": "fallback", "reason": "no source", "destination": "b"}

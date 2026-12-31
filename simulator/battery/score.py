@@ -2873,8 +2873,10 @@ def _has_mass_loss_assumption_notice(
             continue
         if kind == NoticeKind.PRESSURE_PROVENANCE_UNKNOWN.value:
             return True
+        # Either kind: an assumption that names no replacement is a caveat, and
+        # still keeps the row out of the clean headline.
         if (
-            kind == NoticeKind.FALLBACK.value
+            kind in (NoticeKind.FALLBACK.value, NoticeKind.ENGINE_MODEL_CAVEAT.value)
             and isinstance(reason, str)
             and reason.startswith((
                 "mass_loss_method_assumption:",
