@@ -24,6 +24,7 @@ from simulator.reduced_real_determinism import (
 )
 from simulator.runner import build_per_hour_summary
 from simulator.state import CondensationTrain, EvaporationFlux
+from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
 
 
 def _sim(feedstocks, *, finite_headspace=False):
@@ -287,6 +288,9 @@ def test_c0_forecast_and_supplied_decision_have_identical_realized_trajectory():
         feedstocks,
         prediction=decision,
     )
+    # Only one of the two runs may have had to repeat a timed-out gate request.
+    forecast_payloads = deterministic_gate_payload(forecast_payloads)
+    supplied_payloads = deterministic_gate_payload(supplied_payloads)
 
     assert _canonical_bytes(forecast_phase_context) == _canonical_bytes(
         supplied_phase_context

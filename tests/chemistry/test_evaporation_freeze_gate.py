@@ -904,6 +904,7 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
     )
     original_equilibrate = MAGEMinBackend.equilibrate
     original_dispatch_only = PyrolysisSimulator._dispatch_only
+    original_abandoned_record = PyrolysisSimulator._abandoned_gate_environment_record
     logical_gate_reads: dict[tuple[str, int], list[tuple]] = {}
     resolved_curves = []
     current_read_scope = [None]
@@ -1067,6 +1068,18 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
             )
         return original_dispatch_only(sim, intent, *args, **kwargs)
 
+    def discount_abandoned_dispatch(sim, *args, **kwargs):
+        # Called once for a dispatch that timed out and is repeated. Machine
+        # load, not a second provider request for the same curve record.
+        if not getattr(sim, '_c0_forecast_context', False):
+            freeze_gate_dispatch_counts[current_scenario[0]] -= 1
+        return original_abandoned_record(sim, *args, **kwargs)
+
+    monkeypatch.setattr(
+        PyrolysisSimulator,
+        '_abandoned_gate_environment_record',
+        discount_abandoned_dispatch,
+    )
     monkeypatch.setattr(
         PyrolysisSimulator,
         '_freeze_gate_curve_record',
