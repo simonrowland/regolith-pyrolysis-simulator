@@ -9330,8 +9330,8 @@ def test_fe_residual_cap_applies_to_supply_without_changing_the_record() -> None
     assert below_only.supply_kg_hr["Fe"] == pytest.approx(1.0e-16)
 
 
-class _DepletionParent:
-    """Stoich stand-in. The depletion method only reads these two hooks."""
+class _DepletionParent(EvaporationMixin):
+    """Supply synthetic stoichiometry and retain the real stock diagnostics."""
 
     def __init__(self, *, o2_per_product_kg: float = 0.0) -> None:
         self.vapor_pressures = {
