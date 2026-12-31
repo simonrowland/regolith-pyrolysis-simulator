@@ -2370,11 +2370,12 @@ def test_bulk_chromium_activity_discloses_speciation_and_calibration():
     from simulator.battery.score import compile_residual, predict_with_engine
     from tests.battery.test_score import _context
 
-    experiment, _, row = _case(
+    experiment = f.kems_experiment()
+    identity = f.activity_identity(
+        formula="Cr2O3", component_basis="Cr2O3",
         composition=_composition(("Cr2O3", "0.01"), ("SiO2", "0.99")),
-        formula="Cr2O3",
-        oxygen=Decimal("1e-8"),
     )
+    row = f.observation("bulk-cr", experiment.experiment_id, identity, Decimal("0.1"))
     engine = Engine.INTERNAL_ANALYTICAL
     prediction = predict_with_engine(engine, row, experiment=experiment)
     assert prediction.value is not None
