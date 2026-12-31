@@ -25,6 +25,7 @@ from simulator.account_ids import (
     ALKALI_CARTRIDGE_SOLID_RESIDUE_LABEL,
     OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT,
 )
+from simulator.accounting import resolve_species_formula
 from simulator.accounting.queries import (
     AccountingQueries,
     TERMINAL_RUMP_CLASS_TOLERANCE_PCT,
@@ -73,25 +74,29 @@ def test_external_bubbler_vent_is_counted_once_and_excluded_from_product_o2():
         material_origin="reagent",
     )
 
-    story = build_product_story(sim)
+    story = build_product_story(
+        sim, terminal_rump_by_species=sim._terminal_rump_by_species(),
+    )
 
     # Premise: external inlet O2 is an escaped reagent stream, not melt-derived
-    # product. Algebra: 10 mol O2 * 32 g/mol = 0.32 kg; the explicit external
+    # product. Algebra: 10 mol O2 * 31.998 g/mol = 0.31998 kg; the explicit external
     # account is appended once because OXYGEN_VENTED_ACCOUNTS contains only
     # melt offgas. Units are kg. Limit: this report partition does not alter
     # the yield ledger's separate non-product offgas_vented classification.
-    assert story["escaped_to_vacuum"]["species_kg"]["O2"] == pytest.approx(
-        0.32, rel=0.0, abs=1.0e-12
-    )
+    external_o2_kg = external_o2_mol * resolve_species_formula(
+        "O2", sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    # The story is a display and rounds to 0.01 kg; the partition is exact.
+    assert story["escaped_to_vacuum"]["species_kg"]["O2"] == round(external_o2_kg, 2)
     assert story["oxygen"]["class_total_kg"] == pytest.approx(
         0.0, rel=0.0, abs=1.0e-12
     )
     partition = AccountingQueries(sim).oxygen_terminal_partition_kg()
     assert partition["external_bubbler_vented"] == pytest.approx(
-        0.32, rel=0.0, abs=1.0e-12
+        external_o2_kg, rel=0.0, abs=1.0e-12
     )
     assert partition["vented"] == pytest.approx(0.0, rel=0.0, abs=1.0e-12)
-    assert partition["total"] == pytest.approx(0.32, rel=0.0, abs=1.0e-12)
+    assert partition["total"] == pytest.approx(external_o2_kg, rel=0.0, abs=1.0e-12)
 
 
 # ---------------------------------------------------------------------------

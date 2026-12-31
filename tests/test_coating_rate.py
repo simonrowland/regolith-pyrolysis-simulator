@@ -875,12 +875,11 @@ def test_shadow_rate_shares_species_supply_across_segments() -> None:
         and record["supersaturated"] is False
         for record in records_by_species["Na"]
     )
-    # The wall law uses stored O2 (c580d3e70c). At this inlet SiO
-    # survives to its stage-3 collector. Stages 0 through 3 have three
-    # connecting pipes, each with positive arriving mol/s. No downstream
-    # pipe is eligible once the collector has been reached.
+    # The wall law uses stored O2 (c580d3e70c), so SiO survives the two hot
+    # pipes. Alkalis evolve in this hour and stage 3 is diverted: the third
+    # pipe is the stage-2 to stage-4 bypass. No pipe follows the collector.
     assert {name for name, rows in shadow.items() if "SiO" in rows} == {
-        "stage_0_to_stage_1", "stage_1_to_stage_2", "stage_2_to_stage_3",
+        "stage_0_to_stage_1", "stage_1_to_stage_2", "stage_2_to_stage_4_bypass",
     }
     assert all(row["available_supply_mol_s"] > 0 for row in records_by_species["SiO"])
     for species, records in records_by_species.items():
