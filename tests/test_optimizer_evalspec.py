@@ -593,7 +593,7 @@ def test_data_corpus_digests_change_evalspec_cache_key() -> None:
 
 def test_corpus_version_names_b1338_surface_balance_change() -> None:
     assert current_corpus_version() == (
-        "analytical-corpus-2026-12-03-b1338-fixed-total-surface-balance-v1"
+        "analytical-corpus-2026-12-31-b1338-surface-balance-v1"
     )
 
 
@@ -3581,10 +3581,13 @@ def test_in_window_c2a_run_captures_na_to_reagent_and_terminal_offgas() -> None:
         if lot.account == "process.overhead_gas"
     )
 
-    assert session.simulator.product_ledger()["Na"] == 0.0
+    # The product ledger includes gas still in the headspace. Finite outlet
+    # drawdown can leave Na there, but none should reach separated products.
+    overhead_na = accounts["process.overhead_gas"].get("Na", 0.0)
+    assert session.simulator.product_ledger()["Na"] == overhead_na
     assert reagent_na > 0.0
     assert terminal_na > 0.0
-    assert reagent_na + terminal_na == pytest.approx(
+    assert reagent_na + terminal_na + overhead_na == pytest.approx(
         evolved_na,
         rel=1e-9,
         abs=0.0,

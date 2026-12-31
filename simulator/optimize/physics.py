@@ -736,7 +736,10 @@ def _positive_pressure_bar(raw: Any) -> float | None:
 
 
 def _snapshot_transport_pO2_bar(snapshot: Any) -> float | None:
-    """Transport pO2 this hour's vapour evaluation consumed, in bar.
+    """Mass-action pO2 for this interval's supply ceiling, in bar.
+
+    A committed interface pressure supersedes the provider input.
+    Without a surface solve, use the transport pressure as before.
 
     The interval carries that pressure on
     ``evap_flux.evaluated_transport_pO2`` when vapour evaluation ran.
@@ -751,6 +754,8 @@ def _snapshot_transport_pO2_bar(snapshot: Any) -> float | None:
     """
 
     flux = getattr(snapshot, "evap_flux", None)
+    if hasattr(flux, "_interface_pO2_bar"):
+        return _positive_pressure_bar(flux._interface_pO2_bar)
     record = getattr(flux, EVALUATED_TRANSPORT_PO2_ATTR, None)
     if (
         isinstance(record, MappingABC)
@@ -798,7 +803,7 @@ def _oxygen_bar_for_activity_one_ceiling(
     Activity is at most 1 (d-369). This function chooses only pO2.
     d-401:
 
-    (a) The hour's own transport/overhead pO2 is the oxygen potential
+    (a) The hour's interface or transport pO2 is the oxygen potential
     its flux used. ``P(a=1, p_ref)`` is not a ceiling when ``e < 0``:
     a lower pO2 raises P, and ``p_ref`` of 1 bar understates it.
 
@@ -876,9 +881,27 @@ def _catalog_activity_one_ceiling_pa(
         AttributeError,
     ):
         return None, "no_flux_law_and_no_psat"
+    row = _legacy_vapour_row(catalog, species)
+    # The dormant Fe fit has no oxygen term. The live Ellingham reaction
+    # n_ox FeO -> n_M Fe + O2 gives root = (K a^n_ox / pO2)^(1/n_M)
+    # with pO2 in bar relative to 1 bar. Thus Fe has order -1/2 until
+    # saturation. The phase-aware pressure owner applies the metal cap.
+    use_ellingham = (
+        row is not None
+        and row.get("fit_target") == "pseudo_psat_backsolved_from_vaporock"
+    )
+    if not use_ellingham and getattr(evaluator, "pO2_exponent", None) is None:
+        raise CoatingFeasibilityReportError(f"{species}: missing oxygen reaction order")
     try:
-        activity_exponent = float(getattr(evaluator, "activity_exponent", 0.0))
-        oxygen_exponent = float(getattr(evaluator, "pO2_exponent", 0.0))
+        if use_ellingham:
+            from simulator.chemistry.ellingham_thermo import ellingham_stoichiometry
+
+            n_metal, n_oxide = ellingham_stoichiometry(species)
+            activity_exponent = n_oxide / n_metal
+            oxygen_exponent = -1.0 / n_metal
+        else:
+            activity_exponent = float(getattr(evaluator, "activity_exponent", 0.0))
+            oxygen_exponent = float(evaluator.pO2_exponent)
         reference_pO2_bar = float(getattr(evaluator, "pO2_reference_bar", 1.0))
     except (TypeError, ValueError):
         return None, "no_flux_law_and_no_psat"
@@ -914,7 +937,6 @@ def _catalog_activity_one_ceiling_pa(
     # 100.278 − (−175.415) = 275.693 kJ/mol, so p =
     # 1e5 exp(−275693/(8.314462618 × 1500)) = 2.51018e−5 Pa.
     # Limit: for positive sublimation ΔH, Psat → 0 as T → 0 and rises with T.
-    row = _legacy_vapour_row(catalog, species)
     wall_block = row.get("wall_reactions") if row is not None else None
     wall_reactions = (
         wall_block.get("reactions")
@@ -993,11 +1015,21 @@ def _catalog_activity_one_ceiling_pa(
     if oxygen_bar is None:
         return None, oxygen_evidence or "missing_recorded_pO2"
     try:
-        evaluation = evaluator.evaluate(
-            temperature_K,
-            source_activity=float(source_activity),
-            pO2_bar=oxygen_bar,
-        )
+        if use_ellingham:
+            from simulator.chemistry.ellingham_graph import effective_equilibrium_pressure_Pa
+
+            raw = effective_equilibrium_pressure_Pa(
+                species, temperature_K, oxygen_bar,
+                vapor_pressure_data=_catalog_legacy_projection(catalog),
+                a_oxide=float(source_activity),
+            )
+        else:
+            evaluation = evaluator.evaluate(
+                temperature_K,
+                source_activity=float(source_activity),
+                pO2_bar=oxygen_bar,
+            )
+            raw = getattr(evaluation, "pressure_pa", None)
     except (
         CatalogCompileError,
         VaporPressureNumericalOverflowError,
@@ -1007,7 +1039,6 @@ def _catalog_activity_one_ceiling_pa(
         TypeError,
     ):
         return None, "no_flux_law_and_no_psat"
-    raw = getattr(evaluation, "pressure_pa", None)
     if isinstance(raw, bool) or not isinstance(raw, int | float):
         return None, "no_flux_law_and_no_psat"
     pressure_pa = float(raw)
@@ -1263,8 +1294,8 @@ def _classify_wall_supply_interval(
       is the Hertz-Knudsen flux at that ceiling. A computed activity on
       the interval replaces activity 1. The ceiling is an explicit
       ``activity_one_psat_pa`` or the run catalog. An oxygen-dependent
-      law uses the transport pO2 this hour's
-      vapour evaluation consumed, preserved on the interval. The
+      law uses this hour's interface pO2 when solved, otherwise the
+      recorded vapour evaluation pressure. The
       snapshot reservoir is a later state and is not that pressure.
       When this hour recorded none, the run pO2 that maximises P is
       used (d-401). A missing rate map and an absent carrier record
