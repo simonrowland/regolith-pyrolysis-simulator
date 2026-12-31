@@ -3,9 +3,13 @@
 Popen itself can block in the operating system during exec on a stalled mount.
 Call serve() before engine imports. Earlier stdout noise causes a protocol error.
 A reply completed at the deadline may be accepted or time out due to scheduling.
+After a deadline, cleanup may take up to 2.2 seconds more before the error returns.
 """
 
 import atexit
+from contextlib import contextmanager
+import errno
+import json
 import math
 import os
 import select
@@ -15,7 +19,11 @@ import subprocess
 import threading
 import time
 
-from .messages import MAX_LINE_BYTES, ProtocolError, decode_line, encode_line, ready
+from .failures import (
+    MissingProgram, NativeError, ProtocolError, RunnerDied, RunnerError,
+    RunnerTimeout, StartupError, _native_failure,
+)
+from .messages import MAX_LINE_BYTES, decode_line, encode_line, ready
 
 
 _live = set()
@@ -36,6 +44,23 @@ def _check_limit(limit):
         raise ValueError("runner line limit must be at least 8192 bytes")
 
 
+def _failure_line(exc, limit, number=None):
+    body = _native_failure(exc)
+    frame = {"startup_failure": body} if number is None else {"id": number, "failure": body}
+    try:
+        return encode_line(frame, limit)
+    except ProtocolError as error:
+        # Invalid or oversized metadata must not turn a refusal into a death.
+        for key in ("type", "message", "disposition"):
+            text = body[key][:1000] if isinstance(body[key], str) else None
+            # Escape surrogates and bound even worst-case JSON expansion.
+            if text and (not text.isprintable() or len(json.dumps(text)) > 2400):
+                text = ascii(text)[1:-1][:1000]
+            body[key] = text
+        body.update(code=None, evidence=[], traceback="", details={"metadata_dropped": ascii(str(error))[1:81]})
+        return encode_line(frame, limit)
+
+
 def serve(bootstrap, *, max_line_bytes=MAX_LINE_BYTES):
     """Run in the child. bootstrap imports the engine and returns (READY, handler)."""
     _check_limit(max_line_bytes)
@@ -43,15 +68,24 @@ def serve(bootstrap, *, max_line_bytes=MAX_LINE_BYTES):
         os.dup2(2, 1)
         with open(os.devnull, "rb") as empty:
             os.dup2(empty.fileno(), 0)
-        identity, handler = bootstrap()
+        try:
+            identity, handler = bootstrap()
+        except Exception as exc:
+            replies.write(_failure_line(exc, max_line_bytes))
+            return
         replies.write(encode_line(identity, max_line_bytes))
         replies.flush()
         while line := requests.readline(max_line_bytes + 1):
             message = decode_line(line, max_line_bytes)
             if "request" not in message:
                 raise ProtocolError("expected request")
-            response = {"id": message["id"], "reply": handler(message["request"])}
-            replies.write(encode_line(response, max_line_bytes))
+            try:
+                reply = handler(message["request"])
+            except Exception as exc:
+                line = _failure_line(exc, max_line_bytes, message["id"])
+            else:
+                line = encode_line({"id": message["id"], "reply": reply}, max_line_bytes)
+            replies.write(line)
             replies.flush()
 
 
@@ -82,22 +116,59 @@ class Runner:
         self._number = 0
         self._stderr = bytearray()
         self._drain = threading.Thread(target=self._drain_stderr, daemon=True)
-        if time.monotonic() >= until:
-            raise TimeoutError("startup deadline expired")
-        self._process = subprocess.Popen(
-            argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            bufsize=0, start_new_session=True,
-        )
-        try:
+        self._process = None
+        with self._guard("startup"):
+            if time.monotonic() >= until:
+                raise RunnerTimeout("startup deadline expired")
+            try:
+                self._process = subprocess.Popen(
+                    argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    bufsize=0, start_new_session=True,
+                )
+            except FileNotFoundError as exc:
+                raise MissingProgram(str(exc)) from exc
+            except (OSError, ValueError) as exc:
+                if isinstance(exc, OSError) and exc.errno in (errno.EMFILE, errno.ENFILE):
+                    raise
+                raise StartupError(str(exc)) from exc
             _live.add(self)
             self._drain.start()
             for stream in (self._process.stdin, self._process.stdout):
                 os.set_blocking(stream.fileno(), False)
-            if self._transfer(until) != expected:
+            identity = self._transfer(until)
+            if "startup_failure" in identity:
+                cause = NativeError(identity["startup_failure"])
+                raise StartupError(str(cause)) from cause
+            if identity != expected:
                 raise ProtocolError("wrong engine identity")
-        except BaseException:
-            self.close()
+
+    @contextmanager
+    def _guard(self, stage):
+        try:
+            yield
+        except NativeError:
             raise
+        except BaseException as exc:
+            # After a deadline signal first. A healthy idle child would leave on
+            # closed stdin, and its clean exit would look like a death.
+            cleaned = self._process is None or self._close(
+                time.monotonic() + 2.2, grace=not isinstance(exc, RunnerTimeout))
+            code = self._process.returncode if self._process else None
+            error = exc
+            if isinstance(exc, (EOFError, BrokenPipeError)) or (
+                isinstance(exc, RunnerTimeout) and code not in (None, -signal.SIGKILL)
+            ):
+                error = RunnerDied(str(exc))
+            elif not isinstance(exc, RunnerError):
+                raise
+            error.stage = stage
+            error.cleanup_ok = cleaned
+            error.returncode = code
+            error.signal = -code if code is not None and code < 0 else None
+            error.stderr = self._stderr.decode("utf-8", errors="replace")
+            if error is exc:
+                raise
+            raise error from exc
 
     def _drain_stderr(self):
         try:
@@ -124,7 +195,7 @@ class Runner:
             while True:
                 remaining = until - time.monotonic()
                 if remaining <= 0:
-                    raise TimeoutError("runner deadline expired")
+                    raise RunnerTimeout("runner deadline expired")
                 available = selector.select(min(remaining, 0.1))
                 with self._state:
                     if self._closed:
@@ -142,7 +213,7 @@ class Runner:
                     except BlockingIOError:
                         continue
                 if time.monotonic() >= until:
-                    raise TimeoutError("runner deadline expired")
+                    raise RunnerTimeout("runner deadline expired")
                 if line is None:
                     buf.extend(chunk)
                     if b"\n" in chunk:
@@ -157,17 +228,19 @@ class Runner:
         if not self._busy.acquire(blocking=False):
             raise RuntimeError("runner already busy")
         try:
-            until = _deadline(self._call_timeout, deadline)
-            self._number += 1
-            line = encode_line({"id": self._number, "request": request}, self._limit)
-            self._transfer(until, line)
-            response = self._transfer(until)
-            if response.get("id") != self._number or "reply" not in response:
-                raise ProtocolError("unexpected runner reply")
-            return response["reply"]
-        except BaseException:
-            self.close()
-            raise
+            with self._guard("call"):
+                until = _deadline(self._call_timeout, deadline)
+                self._number += 1
+                line = encode_line({"id": self._number, "request": request}, self._limit)
+                self._transfer(until, line)
+                response = self._transfer(until)
+                if response.get("id") != self._number:
+                    raise ProtocolError("wrong reply number")
+                if "failure" in response:
+                    raise NativeError(response["failure"])
+                if "reply" not in response:
+                    raise ProtocolError("expected reply")
+                return response["reply"]
         finally:
             self._busy.release()
 
@@ -175,7 +248,7 @@ class Runner:
         """Discard this stream. An interrupted close can resume until cleanup finishes."""
         return self._close(time.monotonic() + 2.2)
 
-    def _close(self, deadline, signal_only=False):
+    def _close(self, deadline, signal_only=False, grace=True):
         def remaining():
             return max(0, deadline - time.monotonic())
 
@@ -184,10 +257,10 @@ class Runner:
         try:
             self._closed = True
             process = self._process
-            process.stdin.close()
             if self._group_ok is None and process.returncode is None:
-                if not signal_only:
+                if grace and not signal_only:
                     # Wait briefly for EOF without releasing the leader PID.
+                    process.stdin.close()
                     pipe = select.poll()
                     pipe.register(process.stdout, select.POLLIN)
                     pipe.poll(min(200, int(remaining() * 1000)))
@@ -200,6 +273,7 @@ class Runner:
                 # Commit the signal outcome before any interruptible reap.
                 if self._group_ok is None:
                     self._group_ok = True
+            process.stdin.close()
             if signal_only:
                 return
             process.wait(timeout=remaining())

@@ -8,11 +8,9 @@ import json
 import math
 from typing import Any
 
+from .failures import ProtocolError, _validate_failure
+
 MAX_LINE_BYTES = 16 * 1024 * 1024
-
-
-class ProtocolError(ValueError):
-    """An invalid frame, identity or message."""
 
 
 def ready(engine_version: str, datafile_fingerprint: str) -> dict:
@@ -67,14 +65,18 @@ def _validate_message(message):
     if not isinstance(message, dict):
         raise ProtocolError("expected an object")
     _validate(message)
-    if "protocol_version" in message:
+    if set(message) == {"startup_failure"}:
+        _validate_failure(message["startup_failure"])
+    elif "protocol_version" in message:
         if type(message["protocol_version"]) is not int or message != ready(
             message.get("engine_version"), message.get("datafile_fingerprint")
         ):
             raise ProtocolError("invalid READY")
     elif type(message.get("id")) is not int or message["id"] < 1 or len(message) != 2:
         raise ProtocolError("invalid message id or body")
-    elif not any(isinstance(message.get(k), dict) for k in ("request", "reply", "failure")):
+    elif "failure" in message:
+        _validate_failure(message["failure"])
+    elif not any(isinstance(message.get(k), dict) for k in ("request", "reply")):
         raise ProtocolError("expected request, reply or failure object")
 
 
