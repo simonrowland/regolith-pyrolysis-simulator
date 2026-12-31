@@ -68,6 +68,7 @@ from simulator.battery.score import (  # noqa: E402
     counts_as_constraint,
     measured_engine_rail_records,
 )
+from simulator.battery.score_report_data import _counts_on_replay  # noqa: E402
 from simulator.battery.reality_panel import (  # noqa: E402
     _build_reality_panel_identity_inputs,
     _build_identity_resolver,
@@ -357,8 +358,10 @@ def _run_measured_headline(
             residuals_path,
             metadata=metadata,
         )
-        if metadata.aggregate is not None:
-            written = metadata.aggregate.count
+        independent = (
+            metadata.aggregate.count if metadata.aggregate is not None
+            else sum(1 for row in residuals if counts_as_constraint(row))
+        )
         records = measured_engine_rail_records(
             residuals, context=context, engines=engines
         )
@@ -404,7 +407,7 @@ def _run_measured_headline(
         os.replace(report_partial, report_path)
         _replace_history_revision(battery / "score-history.jsonl", payload)
         print(
-            f"measured headline residuals={written} wall={payload['wall_seconds']}s "
+            f"measured headline residuals={written} independent={independent} wall={payload['wall_seconds']}s "
             f"cpu={payload['process_cpu_seconds']}s loadavg={load_average}",
             flush=True,
         )
@@ -778,9 +781,19 @@ def main(argv: list[str] | None = None) -> int:
         output_directory = args.root / "data" / "battery"
         residuals_path = output_directory / "residuals.jsonl"
         report_path = output_directory / "score-report.md"
-        payloads = tuple(_ResidualJsonlRows(residuals_path))
-        context = load_score_context(args.root)
-        old_rows = tuple(load_legacy_score_rows(args.root))
+        try:
+            context = load_score_context(args.root)
+        except FileNotFoundError as exc:
+            raise ValueError("Restore the observation catalog and supply a refreshed ledger.") from exc
+        # Check before panel partitioning, which withholds unresolved references.
+        payloads = tuple(
+            row for row in _ResidualJsonlRows(residuals_path)
+            if _counts_on_replay(row, context.observations)
+        )
+        old_rows = tuple(
+            row for row in load_legacy_score_rows(args.root)
+            if _counts_on_replay(row, context.observations)
+        )
         comparison_rows = _load_battery_compilation_comparisons(output_directory)
         resolver = _build_identity_resolver(
             context.observations,
@@ -792,7 +805,7 @@ def main(argv: list[str] | None = None) -> int:
             resolver=resolver,
             catalog=context.observations,
         )
-        public_ids = {id(row) for row in public_inputs if counts_as_constraint(row)}
+        public_ids = {id(row) for row in public_inputs}
         public_payloads = tuple(row for row in payloads if id(row) in public_ids)
         public_old_rows = tuple(row for row in old_rows if id(row) in public_ids)
         report_observations = public_observations(
@@ -1140,7 +1153,7 @@ def main(argv: list[str] | None = None) -> int:
             staged_path.unlink(missing_ok=True)
     if subset:
         print(
-            f"residuals={report_aggregate.count} scored={scored} "
+            f"residuals={written} independent={report_aggregate.count} scored={scored} "
             f"references={metadata.selected_reference_count} "
             f"wall_seconds={time.perf_counter() - run_started_wall:.3f} "
             f"process_cpu_seconds={time.process_time() - run_started_cpu:.3f} "
@@ -1149,7 +1162,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     else:
         print(
-            f"residuals={report_aggregate.count} scored={scored} "
+            f"residuals={written} independent={report_aggregate.count} scored={scored} "
             f"pin_failures={len(failures)} host={context.hostname}"
         )
     return 0

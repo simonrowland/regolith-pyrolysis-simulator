@@ -16,6 +16,7 @@ from simulator.battery.compilation_tier import (
 )
 from simulator.battery.enums import (
     Quantity,
+    Rail,
     ResidualStatus,
     ValueKind,
     residual_status_token,
@@ -29,7 +30,27 @@ def counts_as_constraint(row: Observation | Residual | Mapping[str, object]) -> 
     if isinstance(row, Observation):
         return not (row.provenance or {}).get("same_constraint")
     exclusions = row.get("exclusions") if isinstance(row, Mapping) else getattr(row, "exclusions", ())
+    if isinstance(exclusions, str):
+        return exclusions != "same_constraint"
     return "same_constraint" not in (exclusions or ())
+
+
+def _counts_on_replay(
+    row: Mapping[str, object], catalog: Mapping[str, Observation],
+) -> bool:
+    """Old refusals lack exclusions. Only the exact observation owns its constraint."""
+    if not counts_as_constraint(row):
+        return False
+    reference = str(row.get("reference") or "")
+    observation = catalog.get(reference)
+    if observation is not None:
+        return counts_as_constraint(observation)
+    if row.get("rail") == Rail.MELT_ACTIVITY.value and "::" in reference:
+        raise ValueError(
+            "Missing exact activity observation in the catalog. "
+            "Restore the catalog and supply a refreshed ledger."
+        )
+    return True
 
 
 _RETENTION_LOSS_BINS = (

@@ -25681,9 +25681,6 @@ def load_score_context(
         context_rows=load_migrated_context(root),
     )
     origins: dict[str, str] = {}
-    extract_review: dict[str, str | None] = {}
-    source_provenance = {}
-    unit_pressures = {}
     literature = root / "data" / "literature"
     for directory in (literature / "extracts-v2", literature / "observations-v2"):
         if not directory.is_dir():
@@ -25709,6 +25706,33 @@ def load_score_context(
                     ):
                         continue
                     origins[observation_id] = origin_key
+    extract_review = _apply_extract_declarations(literature, tokens, observations)
+    preset_experiments, preset_observations = _eliezer_howald_figure1_scoring_preset(
+        root, works=works, experiments=experiments, tokens=tokens
+    )
+    experiments = {**experiments, **preset_experiments}
+    observations = _StoreObservations(observations, root=root)
+    observations.update(preset_observations)
+    return ScoreContext(
+        works=works,
+        experiments=experiments,
+        observations=observations,
+        origins=origins,
+        extract_review=extract_review,
+        hostname=socket.gethostname(),
+        benches=benches,
+        root=root,
+        hard_issues_by_observation=validation.hard_issues_by_observation,
+    )
+
+
+def _apply_extract_declarations(
+    literature: Path, tokens: tuple[str, ...] | None, observations: dict[str, Observation],
+) -> dict[str, str | None]:
+    """Apply the same extract declarations to scoring and replay catalogs."""
+    extract_review: dict[str, str | None] = {}
+    source_provenance = {}
+    unit_pressures = {}
     extracts = literature / "extracts"
     if extracts.is_dir():
         for path in sorted(extracts.glob("*.yaml")):
@@ -25767,23 +25791,7 @@ def load_score_context(
                         origin="oxygen_partial_pressure",
                     ),)),
                 )
-    preset_experiments, preset_observations = _eliezer_howald_figure1_scoring_preset(
-        root, works=works, experiments=experiments, tokens=tokens
-    )
-    experiments = {**experiments, **preset_experiments}
-    observations = _StoreObservations(observations, root=root)
-    observations.update(preset_observations)
-    return ScoreContext(
-        works=works,
-        experiments=experiments,
-        observations=observations,
-        origins=origins,
-        extract_review=extract_review,
-        hostname=socket.gethostname(),
-        benches=benches,
-        root=root,
-        hard_issues_by_observation=validation.hard_issues_by_observation,
-    )
+    return extract_review
 
 
 def _has_duplicate_observation_link(
@@ -26068,6 +26076,8 @@ def score_proprietary_aggregate(
             raise ValueError(
                 f"observation_id {observation_id!r} is not admitted"
             )
+        if not counts_as_constraint(observation):
+            continue
         identity = observation.identity
         if not isinstance(identity, Identity):
             raise ValueError(f"observation_id {observation_id!r} has no typed identity")

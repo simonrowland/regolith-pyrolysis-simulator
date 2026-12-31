@@ -340,9 +340,7 @@ def iter_residual_rows(path: Path) -> Iterator[tuple[int, dict[str, object]]]:
 
     if not path.is_file():
         return
-    for line, row in iter_residual_payloads(path, strict=True):
-        if counts_as_constraint(row):
-            yield line, row
+    yield from iter_residual_payloads(path, strict=True)
 
 
 def _duplicate_key(path: Path, line: int, key: str, out: TextIO | None) -> NoReturn:
@@ -387,8 +385,11 @@ def _in_band(temperature: Decimal | None, t_min: Decimal | None, t_max: Decimal 
     return True
 
 
-def _accept(view: RowView, engine: str | None, t_min: Decimal | None, t_max: Decimal | None) -> bool:
-    if engine is not None and view.engine != engine:
+def _accept(
+    row: Mapping[str, object], view: RowView, engine: str | None,
+    t_min: Decimal | None, t_max: Decimal | None,
+) -> bool:
+    if not counts_as_constraint(row) or (engine is not None and view.engine != engine):
         return False
     return _in_band(view.temperature_K, t_min, t_max)
 
@@ -413,7 +414,7 @@ def funnel_report(
     rows = 0
     for _number, row in iter_residual_rows(path):
         view = _view(row)
-        if not _accept(view, engine_value, t_min, t_max):
+        if not _accept(row, view, engine_value, t_min, t_max):
             continue
         rows += 1
         counts[(view.status, view.rail, view.engine, view.reason, view.detail)] += 1
@@ -551,7 +552,7 @@ def _index_base(
     rows = 0
     for number, row in iter_residual_rows(path):
         view = _view(row)
-        accepted = _accept(view, engine, t_min, t_max)
+        accepted = _accept(row, view, engine, t_min, t_max)
         if not view.key:
             if accepted:
                 rows += 1
@@ -794,7 +795,7 @@ def rowdiff_report(
     tip_rows = 0
     for number, row in iter_residual_rows(tip):
         view = _view(row)
-        accepted = _accept(view, engine_value, t_min, t_max)
+        accepted = _accept(row, view, engine_value, t_min, t_max)
         if not view.key:
             if accepted:
                 tip_rows += 1
@@ -871,7 +872,7 @@ def band_report(
     rows = 0
     for _number, row in iter_residual_rows(path):
         view = _view(row)
-        if not _accept(view, engine_value, t_min, t_max):
+        if not _accept(row, view, engine_value, t_min, t_max):
             continue
         rows += 1
         status_counts[(view.engine, view.rail, view.status)] += 1

@@ -5,6 +5,7 @@ from decimal import Decimal
 import json
 import math
 import sqlite3
+from types import SimpleNamespace
 
 import pytest
 
@@ -99,13 +100,8 @@ def test_natural_v_oxybarometer_cannot_test_its_input(context):
         assert residual.refusal.detail["reason"] == "oxygen_inferred_from_predicted_quantity"
 
 
-def test_dependent_activities_are_diagnostics_only(context, tmp_path):
-    from scripts import battery_hero_plot as hero, battery_residuals_report as reports
-    from scripts.source_battery_report import _score_rows
-    from simulator.battery.compilation_tier import compilation_tier_census
-    from simulator.battery.leaderboard import leaderboard
-    from simulator.battery.reality_panel import reality_panel_report_payloads
-
+@pytest.fixture(scope="module")
+def activity_pairs(context):
     control, = _rows(context, "p004_t01_r03_c11")
     dependent = [
         row for row in _rows(context, "p004_t01_") if "_c10::" in row.observation_id
@@ -117,6 +113,18 @@ def test_dependent_activities_are_diagnostics_only(context, tmp_path):
         for row in [control, *dependent]
     ]
     assert all(residual.numeric is not None for residual, _ in pairs)
+    return pairs
+
+
+def test_dependent_activities_are_diagnostics_only(context, activity_pairs, tmp_path):
+    from scripts import battery_hero_plot as hero, battery_residuals_report as reports
+    from scripts.source_battery_report import _score_rows
+    from simulator.battery.compilation_tier import compilation_tier_census
+    from simulator.battery.leaderboard import leaderboard
+    from simulator.battery.reality_panel import reality_panel_report_payloads
+
+    engines = (Engine.OPENIMCC,)
+    pairs = activity_pairs
     base = tmp_path / "control.jsonl"
 
     def totals(selected, path):
@@ -168,3 +176,113 @@ def test_dependent_activities_are_diagnostics_only(context, tmp_path):
     assert len(list(score._iter_residuals_jsonl(full))) == 49
     for name, result in expected.items():
         assert actual[name] == result, name
+
+
+@pytest.fixture
+def old_refusal(context, tmp_path):
+    row, = _rows(context, "p004_t01_r03_c10")
+    residual, _ = score.compile_residual(row, Engine.INTERNAL_ANALYTICAL, context=context)
+    assert residual.refusal and residual.numeric is None
+    # Before d63237adba only numeric projections carried the exclusion.
+    payload = score.residual_to_plain(residual)
+    payload["exclusions"].remove("same_constraint")
+    path = tmp_path / "data" / "battery" / "residuals.jsonl"
+    path.parent.mkdir(parents=True)
+    path.write_text('{"kind":"battery_store_stamp"}\n' + json.dumps(payload) + "\n")
+    return path
+
+
+def test_report_only_rechecks_old_refusal(old_refusal, context, tmp_path, monkeypatch, capsys):
+    from scripts import battery_score as cli
+
+    monkeypatch.setattr(cli, "load_score_context", lambda root=None, *, sources=None: context)
+    monkeypatch.setattr(cli, "derive_store_stamp", lambda root=None: {"revision": "test"})
+    assert cli.main(["--report-only", "--root", str(tmp_path)]) == 0
+    assert "report-only residuals=0" in capsys.readouterr().out
+
+
+def test_report_only_requires_exact_activity(old_refusal, context, tmp_path, monkeypatch):
+    from scripts import battery_score as cli
+
+    missing = replace(context, observations={})
+    monkeypatch.setattr(cli, "load_score_context", lambda root=None, *, sources=None: missing)
+    monkeypatch.setattr(cli, "derive_store_stamp", lambda root=None: {"revision": "test"})
+    with pytest.raises(ValueError, match="refreshed ledger"):
+        cli.main(["--report-only", "--root", str(tmp_path)])
+
+
+def test_hero_rechecks_old_refusal(old_refusal, tmp_path):
+    from scripts import battery_hero_plot as hero
+
+    plot = hero.read_scores(old_refusal, scratch_dir=tmp_path)
+    assert not plot.hero_refusal_totals and not plot.summaries
+
+
+def test_replay_requires_catalog_for_old_activity(old_refusal, tmp_path, monkeypatch):
+    from scripts import battery_hero_plot as hero
+
+    monkeypatch.setattr(hero, "ROOT", tmp_path)
+    with pytest.raises(ValueError, match="refreshed ledger"):
+        hero.read_scores(old_refusal, scratch_dir=tmp_path)
+
+
+@pytest.mark.parametrize("available", [False, True])
+def test_proprietary_aggregate_skips_dependent_activity(context, available):
+    row, = _rows(context, "p004_t01_r03_c10")
+
+    def scalar(request):
+        return score.ProprietaryProduced(
+            observation_id=request.observation_id, quantity=request.quantity,
+            scalar=Decimal("1"), unit=score.QUANTITY_UNITS[request.quantity],
+            engine_version="test", datafile_fingerprint="sha256:test",
+        )
+
+    assert score.score_proprietary_aggregate(
+        context, engine=Engine.PROPRIETARY_REMOTE, observation_ids=[row.observation_id],
+        provider=SimpleNamespace(score=scalar) if available else None,
+    ) == ()
+
+
+@pytest.mark.parametrize("duplicate", ["base", "tip"])
+def test_rowdiff_validates_dependent_keys(activity_pairs, tmp_path, duplicate):
+    from scripts import battery_residuals_report as reports
+
+    line = score.dumps_residual_line(*activity_pairs[1]) + "\n"
+    base, tip = tmp_path / "base", tmp_path / "tip"
+    for path in (base, tip):
+        path.write_text('{"kind":"battery_store_stamp"}\n' + line * (2 if path.name == duplicate else 1))
+    with pytest.raises(reports.DuplicateResidualKey) as error:
+        reports.rowdiff_report(base, tip)
+    assert error.value.key == activity_pairs[1][0].key
+
+
+@pytest.mark.parametrize("mode", [[], ["--measured-headline"]])
+def test_cli_labels_written_and_independent_counts(
+    mode, context, activity_pairs, tmp_path, monkeypatch, capsys,
+):
+    from scripts import battery_score as cli
+
+    def emit(context, *, engines=None, _stream=None, **kwargs):
+        for residual, candidate in activity_pairs:
+            _stream.append(residual, candidate)
+        _stream.finalize(context=context, engines=engines)
+        return (), {}, []
+
+    (tmp_path / "data" / "battery").mkdir(parents=True)
+    monkeypatch.setattr(cli, "load_score_context", lambda root=None, *, sources=None: context)
+    monkeypatch.setattr(cli, "_write_compilation_comparisons_jsonl", lambda context, path, **kw: path.touch())
+    monkeypatch.setattr(cli, "subprocess", SimpleNamespace(run=lambda *a, **kw: SimpleNamespace(stdout="test")))
+    stamp = score.derive_store_stamp(score.REPO_ROOT)
+    monkeypatch.setattr(cli, "derive_store_stamp", lambda root=None: stamp)
+    monkeypatch.setattr(score, "derive_store_stamp", lambda root=None: stamp)
+    monkeypatch.setattr(score, "_score_store_with_decisions", emit)
+    assert cli.main([*mode, "--root", str(tmp_path), "--engines", "openimcc"]) == 0
+    output = capsys.readouterr().out
+    ledger, = (tmp_path / "data" / "battery").rglob("residuals.jsonl")
+    assert len(list(score._iter_residuals_jsonl(ledger))) == 49
+    assert "residuals=49 " in output and "independent=1 " in output
+
+
+def test_constraint_exclusion_is_an_exact_token():
+    assert score.counts_as_constraint({"exclusions": "not_same_constraint"})
+    assert not score.counts_as_constraint({"exclusions": "same_constraint"})

@@ -275,7 +275,7 @@ def test_filtered_cli_keeps_published_artifacts_and_labels_subset(
     def fake_score(_context, path, **_kwargs):
         score_mod.write_residuals_jsonl((), {}, path.with_name(path.name + ".partial"))
         aggregate = SimpleNamespace(
-            scored_count=0,
+            count=0, scored_count=0,
             reality_panel=None,
             summary_payload=lambda _store_stamp: {
                 "records": [{"tier": "measured", "n": 2}]
@@ -384,7 +384,7 @@ def test_unfiltered_cli_preserves_summary_bytes_and_completion_line(
             (), {}, path.with_name(path.name + ".partial")
         )
         aggregate = SimpleNamespace(
-            scored_count=0,
+            count=0, scored_count=0,
             reality_panel=None,
             summary_payload=lambda _store_stamp: payload,
         )
@@ -424,7 +424,7 @@ def test_unfiltered_cli_preserves_summary_bytes_and_completion_line(
 
     assert (battery / "score-summary.json").read_bytes() == expected_summary
     assert capsys.readouterr().out == (
-        "residuals=0 scored=0 pin_failures=0 host=test\n"
+        "residuals=0 independent=0 scored=0 pin_failures=0 host=test\n"
     )
 
 
