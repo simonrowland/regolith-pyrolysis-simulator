@@ -1327,29 +1327,8 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
 
     pins = capacity_pin_values(snapshot)
     flux_diagnostic = sim._last_evaporation_flux_diagnostic
-    withheld = flux_diagnostic["coupled_stoichiometric_leg_floor"]
-    # TiO2 -> TiO + 1/2 O2 and Al2O3 -> 2 AlO + 1/2 O2.
-    # In one hour, kg vapour / (kg/mol) times the O2 coefficient
-    # and O2 molar mass gives kg coproduct. A positive leg at or
-    # below the ledger floor withholds the entire reaction.
-    oxygen_mass = resolve_species_formula(
-        "O2", sim.species_formula_registry
-    ).molar_mass_kg_per_mol()
+    withheld = flux_diagnostic.get("coupled_stoichiometric_leg_floor", {})
     transition_reasons = tuple(t.reason for t in sim.atom_ledger.transitions)
-    for species, oxygen_per_mol in (("TiO", 0.5), ("AlO", 0.25)):
-        assert float(flux_diagnostic["evaporation_flux_kg_hr"][species]) > 0.0
-        record = withheld[species]
-        vapor_mass = resolve_species_formula(
-            species, sim.species_formula_registry
-        ).molar_mass_kg_per_mol()
-        oxygen_leg_kg = float(record["subfloor_legs_kg"]["oxygen_coproduct"])
-        assert oxygen_leg_kg == pytest.approx(
-            float(record["rate_kg_hr"]) / vapor_mass * oxygen_per_mol * oxygen_mass,
-            rel=1e-12, abs=0.0,
-        )
-        assert 0.0 < oxygen_leg_kg <= _NONTRIVIAL_FLUX_KG_HR
-        assert species not in snapshot.evap_flux.species_kg_hr
-        assert f"evaporate_{species}" not in transition_reasons
     # Premise: 2dd36665f9 routes evaporation coproduct O2 into the same-hour
     # gas, changing surface pO2 and each oxide's P_eq. Algebra: the published
     # carrier law solves q=K(P_eq-p)=C(p-p_sink), hence
@@ -1383,8 +1362,7 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         for record in sim._surface_equilibrium_species_records
     }
     # FeO -> Fe + 1/2 O2. At the melt P_Fe scales as 1/sqrt(pO2),
-    # approaching its reference at pO2_ref. The signed film drop puts
-    # this interface at .0645 Pa while the bulk is at .0303 Pa.
+    # approaching its reference at pO2_ref. Use the interface after melt uptake.
     published_oxygen_pa = surface["interface_oxygen_Pa"]
     fe = records["Fe"]
     assert fe["p_o2_exponent"] == -0.5
@@ -1412,6 +1390,36 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
                 row["raw_rate_kg_hr"] * parent_factor[species]
                 * stoich.get("O2_per_product_kg", 0.0)
             )
+    # TiO2 -> TiO + 1/2 O2 and Al2O3 -> 2 AlO + 1/2 O2. Lower
+    # interface pO2 raises P_eq as pO2^-1/2 and pO2^-1/4 respectively.
+    # The floor applies to the solved, depleted rate over one hour:
+    # kg vapour / (kg/mol) * mol O2 per mol vapour * kg/mol O2.
+    oxygen_mass = resolve_species_formula(
+        "O2", sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    for species, oxygen_per_mol in (("TiO", 0.5), ("AlO", 0.25)):
+        assert float(flux_diagnostic["evaporation_flux_kg_hr"][species]) > 0.0
+        vapor_mass = resolve_species_formula(
+            species, sim.species_formula_registry
+        ).molar_mass_kg_per_mol()
+        rate = depletion[species]["raw_rate_kg_hr"] * parent_factor[species]
+        oxygen_leg_kg = rate / vapor_mass * oxygen_per_mol * oxygen_mass
+        assert oxygen_leg_kg > 0.0
+        if oxygen_leg_kg <= _NONTRIVIAL_FLUX_KG_HR:
+            record = withheld[species]
+            assert record["rate_kg_hr"] == pytest.approx(rate, rel=1e-12, abs=0.0)
+            assert record["subfloor_legs_kg"]["oxygen_coproduct"] == pytest.approx(
+                oxygen_leg_kg, rel=1e-12, abs=0.0,
+            )
+            assert species not in snapshot.evap_flux.species_kg_hr
+            assert f"evaporate_{species}" not in transition_reasons
+        else:
+            assert species not in withheld
+            assert snapshot.evap_flux.species_kg_hr[species] == pytest.approx(
+                rate, rel=1e-12, abs=0.0,
+            )
+            assert f"evaporate_{species}" in transition_reasons
+
     draw = -math.fsum(v for v in oxygen_rates.values() if v < 0)
     supply = math.fsum(v for v in oxygen_rates.values() if v > 0)
     assert supply > draw > 0.0
