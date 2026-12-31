@@ -73,7 +73,7 @@ def test_1971_measured_catalogue_pressure_stays_flagged(context):
     )
 
 
-@pytest.mark.parametrize("number,dependent,possible", [(4, True, False), (315, False, False), (199, False, True)])
+@pytest.mark.parametrize("number,dependent,possible", [(4, True, False), (214, True, False), (315, False, False), (199, False, True)])
 def test_compilation_counts_only_independent_measurements(number, dependent, possible):
     ctx = score.load_score_context(sources=["borisov-2018-compilation"])
     key = f"borisov-2018-compilation::borisov_2018_table2_row_{number}"
@@ -91,3 +91,65 @@ def test_figure_without_numeric_series_keeps_quotation(context, species):
     row, _ = score.compile_residual(observation, score.Engine.INTERNAL_ANALYTICAL, context=context)
     assert score.counts_for_accuracy(row)
     assert any("possible duplicate: kems-022" in n.reason for n in row.notices)
+
+
+def test_fortin_uses_original_sulfur_runs():
+    ctx = score.load_score_context(sources=["fortin-2014"])
+    links = {
+        key: row.provenance["same_constraint"]
+        for key, row in ctx.observations.items()
+        if (row.provenance or {}).get("same_constraint")
+    }
+    assert len(links) == 30
+    assert any(target.endswith("_run_11_s") for target in links.values())
+    assert any(target.endswith("_mav34_s_in_quenched_glass") for target in links.values())
+
+
+def test_unknown_quantity_duplicate_notice_is_a_row_label(monkeypatch):
+    token = score.quantity_token
+    monkeypatch.setattr(
+        score, "quantity_token",
+        lambda identity: None if token(identity) is score.Quantity.P_PARTIAL else token(identity),
+    )
+    ctx = score.load_score_context(sources=["kems-023"])
+    notice = next(
+        n for row in ctx.observations.values() for n in row.notices
+        if n.reason.startswith("possible duplicate: kems-022")
+    )
+    assert notice.kind is score.NoticeKind.FIGURE_ONLY
+    assert notice.affected_quantities == ()
+
+
+def _check_targets(targets, persisted):
+    from simulator.battery.stable_ids import parse_series_point_id
+
+    parents = {key.partition("::T=")[0] for key in persisted if parse_series_point_id(key)}
+    for target in targets:
+        assert target in persisted or target in parents, f"missing original: {target}"
+
+
+def test_missing_original_is_not_a_series():
+    with pytest.raises(AssertionError, match="missing original: source::missing"):
+        _check_targets(["source::missing"], {"source::missing::other"})
+
+
+def test_declared_originals_exist_in_persisted_store():
+    from collections import defaultdict
+
+    literature = score.REPO_ROOT / "data/literature"
+    targets = defaultdict(set)
+    for path in (literature / "extracts").glob("*.yaml"):
+        if b"same_constraint:" not in path.read_bytes():
+            continue
+        declarations = score.load_yaml(path).get("provenance") or {}
+        for originals in declarations.get("same_constraint", {}).values():
+            for target in originals.split(", "):
+                targets[target.partition("::")[0]].add(target)
+    for source, references in targets.items():
+        persisted = {
+            row["observation_id"]
+            for folder in ("extracts-v2", "observations-v2")
+            if (path := literature / folder / f"{source}.yaml").is_file()
+            for row in score.load_yaml(path)["observations"]
+        }
+        _check_targets(references, persisted)

@@ -1,5 +1,40 @@
 schema_version: literature_extract.v1
 source_id: fortin-2014-sulfur-saturation-natural-melts-thesis
+provenance:
+  # Appendices I and II, PDF pp. 87–89, 92. Same run, T (K rounded from °C + 273.15),
+  # pressure, glass oxides and sulfur as Mavrogenes & O’Neill Table 2, p. 1176
+  # or Jugo et al. Tables 3–4, pp. 789–790 (sulfur wt% × 10000 = ppm).
+  same_constraint:
+    fortin_2014_appendixi_source8_row_001_11_sulfur: jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation::jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation_table4_run_11_s
+    fortin_2014_appendixi_source8_row_002_52b_sulfur: jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation::jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation_table4_run_52B_s
+    fortin_2014_appendixi_source8_row_003_35b_sulfur: jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation::jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation_table4_run_35B_s
+    fortin_2014_appendixi_source8_row_004_7_sulfur: jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation::jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation_table4_run_7_s
+    fortin_2014_appendixi_source8_row_005_5_sulfur: jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation::jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation_table4_run_5_s
+    fortin_2014_appendixi_source8_row_006_4_sulfur: jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation::jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation_table4_run_4_s
+    fortin_2014_appendixi_source8_row_007_12_sulfur: jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation::jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation_table4_run_12_s
+    fortin_2014_appendixi_source8_row_008_2_sulfur: jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation::jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation_table4_run_2_s
+    fortin_2014_appendixi_source8_row_009_3_sulfur: jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation::jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation_table4_run_3_s
+    fortin_2014_appendixi_source8_row_010_54a_sulfur: jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation::jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation_table4_run_54A_s
+    fortin_2014_appendixi_source8_row_011_54b_sulfur: jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation::jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation_table4_run_54B_s
+    fortin_2014_appendixi_source8_row_012_27_sulfur: jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation::jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation_table4_run_27_s
+    fortin_2014_appendixi_source10_row_001_mav34_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav34_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_002_mav58a_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav58a_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_003_mav36_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav36_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_004_mav54_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav54_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_005_mav42_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav42_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_006_mav68_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav68_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_007_mav55_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav55_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_008_mav32_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav32_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_009_mav27_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav27_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_010_mav52_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav52_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_011_mav65_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav65_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_012_mav29_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav29_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_013_mav26_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav26_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_014_mav64_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav64_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_015_mav31_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav31_s_in_quenched_glass
+    fortin_2014_appendixi_source10_row_016_mav45_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav45_s_in_quenched_glass
+    fortin_2014_appendixii_source4_row_001_10_sulfur: jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation::jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation_table4_run_10_s
+    fortin_2014_appendixii_source6_row_001_mav69_sulfur: mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas::mavrogenes_oneill_1999_mav69_s_in_quenched_glass
 source:
   citation: Fortin, Marc-Antoine (2014). The effect of water on the sulphur concentration at sulphide saturation
     (SCSS) in natural melts. M.Sc. thesis, Earth and Planetary Sciences, McGill University.

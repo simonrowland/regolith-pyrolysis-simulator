@@ -25944,6 +25944,8 @@ def load_score_context(
     experiments, and benches stay complete. ``None`` loads the full store.
     """
 
+    from simulator.battery.stable_ids import parse_series_point_id
+
     root = root or REPO_ROOT
     tokens = source_filter_tokens(sources)
     # The unfiltered path keeps the historical call exactly, so callers and test
@@ -26043,18 +26045,22 @@ def load_score_context(
             row = with_oxide_reference(row, declarations)
             # A digitized series appends point coordinates to the extract id.
             # The declaration covers the run even on a different temperature grid.
-            if row.evidence.class_.value in (
+            prefix = f"{row.source_id}::"
+            if key.startswith(prefix) and row.evidence.class_.value in (
                 EvidenceClass.QUOTED_ATTRIBUTED, EvidenceClass.QUOTED_UNATTRIBUTED,
             ):
-                record = key.removeprefix(f"{row.source_id}::").partition("::")[0]
-                original = declarations.get("same_constraint", {}).get(record)
-                possible = declarations.get("possible_duplicate", {}).get(record)
-                if original:
+                record = key[len(prefix):]
+                linked = declarations.get("same_constraint", {})
+                advisory = declarations.get("possible_duplicate", {})
+                if record not in linked and record not in advisory and parse_series_point_id(record):
+                    record = record.partition("::T=")[0]
+                if original := linked.get(record):
                     row = replace(row, provenance={**(row.provenance or {}), "same_constraint": original})
-                elif possible:
+                elif possible := advisory.get(record):
+                    quantity = quantity_token(row.identity)
                     row = replace(row, notices=union_notices(row.notices, (Notice(
-                        kind=NoticeKind.SOURCE_DISAGREEMENT,
-                        affected_quantities=(quantity_token(row.identity),),
+                        kind=NoticeKind.FIGURE_ONLY if quantity is None else NoticeKind.SOURCE_DISAGREEMENT,
+                        affected_quantities=() if quantity is None else (quantity,),
                         reason=f"possible duplicate: {possible}",
                         origin="provenance",
                     ),)))

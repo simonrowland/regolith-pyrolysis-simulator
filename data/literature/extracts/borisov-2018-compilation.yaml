@@ -5,7 +5,10 @@ provenance:
   # 2015 and 2017 Table 1. Require sample, temperature and log fO2 (air = -0.68).
   # For mole fractions x, require one common multiplier taking x_i M_i into
   # each printed wt% rounding interval. Total Fe uses M(Fe2O3)/2 per cation.
-  # K&C88+/91 lacks sample IDs. No ratio was used to establish identity.
+  # K&C88+/91 lacks sample IDs. For 1988 Table 1 (pp. 1270–1271), require
+  # a unique T and log fO2 match with all shared oxides within print precision.
+  # Split total Fe using R = 10^log(Fe3+/Fe2+), so the oxide mole fractions
+  # are xFe/(1+R) for FeO and xFe R/(2(1+R)) for Fe2O3 before mass conversion.
   same_constraint:
     borisov_2018_table2_row_4: borisov-behrens-holtz-2013-ti-p-fe-redox::borisov_2013_table2_fe3_fe2_row_01_daf_5
     borisov_2018_table2_row_5: borisov-behrens-holtz-2013-ti-p-fe-redox::borisov_2013_table2_fe3_fe2_row_02_daft10_5
@@ -156,6 +159,55 @@ provenance:
     borisov_2018_table2_row_196: borisov-behrens-holtz-2015-melt-composition-fe-redox::borisov_2015_table1_fe3_fe2_row_55_daf_85
     borisov_2018_table2_row_197: borisov-behrens-holtz-2015-melt-composition-fe-redox::borisov_2015_table1_fe3_fe2_row_56_daf5_85
     borisov_2018_table2_row_198: borisov-behrens-holtz-2015-melt-composition-fe-redox::borisov_2015_table1_fe3_fe2_row_57_daf20_85
+    borisov_2018_table2_row_213: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1633.15:h=9b4bb8f3de2e
+    borisov_2018_table2_row_214: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1633.15:h=584fbd3697f9
+    borisov_2018_table2_row_215: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1633.15:h=c0667bb94077
+    borisov_2018_table2_row_216: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1633.15:h=42b48c75b74c
+    borisov_2018_table2_row_217: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1633.15:h=b1dba25177b0
+    borisov_2018_table2_row_218: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1731.15:h=e5ef9614945a
+    borisov_2018_table2_row_219: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1731.15:h=b0cffa728f17
+    borisov_2018_table2_row_220: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1731.15:h=a0f3b8e13319
+    borisov_2018_table2_row_221: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1731.15:h=4f6d2d42633d
+    borisov_2018_table2_row_222: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1731.15:h=e13baac86787
+    borisov_2018_table2_row_383: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1734.15:h=40f76c02f540
+    borisov_2018_table2_row_384: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1734.15:h=97155cd34ecf
+    borisov_2018_table2_row_385: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1732.15:h=67464899054f
+    borisov_2018_table2_row_386: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1732.15:h=0e1afc6f5a11
+    borisov_2018_table2_row_387: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1732.15:h=4c58d5345d68
+    borisov_2018_table2_row_388: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1732.15:h=4d2b456dda50
+    borisov_2018_table2_row_389: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1732.15:h=448989612b68
+    borisov_2018_table2_row_390: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1732.15:h=2beff7a4281a
+    borisov_2018_table2_row_391: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1732.15:h=149f89470704
+    borisov_2018_table2_row_392: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1732.15:h=e28bef34b8c2
+    borisov_2018_table2_row_393: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1732.15:h=121b6fdb7141
+    borisov_2018_table2_row_394: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1732.15:h=676f89bba14a
+    borisov_2018_table2_row_395: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1728.15:h=4a50e261ec4e
+    borisov_2018_table2_row_396: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1728.15:h=6e3feee16ade
+    borisov_2018_table2_row_397: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1728.15:h=421567ef315a
+    borisov_2018_table2_row_398: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1728.15:h=8c044e9a2569
+    borisov_2018_table2_row_399: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1728.15:h=5e69e98db66a
+    borisov_2018_table2_row_400: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1635.15:h=5d24994da844
+    borisov_2018_table2_row_401: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1635.15:h=4bea932049f6
+    borisov_2018_table2_row_402: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1635.15:h=e05b9ee257cc
+    borisov_2018_table2_row_403: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1635.15:h=86f2393c0b1f
+    borisov_2018_table2_row_404: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1634.15:h=34393dd4a424
+    borisov_2018_table2_row_405: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1634.15:h=cea3bc4d20ff
+    borisov_2018_table2_row_406: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1634.15:h=612202d93cb7
+    borisov_2018_table2_row_407: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1634.15:h=ba5e91d964b3
+    borisov_2018_table2_row_408: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1634.15:h=656857893562
+    borisov_2018_table2_row_409: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1634.15:h=7d8f0e315e9c
+    borisov_2018_table2_row_410: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1637.15:h=a2b20b6d7ca5
+    borisov_2018_table2_row_411: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1637.15:h=8fe197179540
+    borisov_2018_table2_row_412: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1637.15:h=cb1850f5bddb
+    borisov_2018_table2_row_413: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1637.15:h=fdf7efa6f7a7
+    borisov_2018_table2_row_414: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1637.15:h=1e098ad5679a
+    borisov_2018_table2_row_415: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1639.15:h=795cfa7ff2c7
+    borisov_2018_table2_row_416: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1639.15:h=562c6ac1db33
+    borisov_2018_table2_row_417: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1639.15:h=ef4caf05170d
+    borisov_2018_table2_row_418: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1639.15:h=acf03527a786
+    borisov_2018_table2_row_419: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1636.15:h=69f2b1379b06
+    borisov_2018_table2_row_420: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1636.15:h=cd0c81c34012
+    borisov_2018_table2_row_421: kress-carmichael-1988-iron-oxidation-stoichiometry::kress_1988_table1_measured_redox_series::T=1572.15:h=5aeb62d18357
   possible_duplicate:
     borisov_2018_table2_row_6: borisov-behrens-holtz-2013-ti-p-fe-redox
     borisov_2018_table2_row_7: borisov-behrens-holtz-2013-ti-p-fe-redox
@@ -186,16 +238,6 @@ provenance:
     borisov_2018_table2_row_210: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
     borisov_2018_table2_row_211: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
     borisov_2018_table2_row_212: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_213: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_214: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_215: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_216: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_217: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_218: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_219: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_220: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_221: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_222: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
     borisov_2018_table2_row_376: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
     borisov_2018_table2_row_377: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
     borisov_2018_table2_row_378: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
@@ -203,45 +245,6 @@ provenance:
     borisov_2018_table2_row_380: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
     borisov_2018_table2_row_381: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
     borisov_2018_table2_row_382: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_383: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_384: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_385: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_386: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_387: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_388: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_389: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_390: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_391: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_392: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_393: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_394: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_395: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_396: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_397: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_398: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_399: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_400: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_401: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_402: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_403: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_404: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_405: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_406: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_407: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_408: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_409: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_410: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_411: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_412: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_413: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_414: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_415: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_416: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_417: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_418: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_419: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_420: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
-    borisov_2018_table2_row_421: kress-carmichael-1988-iron-oxidation-stoichiometry or kress-carmichael-1991-iron-redox-calibration
 source:
   citation: 'Borisov, A., Behrens, H. & Holtz, F. (2018), Ferric/ferrous ratio in silicate melts: a new model for 1 atm data with special emphasis on the effects of melt composition, Contributions to Mineralogy and Petrology 173, 98; Electronic Supplementary Material 1, Supplementary Table 2.'
   doi: 10.1007/s00410-018-1524-8
