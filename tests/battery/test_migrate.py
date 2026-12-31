@@ -22659,7 +22659,15 @@ def test_residue_cells_keep_run_identity_and_printed_conditions(
         for row in sossi_rows
         if any("contaminated, excluded by the authors" in n.reason for n in row.notices)
     )
-    assert contaminated == {"Na": 33, "K": 33, "Li": 33}
+    assert contaminated == {"Na": 33, "K": 33}
+    assert sum(
+        any("excluded by the authors from the Li analysis" in n.reason for n in row.notices)
+        for row in sossi_rows if row.identity.species.formula == "Li"
+    ) == 33
+    assert sum(
+        any("in-sample comparison" in n.reason for n in row.notices)
+        for row in sossi_rows if row.identity.species.formula == "Rb"
+    ) == 43
     actual_sossi = Counter()
     for obs in sossi_rows:
         assert obs.identity.species.phase.is_value

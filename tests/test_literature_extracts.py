@@ -5912,7 +5912,10 @@ _UNCOVERED_EXTRACTS_CEILING = 645
 # The seven reviewed pureres reservoir pins add no unattested samples to b280's
 # 3879 census.
 # 2026-12-07 t-2067 adds four source-attested Richter starting-material cell pins.
-_UNATTESTED_SAMPLES_CEILING = 3879
+# 2026-12-31 t-2154 Sossi Table 2 adds 559 unattested values pins.
+# Sossi goes from 107 to 666 samples and stays at 183 uncovered observations
+# relative to the original extract. The sample ceiling rises from 3879 to 4438.
+_UNATTESTED_SAMPLES_CEILING = 4438
 # These seven reservoir pins reference corpus text that is external to this
 # repository. They are source-blind with no corpus mount and must match when
 # the corpus is mounted. Each entry names the extract and observation/field.
