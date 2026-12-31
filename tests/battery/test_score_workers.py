@@ -265,7 +265,74 @@ def test_parallel_score_shards_reuse_parent_store_stamp(
     assert written > 0
     assert derive_calls == 1
     header = path.with_name(path.name + ".partial").read_bytes().splitlines()[0]
-    assert json.loads(header) == parent_stamp
+    assert json.loads(header) == {**parent_stamp, "residual_format": 2}
+
+
+def test_merge_rejects_stamp_after_last_shard_row(tmp_path, monkeypatch):
+    import simulator.battery.score as score_mod
+
+    original_map = score_mod.supervised_process_map
+    location = []
+
+    def append_stamp(*args, **kwargs):
+        results = original_map(*args, **kwargs)
+        shard = Path(results[0].partial_path)
+        lines = shard.read_bytes().splitlines(keepends=True)
+        assert len(lines) > 1
+        with shard.open("ab") as output:
+            output.write(lines[0])
+        location.append(f"{shard}:{len(lines) + 1}")
+        return results
+
+    monkeypatch.setattr(score_mod, "supervised_process_map", append_stamp)
+    with pytest.raises(score_mod.ResidualLedgerFormatError) as error:
+        _score_store_to_jsonl(
+            _worker_fixture(4), tmp_path / "merged.jsonl",
+            engines=(Engine.INTERNAL_ANALYTICAL,), predict=_worker_test_predict, workers=2,
+        )
+    assert location[0] in str(error.value)
+
+
+def test_recovery_stops_at_second_stamp_without_shifting_order(tmp_path):
+    from simulator.battery import score_run
+
+    context = _worker_fixture(2)
+    engine = Engine.INTERNAL_ANALYTICAL
+    prepared = score_run._prepare_score_run(
+        context, engines=(engine,), rail=None, work_id=None, limit=None,
+        include_diagnostics=True, measured_only=False,
+    )
+    path = tmp_path / "shard.jsonl"
+    stream = _ResidualJsonlStream(path, sort_on_finalize=False, catalog=context.observations)
+    try:
+        score_run._score_store_with_decisions(
+            context, _prepared=prepared, _stream=stream, predict=_worker_test_predict,
+        )
+    finally:
+        stream.close()
+    header, first, *rest = stream.partial_path.read_bytes().splitlines(keepends=True)
+    assert len(rest) >= 2
+    order = Path(f"{stream.partial_path}.order").read_bytes()
+    refs = tuple(obs.observation_id for obs in prepared.refs)
+
+    def recover(suffix):
+        stream.partial_path.write_bytes(header + first + suffix)
+        result = score_run._materialize_failed_score_shard(
+            (0, engine, refs, str(path), None),
+            score_run._ScoreShardResult(failure="simulated failure"),
+            prepared, expected_header=header, store_stamp=stream.store_stamp,
+            predict=_worker_test_predict,
+        )
+        return (
+            Path(result.partial_path).read_bytes(),
+            Path(f"{result.partial_path}.order").read_bytes(),
+        )
+
+    # The same failed run with only its completed prefix is the control.
+    expected, expected_order = recover(b"")
+    assert expected.startswith(header + first)
+    assert expected_order == order
+    assert recover(header + b"".join(rest)) == (expected, expected_order)
 
 
 def test_parallel_workers_inherit_prepared_run_and_reference_ids(

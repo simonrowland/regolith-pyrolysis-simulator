@@ -247,7 +247,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score_run.py:residue_prediction_cache': {
         "path": 'simulator/battery/score_run.py',
-        "line": 450,
+        "line": 452,
         "kind": 'store',
         "name": 'residue_prediction_cache',
         "carries_disclosure": True,
@@ -255,7 +255,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:residue_prediction_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 20362,
+        "line": 20578,
         "kind": 'store',
         "name": 'residue_prediction_cache',
         "carries_disclosure": True,
@@ -271,7 +271,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/reality_panel.py:_cached_reality_panel_observation_index': {
         "path": 'simulator/battery/reality_panel.py',
-        "line": 718,
+        "line": 714,
         "kind": 'lru',
         "name": '_cached_reality_panel_observation_index',
         "carries_disclosure": False,
@@ -279,7 +279,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/reality_panel.py:_cached_independent_identity_registry': {
         "path": 'simulator/battery/reality_panel.py',
-        "line": 649,
+        "line": 645,
         "kind": 'lru',
         "name": '_cached_independent_identity_registry',
         "carries_disclosure": False,
@@ -287,7 +287,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/leaderboard.py:_cached_default_panel_identity_resolver': {
         "path": 'simulator/battery/leaderboard.py',
-        "line": 85,
+        "line": 87,
         "kind": 'lru',
         "name": '_cached_default_panel_identity_resolver',
         "carries_disclosure": False,
@@ -511,7 +511,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_b1259_tridymite_cristobalite_offset_rows': {
         "path": 'simulator/battery/score.py',
-        "line": 4495,
+        "line": 4500,
         "kind": 'lru',
         "name": '_b1259_tridymite_cristobalite_offset_rows',
         "carries_disclosure": False,
@@ -519,7 +519,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_e15_binding_log10_k': {
         "path": 'simulator/battery/score.py',
-        "line": 27104,
+        "line": 27478,
         "kind": 'lru',
         "name": '_e15_binding_log10_k',
         "carries_disclosure": False,
@@ -527,7 +527,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_iron_saturated_feo_calibration': {
         "path": 'simulator/battery/score.py',
-        "line": 5194,
+        "line": 5199,
         "kind": 'lru',
         "name": '_iron_saturated_feo_calibration',
         "carries_disclosure": False,
@@ -535,7 +535,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_janaf_pure_solid_table_index': {
         "path": 'simulator/battery/score.py',
-        "line": 4435,
+        "line": 4440,
         "kind": 'lru',
         "name": '_janaf_pure_solid_table_index',
         "carries_disclosure": False,
@@ -543,7 +543,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_janaf_pure_solid_table_temperature_range': {
         "path": 'simulator/battery/score.py',
-        "line": 4468,
+        "line": 4473,
         "kind": 'lru',
         "name": '_janaf_pure_solid_table_temperature_range',
         "carries_disclosure": False,
@@ -551,15 +551,23 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_literature_extract': {
         "path": 'simulator/battery/score.py',
-        "line": 21605,
+        "line": 21821,
         "kind": 'lru',
         "name": '_literature_extract',
         "carries_disclosure": False,
         "how": 'Keys on source_id and returns the parsed v1 extract mapping. That mapping is source text, not a vapour-law disclosure, so a hit cannot carry a notice.',
     },
+    'lru:simulator/battery/score.py:_openimcc_redox_metadata': {
+        "path": 'simulator/battery/score.py',
+        "line": 11449,
+        "kind": 'lru',
+        "name": '_openimcc_redox_metadata',
+        "carries_disclosure": False,
+        "how": 'Pure loader or identity digest. It never evaluates a vapour law, so a cached value cannot carry a disclosure.',
+    },
     'lru:simulator/battery/score.py:_printed_run_inputs': {
         "path": 'simulator/battery/score.py',
-        "line": 21718,
+        "line": 21934,
         "kind": 'lru',
         "name": '_printed_run_inputs',
         "carries_disclosure": False,
@@ -943,7 +951,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:_row_metadata_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 31923,
+        "line": 32329,
         "kind": 'store',
         "name": '_row_metadata_cache',
         "carries_disclosure": False,
@@ -1287,7 +1295,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_catalog_score_rows': {
         "path": 'simulator/battery/score.py',
-        "line": 17191,
+        "line": 17391,
         "kind": 'lru',
         "name": '_catalog_score_rows',
         "carries_disclosure": False,
