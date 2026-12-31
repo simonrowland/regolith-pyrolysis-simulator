@@ -8512,6 +8512,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, CaO 16.34 wt%, closure and Al2O3 imply 19.9 to 20.0.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_VI_lherzolite::T=2156.15:h=10407eae3c1e
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -15711,6 +15716,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, Al2O3 79.28 wt%, closure implies 78.28.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_VI_lherzolite::T=2480.15:h=e4b5a707fcc4
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -21657,6 +21667,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total
+      99.48.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=2d80e03b0147
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -21970,6 +21986,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total
+      99.48.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=62001f875eb4
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -22283,6 +22305,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total
+      99.48.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7d7ca3dbbe12
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -22596,6 +22624,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total
+      99.48.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=d58c524702ed
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -22909,6 +22943,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total
+      99.48.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=f971a1e85517
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -26352,6 +26392,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 37.17%, both Al2O3 and CaO imply 35.2%.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1992.15:h=2a0569d6f0f1
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -26665,6 +26710,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 37.17%, both Al2O3 and CaO imply 35.2%.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1992.15:h=4f25dcade677
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -26978,6 +27028,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 37.17%, both Al2O3 and CaO imply 35.2%.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1992.15:h=b2d107a1a8cc
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -27291,6 +27346,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 37.17%, both Al2O3 and CaO imply 35.2%.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1992.15:h=db13d508c56e
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -27604,6 +27664,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 37.17%, both Al2O3 and CaO imply 35.2%.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1992.15:h=f7bafb5d0757
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -35116,6 +35181,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, CaO 25.29 wt%, closure implies 25.79.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=2392.15:h=bd85e1265f7a
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
@@ -38897,7 +38967,13 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total
+      99.48.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=478b28d79613
   source_id: kems-026-markova-1984
   locator:
     published_page: 510
@@ -39923,7 +39999,12 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2 right panel (composition V), T=1719 C; oxide wt% and mass-loss row
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 37.17%, both Al2O3 and CaO imply 35.2%.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1992.15:h=4a1947961509
   source_id: kems-026-markova-1984
   locator:
     published_page: 510

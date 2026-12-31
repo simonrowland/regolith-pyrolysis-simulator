@@ -135,7 +135,7 @@ def test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total() -
     assert max(len(steps) for steps in step_tables.values()) == 12  # T=0 plus 11 holds.
     vi_final_id = (
         "kems-026-markova-1984::markova_1984_table2_residual_melt_"
-        "VI_lherzolite::mass_loss_fraction::T=2564.15:h=c7b563f6bfa5"
+        "VI_lherzolite::mass_loss_fraction::T=2564.15:h=68148c524dc1"
     )
     vi_final_rows = [
         row

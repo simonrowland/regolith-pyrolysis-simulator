@@ -7655,7 +7655,7 @@ def test_markova_1984_live_mass_loss_identity_uses_its_own_panel_initial_charge(
     migrator.finalize()
     observation = migrator.result.observations[
         "kems-026-markova-1984::markova_1984_table2_residual_melt_VI_lherzolite"
-        "::mass_loss_fraction::T=2156.15:h=e9110f31a14b"
+        "::mass_loss_fraction::T=2156.15:h=75d6691efcfd"
     ]
 
     starting_charge = observation.point_conditions["starting_composition"]
@@ -7673,8 +7673,21 @@ def test_markova_1984_live_mass_loss_identity_uses_its_own_panel_initial_charge(
     )
 
     residual = observation.point_conditions["composition"]
-    assert residual.state.is_unknown
-    assert "kept sum=91.43 wt%" in (residual.state.reason or "")
+    printed = _printed_wt_map(to_plain(observation))
+    assert sum(printed.values()) == Decimal("96.43")
+    assert residual.state.value == wt_pct_to_mole_fraction(printed)
+
+
+def test_residue_below_mass_floor_keeps_printed_cells(tmp_path: Path) -> None:
+    rows = _migrate_residue_oxide_columns(
+        tmp_path, {"SiO2_wt_pct": "50", "MgO_wt_pct": "44"}
+    )
+    assert len(rows) == 2
+    for row in rows:
+        assert sum(_printed_wt_map(to_plain(row)).values()) == Decimal("94")
+        residual = row.point_conditions["composition"]
+        assert residual.state.is_unknown
+        assert "kept sum=94 wt% is below 95 wt%" in residual.state.reason
 
 
 def test_taniguchi_1997_live_sample_401_slag_retains_fe_component() -> None:
@@ -8746,6 +8759,24 @@ def test_markova_table2_migrates_both_quantities_and_printed_charge(tmp_path: Pa
         for observation_id, observation in result.observations.items()
         if observation_id.startswith(prefix)
     }
+    # Printed M drives every oxide at the same step. A misprinted
+    # oxide affects only its own reference, even on the same row.
+    flagged = {
+        (obs.experiment_id.rsplit("::", 1)[-1], str(obs.identity.temperature_K.value),
+         obs.identity.species.formula)
+        for obs in result.observations.values()
+        for notice in obs.notices
+        if notice.kind is NoticeKind.SOURCE_DISAGREEMENT
+        and notice.reason.startswith("source_internally_inconsistent: printed_value_inconsistent")
+    }
+    assert flagged == {
+        ("VI", "2156.15", "CaO"), ("VI", "2480.15", "Al2O3"),
+        ("V", "2392.15", "CaO"),
+    } | {
+        ("V", temperature, species)
+        for temperature in ("1749.15", "1992.15")
+        for species in ("unknown", "SiO2", "Al2O3", "FeO", "MgO", "CaO")
+    }
     mass_loss_rows = {
         observation_id: row
         for observation_id, row in rows.items()
@@ -8787,8 +8818,8 @@ def test_markova_table2_migrates_both_quantities_and_printed_charge(tmp_path: Pa
         for value in (
             "0",
             "0.0146", "0.0416", "0.0974", "0.218", "0.3835", "0.6521",
-            "0.8605", "0.8925", "0.9181", "0.9551", "0.9834", "0.0117",
-            "0.0439", "0.1441", "0.3717", "0.5353", "0.6601", "0.6935",
+            "0.8605", "0.8925", "0.9181", "0.9551", "0.9884", "0.0117",
+            "0.0489", "0.1441", "0.3717", "0.5353", "0.6601", "0.6935",
             "0.7133", "0.7619", "0.8368", "0.9799",
         )
     }
@@ -8883,7 +8914,6 @@ def test_markova_table2_migrates_both_quantities_and_printed_charge(tmp_path: Pa
             )
             assert _printed_wt_map(row) == expected
 
-    refused_residue_rows = {}
     for panel in charges:
         for row in residue.values():
             if not row["experiment_id"].endswith(f"::{panel}"):
@@ -8903,35 +8933,13 @@ def test_markova_table2_migrates_both_quantities_and_printed_charge(tmp_path: Pa
                 for oxide in charges[panel]
             }
             assert _printed_wt_map(row) == expected
-            composition_entry = (
-                (row.get("point_conditions") or {}).get("composition") or {}
-            )
-            composition_state = composition_entry.get("state") or {}
-            converted, refusal = migrate_module._wt_percent_conversion_or_refusal(
-                expected
-            )
-            if refusal is not None:
-                assert converted is None
-                assert composition_state["tag"] == "unknown"
-                assert composition_state["reason"] == refusal.reason
-                refused_residue_rows[(panel, temperature_c)] = sum(
-                    expected.values(), Decimal("0")
-                )
-            else:
-                assert converted is not None
-                composition = _state_value(
-                    (row.get("point_conditions") or {}).get("composition")
-                )
-                assert composition["amount_basis"] == "mole_fraction"
-                actual_moles = {
-                    oxide: as_decimal(amount)
-                    for oxide, amount in composition["components"]
-                }
-                assert actual_moles == dict(converted.components)
-    # The 91.43 wt% VI residue is below b-704's 95 wt% floor; 95.01 converts.
-    assert refused_residue_rows == {
-        ("VI", Decimal("1883")): Decimal("91.43"),
-    }
+            composition = _state_value(row["point_conditions"]["composition"])
+            assert composition["amount_basis"] == "mole_fraction"
+            actual_moles = {
+                oxide: as_decimal(amount)
+                for oxide, amount in composition["components"]
+            }
+            assert actual_moles == dict(wt_pct_to_mole_fraction(expected).components)
 
     for panel, charge in charges.items():
         panel_rows = [

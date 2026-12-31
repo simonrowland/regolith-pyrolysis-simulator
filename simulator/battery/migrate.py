@@ -34524,6 +34524,21 @@ class Migrator:
         )
         if parent_hold_notice is not None:
             child_notices.append(parent_hold_notice)
+        if source_id == "kems-026-markova-1984" and isinstance(raw_item, Mapping):
+            # Each oxide uses the row's printed M as its extent. An oxide
+            # misprint, in contrast, affects only that component's reference.
+            reason = raw_item.get("reason")
+            prefix = f"{SOURCE_INTERNALLY_INCONSISTENT_REASON_PREFIX} printed_value_inconsistent, "
+            if isinstance(reason, str) and (
+                reason.startswith(f"{prefix}M ")
+                or (
+                    q_token_point is Quantity.RESIDUE_COMPONENT_COMPOSITION
+                    and reason.startswith(f"{prefix}{identity.species.formula} ")
+                )
+            ):
+                notice = _hold_reason_notice(reason, quantity=q_token_point, origin=point_id)
+                if notice is not None:
+                    child_notices.append(notice)
         from simulator.battery.validity import comparison_method_cell_constant_cancels
 
         if (
