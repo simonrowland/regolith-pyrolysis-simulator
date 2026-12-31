@@ -22544,6 +22544,19 @@ def test_residue_battery_ready_counts_one_cell_per_printed_component(
             "La": 43,
             "Gd": 43,
             "Yb": 43,
+            "Cr": 43,
+            "Na": 43,
+            "K": 43,
+            "Rb": 43,
+            "Zn": 43,
+            "Li": 43,
+            "Cu": 43,
+            "Ga": 43,
+            "Ge": 43,
+            "Mo": 43,
+            "Ag": 43,
+            "Cd": 43,
+            "Pb": 43,
         },
         "kems-015-hashimoto-1983": {
             "SiO2": 24,
@@ -22640,6 +22653,12 @@ def test_residue_cells_keep_run_identity_and_printed_conditions(
         and obs.value.point is not None
         and obs.admission.status is not AdmissionStatus.SUPERSEDED
     ]
+    contaminated = Counter(
+        row.identity.species.formula
+        for row in sossi_rows
+        if any("contaminated, excluded by the authors" in n.reason for n in row.notices)
+    )
+    assert contaminated == {"Na": 33, "K": 33, "Li": 33}
     actual_sossi = Counter()
     for obs in sossi_rows:
         assert obs.identity.species.phase.is_value
