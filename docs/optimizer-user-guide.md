@@ -102,8 +102,29 @@ have — `--furnace-temp-cap-C` activates the `furnace_temperature` gate at that
 DOTTED.PATH` (repeatable) freezes one optimizer knob at its loaded default so the search
 cannot move it.
 
-`--per-eval-timeout-seconds` sets the per-candidate wall-clock timeout (default 2700 s;
-also settable via `REGOLITH_OPTIMIZER_EVAL_TIMEOUT_SECONDS`).
+Candidate evaluations have no wall-clock limit by default. Removing the former
+2,700-second default changes the study manifest and therefore the study ID.
+To set an evaluation limit, use
+`--per-eval-timeout-seconds` or `REGOLITH_OPTIMIZER_EVAL_TIMEOUT_SECONDS`.
+The command-line value takes precedence. Worker startup, individual engine
+calls and simulated hours keep their own limits.
+
+An expired evaluation is **not evaluated**. It uses one proposal and contributes
+no objective, penalty or constraint. The provenance row retains the patch,
+reason and last simulated hour. A missing hour is unknown, recorded as null.
+Wall time goes to the log. Worker startup has a separate 300-second limit.
+The study reports proposed, evaluated and not evaluated counts. With gaps,
+read the winner as “best of N evaluated, M not evaluated”. Slow recipes may
+be underrepresented. Zero evaluations means no result. A missing member
+leaves a stage or screening design incomplete. Resuming retries each missing
+candidate at most once per invocation as a new attempt with the same patch.
+Studies that scored wall timeouts as infeasible remain readable for reporting.
+Their reports flag how many timeouts influenced the search. Start a new
+study in that case. Older journals without those penalties can still resume.
+Incomplete rankings append `evaluation_coverage` to `leaderboard.csv`.
+The study summary lists missing candidates under `evaluation_coverage.gaps`.
+For two-phase studies the CSV names both populations. Journal replay ranks
+the coarse search and reports the saved final coverage alongside it.
 
 `--two-phase-certify` runs a coarse explore pass and then exact-certifies the top-K
 (`--certify-top-k`). `--certify` re-certifies a single stored result with an exact

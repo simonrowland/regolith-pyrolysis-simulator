@@ -741,11 +741,6 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
     if not engine_available:
         pytest.skip('shipped curve pins require the MAGEMin engine')
 
-    # Stage 4 now resolves Na and K through separate collectors. In the lunar
-    # staged run, that path records the C3_NA gate curve once; the prior
-    # single-stage capture contained a second identical C3_NA curve record.
-    # The production output therefore moves from two copies to one. The lunar
-    # endpoints below were re-measured on studio-3 (see the lunar comment).
     expected = {
         # Studio-3 actual after the imposed-fO2 liquidus search folds ledger
         # Fe2O3 back onto FeO (the fixed-fO2 solve has an open oxygen budget).
@@ -796,9 +791,21 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
                 1368.75,
                 ((921.875, 0.0), (1368.75, 1.0)),
             ),
-            # Ferric-first C3 shifts FeO/Fe2O3/Na2O in provider composition.
-            # Its quantized oxide fractions, pressure, and fO2 form the cache
-            # key; C4's first gate lookup at hour 21 rebuilds the same bounds.
+            # The 1750 °C hold uses OpenIMCC above the 1950 K switch and leaves
+            # 6.73 mol Fe2O3 where the previous package left 6.13. The cache key
+            # rounds oxide mole fractions to four decimals: SiO2 ends the hold
+            # at 0.4768. The Na dosed in melt hour 17 reduces ferric oxide
+            # (Fe2O3 + 2 Na = 2 FeO + Na2O, two more moles of oxide per mole),
+            # which moves SiO2 to 0.4767, so hour 18 asks once more and gets
+            # the same solidus and liquidus.
+            (
+                'C3_NA',
+                'gate_liquid_fraction:fallback:magemin-shadow:composition_projected',
+                921.875,
+                1368.75,
+                ((921.875, 0.0), (1368.75, 1.0)),
+            ),
+            # C4 asks at hour 20 because FeO moves by one step (0.0001).
             (
                 'C4',
                 'gate_liquid_fraction:fallback:magemin-shadow:composition_projected',

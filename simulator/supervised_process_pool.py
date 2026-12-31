@@ -20,7 +20,7 @@ DEFAULT_PROCESS_TASK_TIMEOUT_SECONDS = 45 * 60
 
 def startup_timeout_seconds(task_timeout_seconds: float) -> float:
     """Bound submit to task-start time, leaving the full timeout for execution."""
-    return min(300.0, max(30.0, float(task_timeout_seconds)))
+    return 300.0
 
 
 def pool_wait_timeout(
@@ -345,6 +345,8 @@ def supervised_process_map(
                 submit_until_full()
 
             wait_timeout, expired = deadlines()
+            if any(future.done() for future in futures):
+                continue  # finished since the wait: collect the result before expiring anything
             if expired:
                 expired_tasks: list[tuple[int, Task]] = []
                 for future in expired:
@@ -354,9 +356,10 @@ def supervised_process_map(
                     origin = start if start is not None else submitted
                     elapsed = max(0.0, time.monotonic() - origin)
                     expired_tasks.append((task_index, task))
-                    if handle_timeout is None:
+                    if start is None or handle_timeout is None:
+                        phase = "startup" if start is None else "task"
                         error = TimeoutError(
-                            f"process-pool task timed out for {task_label(task)}"
+                            f"process-pool {phase} timed out for {task_label(task)}"
                         )
                         pending_abort = error
                         executor_closed = abort(
@@ -392,6 +395,11 @@ def supervised_process_map(
                 executor = create_executor()
                 executor_closed = False
                 submit_until_full()
+    except BaseException as exc:
+        if not executor_closed and pending_abort is None and futures:
+            pending_abort = exc
+            executor_closed = abort(exc, futures, tuple(task for _, task in futures.values()))
+        raise
     finally:
         if executor is not None and not executor_closed:
             try:

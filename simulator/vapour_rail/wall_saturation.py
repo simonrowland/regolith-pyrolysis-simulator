@@ -52,6 +52,8 @@ available; otherwise it refuses wall_pO2_required.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import lru_cache
@@ -551,24 +553,6 @@ def _source_file_version(path: Path) -> tuple[int, int, int, int]:
     return stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size, stat.st_ino
 
 
-@lru_cache(maxsize=512)
-def _nasa_record_source(
-    record_id: str,
-    compilation_root: Path,
-) -> tuple[Path | None, tuple[int, int, int, int] | None]:
-    """Resolve one immutable NASA record and its version once per process.
-
-    The corpus root is part of the key, so switching roots cannot reuse a
-    different checkout's record. After an in-process corpus update, call
-    ``_nasa_record_source.cache_clear()`` before looking up changed records.
-    """
-
-    path = compilation_root / "records" / f"{record_id}.json"
-    if not path.is_file():
-        return None, None
-    return path, _source_file_version(path)
-
-
 @lru_cache(maxsize=256)
 def _nasa_record_data(
     path: Path,
@@ -655,16 +639,39 @@ def _janaf_record_data(
     return _janaf_phase(state, path.stem), points, missing
 
 
+_NASA_ROUTE_SOURCES: ContextVar[dict | None] = ContextVar(
+    "nasa_route_sources", default=None,
+)
+
+
+@contextmanager
+def condensation_route_sources():
+    """Check a NASA source once per route, even across wall temperatures."""
+    source_cache = {}
+    token = _NASA_ROUTE_SOURCES.set(source_cache)
+    try:
+        yield
+    finally:
+        _NASA_ROUTE_SOURCES.reset(token)
+
+
 def _nasa_record_state(
     record_id: str, T_K: float,
 ) -> tuple[float, str, str, tuple[float, float]]:
-    path, version = _nasa_record_source(record_id, COMPILATION_ROOT)
-    if path is None or version is None:
-        raise WallSaturationLawRefusal(
-            "wall_condensation_thermo_missing",
-            f"NASA record {record_id} is not in the corpus",
-        )
-    return _nasa_state_for_source(path, version, T_K)
+    sources = _NASA_ROUTE_SOURCES.get()
+    key = COMPILATION_ROOT, record_id
+    source = sources.get(key) if sources is not None else None
+    if source is None:
+        path = COMPILATION_ROOT / "records" / f"{record_id}.json"
+        if not path.is_file():
+            raise WallSaturationLawRefusal(
+                "wall_condensation_thermo_missing",
+                f"NASA record {record_id} is not in the corpus",
+            )
+        source = path, _source_file_version(path)
+        if sources is not None:
+            sources[key] = source
+    return _nasa_state_for_source(*source, T_K)
 
 
 # Many wall reactions share a Gibbs participant at the same T_wall. Keying

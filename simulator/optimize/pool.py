@@ -49,7 +49,6 @@ from simulator.optimize.evaluate import (
 )
 from simulator.optimize.evalspec import EvalSpec, cache_key
 from simulator.optimize.objective import _merged_run_for_fidelity
-from simulator.optimize.physics import GateMargin, ThresholdSpec
 from simulator.optimize.profiles import ProfileValidationError
 from simulator.recipe import RecipePatch, RecipeSchema
 from simulator.optimize.results_store import ResultStore, ResultStoreWriteRejected
@@ -61,14 +60,13 @@ from simulator.optimize.worker_runtime import (
 )
 from simulator.engine_pool import (
     EngineWorkerPool,
-    EngineWorkerTimeout,
     INHERIT_PROCESS_GROUP_ENV,
     WarmEngineWorker,
 )
 from simulator.supervised_process_pool import (
-    DEFAULT_PROCESS_TASK_TIMEOUT_SECONDS,
     SupervisedProcessPoolUnavailable,
     expired_futures as _expired_futures,
+    pool_wait_timeout,
     startup_timeout_seconds as _startup_timeout_seconds,
     supervised_process_map,
 )
@@ -76,9 +74,6 @@ from simulator.supervised_process_pool import (
 _WORKER_OUTPUT_ENV = "REGOLITH_OPTIMIZER_WORKER_OUTPUT_DIR"
 EVAL_TIMEOUT_ENV = "REGOLITH_OPTIMIZER_EVAL_TIMEOUT_SECONDS"
 _CHILD_PID_LOG_ENV = "REGOLITH_OPTIMIZER_CHILD_PID_LOG"
-# Grounded on repo notes: live AlphaMELTS high eval ~=7 min, prior 900 s
-# cap could be tight for precompute; 45 min is >6x observed and configurable.
-DEFAULT_EVAL_TIMEOUT_SECONDS = DEFAULT_PROCESS_TASK_TIMEOUT_SECONDS
 # Must stay 1: submit occupies a worker slot, so time-to-start is spawn rather
 # than queue wait behind another eval. Execution timeout starts at the worker's
 # start marker, not at submit. A never-started occupying slot is bounded by
@@ -119,6 +114,7 @@ class _PoolTask:
     schema: Any = None
     evaluator_kwargs: Mapping[str, Any] | None = None
     child_pid_log: str | None = None
+    track_hour: bool = False
 
 
 class _PoolUnavailableError(RuntimeError):
@@ -194,15 +190,16 @@ def _evaluate_batch(
         tempfile.mkdtemp(prefix="regolith-optimizer-pool-")
     )
     root.mkdir(parents=True, exist_ok=True)
+    timeout_seconds = resolve_eval_timeout_seconds(per_eval_timeout_seconds)
     tasks = tuple(
         replace(
             _task_from_request(index, request, profile=profile, output_root=root),
             constraints=constraints,
             schema=schema,
+            track_hour=timeout_seconds is not None,
         )
         for index, request in enumerate(normalized_requests)
     )
-    timeout_seconds = resolve_eval_timeout_seconds(per_eval_timeout_seconds)
     if results_store is not None:
         results_store.initialize()
 
@@ -229,7 +226,7 @@ def _evaluate_batch(
                     if engine_worker_pool is None:
                         engine_worker_pool = _create_engine_worker_pool(
                             max_workers=max_workers,
-                            timeout_seconds=timeout_seconds,
+                            timeout_seconds=timeout_seconds or math.inf,
                             warm_runtime_spec=warm_runtime_spec,
                         )
                     completed = _evaluate_tasks_in_engine_worker_pool(
@@ -314,8 +311,8 @@ def _create_engine_worker_pool(
             bootstrap=_bootstrap_optimizer_engine_worker,
             handler=_handle_optimizer_engine_request,
             bootstrap_args=(warm_runtime_spec,),
-            startup_timeout_s=min(300.0, max(30.0, timeout_seconds)),
-            call_timeout_s=timeout_seconds,
+            startup_timeout_s=_startup_timeout_seconds(timeout_seconds),
+            call_timeout_s=math.inf,
             daemon=False,
         ),
         size=worker_count,
@@ -345,13 +342,14 @@ def evaluate_request_supervised(
     root = Path(output_root) if output_root is not None else Path(
         tempfile.mkdtemp(prefix="regolith-optimizer-supervised-")
     )
+    timeout_seconds = resolve_eval_timeout_seconds(per_eval_timeout_seconds)
     task = replace(
         _task_from_request(0, normalized, profile=profile, output_root=root),
         constraints=constraints,
         schema=schema,
+        track_hour=timeout_seconds is not None,
     )
     root.mkdir(parents=True, exist_ok=True)
-    timeout_seconds = resolve_eval_timeout_seconds(per_eval_timeout_seconds)
     outcome = _evaluate_task_supervised(
         task,
         evaluate_fn,
@@ -412,14 +410,16 @@ def _evaluate_tasks_in_pool(
             worker_args=(evaluate_fn,),
             wait_fn=wait,
             max_inflight_per_worker=_INFLIGHT_PER_WORKER,
-            timeout_seconds=per_eval_timeout_seconds,
+            # None disables startup supervision too. Keep polling for worker start.
+            timeout_seconds=per_eval_timeout_seconds or math.inf,
             has_started=_optimizer_task_has_started,
             before_submit=_clear_eval_started_marker,
             handle_result=handle_result,
-            handle_timeout=lambda task, elapsed: _timeout_result(
-                task,
-                timeout_seconds=per_eval_timeout_seconds or 0.0,
-                elapsed_seconds=elapsed,
+            handle_timeout=(
+                None if per_eval_timeout_seconds is None else
+                lambda task, elapsed: _timeout_result(
+                    task, timeout_seconds=per_eval_timeout_seconds, elapsed_seconds=elapsed,
+                )
             ),
             handle_worker_error=lambda task, exc: RuntimeError(
                 f"process-pool evaluation failed for {_task_label(task)}"
@@ -434,6 +434,8 @@ def _evaluate_tasks_in_pool(
         )
     except SupervisedProcessPoolUnavailable as exc:
         raise _PoolUnavailableError(str(exc)) from exc
+    finally:
+        _clear_hour(*tasks)
 
 
 def _bootstrap_optimizer_engine_worker(
@@ -465,7 +467,7 @@ def _evaluate_tasks_in_engine_worker_pool(
 ) -> tuple[ScoredResult, ...]:
     """Queue engine-backed evals; a timeout evicts only its owning slot."""
     worker_count = max_workers or (os.cpu_count() or 1)
-    timeout_s = per_eval_timeout_seconds or DEFAULT_EVAL_TIMEOUT_SECONDS
+    timeout_s = per_eval_timeout_seconds or math.inf
     results: list[ScoredResult | None] = [None] * len(tasks)
     pool = engine_worker_pool or _create_engine_worker_pool(
         max_workers=worker_count,
@@ -474,42 +476,39 @@ def _evaluate_tasks_in_engine_worker_pool(
     )
     task_queue = deque(tasks)
     futures: dict[Future[Any], _PoolTask] = {}
-    pending: set[Future[Any]] = set()
+    submitted, started = {}, {}
     completed_normally = False
     try:
-        while task_queue and len(futures) < worker_count:
-            task = task_queue.popleft()
-            future = pool.submit((task, evaluate_fn), timeout_s=timeout_s)
-            futures[future] = task
-            pending.add(future)
-        while pending:
-            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+        while task_queue or futures:
+            while task_queue and len(futures) < worker_count:
+                task = task_queue.popleft()
+                _clear_eval_started_marker(task)
+                future = pool.submit((task, evaluate_fn), timeout_s=math.inf)
+                submitted[future] = time.monotonic()
+                futures[future] = task
+            timeout = pool_wait_timeout(futures, submitted, started, timeout_s)
+            done, _ = wait(futures, timeout=timeout, return_when=FIRST_COMPLETED)
+            for future, task in futures.items():
+                if future not in started and _optimizer_task_has_started(task):
+                    started[future] = time.monotonic()
+            for future in _expired_futures(futures, submitted, started, timeout_s):
+                if future.done():
+                    continue
+                task = futures[future]
+                if future not in started:
+                    raise TimeoutError(f"optimizer worker startup timed out for {_task_label(task)}")
+                if pool._abort_request(future):
+                    _signal_pids(_tracked_child_pids_for_tasks((task,)), signal.SIGKILL)
+                    results[task.index] = _timeout_result(task, timeout_seconds=timeout_s)
+                    done.add(future)
             for future in done:
                 task = futures.pop(future)
+                submitted.pop(future)
+                started.pop(future, None)
+                if results[task.index] is not None:
+                    continue
                 try:
                     outcome = future.result()
-                except EngineWorkerTimeout as exc:
-                    _signal_pids(
-                        _tracked_child_pids_for_tasks((task,)),
-                        signal.SIGKILL,
-                    )
-                    results[task.index] = _timeout_result(
-                        task,
-                        timeout_seconds=exc.timeout_s,
-                        elapsed_seconds=exc.timeout_s,
-                    )
-                    continue
-                except TimeoutError:
-                    _signal_pids(
-                        _tracked_child_pids_for_tasks((task,)),
-                        signal.SIGKILL,
-                    )
-                    results[task.index] = _timeout_result(
-                        task,
-                        timeout_seconds=timeout_s,
-                        elapsed_seconds=timeout_s,
-                    )
-                    continue
                 except BaseException as exc:
                     if _is_backend_unavailable(exc):
                         spec = _build_eval_spec_for_task(task)
@@ -535,11 +534,6 @@ def _evaluate_tasks_in_engine_worker_pool(
                     abort_payload.setdefault('candidate_id', task.candidate_id)
                     raise _rebuild_abort(abort_payload)
                 results[int(outcome['index'])] = outcome['result']
-            while task_queue and len(pending) < worker_count:
-                task = task_queue.popleft()
-                future = pool.submit((task, evaluate_fn), timeout_s=timeout_s)
-                futures[future] = task
-                pending.add(future)
         completed_normally = True
     finally:
         if not completed_normally:
@@ -549,6 +543,7 @@ def _evaluate_tasks_in_engine_worker_pool(
             )
         if not completed_normally or close_pool:
             pool.close(cancel_pending=not completed_normally)
+        _clear_hour(*tasks)
     completed = tuple(result for result in results if result is not None)
     if len(completed) != len(tasks):
         raise RuntimeError('engine worker pool ended without all results')
@@ -607,7 +602,7 @@ def _evaluate_tasks_serial(
                     warm_runtime_spec=warm_runtime_spec,
                     per_eval_timeout_seconds=per_eval_timeout_seconds,
                 )
-            except BaseException as exc:
+            except Exception as exc:
                 raise RuntimeError(
                     f"process-pool evaluation failed for {_task_label(task)}"
                 ) from exc
@@ -644,24 +639,23 @@ def _evaluate_task_supervised(
         target=_supervised_pool_task_main,
         args=(task, evaluate_fn, warm_runtime_spec, str(result_path), str(child_pid_log)),
     )
-    start = time.monotonic()
+    _clear_eval_started_marker(task)
+    deadline = time.monotonic() + _startup_timeout_seconds(math.inf)
     process.start()
-    process.join(per_eval_timeout_seconds)
-    elapsed = max(0.0, time.monotonic() - start)
-    if process.is_alive():
-        _terminate_pool_process(
-            process,
-            extra_pids=_read_pid_log(child_pid_log),
-        )
-        return {
-            "kind": "result",
-            "index": task.index,
-            "result": _timeout_result(
-                task,
-                timeout_seconds=per_eval_timeout_seconds or 0.0,
-                elapsed_seconds=elapsed,
-            ),
-        }
+    try:
+        while process.is_alive() and not _optimizer_task_has_started(task):
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"optimizer worker startup timed out for {_task_label(task)}")
+            process.join(0.01)
+        start = time.monotonic()
+        process.join(per_eval_timeout_seconds)
+        if process.is_alive():
+            result = _timeout_result(task, timeout_seconds=per_eval_timeout_seconds, elapsed_seconds=time.monotonic() - start)
+            return {"kind": "result", "index": task.index, "result": result}
+    finally:
+        if process.is_alive():
+            _terminate_pool_process(process, extra_pids=_read_pid_log(child_pid_log))
+        _clear_hour(task)
     if result_path.exists():
         with result_path.open("rb") as handle:
             outcome = pickle.load(handle)
@@ -738,6 +732,7 @@ def _evaluate_pool_task(
 ) -> dict[str, Any]:
     # First observable the parent can see: execution has begun. The eval
     # timeout budget starts here, not at executor.submit().
+    started = time.monotonic()
     _mark_eval_started(task)
     output_dir = Path(task.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -749,6 +744,8 @@ def _evaluate_pool_task(
     restore_child_pid_tracking = _install_child_pid_tracking()
     try:
         evaluator_kwargs = dict(task.evaluator_kwargs or {})
+        if task.track_hour and evaluate_fn is evaluate and "executor" not in evaluator_kwargs:
+            evaluator_kwargs["hour_marker"] = output_dir / "last-hour"
         result = _call_evaluate_fn(
             evaluate_fn,
             copy.deepcopy(task.patch),
@@ -794,6 +791,7 @@ def _evaluate_pool_task(
             "result": candidate_failure,
         }
     finally:
+        _LOGGER.info("optimizer candidate=%s wall_seconds=%.6f", task.candidate_id, time.monotonic() - started)
         restore_child_pid_tracking()
         if previous_output is None:
             os.environ.pop(_WORKER_OUTPUT_ENV, None)
@@ -1162,10 +1160,10 @@ def _attach_teardown_error(abort: BaseException, teardown_error: BaseException) 
         abort.__context__ = teardown_error
 
 
-def resolve_eval_timeout_seconds(value: float | int | str | None = None) -> float:
+def resolve_eval_timeout_seconds(value: float | int | str | None = None) -> float | None:
     raw = value if value is not None else os.environ.get(EVAL_TIMEOUT_ENV)
     if raw is None:
-        return float(DEFAULT_EVAL_TIMEOUT_SECONDS)
+        return None
     if isinstance(raw, bool):
         raise ValueError("per-eval timeout seconds must not be bool")
     if not isinstance(raw, (int, float, str)):
@@ -1192,12 +1190,15 @@ def _mark_eval_started(task: _PoolTask) -> None:
 
 
 def _clear_eval_started_marker(task: _PoolTask) -> None:
-    try:
-        _eval_started_marker_path(task).unlink()
-    except FileNotFoundError:
-        return
-    except OSError:
-        return
+    _eval_started_marker_path(task).unlink(missing_ok=True)
+    _clear_hour(task)
+
+
+def _clear_hour(*tasks: _PoolTask) -> None:
+    for task in tasks:
+        marker = Path(task.output_dir) / "last-hour"
+        marker.unlink(missing_ok=True)
+        marker.with_suffix(".tmp").unlink(missing_ok=True)
 
 
 def _optimizer_task_has_started(task: _PoolTask) -> bool:
@@ -1226,53 +1227,34 @@ def _timeout_result(
     task: _PoolTask,
     *,
     timeout_seconds: float,
-    elapsed_seconds: float,
+    elapsed_seconds: float | None = None,
 ) -> ScoredResult:
-    threshold = ThresholdSpec(
-        id="optimizer_eval_wall_timeout_seconds",
-        value=float(timeout_seconds),
-        units="s",
-        source="code_default",
-        source_ref=(
-            "simulator.optimize.pool.DEFAULT_EVAL_TIMEOUT_SECONDS; "
-            f"override with {EVAL_TIMEOUT_ENV}"
-        ),
-    )
-    margin = GateMargin(
-        gate="optimizer_eval_wall_timeout",
-        feasible=False,
-        margin=float(timeout_seconds) - float(elapsed_seconds),
-        threshold=threshold,
-        observed=float(elapsed_seconds),
-        detail="optimizer eval exceeded wall-clock timeout",
-        status_reason="optimizer_eval_timeout",
-        status_payload={
-            "timeout_seconds": float(timeout_seconds),
-            "elapsed_seconds": float(elapsed_seconds),
-        },
-    )
+    try:
+        hour = int((Path(task.output_dir) / "last-hour").read_text())
+    except (OSError, ValueError):
+        hour = None
     backend_name = _task_backend_name(task)
-    message = (
-        f"optimizer eval timed out after {elapsed_seconds:.3f}s "
-        f"(limit {timeout_seconds:.3f}s)"
-    )
+    message = f"optimizer eval limit reached ({timeout_seconds:.3f}s)"
+    if elapsed_seconds is not None:
+        message += f" after {elapsed_seconds:.3f}s"
+    message += f", last simulated hour {hour if hour is not None else 'unknown'}"
+    _LOGGER.info("optimizer candidate=%s %s", task.candidate_id, message)
     return ScoredResult(
         candidate_id=task.candidate_id,
         eval_spec=None,
         cache_key=None,
         feasible=False,
         failure_category=FailureCategory.TIMEOUT,
-        feasibility_margins={"optimizer_eval_wall_timeout": margin},
-        failing_gates=("optimizer_eval_wall_timeout",),
         run_reference=RunReference(
-            status="timeout",
+            status="not_evaluated",
             error_message=message,
             reason="optimizer_eval_timeout",
             trace={
                 "backend_name": backend_name,
                 "backend_status": "not_converged",
                 "backend_status_reason": "optimizer_eval_timeout",
-                "elapsed_seconds": float(elapsed_seconds),
+                "wall_seconds": elapsed_seconds,
+                "last_simulated_hour": hour,
                 "timeout_seconds": float(timeout_seconds),
             },
             backend_name=backend_name,

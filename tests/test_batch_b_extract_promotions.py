@@ -618,8 +618,14 @@ def test_di_donato_pure_phases_and_chromium_input_caveat() -> None:
     for row in rows:
         oxide = row.identity.reference_state.value.endmember
         assert oxide.phase.value.value == {"FeO": "l", "MnO": "cr", "Cr2O3": "cr"}[oxide.formula]
-        assert any("Reference phase inferred" in n.reason and "not printed" in n.reason
-                   for n in row.notices)
+        references = [
+            n.reason for n in row.notices
+            if "reference phase" in n.reason.lower() or "Reference state inference" in n.reason
+        ]
+        assert len(references) == 1
+        melting_point = {"FeO": 1650, "MnO": 2115, "Cr2O3": 2603}[oxide.formula]
+        assert f"{oxide.formula} melting point of {melting_point} K" in references[0]
+        assert "inferred=true" in references[0] and "not printed" in references[0]
         if any("consistent with saturation" in n.reason for n in row.notices):
             assert row.value.point == 1
             saturation.add(row.observation_id.split("::")[-1])

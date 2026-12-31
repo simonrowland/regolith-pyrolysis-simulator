@@ -94,6 +94,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Eq. (5) assumes unit activities for Sn(l); the source does not name
+      the convention, so the pure-liquid endmember form is typed from that equation.
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_sn_activity_miscibility_gap
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -235,6 +241,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: Reference state inference (inferred=true). Table 1 labels the coefficient γSnO(l); Eq. (5) states unit activities
+      for SnO(l) and Sn(l).
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_table1_gamma_01
   - kind: admission_defaulted
     affected_quantities:
     - activity_coefficient
@@ -374,6 +386,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: Reference state inference (inferred=true). Table 1 labels the coefficient γSnO(l); Eq. (5) states unit activities
+      for SnO(l) and Sn(l).
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_table1_gamma_02
   - kind: admission_defaulted
     affected_quantities:
     - activity_coefficient
@@ -513,6 +531,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: Reference state inference (inferred=true). Table 1 labels the coefficient γSnO(l); Eq. (5) states unit activities
+      for SnO(l) and Sn(l).
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_table1_gamma_03
   - kind: admission_defaulted
     affected_quantities:
     - activity_coefficient
@@ -652,6 +676,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: Reference state inference (inferred=true). Table 1 labels the coefficient γSnO(l); Eq. (5) states unit activities
+      for SnO(l) and Sn(l).
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_table1_gamma_04
   - kind: admission_defaulted
     affected_quantities:
     - activity_coefficient
@@ -791,6 +821,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: Reference state inference (inferred=true). Table 1 labels the coefficient γSnO(l); Eq. (5) states unit activities
+      for SnO(l) and Sn(l).
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_table1_gamma_05
   - kind: admission_defaulted
     affected_quantities:
     - activity_coefficient
@@ -930,6 +966,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: Reference state inference (inferred=true). Table 1 labels the coefficient γSnO(l); Eq. (5) states unit activities
+      for SnO(l) and Sn(l).
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_table1_gamma_06
   - kind: admission_defaulted
     affected_quantities:
     - activity_coefficient
@@ -1069,6 +1111,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: Reference state inference (inferred=true). Table 1 labels the coefficient γSnO(l); Eq. (5) states unit activities
+      for SnO(l) and Sn(l).
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_table1_gamma_07
   - kind: admission_defaulted
     affected_quantities:
     - activity_coefficient
@@ -1208,6 +1256,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: Reference state inference (inferred=true). Table 1 labels the coefficient γSnO(l); Eq. (5) states unit activities
+      for SnO(l) and Sn(l).
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_table1_gamma_08
   - kind: admission_defaulted
     affected_quantities:
     - activity_coefficient
@@ -1347,6 +1401,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: Reference state inference (inferred=true). Table 1 labels the coefficient γSnO(l); Eq. (5) states unit activities
+      for SnO(l) and Sn(l).
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_table1_gamma_09
   - kind: admission_defaulted
     affected_quantities:
     - activity_coefficient
@@ -1486,6 +1546,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: Reference state inference (inferred=true). Table 1 labels the coefficient γSnO(l); Eq. (5) states unit activities
+      for SnO(l) and Sn(l).
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_table1_gamma_10
   - kind: admission_defaulted
     affected_quantities:
     - activity_coefficient
@@ -1625,6 +1691,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: Reference state inference (inferred=true). Table 1 labels the coefficient γSnO(l); Eq. (5) states unit activities
+      for SnO(l) and Sn(l).
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_table1_gamma_11
   - kind: admission_defaulted
     affected_quantities:
     - activity_coefficient
@@ -1781,6 +1853,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: Reference state inference (inferred=true). Table 1 labels the coefficient γSnO(l); Eq. (5) states unit activities
+      for SnO(l) and Sn(l).
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_table1_gamma_12
   - kind: admission_defaulted
     affected_quantities:
     - activity_coefficient
@@ -1919,6 +1997,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: Reference state inference (inferred=true). Table 1 labels the coefficient γSnO(l); Eq. (5) states unit activities
+      for SnO(l) and Sn(l).
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_table1_gamma_13
   - kind: admission_defaulted
     affected_quantities:
     - activity_coefficient
@@ -2057,6 +2141,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: Reference state inference (inferred=true). Table 1 labels the coefficient γSnO(l); Eq. (5) states unit activities
+      for SnO(l) and Sn(l).
+    origin: takeda-1990-sn-slag-matertrans::takeda_1990_table1_gamma_14
   - kind: admission_defaulted
     affected_quantities:
     - activity_coefficient

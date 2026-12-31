@@ -1,4 +1,10 @@
 schema_version: literature_extract.v1
+provenance:
+  feo_activity_reference:
+    equation: log10_pO2_atm
+    coefficients: [-23500, '4.39']
+    locator: "PDF p. 3 (13)-(14), liquid FexO"
+    inferred: false
 source_id: saito-2021-fexo-cao-silica-activity
 source:
   citation: Saito, K., Oshima, Y. and Hasegawa, M. (2021), “Reevaluation and Measurements of FexO Activities in

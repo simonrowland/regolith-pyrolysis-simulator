@@ -394,6 +394,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Extract inference (owner ruling 2026-10-20, stable phase at the experiment
+      temperature). Eq. (2), published page 1346, defines a(i) = p(i)/p0(i), with p0 the equilibrium partial pressure over
+      the corresponding pure oxide. Eq. (8), published page 1350, writes that ratio for K2O from reaction (3), [K2O] = 2(K)
+      + 1/2(O2). The paper does not name the pure-oxide phase. These points are at 1400 K. Shornikov (2013) Table 2, published
+      page 110, prints Tm(K2O) = 1013±10 K (Glushko et al. 1978–1982), so the melting band is 1003–1023 K. 1400 K is 377 K
+      above that band. The stable phase of pure K2O at 1400 K is liquid.
+    origin: shornikov-2005-potassium-germanate::ge_2005_fig2a_log_a_K2O_54_80
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -536,6 +546,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Extract inference (owner ruling 2026-10-20, stable phase at the experiment
+      temperature). Eq. (2), published page 1346, defines a(i) = p(i)/p0(i), with p0 the equilibrium partial pressure over
+      the corresponding pure oxide. Eq. (8), published page 1350, writes that ratio for K2O from reaction (3), [K2O] = 2(K)
+      + 1/2(O2). The paper does not name the pure-oxide phase. These points are at 1400 K. Shornikov (2013) Table 2, published
+      page 110, prints Tm(K2O) = 1013±10 K (Glushko et al. 1978–1982), so the melting band is 1003–1023 K. 1400 K is 377 K
+      above that band. The stable phase of pure K2O at 1400 K is liquid.
+    origin: shornikov-2005-potassium-germanate::ge_2005_fig2a_log_a_K2O_59_59
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -678,6 +698,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Extract inference (owner ruling 2026-10-20, stable phase at the experiment
+      temperature). Eq. (2), published page 1346, defines a(i) = p(i)/p0(i), with p0 the equilibrium partial pressure over
+      the corresponding pure oxide. Eq. (8), published page 1350, writes that ratio for K2O from reaction (3), [K2O] = 2(K)
+      + 1/2(O2). The paper does not name the pure-oxide phase. These points are at 1400 K. Shornikov (2013) Table 2, published
+      page 110, prints Tm(K2O) = 1013±10 K (Glushko et al. 1978–1982), so the melting band is 1003–1023 K. 1400 K is 377 K
+      above that band. The stable phase of pure K2O at 1400 K is liquid.
+    origin: shornikov-2005-potassium-germanate::ge_2005_fig2a_log_a_K2O_62_41
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -820,6 +850,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Extract inference (owner ruling 2026-10-20, stable phase at the experiment
+      temperature). Eq. (2), published page 1346, defines a(i) = p(i)/p0(i), with p0 the equilibrium partial pressure over
+      the corresponding pure oxide. Eq. (8), published page 1350, writes that ratio for K2O from reaction (3), [K2O] = 2(K)
+      + 1/2(O2). The paper does not name the pure-oxide phase. These points are at 1400 K. Shornikov (2013) Table 2, published
+      page 110, prints Tm(K2O) = 1013±10 K (Glushko et al. 1978–1982), so the melting band is 1003–1023 K. 1400 K is 377 K
+      above that band. The stable phase of pure K2O at 1400 K is liquid.
+    origin: shornikov-2005-potassium-germanate::ge_2005_fig2a_log_a_K2O_66_40
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -962,6 +1002,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Extract inference (owner ruling 2026-10-20, stable phase at the experiment
+      temperature). Eq. (2), published page 1346, defines a(i) = p(i)/p0(i), with p0 the equilibrium partial pressure over
+      the corresponding pure oxide. Eq. (8), published page 1350, writes that ratio for K2O from reaction (3), [K2O] = 2(K)
+      + 1/2(O2). The paper does not name the pure-oxide phase. These points are at 1400 K. Shornikov (2013) Table 2, published
+      page 110, prints Tm(K2O) = 1013±10 K (Glushko et al. 1978–1982), so the melting band is 1003–1023 K. 1400 K is 377 K
+      above that band. The stable phase of pure K2O at 1400 K is liquid.
+    origin: shornikov-2005-potassium-germanate::ge_2005_fig2a_log_a_K2O_71_83
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -1104,6 +1154,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Extract inference (owner ruling 2026-10-20, stable phase at the experiment
+      temperature). Eq. (2), published page 1346, defines a(i) = p(i)/p0(i), with p0 the equilibrium partial pressure over
+      the corresponding pure oxide. Eq. (8), published page 1350, writes that ratio for K2O from reaction (3), [K2O] = 2(K)
+      + 1/2(O2). The paper does not name the pure-oxide phase. These points are at 1400 K. Shornikov (2013) Table 2, published
+      page 110, prints Tm(K2O) = 1013±10 K (Glushko et al. 1978–1982), so the melting band is 1003–1023 K. 1400 K is 377 K
+      above that band. The stable phase of pure K2O at 1400 K is liquid.
+    origin: shornikov-2005-potassium-germanate::ge_2005_fig2a_log_a_K2O_82_93
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -1246,6 +1306,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Extract inference (owner ruling 2026-10-20, stable phase at the experiment
+      temperature). Eq. (2), published page 1346, defines a(i) = p(i)/p0(i), with p0 the equilibrium partial pressure over
+      the corresponding pure oxide. Eq. (8), published page 1350, writes that ratio for K2O from reaction (3), [K2O] = 2(K)
+      + 1/2(O2). The paper does not name the pure-oxide phase. These points are at 1400 K. Shornikov (2013) Table 2, published
+      page 110, prints Tm(K2O) = 1013±10 K (Glushko et al. 1978–1982), so the melting band is 1003–1023 K. 1400 K is 377 K
+      above that band. The stable phase of pure K2O at 1400 K is liquid.
+    origin: shornikov-2005-potassium-germanate::ge_2005_fig2a_log_a_K2O_91_00
   - kind: admission_defaulted
     affected_quantities:
     - activity

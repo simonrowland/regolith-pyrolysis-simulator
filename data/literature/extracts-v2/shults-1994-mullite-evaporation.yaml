@@ -7069,7 +7069,13 @@ observations:
         pdf_page_index: 2
         table: '6'
         note: Table 6 Al2O3 row at 1833 K.
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Inferred from equations (7)–(8), which normalize vapor pressures to
+      the pure oxide; the paper does not name the condensed phase or polymorph.
+    origin: shults-1994-mullite-evaporation::shults_1994_t6_al2o3_activity_1833k
   source_id: shults-1994-mullite-evaporation
   locator:
     page: 3
@@ -7222,7 +7228,13 @@ observations:
         pdf_page_index: 2
         table: '6'
         note: Table 6 Al2O3 row at 1933 K.
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Inferred from equations (7)–(8), which normalize vapor pressures to
+      the pure oxide; the paper does not name the condensed phase or polymorph.
+    origin: shults-1994-mullite-evaporation::shults_1994_t6_al2o3_activity_1933k
   source_id: shults-1994-mullite-evaporation
   locator:
     page: 3
@@ -7375,7 +7387,13 @@ observations:
         pdf_page_index: 2
         table: '6'
         note: Table 6 Al2O3 row at 1983 K.
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Inferred from equations (7)–(8), which normalize vapor pressures to
+      the pure oxide; the paper does not name the condensed phase or polymorph.
+    origin: shults-1994-mullite-evaporation::shults_1994_t6_al2o3_activity_1983k
   source_id: shults-1994-mullite-evaporation
   locator:
     page: 3
@@ -7528,7 +7546,13 @@ observations:
         pdf_page_index: 2
         table: '6'
         note: Table 6 Al2O3 row at 2033 K.
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Inferred from equations (7)–(8), which normalize vapor pressures to
+      the pure oxide; the paper does not name the condensed phase or polymorph.
+    origin: shults-1994-mullite-evaporation::shults_1994_t6_al2o3_activity_2033k
   source_id: shults-1994-mullite-evaporation
   locator:
     page: 3
@@ -7681,7 +7705,13 @@ observations:
         pdf_page_index: 2
         table: '6'
         note: Table 6 SiO2 row at 1833 K.
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Inferred from equations (7)–(8), which normalize vapor pressures to
+      the pure oxide; the paper does not name the condensed phase or polymorph.
+    origin: shults-1994-mullite-evaporation::shults_1994_t6_sio2_activity_1833k
   source_id: shults-1994-mullite-evaporation
   locator:
     page: 3
@@ -7834,7 +7864,13 @@ observations:
         pdf_page_index: 2
         table: '6'
         note: Table 6 SiO2 row at 1933 K.
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Inferred from equations (7)–(8), which normalize vapor pressures to
+      the pure oxide; the paper does not name the condensed phase or polymorph.
+    origin: shults-1994-mullite-evaporation::shults_1994_t6_sio2_activity_1933k
   source_id: shults-1994-mullite-evaporation
   locator:
     page: 3
@@ -7987,7 +8023,13 @@ observations:
         pdf_page_index: 2
         table: '6'
         note: Table 6 SiO2 row at 1983 K.
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Inferred from equations (7)–(8), which normalize vapor pressures to
+      the pure oxide; the paper does not name the condensed phase or polymorph.
+    origin: shults-1994-mullite-evaporation::shults_1994_t6_sio2_activity_1983k
   source_id: shults-1994-mullite-evaporation
   locator:
     page: 3
@@ -8140,7 +8182,13 @@ observations:
         pdf_page_index: 2
         table: '6'
         note: Table 6 SiO2 row at 2033 K.
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Inferred from equations (7)–(8), which normalize vapor pressures to
+      the pure oxide; the paper does not name the condensed phase or polymorph.
+    origin: shults-1994-mullite-evaporation::shults_1994_t6_sio2_activity_2033k
   source_id: shults-1994-mullite-evaporation
   locator:
     page: 3

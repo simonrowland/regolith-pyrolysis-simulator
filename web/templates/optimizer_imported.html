@@ -70,6 +70,12 @@
 
     <div class="section-card">
         <h3>Leaderboard Claims</h3>
+        {% set summary_text = (imported.summary.evaluation_coverage or {}).text %}
+        {% set coverage = (summary_text if summary_text is string)
+            or (imported.leaderboard or [{}])[0].evaluation_coverage %}
+        {% if coverage %}
+        <div class="empty-hint">{{ coverage }}</div>
+        {% endif %}
         {% if imported.leaderboard %}
         <table class="composition-table">
             <thead>

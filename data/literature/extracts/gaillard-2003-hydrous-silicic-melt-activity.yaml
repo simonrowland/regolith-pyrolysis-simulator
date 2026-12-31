@@ -1,4 +1,16 @@
 schema_version: literature_extract.v1
+provenance:
+  fe2o3_activity_reference:
+    equation: "2Fe + 1.5O2 = Fe2O3(l), J/mol = A + BT + CT^2 + P(D + ET + FP), P in bar"
+    coefficients: [-846564, '374.59', '-0.0562', '1.334', '0.00008', '-0.0000245']
+    locator: "Table 1 and PDF p. 9, liquid Fe2O3"
+    inferred: false
+  feo_activity_reference:
+    equation: formation_J_mol
+    coefficients: [-226244, '42.49']
+    locator: "Table 1 and PDF p. 7, liquid FeO at P bar"
+    inferred: false
+    pressure_coefficients: ['0.483', '0.00008633', '-0.000003784']
 source_id: gaillard-2003-hydrous-silicic-melt-activity
 source:
   citation: Gaillard, F., Pichavant, M. & Scaillet, B. (2003). Experimental determination of activities of FeO and Fe2O3 components in hydrous silicic melts under

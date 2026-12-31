@@ -214,20 +214,26 @@ def test_pyrolysis_track_c5_reduces_feo_without_additives(
     # C5 exits at its 800 h max hold without the final-rung current-decay endpoint.
     # That incomplete-extraction failure mode is an endpoint miss once b-846 lands.
     # This test asserts Fe reduction and Na2O pins, not extraction success.
-    # t-1457 d-252 C0 contract (200 C/h ramp, 1 mbar dry Ar, computed exit): the full-run trajectory shifts.
-    # Bisected along the golden car: the move enters at 375537bff; every later car item is bit-identical.
-    # d-329 (owner 2026-11-03, all three approved): the d-137 capture law
-    # (d-320) cuts the Stage-4 Na harvest 1.889 -> 0.0802 kg, so the zero-dose
-    # C3 shuttle no longer rebuilds melt Na2O. C5 still reduces FeO. The pin
-    # is the production value (train rpp nightly and the laptop run agree).
-    # Condenser branch (d-344 14.74 m2 cartridge + e-NTU stage capture): more
-    # Na is held in the train, so the zero-dose shuttle returns less Na2O to
-    # the melt; 0.0763 -> 4.1e-5 kg. Studio-3 actual; the laptop agrees.
-    # FeO reduction (>80 %) and the 5e-12 % closure still hold.
-    # Freeze-gate liquidus fix (285420627): the gate follows composition, so
-    # the zero-dose C5 Na2O moves 4.1155e-5 -> 4.5216e-5 kg. Studio-3 full
-    # gate actual at 101aebdaf.
-    assert na2o_left == pytest.approx(4.5215994651378906e-05, abs=1e-6)
+    # The value is what C0-C4 leave behind, so it moves with their trajectory:
+    #   4.5216e-05 kg  freeze-gate liquidus fix (285420627)
+    #   1.29e-03 kg    81686919c0, d-388: C4 ends once residual melt Na is at
+    #                  most 0.05 % of feed Na, instead of holding longer
+    #   1.9680e-03 kg  2b4fd5b650, b-776: C3 alkali reduces Fe2O3 before FeO
+    # The last two steps were measured before and after their commits
+    # (2026-12-30).
+    assert na2o_left == pytest.approx(0.001967959426292441, abs=1e-6)
+    # The rule behind it: d-388's limit, from the settings and the loaded Na.
+    feed_na_mol = sum(
+        load.origin_atom_moles.get(origin, {}).get("Na", 0.0)
+        for load in sim.atom_ledger.external_loads
+        for origin in ("feedstock", "reagent")
+    )
+    residual_na_mol = sim.atom_ledger.atom_moles_by_account(
+        "process.cleaned_melt"
+    ).get("Na", 0.0)
+    na_limit = _load("setpoints.yaml")["outdoor_alkali_loss_limit_fraction_of_feed"]
+    assert feed_na_mol > 100.0
+    assert 0.0 < residual_na_mol <= na_limit * feed_na_mol
     assert sim.melt.composition_kg.get("Al2O3", 0.0) > 100.0
     assert sim.melt.composition_kg.get("MgO", 0.0) > 50.0
     assert max(abs(s.mass_balance_error_pct) for s in result.snapshots) < MASS_BALANCE_MAX_PCT

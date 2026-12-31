@@ -1,4 +1,10 @@
 schema_version: literature_extract.v1
+provenance:
+  feo_activity_reference:
+    equation: formation_atm_J_mol
+    coefficients: [-256100, '53.68']
+    locator: "PDF p. 7 (13), liquid FeO"
+    inferred: false
 source_id: hayashi-2025-ca-fe-silicate-redox-activities
 review_status: draft
 source:
@@ -2393,6 +2399,15 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: &pt_activity
+      - kind: source_disagreement
+        affected_quantities: [activity]
+        origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
+        reason: >-
+          For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe
+          in C1 and 8.98 mass% in C3. Glassy samples E1 and E2 gave a(FeO1.5)
+          above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation
+          in the melt and does not establish that Fe uptake by Pt reached equilibrium.
       values:
         quantity: activity
         method_class: model_derived
@@ -2454,6 +2469,15 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: &pt_activity_coefficient
+      - kind: source_disagreement
+        affected_quantities: [activity_coefficient]
+        origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
+        reason: >-
+          For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe
+          in C1 and 8.98 mass% in C3. Glassy samples E1 and E2 gave a(FeO1.5)
+          above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation
+          in the melt and does not establish that Fe uptake by Pt reached equilibrium.
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -2511,6 +2535,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -2572,6 +2597,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -2629,6 +2655,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -2760,6 +2787,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -2817,6 +2845,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -2948,6 +2977,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -3005,6 +3035,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -3066,6 +3097,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -3123,6 +3155,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -3254,6 +3287,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -3311,6 +3345,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -3442,6 +3477,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -3499,6 +3535,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -3630,6 +3667,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -3687,6 +3725,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -3806,6 +3845,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -3861,6 +3901,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -3920,6 +3961,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -3975,6 +4017,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -4094,6 +4137,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure liquid FeO
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -4390,6 +4434,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -4447,6 +4492,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -4504,6 +4550,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -4561,6 +4608,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -4618,6 +4666,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -4685,6 +4734,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -4742,6 +4792,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -4809,6 +4860,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -4866,6 +4918,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -4923,6 +4976,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -4980,6 +5034,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -5047,6 +5102,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -5104,6 +5160,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -5171,6 +5228,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -5228,6 +5286,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -5295,6 +5354,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -5352,6 +5412,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -5417,6 +5478,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -5472,6 +5534,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -5527,6 +5590,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived
@@ -5582,6 +5646,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity
       values:
         quantity: activity
         method_class: model_derived
@@ -5647,6 +5712,7 @@ species:
       units: dimensionless
       phase: l
       standard_state: Raoultian pure solid FeO1.5
+      notices: *pt_activity_coefficient
       values:
         quantity: activity_coefficient
         method_class: model_derived

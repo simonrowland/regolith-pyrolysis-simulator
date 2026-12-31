@@ -13,8 +13,10 @@ import yaml
 
 from simulator.battery.enums import AmountBasis, AssetRole, ValueKind
 from simulator.battery.fo2_ladder import has_printed_fo2, resolve_row_fo2
+from simulator.battery.generators.bench import activity_request_for_engine
 from simulator.battery.migrate import Migrator
-from simulator.battery.waypoints import oxygen_condition
+from simulator.battery.waypoints import MELT_ACTIVITY_ENGINES, oxygen_condition
+from simulator.physical_constants import PA_PER_BAR
 from tools.validate_literature_extracts import check_all_fidelity_samples_match
 
 
@@ -233,7 +235,22 @@ def test_isolated_migration_resolves_assets_and_preserves_every_identity_axis():
             assert float(identity.fO2_Pa.value) == pytest.approx(
                 pressures[samples[raw_id]], rel=1e-10, abs=0
             )
-            assert observation.point_conditions["fO2_Pa"].inference is not None
+            if identity.quantity.value.value in {"activity", "activity_coefficient"}:
+                assert any(
+                    "this sample's own rounded a(CrO)" in notice.reason
+                    and "one EMF" in notice.reason
+                    and notice.affected_quantities == (identity.quantity.value,)
+                    for notice in observation.notices
+                )
+            oxygen = observation.point_conditions["fO2_Pa"]
+            assert oxygen.state.value == identity.fO2_Pa.value
+            assert oxygen.inference is not None
+            assert oxygen.inference.relation == "extract_inference"
+            assert "inferred=true" in oxygen.inference.inputs
+            assert any(
+                "Derived from rounded Table I a(CrO)" in item
+                for item in oxygen.inference.inputs
+            )
         else:
             assert identity.fO2_Pa.is_unknown
         assert identity.total_pressure_Pa is not None and identity.total_pressure_Pa.is_unknown
@@ -451,3 +468,11 @@ def test_cro_activity_cannot_supply_its_own_oxygen_input():
             experiment, bench, row, oxygen=oxygen, quantity=row.identity.quantity.value
         )
         assert resolved is None or resolved.tier != 1
+        # The extract gives Pa. The engine accepts bar or its base-ten logarithm.
+        reconstructed = float(row.identity.fO2_Pa.value) / PA_PER_BAR
+        for engine in MELT_ACTIVITY_ENGINES:
+            request = activity_request_for_engine(experiment, row, engine)
+            assert request is not None
+            if request.payload is not None:
+                assert request.payload.get("fO2_bar") != pytest.approx(reconstructed, abs=0)
+                assert request.payload.get("fO2_log") != pytest.approx(math.log10(reconstructed))

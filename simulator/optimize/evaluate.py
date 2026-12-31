@@ -12,6 +12,7 @@ import inspect
 import json
 import math
 import re
+from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
 from typing import Any, Mapping, Sequence
 from collections.abc import Iterable, Mapping as MappingABC, Set as AbstractSet
@@ -801,6 +802,7 @@ def evaluate(
     worker_runtime: Any | None = None,
     cost_parameters: Mapping[str, Any] | None = None,
     conditional_context: ConditionalExecutionContext | None = None,
+    hour_marker: Path | None = None,
 ) -> ScoredResult:
     """Run one candidate and return feasibility plus any available objectives."""
 
@@ -869,6 +871,8 @@ def evaluate(
             domain_reason,
         )
     active_executor = executor or RunExecutor()
+    if hour_marker is not None:
+        active_executor._hour_marker = hour_marker
     runtime = worker_runtime if worker_runtime is not None else get_worker_runtime(
         feedstock_id=run_config.feedstock_id,
         stage0_subprocess_required=requires_stage0_subprocess(
