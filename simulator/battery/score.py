@@ -26998,7 +26998,9 @@ def _measured_residuals(
     """
 
     def unflagged(residual: Residual) -> bool:
-        if not counts_for_accuracy(residual) or _extrapolated_prediction(residual):
+        if not counts_for_accuracy(residual):
+            return False
+        if not include_engine_out_of_band and _extrapolated_prediction(residual):
             return False
         notices = (
             _score_eligibility_notices(residual.notices)
@@ -30745,6 +30747,8 @@ class _ResidualRowsPayloadView:
                 residual.reference, context.observations, context.origins
             )
             if observation is None:
+                if _extrapolated_prediction(residual):
+                    continue
                 if _reference_has_measured_evidence(
                     context.observations.get(residual.reference),
                     exclusions=residual.exclusions,
@@ -31955,6 +31959,7 @@ class _ResidualJsonlStream:
             or payload.get("status") == ResidualStatus.REFUSED.value
             or payload.get("status") == ResidualStatus.EXCLUDED.value
             or flags
+            or (not row_metadata.is_compilation and _extrapolated_prediction(payload))
         ):
             return
         band = numeric.get("decision_band")
