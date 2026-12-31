@@ -2559,6 +2559,7 @@ def test_openimcc_gas_cache_key_tracks_pack_selection_only(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from openimcc.gas import ImccGasResult
     from simulator import engine_cache
     from simulator.melt_backend.openimcc_bridge import evaluate_gas
 
@@ -2572,10 +2573,14 @@ def test_openimcc_gas_cache_key_tracks_pack_selection_only(
         _pressure_bar: float,
         gas_pack: Any,
         **_kwargs: Any,
-    ) -> dict[str, float]:
+    ) -> ImccGasResult:
         nonlocal calls
         calls += 1
-        return {"CO(g)": {"gas-a.csv": 1.0, "gas-b.csv": 2.0}[gas_pack.gas_path.name]}
+        pressure = {"gas-a.csv": 1.0, "gas-b.csv": 2.0}[gas_pack.gas_path.name]
+        return ImccGasResult(
+            {"CO(g)": pressure}, unit="bar", domain_flags={"CO(g)": "extrapolated"},
+            provenance_class={}, omitted_channels={"SiO(g)": "missing"},
+        )
 
     monkeypatch.setitem(
         sys.modules,
@@ -2588,6 +2593,7 @@ def test_openimcc_gas_cache_key_tracks_pack_selection_only(
     second_pack = SimpleNamespace(gas_path=Path("gas-b.csv"), oxide_path=oxide_path)
 
     first = evaluate_gas(*common, first_pack, gas_pack_selection="published-core")
+    engine_cache._MEMORY_CACHE.clear()
     same_selection = evaluate_gas(
         *common, second_pack, gas_pack_selection="published-core"
     )
@@ -2596,6 +2602,8 @@ def test_openimcc_gas_cache_key_tracks_pack_selection_only(
     )
 
     assert first == same_selection
+    assert first.domain_flags == same_selection.domain_flags == {"CO(g)": "extrapolated"}
+    assert first.omitted_channels == same_selection.omitted_channels == {"SiO(g)": "missing"}
     assert first["CO(g)"] != other_selection["CO(g)"]
     assert calls == 2
     assert engine_cache.engine_cache_counters(reset=True)["openimcc"] == {

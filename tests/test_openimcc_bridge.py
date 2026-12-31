@@ -810,7 +810,7 @@ def test_engine_binding_identity_refuses_without_path_fallback(
     assert exc_info.value.reason_code == "openimcc_binding_digest_unavailable"
 
 
-def test_bridge_envelope_matches_green_edge_decisions() -> None:
+def test_bridge_envelope_marks_sparse_edge_and_refuses_full_basis() -> None:
     _openimcc_or_skip()
     from openimcc import ImccCompositionOutsideValidatedEnvelopeError
 
@@ -833,9 +833,15 @@ def test_bridge_envelope_matches_green_edge_decisions() -> None:
         temperature_K=1800.0,
     )
     assert within_package_slack.envelope_status == "inside"
+    sparse = bridge_evaluate(
+        composition_mol={"K2O": 0.500006, "SiO2": 0.499994},
+        temperature_K=1800.0,
+    )
+    assert sparse.envelope_status == "outside_validated"
     with pytest.raises(ImccCompositionOutsideValidatedEnvelopeError):
         bridge_evaluate(
-            composition_mol={"K2O": 0.500006, "SiO2": 0.499994},
+            composition_mol={**dict.fromkeys(OPENIMCC_PARENT_OXIDES, 0.001),
+                             "K2O": 0.500006, "SiO2": 0.493994},
             temperature_K=1800.0,
         )
 
@@ -993,7 +999,8 @@ def test_bridge_extrapolation_and_envelope_flags_are_explicit() -> None:
         openimcc.ImccCompositionOutsideValidatedEnvelopeError
     ) as envelope_refusal:
         bridge_evaluate(
-            composition_mol={"SiO2": 0.49, "Na2O": 0.51},
+            composition_mol={**dict.fromkeys(OPENIMCC_PARENT_OXIDES, 0.001),
+                             "SiO2": 0.484, "Na2O": 0.51},
             temperature_K=2200.0,
         )
     assert "bound 0.5" in str(envelope_refusal.value)
@@ -1020,12 +1027,12 @@ def test_bridge_reports_single_cation_gamma_zhang_n_morb_anchor() -> None:
     }
     expected = {
         1473.15: {
-            "KO0.5": 1.6697561241999281e-6,
-            "NaO0.5": 0.00013466805822228952,
+            "KO0.5": 2.1891401806319048e-6,
+            "NaO0.5": 0.00017560125503048718,
         },
         1673.15: {
-            "KO0.5": 9.441799509227296e-6,
-            "NaO0.5": 0.0004922752489405557,
+            "KO0.5": 1.133192718678085e-5,
+            "NaO0.5": 0.0005829856233241274,
         },
     }
     for temperature_K, anchors in expected.items():
@@ -1564,3 +1571,222 @@ def test_openimcc_canonical_predictions_match_chemistry_version_pin(
         "OpenIMCC predictions changed: bump ENGINE_CHEMISTRY_VERSION[openimcc] "
         "and re-pin"
     )
+
+
+def test_cleaned_melt_passes_every_registered_component(monkeypatch):
+    package = _openimcc_or_skip()
+    from simulator.melt_backend import openimcc_bridge as bridge
+
+    def check():
+        for entry in package.supported_trace_oxides():
+            name = entry.oxide
+            composition = {"SiO2": 0.5, "CaO": 0.3, "FeO": 0.2, name: 1e-4}
+            direct = package.evaluate(composition, 1800.0)
+            cleaned = evaluate_cleaned_melt(composition, 1800.0)
+            assert cleaned.policy["status"] == "direct", name
+            assert name in cleaned.composition_wt_pct
+            assert cleaned.bridge.parent_oxide_activities[name] == pytest.approx(
+                direct.activity(name), rel=1e-12, abs=0
+            )
+            assert name in cleaned.single_cation_activities
+            if name == "Ag2O":
+                assert cleaned.single_cation_activities[name] ** 2 == pytest.approx(
+                    direct.activity(name), rel=1e-12, abs=0
+                )
+                assert "AgO0.5" in cleaned.bridge.activity_coefficients
+
+    check()
+    original = bridge._cleaned_melt_projection
+
+    def parents_only(composition):
+        weights, cleaned = original(composition)
+        return weights, {k: v for k, v in cleaned.items() if k in OPENIMCC_PARENT_OXIDES}
+
+    monkeypatch.setattr(bridge, "_cleaned_melt_projection", parents_only)
+    with pytest.raises(AssertionError):
+        check()
+
+
+def test_gas_preserves_channel_diagnostics_on_cache_hit(monkeypatch, tmp_path):
+    package = _openimcc_or_skip()
+    from simulator.melt_backend.openimcc_bridge import evaluate_gas
+
+    monkeypatch.setenv("REGOLITH_ENGINE_CACHE", str(tmp_path / "gas-cache.sqlite"))
+    gas = package.load_gas_datapack()
+    melt = bridge_evaluate(
+        composition_mol={"SiO2": 0.7, "FeO": 0.3, "P2O5": 0.001},
+        temperature_K=2200.0,
+    )
+    args = melt.parent_oxide_activities, 2200.0, 1e-6, gas
+    expected = package.evaluate_gas(*args, allow_extrapolation=True)
+    for _ in range(2):
+        actual = evaluate_gas(*args, allow_extrapolation=True)
+        assert dict(actual) == dict(expected)
+        assert actual.omitted_channels == expected.omitted_channels
+        assert actual.domain_flags == expected.domain_flags
+
+
+def test_vanishing_oxide_melts_converge():
+    _openimcc_or_skip()
+    first = {
+        "Ag": 1.9044727877515412e-07,
+        "Al2O3": 1.3599902321633295,
+        "As": 1.0967841865285478e-06,
+        "Au": 2.085958572632097e-08,
+        "B": 0.00019003890061400624,
+        "Ba": 0.0008975600642134792,
+        "Bi": 2.4575516599133313e-08,
+        "Br": 3.2137322844247587e-06,
+        "CaO": 2.0135892478312507,
+        "Cd": 2.7411895079403915e-07,
+        "Ce2O3": 0.0002130026991777999,
+        "Cr2O3": 0.006563177352898489,
+        "Cs": 1.1592755330998505e-06,
+        "Cu": 0.00016164042706365528,
+        "Dy2O3": 4.20533256223225e-05,
+        "Er2O3": 2.4779772974003633e-05,
+        "Eu2O3": 3.7184120720637316e-06,
+        "F": 0.004325248807517177,
+        "Fe2O3": 2.5956066098660007e-11,
+        "FeO": 1.9554781338633877e-10,
+        "Ga": 7.366007327701791e-05,
+        "Gd2O3": 3.822767923108917e-05,
+        "Ge": 7.071184481747926e-06,
+        "HfO2": 3.1651027289974316e-05,
+        "Ho2O3": 8.951621435958163e-06,
+        "I": 4.0469821820252035e-07,
+        "In": 4.472993162303401e-08,
+        "Ir": 4.275002763829228e-08,
+        "K2O": 0.0019463363498886943,
+        "La2O3": 8.730964684295656e-05,
+        "Li": 0.0014800580083842996,
+        "Lu2O3": 3.304006100581209e-06,
+        "MgO": 1.9514035409299006,
+        "MnO": 0.024793436327014164,
+        "Mo": 1.6057742435935962e-06,
+        "Na2O": 1.0339757656912846e-25,
+        "Nb": 0.00013267037657185878,
+        "Nd2O3": 0.0001323325750233767,
+        "Os": 3.7796992087109955e-08,
+        "P2O5": 0.007236449922754897,
+        "Pb": 5.9488045819616044e-06,
+        "Pr2O3": 2.6792994567377924e-05,
+        "Pt": 6.31826448802795e-08,
+        "Rb": 3.0045240950940116e-05,
+        "Sb": 2.5307825011958866e-07,
+        "Sc2O3": 0.00043412808320737663,
+        "Se": 1.951020484390543e-06,
+        "SiO2": 0.01890849749760994,
+        "Sm2O3": 3.415649466376944e-05,
+        "Sn": 2.5958055542550008e-06,
+        "Sr": 0.0016412056162362306,
+        "Tb2O3": 6.701782013152593e-06,
+        "Te": 1.609969056142169e-07,
+        "TiO2": 0.192797135880196,
+        "Tm2O3": 3.5404133184326533e-06,
+        "V": 0.0024196231155000237,
+        "W": 1.3968127962068969e-06,
+        "Y2O3": 0.00025995526130272444,
+        "Yb2O3": 2.1818427195518682e-05,
+        "Zn": 0.0003142123762063946,
+    }
+    second = {
+        **first,
+        "Al2O3": 1.3599890878147374,
+        "CaO": 2.0134994278804794,
+        "Cr2O3": 0.006208369818265809,
+        "K2O": 0.0018733523832993044,
+        "MgO": 1.9308611362011143,
+        "MnO": 0.024575268726615283,
+        "SiO2": 0.01520521539498164,
+        "TiO2": 0.19279379310184377,
+    }
+    assert evaluate_cleaned_melt(first, 2473.15).single_cation_activities["SiO2"] > 0
+    assert evaluate_cleaned_melt(second, 2473.15).single_cation_activities["SiO2"] > 0
+
+
+# engine_cache_off: use a private disk cache with a controlled gas request.
+@pytest.mark.engine_cache_off
+def test_unavailable_trace_notices_survive_reopen(monkeypatch, tmp_path):
+    package = _openimcc_or_skip()
+    from engines.builtin.vapor_pressure import _build_high_t_melt_activity_authority
+    from simulator import engine_cache
+    from simulator.diagnostic_helpers.binary_pot_battery import _OpenImccBatteryBackend
+    from simulator.melt_backend import openimcc_bridge as bridge
+
+    path = tmp_path / "trace.sqlite"
+    monkeypatch.setenv("REGOLITH_ENGINE_CACHE", str(path))
+    composition = {"SiO2": 0.5, "MgO": 0.2, "CaO": 0.2, "Al2O3": 0.1, "Yb2O3": 1e-6}
+    temperature = 1873.0
+    backend = _OpenImccBatteryBackend("openimcc")
+    melt_backend = bridge.OpenImccMeltBackend()
+    assert melt_backend.initialize({})
+    # Request the trace explicitly at the package boundary. The default
+    # gas channels only see parents with an available activity.
+    evaluate_gas = package.evaluate_gas
+    weights = bridge._composition_wt_pct_from_moles(composition)
+
+    def trace_gas(activities, temperature_K, pressure_bar, gas_pack, **kwargs):
+        from openimcc import trace_components
+        from openimcc.kernel import ImccNonconvergenceError
+
+        def refuse(*args, **kwargs):
+            raise ImccNonconvergenceError("trace solve failed", {})
+
+        with monkeypatch.context() as patch:
+            patch.setattr(trace_components, "_redox_trace_result", refuse)
+            return evaluate_gas(
+                activities, temperature_K, pressure_bar, gas_pack,
+                composition_wt_pct=weights, gas_species=("SiO", "Yb"),
+            )
+
+    monkeypatch.setattr(package, "evaluate_gas", trace_gas)
+
+    def observe():
+        melt = evaluate_cleaned_melt(composition, temperature).bridge
+        assert "Yb2O3" not in melt.parent_oxide_activities
+        assert all(type(item) is str for item in (*melt.flags, *melt.notices))
+        assert all(type(item) is str for item in (*melt.labels.flags, *melt.labels.notices))
+        trace = next(str(n) for n in melt.notices if "trace_activity_unavailable" in n)
+        assert "Yb2O3" in trace and "oxygen fugacity" in trace
+        authority = _build_high_t_melt_activity_authority(
+            composition_mol=composition, temperature_K=temperature, controls={},
+            below_cap_fe_activity=1.0, below_cap_fe_activity_basis="test",
+        )
+        assert trace in authority["openimcc_notices"]
+        assert any(trace in n.get("message", "") for n in authority["notices"])
+        assert trace in melt_backend.equilibrate(
+            temperature_C=temperature - 273.15, composition_mol=composition,
+        ).warnings
+        gas = bridge.evaluate_gas(
+            melt.parent_oxide_activities, temperature, 1e-9, backend._gas,
+            parent_oxides=melt.parent_oxides, allow_extrapolation=True,
+        )
+        assert "Yb" not in gas and gas["SiO"] > 0
+        omitted = gas.omitted_channels["Yb"]
+        assert type(omitted) is str
+        assert all(v is None or type(v) is str for v in gas.domain_flags.values())
+        assert omitted.startswith("trace_parent_not_evaluated: Yb:")
+        assert "trace solve failed" in omitted
+        result = backend.equilibrate(
+            temperature_C=temperature - 273.15, composition_mol=composition, fO2_log=-9,
+        )
+        assert "Yb" not in result.vapor_pressures_Pa
+        diagnostics = result.diagnostics["openimcc_gas"]
+        assert type(diagnostics["omitted_channels"]["Yb"]) is str
+        assert all(v is None or type(v) is str for v in diagnostics["domain_flags"].values())
+        reasons = [n["reason"] for n in result.imcc_notices if "reason" in n]
+        assert trace in reasons
+        assert any(omitted in reason for reason in reasons)
+        return trace, omitted
+
+    cold = observe()
+    engine_cache._forget_process_cache(path)
+    engine_cache.engine_cache_counters(reset=True)
+    assert observe() == cold
+    counts = engine_cache.engine_cache_counters(reset=True)["openimcc"]
+    assert counts["hits"] >= 2 and counts["misses"] == 0
+
+    monkeypatch.setattr(bridge, "unavailable_trace_notices", lambda notices: [])
+    with pytest.raises(AssertionError):
+        observe()

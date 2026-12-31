@@ -125,8 +125,8 @@ SCENARIO_FLUX_LEDGER_PINS = {
         # 8dcfaf14dd; moves start at hour 18 (C3_NA), with unrecovered Fe
         # 0.058 → 0 kg (ferric-first).
         # regenerated again on Mac-Studio-256-3 at ff8e137536 over green 8d957d27e2.
-        "flux_maps_sha256": "9607147bf5cf45309e4d8e756736266ac31e357bbe4e48c94b02fe484afe82ae",
-        "ledger_sha256": "6bd6e017827cf6134774d3bf0e2038a07945ad2e4b6b35e75508c8351e064acc",
+        "flux_maps_sha256": "0ae947b343c3cabce8efc4f7eaf5567f8b71f6a058bf54ccc10fe353660cce05",
+        "ledger_sha256": "38d2915e2897609c6116d584e83b11d310eb627777b5f8e2c25d173bfeef6e34",
     },
     "mars_basalt_C2A_12h": {
         # d137p: ledger_sha256 is the studio-3 actual (pins2 log, tree
@@ -1118,11 +1118,11 @@ def test_per_hour_alkali_series_separate_cumulative_condensate_from_live_product
 
     assert rows[8]["product_ledger_kg_at_hour"] == rows[8]["metal_yields_kg"]
     # d-137 splits the old 350 C Stage 4 into a 250 C Na/Mg collector and a
-    # 40 C K trap. Preserve a06a92246's absolute live-product pin across
+    # 40 C K trap. Refresh the live-product pin after the JANAF conversion in
     # the replay; the per-row identities independently verify separation
     # of cumulative condensate, reagent transfers, and live product.
     assert alkali_total(rows[7], "product_ledger_kg_at_hour") == pytest.approx(
-        7.693708697396846e-4, rel=1e-12, abs=1e-15
+        0.0007766308517569145, rel=1e-12, abs=1e-15
     )
     assert alkali_total(rows[8], "product_ledger_kg_at_hour") == 0.0
     for key in (
@@ -1489,6 +1489,8 @@ def test_runner_payload_engine_versions_have_no_host_identity(
     scenario, runner_golden_loader
 ):
     payload, _, expected_text = runner_golden_loader(scenario)
+    # JSON encoders accept str subclasses, but section storage requires plain nodes.
+    assert json.loads(json.dumps(payload, allow_nan=False)) == payload
     versions = [
         token["value"]
         for path, token in nodes(payload).items()

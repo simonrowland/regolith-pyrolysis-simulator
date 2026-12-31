@@ -1657,9 +1657,9 @@ def test_worker_timeout_exception_is_counted_and_not_stored(tmp_path, monkeypatc
             "ImccFerricInputUnsupportedError",
         ),
         (
-            {"SiO2": 1.0, "P2O5": 0.1},
-            "imcc_sp_extension_required",
-            "ImccSPComponentRequiresExtensionError",
+            {"SiO2": 1.0, "ZrO2": 0.1},
+            "imcc_component_outside_domain",
+            "ImccComponentOutsideDomainError",
         ),
     ],
 )
@@ -1667,16 +1667,10 @@ def test_openimcc_presolver_refusal_hits_after_disk_round_trip(
     composition_mol, code, exception_name, tmp_path, monkeypatch,
 ):
     pytest.importorskip("openimcc")
-    from openimcc.kernel import ImccFerricInputUnsupportedError
-    from openimcc.model import ImccSPComponentRequiresExtensionError
+    from openimcc import kernel
     from simulator.melt_backend import openimcc_bridge
 
-    expected = {
-        "ImccFerricInputUnsupportedError": ImccFerricInputUnsupportedError,
-        "ImccSPComponentRequiresExtensionError": (
-            ImccSPComponentRequiresExtensionError
-        ),
-    }[exception_name]
+    expected = getattr(kernel, exception_name)
     _enable_disk_cache(tmp_path, monkeypatch)
     calls = []
     original = openimcc_bridge._evaluate_uncached
@@ -1705,6 +1699,21 @@ def test_openimcc_presolver_refusal_hits_after_disk_round_trip(
     counts = _assert_returned_miss_accounting("openimcc")
     assert counts["hits"] == counts["misses"] == counts["stores"] == 1
     assert counts.get(f"not_stored:refusal:{code}", 0) == 0
+
+
+def test_openimcc_p2o5_trace_survives_disk_round_trip(tmp_path, monkeypatch):
+    pytest.importorskip("openimcc")
+    from simulator.melt_backend.openimcc_bridge import evaluate
+
+    _enable_disk_cache(tmp_path, monkeypatch)
+    composition = {"SiO2": 0.7, "FeO": 0.3, "P2O5": 0.001}
+    first = evaluate(composition_mol=composition, temperature_K=2200.0)
+    assert first.parent_oxide_activities["P2O5"] > 0
+    engine_cache._MEMORY_CACHE.clear()
+    second = evaluate(composition_mol=composition, temperature_K=2200.0)
+    assert second.parent_oxide_activities == first.parent_oxide_activities
+    counts = _assert_returned_miss_accounting("openimcc")
+    assert counts["hits"] == counts["misses"] == counts["stores"] == 1
 
 
 def test_openimcc_invalid_fo2_refusal_hits_after_disk_round_trip(

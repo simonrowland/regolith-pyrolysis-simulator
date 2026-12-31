@@ -1390,8 +1390,11 @@ def test_steurer_effusion_row_has_a_numeric_internal_residual() -> None:
         context=context,
     )
     assert residual.numeric is not None, residual.refusal
+    # Was 0.105089 dex under OpenIMCC 66ec4a3d. The measured SiO2(l) heat capacity
+    # (Richet, Bottinga & Tequi 1984) replaced the constant-Cp JANAF continuation
+    # in the pO2 closure; restoring only that row gives 0.104944 dex.
     assert float(residual.numeric.value) == pytest.approx(
-        0.10508901884588326, abs=1e-12
+        0.09892713497480812, abs=1e-12
     )
     assert any(
         notice.origin == "fo2_ladder"

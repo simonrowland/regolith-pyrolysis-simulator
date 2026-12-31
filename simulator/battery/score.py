@@ -165,12 +165,14 @@ from simulator.battery.input_provenance import (
     printed_single_melt_evidence,
     single_phase_printed_bulk_policy,
 )
+from simulator.melt_backend.liquid_reference import (
+    _canonical_log10_activity, liquid_offset, melt_profile, single_cation_offset,
+)
 from simulator.physical_constants import (
     ATM_PA_DECIMAL,
     BAR_PA_DECIMAL,
-    GAS_CONSTANT,
-    _SECONDS_PER_MINUTE,
     GAS_CONSTANT_DECIMAL,
+    _SECONDS_PER_MINUTE,
     PA_PER_BAR,
 )
 
@@ -241,6 +243,7 @@ from simulator.battery.records import (
     Located,
     Locator,
     Notice,
+    StatedDefault,
     Observation,
     Residual,
     ResidualExclusion,
@@ -615,6 +618,7 @@ COEFFICIENT_SOURCE_STORE_IDS: dict[str, tuple[str, ...]] = {
     "imcc-sf04-ext-v4": (SF04_WORKBOOK_SOURCE_ID,),
     "openimcc-v1.0.2": (SF04_WORKBOOK_SOURCE_ID,),
     "openimcc-v1.0.2-ext-sp-2": (SF04_WORKBOOK_SOURCE_ID,),
+    "openimcc-v1.0.6-d066-v4": (SF04_WORKBOOK_SOURCE_ID,),
     "openimcc-v1.0.3-d066-v1": (SF04_WORKBOOK_SOURCE_ID,),
     "openimcc-v1.0.3-d066-ext-v1": (SF04_WORKBOOK_SOURCE_ID,),
     "openimcc-v1.0.3-d066-v1-kcaalsi2o7": (SF04_WORKBOOK_SOURCE_ID,),
@@ -704,26 +708,14 @@ class EnginePrediction:
 
 
 @dataclass(frozen=True)
-class _FeOActivityStandard:
+class _ActivityStandard:
     name: str
     offset_j_mol: Decimal
+    notice: Notice | None = None
 
 
-_INTERNAL_ANALYTICAL_FEO_STANDARD = _FeOActivityStandard(
-    name="JANAF-type",
-    offset_j_mol=Decimal(0),
-)
-_OPENIMCC_DEFAULT_PACK_VERSION = "1.0.3-d066-v1"
-_OPENIMCC_DEFAULT_PACK_DIGEST = (
-    "02c88c04fe09f8f494adda8a76e1f95fee536d11b2b6d66639aaea097fce5e75"
-)
-_OPENIMCC_DEFAULT_CONDENSATE_TABLE_DIGEST = (
-    "b9c497901404b03b1d1e20bec58f2d4c0903f481af17ae82bfcf97ea7f4bf5e8"
-)
-_OPENIMCC_DEFAULT_REDOX_PACK_DIGEST = (
-    "28ac36dfef019b8f0fe3e11a86030c65dbfdae6733d10532d2bdb942cf3dc67b"
-)
-_OPENIMCC_DEFAULT_FEO_STANDARD = _FeOActivityStandard(
+_OPENIMCC_GAS_LOAD_FAILURE = "openimcc-gas-datapack-load-failure:"
+_INTERNAL_ANALYTICAL_FEO_STANDARD = _ActivityStandard(
     name="JANAF-type",
     offset_j_mol=Decimal(0),
 )
@@ -736,124 +728,158 @@ def _source_value(sources: Sequence[str], prefix: str) -> str | None:
     )
 
 
-def _resolve_feo_activity_standard(
+def _resolve_activity_standard(
     engine: Engine,
     coefficient_sources: Sequence[str],
-) -> tuple[_FeOActivityStandard | None, ResidualRefusal | None]:
+    parent: str,
+    temperature_K: Decimal | None,
+    quantity: Quantity,
+) -> tuple[_ActivityStandard | None, ResidualRefusal | None]:
     if engine is Engine.INTERNAL_ANALYTICAL:
         return _INTERNAL_ANALYTICAL_FEO_STANDARD, None
     if engine is not Engine.OPENIMCC:
         return None, ResidualRefusal(
             RefusalReason.METRIC_DOMAIN,
-            {
-                "reason": "feo_activity_standard_not_declared",
-                "engine": engine.value,
-            },
+            {"reason": "feo_activity_standard_not_declared", "engine": engine.value},
         )
 
-    condensate_digest = _source_value(
-        coefficient_sources,
-        "openimcc-condensate-table:sha256:",
+    import openimcc
+    from openimcc.liquid_reference import (
+        NoJANAFLiquidReference,
+        feo_liquid_standard,
+        parent_liquid_standard,
     )
-    if condensate_digest is not None and condensate_digest != (
-        _OPENIMCC_DEFAULT_CONDENSATE_TABLE_DIGEST
-    ):
+    from openimcc.profiles import load_profile
+
+    origin = "openimcc.liquid_reference.parent_liquid_standard_offset"
+
+    def unverified(
+        basis: str | dict[str, object], name: str = "engine basis (offset 0 J/mol)",
+    ) -> tuple[_ActivityStandard, None]:
+        if isinstance(basis, dict):
+            reason = f"{parent} kept on engine basis with zero offset ({basis['reason']})"
+            basis = json.dumps(basis, sort_keys=True)
+        else:
+            reason = f"{parent} uses {basis} with zero offset"
+        notice = Notice(
+            kind=NoticeKind.STATED_DEFAULT,
+            affected_quantities=(quantity,),
+            reason=f"basis_unverified: {reason}",
+            origin=origin,
+            stated_default=StatedDefault(
+                axis="liquid_standard",
+                assumed_value=name,
+                original_reason="basis_unverified",
+                basis=basis,
+            ),
+        )
+        return _ActivityStandard(name, Decimal(0), notice), None
+
+    if temperature_K is None or temperature_K <= 0:
         return None, ResidualRefusal(
             RefusalReason.METRIC_DOMAIN,
-            {
-                "reason": "openimcc_feo_condensate_table_digest_mismatch",
-                "expected_condensate_table_digest": (
-                    _OPENIMCC_DEFAULT_CONDENSATE_TABLE_DIGEST
-                ),
-                "actual_condensate_table_digest": condensate_digest,
-            },
+            {"reason": "openimcc_activity_standard_temperature_missing", "parent": parent},
         )
-
-    gas_load_failure = _source_value(
-        coefficient_sources,
-        "openimcc-gas-datapack-load-failure:",
-    )
+    condensate_digest = _source_value(coefficient_sources, "openimcc-condensate-table:sha256:")
+    gas_load_failure = _source_value(coefficient_sources, _OPENIMCC_GAS_LOAD_FAILURE)
     if gas_load_failure is not None and condensate_digest is None:
-        return None, ResidualRefusal(
-            RefusalReason.METRIC_DOMAIN,
-            {
-                "reason": (
-                    "openimcc_feo_gas_datapack_load_failed_"
-                    "condensate_identity_missing"
-                ),
-                "gas_load_failure": gas_load_failure,
-                "missing_identity": "condensate_table_digest",
-            },
+        return unverified({
+            "reason": "openimcc_feo_gas_datapack_load_failed_condensate_identity_missing",
+            "gas_load_failure": gas_load_failure,
+            "missing_identity": "condensate_table_digest",
+        })
+
+    redox_pack_digest = _source_value(coefficient_sources, "openimcc-redox-pack:sha256:")
+    profile = None
+    try:
+        if parent == "FeO" and redox_pack_digest is not None:
+            from openimcc.standards import pack_row_liquid_standards
+
+            redox_pack = load_profile("openimcc").redox_pack
+            if redox_pack_digest != redox_pack.canonical_digest:
+                return unverified({
+                    "reason": "openimcc_feo_redox_pack_digest_mismatch",
+                    "expected_redox_pack_digest": redox_pack.canonical_digest,
+                    "actual_redox_pack_digest": redox_pack_digest,
+                })
+            # Fe + 1/2 O2 = FeO(l) gives ln a = ln K_Fe + 1/2 ln fO2.
+            # K_Fe uses this parent row. Equality of chemical potentials
+            # adds (G°_row - G°_JANAF)/RT to ln a, regardless of the melt.
+            row, = (r for r in redox_pack.rows
+                    if r.get("role") == "parent_reference" and r.get("complex") == "FeO(l)")
+            declared = pack_row_liquid_standards(redox_pack, str(row["row"]))[parent]
+            standard = feo_liquid_standard()
+        else:
+            version = _source_value(coefficient_sources, "openimcc-pack-version:")
+            digest = _source_value(coefficient_sources, "openimcc-pack-digest:")
+            try:
+                profile = melt_profile(version, digest)
+            except LookupError:
+                return unverified({
+                    "reason": "feo_activity_standard_not_declared" if parent == "FeO"
+                    else "openimcc_activity_standard_not_declared",
+                    "engine": engine.value,
+                    "profile": version or "unknown",
+                    "actual_pack_digest": digest,
+                })
+            standard = parent_liquid_standard(parent, profile)
+            declared = standard.standard_id
+    except (KeyError, openimcc.ImccRefusal, OSError, RuntimeError, ValueError) as exc:
+        return unverified({
+            "reason": "openimcc_activity_standard_not_declared",
+            "parent": parent, "detail": f"{type(exc).__name__}: {exc}",
+        })
+    if condensate_digest != standard.condensate_table_digest:
+        return unverified({
+            "reason": "openimcc_feo_condensate_table_digest_mismatch" if parent == "FeO"
+            else "openimcc_condensate_table_digest_mismatch",
+            "expected_condensate_table_digest": standard.condensate_table_digest,
+            "actual_condensate_table_digest": condensate_digest,
+        })
+
+    try:
+        standard, offset, explanation = liquid_offset(
+            parent, temperature_K, profile, standard, declared
+        )
+    except LookupError:
+        return unverified({
+            "reason": "openimcc_liquid_standard_offset_unavailable",
+            "parent": parent, "standard": declared,
+        })
+    except (KeyError, openimcc.ImccRefusal, OSError, RuntimeError, ValueError) as exc:
+        return unverified({
+            "reason": "openimcc_liquid_standard_offset_unavailable",
+            "parent": parent, "standard": declared, "detail": f"{type(exc).__name__}: {exc}",
+        })
+    if isinstance(offset, NoJANAFLiquidReference):
+        return unverified(
+            f"{standard.standard_id} construction_method={offset.construction_method} "
+            f"crystal_table_id={offset.crystal_table_id}",
+            standard.standard_id,
         )
 
-    redox_pack_digest = _source_value(
-        coefficient_sources,
-        "openimcc-redox-pack:sha256:",
-    )
-    if redox_pack_digest is not None:
-        if redox_pack_digest != _OPENIMCC_DEFAULT_REDOX_PACK_DIGEST:
-            return None, ResidualRefusal(
-                RefusalReason.METRIC_DOMAIN,
-                {
-                    "reason": "openimcc_feo_redox_pack_digest_mismatch",
-                    "expected_redox_pack_digest": (
-                        _OPENIMCC_DEFAULT_REDOX_PACK_DIGEST
-                    ),
-                    "actual_redox_pack_digest": redox_pack_digest,
-                },
-            )
-        return _OPENIMCC_DEFAULT_FEO_STANDARD, None
-
-    pack_version = _source_value(
-        coefficient_sources,
-        "openimcc-pack-version:",
-    )
-    pack_digest = _source_value(
-        coefficient_sources,
-        "openimcc-pack-digest:",
-    )
-    if (
-        condensate_digest == _OPENIMCC_DEFAULT_CONDENSATE_TABLE_DIGEST
-        and pack_version == _OPENIMCC_DEFAULT_PACK_VERSION
-        and pack_digest == _OPENIMCC_DEFAULT_PACK_DIGEST
-    ):
-        return _OPENIMCC_DEFAULT_FEO_STANDARD, None
-
-    return None, ResidualRefusal(
-        RefusalReason.METRIC_DOMAIN,
-        {
-            "reason": "feo_activity_standard_not_declared",
-            "engine": engine.value,
-            "profile": pack_version or "unknown",
-        },
-    )
+    notice = None
+    if offset.authority != "identity":
+        extrapolated = offset.authority == "extrapolated"
+        window = standard.certified_T_K
+        notice = Notice(
+            kind=(NoticeKind.OUT_OF_CERTIFIED_BAND if extrapolated
+                  else NoticeKind.ENGINE_MODEL_CAVEAT),
+            affected_quantities=(quantity,),
+            reason=(
+                f"{standard.standard_id} to JANAF {offset.janaf_table_id} "
+                f"offset {offset.authority} at {temperature_K} K{explanation}"
+            ),
+            origin=origin,
+            band=f"[{window[0]:g}, {window[1]:g}] K" if window else None,
+            authority=Authority.EXTRAPOLATED if extrapolated else None,
+        )
+    return _ActivityStandard(
+        standard.standard_id, Decimal(str(offset.value_J_per_mol)), notice
+    ), None
 
 
-def _canonical_log10_feo_activity(
-    log10_engine_activity: Decimal,
-    temperature_K: Decimal,
-    offset_j_mol: Decimal,
-) -> Decimal:
-    """Convert one FeO activity from its engine standard to JANAF Fe-019."""
-
-    if offset_j_mol == 0:
-        return log10_engine_activity
-    # Premise: μ = μ° + RT ln a for the same FeO chemical potential. With
-    # offset = G°(FeO,l | engine) - G°(FeO,l | JANAF Fe-019), equating the two
-    # μ values gives ln(a_canon) = ln(a_engine) + offset/(RT), then dividing
-    # by ln(10) gives log10(a_canon) = log10(a_engine) + offset/(RT ln 10).
-    # Unit check: J/mol divided by (J/(mol K) × K × ln 10) is dimensionless;
-    # the ln-to-log10 conversion is the explicit ln(10) divisor. Sanity:
-    # +9701.7 J/mol at 1649.15 K gives +0.3073 dex.
-    denominator = (
-        Decimal(str(GAS_CONSTANT))
-        * temperature_K
-        * Decimal(10).ln()
-    )
-    return log10_engine_activity + offset_j_mol / denominator
-
-
-def _canonicalize_feo_activity_prediction(
+def _canonicalize_activity_prediction(
     prediction: EnginePrediction,
     *,
     identity: Identity | None = None,
@@ -863,24 +889,44 @@ def _canonicalize_feo_activity_prediction(
     comparison_identity = prediction.identity or identity
     if not isinstance(comparison_identity, Identity):
         return prediction, None
+    quantity = quantity_token(comparison_identity)
     if (
-        quantity_token(comparison_identity) is not Quantity.ACTIVITY
+        quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
         or comparison_identity.species is None
-        or comparison_identity.species.formula.strip().casefold() != "feo"
     ):
         return prediction, None
+    formula = comparison_identity.species.formula.strip()
+    if prediction.engine is Engine.OPENIMCC:
+        from simulator.chemistry.melt_activity import single_cation_component_formula
+        from simulator.melt_backend.openimcc_bridge import OPENIMCC_PARENT_OXIDES
 
-    standard, refusal = _resolve_feo_activity_standard(
-        prediction.engine,
-        prediction.coefficient_sources,
+        parent = next(
+            (oxide for oxide in (*OPENIMCC_PARENT_OXIDES, "MnO")
+             if formula in (oxide, single_cation_component_formula(oxide))),
+            None,
+        )
+        if parent is None:
+            return prediction, None
+    elif quantity is Quantity.ACTIVITY and formula.casefold() == "feo":
+        parent = "FeO"
+    else:
+        return prediction, None
+    temperature_K = temperature_of(comparison_identity)
+    standard, refusal = _resolve_activity_standard(
+        prediction.engine, prediction.coefficient_sources, parent, temperature_K, quantity
     )
     if refusal is not None:
         return None, refusal
     assert standard is not None
+    if standard.notice is not None:
+        prediction = replace(
+            prediction,
+            notices=(*prediction.notices, standard.notice),
+            authority=standard.notice.authority or prediction.authority,
+        )
     if standard.offset_j_mol == 0:
         return prediction, None
 
-    temperature_K = temperature_of(comparison_identity)
     if temperature_K is None or temperature_K <= 0:
         return None, ResidualRefusal(
             RefusalReason.METRIC_DOMAIN,
@@ -891,10 +937,13 @@ def _canonicalize_feo_activity_prediction(
         )
     if not prediction.value.is_finite() or prediction.value <= 0:
         return prediction, None
-    log10_canonical = _canonical_log10_feo_activity(
+    offset = standard.offset_j_mol
+    if formula != parent and prediction.engine is Engine.OPENIMCC:
+        offset = single_cation_offset(parent, offset)
+    log10_canonical = _canonical_log10_activity(
         prediction.value.log10(),
         temperature_K,
-        standard.offset_j_mol,
+        offset,
     )
     return replace(prediction, value=Decimal(10) ** log10_canonical), None
 
@@ -2998,6 +3047,15 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE)
     if NoticeKind.STATED_DEFAULT.value in kinds:
         strata.append(FLAGGED_STRATUM_STATED_DEFAULT)
+    if NoticeKind.INPUT_OMITTED.value in kinds:
+        from simulator.battery.residue import _RESIDUE_FLUX_OMISSION
+
+        if any(
+            kind == NoticeKind.INPUT_OMITTED.value
+            and isinstance(reason, str) and _RESIDUE_FLUX_OMISSION in reason
+            for kind, reason, _band in notices
+        ):
+            kinds.add(NoticeKind.OUT_OF_CERTIFIED_BAND.value)
     if NoticeKind.OUT_OF_CERTIFIED_BAND.value in kinds:
         strata.append(FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND)
     if NoticeKind.OUT_OF_GAMMA_DOMAIN.value in kinds:
@@ -11785,12 +11843,17 @@ def _predict_closed_fe_metal_saturated_feo_activity(
         identity,
         fO2_Pa=State.of(log10_fo2_to_pa(Decimal(str(fo2_log)))),
     )
-    # The pinned openimcc/data/packs/openimcc-redox-v1.json:294-318 row names
-    # JANAF Fe-019 and embeds its FeO(l) coefficients; its redox-pack digest
-    # therefore guards the standard used by this closed-redox result.
-    coefficient_sources = [
-        f"openimcc-redox-pack:sha256:{result.redox_pack_digest}"
-    ]
+    # The gas table supplies conversion metadata only. Its absence cannot
+    # invalidate an activity already produced by the closed redox solver.
+    coefficient_sources = [f"openimcc-redox-pack:sha256:{result.redox_pack_digest}"]
+    try:
+        gas = openimcc.load_gas_datapack()
+    except (openimcc.ImccRefusal, OSError, ValueError, RuntimeError) as exc:
+        coefficient_sources.append(f"{_OPENIMCC_GAS_LOAD_FAILURE}{type(exc).__name__}: {exc}")
+    else:
+        coefficient_sources.extend(openimcc_engine_identity_sources(
+            {"condensate_table_digest": gas.condensate_table_digest}
+        ))
     return EnginePrediction(
         engine=engine,
         channel=channel,
@@ -14237,9 +14300,9 @@ def _engine_bulk_component_names(engine: Engine) -> tuple[str, ...]:
 
         return tuple(MAGEMinBackend._MAGEMIN_INPUT_BASIS)
     if engine is Engine.OPENIMCC:
-        from simulator.melt_backend.openimcc_bridge import OPENIMCC_PARENT_OXIDES
+        from simulator.melt_backend.openimcc_bridge import _melt_components
 
-        return tuple(OPENIMCC_PARENT_OXIDES)
+        return _melt_components()
     return ()
 
 
@@ -15100,6 +15163,40 @@ def _residue_exception_provenance(exc: object) -> dict[str, object]:
     return dict(provenance) if isinstance(provenance, Mapping) else {}
 
 
+def _residue_omission_notices(
+    payload: object, quantity: Quantity = Quantity.MASS_LOSS_FRACTION,
+) -> tuple[Notice, ...]:
+    if not isinstance(payload, str) or not payload:
+        return ()
+    parsed = json.loads(payload)
+    if not isinstance(parsed, Mapping):
+        return ()
+    rows = parsed.get("notices")
+    if not isinstance(rows, list):
+        return ()
+    built: list[Notice] = []
+    for item in rows:
+        if not isinstance(item, Mapping):
+            continue
+        if item.get("kind") != NoticeKind.INPUT_OMITTED.value:
+            continue
+        reason = item.get("reason")
+        origin = item.get("origin")
+        if not isinstance(reason, str) or not reason:
+            continue
+        if not isinstance(origin, str) or not origin:
+            continue
+        built.append(
+            Notice(
+                kind=NoticeKind.INPUT_OMITTED,
+                affected_quantities=(quantity,),
+                reason=reason,
+                origin=origin,
+            )
+        )
+    return tuple(built)
+
+
 def _predict_mass_loss_with_residue(
     engine: Engine,
     identity: Identity,
@@ -15115,37 +15212,6 @@ def _predict_mass_loss_with_residue(
         _mass_loss_schedule_preset,
         predict_mass_loss_fraction,
     )
-
-    def omission_notices(payload: object) -> tuple[Notice, ...]:
-        if not isinstance(payload, str) or not payload:
-            return ()
-        parsed = json.loads(payload)
-        if not isinstance(parsed, Mapping):
-            return ()
-        rows = parsed.get("notices")
-        if not isinstance(rows, list):
-            return ()
-        built: list[Notice] = []
-        for item in rows:
-            if not isinstance(item, Mapping):
-                continue
-            if item.get("kind") != NoticeKind.INPUT_OMITTED.value:
-                continue
-            reason = item.get("reason")
-            origin = item.get("origin")
-            if not isinstance(reason, str) or not reason:
-                continue
-            if not isinstance(origin, str) or not origin:
-                continue
-            built.append(
-                Notice(
-                    kind=NoticeKind.INPUT_OMITTED,
-                    affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
-                    reason=reason,
-                    origin=origin,
-                )
-            )
-        return tuple(built)
 
     source_path = (
         REPO_ROOT / "data/literature/extracts" / f"{observation.source_id}.yaml"
@@ -15191,7 +15257,7 @@ def _predict_mass_loss_with_residue(
             lineage_complete=False,
             refusal_reason=refusal,
             refusal_detail=detail,
-            notices=omission_notices(payload)
+            notices=_residue_omission_notices(payload)
             + _mass_loss_assumption_notices(getattr(exc, "provenance", None)),
             identity=identity,
         )
@@ -15213,7 +15279,7 @@ def _predict_mass_loss_with_residue(
             lineage_complete=False,
             refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE,
             refusal_detail=detail,
-            notices=omission_notices(payload)
+            notices=_residue_omission_notices(payload)
             + _mass_loss_assumption_notices(getattr(exc, "provenance", None)),
             identity=identity,
         )
@@ -15307,7 +15373,7 @@ def _predict_mass_loss_with_residue(
         for flag in result.engine_flags
         if "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
         or flag.startswith(("alpha_extrapolated:", "mass_loss_", "input_field:"))
-    ) + omission_notices(result.engine_metadata.get("below_threshold_omissions"))
+    ) + _residue_omission_notices(result.engine_metadata.get("below_threshold_omissions"))
     if result.engine_metadata.get("composition_field") == "sample.initial_composition":
         notices += _consumed_composition_notices(observation, experiment.sample.initial_composition)
     domain_notices = tuple(n for n in notices if n.kind is NoticeKind.OUT_OF_CERTIFIED_BAND)
@@ -18482,8 +18548,7 @@ def _predict_with_engine(
                         ),
                         *(
                             (
-                                "openimcc-gas-datapack-load-failure:"
-                                f"{identity_block['gas_load_failure']}",
+                                f"{_OPENIMCC_GAS_LOAD_FAILURE}{identity_block['gas_load_failure']}",
                             )
                             if identity_block.get("gas_load_failure")
                             else ()
@@ -19846,6 +19911,20 @@ def _residue_prediction_cache_entry(
     return cache.get(key)
 
 
+def _catalog_omission_notices(
+    provenance: Mapping[str, object], quantity: Quantity, origin: str
+) -> tuple[Notice, ...]:
+    from simulator.battery.residue import _residue_flux_notice
+
+    return tuple(
+        _residue_flux_notice(item, quantity, origin)
+        for item in provenance.get("runtime_catalog_omissions", ())
+    ) + tuple(
+        _omission_notice(quantity, row["reason"])
+        for row in provenance.get("gas_channel_omissions", ())
+    )
+
+
 def _hashimoto_engine_floor_inversion_notices(
     engine: Engine, diagnostics: object
 ) -> tuple[Notice, ...]:
@@ -20139,6 +20218,9 @@ def _hashimoto_residue_prediction(
                 band="1973-2273 K; engine tip 191960ce8",
             )
         ]
+        notices.extend(_catalog_omission_notices(
+            primary_provenance, reported_quantity, "hashimoto-residue-r4"
+        ))
         notices.extend(
             _hashimoto_engine_floor_inversion_notices(
                 engine,
@@ -20280,12 +20362,14 @@ def _knudsen_residue_prediction(
         _duration_seconds_with_source,
         _printed_fm_definition,
         _projected_element_retention_ratio,
+        _require_residue_channel,
         predict_knudsen_residue_composition,
     )
 
     experiment = context.experiments.get(reference.experiment_id)
     duration_s = None
     duration_source = None
+    notices = ()
     try:
         cache_source_id = (
             f"knudsen:{reference.experiment_id}:{reference.identity.temperature_K}:"
@@ -20308,6 +20392,15 @@ def _knudsen_residue_prediction(
                     cache, cache_source_id, engine, value=result
                 )
         provenance = {k: v for k, v in result.items() if k != "notices"}
+        # The extent cache is shared by oxide and element-retention cells.
+        notices = tuple(
+            replace(n, affected_quantities=(reported_quantity,))
+            if n.kind is NoticeKind.INPUT_OMITTED else n for n in result["notices"]
+        )
+        _require_residue_channel(
+            engine.value, reference.identity.species.formula, result.get("initial_inventory_mol") or {},
+            frozenset(result.get("not_modelled_oxides", ())),
+        )
         if is_retention:
             duration_s, duration_source = _duration_seconds_with_source(
                 experiment, reference
@@ -20382,7 +20475,7 @@ def _knudsen_residue_prediction(
             execution=Execution(state=ExecutionState.PRODUCED, call_evidence=f"{engine.value}:knudsen_residue_extent"),
             value=Decimal(str(value)), unit=QUANTITY_UNITS[reported_quantity],
             coefficient_sources=ENGINE_COEFFICIENT_SOURCES[engine], lineage_complete=False,
-            notices=tuple(result["notices"]) + _consumed_composition_notices(
+            notices=notices + _consumed_composition_notices(
                 reference, experiment.sample.initial_composition
             ),
             identity=reference.identity,
@@ -20406,7 +20499,7 @@ def _knudsen_residue_prediction(
             coefficient_sources=ENGINE_COEFFICIENT_SOURCES[engine], lineage_complete=False,
             refusal_reason=refusal,
             refusal_detail={**getattr(exc, "provenance", {}), "reason": exc.reason, "detail": exc.detail},
-            notices=getattr(exc, "notices", ()), identity=reference.identity,
+            notices=getattr(exc, "notices", notices), identity=reference.identity,
         )
 
 
@@ -20450,6 +20543,7 @@ def _sossi_residue_prediction(
             },
             identity=reference.identity,
         )
+    flux_notices: tuple[Notice, ...] = ()
     cohort = _residue_prediction_cache_entry(
         cache, _SOSSI_SOURCE_ID, engine, cohort_selection
     )
@@ -20556,6 +20650,9 @@ def _sossi_residue_prediction(
         prediction = cohort.get(short_id)
         if prediction is None:
             raise ValueError("sossi_prediction_row_missing")
+        flux_notices = _catalog_omission_notices(
+            prediction.provenance, reported_quantity, "sossi-residue-r5"
+        )
         run_refusal = prediction.provenance.get("run_refusal")
         if isinstance(run_refusal, Mapping):
             raise ResidueInventoryRefusal(
@@ -20784,7 +20881,7 @@ def _sossi_residue_prediction(
             unit=QUANTITY_UNITS[reported_quantity],
             coefficient_sources=sources,
             lineage_complete=False,
-            notices=tuple(notices),
+            notices=tuple(notices) + flux_notices,
             identity=reference.identity,
             refusal_detail=provenance,
         )
@@ -20812,6 +20909,7 @@ def _sossi_residue_prediction(
             execution=Execution(state=execution_state),
             coefficient_sources=sources,
             refusal_reason=refusal,
+            notices=flux_notices,
             refusal_detail={
                 "reason": str(reason),
                 "engine": engine.value,
@@ -21813,31 +21911,6 @@ def _langmuir_not_modelled_oxides(metadata: object) -> frozenset[str]:
     return frozenset(str(oxide) for oxide in parsed)
 
 
-def _element_oxides_lack_evaporation_channel(
-    element: str,
-    initial_inventory_mol: Mapping[str, object],
-    not_modelled: frozenset[str],
-) -> bool:
-    """True when every positive host oxide of the element has no channel."""
-
-    from simulator.battery.residue import _formula_terms
-
-    if not not_modelled:
-        return False
-    hosts: list[str] = []
-    for oxide, amount in initial_inventory_mol.items():
-        try:
-            moles = float(amount)
-        except (TypeError, ValueError):
-            continue
-        if not math.isfinite(moles) or moles <= 0.0:
-            continue
-        atoms, _molar_mass = _formula_terms(str(oxide))
-        if atoms.get(element, 0.0) > 0.0:
-            hosts.append(str(oxide))
-    return bool(hosts) and all(oxide in not_modelled for oxide in hosts)
-
-
 _ELEMENT_PPM_KEY = re.compile(r"^([A-Z][a-z]?)_ppm$")
 
 
@@ -21885,6 +21958,7 @@ def _langmuir_residue_prediction(
         ResidueEngineNonconvergence,
         ResidueInventoryRefusal,
         _mass_loss_initial_inventory_mol,
+        _require_residue_channel,
     )
 
     channel = ENGINE_CHANNELS[engine]
@@ -22093,15 +22167,14 @@ def _langmuir_residue_prediction(
                     observation=scoring_row,
                     project_composition=True,
                 )
-            except ResidueInventoryRefusal as exc:
-                cached = {"error": exc.reason, "detail": str(exc.detail or "")}
-            except ResidueEngineNonconvergence as exc:
+            except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
                 cached = {
-                    "error": exc.reason,
-                    "detail": str(exc.detail or ""),
-                    "engine": str(exc.engine),
-                    "failure": "nonconvergence",
+                    "error": exc.reason, "detail": str(exc.detail or ""),
+                    "omissions": getattr(exc, "below_threshold_omissions", None),
+                    "not_modelled_oxides": _residue_exception_provenance(exc).get("not_modelled_oxides"),
                 }
+                if isinstance(exc, ResidueEngineNonconvergence):
+                    cached.update(engine=str(exc.engine), failure="nonconvergence")
             except IsolatedOpenImccWorkerError as exc:
                 cached = {
                     "error": ISOLATED_OPENIMCC_CACHEABLE_ERRORS.get(
@@ -22177,6 +22250,9 @@ def _langmuir_residue_prediction(
                         float(mass_kg),
                     ),
                     "flags": tuple(flag_list),
+                    "omissions": (getattr(result, "engine_metadata", None) or {}).get(
+                        "below_threshold_omissions"
+                    ),
                     "printed_method": printed_method,
                     "geometry_default": geometry_default,
                     "mass_kg": format(mass_kg, "f"),
@@ -22218,6 +22294,11 @@ def _langmuir_residue_prediction(
                 selection,
                 value=cached,
             )
+        flux_notices = _residue_omission_notices(cached.get("omissions"), quantity)
+        input_notices += flux_notices
+        _require_residue_channel(
+            engine.value, formula, weights, frozenset(cached.get("not_modelled_oxides") or ())
+        )
         if cached.get("error"):
             if cached.get("failure") == "nonconvergence":
                 raise ResidueEngineNonconvergence(
@@ -22232,7 +22313,6 @@ def _langmuir_residue_prediction(
         inventory = cached.get("final_inventory_mol")
         if not isinstance(composition_wt, Mapping) or not isinstance(inventory, Mapping):
             raise ResidueInventoryRefusal("residue_metric_domain", formula)
-        not_modelled = frozenset(cached.get("not_modelled_oxides") or ())
         initial_inventory = cached.get("initial_inventory_mol")
         if is_retention:
             from simulator.battery.residue import (
@@ -22251,13 +22331,6 @@ def _langmuir_residue_prediction(
             if not isinstance(initial_inventory, Mapping):
                 raise ResidueInventoryRefusal(
                     "element_inventory_unavailable", "initial inventory is unavailable"
-                )
-            if _element_oxides_lack_evaporation_channel(
-                formula, initial_inventory, not_modelled
-            ):
-                raise ResidueInventoryRefusal(
-                    "channel_missing",
-                    f"no evaporation channel for {formula}",
                 )
             gas_conditions: dict[str, object] = {
                 "regime": str(cached.get("regime") or ""),
@@ -22298,11 +22371,6 @@ def _langmuir_residue_prediction(
             )
             value = Decimal(str(retention))
         elif subtype == "oxide_wt_percent":
-            if formula in not_modelled:
-                raise ResidueInventoryRefusal(
-                    "channel_missing",
-                    f"no evaporation channel for {formula}",
-                )
             predicted = composition_wt.get(formula)
             if (
                 not isinstance(predicted, (int, float))
@@ -22323,15 +22391,6 @@ def _langmuir_residue_prediction(
                 _inventory_bulk_and_element_masses_kg,
             )
 
-            if isinstance(initial_inventory, Mapping) and (
-                _element_oxides_lack_evaporation_channel(
-                    formula, initial_inventory, not_modelled
-                )
-            ):
-                raise ResidueInventoryRefusal(
-                    "channel_missing",
-                    f"no evaporation channel for {formula}",
-                )
             total_kg, masses = _inventory_bulk_and_element_masses_kg(
                 inventory, 0.0, (formula,)
             )
@@ -22377,7 +22436,7 @@ def _langmuir_residue_prediction(
             refusal=RefusalReason.UNSUPPORTED,
             value=value,
             identity=filled_identity,
-            notices=_langmuir_preset_notices(
+            notices=flux_notices + _langmuir_preset_notices(
                 quantity,
                 flag_tuple,
                 printed_method,
@@ -22420,6 +22479,7 @@ def _langmuir_residue_prediction(
             execution=ExecutionState.ATTEMPTED_UNAVAILABLE,
             refusal=RefusalReason.ATTEMPTED_UNAVAILABLE,
             detail=detail,
+            notices=input_notices,
         )
 
 
@@ -23676,6 +23736,19 @@ def _compile_residual_with_lineage(
             **predictor_kwargs,
         )
 
+    if quantity in MELT_ACTIVITY_QUANTITIES or implied_alpha_reference is not None:
+        canonical_prediction, standard_refusal = (
+            _canonicalize_activity_prediction(prediction, identity=gate_reference.identity)
+        )
+        if standard_refusal is not None:
+            return _refused(
+                standard_refusal.reason,
+                standard_refusal.detail,
+                execution=prediction.execution,
+                extra_notices=prediction.notices,
+            )
+        assert canonical_prediction is not None
+        prediction = canonical_prediction
     notices = union_notices(notices, prediction.notices)
     identity_composition = (
         reference.identity.composition
@@ -23731,19 +23804,6 @@ def _compile_residual_with_lineage(
         coefficient_sources=expanded_sources,
         lineage_complete=lineage_complete,
     )
-    if quantity is Quantity.ACTIVITY and formula.strip().casefold() == "feo":
-        canonical_prediction, standard_refusal = (
-            _canonicalize_feo_activity_prediction(prediction, identity=identity)
-        )
-        if standard_refusal is not None:
-            return _refused(
-                standard_refusal.reason,
-                standard_refusal.detail,
-                execution=prediction.execution,
-                extra_notices=prediction.notices,
-            )
-        assert canonical_prediction is not None
-        prediction = canonical_prediction
     from simulator.battery.compilation_tier import (
         is_compilation_evidence,
         uncertainty_text,
@@ -26375,10 +26435,7 @@ def _e15_precheck_rows(
                     "x_axis": f"x({component})" if component else "—",
                     "method": method,
                     "reaction": reaction,
-                    "result": (
-                        "not computed: reference phase not printed; "
-                        f"binding has no {oxide}(cr) K at {temperature} K"
-                    ),
+                    "result": "not computed: reference phase not printed",
                     "n": 0,
                 })
                 continue
