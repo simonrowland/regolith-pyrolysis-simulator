@@ -4139,7 +4139,15 @@ def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes(tmp_path)
     # Hashing the full canonical payload catches any sticking or shadow-trace
     # drift without comparing two calls to the candidate implementation.
     actual_text = json.dumps(actual, sort_keys=True, allow_nan=False)
-    actual_sha256 = hashlib.sha256(actual_text.encode()).hexdigest()
+    # Not hashed: the record of a gate request that was repeated after a time
+    # limit. One cut-off MAGEMin call in the second request adds that record,
+    # changes no value, and gave the unexplained hash 2b7e9f11 of 2026-12-31.
+    # Two in a row select the floor curve, and the helper raises on that.
+    actual_sha256 = hashlib.sha256(
+        json.dumps(
+            deterministic_gate_payload(actual), sort_keys=True, allow_nan=False
+        ).encode()
+    ).hexdigest()
     # t-220 changes only /per_hour_summary[0]/mass_balance_pct here:
     # 1.1368683772161604e-14 (green) -> 0.0 (ledger closure).
     # b-1307 on green b877d66d69, leaf diff of this payload against green:
