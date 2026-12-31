@@ -1680,6 +1680,7 @@ def test_langmuir_shared_cache_keeps_integration_disclosures_across_cell_order(
     import simulator.battery.residue as residue
     from simulator.battery.enums import ExecutionState
     from simulator.battery.score import _langmuir_residue_prediction
+    from simulator.vapour_rail import run_disclosure
 
     context = load_score_context(sources=(NEUMAN_SOURCE,))
     no_channel = context.observations[NEUMAN_CAO]
@@ -1717,6 +1718,14 @@ def test_langmuir_shared_cache_keeps_integration_disclosures_across_cell_order(
         )
 
     monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict)
+    accepted: list[object] = []
+    accept = run_disclosure.accept_stored_memo
+
+    def record_accept(memo):
+        accepted.append(memo)
+        return accept(memo)
+
+    monkeypatch.setattr(run_disclosure, "accept_stored_memo", record_accept)
 
     def score_order(no_channel_first: bool):
         cache = {}
@@ -1740,3 +1749,6 @@ def test_langmuir_shared_cache_keeps_integration_disclosures_across_cell_order(
     assert modeled_first.execution.state is ExecutionState.PRODUCED
     assert no_channel_first.law_disclosures == (expected_disclosure,)
     assert modeled_first.law_disclosures == (expected_disclosure,)
+    # Both cells of both orders register the laws of the shared run, also the
+    # cell that then refuses because CaO has no evaporation channel.
+    assert len(accepted) == 4

@@ -22686,10 +22686,9 @@ def _langmuir_residue_prediction(
             )
         flux_notices = _residue_omission_notices(cached.get("omissions"), quantity)
         input_notices += flux_notices
-        _require_residue_channel(
-            engine.value, formula, weights, frozenset(cached.get("not_modelled_oxides") or ())
-        )
+        not_modelled = frozenset(cached.get("not_modelled_oxides") or ())
         if cached.get("error"):
+            _require_residue_channel(engine.value, formula, weights, not_modelled)
             if cached.get("failure") == "nonconvergence":
                 raise ResidueEngineNonconvergence(
                     str(cached.get("engine") or engine.value),
@@ -22702,6 +22701,9 @@ def _langmuir_residue_prediction(
         law_disclosures = accept_stored_memo(cached)
         if law_disclosures is None:
             raise ResidueInventoryRefusal("law_disclosures_unknown", "incomplete")
+        # The replayed run used these laws even when it cannot answer for this
+        # species, so they are registered before the missing channel refuses.
+        _require_residue_channel(engine.value, formula, weights, not_modelled)
         composition_wt = cached.get("composition_wt_pct")
         inventory = cached.get("final_inventory_mol")
         if not isinstance(composition_wt, Mapping) or not isinstance(inventory, Mapping):
