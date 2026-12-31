@@ -29035,6 +29035,27 @@ class Migrator:
             }
             else None
         )
+        # Reference identity stores only State, unlike Located point conditions.
+        if (
+            source_reference_state is not None
+            and source_reference_state.is_value
+            and isinstance(source_standard_state, Mapping)
+            and source_standard_state.get("inferred") is True
+        ):
+            detail = (
+                source_standard_state.get("inference")
+                or source_standard_state.get("basis")
+                or source_standard_state.get("note")
+                or _inferred_derivation_from_plain(source_standard_state).inputs[1]
+            )
+            source_notices += (
+                Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(q_token,),
+                    reason=f"Reference state inferred from extract (inferred=true). {detail}",
+                    origin=obs_id,
+                ),
+            )
         species_polymorph = (
             None
             if measured_tabulated_gas_formula is not None

@@ -144,6 +144,12 @@ def test_hayashi_isolated_migration_binds_conditions_and_only_declared_schema_ga
     }
     assert set(migrated_by_id) == set(source_rows)
     for local_id, row in migrated_by_id.items():
+        uptake = [n for n in row.notices if "Fe uptake by Pt" in n.reason]
+        assert len(uptake) == int(local_id.endswith(("_c12", "_c13", "_c14", "_c15")))
+        for notice in uptake:
+            assert notice.affected_quantities == (row.identity.quantity.value,)
+            assert "5.87" in notice.reason and "8.98" in notice.reason
+            assert "p. 3" in notice.origin and "p. 8" in notice.origin
         conditions = row.point_conditions
         assert conditions["temperature_K"].state.value == Decimal("1573")
         assert conditions["fO2_Pa"].state.is_value
