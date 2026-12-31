@@ -3916,7 +3916,15 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                         f"{source_label}:reconstructed_vapor_pressure_segment"
                     )
                 vapor_pressure_sources[species] = source_label
+                from simulator.langmuir_surface_oxygen import _reaction_exponent
+
+                order = _reaction_exponent(
+                    species, {"pressure_rail": pressure_rail}, evaluator=None, row=None,
+                )
+                if order is None:
+                    raise VaporPressureComputationError(f"missing oxygen order for {species}")
                 provenance: dict[str, Any] = {
+                    "pO2_exponent": order,
                     "pressure_kind": _runtime_pressure_kind(
                         sp_data,
                         coefficient_block,
@@ -4300,6 +4308,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     species=name,
                     field="P_eq_mass_action",
                 )
+                pO2_exponent = -0.5
                 pO2_scaled = True
 
             retain_analytical_channel = compiled_evaluator is not None or bool(
@@ -4340,6 +4349,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     )
                 vapor_pressure_sources[name] = source_label
                 vapor_pressure_provenance[name] = {
+                    "pO2_exponent": pO2_exponent,
                     "pressure_kind": _runtime_pressure_kind(
                         data,
                         coefficient_block,

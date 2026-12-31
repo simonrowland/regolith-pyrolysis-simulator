@@ -705,6 +705,8 @@ def _reaction_exponent(
     published pressure and is applied later, in the pressure law.
     """
 
+    if "pO2_exponent" in provenance:
+        return _finite_or_none(provenance["pO2_exponent"])
     rail = str(provenance.get("pressure_rail") or "")
     if rail in _METAL_RAILS:
         try:
@@ -717,7 +719,12 @@ def _reaction_exponent(
         except (KeyError, TypeError, ValueError):
             n_metal = math.nan
         if math.isfinite(n_metal) and n_metal != 0.0:
+            # Per mole O2, K ∝ (p_M/p°)^n_M (p_O2/p°). Thus the
+            # dimensionless order is -1/n_M. Doubling pO2 for FeO
+            # (n_M=2) multiplies p_Fe [Pa] by .707, tending to zero
+            # as oxygen rises without bound.
             return -1.0 / n_metal
+        return None
     if evaluator is not None:
         exponent = _finite_or_none(getattr(evaluator, "pO2_exponent", None))
         if exponent is not None:
@@ -726,7 +733,7 @@ def _reaction_exponent(
         exponent = _finite_or_none(row.get("pO2_exponent"))
         if exponent is not None:
             return exponent
-    return _finite_or_none(provenance.get("pO2_exponent"))
+    return None
 
 
 def _finite_or_none(value: Any) -> float | None:

@@ -11,7 +11,6 @@ from typing import Any, NamedTuple
 
 from simulator.alpha_kinetics import (
     ALPHA_AUTHORITY_STATUS_FIELD,
-    ANALYTICAL_UPPER_BOUND_ALPHA_STATUS,
     PROXY_BRIDGE_ALPHA_STATUS,
     parse_alpha_contract,
 )
@@ -1820,7 +1819,13 @@ class EvaporationMixin:
             'balance_flux_kg_hr': dict(balance_flux.species_kg_hr),
         }
         records = getattr(self, '_surface_equilibrium_species_records', ()) or ()
-        if records and state.get('regime') != 'crown_capture':
+        if state.get('regime') == 'crown_capture':
+            # Diffuse return is a kinetic boundary only. At F=.9 a 5 Pa
+            # oxygen cover sees 5.161 Pa at the melt, still 5 Pa in stock.
+            diagnostic['interface_oxygen_Pa'] = (
+                cover.get('O2', 0.) + state['partial_pressures_Pa'].get('O2', 0.)
+            )
+        elif records:
             from simulator.overhead import _DiluteFilmNotice
 
             pressure = math.fsum(surface_partials.values())
@@ -1848,7 +1853,13 @@ class EvaporationMixin:
                     + flows[r['species']] * r['molar_mass_kg_mol'] * r['r_gas']
                     / (reference * area) for r in records
                 )
-                if ratio > .1:
+                # O2 also occupies interfacial volume. A high oxygen
+                # cover alone need not violate the dilute vapour criterion,
+                # but 144 Pa of vapour plus 70 Pa O2 cannot fit in 152 Pa.
+                occupied = ratio + diagnostic['interface_oxygen_Pa'] / pressure
+                if ratio > .1 or occupied > 1.:
+                    if occupied > 1.:
+                        ratio = occupied
                     diagnostic['dilute_film_limit_exceeded'] = _DiluteFilmNotice(
                         context='dilute_film_limit_exceeded', ratio=ratio,
                     )
@@ -2035,67 +2046,6 @@ class EvaporationMixin:
             copied[str(species)] = fields
         return copied
 
-    def _catalog_oxygen_exponent(self, species: str) -> float | None:
-        """Return the catalog oxygen exponent, if it is nonzero.
-
-        Provenance omits ``pO2_exponent``. The legacy catalog view also
-        drops ``pressure_models``, which is where SiO stores ``-0.5``.
-        The compiled hot-train evaluator is the exponent ``evaluate()``
-        already applied at the transport partial. A compiled zero is
-        authoritative: the batch did not scale, so a leftover legacy
-        field must not. A zero provenance exponent copies a nonzero
-        result onto the species record. The nested solve and the
-        published row both read that record.
-        """
-
-        catalog = getattr(self, 'vapour_rail_catalog', None)
-        lookup = getattr(catalog, 'evaluator_for_hot_train', None)
-        if callable(lookup):
-            from simulator.vapour_rail.catalog import CatalogCompileError
-
-            try:
-                evaluator = lookup(str(species))
-            except (CatalogCompileError, AttributeError, TypeError):
-                evaluator = None
-            if evaluator is not None:
-                try:
-                    compiled = float(evaluator.pO2_exponent)
-                except (TypeError, ValueError):
-                    return None
-                if math.isfinite(compiled) and compiled != 0.0:
-                    return compiled
-                return None
-
-        vapors = getattr(self, 'vapor_pressures', None)
-        if not isinstance(vapors, Mapping):
-            return None
-        data = None
-        for section in ('oxide_vapors', 'metals'):
-            block = vapors.get(section)
-            if isinstance(block, Mapping) and species in block:
-                data = block[species]
-                break
-        if not isinstance(data, Mapping):
-            return None
-        candidates = [data.get('pO2_exponent')]
-        models = data.get('pressure_models') or ()
-        if isinstance(models, Mapping):
-            models = (models,)
-        if isinstance(models, (list, tuple)):
-            for model in models:
-                if isinstance(model, Mapping):
-                    candidates.append(model.get('pO2_exponent'))
-        for value in candidates:
-            if value in (None, ''):
-                continue
-            try:
-                exponent = float(value)
-            except (TypeError, ValueError):
-                continue
-            if math.isfinite(exponent):
-                return exponent
-        return None
-
     def _stamp_surface_equilibrium_on_flux_diagnostic(
         self,
         partials_Pa: Mapping[str, float],
@@ -2107,7 +2057,7 @@ class EvaporationMixin:
         published value uses the species record the nested solve used,
         evaluated at the partial oxygen the caller passes, and stores
         that oxygen (bar) and its exponent on the same row. A zero
-        exponent, including the Ti ceiling, keeps the batch pressure.
+        exponent keeps the batch pressure.
         """
 
         diagnostic = getattr(self, '_last_evaporation_flux_diagnostic', None)
@@ -2135,12 +2085,7 @@ class EvaporationMixin:
             # Same oxygen and exponent the nested law used. pO2_bar is
             # that partial in bar (Pa / 1e5), so P_eq/P_eq_ref is
             # (pO2_bar / p_ref_bar)^exponent from the printed row.
-            try:
-                exponent = float(record.get('p_o2_exponent') or 0.0)
-            except (TypeError, ValueError):
-                exponent = 0.0
-            if math.isfinite(exponent):
-                series['pO2_exponent'] = exponent
+            series['pO2_exponent'] = record['p_o2_exponent']
             if math.isfinite(oxygen_Pa) and oxygen_Pa > 0.0:
                 series['pO2_bar'] = oxygen_Pa / PA_PER_BAR
 
@@ -2468,7 +2413,7 @@ class EvaporationMixin:
                 },
             )
 
-        from simulator.langmuir_surface_oxygen import _evaluator, _reference_pO2_bar
+        from simulator.langmuir_surface_oxygen import _evaluator, _reaction_exponent, _reference_pO2_bar
 
         closure = getattr(self, '_last_langmuir_surface_oxygen', {}) or {}
         publication = batch_context.get('publication_Pa') or {}
@@ -2540,15 +2485,13 @@ class EvaporationMixin:
                     f'positive gas resistance for {species} has no reference film pressure'
                 )
             provenance = dict(provenance_by_species.get(species) or {})
-            try:
-                exponent = float(provenance.get('pO2_exponent') or 0.0)
-            except (TypeError, ValueError):
-                exponent = 0.0
-            if not math.isfinite(exponent):
-                exponent = 0.0
+            evaluator = _evaluator(getattr(self, 'vapour_rail_catalog', None), species)
+            exponent = _reaction_exponent(
+                species, provenance, evaluator=evaluator, row=series,
+            )
             p_ref_bar = _reference_pO2_bar(
                 species, provenance,
-                evaluator=_evaluator(getattr(self, 'vapour_rail_catalog', None), species),
+                evaluator=evaluator,
                 source_reaction_fO2_bar=batch_context.get('source_reaction_fO2_bar'),
                 transport_pO2_bar=batch_context.get('transport_pO2_bar'),
             )
@@ -2565,27 +2508,10 @@ class EvaporationMixin:
                 {species: molar_mass_kg_mol}, {}
             )
             nu_o2 = float(projected.get('O2', 0.0) or 0.0)
-            # Elemental Ti is the analytical ceiling whose liquid-oxide
-            # exponent is already on the closure provenance. The batch
-            # pressure used the melt fugacity. The duct coproduct partial
-            # is a different coordinate, and (p_duct/p_melt)^-1 drives
-            # that ceiling through the 1e-12 kg/hr floor. Sister TiO does
-            # not carry the exponent here. The 1400 C seed has no Ti
-            # status, so this does not move that head total. Other e=-1
-            # analytical carriers are not this ceiling.
-            batch_kinetic_ceiling = (
-                species == 'Ti'
-                and seed_flux.alpha_authority_status_by_species.get('Ti')
-                == ANALYTICAL_UPPER_BOUND_ALPHA_STATUS
-            )
-            if batch_kinetic_ceiling:
-                # The liquid-oxide exponent is already inside the batch
-                # pressure. Do not copy the catalog exponent onto Ti.
+            if exponent is None:
+                if p_eq_Pa and (nu_o2 or provenance.get('pO2_bar') is not None):
+                    raise _series_refusal(f'missing oxygen reaction order for {species}')
                 exponent = 0.0
-            elif exponent == 0.0:
-                catalog_exponent = self._catalog_oxygen_exponent(species)
-                if catalog_exponent not in (None, 0.0):
-                    exponent = float(catalog_exponent)
             raw_sink = sinks.get(species, 0.0)
             if raw_sink is None:
                 # Crown no-capture: consume-only at zero face pO2, or a
@@ -2608,7 +2534,6 @@ class EvaporationMixin:
                 'r_gas': r_gas,
                 'molar_mass_kg_mol': molar_mass_kg_mol,
                 'nu_o2': nu_o2,
-                'batch_kinetic_ceiling': batch_kinetic_ceiling,
                 'reference_film_pressure_Pa': reference_film_pressure_Pa,
             })
         # The step republishes the oxygen partial after the pipe cap

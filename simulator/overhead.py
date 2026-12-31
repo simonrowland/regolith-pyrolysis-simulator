@@ -103,7 +103,7 @@ DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S = 0.01
 SURFACE_BALANCE_RELATIVE_WIDTH_TOLERANCE = 1.0e-12
 
 # The K(P_cover)/C(P_cover) crossover can sit below the root when escape
-# conductance is non-monotone across a regime boundary, or when K at the
+# conductance falls under an equipment rating, or when K at the
 # solved total exceeds K(cover). 2**20 (~1.05e6) is the ratio from the
 # smallest same-sign studio bracket (~3e-4 Pa) through 1 bar (1e5 Pa),
 # and from a 0.1 Pa crossover up to ~1e5 Pa. It bounds that miss. It is
@@ -2627,10 +2627,14 @@ class OverheadGasModel:
                 for species, pressure in cover_partials_Pa.items()
                 if math.isfinite(float(pressure)) and float(pressure) > 0.0
             }
-            fraction = self._cover_fraction(
-                sum(result.values()), sum(sources.values()), melt.campaign == CampaignPhase.C4
-            )
-            result = {sp: p * fraction for sp, p in result.items() if fraction}
+            if melt.campaign == CampaignPhase.C4:
+                return result
+            command = sum(result.values())
+            makeup = max(0., max(command, self._downstream_Pa()) - sum(sources.values()))
+            if command:
+                result = {sp: p * makeup / command for sp, p in result.items() if makeup}
+            elif makeup:
+                result = {carrier_gas or 'N2': makeup}
             for species, pressure in sources.items():
                 result[species] = result.get(species, 0.0) + pressure
             return result
@@ -3012,11 +3016,15 @@ class OverheadGasModel:
         """
 
         equilibrium_Pa = max(0.0, float(record['p_eq_ref_Pa']))
-        exponent = float(record['p_o2_exponent'])
+        try:
+            exponent = float(record['p_o2_exponent'])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise OverheadConfigurationError('missing oxygen reaction order') from exc
+        if not math.isfinite(exponent):
+            raise OverheadConfigurationError('nonfinite oxygen reaction order')
         reference_Pa = float(record['p_o2_ref_Pa'])
         if (
-            not math.isfinite(exponent)
-            or exponent == 0.0
+            exponent == 0.0
             or not math.isfinite(reference_Pa)
             or reference_Pa <= 0.0
             or not math.isfinite(oxygen_partial_Pa)
@@ -3102,40 +3110,6 @@ class OverheadGasModel:
                 flow_mol_s=flow,
             )
 
-        # Elemental Ti's liquid-oxide exponent is already inside the batch
-        # pressure (intrinsic-melt fugacity). The duct coproduct partial is
-        # a different coordinate; re-applying (p_duct/p_melt)^-1 drives the
-        # analytical ceiling through the 1e-12 kg/hr debit floor. Publish
-        # the Hertz-Knudsen ceiling q=K*P_eq at P_bulk=0. TiO does not
-        # carry that exponent on the closure provenance, so the same step
-        # keeps the coupled law for TiO. K→∞ has no finite kinetic
-        # coefficient and stays on the duct limit.
-        if record.get('batch_kinetic_ceiling'):
-            equilibrium_Pa = max(0.0, float(record['p_eq_ref_Pa']))
-            conductance = self._surface_species_conductance_mol_s_Pa(
-                record,
-                total_pressure_Pa,
-                area_m2=area_m2,
-                reference_film_pressure_Pa=reference_film_pressure_Pa,
-            )
-            escape = float(escape_conductance_mol_s_Pa)
-            if not math.isfinite(escape) or escape <= 0.0:
-                raise OverheadConfigurationError(
-                    'surface_backpressure_closed_line'
-                )
-            if equilibrium_Pa <= 0.0 or (
-                not math.isinf(conductance) and conductance <= 0.0
-            ):
-                return 0.0, sink_Pa, _term(conductance, escape, 0.0, equilibrium_Pa, 0.0)
-            if math.isinf(conductance):
-                flow = escape * equilibrium_Pa
-                return flow, equilibrium_Pa, _term(conductance, escape, 0.0, equilibrium_Pa, flow)
-            flow = conductance * equilibrium_Pa
-            return (
-                flow,
-                sink_Pa + flow / escape,
-                _term(conductance, math.inf, 0.0, equilibrium_Pa, flow),
-            )
         equilibrium_Pa = self._surface_equilibrium_pressure_Pa(
             record, oxygen_partial_Pa
         )
@@ -3197,12 +3171,8 @@ class OverheadGasModel:
 
         Middle, duct pressure at fixed interface oxygen. The residual
         is P-max(command, sum of source partials). Test the command
-        first. In one flow regime film resistance increases and pipe
-        resistance decreases with P, so the required drops fall. A mass
-        rating limits q_i in proportion to p_i/P. Use the equilibrium
-        partials and low-pressure oxygen drop to seed the high bracket,
-        expanding if a regime switch or the rating requires it. A crown
-        reports impingement in addition to the imposed cover.
+        first. Expand the bracket if the equipment rating requires
+        it. Crown impingement affects mass action only.
 
         Outer, absolute interface oxygen x. Bisect x minus the bulk
         oxygen and signed film rise. Negative mass-action exponents
@@ -3544,6 +3514,7 @@ class OverheadGasModel:
         iteration_count: list[int],
         cover_oxygen_Pa: float = 0.0,
     ) -> dict[str, Any]:
+        cover_Pa = max(cover_Pa, self._downstream_Pa())
         low_state = self._surface_escape_state(
             cover_Pa, conductance_at_total_pressure
         )
@@ -3559,90 +3530,36 @@ class OverheadGasModel:
             state=low_state,
             cover_oxygen_Pa=cover_oxygen_Pa,
         )
+        if low_state.get('regime') == 'crown_capture':
+            return low_solution
         low_conductances = dict(low_state.get('conductance_mol_s_Pa') or {})
-        crown_hour = str(low_state.get('regime') or '') == 'crown_capture'
-        crown_geometry = low_state.get('crown_geometry') or {}
         budget = 0.0
         oxygen_flow_budget = 0.0
         for record in records:
             species = str(record['species'])
             sink_Pa = max(0.0, float(record['sink_Pa']))
-            if crown_hour:
-                # With b=1 the return is at most AJc. The incident
-                # pressure F Bm/C is bounded by emission/C + Psat.
-                # The maximum melt debit occurs at Psat=0.
-                species_conductance = float(
-                    low_conductances.get(species, 0.0) or 0.0
+            equilibrium_Pa = self._surface_equilibrium_pressure_Pa(
+                record, law_oxygen_Pa
+            )
+            # p_j <= max(P_eq, p_sink) for every finite positive K and C.
+            budget += max(equilibrium_Pa, sink_Pa)
+            conductance = self._surface_species_conductance_mol_s_Pa(
+                record,
+                cover_Pa,
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+            )
+            if math.isinf(conductance):
+                drive = max(0.0, equilibrium_Pa - sink_Pa)
+                species_max_flow = (
+                    float(low_conductances[species]) * drive
+                    if drive > 0.0
+                    else 0.0
                 )
-                if (
-                    not math.isfinite(species_conductance)
-                    or species_conductance <= 0.0
-                ):
-                    raise OverheadConfigurationError(
-                        'surface_backpressure_closed_line'
-                    )
-                open_record = dict(record)
-                open_record['sink_Pa'] = 0.0
-                open_record['no_capture'] = False
-                open_flow, _, _, _ = self._crown_facing_plate_flux_mol_s(
-                    open_record,
-                    oxygen_partial_Pa=law_oxygen_Pa,
-                    escape_conductance_mol_s_Pa=species_conductance,
-                    area_m2=area_m2,
-                    crown_geometry=crown_geometry,
-                )
-                species_max_flow = open_flow
-                budget += sink_Pa + open_flow / species_conductance
-            elif record.get('batch_kinetic_ceiling'):
-                # q = K*P_eq at P_bulk=0, so p = p_sink + q/C can exceed
-                # P_eq. At the low total, C is smallest when conductance
-                # does not fall with P, and that partial is the budget.
-                equilibrium_Pa = max(0.0, float(record['p_eq_ref_Pa']))
-                conductance = self._surface_species_conductance_mol_s_Pa(
-                    record,
-                    cover_Pa,
-                    area_m2=area_m2,
-                    reference_film_pressure_Pa=reference_film_pressure_Pa,
-                )
-                species_conductance = float(
-                    low_conductances.get(species, 0.0) or 0.0
-                )
-                if species_conductance <= 0.0:
-                    raise OverheadConfigurationError(
-                        'surface_backpressure_closed_line'
-                    )
-                if math.isinf(conductance):
-                    species_max_flow = species_conductance * equilibrium_Pa
-                    budget += equilibrium_Pa
-                elif conductance <= 0.0 or equilibrium_Pa <= 0.0:
-                    species_max_flow = 0.0
-                    budget += sink_Pa
-                else:
-                    species_max_flow = conductance * equilibrium_Pa
-                    budget += sink_Pa + species_max_flow / species_conductance
             else:
-                equilibrium_Pa = self._surface_equilibrium_pressure_Pa(
-                    record, law_oxygen_Pa
+                species_max_flow = conductance * max(
+                    0.0, equilibrium_Pa - sink_Pa
                 )
-                # p_j <= max(P_eq, p_sink) for every finite positive K and C.
-                budget += max(equilibrium_Pa, sink_Pa)
-                conductance = self._surface_species_conductance_mol_s_Pa(
-                    record,
-                    cover_Pa,
-                    area_m2=area_m2,
-                    reference_film_pressure_Pa=reference_film_pressure_Pa,
-                )
-                if math.isinf(conductance):
-                    drive = max(0.0, equilibrium_Pa - sink_Pa)
-                    species_max_flow = (
-                        float(low_conductances[species]) * drive
-                        if drive > 0.0
-                        else 0.0
-                    )
-                else:
-                    species_max_flow = conductance * max(
-                        0.0, equilibrium_Pa - sink_Pa
-                    )
             nu = max(0.0, float(record['nu_o2']))
             if nu > 0.0 and species_max_flow > 0.0:
                 oxygen_conductance = float(low_conductances.get(
@@ -3661,10 +3578,10 @@ class OverheadGasModel:
         if oxygen_flow_budget > 0.0:
             # The published oxygen partial is the sink plus that drop.
             budget += oxygen_sink_Pa + oxygen_flow_budget
-        if not crown_hour and sum(low_solution['partial_pressures_Pa'].values()) <= cover_Pa:
+        if sum(low_solution['partial_pressures_Pa'].values()) <= cover_Pa:
             return low_solution
         high_Pa = cover_Pa + budget
-        if self._downstream_Pa() and not crown_hour:
+        if self._downstream_Pa():
             high_Pa = max(2 * self._downstream_Pa(), 2 * cover_Pa)
         holder: dict[str, Any] = {'solution': low_solution}
 
@@ -3685,7 +3602,7 @@ class OverheadGasModel:
             )
             holder['solution'] = solution
             source_sum = sum(solution['partial_pressures_Pa'].values())
-            required = cover_Pa + source_sum if crown_hour else max(cover_Pa, source_sum)
+            required = max(cover_Pa, source_sum)
             return float(total_pressure_Pa) - required
 
         if high_Pa <= cover_Pa:
@@ -3927,8 +3844,8 @@ class OverheadGasModel:
         def total(solution):
             source = sum(solution['partial_pressures_Pa'].values())
             if solution['state'].get('regime') == 'crown_capture':
-                return cover_Pa + source
-            return max(cover_Pa, source)
+                return cover_Pa
+            return max(cover_Pa, self._downstream_Pa(), source)
 
         if not oxygen_coupled and not any(r['p_o2_exponent'] for r in records):
             solution = self._solve_duct_total_pressure(
@@ -4345,15 +4262,12 @@ class OverheadGasModel:
             )) / flow
             kn = _knudsen_number(pressure, temperature, self.pipe_diameter_m, carrier_gas=gas)
             conductance, law = self._outlet_conductance(pressure, downstream, temperature, mass, kn)
-            # N=C ΔP [mol/s], bounded by rating [kg/s]/M. A .04 kg/s
-            # rating passes 1 mol/s of .04 kg/mol gas. No outflow at Pdown.
             capacity = conductance * max(0.0, pressure - downstream)
-            if limit < capacity * mass:
-                capacity, law = limit / mass, 'equipment'
             return capacity - flow
 
         solved, law = None, None
         low = max(cover_Pa, downstream)
+        pressure = low
         if residual(low) < 0:
             high = self._expand_increasing_residual_high_Pa(
                 low_Pa=low, high_Pa=max(1., 2 * low), residual_at_value=residual,
@@ -4363,6 +4277,7 @@ class OverheadGasModel:
                 raise OverheadConfigurationError('surface_backpressure_no_finite_root: outlet')
             pressure = brentq(residual, low, high, xtol=1e-14, rtol=1e-13)
             residual(pressure)
+        if pressure > cover_Pa:
             state = solved['conductance_state']
             state['cover_pressure_not_held'] = _CoverPressureNotice(
                 context='cover_pressure_not_held', commanded_Pa=cover_Pa, solved_Pa=pressure,
@@ -4580,33 +4495,20 @@ class OverheadGasModel:
     ) -> dict[str, Any]:
         """Bisect the duct total for a flux whose molar flows are already fixed.
 
-        A carrier probe has already solved outlet pressure. For a duct
-        p_i=p_sink,i+q_i/C_i(P), F=max(P_cover,sum p_i)-P, with the
-        cover as the lower bound. On the crown only, the trial
-        high end is the cover plus the source sum evaluated there. Inside
-        one regime ``C`` does not fall with ``P``, so that trial has
-        ``F<=0``. A Knudsen regime change can drop ``C``, the source sum
-        rises, and the trial stays same-signed. Double from the trial
-        until the residual changes sign. The increasing residual is
-        ``-F``. The root is not accepted from the first regime guess.
+        Carrier and crown probes already fix the bulk pressure. For a
+        duct the pressure must also cover the downstream boundary.
         """
 
-        cover_Pa = max(0.0, float(cover_pressure_Pa))
+        cover_Pa = max(float(cover_pressure_Pa), self._downstream_Pa())
         probe = dict(state_at_total_pressure(cover_Pa))
-        if probe.get('regime') == 'carrier_balance' or probe.get('status') != 'ok':
-            return {
-                **probe,
-                'iterations': int(probe.get('iterations', 0) or 0),
-                'residual_Pa': float(probe.get('residual_Pa', 0.0) or 0.0),
-                'tolerance_Pa': float(probe.get('tolerance_Pa', 0.0) or 0.0),
-            }
+        if probe.get('regime') in ('carrier_balance', 'crown_capture') or probe.get('status') != 'ok':
+            return {**probe, 'iterations': 0, 'residual_Pa': 0., 'tolerance_Pa': 0.}
         source_at_low = sum(
             max(0.0, float(pressure))
             for pressure in dict(probe.get('partial_pressures_Pa') or {}).values()
         )
-        crown_hour = probe.get('regime') == 'crown_capture'
-        high_Pa = cover_Pa + source_at_low if crown_hour else max(cover_Pa, source_at_low)
-        if self._downstream_Pa() and not crown_hour and high_Pa > cover_Pa:
+        high_Pa = max(cover_Pa, source_at_low)
+        if self._downstream_Pa() and high_Pa > cover_Pa:
             high_Pa = max(2 * self._downstream_Pa(), 2 * cover_Pa)
         holder: dict[str, Any] = {'state': probe}
         iteration_count = [0]
@@ -4622,7 +4524,7 @@ class OverheadGasModel:
                 max(0.0, float(pressure))
                 for pressure in dict(state.get('partial_pressures_Pa') or {}).values()
             )
-            required = cover_Pa + source_sum if crown_hour else max(cover_Pa, source_sum)
+            required = max(cover_Pa, source_sum)
             return float(total_pressure_Pa) - required
 
         if high_Pa <= cover_Pa:
@@ -4632,9 +4534,6 @@ class OverheadGasModel:
                 'residual_Pa': 0.0,
                 'tolerance_Pa': 0.0,
             }
-        # Regime change can make C fall, so the source sum at the trial
-        # is not an upper bound. The anchor is that trial; twenty
-        # doublings are the same safety factor as the oxygen level.
         high_Pa = self._expand_increasing_residual_high_Pa(
             low_Pa=cover_Pa,
             high_Pa=high_Pa,
@@ -4866,104 +4765,81 @@ class OverheadGasModel:
         }
 
     def _outlet_conductance(self, pressure, downstream, temperature_K,
-                            molar_mass_kg_mol, knudsen_number):
-        """Round pipe molar conductance and binding law at the trial pressure."""
+                            molar_mass_kg_mol, knudsen_number, *, declared=None,
+                            rating=math.inf):
+        """Molar conductance per Pa of available drop, including outlet limits."""
         from simulator.transport_regime import (
-            LONG_TUBE_L_OVER_D_MIN,
-            KnudsenRegime,
-            beskok_karniadakis_civan_conductance_m3_s,
-            classify_knudsen_regime,
-            dynamic_viscosity_sutherland_pa_s,
-            long_tube_molecular_conductance_m3_s,
-            molecular_tube_conductance_m3_s,
+            dynamic_viscosity_sutherland_pa_s, mean_molecular_speed_m_s,
             poiseuille_conductance_m3_s,
         )
-        diameter_m, length_m = self.pipe_diameter_m, self.pipe_length_m
-        regime = classify_knudsen_regime(knudsen_number)
-        mean_pressure_Pa = max(1e-12, (pressure + downstream) / 2)
-        dynamic_viscosity_Pa_s = dynamic_viscosity_sutherland_pa_s(temperature_K)
-        if regime is KnudsenRegime.FREE_MOLECULAR:
-            if length_m / diameter_m >= LONG_TUBE_L_OVER_D_MIN:
-                speed_m3_s = long_tube_molecular_conductance_m3_s(
-                    diameter_m,
-                    length_m,
-                    temperature_K,
-                    molar_mass_kg_mol,
-                    knudsen_number=knudsen_number,
-                )
-            else:
-                # Premise: Clausing's long-tube asymptote is tau=4d/(3L),
-                # certified for L/D>=10. The shipped L/D=8.33 geometry
-                # gives tau=4/(3*8.33)≈0.160, still below the orifice.
-                # A throat wider than about 4L/3 (the 10 m² test throat
-                # at L=1 m) makes the bare asymptote larger than 1.
-                # Algebra: a tube cannot transmit more than the aperture,
-                # so the flagged extrapolation is tau=min(1, 4d/(3L)).
-                # At L/D=4/3 both expressions equal 1, so the cap is
-                # continuous there. The in-domain owner still refuses
-                # L/D<10; this cap is only the extrapolation. Units:
-                # d/L and tau are dimensionless. The tube owner returns
-                # area[m²] * thermal speed[m/s] * tau, hence m³/s.
-                # As L/d grows, tau→0 and the certified branch takes
-                # over at L/D=10. The shipped 8.33 value is unchanged
-                # because min(1, 0.160)=0.160.
-                transmission_probability = min(
-                    1.0,
-                    4.0 * diameter_m / (3.0 * length_m),
-                )
-                speed_m3_s = molecular_tube_conductance_m3_s(
-                    diameter_m,
-                    length_m,
-                    temperature_K,
-                    molar_mass_kg_mol,
-                    transmission_probability=transmission_probability,
-                    knudsen_number=knudsen_number,
-                )
-        elif regime is KnudsenRegime.TRANSITIONAL:
-            speed_m3_s = beskok_karniadakis_civan_conductance_m3_s(
-                diameter_m,
-                length_m,
-                mean_pressure_Pa,
-                dynamic_viscosity_Pa_s,
-                knudsen_number=knudsen_number,
-            )
-        else:
-            speed_m3_s = poiseuille_conductance_m3_s(
-                diameter_m,
-                length_m,
-                mean_pressure_Pa,
-                dynamic_viscosity_Pa_s,
-            )
-        # Integrated tube speed S [m³/s] gives N=S ΔP/RT. At ΔP=0
-        # the flow stops. At 2473 K, 1 m³/s gives 4.86e-5 mol/(s Pa).
-        geometry = speed_m3_s / (GAS_CONSTANT * temperature_K)
-        sonic = _sonic_conductance(math.pi * (diameter_m / 2)**2, temperature_K, molar_mass_kg_mol)
-        if sonic * pressure < geometry * (pressure - downstream):
-            return sonic * pressure / (pressure - downstream), 'sonic'
-        return geometry, regime.value
 
-    def _drawdown(self, stock_mol, mol_per_Pa, temperature, mass, *, crown_area=None):
+        diameter, length = self.pipe_diameter_m, self.pipe_length_m
+        area = math.pi * (diameter / 2)**2
+        if declared is None:
+            # Knudsen interpolation, Berman, Vacuum Engineering Calculations,
+            # §7.1 Eq. 7.1. lambda ∝ 1/P, hence r/lambda(mean) is
+            # (P+Pd)/(4 P Kn_up). J goes from 1 to .810. P*J rises
+            # since d[x(1+ax)/(1+bx)]/dx=(1+2ax+abx²)/(1+bx)².
+            mean = (pressure + downstream) / 2
+            x = mean / (2 * pressure * knudsen_number) if pressure else 0.
+            viscous = poiseuille_conductance_m3_s(
+                diameter, length, max(mean, 1e-12),
+                dynamic_viscosity_sutherland_pa_s(temperature_K),
+            )
+            # Isotropic incidence vbar/4 with Clausing transmission
+            # bounded by unity (.16 for d=.12 m, L=1 m). Divide m³/s
+            # by RT to obtain mol/(s Pa). At vacuum only this term remains.
+            speed = mean_molecular_speed_m_s(temperature_K, molar_mass_kg_mol)
+            molecular = area * speed / 4 * min(1., 4 * diameter / (3 * length))
+            conductance = (viscous + molecular * (1 + 2.507*x) / (1 + 3.095*x)) / (
+                GAS_CONSTANT * temperature_K
+            )
+            law = 'knudsen'
+        else:
+            conductance = _required_finite_nonnegative_float(declared, 'declared escape conductance')
+            law = 'declared'
+        # Q = min(C ΔP, C_s P, rating/M) [mol/s]. A .04 kg/s rating
+        # passes 1 mol/s at .04 kg/mol. At vacuum use the sonic slope.
+        drop = max(0., pressure - downstream)
+        sonic = _sonic_conductance(area, temperature_K, molar_mass_kg_mol)
+        if drop:
+            sonic *= pressure / drop
+        if sonic < conductance:
+            conductance, law = sonic, 'sonic'
+        limit = min(rating, self._outlet_mass_limit())
+        if conductance * drop * molar_mass_kg_mol > limit:
+            return limit / (molar_mass_kg_mol * drop), 'equipment'
+        return conductance, law
+
+    def _drawdown(self, stock_mol, mol_per_Pa, temperature, mass, *,
+                  crown_area=None, rating=math.inf, regulated=math.inf):
+        """Fractions of opening stock and constant hourly feed withdrawn."""
         from simulator.condensation import _knudsen_number
 
-        # Freeze the outlet conductance at the opening stock. Excess n
-        # above the downstream floor obeys dn/dt=-C n/(V/RT), with C
-        # in mol/(s Pa). Zero C retains all. One time constant removes
-        # .63212 mmol from 1 mmol. expm1 keeps a slow bleed resolvable.
         downstream = 0. if crown_area else self._downstream_Pa()
         pressure = stock_mol / mol_per_Pa
         if pressure <= downstream:
-            return 0.
+            return 0., 0.
         if crown_area:
             conductance = _crown_oxygen_escape(crown_area, temperature, CROWN_VIEW_FACTOR)
         elif self.pipe_diameter_m > 0 and self.pipe_length_m > 0:
             conductance, _ = self._outlet_conductance(
                 pressure, downstream, temperature, mass,
                 _knudsen_number(pressure, temperature, self.pipe_diameter_m),
+                rating=rating,
             )
-            conductance = min(conductance, self._outlet_mass_limit() / (mass * (pressure - downstream)))
         else:
-            return 0.
-        return (1 - downstream / pressure) * -math.expm1(-3600 * conductance / mol_per_Pa)
+            return 0., 0.
+        # For excess n above the downstream floor, dn/dt=q-n/tau,
+        # tau=(V/RT)/C [s]. With x=3600/tau, integrate the survival
+        # exp(-t/tau) over arrival times: n_end=n0 exp(-x)+q*3600*f/x,
+        # f=1-exp(-x). At x=1 remove .63212 of stock and .36788 of feed.
+        # q=0 gives exponential decay, n0=q*tau is stationary.
+        x = 3600 * min(conductance, regulated) / mol_per_Pa
+        if not x:
+            return 0., 0.
+        fraction = -math.expm1(-x)
+        return fraction * (1 - downstream / pressure), 1 - fraction / x
 
     def _outlet_mass_limit(self):
         if self._conductance_override is None:
@@ -5453,6 +5329,8 @@ class OverheadGasModel:
         law = regime.value
         if mass_limit == 0:
             raise OverheadConfigurationError('surface_backpressure_closed_line')
+        if math.fsum(evap_flux.species_kg_hr.values()) > 3600 * mass_limit:
+            raise OverheadConfigurationError('surface_backpressure_no_finite_root: duct exceeds rating')
         conductances: dict[str, float] = {}
         partials: dict[str, float] = {}
         for species in sorted(species_to_resolve):
@@ -5465,32 +5343,18 @@ class OverheadGasModel:
                     f"surface backpressure requires a molar mass for {species!r}"
                 )
             molar_mass_kg_mol = molar_mass_g_mol / 1000.0
-            if species in declared_conductances:
-                conductance = float(declared_conductances[species])
-                if not math.isfinite(conductance) or conductance < 0.0:
-                    raise OverheadConfigurationError(
-                        'declared escape conductance must be finite and nonnegative'
-                    )
-            else:
-                conductance, law = self._outlet_conductance(
-                    upstream_total_guess_Pa, downstream_total_Pa, temperature_K,
-                    molar_mass_kg_mol, knudsen_number,
-                )
-                # Mixed exhaust: each partial drives the fraction ΔP/P
-                # of its vacuum throughput. A 1000 Pa downstream at 2000
-                # Pa halves that throughput. At equal pressures the limiting
-                # trial approaches zero conductance from the open side.
-                if downstream_total_Pa > sink_total:
-                    pressure = max(upstream_total_guess_Pa, math.nextafter(downstream_total_Pa, math.inf))
-                    conductance *= (pressure - downstream_total_Pa) / (pressure - sink_total)
-                # q_i M_i <= rating * p_i/P [kg/s], hence summing cannot
-                # exceed the common rating. Half the pressure consumes at
-                # most half the rating. Infinite rating leaves C unchanged.
-                if upstream_total_guess_Pa > 0:
-                    rated = mass_limit / (molar_mass_kg_mol * upstream_total_guess_Pa)
-                    if rated < conductance:
-                        law = 'equipment'
-                        conductance = rated
+            # Evaluate the open-side limit at the downstream boundary.
+            # Each species uses its share of the available drop. At
+            # 2000 Pa against 1000 Pa with no sinks that share is 1/2.
+            pressure = upstream_total_guess_Pa
+            if downstream_total_Pa > sink_total:
+                pressure = max(pressure, math.nextafter(downstream_total_Pa, math.inf))
+            conductance, law = self._outlet_conductance(
+                pressure, downstream_total_Pa, temperature_K, molar_mass_kg_mol,
+                knudsen_number, declared=declared_conductances.get(species),
+            )
+            if downstream_total_Pa > sink_total:
+                conductance *= (pressure - downstream_total_Pa) / (pressure - sink_total)
             conductances[species] = conductance
             if conductance <= 0.0 or not math.isfinite(conductance):
                 return _with_hour_wall({

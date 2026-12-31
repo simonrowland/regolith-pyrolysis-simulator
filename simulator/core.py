@@ -7420,7 +7420,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self.melt._hour_wall_oxygen_locked = True
             diagnostic['duct_wall_pO2_Pa'] = pressure
 
-    def _surface_transport(self, capacity):
+    def _surface_transport(self, capacity, opening_mol=None):
         from engines.builtin.overhead_bleed import _SurfaceTransport
         from simulator.overhead import _CoverPressureNotice
         from simulator.thermal_train import FiniteCapacity
@@ -7440,42 +7440,59 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             diagnostic['overpressure'] = notice
             diagnostic.setdefault('flags', []).append(notice['context'])
 
-        # The residence time is short compared to one hour. After wall
-        # capture and redox uptake the ledger holds n_start + net source.
-        # Subtract the solved ideal-gas stock p_i [Pa] V [m³] / RT [J/mol].
-        # A cover without enough atoms cannot fund a withdrawal.
-        mol_per_Pa = self._headspace_volume_m3() / (
-            GAS_CONSTANT * self._headspace_temperature_K()
-        )
-        outflow = {
-            sp: max(0.0, amount - partials.get(sp, 0.0) * mol_per_Pa)
-            for sp, amount in self._overhead_holdup_mol().items()
-        }
-        demand = math.fsum(self._overhead_holdup_species_kg(outflow).values())
-        # Report the upstream flow at the solved pressure. Capture and
-        # changes in stock make the terminal withdrawal a different flow.
-        inlet = math.fsum(diagnostic['balance_flux_kg_hr'].values())
+        temperature = self._headspace_temperature_K()
+        mol_per_Pa = self._headspace_volume_m3() / (GAS_CONSTANT * temperature)
         model = self.overhead_model
-        downstream = model._finite_nonnegative_downstream_pressure_bar(
-            model._downstream_pressure_override or 0.0, 'downstream_pressure_bar',
-        )
+        downstream = model._downstream_Pa() / PA_PER_BAR
         crown = diagnostic.get('regime') == 'crown_capture' or self.melt.campaign == CampaignPhase.C4
         equipment = capacity.value_kg_hr if isinstance(capacity, FiniteCapacity) and not crown else None
         binding_cause = 'pipe'
-        if not inlet and outflow:
-            stock = math.fsum(outflow.values())
-            if stock:
-                fraction = model._drawdown(
-                    stock, mol_per_Pa, self._headspace_temperature_K(), demand / stock,
-                    crown_area=self.melt.melt_surface_area_m2 if crown else None,
-                )
-                for sp, excess in outflow.items():
-                    outflow[sp] *= fraction
-                    partials[sp] = partials.get(sp, 0.) + (excess - outflow[sp]) / mol_per_Pa
-                solved = math.fsum(partials.values())
+        rates = diagnostic['balance_flux_kg_hr']
+        inlet = math.fsum(rates.values())
+        available = self._overhead_holdup_mol()
+        masses = self._overhead_holdup_species_kg(available)
+        demand = math.fsum(masses.values())
+        # The ledger already contains this hour's credits less wall and
+        # redox debits. A net loss consumes opening stock first. Standalone
+        # calls without an opening snapshot supply kg/h of funded inlet.
+        opening = {}
+        for sp, amount in available.items():
+            if opening_mol is None:
+                opening[sp] = amount * max(0., 1 - rates.get(sp, 0.) / masses[sp])
+            else:
+                opening[sp] = min(amount, opening_mol.get(sp, 0.))
+        feed = {sp: amount - opening[sp] for sp, amount in available.items()}
+        stock = math.fsum(opening.values())
+        incoming = math.fsum(feed.values())
+        outflow = {}
+        if stock or incoming:
+            # Freeze C at the larger of the opening and regulated stocks.
+            # For steady mixed exhaust C=q/P, including only the partials
+            # of ledger gases in both sums (the sweep is external). Thus
+            # 1 mol/s at 100 Pa gives .01 mol/(s Pa). At excess pressure
+            # use the open line. The common residence time makes both
+            # molar and mass flow interpolate between opening and feed.
+            steady = math.fsum(partials.get(sp, 0.) for sp in feed if feed[sp]) * mol_per_Pa
+            regulated = math.inf
+            if incoming and steady >= stock and steady and not crown:
+                regulated = incoming * mol_per_Pa / (steady * 3600)
+            basis = max(stock, steady if incoming else 0.) or incoming
+            mass = max(
+                math.fsum(self._overhead_holdup_species_kg(mix).values()) / n
+                for mix, n in ((opening, stock), (feed, incoming)) if n
+            )
+            initial_share, feed_share = model._drawdown(
+                basis, mol_per_Pa, temperature, mass, regulated=regulated,
+                rating=equipment / 3600 if equipment is not None else math.inf,
+                crown_area=self.melt.melt_surface_area_m2 if crown else None,
+            )
+            for sp, amount in available.items():
+                outflow[sp] = opening[sp] * initial_share + feed[sp] * feed_share
+                if not crown:
+                    partials[sp] = (amount - outflow[sp]) / mol_per_Pa
+            if not crown:
+                solved = max(solved, math.fsum(partials.values()))
                 diagnostic['partial_pressures_Pa'] = dict(partials)
-        # The root has already applied downstream pressure and the rating.
-        # Only atom availability and the solved stock enter the debit.
         withdrawal = math.fsum(self._overhead_holdup_species_kg(outflow).values())
         pipe = max(inlet, withdrawal)
         if not crown and model._conductance_override is not None:
@@ -16809,11 +16826,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
 
         clear_hour_wall_oxygen(self.melt)
+        opening_mol = self.atom_ledger.physical_mol_by_account("process.overhead_gas")
         store_hour_wall_oxygen_partial_Pa(
             self.melt,
-            self.atom_ledger.physical_mol_by_account(
-                "process.overhead_gas"
-            ),
+            opening_mol,
             host=self,
             lock=True,
         )
@@ -17030,7 +17046,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         bleed_result = None
         if finite_headspace_enabled:
             if surface_outflow:
-                effective_transport_capacity = self._surface_transport(configured_capacity)
+                effective_transport_capacity = self._surface_transport(configured_capacity, opening_mol)
                 self._effective_transport_capacity_this_tick = effective_transport_capacity
             bleed_result = self._dispatch_overhead_bleed(
                 effective_transport_capacity=effective_transport_capacity,

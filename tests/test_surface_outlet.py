@@ -65,14 +65,16 @@ def _h200():
                          fixed_o2_flow_mol_s=oxygen/3600)
 
 
-def test_h200_film_and_downstream_feedback():
+def test_h200_film_and_downstream_feedback(batch_orders):
     model = OverheadGasModel()
     records, fixed = _h200()
+    records[0]["p_o2_exponent"] = batch_orders[1]["Fe"]["pO2_exponent"]
     gradient = model._oxygen_film(records, 1000, AREA, 1000) * 3.479 / 3600
     assert gradient == pytest.approx(20., abs=3.)
     result = _sweep(model, 1000., 36., records, **fixed)
     flows = result["flows_mol_s"]
     assert result["total_pressure_Pa"] == 1000.
+    assert flows["Fe"] * 3.6 * MOLAR_MASS["Fe"] == pytest.approx(.079, abs=.001)
     assert flows["SiO"] * 3.6 * MOLAR_MASS["SiO"] == pytest.approx(.23, rel=.15)
     bulk = result["partial_pressures_Pa"]["O2"]
     interface = result["conductance_state"]["interface_oxygen_Pa"]
@@ -100,7 +102,9 @@ def test_h200_film_and_downstream_feedback():
 
 def test_drawdown_and_crown():
     model = OverheadGasModel({"conductance_kg_s": .001 * .032 / 3600})
-    assert model._drawdown(.001, 1.e-5, T, .032) == pytest.approx(1 - math.exp(-1))
+    stock, feed = model._drawdown(.001, 1.e-5, T, .032)
+    assert stock == pytest.approx(1 - math.exp(-1))
+    assert stock + feed == pytest.approx(1.)
     assert 1 / 3600 / _crown_oxygen_escape(.41, 1853, .9) == pytest.approx(.16, abs=.002)
     assert _crown_oxygen_escape(.41, 1853, 1.) == 0.
 
@@ -113,3 +117,206 @@ def test_open_vacuum_hertz_knudsen():
     result = _sweep(model, 1.e-12, 1.e-8, [r])
     ideal = AREA * r["p_eq_ref_Pa"] / (r["molar_mass_kg_mol"] * r["r_interface"])
     assert result["flows_mol_s"]["SiO"] / ideal == pytest.approx(1., rel=.01)
+
+
+@pytest.fixture(scope="module")
+def batch_orders():
+    from engines.builtin.vapor_pressure import BuiltinVaporPressureProvider
+    from tests.chemistry.test_builtin_vapor_pressure_provider import _fe_redox_request
+    from tests.test_overhead_accounting import _c4_crown_simulator
+
+    sim = _c4_crown_simulator()
+    provider = BuiltinVaporPressureProvider(sim.vapor_pressures)
+    batch = provider.dispatch(_fe_redox_request(
+        species_formula_registry=sim.species_formula_registry, intrinsic_fO2_log=-9.,
+    ))
+    return sim.vapour_rail_catalog, batch.diagnostic["vapor_pressure_numerator_provenance"]
+
+
+def test_catalogue_oxygen_orders(batch_orders):
+    from simulator.langmuir_surface_oxygen import _reaction_exponent
+
+    catalog, rows = batch_orders
+    # -nu(O2)/nu(vapour) from the declared reactions. All other
+    # evaluated rows are congruent or independent of oxygen.
+    groups = {
+        -.25: "Na K AlO CrO PO2 GaO InO Li",
+        -.5: "Mg Fe Ca Mn TiO Al2O2 SiO GeO K2 Na2 Ba Cu Li2 UOF2",
+        -.75: "Al Cr PO Ga In",
+        -1: "Si Ti Al2O Ca2 Mg2 Ba2 Cu2 Ga2O Ge Sn WO",
+        -1.5: "Al2 W", .25: "AlO2 CrO2 LiO", .75: "CrO3",
+        -2: "P4O6 Si2 Ge2 Sn2", -2.5: "P2", -5: "P4", -3: "Si3",
+        .5: "FeO_association_gas NOF", -1/38: "FeO_gas",
+        1: "NO2F", 1.5: "NO3F", -1.25: "Nb",
+    }
+    orders = {sp: n for n, names in groups.items() for sp in names.split()}
+    assert orders.keys() <= catalog.species.keys()
+    assert rows["Fe"]["pO2_exponent"] == -.5
+    for sp, item in catalog.species.items():
+        if item.evaluator is None:
+            assert sp not in orders
+            continue
+        expected = orders.get(sp, 0.)
+        order = _reaction_exponent(sp, rows.get(sp, {}), evaluator=item.evaluator, row=None)
+        assert order == pytest.approx(expected), sp
+        if sp in rows:
+            assert rows[sp]["pO2_exponent"] == pytest.approx(expected)
+
+
+def _duct(model, command, flow, declared=None):
+    from simulator.state import CondensationTrain, EvaporationFlux, MeltState
+
+    melt = MeltState(temperature_C=2200.)
+    cover = {"N2": command}
+
+    def trial(p):
+        return model.surface_backpressure_partials(
+            EvaporationFlux(species_kg_hr={"O2": flow * 3.6 * MOLAR_MASS["O2"]}),
+            melt, CondensationTrain(), cover_partials_Pa=cover,
+            partial_pressure_guess_Pa={"O2": p - command},
+            declared_escape_conductance_mol_s_Pa=declared, sink_pressures_Pa={"O2": 0.},
+        )
+
+    result = model.solve_fixed_flux_total_pressure(
+        cover_pressure_Pa=command, state_at_total_pressure=trial,
+    )
+    return sum(model.surface_balance_full_partials(
+        melt, cover, result["partial_pressures_Pa"],
+    ).values())
+
+
+def test_duct_downstream_floor():
+    assert _duct(OverheadGasModel({"downstream_pressure_bar": .02}), 1000., 1e-16) >= 2000.
+
+
+def test_declared_conductance_limits():
+    from simulator.overhead import OverheadConfigurationError
+
+    model = OverheadGasModel()
+    declared = {"O2": .01}
+    p = _duct(model, 0., 1., declared)
+    assert p == pytest.approx(1 / _sonic_conductance(math.pi * .06**2, T, .031998))
+    model._equipment_kg_s = .01
+    with pytest.raises(OverheadConfigurationError, match="no_finite_root"):
+        _duct(model, 0., 1., declared)
+
+
+def test_continuous_throughput():
+    from simulator.condensation import _knudsen_number
+
+    model = OverheadGasModel()
+    last = 0.
+    for i in range(5001):
+        p = 1e-6 * (2e9 ** (i / 5000))
+        kn = _knudsen_number(p, T, .12, carrier_gas="N2")
+        c, _ = model._outlet_conductance(p, 0., T, .028014, kn)
+        assert c * p > last
+        last = c * p
+
+
+def test_transition_root():
+    result = OverheadGasModel()._solve_carrier_nested_surface_balance(
+        records=[], cover_Pa=20., area_m2=AREA, reference_film_pressure_Pa=1000.,
+        oxygen_species="O2", carrier_flow=.003740, carrier_gas="N2",
+        iteration_count=[0], temperature_K=T,
+    )
+    assert result["total_pressure_Pa"] == pytest.approx(38.853, abs=.001)
+
+
+def test_crown_return_is_not_stock():
+    from simulator.state import CampaignPhase, MeltState
+
+    melt = MeltState(campaign=CampaignPhase.C4)
+    assert OverheadGasModel().surface_balance_full_partials(
+        melt, {"O2": 5.}, {"O2": .16075},
+    ) == {"O2": 5.}
+
+
+def test_stock_with_inlet_obeys_rating():
+    from simulator.thermal_train import FiniteCapacity
+    from tests.test_overhead_accounting import _c4_crown_simulator, _prepare_c3_duct_hour
+
+    sim = _prepare_c3_duct_hour(_c4_crown_simulator())
+    sim._configure_overhead_headspace(headspace_config={
+        "enabled": True, "volume_m3": 1., "temperature_offset_K": 0.,
+    })
+    sim.melt.temperature_C = 2200.
+    sim.melt.p_total_mbar = 1.
+    sim._surface_backpressure_partials_Pa = {"O2": 100.}
+    sim._surface_backpressure_diagnostic = {"balance_flux_kg_hr": {"O2": .001}}
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas", {"O2": 300.}, source="test", material_origin="feedstock",
+    )
+    transport = sim._surface_transport(FiniteCapacity(1.26))
+    opening = 300 * MOLAR_MASS["O2"] / 1000 - .001
+    x = 1.26 / opening
+    expected = opening * (1 - math.exp(-x)) + .001 * (1 - (1 - math.exp(-x)) / x)
+    assert transport.swallowed_flux_kg_hr == pytest.approx(expected)
+    assert transport.swallowed_flux_kg_hr <= 1.26
+
+
+def test_x02_h176_iron(batch_orders):
+    # Invert the recorded 146.3 mol/h exhaust and 70 Pa interface O2.
+    # SiO already saw the interface. Fe was priced at the bulk partial.
+    # Inverting the sonic law at the recorded pressure gives M=.03890
+    # kg/mol. Subtract N2, Fe, SiO and oxygen to get .0555 kg/mol for
+    # the residual. Use Mn (.05494) as its mass proxy.
+    model = OverheadGasModel()
+    records, _ = _h200()
+    p, total = 152.3, 146.3
+    oxygen = 70 / (p / total + model._oxygen_film(records, p, AREA, 1000) / 3600)
+    residual = total - 36 - oxygen
+    for r, kg in zip(records, (.804, 2.408)):
+        q = kg / r["molar_mass_kg_mol"]
+        r["p_o2_ref_Pa"] = p * oxygen / total if r["species"] == "Fe" else 70.
+        r["p_eq_ref_Pa"] = q * p / total + kg * (
+            r["r_interface"] + r["r_gas"] * p / 1000
+        ) / (3600 * AREA)
+        residual -= q
+        oxygen -= q / 2
+    records[0]["p_o2_exponent"] = batch_orders[1]["Fe"]["pO2_exponent"]
+    result = _sweep(model, 20., 36., records, fixed_o2_flow_mol_s=oxygen / 3600,
+                    fixed_vapour_flow_mol_s={"Mn": residual / 3600})
+    flows = result["flows_mol_s"]
+    assert flows["Fe"] * 3.6 * MOLAR_MASS["Fe"] == pytest.approx(.588, rel=.02)
+    assert 2 * (flows["O2"] - oxygen / 3600) == pytest.approx(
+        flows["Fe"] + flows["SiO"], rel=1e-12,
+    )
+
+
+def test_recorded_film_flags():
+    from simulator.runner import build_per_hour_summary
+    from simulator.state import Atmosphere, CampaignPhase, EvaporationFlux
+    from tests.test_overhead_accounting import _c4_crown_simulator
+
+    sim = _c4_crown_simulator()
+    sim.melt.campaign = CampaignPhase.C3_NA
+    sim.melt.temperature_C = 2200.
+    sim.melt.melt_surface_area_m2 = AREA
+    sim.overhead_model.pipe_diameter_m = .12
+    records, _ = _h200()
+    for r in records:
+        r["reference_film_pressure_Pa"] = 1000.
+    sim._surface_equilibrium_species_records = records
+    # Replay the two recorded high-loading hours, then a small vapour
+    # load in oxygen where only the combined partials exceed total.
+    for fe, sio, sweep in ((.804, 2.408, True), (.862, 1.573, True), (0., .001, False)):
+        sim.melt.atmosphere = Atmosphere.PN2_SWEEP if sweep else Atmosphere.CONTROLLED_O2
+        sim.melt.background_gas_species = "N2" if sweep else "O2"
+        sim.melt.p_total_mbar = .2
+        sim.melt.pO2_mbar = 0. if sweep else .2
+        sim._surface_backpressure_vector_for_flux(
+            EvaporationFlux(species_kg_hr={"Fe": fe, "SiO": sio})
+        )
+        row = build_per_hour_summary(sim, sim._make_snapshot())
+        assert "dilute_film_limit_exceeded" in row["surface_backpressure_flags"]
+        assert sim._surface_backpressure_diagnostic["dilute_film_limit_exceeded"]["ratio"] > 1
+
+
+def test_missing_reaction_order_refused():
+    from simulator.overhead import OverheadConfigurationError
+
+    record = _h200()[0][0]
+    del record["p_o2_exponent"]
+    with pytest.raises(OverheadConfigurationError, match="oxygen reaction order"):
+        OverheadGasModel._surface_equilibrium_pressure_Pa(record, 90.)
