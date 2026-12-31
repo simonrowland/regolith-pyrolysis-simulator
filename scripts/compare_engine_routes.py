@@ -1,7 +1,7 @@
 """Record with 'record OUT.json', then 'compare BEFORE.json AFTER.json'.
 
-Add --engine vaporock for VapoRock. Use the installed native environment
-for imports and cache identity. Only System and the timeout clock are doubles.
+Select --engine vaporock or --engine thermoengine for Python routes.
+Use the installed native environment for imports and cache identity.
 Use --write-warm-cache PATH on the baseline and --read-warm-cache PATH on
 the candidate. Without either option warm reads this recording's cold row.
 At the MAGEMin switch, record the simulator's received reply before parsing.
@@ -24,7 +24,7 @@ Exclusions:
 """
 import argparse
 from collections.abc import Mapping
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack
 from dataclasses import fields, is_dataclass
 from enum import Enum
 from functools import wraps
@@ -38,6 +38,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
+from types import SimpleNamespace
 from unittest.mock import patch
 import warnings
 
@@ -48,6 +50,7 @@ from simulator import engine_cache as cache, engine_pool
 from simulator.diagnostic_helpers import binary_pot_battery as battery
 
 WORKER_DIED = "<worker died>"
+CELL_METADATA = ("hostname", "wall_s", "cpu_s")
 
 
 def exact(value):
@@ -60,7 +63,7 @@ def exact(value):
     if is_dataclass(value):
         result = {f.name: exact(getattr(value, f.name)) for f in fields(value)
                   if not (isinstance(value, battery.EquilibrateCell)
-                          and f.name in ("hostname", "wall_s", "cpu_s"))}
+                          and f.name in CELL_METADATA)}
         if hasattr(value, "vaporock_full_speciation_Pa"):
             result["vaporock_full_speciation_Pa"] = exact(value.vaporock_full_speciation_Pa)
         return result
@@ -79,7 +82,7 @@ def emit(log, **event):
         print(json.dumps(event, allow_nan=False), file=stream)
 
 
-def observe(stack, owner, name, log):
+def observe(stack, owner, name, log, *, failure=None):
     original = getattr(owner, name)
 
     @wraps(original)
@@ -93,8 +96,12 @@ def observe(stack, owner, name, log):
                          oxygen=exact((request.fO2_log, request.redox_state, request.fe_redox_policy)))
             if entry["provider"] == "vaporock":
                 entry["controls"] = exact(request.control_inputs)
+        elif name == "start":
+            entry.update(startup_timeout=exact(args[0].startup_timeout_s),
+                         call_timeout=exact(args[0].call_timeout_s), options=exact(kwargs))
         elif name == "call":
-            entry.update(request=exact(args[1]), timeout=exact(kwargs["timeout_s"]))
+            timeout = kwargs["timeout_s"] if "timeout_s" in kwargs else args[0].call_timeout_s
+            entry.update(request=exact(args[1]), timeout=exact(timeout))
         elif name == "_call_vaporock":
             entry.update(arguments=exact(args[1:]), keywords=exact(kwargs))
         elif name == "maybe_contains":
@@ -116,7 +123,11 @@ def observe(stack, owner, name, log):
             if name == "call" and isinstance(exc, engine_pool.EngineWorkerTimeout):
                 failed_pid = log.with_suffix(".pid").read_bytes()
                 emit(log, worker_gone_on_timeout=failed_pid not in child_pids())
-            message = str(exc)
+            if failure:
+                entry.update(failure(exc))
+            message = str(exc).partition("\nTraceback (most recent call last):")[0]
+            if "ThermoEngine dylibs missing:" in message:
+                message = message.replace(str(ROOT), "<checkout>")
             if name == "_call_vaporock" and getattr(exc, "failure_disposition", None) == "worker_died":
                 entry["cause_type"] = message = WORKER_DIED
             emit(log, raised=name, error=type(exc).__name__, message=message, **entry,
@@ -124,12 +135,17 @@ def observe(stack, owner, name, log):
                  disposition=getattr(exc, "failure_disposition", None))
             raise
         recorded = result
+        if name == "request" or (
+            name == "call" and isinstance(args[1], Mapping) and args[1].get("qualification")
+        ):
+            recorded = {k: v for k, v in result.items() if k not in CELL_METADATA}
         if name == "_melt_redox_liquidus_gate_record" and isinstance(result, Mapping):
             origin = result.get("origin")
             evidence = origin.get("producer_evidence") if isinstance(origin, Mapping) else None
             if isinstance(evidence, str) and re.fullmatch(r"[0-9a-f]{64}", evidence):
                 recorded = {**result, "origin": {**origin, "producer_evidence": "<fingerprint>"}}
-        emit(log, **{"worker_reply" if name == "call" else name: exact(recorded)})
+        field = {"call": "worker_reply", "request": "cell_reply"}.get(name, name)
+        emit(log, **{field: exact(recorded)})
         return result
 
     stack.enter_context(patch.object(owner, name, call))
@@ -150,7 +166,7 @@ def observe_warnings(stack, log):
     stack.enter_context(patch.object(warnings, "showwarning", warning))
 
 
-def battery_cell(stack, engine, pot, temperature_K, fO2_log):
+def battery_cell(stack, engine, pot, temperature_K, fO2_log, *, qualification=False):
     stack.enter_context(patch.object(cache, "_RUNTIME_IDENTITIES", {}))
     stack.enter_context(patch.object(cache, "_RUNTIME_BACKENDS", {}))
     handle = battery.open_battery_engine(engine)
@@ -159,6 +175,7 @@ def battery_cell(stack, engine, pot, temperature_K, fO2_log):
     try:
         return battery.equilibrate_cell(
             handle, pot, temperature_K=temperature_K, physical_pressure_bar=1.0,
+            qualification=qualification,
             po2=battery.Po2Request(battery.PO2_COMMANDED, 10 ** fO2_log))
     finally:
         handle.backend.close()
@@ -175,12 +192,39 @@ def stored(path):
                     "SELECT key,value,provenance_id,row_seq FROM engine_outputs ORDER BY key")]
 
 
+def timeout_clock(stack, log, timeout, *, freeze=False):
+    # Advance past the job deadline only after the native double has stalled.
+    # Allow one tick for the parent to establish its deadline after send().
+    stall = log.with_suffix(".stall")
+    seen = False
+    offset = 0.0
+
+    def monotonic():
+        nonlocal offset, seen
+        if stall.exists():
+            if seen:
+                stall.unlink()
+                offset += timeout + 1
+            seen = not seen
+        return offset if freeze else time.monotonic() + offset
+
+    clock = SimpleNamespace(**vars(time))
+    clock.monotonic = monotonic
+    stack.enter_context(patch.object(engine_pool, "time", clock))
+
+
 def child_pids():
-    return set(subprocess.check_output(["pgrep", "-P", str(os.getpid())]).split())
+    children = subprocess.run(["pgrep", "-P", str(os.getpid())], stdout=subprocess.PIPE)
+    if children.returncode == 1:
+        return set()
+    children.check_returncode()
+    return set(children.stdout.split())
 
 
 def engine_module(engine):
-    if engine == "vaporock":
+    if engine == "thermoengine":
+        from scripts import compare_thermoengine as module
+    elif engine == "vaporock":
         from scripts import compare_vaporock as module
     else:
         from scripts import compare_magemin as module
@@ -197,7 +241,7 @@ def record_case(case, path, engine="magemin"):
         children = child_pids()
         stack.callback(cache._forget_process_cache, path)
         stack.enter_context(cache._engine_cache_path_scope(path))
-        readonly = case in ("battery.empty", "battery.warm")
+        readonly = case in ("battery.empty", "battery.warm", "battery.refusal_warm")
         stack.enter_context(patch.dict(os.environ, REGOLITH_ENGINE_CACHE_BOX="s1",
                                        REGOLITH_ENGINE_CACHE_MODE="readonly" if readonly else ""))
         stack.enter_context(patch.object(cache, "_COUNTERS", {}))
@@ -219,11 +263,12 @@ def record_case(case, path, engine="magemin"):
             cache._forget_process_cache(path)
         if case == "battery.bypass":
             stack.enter_context(cache._without_engine_cache())
-        observe(stack, battery, "_call_cached_backend_equilibrate", log)
+        observe(stack, battery, "_call_cached_backend_equilibrate", log,
+                failure=module.failure if engine == "thermoengine" else None)
         observe(stack, cache, "engine_cache_key", log)
         observe(stack, cache._Bloom, "maybe_contains", log)
         with ExitStack() as route:
-            result = module.run(route if engine == "vaporock" else stack, log, case)
+            result = module.run(stack if engine == "magemin" else route, log, case)
         events = [json.loads(line) for line in log.read_text().splitlines()]
         summary = module.summarize(log, case, events, result)
         return dict(events=events, result=exact(result),
@@ -244,12 +289,14 @@ def record(out, write_warm_cache=None, read_warm_cache=None, engine="magemin"):
         root = Path(tmp)
         cold = root / "cold.sqlite"
         data = {"battery.cold": record_case("battery.cold", cold, engine)}
+        if engine == "thermoengine":
+            data["battery.refusal"] = record_case("battery.refusal", cold, engine)
         if write_warm_cache is not None:
             cache.snapshot_cache(cold, write_warm_cache)
         warm = root / "warm.json"
         seed = read_warm_cache or write_warm_cache or cold
         subprocess.run([sys.executable, __file__, "_warm", warm, seed, "--engine", engine], check=True)
-        data["battery.warm"] = json.loads(warm.read_text())
+        data.update(json.loads(warm.read_text()))
         for route, names in engine_module(engine).CASES:
             for name in names:
                 case = f"{route}.{name}"
@@ -297,7 +344,7 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=("record", "compare", "_warm"))
     parser.add_argument("out", type=Path)
     parser.add_argument("other", type=Path, nargs="?")
-    parser.add_argument("--engine", choices=("magemin", "vaporock"), default="magemin")
+    parser.add_argument("--engine", choices=("magemin", "vaporock", "thermoengine"), default="magemin")
     seed = parser.add_mutually_exclusive_group()
     seed.add_argument("--write-warm-cache", type=Path)
     seed.add_argument("--read-warm-cache", type=Path)
@@ -307,6 +354,9 @@ if __name__ == "__main__":
     elif args.other is None:
         parser.error("second path required")
     elif args.action == "_warm":
-        dump(args.out, record_case("battery.warm", args.other, args.engine))
+        cases = ["battery.warm"]
+        if args.engine == "thermoengine":
+            cases.append("battery.refusal_warm")
+        dump(args.out, {case: record_case(case, args.other, args.engine) for case in cases})
     else:
         sys.exit(compare(args.out, args.other))

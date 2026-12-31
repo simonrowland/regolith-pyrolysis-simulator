@@ -7,7 +7,6 @@ import math
 import multiprocessing
 import os
 import threading
-import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -15,7 +14,7 @@ from simulator import engine_pool
 from simulator.melt_backend import vaporock
 from simulator.diagnostic_helpers import binary_pot_battery as battery
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
-from scripts.compare_engine_routes import ROOT, WORKER_DIED, battery_cell, emit, exact, observe, observe_warnings
+from scripts.compare_engine_routes import ROOT, WORKER_DIED, battery_cell, emit, exact, observe, observe_warnings, timeout_clock
 
 # The first probe must distinguish values with identical finite species.
 VAPOROCK_POINTS = (
@@ -175,24 +174,7 @@ def run(stack, log, case):
         observe(stack, vaporock.VapoRockBackend, name, log)
     observe(stack, engine_pool.WarmEngineWorker, "call", log)
     if case.startswith("pool.timeout"):
-        # Advance past the job deadline only after the native double has stalled.
-        # Allow one tick for the parent to establish its deadline after send().
-        stall = log.with_suffix(".stall")
-        seen = False
-        offset = 0.0
-
-        def monotonic():
-            nonlocal offset, seen
-            if stall.exists():
-                if seen:
-                    stall.unlink()
-                    offset += vaporock.VAPOROCK_WARM_CALL_TIMEOUT_S + 1
-                seen = not seen
-            return time.monotonic() + offset
-
-        clock = SimpleNamespace(**vars(time))
-        clock.monotonic = monotonic
-        stack.enter_context(patch.object(engine_pool, "time", clock))
+        timeout_clock(stack, log, vaporock.VAPOROCK_WARM_CALL_TIMEOUT_S)
 
     data = vaporock_fixture("basalt", 1750)
     if case.startswith("battery."):

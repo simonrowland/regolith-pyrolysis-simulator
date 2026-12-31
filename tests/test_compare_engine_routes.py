@@ -1,5 +1,6 @@
 """Change production calls before capture, never edit the resulting traces."""
 from contextlib import contextmanager
+from dataclasses import replace
 from functools import partial, wraps
 import json
 import logging
@@ -14,6 +15,8 @@ from unittest.mock import patch
 import pytest
 
 from scripts import compare_engine_routes as routes, compare_magemin as mg, compare_vaporock as vr
+from scripts import compare_thermoengine as thermo
+from engines.alphamelts import thermoengine as te
 from simulator import engine_cache, reduced_real_determinism
 from simulator.chemistry.kernel.planner import ChemistryKernel
 from simulator.core import PyrolysisSimulator
@@ -31,7 +34,7 @@ def returned(trace, name):
     return [event[name] for event in trace["events"] if name in event]
 
 
-@pytest.mark.parametrize("engine", ["magemin", "vaporock"])
+@pytest.mark.parametrize("engine", ["magemin", "vaporock", "thermoengine"])
 def test_repeat_recording_and_baseline_cache(tmp_path, engine):
     command = [sys.executable, routes.__file__, "--engine", engine]
     before, after = tmp_path / "before.json", tmp_path / "after.json"
@@ -48,13 +51,17 @@ def test_repeat_recording_and_baseline_cache(tmp_path, engine):
     cold, warm = data["battery.cold"], data["battery.warm"]
     assert cold["counters"]["misses"] == cold["counters"]["stores"] == 1
     assert warm["counters"]["hits"] == 1
-    assert cold["stored"] == warm["stored"]
+    seeded = data["battery.refusal"] if engine == "thermoengine" else cold
+    assert seeded["stored"] == warm["stored"]
     assert returned(warm, "engine_cache_key") == [cold["stored"][0]["key"]]
     assert returned(warm, "lookup_key") == returned(warm, "engine_cache_key")
     assert returned(warm, "sqlite_lookup")[0].lower() == "x'" + cold["stored"][0]["key"]["bytes"] + "'"
     assert not returned(data["battery.bypass"], "engine_cache_key")
     empty = data["battery.empty"]
     assert empty["counters"]["misses"] == 1 and not empty["stored"]
+    if engine == "thermoengine":
+        assert_thermoengine(data)
+        return
     if engine == "vaporock":
         assert_vaporock(data)
         return
@@ -130,6 +137,121 @@ def test_repeat_recording_and_baseline_cache(tmp_path, engine):
         assert dict(retry["map"])["reason"]
     assert returned(data["gate.timeout_success"], "dispatch")[-1]["status"] == "ok"
     assert [e["error"] for e in solves(data["gate.timeout_twice"])] == ["TimeoutExpired"] * 2
+
+
+def assert_thermoengine(data):
+    assert all(trace["worker_ended"] for trace in data.values())
+    assert not data["battery.warm"]["native_starts"]
+    refusal, hit = data["battery.refusal"], data["battery.refusal_warm"]
+    assert refusal["counters"]["stores"] == refusal["counters"]["misses"] == 1
+    assert refusal["native_starts"] == 3
+    assert hit["counters"]["hits"] == 1 and hit["native_starts"] == 0
+    assert hit["result"] == refusal["result"]
+    assert hit["result"]["engine_status"] == "ThermoEngineOutOfDomainError"
+    assert hit["result"]["refusal_reason"] == engine_cache.REFUSAL_FO2_NONMONOTONIC_BUFFERED
+    key, = returned(refusal, "engine_cache_key")
+    assert returned(hit, "lookup_key") == [key]
+    assert returned(hit, "sqlite_lookup")[0].lower() == "x'" + key["bytes"] + "'"
+    for outcome in ("success", "refusal"):
+        trace = data["qualification." + outcome]
+        raw = dict(returned(trace, "worker_reply")[-1]["map"])
+        received, = returned(trace, "cell_reply")
+        cell = dict(received["map"])
+        assert raw["refusal_reason"] == cell["refusal_reason"]
+        published = trace["result"]
+        assert raw["arm"] == published["arm"] == thermo.battery.ARM_QUALIFICATION
+        assert dict(published["notices"][0]["map"])["kind"] == "melts_domain_gate"
+        assert raw["engine_status"] == cell["engine_status"] == published["engine_status"]
+        if outcome == "success":
+            assert raw["status"] == published["status"] == "ok"
+            assert raw["liquid_fraction"] == published["liquid_fraction"]
+            assert raw["refusal_reason"] is published["refusal_reason"] is None
+        else:
+            assert raw["status"] == published["status"] == "refusal"
+            assert raw["engine_status"] == "ThermoEngineOutOfDomainError"
+            assert raw["refusal_reason"] == engine_cache.REFUSAL_FO2_NONMONOTONIC_BUFFERED
+            assert published["refusal_reason"] == thermo.battery.REFUSAL_GATE_REFUSED_IN_ADAPTER
+            assert published["engine_reason"] == raw["engine_reason"]
+    smoke = thermo.fixture("smoke")
+    expected = [v for k, v in smoke["calls"] if k == "equilibrate_tp"]
+    assert sum(e.get("call") == "equilibrate_tp" and e["smoke"]
+               for e in data["battery.warm"]["events"]) == len(expected)
+    for case in ("battery.cold", "battery.empty", "battery.bypass", "provider.target"):
+        trace = data[case]
+        payload, = returned(trace, "worker_reply")
+        target = thermo.fixture("target")
+        assert trace["native_starts"] == payload["fO2_solve_count"] == sum(
+            name == "equilibrate_tp" for name, _ in target["calls"])
+        raw = dict(target["calls"])["get_dictionary_of_affinities"]
+        assert returned(trace, "get_dictionary_of_affinities")[-1] == routes.exact(raw)
+        sentinel = next(k for k, (v, _) in raw.items() if v == 999999.0)
+        phase = dict(dict(payload["phase_affinities"]["map"])[sentinel]["map"])
+        assert phase["state"] == "zero_affinity_sentinel"
+        assert phase["affinity_J"] == routes.exact(0.0)
+        assert payload["activity_coefficients"]["map"]
+        assert returned(trace, "equilibrate")[0]["status"] == "ok"
+        assert returned(trace, "loaded")
+    crash = data["backend.crash"]
+    assert returned(crash, "exit") == returned(crash, "reaped") == [17]
+    assert "EngineWorkerDied" in returned(crash, "error")
+    assert not dict(crash["result"][0]["map"])["available"]
+    missing = data["backend.missing"]
+    assert returned(missing, "missing") and not returned(missing, "bootstrap")
+    assert dict(missing["result"]["map"])["error"] == "ImportError"
+    absent = data["backend.missing_artifact"]
+    assert returned(absent, "missing_artifact") and not returned(absent, "loaded")
+    assert "ThermoEngine dylibs missing" in dict(absent["result"]["map"])["message"]
+    reuse = data["backend.reuse"]
+    assert len(returned(reuse, "health_check")) == 2
+    assert len(returned(reuse, "probe")) == len(returned(reuse, "_equilibrate_in_process")) == 1
+    assert returned(reuse, "start")[0]
+    conversions = [e for e in reuse["events"] if e.get("call") == "wt_to_mol_oxide"]
+    array = dict(conversions[0]["args"]["tuple"][0]["map"])
+    assert array["type"] == "ndarray" and array["dtype"] == "float64"
+    assert array["shape"]["tuple"] == [len(smoke["order"])]
+    reads = returned(reuse, "read")
+    assert reads and all(read["retained"] for read in reads)
+    assert len(set(returned(reuse, "operation"))) == len(thermo.POINTS)
+    assert all(e["operation"] for e in reuse["events"] if e.get("call") == "decrementInstanceCountOfPhase")
+    assert len(returned(reuse, "bootstrap")) == 1
+    assert len(reuse["result"]) == len(thermo.POINTS)
+    assert data["backend.reverse"]["result"] == reuse["result"][::-1]
+    pure = data["compilation.pure"]
+    assert not pure["native_starts"]
+    assert pure["result"]["formula"] == thermo.fixture("forsterite")["formula"]
+    series = data["backend.solid"]
+    for name, result in zip(thermo.points("backend.solid"), series["result"], strict=True):
+        expected = thermo.fixture(name)
+        if "raised" in expected:
+            assert dict(result["map"])["error"] == expected["raised"][0]
+        else:
+            assert result["status"] == "ok"
+    assert routes.exact({"nonfinite": "nan"}) in returned(series, "get_property_of_phase")
+    solids = [row for row in returned(series, "worker_reply")
+              if row["solver_converged"] and "Liquid" not in row["phases_present"]["tuple"]]
+    assert len(solids) == 4
+    for solid in solids:
+        assert solid["phases_present"]["tuple"]
+        assert not solid["activity_coefficients"]["map"]
+        assert solid["liquid_fraction"] == routes.exact(0.0)
+    first, second, third = data["backend.nonconverged"]["result"]
+    assert first == second and dict(first["map"])["error"] == "ThermoEngineFO2OmittedError"
+    assert third == reuse["result"][0]
+    for case, error in (("exception", "ThermoEngineNotConvergedError"),
+                        ("after_timeout_success", "ThermoEngineTimeoutError"),
+                        ("after_timeout_timeout", "ThermoEngineTimeoutError")):
+        trace = data["backend." + case]
+        first, second = trace["result"]
+        assert dict(first["map"]) == {"error": error, "available": True}
+        twice = case == "after_timeout_timeout"
+        assert second == (first if twice else reuse["result"][0])
+        if case.startswith("after_timeout"):
+            count = 2 if twice else 1
+            assert len(returned(trace, "stalled")) == count
+            assert returned(trace, "worker_gone_on_timeout") == [True] * count
+            assert len(returned(trace, "bootstrap")) == len(returned(trace, "start")) == 2
+            assert [e["typed_cause"] for e in trace["events"] if e.get("raised") == "equilibrate"] == [
+                te.ThermoEngineTimeoutCause.WARM_CALL_EQUILIBRIUM_TIMEOUT.value] * count
 
 
 def assert_vaporock(data):
@@ -271,6 +393,90 @@ def flip_last_bit(value):
     return struct.unpack(">d", struct.pack(">Q", bits ^ 1))[0]
 
 
+def changed_worker(model_name, activity_converter, *, case, log, change):
+    transport, identity = thermo.bootstrap(model_name, activity_converter, case=case, log=log)
+    if change == "te_target":
+        solve = transport._solve_imposed_fO2
+        # Pin to the first captured echo so the same trial stream is consumed.
+        fixed, = next(value for name, value in thermo.fixture("target")["calls"] if name == "redox_state")
+
+        @wraps(solve)
+        def ignore_target(**kwargs):
+            kwargs["target_fO2_log"] = fixed
+            return solve(**kwargs)
+
+        transport._solve_imposed_fO2 = ignore_target
+        return transport, identity
+
+    duplicate = change == "te_extra"
+    if duplicate:
+        fixture = thermo.fixture
+
+        def extra_reply(point):
+            data = fixture(point)
+            calls = data["calls"]
+            i = next(i for i, (name, _) in enumerate(calls) if name == "equilibrate_tp")
+            calls.insert(i, calls[i])
+            return data
+
+        thermo.fixture = extra_reply
+
+    construct = transport._new_melts_model
+
+    def changed_model():
+        model = construct()
+        if change == "te_extra":
+            trial = model.equilibrate_tp
+
+            @wraps(trial)
+            def twice(*args, **kwargs):
+                nonlocal duplicate
+                if duplicate:
+                    duplicate = False
+                    trial(*args, **kwargs)
+                return trial(*args, **kwargs)
+
+            model.equilibrate_tp = twice
+            return model
+        read = model.get_dictionary_of_affinities
+
+        def affinities(root, sort=True):
+            rows = read(root, sort=sort)
+            return {name: (0.0 if value == 999999.0 else value, formula)
+                    for name, (value, formula) in rows.items()}
+
+        model.get_dictionary_of_affinities = affinities
+        return model
+
+    transport._new_melts_model = changed_model
+    return transport, identity
+
+
+def change_thermoengine(change, monkeypatch):
+    if change in ("te_sentinel", "te_extra", "te_target"):
+        monkeypatch.setattr(thermo, "bootstrap", partial(changed_worker, change=change))
+        return
+    equilibrate = te.ThermoEngineTransport.equilibrate
+
+    @wraps(equilibrate)
+    def changed(*args, **kwargs):
+        payload = equilibrate(*args, **kwargs)
+        if change == "te_mu":
+            components = next(iter(payload.chem_potentials.values()))["components"]
+            key = next(iter(components))
+            components[key] = flip_last_bit(components[key])
+        elif change == "te_phase":
+            assert payload.phases_present
+            return replace(payload, phases_present=payload.phases_present[1:])
+        elif change == "te_notice":
+            notices = list(payload.warnings)
+            notices.remove(next(w for w in notices if w.startswith("SR15:")))
+            return replace(payload, warnings=tuple(notices))
+        return payload
+
+    monkeypatch.setattr(te.ThermoEngineTransport, "equilibrate", changed)
+
+
 def change_vaporock(change, monkeypatch):
     if change == "vr_latch":
         monkeypatch.setattr(vaporock, "_handle_vaporock_request", ignore_latch)
@@ -372,6 +578,13 @@ def no_slot(timeout_s):
 
 
 @pytest.mark.parametrize("change, location", [
+    ("te_mu", "equilibrate.chem_potentials"),
+    ("te_phase", "counters.stores"),
+    ("te_sentinel", "worker_reply.phase_affinities"),
+    ("te_extra", "native_starts"),
+    ("te_target", "args.tuple[0].Fe"),
+    ("te_notice", "equilibrate.warnings"),
+    ("te_key", "engine_cache_key.bytes"),
     ("vr_row", "_call_vaporock.O"),
     ("vr_pressure", "_call_vaporock.Na.f64"),
     ("vr_zero", "_call_vaporock.Ni.f64"),
@@ -406,7 +619,9 @@ def test_detects_production_change(change, location, tmp_path, monkeypatch, caps
             "evidence": "gate.success"}.get(change, "battery.cold")
 
     engine = "vaporock" if change.startswith("vr_") else "magemin"
-    if change.startswith("vr_crash_"):
+    if change.startswith("te_"):
+        engine = "thermoengine"
+    elif change.startswith("vr_crash_"):
         case = "pool.crash"
     elif engine == "vaporock" and change != "vr_key":
         case = "pool.mismatch" if change == "vr_latch" else "direct.success"
@@ -463,7 +678,7 @@ def test_detects_production_change(change, location, tmp_path, monkeypatch, caps
             return absent(connection, key[:-1] + bytes([key[-1] ^ 1]))
 
         monkeypatch.setattr(engine_cache, "_definitely_absent", changed_lookup)
-    elif change in ("key", "vr_key"):
+    elif change in ("key", "vr_key", "te_key"):
         key = engine_cache.engine_cache_key
 
         def changed_key(engine_id, chem_version, request):
@@ -471,6 +686,8 @@ def test_detects_production_change(change, location, tmp_path, monkeypatch, caps
             return value[:-1] + bytes([value[-1] ^ 1])
 
         monkeypatch.setattr(engine_cache, "engine_cache_key", changed_key)
+    elif engine == "thermoengine":
+        change_thermoengine(change, monkeypatch)
     elif engine == "vaporock":
         change_vaporock(change, monkeypatch)
     elif change == "retry":
@@ -503,6 +720,16 @@ def test_detects_production_change(change, location, tmp_path, monkeypatch, caps
     assert case in output and location in output and " != " in output
     if change == "evidence":
         assert "<fingerprint>" in output and "evidence-unavailable" in output
+    if change in ("te_extra", "te_target"):
+        original, mutated = (json.loads(path.read_text())[case] for path in (before, after))
+        assert len(returned(mutated, "request")) == 1
+        assert returned(original, "request") == returned(mutated, "request")
+
+        def trials(trace):
+            return [e for e in trace["events"] if e.get("call") == "equilibrate_tp" and not e["smoke"]]
+
+        baseline = trials(original)
+        assert trials(mutated) == (baseline[:1] + baseline if change == "te_extra" else baseline)
     if change == "start":
         starts = json.loads(before.read_text())[case]["native_starts"]
         assert f"{starts} != {starts + 1}" in output
