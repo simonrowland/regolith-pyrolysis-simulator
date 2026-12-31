@@ -3519,7 +3519,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         phi = (self._melt_redox_liquid_fraction_factor(T_K, gate_authority=gate)
                if gate is not None else float(self._melt_redox_temperature_shift_is_liquid(
                    T_K, gate_authority=gate)))
-        liquid = phi > 0 and not _no_admissible_liquidus_authority(self, gate, T_K)
+        # A positive liquid share extends exchange below the liquidus only
+        # down to the Kress floor. Below it use the same frozen settlement
+        # as the no-outflow gate, even if the curve still has phi > 0.
+        liquid = (
+            phi > 0
+            and self.melt.temperature_C >= KRESS91_LIQUID_CALIBRATION_MIN_T_C
+            and not _no_admissible_liquidus_authority(self, gate, T_K)
+        )
         band = kress91_temperature_band_case(self.melt.temperature_C)
         allowed = (
             capacity > OXYGEN_RESERVOIR_NOOP_MOL
