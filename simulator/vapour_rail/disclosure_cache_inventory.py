@@ -557,6 +557,14 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "carries_disclosure": False,
         "how": 'Keys on source_id and returns the parsed v1 extract mapping. That mapping is source text, not a vapour-law disclosure, so a hit cannot carry a notice.',
     },
+    'lru:simulator/battery/score.py:_openimcc_redox_metadata': {
+        "path": 'simulator/battery/score.py',
+        "line": 11447,
+        "kind": 'lru',
+        "name": '_openimcc_redox_metadata',
+        "carries_disclosure": False,
+        "how": 'Pure loader or identity digest. It never evaluates a vapour law, so a cached value cannot carry a disclosure.',
+    },
     'lru:simulator/battery/score.py:_printed_run_inputs': {
         "path": 'simulator/battery/score.py',
         "line": 21694,
