@@ -81,3 +81,17 @@ def test_chromium_request_counts_each_cr_atom_once(chromium):
     assert "CrO" not in moles
     # Four Cr atoms per 98 Si atoms give two Cr2O3 per 98 SiO2.
     assert moles["Cr2O3"] / moles["SiO2"] == pytest.approx(2 / 98)
+
+
+def test_liquid_chromium_activity_reaches_imposed_split():
+    pytest.importorskip("openimcc")
+    from simulator.battery import score
+    from simulator.battery.enums import Engine
+
+    context = score.load_score_context(sources=("pretorius-muan-1992",))
+    row = next(o for key, o in context.observations.items() if "tii_r02_cro1_5_activity" in key)
+    comparison = score.fusion_comparison_reference(row, engine=Engine.OPENIMCC)
+    assert comparison.value.point == row.value.point ** 2
+    residual, _ = score.compile_residual(row, Engine.OPENIMCC, context=context)
+    assert residual.numeric is not None, residual.refusal
+    assert any("Cr(II)/Cr(III) split at" in n.reason for n in residual.notices)

@@ -6128,6 +6128,10 @@ def _fusion_comparison_reference_with_verdict(
 
         comparison = _dimer_activity_reference(reference, identity, standard_state)
         parent = comparison.identity.species.formula
+        if engine is Engine.OPENIMCC and parent == "Cr2O3":
+            # Trace activity eligibility depends on the selected melt.
+            # Let the activity request check it after the formula change.
+            return comparison, None
         if engine is not None and not _engine_reports_formula(engine.value, parent)[0]:
             return reference, None
         return comparison, None
