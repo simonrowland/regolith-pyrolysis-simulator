@@ -575,5 +575,78 @@ def test_demaria_table_8_locator_pin() -> None:
     _record_demaria_table_8_pin()
 
 
+def test_norris_table_5_6_pins_cite_their_own_run_and_cell() -> None:
+    extract = EXTRACTS_DIR / "norris-2016-trace-volatility-thesis.yaml"
+    document = yaml.safe_load(extract.read_text(encoding="utf-8"))
+    pins = [
+        sample
+        for sample in document["fidelity_samples"]
+        if ".observations[norris_2016_table5_6_" in sample.get("path", "")
+    ]
+    assert len(pins) == 160
+    pins_by_observation: dict[str, dict] = {}
+    for sample in pins:
+        path_match = re.fullmatch(
+            r"species\.([A-Z][a-z]?)\.observations\[([^\]]+)\]\."
+            r"values\.residue_ppm",
+            sample["path"],
+        )
+        assert path_match is not None, sample["path"]
+        element, observation_id = path_match.groups()
+        assert observation_id not in pins_by_observation
+        pins_by_observation[observation_id] = sample
+        assert sample["locator"]["column"] == element
+    assert len(pins_by_observation) == 160
+
+    corpus_root = Path(os.environ.get("REGOLITH_CORPUS_ROOT", DEFAULT_CORPUS_ROOT))
+    locator = pins[0]["locator"]
+    source = _source_file(
+        locator["source_path"],
+        [corpus_root, LEGACY_CORPUS_ROOT],
+        document["source_id"],
+    )
+    if source is None:
+        pytest.skip("Norris Table 5.6 text source is not mounted")
+    lines = source.read_text(encoding="utf-8").splitlines()
+    for observation_id, sample in pins_by_observation.items():
+        path_match = re.fullmatch(
+            r"species\.([A-Z][a-z]?)\.observations\[([^\]]+)\]\."
+            r"values\.residue_ppm",
+            sample["path"],
+        )
+        assert path_match is not None, sample["path"]
+        element, pinned_id = path_match.groups()
+        assert pinned_id == observation_id
+        locator = sample["locator"]
+        assert "table" not in locator, locator
+        line_ranges = _line_ranges(locator["line_range"])
+        assert len(line_ranges) == 1 and line_ranges[0][0] == line_ranges[0][1]
+        line_number = line_ranges[0][0]
+        line_fields = lines[line_number - 1].split()
+        note_match = re.fullmatch(
+            r"Table 5\.6, run (F\d{3})", locator.get("note", "")
+        )
+        assert note_match is not None, locator
+        run_id = note_match.group(1)
+        assert line_fields[0] == run_id, (locator, line_fields[0])
+        assert locator.get("column") == element
+        assert observation_id.endswith(f"_run_{run_id.lower()}")
+
+        header = next(
+            line
+            for line in reversed(lines[: line_number - 1])
+            if line.lstrip().startswith("Experiment")
+        )
+        columns = re.findall(r"\b([A-Z][a-z]?)\s+\1\s+\(σ\)", header)
+        assert element in columns, (locator, header)
+        column_index = columns.index(element)
+        assert Decimal(line_fields[1 + 2 * column_index]) == Decimal(
+            str(sample["value"])
+        )
+        assert Decimal(line_fields[2 + 2 * column_index]) == Decimal(
+            str(sample["uncertainty_value_as_published"])
+        )
+
+
 def test_lamoreaux_page_pins() -> None:
     _record_lamoreaux_page_pins()

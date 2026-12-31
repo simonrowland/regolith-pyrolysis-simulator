@@ -974,6 +974,74 @@ def test_norris_2016_table_5_7_migrates_all_retention_rows_with_conditions(
         if observation.source_id == "norris-2016-trace-volatility-thesis"
         and observation.locator.table == "5.7"
     ]
+    norris_rows = [
+        observation
+        for observation in result.observations.values()
+        if observation.source_id == "norris-2016-trace-volatility-thesis"
+    ]
+    time_series_rows = [
+        observation for observation in norris_rows
+        if observation.locator.table == "5.6"
+    ]
+    assert len(time_series_rows) == 160
+    assert len(norris_rows) == 224
+    assert {
+        str(observation.locator.note or "").partition("row=")[2].partition(";")[0]
+        for observation in time_series_rows
+    } == {
+        "F006", "F007", "F008", "F010", "F012", "F013", "F014",
+        "F015", "F018", "F019",
+    }
+    assert len({observation.experiment_id for observation in time_series_rows}) == 10
+    assert {observation.admission.status.value for observation in time_series_rows} == {
+        "rejected"
+    }
+    extract = yaml.safe_load(
+        (REPO_ROOT / "data/literature/extracts/norris-2016-trace-volatility-thesis.yaml")
+        .read_text(encoding="utf-8")
+    )
+    pinned_measurements: dict[str, dict[str, Decimal]] = {}
+    for pin in extract["fidelity_samples"]:
+        match = re.fullmatch(
+            r"species\.[A-Z][a-z]?\.observations\[([^\]]+)\]\."
+            r"values\.residue_ppm",
+            pin.get("path", ""),
+        )
+        if match is None or "norris_2016_table5_6_" not in match.group(1):
+            continue
+        pinned_measurements[match.group(1)] = {
+            "residue_ppm": Decimal(str(pin["value"])),
+            "sigma": Decimal(str(pin["uncertainty_value_as_published"])),
+        }
+    assert len(pinned_measurements) == 160
+    assert all(
+        set(pins) == {"residue_ppm", "sigma"}
+        for pins in pinned_measurements.values()
+    )
+    refusal_reason = (
+        "Measured concentrations are retained as data but not scored until the "
+        "stirred-crucible boundary is defined."
+    )
+    assert {observation.admission.reason for observation in time_series_rows} == {
+        refusal_reason
+    }
+    for observation in time_series_rows:
+        pin_id = observation.observation_id.split("::", 1)[-1]
+        pins = pinned_measurements[pin_id]
+        assert observation.value.kind is ValueKind.POINT
+        assert observation.value.point == pins["residue_ppm"]
+        assert observation.uncertainty.kind is UncertaintyKind.PRINTED
+        assert observation.uncertainty.verbatim == {
+            "kind": "standard_deviation",
+            "value": str(pins["sigma"]),
+            "units": "µg.g−1",
+            "verbatim": str(pins["sigma"]),
+            "confidence_level": "not_stated",
+            "basis": (
+                "Table 5.6 labels the adjacent sigma column σ; "
+                "confidence level is not stated."
+            ),
+        }
     # Independently transcribed from the rendered Table 5.7, physical p.232 /
     # folio 202: pairs are FM, printed sigma, in log fO2 order -7,-9,-11,-13.
     printed = {
@@ -1056,12 +1124,12 @@ def test_norris_2016_table_5_7_migrates_all_retention_rows_with_conditions(
         assert definition == "concentration_retention"
         assert record["concentration_basis"] == "mole_fraction_single_cation_oxide"
         assert record["quote"] == (
-            "final concentration of the trace element divided by the initial concentration"
+            "ratio of the measured final trace-element concentration to its starting value"
         )
         assert record["page"] == 201
         assert (located.locator.page, located.locator.published_page) == (231, 201)
         assert record["concentration_basis_quote"] == (
-            "concentration values are expressed as mole fraction single cation oxide"
+            "mole fractions of oxides with one cation per formula unit"
         )
         assert record["concentration_basis_locator"] == {
             "page": 232, "pdf_page_index": 231, "published_page": 202, "equation": "5.1",
