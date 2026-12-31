@@ -728,7 +728,11 @@ def test_real_provider_partition_changes_across_two_ticks_on_both_paths(
             "terminal.oxygen_melt_offgas_vented_to_vacuum"
         )
 
+        refreshed_surface_pO2_bar.clear()
         sim.step()
+        if finite_headspace_enabled and _tick:
+            # The next passive exchange opens with the preceding stock.
+            assert refreshed_surface_pO2_bar[0] == pytest.approx(retained / PA_PER_BAR)
         from tests.chemistry.test_condensation_green_pins import (
             deterministic_gate_payload,
         )

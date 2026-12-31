@@ -17757,6 +17757,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         if o2_bubbler_refusal is not None:
             self._last_o2_bubbler_diagnostic = o2_bubbler_refusal
             return self._make_snapshot()
+        # Release the wall lock before passive exchange. The previous
+        # 416.008 Pa SiO-hour wall leaves 415.972 Pa O2 in the volume.
+        # Keep the cover for any gas without a carried stock reading.
+        from simulator.overhead import clear_hour_wall_oxygen, store_hour_wall_oxygen_partial_Pa
+
+        clear_hour_wall_oxygen(self.melt)
+        previous = self._surface_backpressure_diagnostic
+        if previous.get('regime') != 'crown_capture':
+            self._surface_backpressure_partials_Pa.update(previous.get('retained_partials_Pa', {}))
         self._last_condensed_by_stage_species_delta = {}
         self._last_wall_deposit_by_segment_species_delta = {}
         self._last_impurity_delta = {}
@@ -17881,12 +17890,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._surface_equilibrium_species_records = []
         # Seed the first sink walk with pre-hour stock. Coupled hours
         # replace this lock with the solved partial before routing.
-        from simulator.overhead import (
-            clear_hour_wall_oxygen,
-            store_hour_wall_oxygen_partial_Pa,
-        )
-
-        clear_hour_wall_oxygen(self.melt)
         opening_mol = self.atom_ledger.physical_mol_by_account("process.overhead_gas")
         store_hour_wall_oxygen_partial_Pa(
             self.melt,
