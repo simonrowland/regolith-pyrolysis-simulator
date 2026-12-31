@@ -8681,6 +8681,32 @@ def _empty_wall_reaction_booking() -> dict[str, Any]:
     }
 
 
+def _book_wall_leg(booking, leg):
+    booking.setdefault("reaction_legs", []).append(leg)
+    surface = leg["surface"]
+    account = leg.get("account")
+    stage_key = leg.get("stage_key")
+    products = leg["products_mol"]
+    if surface == "wall":
+        account_products = booking["wall_products_mol_by_account"].setdefault(
+            str(account), {},
+        )
+        for product, mol in products.items():
+            account_products[product] = account_products.get(product, 0.0) + mol
+        booking["wall_oxygen_debit_mol"] += leg["oxygen_debit_mol"]
+        booking["wall_oxygen_credit_mol"] += leg["oxygen_credit_mol"]
+    else:
+        baffle = booking["baffle_products_mol"]
+        by_stage = booking["baffle_products_mol_by_stage"].setdefault(
+            str(stage_key), {},
+        )
+        for product, mol in products.items():
+            baffle[product] = baffle.get(product, 0.0) + mol
+            by_stage[product] = by_stage.get(product, 0.0) + mol
+        booking["baffle_oxygen_debit_mol"] += leg["oxygen_debit_mol"]
+        booking["baffle_oxygen_credit_mol"] += leg["oxygen_credit_mol"]
+
+
 def _assign_declared_wall_capture(
     species: str,
     captured_mol: float,
@@ -8864,28 +8890,9 @@ def _keep_declared_wall_deposit(
     if legs:
         booking = bookings.setdefault(species, _empty_wall_reaction_booking())
         for leg in legs:
-            booking.setdefault("reaction_legs", []).append({
+            _book_wall_leg(booking, {
                 **leg, "surface": surface, "stage_key": stage_key, "account": account,
             })
-            products = leg["products_mol"]
-            if surface == "wall":
-                account_products = booking["wall_products_mol_by_account"].setdefault(
-                    str(account), {},
-                )
-                for product, mol in products.items():
-                    account_products[product] = account_products.get(product, 0.0) + mol
-                booking["wall_oxygen_debit_mol"] += leg["oxygen_debit_mol"]
-                booking["wall_oxygen_credit_mol"] += leg["oxygen_credit_mol"]
-            else:
-                baffle = booking["baffle_products_mol"]
-                by_stage = booking["baffle_products_mol_by_stage"].setdefault(
-                    str(stage_key), {},
-                )
-                for product, mol in products.items():
-                    baffle[product] = baffle.get(product, 0.0) + mol
-                    by_stage[product] = by_stage.get(product, 0.0) + mol
-                booking["baffle_oxygen_debit_mol"] += leg["oxygen_debit_mol"]
-                booking["baffle_oxygen_credit_mol"] += leg["oxygen_credit_mol"]
     kept_mol = max(0.0, captured_mol - unbooked_mol) if legs else 0.0
     return kept_mol * molar_mass, oxygen_mol
 

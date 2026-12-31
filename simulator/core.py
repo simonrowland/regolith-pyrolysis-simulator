@@ -2094,6 +2094,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._last_melt_redox_liquid_fraction_diagnostic = {}
         self._native_fe_vapor_residual_capacity_mol_this_hr = None
         self._rump_expectation_warnings = []
+        self._overhead_o2_supply_limited = []
         self._last_shuttle_refusal_diagnostic = {}
         self._shuttle_refusal_history = []
         self._last_c4_refusal_diagnostic = {}
