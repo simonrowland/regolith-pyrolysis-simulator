@@ -15205,12 +15205,17 @@ def test_demaria_partial_alkalis_do_not_become_a_complete_composition(
                 del point["point_conditions"]
                 del point["composition_role"]
     partial = _migrate_real_extract(tmp_path / "partial", name, extract_doc=doc)
-    for prefix in prefixes:
+    for prefix, count, has_chromium in zip(prefixes, (6, 14), (False, True), strict=True):
         bound, related = (
             [obs for key, obs in result.observations.items() if prefix in key]
             for result in (complete, partial)
         )
-        assert len(bound) == len(related) > 0
+        assert len(bound) == len(related) == count
+        # Only the 12065 bulk assay includes Cr2O3.
+        assert all(
+            ("Cr2O3" in dict(obs.identity.composition.value.components)) == has_chromium
+            for obs in bound
+        )
         assert all(obs.identity.composition.is_value for obs in bound)
         assert all(
             any(
