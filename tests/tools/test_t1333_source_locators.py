@@ -552,6 +552,19 @@ def test_norris_table_5_6_pins_cite_their_own_run_and_cell() -> None:
         if ".observations[norris_2016_table5_6_" in sample.get("path", "")
     ]
     assert len(pins) == 160
+    pins_by_observation: dict[str, dict] = {}
+    for sample in pins:
+        path_match = re.fullmatch(
+            r"species\.([A-Z][a-z]?)\.observations\[([^\]]+)\]\."
+            r"values\.residue_ppm",
+            sample["path"],
+        )
+        assert path_match is not None, sample["path"]
+        element, observation_id = path_match.groups()
+        assert observation_id not in pins_by_observation
+        pins_by_observation[observation_id] = sample
+        assert sample["locator"]["column"] == element
+    assert len(pins_by_observation) == 160
 
     corpus_root = Path(os.environ.get("REGOLITH_CORPUS_ROOT", DEFAULT_CORPUS_ROOT))
     locator = pins[0]["locator"]
@@ -563,13 +576,15 @@ def test_norris_table_5_6_pins_cite_their_own_run_and_cell() -> None:
     if source is None:
         pytest.skip("Norris Table 5.6 text source is not mounted")
     lines = source.read_text(encoding="utf-8").splitlines()
-    for sample in pins:
+    for observation_id, sample in pins_by_observation.items():
         path_match = re.fullmatch(
-            r"species\.([A-Z][a-z]?)\.observations\[([^\]]+)\]\.values",
+            r"species\.([A-Z][a-z]?)\.observations\[([^\]]+)\]\."
+            r"values\.residue_ppm",
             sample["path"],
         )
         assert path_match is not None, sample["path"]
-        element, observation_id = path_match.groups()
+        element, pinned_id = path_match.groups()
+        assert pinned_id == observation_id
         locator = sample["locator"]
         assert "table" not in locator, locator
         line_ranges = _line_ranges(locator["line_range"])
@@ -593,12 +608,11 @@ def test_norris_table_5_6_pins_cite_their_own_run_and_cell() -> None:
         columns = re.findall(r"\b([A-Z][a-z]?)\s+\1\s+\(σ\)", header)
         assert element in columns, (locator, header)
         column_index = columns.index(element)
-        values = sample["value"]
         assert Decimal(line_fields[1 + 2 * column_index]) == Decimal(
-            str(values["element_concentration_ug_g"])
+            str(sample["value"])
         )
         assert Decimal(line_fields[2 + 2 * column_index]) == Decimal(
-            str(values["sigma_element_concentration_ug_g_as_published"])
+            str(sample["uncertainty_value_as_published"])
         )
 
 
