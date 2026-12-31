@@ -8438,6 +8438,12 @@ def test_unruled_band_gating_notice_still_voids_preserved_apparatus_band(
     assert residual.refusal is None
     assert residual.numeric is not None
     assert residual.numeric.decision_band is None
+    assert all(
+        row["n"] == 0 for row in score_module.headline_rows(
+            [residual], tier=score_module.ALL_NUMERIC_TIER,
+            engines=(Engine.INTERNAL_ANALYTICAL,),
+        )
+    )
     expected_strata = (FLAGGED_STRATUM_UNVERIFIED_APPARATUS,)
     if kind is NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG:
         expected_strata += (FLAGGED_STRATUM_CATALOGUE_COMPOSITION,)

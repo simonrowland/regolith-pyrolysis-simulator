@@ -10511,6 +10511,16 @@ def _cell_oxygen_not_modelled_notice(
     )
 
 
+def is_quoted_evidence(row: Residual | Mapping[str, object]) -> bool:
+    """A quotation carries the original measurement, not an independent error."""
+    notices = row.notices if isinstance(row, Residual) else row.get("notices") or ()
+    for notice in notices:
+        reason = notice.reason if isinstance(notice, Notice) else notice.get("reason")
+        if reason in ("evidence_class:quoted_attributed", "evidence_class:quoted_unattributed"):
+            return True
+    return False
+
+
 def _evidence_class_notice(
     quantity: Quantity | None, observation: Observation
 ) -> Notice:
@@ -29513,7 +29523,7 @@ def flagged_stratum_rows(
 
     groups = defaultdict(_FlaggedStats)
     for residual in residuals:
-        if residual.rail is None or residual.numeric is None:
+        if residual.rail is None or residual.numeric is None or is_quoted_evidence(residual):
             continue
         engine = _engine_of(residual)
         numeric = residual.numeric
@@ -29636,26 +29646,11 @@ def _all_numeric_fact(
         not rail
         or not isinstance(numeric, Mapping)
         or row.get("status") == ResidualStatus.EXCLUDED.value
-    ):
-        return None
-    quantity = _residual_key_quantity(row.get("key"))
-    strata = _flagged_payload_strata(row)
-    # The catalogue supplies a melt assay, not the measured gas pressure.
-    # With no band, log10(predicted Pa / observed Pa) still describes the
-    # measurement. Count it only as flagged, never credit the quoted copy.
-    if (
-        quantity == Quantity.P_PARTIAL.value
-        and row.get("status") == ResidualStatus.NO_BAND.value
-        and numeric.get("decision_band") is None
-        and FLAGGED_STRATUM_CATALOGUE_COMPOSITION in strata
-    ):
-        if not _reference_has_measured_evidence(
-            observation, exclusions=row.get("exclusions")
-        ):
-            return None
-    elif (
-        point_error_eligible(row.get("status"))
-        and _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
+        or is_quoted_evidence(row)
+        or (
+            point_error_eligible(row.get("status"))
+            and _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
+        )
     ):
         return None
     if value is None:
@@ -29669,13 +29664,13 @@ def _all_numeric_fact(
     return _AllNumericFact(
         rail=rail,
         engine=engine,
-        quantity=quantity,
+        quantity=_residual_key_quantity(row.get("key")),
         operation=str(numeric.get("operation") or ""),
         unit=str(numeric.get("unit") or ""),
         value=value,
         status=str(row.get("status") or ""),
         score_eligible=bool(row.get("score_eligible")),
-        strata=strata,
+        strata=_flagged_payload_strata(row),
         source_id=_all_numeric_source_id(str(row.get("reference") or ""), observation),
         certified=certified,
     )
@@ -31647,7 +31642,7 @@ def flagged_stratum_payloads(
     engine_names = {engine.value for engine in engines}
     for row in rows:
         numeric = row.get("numeric")
-        if not isinstance(numeric, Mapping):
+        if not isinstance(numeric, Mapping) or is_quoted_evidence(row):
             continue
         rail = str(row.get("rail") or "")
         if not rail:
@@ -32321,6 +32316,7 @@ class _ScorePayloadAccumulator:
         if (
             isinstance(numeric, Mapping)
             and rail
+            and not is_quoted_evidence(row)
             and (not self.engine_names or engine in self.engine_names)
         ):
             dex = (

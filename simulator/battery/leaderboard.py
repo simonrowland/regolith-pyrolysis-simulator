@@ -31,6 +31,7 @@ from simulator.battery.score import (
     _flagged_payload_strata,
     _median_rms_from_float64,
     _reference_from_metric,
+    is_quoted_evidence,
     is_store_stamp_payload,
 )
 from simulator.battery.reality_panel import (
@@ -1185,7 +1186,7 @@ def _leaderboard_with_panel_report(
                     and float(temperature) > temperature_filter["max"]
                 ):
                     continue
-        if not point_error_eligible(row.get("status")):
+        if not point_error_eligible(row.get("status")) or is_quoted_evidence(row):
             continue
         scored_row = _scored_leaderboard_row(
             row,

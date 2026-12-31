@@ -178,6 +178,21 @@ def _hero_report() -> dict[str, object]:
     }
 
 
+@pytest.mark.parametrize("label", ["quoted_attributed", "quoted_unattributed"])
+def test_quotation_is_not_ranked_or_pooled(monkeypatch, label):
+    direct = _residual("direct")
+    quoted = _residual("quoted", predicted=1000)
+    quoted["notices"] = [
+        {"kind": NoticeKind.FIGURE_ONLY.value, "reason": f"evidence_class:{label}"}
+    ]
+    rows = [direct, quoted]
+    _patch_archive_catalog(monkeypatch, rows)
+    for level in ("row", "group"):
+        assert leaderboard_module.leaderboard(rows, level=level)["rows"] == (
+            leaderboard_module.leaderboard([direct], level=level)["rows"]
+        )
+
+
 def test_rows_rank_page_and_filter_by_engine_and_feedstock(monkeypatch) -> None:
     rows = [
         _residual("fe-two", predicted=100.0),
