@@ -82,6 +82,12 @@ def _absolute_errors(errors: list[str]) -> list[str]:
     return [e for e in errors if "absolute/machine-local path refused" in e]
 
 
+def _load_extract_for_readonly_scan(path: Path):
+    """Use libyaml for corpus-wide scans while preserving safe-load semantics."""
+    loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+    return yaml.load(path.read_text(encoding="utf-8"), Loader=loader)
+
+
 @pytest.mark.parametrize("form", sorted(_forms(ABS)))
 def test_validate_extract_document_refuses_every_spelling(form: str) -> None:
     doc = yaml.safe_load(_text(form, ABS))
@@ -103,6 +109,33 @@ def test_relative_docs_private_source_path_is_refused() -> None:
     assert len(errors) == 1
     assert "source_path" in errors[0]
     assert "docs-private path refused" in errors[0]
+
+
+@pytest.mark.parametrize(
+    "extraction_extra",
+    [
+        f"  source_path: {ABS}\n",
+        r'  source_path: "/opt/probe/regolith-corpus/raw/probe\u002fprobe.pdf"'
+        "\n",
+        "  source_path: >-\n"
+        "    /opt/probe/regolith-corpus/raw/probe/\n"
+        "    probe.pdf\n",
+        "  corpus_tables: [tables/probe/t1.csv, "
+        "/opt/probe/regolith-corpus/raw/probe/t2.csv]\n",
+    ],
+    ids=("plain", "quoted-escape", "folded", "list"),
+)
+def test_absolute_path_scalar_mutations_are_refused(extraction_extra: str) -> None:
+    doc = yaml.safe_load(
+        _TEMPLATE.format(
+            extraction_extra=extraction_extra,
+            locator="{page: 1, table: '1'}",
+        )
+    )
+    errors = _absolute_errors(
+        vle.validate_extract_document(doc, expected_source_id="probe")
+    )
+    assert errors, "the YAML scalar mutation must remain visible to the validator"
 
 
 def test_corpus_text_source_path_validates_clean() -> None:
@@ -149,7 +182,7 @@ def test_repo_extracts_carry_no_absolute_path_values() -> None:
     assert len(files) > 200
     offenders: list[str] = []
     for path in files:
-        doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+        doc = _load_extract_for_readonly_scan(path)
         offenders.extend(vle._absolute_path_value_errors(doc, path.name))
     assert offenders == [], "\n".join(offenders[:20])
 
@@ -158,7 +191,7 @@ def test_repo_extracts_carry_no_private_path_values() -> None:
     """Whole tree uses the same key owner and parsed walk as the hard gate."""
     offenders: list[str] = []
     for path in vle.discover_extracts():
-        doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+        doc = _load_extract_for_readonly_scan(path)
         offenders.extend(vle._private_path_value_errors(doc, path.name))
     assert offenders == [], "\n".join(offenders[:20])
 
@@ -300,7 +333,7 @@ def test_path_value_keys_match_the_extract_tree() -> None:
     """
     acc: dict[str, list[str]] = {}
     for path in vle.discover_extracts():
-        _string_values_by_key(yaml.safe_load(path.read_text(encoding="utf-8")), acc)
+        _string_values_by_key(_load_extract_for_readonly_scan(path), acc)
     def is_prose(value: str) -> bool:
         return bool(re.search(r"\s", value))
 
