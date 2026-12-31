@@ -422,9 +422,12 @@ def test_migrated_activity_ranges_score_each_primary_once(monkeypatch):
                     assert_reprint_refusal(row, observations[row.reference], "excluded")
             # The 57 distinct primaries retain their own source uncertainties.
             primary_rows = [row for row in rows if row.reference not in targets]
+            # Updated OpenIMCC Na2O activities fall inside the printed bands
+            # at 1373 K row 10 and 1473 K row 7 of the 1999 primary table.
+            primary_matches = 2 if engine is Engine.OPENIMCC else 1
             assert Counter(row.status for row in primary_rows) == {
-                ResidualStatus.MATCH: 1,
-                ResidualStatus.MISMATCH: 38,
+                ResidualStatus.MATCH: primary_matches,
+                ResidualStatus.MISMATCH: 39 - primary_matches,
                 ResidualStatus.NO_BAND: 18,
             }
             for row in primary_rows:
@@ -434,10 +437,10 @@ def test_migrated_activity_ranges_score_each_primary_once(monkeypatch):
             if context is before:
                 assert all(row.status is ResidualStatus.NO_BAND for row in independent)
             else:
-                matches = 1 if engine is Engine.OPENIMCC else 0
+                # The independent 1557 K Na2O row now exceeds its printed band.
                 assert Counter(row.status for row in independent) == Counter({
-                    ResidualStatus.MATCH: matches,
-                    ResidualStatus.MISMATCH: 17 - matches,
+                    ResidualStatus.MATCH: 0,
+                    ResidualStatus.MISMATCH: 17,
                     ResidualStatus.NO_BAND: 12,
                 })
                 # The headline filters apparatus-flagged banded rows. Only

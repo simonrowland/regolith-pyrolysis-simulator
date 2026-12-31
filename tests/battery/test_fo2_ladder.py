@@ -1390,11 +1390,13 @@ def test_steurer_effusion_row_has_a_numeric_internal_residual() -> None:
         context=context,
     )
     assert residual.numeric is not None, residual.refusal
-    # Was 0.105089 dex under OpenIMCC 66ec4a3d. The measured SiO2(l) heat capacity
-    # (Richet, Bottinga & Tequi 1984) replaced the constant-Cp JANAF continuation
-    # in the pO2 closure; restoring only that row gives 0.104944 dex.
+    # No printed oxygen pressure. At 3000 K the effusion balance uses
+    # OpenIMCC vapour above the 1950 K switch. The updated melt model
+    # changes solved pO2 (9195.87 to 9460.56 Pa) and predicted SiO.
+    # At fixed observation, delta log10(p_SiO / observed) is the package's
+    # +0.01679 dex shift in log10(p_SiO) from the 0.098927 dex pin.
     assert float(residual.numeric.value) == pytest.approx(
-        0.09892713497480812, abs=1e-12
+        0.11571657846819378, abs=1e-12
     )
     assert any(
         notice.origin == "fo2_ladder"
