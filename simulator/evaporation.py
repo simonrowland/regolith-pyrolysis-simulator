@@ -1585,6 +1585,14 @@ class EvaporationMixin:
         balance_flux.update_totals()
         return balance_flux
 
+    def _oxide_vapour_flows_mol_s(self, flux):
+        flows = {}
+        for sp, kg in flux.species_kg_hr.items():
+            if kg > 0:
+                formula = resolve_species_formula(sp, self.species_formula_registry)
+                flows[sp] = kg / (3600 * formula.molar_mass_kg_per_mol())
+        return flows
+
     def _surface_backpressure_vector_for_flux(
         self,
         flux: EvaporationFlux,
@@ -1603,11 +1611,7 @@ class EvaporationMixin:
             if exchange.pressure is None:
                 model = self.overhead_model
                 # Only the oxide flux draws FeO. Native metal is already partitioned.
-                flows = {}
-                for sp, kg in flux.species_kg_hr.items():
-                    if kg > 0:
-                        formula = resolve_species_formula(sp, self.species_formula_registry)
-                        flows[sp] = kg / (3600 * formula.molar_mass_kg_per_mol())
+                flows = self._oxide_vapour_flows_mol_s(flux)
                 exchange.high = exchange.iron_limit(flows)
                 carrier, _ = model._resolve_surface_carrier_flow(self.melt, None)
                 if carrier:

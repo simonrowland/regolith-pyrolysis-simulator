@@ -219,9 +219,13 @@ def test_short_credit_errors(monkeypatch):
         _settle(sim, .25)
 
 
-def test_c0_pump_cannot_scale_flux_with_active_exchange(monkeypatch):
+@pytest.mark.parametrize("release", [False, True])
+def test_c0_pump_scales_exchange(monkeypatch, release):
+    from simulator.accounting import resolve_species_formula
+
     sim, exchange = _opening(monkeypatch)
     sim.melt.campaign = CampaignPhase.C0
+    sim.campaign_mgr.campaigns["C0"] = {"max_hold_hr": 24.}
     monkeypatch.setattr(sim, "_update_temperature", lambda: None)
     monkeypatch.setattr(sim, "_get_equilibrium", lambda: None)
     monkeypatch.setattr(sim, "_apply_native_fe_saturation_split", lambda **kw: None)
@@ -230,8 +234,20 @@ def test_c0_pump_cannot_scale_flux_with_active_exchange(monkeypatch):
     monkeypatch.setattr(sim, "_calculate_surface_closed_evaporation", lambda equilibrium: flux)
     monkeypatch.setattr(sim, "_apply_c0_bakeout", lambda **kw: dict(provider_status="ok", pump_scale=.5))
     monkeypatch.setattr(sim, "_c0_pipe_capacity_kg_hr", lambda inlet: 1.)
-    with pytest.raises(AccountingError, match="C0.*0.02.*0.01.*active.*exchange"):
-        sim.step()
+    # FeO -> Fe + 1/2 O2. Halving the Fe rate halves the O2 supply.
+    mass = resolve_species_formula("Fe", sim.species_formula_registry).molar_mass_kg_per_mol()
+    gas = .01 / mass / 2
+    exchange.low = -1.
+    pressure = .001 if release else 10.
+    exchange.accept(exchange.net(pressure, 2 * gas / 3600)[1])
+    assert exchange.uptake < 0 if release else exchange.uptake > gas
+    sim.step()
+    assert exchange.uptake == pytest.approx(0. if release else gas)
+    assert sim.condensation_model._wall_oxygen_budget_mol() == pytest.approx(gas if release else 0.)
+    kind = "melt_o2_release_outlet_limited" if release else "melt_o2_stock_limited"
+    assert any(n["kind"] == kind and "upper bound" in n["message"]
+               for n in sim._redox_source_notices_this_hr)
+    assert sim.atom_ledger.assert_balanced()
 
 
 @pytest.mark.parametrize("fixed", [False, True])

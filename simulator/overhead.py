@@ -1614,6 +1614,7 @@ class _MeltOxygenExchange:
     uptake: float = 0.
     pressure: float | None = None
     limited: str | None = None
+    c0_capped: bool = False
 
     def __bool__(self):
         return self.coefficient > 0.

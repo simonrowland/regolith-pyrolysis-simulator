@@ -3534,6 +3534,30 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             phi=phi,
         )
 
+    def _surface_inlet_o2_mol(self):
+        surface_diag = dict(
+            getattr(self, '_surface_backpressure_diagnostic', {}) or {}
+        )
+        carrier_flow, _defaulted = self.overhead_model._resolve_surface_carrier_flow(
+            self.melt,
+            surface_diag.get('carrier_molar_flow_mol_s'),
+        )
+        carrier_flow = max(0.0, float(carrier_flow or 0.0))
+        same_hour_inlet_o2_mol = 0.0
+        if carrier_flow > 0.0:
+            cover = self.overhead_model.surface_cover_partials_Pa(self.melt)
+            carrier_gas = str(
+                surface_diag.get('carrier_gas')
+                or self._resolve_condensation_carrier_gas()
+            )
+            same_hour_inlet_o2_mol = (
+                self.overhead_model._surface_inlet_oxygen_flow_mol_s(
+                    cover, carrier_flow, carrier_gas,
+                )
+                * 3600.0
+            )
+        return same_hour_inlet_o2_mol
+
     def _settle_outflow_oxygen(self, same_hour_inlet_o2_mol: float) -> None:
         from engines.builtin.evaporation_transition import _NUMERICAL_FLOOR_KG
         from engines.builtin.fe_redox_respeciation import NOOP_MOL
@@ -3584,7 +3608,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._redox_source_notices_this_hr.append({
                 'kind': exchange.limited,
                 'solved_uptake_mol': uptake, 'applied_uptake_mol': applied,
-                'message': ('Release uses spare capacity at zero exchange. '
+                'message': ('The C0 cap raises interface pressure above the solved value. '
+                            'Evaporation is an upper bound.'
+                            if exchange.c0_capped else
+                            'Release uses spare capacity at zero exchange. '
                             'Falling metal flow may allow slightly more release.'
                             if diagnostic.get('outlet_limited') else
                             'Available iron or oxygen limits melt exchange.'),
@@ -18101,6 +18128,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             lock=True,
         )
         self._outflow_exchange = self._open_outflow_oxygen() if surface_outflow else None
+        exchange = self._outflow_exchange
+        # The fixed-flow fallback subtracts its FeO draw from high in place.
+        opening_high = exchange.high if exchange else None
         evap_flux = evaporation_flux_for_campaign_hour(
             evaporation_campaign=evaporation_campaign,
             host=self,
@@ -18154,12 +18184,20 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # Ruling A: C0 joint release (ordinary gas plus solid-host gas)
         # is capped this step. Outside C0 this leaves the flux alone.
         evap_flux = self._cap_c0_joint_release_to_pipe_capacity(evap_flux)
-        if self._outflow_exchange and evap_flux.total_kg_hr != solved_kg_hr:
-            raise AccountingError(
-                f"C0 capacity scaling changed solved evaporation from {solved_kg_hr} "
-                f"to {evap_flux.total_kg_hr} kg/h with active melt oxygen exchange "
-                f"(coefficient={self._outflow_exchange.coefficient})"
+        if exchange and evap_flux.total_kg_hr != solved_kg_hr:
+            # Held-back oxide supplies neither metal nor O2. At the solved
+            # pressure, clip demand to stock + inlet + scaled q and the FeO
+            # left after scaled evaporation. A full pipe cannot take release.
+            balance = self._surface_backpressure_source_flux(evap_flux)
+            q = balance.species_kg_hr.get('O2', 0.) / OXYGEN_MOLAR_MASS_KG_PER_MOL
+            exchange.high = opening_high
+            exchange.spare = 0.
+            exchange.c0_capped = True
+            _, trial = exchange.net(
+                exchange.pressure, q / 3600, self._surface_inlet_o2_mol() / 3600,
+                self._oxide_vapour_flows_mol_s(evap_flux),
             )
+            exchange.accept(trial)
         overhead_flux = evap_flux
         inlet_flux = self._c0_capped_transport_inlet(evap_flux)
         self._commit_pending_subsolidus_release()
@@ -18231,49 +18269,29 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # pN2,in; the pressure ratio is dimensionless and mol/s * 3600 s/h
         # gives mol for this one-hour step. Sanity: 0.01 mol/s with a 1/10
         # inlet pressure ratio contributes 3.6 mol O2/h.
-        surface_diag = dict(
-            getattr(self, '_surface_backpressure_diagnostic', {}) or {}
-        )
-        carrier_flow, _defaulted = self.overhead_model._resolve_surface_carrier_flow(
-            self.melt,
-            surface_diag.get('carrier_molar_flow_mol_s'),
-        )
-        carrier_flow = max(0.0, float(carrier_flow or 0.0))
-        same_hour_inlet_o2_mol = 0.0
-        if carrier_flow > 0.0:
-            cover = self.overhead_model.surface_cover_partials_Pa(self.melt)
-            carrier_gas = str(
-                surface_diag.get('carrier_gas')
-                or self._resolve_condensation_carrier_gas()
+        same_hour_inlet_o2_mol = self._surface_inlet_o2_mol()
+        if same_hour_inlet_o2_mol > 0.0:
+            self.atom_ledger.load_external_mol(
+                'process.overhead_gas',
+                {OXYGEN_SPECIES: same_hour_inlet_o2_mol},
+                source='same-hour carrier inlet oxygen',
+                material_origin='reagent',
             )
-            same_hour_inlet_o2_mol = (
-                self.overhead_model._surface_inlet_oxygen_flow_mol_s(
-                    cover, carrier_flow, carrier_gas,
-                )
-                * 3600.0
+            # Premise: the existing counter is external O2 retained from
+            # earlier hours, and this load adds a new commanded inlet.
+            # Algebra: E' = min(E + I, N_O2), where E and inlet I are mol
+            # O2 and N_O2 is live overhead O2 mol. The cap keeps external
+            # inventory within physical inventory; I=0 or N_O2=0 adds no
+            # external share. This prevents a later bleed from classifying
+            # commanded inlet oxygen as product O2.
+            overhead_o2_mol = self.atom_ledger.physical_mol_by_account(
+                'process.overhead_gas'
+            ).get(OXYGEN_SPECIES, 0.0)
+            self._o2_bubbler_external_o2_in_overhead_mol = min(
+                self._o2_bubbler_external_o2_overhead_mol()
+                + same_hour_inlet_o2_mol,
+                max(0.0, float(overhead_o2_mol or 0.0)),
             )
-            if same_hour_inlet_o2_mol > 0.0:
-                self.atom_ledger.load_external_mol(
-                    'process.overhead_gas',
-                    {OXYGEN_SPECIES: same_hour_inlet_o2_mol},
-                    source='same-hour carrier inlet oxygen',
-                    material_origin='reagent',
-                )
-                # Premise: the existing counter is external O2 retained from
-                # earlier hours, and this load adds a new commanded inlet.
-                # Algebra: E' = min(E + I, N_O2), where E and inlet I are mol
-                # O2 and N_O2 is live overhead O2 mol. The cap keeps external
-                # inventory within physical inventory; I=0 or N_O2=0 adds no
-                # external share. This prevents a later bleed from classifying
-                # commanded inlet oxygen as product O2.
-                overhead_o2_mol = self.atom_ledger.physical_mol_by_account(
-                    'process.overhead_gas'
-                ).get(OXYGEN_SPECIES, 0.0)
-                self._o2_bubbler_external_o2_in_overhead_mol = min(
-                    self._o2_bubbler_external_o2_overhead_mol()
-                    + same_hour_inlet_o2_mol,
-                    max(0.0, float(overhead_o2_mol or 0.0)),
-                )
         # Re-solve on the committed inlet before Kress. The wall lock
         # keeps the staged hourly credit out of the pressure calculation.
         surface_partials_Pa = self._surface_backpressure_vector_for_flux(
