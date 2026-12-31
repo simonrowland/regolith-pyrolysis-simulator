@@ -100,8 +100,10 @@ def test_h200_film_and_downstream_feedback(batch_orders):
                      ) + .01 * MOLAR_MASS["N2"] / 1000 == pytest.approx(.00035, rel=1e-10)
 
 
-def test_drawdown_and_crown():
-    model = OverheadGasModel({"conductance_kg_s": .001 * .032 / 3600})
+def test_drawdown_and_crown(monkeypatch):
+    model = OverheadGasModel()
+    # A constant C=V/(RT hour) gives one residence time at all pressures.
+    monkeypatch.setattr(model, "_outlet_conductance", lambda *a, **kw: (1.e-5 / 3600, "fixed"))
     stock, feed = model._drawdown(.001, 1.e-5, T, .032)
     assert stock == pytest.approx(1 - math.exp(-1))
     assert stock + feed == pytest.approx(1.)
@@ -168,13 +170,14 @@ def _duct(model, command, flow, declared=None):
 
     melt = MeltState(temperature_C=2200.)
     cover = {"N2": command}
+    flows = flow if isinstance(flow, dict) else {"O2": flow}
 
     def trial(p):
         return model.surface_backpressure_partials(
-            EvaporationFlux(species_kg_hr={"O2": flow * 3.6 * MOLAR_MASS["O2"]}),
+            EvaporationFlux(species_kg_hr={s: q * 3.6 * MOLAR_MASS[s] for s, q in flows.items()}),
             melt, CondensationTrain(), cover_partials_Pa=cover,
             partial_pressure_guess_Pa={"O2": p - command},
-            declared_escape_conductance_mol_s_Pa=declared, sink_pressures_Pa={"O2": 0.},
+            declared_escape_conductance_mol_s_Pa=declared, sink_pressures_Pa={s: 0. for s in flows},
         )
 
     result = model.solve_fixed_flux_total_pressure(
@@ -248,11 +251,7 @@ def test_stock_with_inlet_obeys_rating():
         "process.overhead_gas", {"O2": 300.}, source="test", material_origin="feedstock",
     )
     transport = sim._surface_transport(FiniteCapacity(1.26))
-    opening = 300 * MOLAR_MASS["O2"] / 1000 - .001
-    x = 1.26 / opening
-    expected = opening * (1 - math.exp(-x)) + .001 * (1 - (1 - math.exp(-x)) / x)
-    assert transport.swallowed_flux_kg_hr == pytest.approx(expected)
-    assert transport.swallowed_flux_kg_hr <= 1.26
+    assert transport.swallowed_flux_kg_hr == pytest.approx(1.26)
 
 
 def test_x02_h176_iron(batch_orders):
@@ -310,7 +309,13 @@ def test_recorded_film_flags():
         )
         row = build_per_hour_summary(sim, sim._make_snapshot())
         assert "dilute_film_limit_exceeded" in row["surface_backpressure_flags"]
-        assert sim._surface_backpressure_diagnostic["dilute_film_limit_exceeded"]["ratio"] > 1
+        metadata = row["vapour_batch_summary"]["metadata"]
+        assert metadata["dilute_film_limit_exceeded"]["ratio"] > 1
+        if sweep:
+            notice = metadata["cover_pressure_not_held"]
+            assert notice["solved_Pa"] > notice["commanded_Pa"] == 20
+            assert notice["molar_flow_mol_s"] > .01
+            assert notice == sim._surface_backpressure_diagnostic["cover_pressure_not_held"]
 
 
 def test_missing_reaction_order_refused():
@@ -320,3 +325,116 @@ def test_missing_reaction_order_refused():
     del record["p_o2_exponent"]
     with pytest.raises(OverheadConfigurationError, match="oxygen reaction order"):
         OverheadGasModel._surface_equilibrium_pressure_Pa(record, 90.)
+
+
+def test_mixed_duct_sonic():
+    from simulator.overhead import OverheadConfigurationError
+
+    model = OverheadGasModel()
+    flows = {"Fe": .05, "SiO": .05}
+    declared = dict.fromkeys(flows, .01)
+    model._equipment_kg_s = 21.6 / 3600
+    p = _duct(model, 0., flows, declared)
+    mass = (MOLAR_MASS["Fe"] + MOLAR_MASS["SiO"]) / 2000
+    assert p * _sonic_conductance(math.pi * .06**2, T, mass) == pytest.approx(.1, rel=1e-10)
+    model._equipment_kg_s = 14.4 / 3600
+    with pytest.raises(OverheadConfigurationError, match="no_finite_root"):
+        _duct(model, 0., flows, declared)
+
+
+def test_short_tube_flag():
+    result = _sweep(OverheadGasModel(), 20., .003740 * 3600)
+    assert "molecular_long_tube_extrapolation" in result["conductance_state"]["flags"]
+
+
+def test_live_pressure_drawdown():
+    model = OverheadGasModel()
+    model.pipe_diameter_m = .007
+    beta = 1 / (GAS_CONSTANT * T)
+    removed, _ = model._drawdown(1500 * beta, beta, T, .031998)
+    assert removed == pytest.approx(.7633, abs=.00005)
+
+
+@pytest.mark.parametrize("sweep", [False, True])
+def test_opening_stock_shares_outlet(sweep):
+    from simulator.thermal_train import FiniteCapacity
+    from tests.test_overhead_accounting import _c4_crown_simulator, _prepare_c3_duct_hour
+
+    sim = _prepare_c3_duct_hour(_c4_crown_simulator())
+    sim._configure_overhead_headspace(headspace_config={
+        "enabled": True, "volume_m3": 1., "temperature_offset_K": 0.,
+        "downstream_pressure_bar": 0. if sweep else .01,
+    })
+    sim.melt.temperature_C = 2200.
+    beta = 1 / (GAS_CONSTANT * T)
+    opening = (1000 if sweep else 999) * beta
+    feed = 0. if sweep else .5 * beta
+    sim._surface_backpressure_partials_Pa = {"O2": 1001.}
+    sim._surface_backpressure_diagnostic = {
+        "balance_flux_kg_hr": {"O2": feed * .031998},
+        "carrier_molar_flow_mol_s": .01 if sweep else 0.,
+        "carrier_gas": "N2",
+    }
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas", {"O2": opening + feed}, source="test", material_origin="feedstock",
+    )
+    transport = sim._surface_transport(FiniteCapacity(1.008720), {"O2": opening})
+    if sweep:
+        sweep_out = 36 - sim._surface_sweep_mol["N2"]
+        assert sweep_out * .028014 + transport.swallowed_flux_kg_hr <= 1.008720 + 1e-12
+    else:
+        assert transport.swallowed_flux_kg_hr == 0.
+    sim._dispatch_overhead_bleed(effective_transport_capacity=transport)
+    retained = sim._overhead_holdup_mol().get("O2", 0.)
+    vented = sim.atom_ledger.mol_by_account("terminal.oxygen_melt_offgas_stored").get("O2", 0.)
+    assert retained + vented == pytest.approx(opening + feed, rel=1e-12)
+    assert vented == pytest.approx(transport.outflow_mol["O2"], rel=1e-12)
+
+
+def test_drawdown_resolution_and_shared_limits(monkeypatch):
+    from scipy import integrate
+
+    model = OverheadGasModel()
+    beta = 1 / (GAS_CONSTANT * T)
+    original = integrate.solve_ivp
+    outlet = model._outlet_conductance
+
+    def checked(p, down, temperature, mass, kn, **kwargs):
+        c, law = outlet(p, down, temperature, mass, kn, **kwargs)
+        q = c * (p - down)
+        area = math.pi * (model.pipe_diameter_m / 2)**2
+        assert q <= _sonic_conductance(area, temperature, mass) * p * (1 + 1e-14)
+        assert q * mass <= kwargs["rating"] * (1 + 1e-14)
+        return c, law
+
+    monkeypatch.setattr(model, "_outlet_conductance", checked)
+    for diameter in (.001, .007, .12):
+        model.pipe_diameter_m = diameter
+        for pressure in (1., 1000., 1500.):
+            stock = pressure * beta
+            for feed, rating in ((0., math.inf), (36., 1.008720), (36., math.inf)):
+                def run():
+                    return model._drawdown(stock, beta, T, .031998, feed_mol=feed,
+                                           feed_mass=.028014, rating=rating / 3600)
+
+                once = run()
+                with monkeypatch.context() as patch:
+                    patch.setattr(integrate, "solve_ivp", lambda *a, **kw: original(*a, **kw, max_step=.25))
+                    refined = run()
+                assert refined == pytest.approx(once, rel=1e-9, abs=0.)
+                old, new = once
+                assert old * stock * .031998 + new * feed * .028014 <= rating + 1e-12
+                assert 0 <= old <= 1 and 0 <= new <= 1
+
+
+def test_steady_stock_unchanged():
+    from simulator.condensation import _knudsen_number
+
+    model = OverheadGasModel()
+    beta = 1 / (GAS_CONSTANT * T)
+    for p in (1., 100., 1000.):
+        c, _ = model._outlet_conductance(p, 0., T, .031998, _knudsen_number(p, T, .12))
+        stock = p * beta
+        feed = c * p * 3600
+        old, new = model._drawdown(stock, beta, T, .031998, feed_mol=feed)
+        assert stock * (1 - old) + feed * (1 - new) == pytest.approx(stock, rel=1e-9)

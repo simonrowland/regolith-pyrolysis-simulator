@@ -3144,6 +3144,10 @@ def build_per_hour_summary(
             )
         if metadata:
             summary["vapour_batch_summary"]["metadata"] = metadata
+    notices = getattr(snapshot, "_surface_notices", None)
+    if notices:
+        batch = summary.setdefault("vapour_batch_summary", {})
+        batch["metadata"] = {**(batch.get("metadata") or {}), **_json_safe(notices)}
     overlay = dict(getattr(sim, "_last_vapour_batch_flux_overlay", {}) or {})
     if overlay:
         summary["vapour_batch_flux_overlay"] = _json_safe(overlay)

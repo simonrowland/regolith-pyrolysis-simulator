@@ -1594,6 +1594,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._melt_headspace_composition_mbar: Dict[str, float] = {}
         self._surface_backpressure_partials_Pa: Dict[str, float] = {}
         self._surface_backpressure_diagnostic: Dict[str, Any] = {}
+        self._surface_sweep_mol: Dict[str, float] = {}
 
         # --- Batch record ---
         self.record = BatchRecord()
@@ -1945,6 +1946,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._headspace_co2_dissociation_diagnostic = {}
         self._last_vapour_batch = None
         self._last_vapour_batch_report = None
+        self._surface_sweep_mol = {}
         self._last_vapour_batch_flux_overlay = {}
         self._last_vapour_batch_resolve_error = {}
         self._last_imcc_activity_shadow = {}
@@ -7462,35 +7464,43 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             else:
                 opening[sp] = min(amount, opening_mol.get(sp, 0.))
         feed = {sp: amount - opening[sp] for sp, amount in available.items()}
-        stock = math.fsum(opening.values())
-        incoming = math.fsum(feed.values())
+        # Sweep is external to the product ledger. Count both its retained
+        # moles and new feed in the same outlet, without crediting product.
+        sweep = self._surface_sweep_mol
+        carrier = diagnostic.get('carrier_gas') or 'N2'
+        supplied = 3600 * float(diagnostic.get('carrier_molar_flow_mol_s') or 0.)
+        stock = math.fsum(opening.values()) + math.fsum(sweep.values())
+        incoming = math.fsum(feed.values()) + supplied
         outflow = {}
         if stock or incoming:
-            # Freeze C at the larger of the opening and regulated stocks.
-            # For steady mixed exhaust C=q/P, including only the partials
-            # of ledger gases in both sums (the sweep is external). Thus
-            # 1 mol/s at 100 Pa gives .01 mol/(s Pa). At excess pressure
-            # use the open line. The common residence time makes both
-            # molar and mass flow interpolate between opening and feed.
-            steady = math.fsum(partials.get(sp, 0.) for sp in feed if feed[sp]) * mol_per_Pa
-            regulated = math.inf
-            if incoming and steady >= stock and steady and not crown:
-                regulated = incoming * mol_per_Pa / (steady * 3600)
-            basis = max(stock, steady if incoming else 0.) or incoming
-            mass = max(
-                math.fsum(self._overhead_holdup_species_kg(mix).values()) / n
-                for mix, n in ((opening, stock), (feed, incoming)) if n
-            )
+            old_kg = math.fsum(self._overhead_holdup_species_kg(opening).values())
+            old_kg += math.fsum(q * MOLAR_MASS[sp] / 1000 for sp, q in sweep.items())
+            new_kg = math.fsum(self._overhead_holdup_species_kg(feed).values())
+            if supplied:
+                new_kg += supplied * MOLAR_MASS[carrier] / 1000
+            if not crown:
+                model._flag_short_tube(diagnostic.setdefault('flags', []))
             initial_share, feed_share = model._drawdown(
-                basis, mol_per_Pa, temperature, mass, regulated=regulated,
-                rating=equipment / 3600 if equipment is not None else math.inf,
+                stock, mol_per_Pa, temperature, old_kg / stock if stock else 0.,
+                feed_mol=incoming, feed_mass=new_kg / incoming if incoming else 0.,
+                carrier=carrier, rating=equipment / 3600 if equipment is not None else math.inf,
                 crown_area=self.melt.melt_surface_area_m2 if crown else None,
             )
             for sp, amount in available.items():
                 outflow[sp] = opening[sp] * initial_share + feed[sp] * feed_share
                 if not crown:
                     partials[sp] = (amount - outflow[sp]) / mol_per_Pa
+            self._surface_sweep_mol = {
+                sp: n * (1 - initial_share) for sp, n in sweep.items() if initial_share < 1.
+            }
+            if supplied:
+                self._surface_sweep_mol[carrier] = (
+                    self._surface_sweep_mol.get(carrier, 0.) + supplied * (1 - feed_share)
+                )
             if not crown:
+                for sp in sweep.keys() | self._surface_sweep_mol.keys():
+                    partials[sp] = (self._surface_sweep_mol.get(sp, 0.) +
+                                    available.get(sp, 0.) - outflow.get(sp, 0.)) / mol_per_Pa
                 solved = max(solved, math.fsum(partials.values()))
                 diagnostic['partial_pressures_Pa'] = dict(partials)
         withdrawal = math.fsum(self._overhead_holdup_species_kg(outflow).values())
@@ -18020,6 +18030,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         diagnostic = dict(
             getattr(self, '_surface_backpressure_diagnostic', None) or {}
         )
+        snapshot._surface_notices = {
+            key: dict(diagnostic[key])
+            for key in ('cover_pressure_not_held', 'dilute_film_limit_exceeded')
+            if key in diagnostic
+        }
         snapshot.surface_backpressure_flags = [
             str(flag)
             for flag in list(diagnostic.get('flags') or [])

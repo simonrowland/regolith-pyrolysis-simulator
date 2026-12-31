@@ -2604,7 +2604,7 @@ class EvaporationMixin:
             excess_Pa = max(0.0, float(total_pressure_Pa) - cover_sum_Pa)
             anchor = conductance_species[0]
             guess = {anchor: excess_Pa} if excess_Pa > 0.0 else {}
-            return self.overhead_model.surface_backpressure_partials(
+            trial = self.overhead_model.surface_backpressure_partials(
                 EvaporationFlux(),
                 self.melt,
                 self.train,
@@ -2618,6 +2618,10 @@ class EvaporationMixin:
                 carrier_molar_flow_mol_s=0.0,
                 committed_overhead_mol=committed_overhead_mol,
             )
+
+            if trial.get('regime') != 'crown_capture':
+                trial['_duct_temperature_K'] = temperature_K
+            return trial
 
         flow_transform = (
             _inventory_coupled_carrier_flow
