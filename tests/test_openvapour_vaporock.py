@@ -1,0 +1,219 @@
+"""Replay the captured native outputs on both sides of an actual runner pipe."""
+
+from contextlib import closing
+import subprocess
+import sys
+
+import pytest
+
+from openvapour.engines import vaporock
+from openvapour.runner.failures import MissingProgram, NativeError, ProtocolError, StartupError
+from openvapour.runner.process import Runner
+from scripts.compare_engine_routes import exact
+from scripts.compare_vaporock import VAPOROCK_POINTS, replay_system, vaporock_fixture
+from simulator.melt_backend import vaporock as adapter
+
+
+CHILD = """
+import sys
+from openvapour.runner.process import serve
+from openvapour.engines import vaporock
+
+def bootstrap():
+    from pathlib import Path
+    from types import SimpleNamespace
+    from openvapour.install import verify
+    from scripts.compare_vaporock import replay_system
+
+    def identity(key, target, exe, *, solve=False):
+        assert key == 'vaporock' and not solve
+        assert target == exe.parents[2]
+        case = sys.argv[2]
+        System = replay_system(case, Path(sys.argv[3]))
+        if case == 'missing_method':
+            del System.set_melt_comp
+        if case in ('bad_reused', 'bad_fresh', 'flat', 'plain_list', 'bad_cell'):
+            class Modified(System):
+                def eval_gas_abundances(self, T, logfO2, P=1e-10, full_output=False, method='activity'):
+                    reused = self.last is not None
+                    result = super().eval_gas_abundances(T, logfO2, P, full_output, method)
+                    if case == 'bad_cell':
+                        del self.vapor
+                        rows = dict(result.iloc[:, 0].items())
+                        rows['Na(g)'] = None
+                        return rows
+                    table, ln_k, activity = result
+                    if case == 'flat':
+                        activity = activity.ravel()
+                    elif case == 'plain_list':
+                        ln_k, activity = None, activity.tolist()
+                    elif (case == 'bad_reused' and reused) or (case == 'bad_fresh' and self.number == 2):
+                        activity[1, 0] = float('nan')
+                        if reused:
+                            table.iloc[0, 0] += 1
+                    return table, ln_k, activity
+            System = Modified
+        sys.modules['vaporock'] = SimpleNamespace(System=System)
+        return 'test', 'fixture'
+
+    verify.identity = identity
+    return vaporock._bootstrap()
+
+serve(bootstrap, max_line_bytes=vaporock._LIMIT)
+"""
+
+
+def child(tmp_path, case, reuse=False, fingerprint="fixture"):
+    return Runner([sys.executable, "-c", CHILD, str(int(reuse)), case, tmp_path / "child"],
+                  engine_version="test", datafile_fingerprint=fingerprint)
+
+
+def request(point, full=True):
+    data = vaporock_fixture(*point)
+    return dict(composition_wt_pct=data["composition"], temperature_K=data["T"],
+                fO2_log=data["logfO2"], include_oxide_activities=full, requested_bar=0.25)
+
+
+@pytest.mark.parametrize("case", ["pool.success", "pool.nonfinite", "pool.mixed"])
+@pytest.mark.parametrize("full", [False, True])
+def test_exact_native_and_projected_values(tmp_path, case, full):
+    resource = dict(system_cls=replay_system(case, tmp_path / "old"))
+    with closing(child(tmp_path, case)) as runner:
+        for point in VAPOROCK_POINTS:
+            req = request(point, full)
+            expected = adapter._handle_vaporock_request(resource, req, None)
+            if case == "pool.nonfinite":
+                with pytest.raises(NativeError) as refusal:
+                    runner.call(req)
+                assert refusal.value.code == "no_finite_values"
+                reply = refusal.value.evidence[-1]
+            else:
+                reply = runner.call(req)
+            assert reply["P"] == "omitted" and reply["applied_bar"] == 1e-10
+            assert reply["requested_bar"] == req["requested_bar"]
+            data = vaporock_fixture(*point)
+            if full:
+                assert reply["axis"] == data["axis"]
+            else:
+                assert "axis" not in reply
+            if case == "pool.success":
+                assert exact(reply["rows"]) == exact(data["rows"])
+            if full:
+                for key in ("lnK", "activity"):
+                    assert exact(reply[key]) == exact(data[key])
+            actual = adapter._vaporock_worker_payload(reply, composition_wt_pct=req["composition_wt_pct"])
+            assert exact(actual) == exact(expected)
+    assert (tmp_path / "child").read_bytes() == (tmp_path / "old").read_bytes()
+
+
+@pytest.mark.parametrize("case", ["pool.success", "pool.mismatch"])
+def test_probe_and_persistent_latch(tmp_path, case):
+    resource = dict(system_cls=replay_system(case, tmp_path / "old"), reuse_system=True)
+    with closing(child(tmp_path, case, True)) as runner:
+        for index in range(22):
+            req = request(VAPOROCK_POINTS[index % len(VAPOROCK_POINTS)])
+            expected = adapter._handle_vaporock_request(resource, req, None)
+            reply = runner.call(req)
+            if index == 1 and case == "pool.mismatch":
+                assert reply["reused"]["rows"] == vaporock_fixture(*VAPOROCK_POINTS[0])["rows"]
+                assert reply["rows"] == vaporock_fixture(*VAPOROCK_POINTS[1])["rows"]
+            assert reply["reuse_equivalence_checks_done"] == resource.get("reuse_equivalence_checks_done", 0)
+            actual = adapter._vaporock_worker_payload(reply, composition_wt_pct=req["composition_wt_pct"])
+            assert exact(actual) == exact(expected)
+
+
+def test_startup_failures(tmp_path):
+    with pytest.raises(MissingProgram):
+        vaporock.solve({}, registry=tmp_path / "missing")
+    with pytest.raises(ProtocolError, match="identity"):
+        child(tmp_path, "pool.success", fingerprint="wrong")
+
+
+def test_invalid_registry(tmp_path):
+    registry = tmp_path / "engines.toml"
+    registry.write_text("[invalid")
+    with pytest.raises(StartupError) as error:
+        vaporock.start(registry=registry)
+    assert isinstance(error.value.__cause__, ValueError)
+
+
+def test_missing_system_method(tmp_path):
+    with pytest.raises(StartupError) as error:
+        child(tmp_path, "missing_method")
+    assert error.value.__cause__.native_type == "VapoRockIncompatibleAPI"
+
+
+@pytest.mark.parametrize("case, count", [("bad_reused", 1), ("bad_fresh", 2)])
+def test_failed_activity_does_not_advance_probe_or_latch(tmp_path, case, count):
+    with closing(child(tmp_path, case, True)) as runner:
+        runner.call(request(VAPOROCK_POINTS[0]))
+        with pytest.raises(NativeError) as error:
+            runner.call(request(VAPOROCK_POINTS[1]))
+        assert error.value.native_type == "VapoRockIncompatibleAPI"
+        assert "invalid MgO activity nan" in error.value.message
+        state = error.value.evidence[-1]
+        assert state["system_construct_count"] == count
+        assert state["reuse_equivalence_checks_done"] == 0
+        assert state["reuse_latched_fresh"] is False
+
+
+@pytest.mark.parametrize("case", ["flat", "plain_list"])
+def test_other_activity_shapes(tmp_path, case):
+    req = request(VAPOROCK_POINTS[0])
+    resource = dict(system_cls=replay_system("pool.success", tmp_path / "old"))
+    expected = adapter._handle_vaporock_request(resource, req, None)
+    with closing(child(tmp_path, case)) as runner:
+        reply = runner.call(req)
+    assert isinstance(reply["activity"][0], float) == (case == "flat")
+    assert ("lnK" in reply) == (case == "flat")
+    actual = adapter._vaporock_worker_payload(reply, composition_wt_pct=req["composition_wt_pct"])
+    assert exact(actual) == exact(expected)
+
+
+def test_unparseable_cell_without_pressure_axis(tmp_path):
+    point = VAPOROCK_POINTS[0]
+    req = request(point, False)
+    with closing(child(tmp_path, "bad_cell")) as runner:
+        reply = runner.call(req)
+    assert "axis" not in reply
+    table = {k: float(v["nonfinite"]) if isinstance(v, dict) else v
+             for k, v in vaporock_fixture(*point)["rows"]}
+    table["Na(g)"] = None
+    assert [k for k, _ in reply["rows"]] == list(table)
+    log_p, stats = adapter._serialize_log10_bar_pressures(table)
+    payload = adapter._vaporock_worker_payload(reply, composition_wt_pct=req["composition_wt_pct"])
+    assert exact(payload["log10_bar"]) == exact(log_p)
+    assert all(payload[k] == v for k, v in stats.items())
+
+
+def test_absent_table(tmp_path):
+    with closing(child(tmp_path, "pool.absent")) as runner:
+        with pytest.raises(NativeError) as absent:
+            runner.call(request(VAPOROCK_POINTS[0], False))
+        assert absent.value.code == "payload_absent"
+
+
+def test_bad_request_and_native_exception_leave_the_runner_usable(tmp_path):
+    req = request(VAPOROCK_POINTS[0], False)
+    with closing(child(tmp_path, "pool.exception")) as runner:
+        with pytest.raises(NativeError) as bad:
+            runner.call(dict(req, temperature_K=True))
+        assert bad.value.native_type == "ProtocolError"
+        with pytest.raises(NativeError) as error:
+            runner.call(req)
+        assert error.value.native_type == "ValueError"
+        assert error.value.evidence[-1]["system_construct_count"] == 1
+        assert runner.call(req)["system_construct_count"] == 2
+
+
+def test_import_is_dormant():
+    subprocess.run([sys.executable, "-c", """
+import sys
+def guard(event, args):
+    assert event not in ('subprocess.Popen', 'os.fork', 'os.posix_spawn')
+sys.addaudithook(guard)
+import openvapour
+import openvapour.engines.vaporock
+assert 'openvapour.runner.process' not in sys.modules
+assert not {'simulator', 'engines', 'vaporock', 'thermoengine', 'pandas', 'numpy'} & sys.modules.keys()
+"""], check=True)
