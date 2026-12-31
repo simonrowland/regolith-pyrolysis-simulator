@@ -789,6 +789,22 @@ def test_in_range_score_sends_the_ferric_split_and_not_fo2(monkeypatch) -> None:
         ),
         HAND,
     )
+    from unittest.mock import patch
+    from simulator.engine_pool import _EngineSlotUnavailable
+
+    with patch(
+        "simulator.battery.score._equilibrate_phase_assemblage",
+        autospec=True,
+        side_effect=_EngineSlotUnavailable("stalled"),
+    ), pytest.raises(_EngineSlotUnavailable):
+        predict_with_engine(Engine.ALPHAMELTS, observation)
+    with patch(
+        "simulator.battery.score._equilibrate_phase_assemblage",
+        autospec=True,
+        side_effect=TimeoutError("solve"),
+    ):
+        failed = predict_with_engine(Engine.ALPHAMELTS, observation)
+    assert failed.refusal_detail["reason"] == "engine_timeout"
     prediction = predict_with_engine(Engine.ALPHAMELTS, observation)
     assert prediction.execution.state is ExecutionState.PRODUCED
     # Echo of the ferric charge (SiO2 + FeO + Fe2O3), not a pure-SiO2 phase

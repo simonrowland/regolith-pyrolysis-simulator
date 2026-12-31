@@ -12,7 +12,6 @@ from engines.antoine import (
     _antoine_skip_reason_for_refusal,
     _antoine_skip_notices_for_omitted_species,
     _append_antoine_skip_notice,
-    _antoine_log10_pressure,
     _read_antoine_coefficients,
 )
 from simulator.chemistry.ellingham_thermo import (
@@ -371,6 +370,13 @@ class EquilibriumMixin:
         (see the shared SiO pressure owner).  [THERMO-8]
         """
         from simulator.melt_backend.base import EquilibriumResult
+        from simulator.chemistry.openvapour import (
+            _legacy_reference_pressure_Pa,
+            evaluate_gas_row_Pa,
+            gas_row_activity_exponent,
+            gas_row_range_warning,
+            gas_row_valid_range_K,
+        )
         from engines.builtin.vapor_pressure import (
             COEFF_BLOCK_ANTOINE,
             FIT_TARGET_PSEUDO_VAPOROCK,
@@ -382,12 +388,8 @@ class EquilibriumMixin:
             _is_noncertifying_pseudo_vapor_pressure_runtime,
             _liquid_oxide_standard_reaction_block,
             _metadata_value,
-            _o2_channel_term_and_potential,
-            _pow10_pressure_or_raise,
             _raise_invalid_antoine_coefficient,
             _range_tuple,
-            _require_finite_vapor_value,
-            _standard_reaction_pressure_Pa,
             _vapor_pressure_temperature_extrapolation_notice,
             physical_melt_dissociation_pO2_bar,
             reject_noncertifying_vapor_pressure_row,
@@ -398,10 +400,6 @@ class EquilibriumMixin:
             vapor_pressure_valid_range_K,
             warn_pseudo_vapor_pressure_fallback,
         )
-        from simulator.vapour_rail.channels import (
-            REACTION_PLANE_MELT_INTERFACE,
-        )
-
         refusal = _internal_analytical_control_refusal(
             self.melt.temperature_C,
             self.melt.p_total_mbar,
@@ -573,6 +571,15 @@ class EquilibriumMixin:
         melt_dissociation_pO2_bar, melt_pO2_clamped = (
             physical_melt_dissociation_pO2_bar(intrinsic_fO2_log)
         )
+        oxygen_channels_bar = {
+            "intrinsic_melt": melt_dissociation_pO2_bar,
+            "transport_headspace": pO2_bar,
+            "pO2": pO2_bar,
+        }
+        intrinsic_oxygen_channels_bar = {
+            **oxygen_channels_bar,
+            "pO2": melt_dissociation_pO2_bar,
+        }
         if melt_pO2_clamped:
             # b-148: do not feed the 1e300 float sentinel into mass action.
             warnings.append(
@@ -705,6 +712,7 @@ class EquilibriumMixin:
             gas_rail_rxn_early = _gas_rail_standard_reaction_block(sp_data)
             liquid_rxn_early = _liquid_oxide_standard_reaction_block(sp_data)
             coefficient_block: str | None = None
+            antoine: Mapping[str, Any] | None = None
             P_reference_Pa: float | None = None
             reconstructed_vapor_limit: dict[str, Any] | None = None
             compiled_reference_evaluator = None
@@ -762,7 +770,7 @@ class EquilibriumMixin:
                     )
                 if P_reference_Pa is None:
                     try:
-                        A, B, C = _read_antoine_coefficients(antoine)
+                        _read_antoine_coefficients(antoine)
                     except _AntoineCoefficientRefusal as exc:
                         if not _is_missing_antoine_intercept(exc):
                             _raise_invalid_antoine_coefficient(
@@ -834,23 +842,41 @@ class EquilibriumMixin:
                                     reason='metal_vapor_pressure_out_of_validated_range',
                                 ))
                             warnings.append(
-                                f"{species} metal Antoine fit extrapolated beyond "
-                                f"valid_range_K [{valid_low:g}, {valid_high:g}] at "
-                                f"{T_K:.3f} K"
+                                gas_row_range_warning(
+                                    species, "metal Antoine fit",
+                                    valid_low, valid_high, T_K,
+                                )
                             )
-                    if P_reference_Pa is None:
-                        log_P = _antoine_log10_pressure(A, B, C, T_K)
-                        P_reference_Pa = _pow10_pressure_or_raise(
-                            log_P,
-                            species=species,
-                            field="P_reference_Pa",
-                        )
                 else:
                     P_reference_Pa = float(
                         reconstructed_vapor_limit["pressure_Pa"]
                     )
+                if P_reference_Pa is None:
+                    # The base shared setup resolves the condensed metal
+                    # reference before any branch-specific activity skip.
+                    P_reference_Pa = _legacy_reference_pressure_Pa(
+                        sp_data,
+                        T_K,
+                        reference_pressure_Pa=None,
+                        reference_antoine=antoine,
+                        reference_pressure_policy="finite_float",
+                        species=species,
+                        reference_pressure_field="P_reference_Pa",
+                    )
             if fit_target == FIT_TARGET_STANDARD_REACTION:
-                assert P_reference_Pa is not None
+                assert P_reference_Pa is not None or antoine is not None
+                if P_reference_Pa is None:
+                    # The base resolved the reaction reference before the
+                    # low-activity omission check.
+                    P_reference_Pa = _legacy_reference_pressure_Pa(
+                        sp_data,
+                        T_K,
+                        reference_pressure_Pa=None,
+                        reference_antoine=antoine,
+                        reference_pressure_policy="finite_float",
+                        species=species,
+                        reference_pressure_field="P_reference_Pa",
+                    )
                 oxide_activity = melt_oxide_activity(
                     parent_oxide,
                     melt_account_mol,
@@ -869,31 +895,22 @@ class EquilibriumMixin:
                 # Lamoreaux & Hildenbrand 1984 Tables 2/4
                 # (DOI 10.1063/1.555706) supplies the liquid KO0.5 standard
                 # term; DeMaria 1971 Table 1 is held-out pO2 validation only.
-                activity_exponent = float(
-                    sp_data.get("oxide_activity_exponent", 1.0) or 1.0
-                )
-                P_effective_Pa = _require_finite_vapor_value(
-                    P_reference_Pa
-                    * max(oxide_activity.activity, 0.0) ** activity_exponent,
+                gas_evaluation = evaluate_gas_row_Pa(
+                    sp_data,
+                    T_K,
+                    activity_callback=lambda: oxide_activity.activity,
+                    oxygen_channels_bar=intrinsic_oxygen_channels_bar,
+                    reference_pressure_kind="antoine",
+                    reference_pressure_Pa=P_reference_Pa,
+                    oxygen_channel="pO2",
+                    reference_antoine=antoine,
+                    reference_pressure_field="P_reference_Pa",
                     species=species,
-                    field="P_effective_activity",
+                    activity_nonfinite_field="P_effective_activity",
+                    oxygen_nonfinite_field="P_effective_pO2",
                 )
-                pO2_exponent = float(sp_data.get("pO2_exponent", 0.0) or 0.0)
-                if pO2_exponent:
-                    # Melt-dissolved non-FeO oxide dissociation sees the
-                    # melt's oxygen chemical potential; headspace pO2 is only
-                    # the transport/backpressure channel.
-                    pO2_reference_bar = max(
-                        1e-30,
-                        float(sp_data.get("pO2_reference_bar", 1.0) or 1.0),
-                    )
-                    P_effective_Pa = _require_finite_vapor_value(
-                        P_effective_Pa
-                        * (melt_dissociation_pO2_bar / pO2_reference_bar)
-                        ** pO2_exponent,
-                        species=species,
-                        field="P_effective_pO2",
-                    )
+                P_reference_Pa = gas_evaluation.reference_pressure_Pa
+                P_effective_Pa = gas_evaluation.pressure_Pa
                 if P_effective_Pa > 1e-15:
                     vapor_pressures[species] = P_effective_Pa
                     source_label = vapor_pressure_source_label(
@@ -917,7 +934,7 @@ class EquilibriumMixin:
             if liquid_rxn is not None and fit_target != FIT_TARGET_STANDARD_REACTION:
                 antoine_liq = liquid_rxn.get("antoine", {}) or {}
                 try:
-                    A_l, B_l, C_l = _read_antoine_coefficients(antoine_liq)
+                    _read_antoine_coefficients(antoine_liq)
                 except _AntoineCoefficientRefusal as exc:
                     if not _is_missing_antoine_intercept(exc):
                         _raise_invalid_antoine_coefficient(
@@ -944,7 +961,7 @@ class EquilibriumMixin:
                     continue
                 if T_K <= 300.0:
                     continue
-                valid_liq = _range_tuple(liquid_rxn.get("valid_range_K"))
+                valid_liq = gas_row_valid_range_K(liquid_rxn, None)
                 if valid_liq is not None:
                     vlo, vhi = valid_liq
                     if T_K < vlo or T_K > vhi:
@@ -954,15 +971,24 @@ class EquilibriumMixin:
                             "rail": "liquid_oxide_standard_reaction",
                         }
                         warnings.append(
-                            f"{species} liquid-oxide standard reaction "
-                            f"extrapolated beyond valid_range_K "
-                            f"[{vlo:g}, {vhi:g}] at {T_K:.3f} K"
+                            gas_row_range_warning(
+                                species, "liquid-oxide standard reaction",
+                                vlo, vhi, T_K,
+                            )
                         )
-                log_P_liq = _antoine_log10_pressure(A_l, B_l, C_l, T_K)
-                P_reference_Pa = _pow10_pressure_or_raise(
-                    log_P_liq,
+                P_reference_Pa = None
+                # The base liquid-oxide rail evaluates P_ref before activity
+                # admission, preserving the typed failure and exact field.
+                P_reference_Pa = _legacy_reference_pressure_Pa(
+                    liquid_rxn,
+                    T_K,
+                    reference_pressure_Pa=None,
+                    reference_antoine=antoine_liq,
+                    reference_pressure_policy="finite_float",
                     species=species,
-                    field="P_reference_liquid_oxide_standard_reaction_Pa",
+                    reference_pressure_field=(
+                        "P_reference_liquid_oxide_standard_reaction_Pa"
+                    ),
                 )
                 oxide_activity = melt_oxide_activity(
                     parent_oxide,
@@ -977,37 +1003,23 @@ class EquilibriumMixin:
                     warnings.append(oxide_activity.warning)
                 activities[species] = oxide_activity.activity
                 activity_provenance[species] = oxide_activity.provenance()
-                activity_exponent = float(
-                    liquid_rxn.get("oxide_activity_exponent", 1.0) or 1.0
-                )
-                pO2_exponent = float(
-                    liquid_rxn.get("pO2_exponent", 0.0) or 0.0
-                )
-                pO2_reference_bar = max(
-                    1e-30,
-                    float(liquid_rxn.get("pO2_reference_bar", 1.0) or 1.0),
-                )
-                # t-571: O2 enters through channel #1 (owner-gated,
-                # envelope-clamped) — bit-identical linear form.
-                o2_term, o2_potential = _o2_channel_term_and_potential(
-                    pO2_exponent=pO2_exponent,
-                    pO2_bar=melt_dissociation_pO2_bar,
-                    pO2_reference_bar=pO2_reference_bar,
-                    temperature_K=T_K,
-                    reaction_plane=REACTION_PLANE_MELT_INTERFACE,
-                )
-                P_eq_raw, _af, _ps = _standard_reaction_pressure_Pa(
-                    P_reference_Pa=P_reference_Pa,
-                    oxide_activity_value=oxide_activity.activity,
-                    activity_exponent=activity_exponent,
-                    o2_term=o2_term,
-                    o2_potential=o2_potential,
-                )
-                P_effective_Pa = _require_finite_vapor_value(
-                    P_eq_raw,
+                gas_evaluation = evaluate_gas_row_Pa(
+                    liquid_rxn,
+                    T_K,
+                    activity_callback=lambda: oxide_activity.activity,
+                    oxygen_channels_bar=oxygen_channels_bar,
+                    reference_pressure_kind="antoine",
+                    reference_pressure_Pa=P_reference_Pa,
+                    oxygen_channel="intrinsic_melt",
+                    reference_antoine=antoine_liq,
+                    reference_pressure_field=(
+                        "P_reference_liquid_oxide_standard_reaction_Pa"
+                    ),
                     species=species,
-                    field="P_effective_liquid_oxide_standard_reaction",
+                    nonfinite_field="P_effective_liquid_oxide_standard_reaction",
                 )
+                P_reference_Pa = gas_evaluation.reference_pressure_Pa
+                P_effective_Pa = gas_evaluation.pressure_Pa
                 if P_effective_Pa > 1e-15:
                     vapor_pressures[species] = P_effective_Pa
                     source_label = (
@@ -1027,7 +1039,7 @@ class EquilibriumMixin:
             if gas_standard_rail and gas_rail_rxn is not None:
                 antoine_gas = gas_rail_rxn.get("antoine", {}) or {}
                 try:
-                    A_g, B_g, C_g = _read_antoine_coefficients(antoine_gas)
+                    _read_antoine_coefficients(antoine_gas)
                 except _AntoineCoefficientRefusal as exc:
                     if not _is_missing_antoine_intercept(exc):
                         _raise_invalid_antoine_coefficient(
@@ -1082,7 +1094,7 @@ class EquilibriumMixin:
                             reconstructed_vapor_limit
                         )
                 if reconstructed_vapor_limit is None:
-                    valid_gas = _range_tuple(gas_rail_rxn.get("valid_range_K"))
+                    valid_gas = gas_row_valid_range_K(gas_rail_rxn, None)
                     if valid_gas is not None:
                         vlo, vhi = valid_gas
                         if T_K < vlo or T_K > vhi:
@@ -1092,53 +1104,47 @@ class EquilibriumMixin:
                                 "rail": "gas_rail_standard_reaction",
                             }
                             warnings.append(
-                                f"{species} gas-rail liquid-oxide standard reaction "
-                                f"extrapolated beyond valid_range_K "
-                                f"[{vlo:g}, {vhi:g}] at {T_K:.3f} K"
+                                gas_row_range_warning(
+                                    species, "gas-rail liquid-oxide standard reaction",
+                                    vlo, vhi, T_K,
+                                )
                             )
-                    log_P_gas = _antoine_log10_pressure(A_g, B_g, C_g, T_K)
-                    P_reference_Pa = _pow10_pressure_or_raise(
-                        log_P_gas,
-                        species=species,
-                        field="P_reference_gas_rail_standard_reaction_Pa",
-                    )
+                    P_reference_Pa = None
                 else:
                     P_reference_Pa = float(
                         reconstructed_vapor_limit["pressure_Pa"]
                     )
-                activity_exponent = float(
-                    gas_rail_rxn.get("oxide_activity_exponent", 1.0) or 1.0
-                )
-                pO2_exponent = float(
-                    gas_rail_rxn.get("pO2_exponent", 0.0) or 0.0
-                )
-                pO2_reference_bar = max(
-                    1e-30,
-                    float(gas_rail_rxn.get("pO2_reference_bar", 1.0) or 1.0),
-                )
-                # t-571: O2 enters through channel #1 (owner-gated,
-                # envelope-clamped) — bit-identical linear form.
-                o2_term, o2_potential = _o2_channel_term_and_potential(
-                    pO2_exponent=pO2_exponent,
-                    pO2_bar=melt_dissociation_pO2_bar,
-                    pO2_reference_bar=pO2_reference_bar,
-                    temperature_K=T_K,
-                    reaction_plane=REACTION_PLANE_MELT_INTERFACE,
-                )
-                P_eq_raw, _activity_factor, _pO2_scaled = (
-                    _standard_reaction_pressure_Pa(
-                        P_reference_Pa=P_reference_Pa,
-                        oxide_activity_value=oxide_activity.activity,
-                        activity_exponent=activity_exponent,
-                        o2_term=o2_term,
-                        o2_potential=o2_potential,
+                if P_reference_Pa is None:
+                    # The base gas rail resolves its reference after the
+                    # activity cutoff and before parsing row exponents.
+                    P_reference_Pa = _legacy_reference_pressure_Pa(
+                        gas_rail_rxn,
+                        T_K,
+                        reference_pressure_Pa=None,
+                        reference_antoine=antoine_gas,
+                        reference_pressure_policy="finite_float",
+                        species=species,
+                        reference_pressure_field=(
+                            "P_reference_gas_rail_standard_reaction_Pa"
+                        ),
                     )
-                )
-                P_effective_Pa = _require_finite_vapor_value(
-                    P_eq_raw,
+                gas_evaluation = evaluate_gas_row_Pa(
+                    gas_rail_rxn,
+                    T_K,
+                    activity_callback=lambda: oxide_activity.activity,
+                    oxygen_channels_bar=oxygen_channels_bar,
+                    reference_pressure_kind="antoine",
+                    reference_pressure_Pa=P_reference_Pa,
+                    oxygen_channel="intrinsic_melt",
+                    reference_antoine=antoine_gas,
+                    reference_pressure_field=(
+                        "P_reference_gas_rail_standard_reaction_Pa"
+                    ),
                     species=species,
-                    field="P_effective_gas_rail_standard_reaction",
+                    nonfinite_field="P_effective_gas_rail_standard_reaction",
                 )
+                P_reference_Pa = gas_evaluation.reference_pressure_Pa
+                P_effective_Pa = gas_evaluation.pressure_Pa
                 if P_effective_Pa > 1e-15:
                     vapor_pressures[species] = P_effective_Pa
                     source_label = (
@@ -1306,16 +1312,37 @@ class EquilibriumMixin:
             # Gas-basis rows already produce f_M/p°; multiplying by P_sat again
             # would double-count the vaporization equilibrium.
             if metal_phase_kind == ELLINGHAM_METAL_PHASE_GAS:
-                P_effective_Pa = metal_activity_root * _ELLINGHAM_STANDARD_PRESSURE_PA
+                selected_activity = metal_activity_root
+                pressure_reference_Pa = _ELLINGHAM_STANDARD_PRESSURE_PA
             else:
-                assert P_reference_Pa is not None
-                P_effective_Pa = min(metal_activity_root, 1.0) * P_reference_Pa
+                assert P_reference_Pa is not None or antoine is not None
+                selected_activity = min(metal_activity_root, 1.0)
+                pressure_reference_Pa = P_reference_Pa
 
-            P_effective_Pa = _require_finite_vapor_value(
-                P_effective_Pa,
+            gas_evaluation = evaluate_gas_row_Pa(
+                sp_data,
+                T_K,
+                activity_callback=lambda: selected_activity,
+                oxygen_channels_bar=oxygen_channels_bar,
+                reference_pressure_Pa=pressure_reference_Pa,
+                reference_antoine=antoine,
+                reference_pressure_kind=(
+                    "standard_pressure"
+                    if metal_phase_kind == ELLINGHAM_METAL_PHASE_GAS
+                    else "antoine"
+                ),
+                reference_pressure_field="P_reference_Pa",
+                activity_exponent=1.0,
+                pO2_exponent=0.0,
                 species=species,
-                field="P_effective_Pa",
+                nonfinite_field="P_effective_Pa",
             )
+            if (
+                P_reference_Pa is None
+                and gas_evaluation.reference_pressure_kind == "antoine"
+            ):
+                P_reference_Pa = gas_evaluation.reference_pressure_Pa
+            P_effective_Pa = gas_evaluation.pressure_Pa
 
             if species in metal_extrapolations:
                 metal_extrapolations[species]["computed_pressure_Pa"] = P_effective_Pa
@@ -1396,18 +1423,18 @@ class EquilibriumMixin:
         #
         # These evaporate as oxide gases, not as metals. Fe is intentionally
         # modeled through the metallic-Fe path above, not as FeO vapor.
-        # SiO₂(melt) → SiO(g) + ½O₂(g). Mass action at the calibration
-        # reference is p(SiO) ∝ 1/√pO₂, but this loop applies that
-        # square-root factor only when pO2_bar > the SiO row's
-        # pO2_reference_bar. At and below that reference the pressure is
-        # not enhanced; it is flat in pO₂. See the SiO branch below.
+        # SiO₂(melt) → SiO(g) + ½O₂(g). Premise: the Antoine value is the
+        # standard-reaction reference at the row's pO2_reference_bar. Algebra:
+        # P = P_ref * a_SiO2 * sqrt(pO2_ref / pO2) on both sides of that point.
+        # Unit check: bar/bar is dimensionless. Sanity: pO2=p_ref leaves P_ref;
+        # reducing pO2 by 100 raises the SiO pressure by 10.
 
         oxide_vapors_data = self.vapor_pressures.get('oxide_vapors', {})
 
         for name, data in oxide_vapors_data.items():
             antoine = data.get('antoine', {})
             try:
-                A, B, C = _read_antoine_coefficients(antoine)
+                _read_antoine_coefficients(antoine)
             except _AntoineCoefficientRefusal as exc:
                 if not _is_missing_antoine_intercept(exc):
                     _raise_invalid_antoine_coefficient(
@@ -1430,10 +1457,16 @@ class EquilibriumMixin:
                 )
                 _sz_missing_antoine_intercept(str(name), reason)
                 continue
+            P_sat_reference_Pa = _legacy_reference_pressure_Pa(
+                data,
+                T_K,
+                reference_pressure_Pa=None,
+                reference_antoine=antoine,
+                reference_pressure_policy="finite_float",
+                species=name,
+                reference_pressure_field="P_sat",
+            )
             valid = data.get('valid_range_K', [0, 9999])
-
-            log_P = _antoine_log10_pressure(A, B, C, T_K)
-            P_sat = _pow10_pressure_or_raise(log_P, species=name, field="P_sat")
             if not valid[0] <= T_K <= valid[1]:
                 oxide_vapor_extrapolations[name] = _vapor_pressure_temperature_extrapolation_notice(
                     temperature_K=T_K, valid_range_K=valid,
@@ -1445,9 +1478,13 @@ class EquilibriumMixin:
                 )
 
             parent_oxide = data.get('parent_oxide', '')
+            activity_exponent = gas_row_activity_exponent(
+                data, 0.0, policy="oxide_vapor"
+            )
+            source_activity = 1.0
             if parent_oxide:
-                activity_exponent = float(
-                    data.get('oxide_activity_exponent', 1.0)
+                activity_exponent = gas_row_activity_exponent(
+                    data, policy="oxide_vapor"
                 )
                 oxide_activity = melt_oxide_activity(
                     parent_oxide,
@@ -1463,45 +1500,30 @@ class EquilibriumMixin:
                 a_ox = oxide_activity.equivalent_parent_activity(
                     activity_exponent
                 )
+                source_activity = a_ox
                 activities[name] = oxide_activity.activity
                 activity_provenance[name] = oxide_activity.provenance()
-                P_sat = _require_finite_vapor_value(
-                    P_sat * max(a_ox, 0.0) ** activity_exponent,
-                    species=name,
-                    field="P_sat_activity",
-                )
 
-            pO2_exponent = float(data.get('pO2_exponent', 0.0) or 0.0)
-            if pO2_exponent:
-                pO2_reference_bar = max(
-                    1e-30, float(data.get('pO2_reference_bar', 1.0) or 1.0)
-                )
-                P_sat = _require_finite_vapor_value(
-                    P_sat * (pO2_bar / pO2_reference_bar) ** pO2_exponent,
-                    species=name,
-                    field="P_sat_pO2",
-                )
-
-            # The declared reaction reference stays fixed as environmental
-            # oxygen changes; the shared pressure owner continues both sides.
-            sio_reference_bar = vacuum_floor_bar
-            if name == 'SiO':
-                sio_reference_bar = max(
-                    1e-30,
-                    float(data.get('pO2_reference_bar', vacuum_floor_bar) or vacuum_floor_bar),
-                )
-            if (
-                name == 'SiO'
-                and not pO2_exponent
-            ):
-                from simulator.chemistry.ellingham_graph import _sio_oxygen_pressure_factor
-
-                suppression = _sio_oxygen_pressure_factor(pO2_bar, sio_reference_bar)
-                P_sat = _require_finite_vapor_value(
-                    P_sat * suppression,
-                    species=name,
-                    field="P_sat_suppressed",
-                )
+            gas_evaluation = evaluate_gas_row_Pa(
+                data,
+                T_K,
+                activity_callback=lambda: source_activity,
+                oxygen_channels_bar=oxygen_channels_bar,
+                reference_pressure_kind="antoine",
+                reference_pressure_Pa=P_sat_reference_Pa,
+                reference_antoine=antoine,
+                reference_pressure_field="P_sat",
+                activity_exponent=activity_exponent,
+                oxygen_channel="pO2",
+                sio_reference_fallback_bar=vacuum_floor_bar,
+                sio_reference_floor_bar=1e-30,
+                species=name,
+                nonfinite_field="P_sat",
+                activity_nonfinite_field="P_sat_activity",
+                oxygen_nonfinite_field="P_sat_pO2",
+                sio_nonfinite_field="P_sat_suppressed",
+            )
+            P_sat = gas_evaluation.pressure_Pa
 
             if name in oxide_vapor_extrapolations:
                 oxide_vapor_extrapolations[name]["computed_pressure_Pa"] = P_sat

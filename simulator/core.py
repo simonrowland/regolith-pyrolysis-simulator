@@ -11441,6 +11441,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._last_vapor_pressure_diagnostic = {}
         self._last_vapor_pressures_source = {}
         self._last_high_t_melt_activity = {}
+        activity_swap_map = getattr(self, "_activity_swap_map", None)
+        if activity_swap_map is not None:
+            activity_swap_map.clear_diagnostics()
         backend_diagnostics = dict(
             getattr(self, '_last_backend_diagnostics', {}) or {}
         )
@@ -11583,21 +11586,24 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     self, '_high_t_melt_activity', 'openimcc'
                 ),
             }
+        control_inputs = {
+            'pO2_bar': pO2_bar,
+            **({'pO2_admission': 'observation'}
+               if observation_pO2_bar is not None else {}),
+            'intrinsic_fO2_log': intrinsic_fO2_log,
+            'vacuum_floor_bar': vacuum_floor,
+            'body': getattr(self.melt, 'body', ''),
+            'process_phase': process_phase,
+            'ambient_pressure_bar': (
+                ambient_pressure_bar if ambient_pressure_bar > 0.0 else None
+            ),
+            'liquid_feo_domain': self.liquid_feo_domain_at(T_C + 273.15),
+            **high_t_control_inputs,
+        }
+        if activity_swap_map is not None:
+            control_inputs['_activity_swap_map'] = activity_swap_map
         dispatch_kwargs = {
-            'control_inputs': {
-                'pO2_bar': pO2_bar,
-                **({'pO2_admission': 'observation'}
-                   if observation_pO2_bar is not None else {}),
-                'intrinsic_fO2_log': intrinsic_fO2_log,
-                'vacuum_floor_bar': vacuum_floor,
-                'body': getattr(self.melt, 'body', ''),
-                'process_phase': process_phase,
-                'ambient_pressure_bar': (
-                    ambient_pressure_bar if ambient_pressure_bar > 0.0 else None
-                ),
-                'liquid_feo_domain': self.liquid_feo_domain_at(T_C + 273.15),
-                **high_t_control_inputs,
-            },
+            'control_inputs': control_inputs,
             'fO2_log': intrinsic_fO2_log,
         }
         if not include_diagnostic_shadows:

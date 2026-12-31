@@ -33,15 +33,245 @@ _SIO_VAPOR_DATA = {
 
 
 def test_sio_diagnostic_continues_below_declared_reference():
-    pressure, factor = volatility_module._oxide_vapor_pressure_Pa(
-        species="SiO", data={"pO2_reference_bar": 1e-9},
-        P_reference_Pa=100.0, oxide_activity=1.0, activity_exponent=1.0,
-        pO2_bar=1e-12, vacuum_floor_bar=1e-12,
+    pressure, factor, _reference_pressure = (
+        volatility_module._oxide_vapor_pressure_Pa(
+            species="SiO",
+            data={
+                "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                "pO2_reference_bar": 1e-9,
+            },
+            temperature_K=1800.0,
+            oxide_activity=1.0,
+            activity_exponent=1.0,
+            pO2_bar=1e-12,
+            vacuum_floor_bar=1e-12,
+        )
     )
     # Three oxygen decades below the fitted reference give +1.5 pressure
     # decades for SiO2 -> SiO + 1/2 O2. Environmental floors do not retune it.
     assert pressure == pytest.approx(100.0 * 10.0 ** 1.5)
     assert factor == pytest.approx(10.0 ** 1.5)
+
+
+def test_sio_diagnostic_pressure_is_the_shared_evaluator_result(monkeypatch):
+    from simulator.chemistry import openvapour
+
+    original_evaluator = openvapour.evaluate_gas_row_Pa
+    evaluations = []
+
+    def record_evaluation(row, *args, **kwargs):
+        result = original_evaluator(row, *args, **kwargs)
+        result = result._replace(pressure_Pa=result.pressure_Pa * 1.000001)
+        evaluations.append(result.pressure_Pa)
+        return result
+
+    monkeypatch.setattr(openvapour, "evaluate_gas_row_Pa", record_evaluation)
+    pressure, _factor, _reference = (
+        volatility_module._oxide_vapor_pressure_Pa(
+            species="SiO",
+            data={
+                "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                "pO2_reference_bar": 1e-9,
+            },
+            temperature_K=1800.0,
+            oxide_activity=1.0,
+            activity_exponent=1.0,
+            pO2_bar=1e-12,
+            vacuum_floor_bar=1e-12,
+        )
+    )
+
+    assert evaluations == [pressure]
+
+
+def test_metal_diagnostic_pressure_is_the_shared_evaluator_result(monkeypatch):
+    from simulator.chemistry import openvapour
+
+    original_evaluator = openvapour.evaluate_gas_row_Pa
+    evaluations = []
+
+    def record_evaluation(row, *args, **kwargs):
+        result = original_evaluator(row, *args, **kwargs)
+        result = result._replace(pressure_Pa=result.pressure_Pa * 1.000001)
+        evaluations.append(result.pressure_Pa)
+        return result
+
+    monkeypatch.setattr(openvapour, "evaluate_gas_row_Pa", record_evaluation)
+    pressure, activity, reference = volatility_module._metal_vapor_pressure_Pa(
+        species="Na",
+        T_K=1800.0,
+        pO2_bar=1e-9,
+        oxide_activity=0.25,
+        reference_antoine={"A": 2.0, "B": 0.0, "C": 0.0},
+    )
+
+    assert pressure == evaluations[0]
+    assert activity > 0.0
+    assert reference == pytest.approx(100.0)
+
+
+def test_metal_diagnostic_keeps_reference_when_activity_numerator_underflows():
+    pressure, activity, reference = volatility_module._metal_vapor_pressure_Pa(
+        species="Na",
+        T_K=1800.0,
+        pO2_bar=1.0e-9,
+        oxide_activity=1.0e-300,
+        reference_antoine={"A": 2.0, "B": 0.0, "C": 0.0},
+    )
+
+    assert pressure == 0.0
+    assert activity == 0.0
+    assert reference == pytest.approx(100.0)
+
+
+def test_diagnostic_rejects_overflowing_oxygen_factor():
+    with pytest.raises(OverflowError) as oxygen_error:
+        volatility_module._oxide_vapor_pressure_Pa(
+            species="CaO",
+            data={
+                "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                "pO2_exponent": -1000.0,
+                "pO2_reference_bar": 1.0,
+            },
+            temperature_K=1800.0,
+            oxide_activity=1.0,
+            activity_exponent=1.0,
+            pO2_bar=1e-6,
+            vacuum_floor_bar=1e-30,
+        )
+    assert type(oxygen_error.value) is OverflowError
+    assert oxygen_error.value.args == (34, "Result too large")
+    assert str(oxygen_error.value) == "(34, 'Result too large')"
+
+
+def test_diagnostic_preserves_reference_pressure_overflow_payload():
+    with pytest.raises(
+        VaporPressureComputationError,
+        match=r"vapor_pressure_nonfinite: species=CaO field=P_reference_Pa$",
+    ):
+        volatility_module._oxide_vapor_pressure_Pa(
+            species="CaO",
+            data={"antoine": {"A": 400.0, "B": 0.0, "C": 0.0}},
+            temperature_K=1800.0,
+            oxide_activity=1.0,
+            activity_exponent=1.0,
+            pO2_bar=1e-6,
+            vacuum_floor_bar=1e-30,
+        )
+
+
+def test_standard_reaction_diagnostic_uses_shared_evaluator(monkeypatch):
+    from simulator.chemistry import openvapour
+
+    original_evaluator = openvapour.evaluate_gas_row_Pa
+    evaluations = []
+    reference_inputs = []
+
+    def record_evaluation(row, *args, **kwargs):
+        reference_inputs.append(kwargs.get("reference_pressure_Pa"))
+        result = original_evaluator(row, *args, **kwargs)
+        result = result._replace(pressure_Pa=result.pressure_Pa * 1.000001)
+        species = kwargs.get("species") or getattr(row, "species_id", None)
+        evaluations.append((species, result.pressure_Pa))
+        return result
+
+    monkeypatch.setattr(openvapour, "evaluate_gas_row_Pa", record_evaluation)
+    row = {
+        "fit_target": "standard_reaction_term",
+        "parent_oxide": "Na2O",
+        "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+        "oxide_activity_exponent": 1.0,
+        "pO2_exponent": 0.0,
+    }
+    source = StubActivitySource(
+        {
+            1.0: {"Na2O": 0.25},
+            10.0: {"Na2O": 0.25},
+        }
+    )
+    diagnostic = alphamelts_activity_volatility_diagnostic(
+        composition_wt_pct=_domain_composition(),
+        pO2_grid_bar=[1.0e-9],
+        temperature_C=1500.0,
+        activity_source=source,
+        vapor_pressure_data={"metals": {"Na": row}, "oxide_vapors": {}},
+    )
+
+    resolved = diagnostic["grid"][0]["species"]["Na"]
+    assert len(evaluations) == 2
+    assert [species for species, _pressure in evaluations] == ["Na", "Na"]
+    assert reference_inputs == [100.0, 100.0]
+    assert resolved["P_eq_Pa"] == evaluations[0][1]
+    assert resolved["P_eq_wt_fraction_Pa"] == evaluations[1][1]
+
+
+def test_standard_reaction_diagnostic_resolves_reference_before_exponent():
+    row = {
+        "fit_target": "standard_reaction_term",
+        "parent_oxide": "Na2O",
+        "antoine": {"A": 400.0, "B": 0.0, "C": 0.0},
+        "oxide_activity_exponent": "bad",
+        "pO2_exponent": 0.0,
+    }
+    source = StubActivitySource(
+        {
+            1.0: {"Na2O": 0.25},
+            10.0: {"Na2O": 0.25},
+        }
+    )
+
+    with pytest.raises(
+        VaporPressureComputationError,
+        match=r"vapor_pressure_nonfinite: species=Na field=P_reference_Pa$",
+    ) as error:
+        alphamelts_activity_volatility_diagnostic(
+            composition_wt_pct=_domain_composition(),
+            pO2_grid_bar=[1.0e-9],
+            temperature_C=1500.0,
+            activity_source=source,
+            vapor_pressure_data={"metals": {"Na": row}, "oxide_vapors": {}},
+        )
+
+    assert type(error.value) is VaporPressureComputationError
+
+
+def test_metal_diagnostic_resolves_reference_once_for_both_activities(monkeypatch):
+    from simulator.chemistry import openvapour
+
+    original_evaluator = openvapour.evaluate_gas_row_Pa
+    reference_inputs = []
+
+    def record_reference_input(row, *args, **kwargs):
+        reference_inputs.append(kwargs.get("reference_pressure_Pa"))
+        return original_evaluator(row, *args, **kwargs)
+
+    monkeypatch.setattr(
+        openvapour, "evaluate_gas_row_Pa", record_reference_input
+    )
+    row = {
+        "parent_oxide": "Na2O",
+        "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+        "valid_range_K": [1000.0, 2500.0],
+    }
+    source = StubActivitySource(
+        {
+            1.0: {"Na2O": 0.25},
+            10.0: {"Na2O": 0.25},
+        }
+    )
+    diagnostic = alphamelts_activity_volatility_diagnostic(
+        composition_wt_pct=_domain_composition(),
+        pO2_grid_bar=[1.0e-9],
+        temperature_C=1500.0,
+        activity_source=source,
+        vapor_pressure_data={"metals": {"Na": row}, "oxide_vapors": {}},
+    )
+
+    resolved = diagnostic["grid"][0]["species"]["Na"]
+    assert len(reference_inputs) == 2
+    assert reference_inputs[0] is None
+    assert reference_inputs[1] == pytest.approx(100.0)
+    assert resolved["P_reference_Antoine_Pa"] == pytest.approx(100.0)
 
 
 class StubActivitySource:
@@ -84,6 +314,48 @@ def _domain_composition() -> dict[str, float]:
         "CaO": 10.0,
         "Na2O": 5.0,
     }
+
+
+def test_oxide_vapor_diagnostic_resolves_reference_once_for_both_activities(
+    monkeypatch,
+):
+    from simulator.chemistry import openvapour
+
+    original_evaluator = openvapour.evaluate_gas_row_Pa
+    reference_inputs = []
+
+    def record_reference_input(row, *args, **kwargs):
+        reference_inputs.append(kwargs.get("reference_pressure_Pa"))
+        return original_evaluator(row, *args, **kwargs)
+
+    monkeypatch.setattr(
+        openvapour, "evaluate_gas_row_Pa", record_reference_input
+    )
+    row = {
+        "formula": "SiO",
+        "parent_oxide": "SiO2",
+        "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+        "valid_range_K": [1000.0, 2500.0],
+    }
+    source = StubActivitySource(
+        {
+            1.0: {"SiO2": 0.25},
+            10.0: {"SiO2": 0.25},
+        }
+    )
+    diagnostic = alphamelts_activity_volatility_diagnostic(
+        composition_wt_pct=_domain_composition(),
+        pO2_grid_bar=[1.0e-9],
+        temperature_C=1500.0,
+        activity_source=source,
+        vapor_pressure_data={"metals": {}, "oxide_vapors": {"SiO": row}},
+    )
+
+    resolved = diagnostic["grid"][0]["species"]["SiO"]
+    assert len(reference_inputs) == 2
+    assert reference_inputs[0] is None
+    assert reference_inputs[1] == pytest.approx(100.0)
+    assert resolved["P_reference_Antoine_Pa"] == pytest.approx(100.0)
 
 
 @pytest.mark.parametrize(

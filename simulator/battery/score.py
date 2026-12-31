@@ -51,6 +51,8 @@ import simulator.battery.migrate as _migrate
 from simulator.supervised_process_pool import (
     supervised_process_map,
 )
+from simulator.engine_cache import REFUSAL_TIMEOUT
+from simulator.engine_pool import _EngineSlotUnavailable
 from simulator.battery.source_declarations import (
     ELIEZER_HOWALD_1978_SOURCE_ID as _ELIEZER_HOWALD_1978_SOURCE_ID,
     HASHIMOTO_RESIDUE_PREDICTOR,
@@ -12456,7 +12458,6 @@ def _predict_redox(
         PO2_COMMANDED,
         PO2_ENGINE_DEFAULT,
         REFUSAL_ENGINE_CRASH,
-        REFUSAL_TIMEOUT,
         REFUSAL_UNAVAILABLE,
         Po2Request,
         equilibrate_cell,
@@ -14103,15 +14104,19 @@ def _equilibrate_phase_assemblage(
                 )
             kwargs[solute_fugacity_parameter] = solute_fugacity_bar
         from simulator.diagnostic_helpers.binary_pot_battery import (
-            _call_cached_backend_equilibrate,
+            _call_cached_backend_equilibrate, classify_equilibrate_outcome,
         )
 
         # The shared equilibrium cache codec omits phase-composition maps,
         # which this scorer consumes below. Keep this result uncached until
         # that codec can preserve the full assemblage without changing schema.
-        return _call_cached_backend_equilibrate(
+        result = _call_cached_backend_equilibrate(
             handle, kwargs, lambda: backend.equilibrate(**kwargs), cache=False
         )
+        _, refusal, detail = classify_equilibrate_outcome(result)
+        if refusal == REFUSAL_TIMEOUT:
+            raise TimeoutError(detail)
+        return result
     finally:
         if owns_handle:
             from simulator.diagnostic_helpers.binary_pot_battery import (
@@ -14622,6 +14627,15 @@ def _element_row_observable(observation: Observation, quantity: Quantity | None)
     return quantity.value
 
 
+_ENGINE_TIMEOUT_ERRORS = (TimeoutError, subprocess.TimeoutExpired)
+
+
+def _phase_error(exc: Exception) -> tuple[str, ExecutionState]:
+    if isinstance(exc, _ENGINE_TIMEOUT_ERRORS):
+        return REFUSAL_TIMEOUT, ExecutionState.ATTEMPTED_UNAVAILABLE
+    return "phase_assemblage_unavailable", ExecutionState.NOT_PROBED
+
+
 def _predict_element_mass_fraction_phase(
     engine: Engine,
     observation: Observation,
@@ -14766,15 +14780,18 @@ def _predict_element_mass_fraction_phase(
             handles=handles,
             redox_mode=redox_mode,
         )
+    except _EngineSlotUnavailable:
+        raise
     except Exception as exc:
+        failure, state = _phase_error(exc)
         return refused(
             RefusalReason.ATTEMPTED_UNAVAILABLE,
             {
-                "reason": "phase_assemblage_unavailable",
+                "reason": failure,
                 "engine": engine.value,
                 "detail": f"{type(exc).__name__}: {exc}",
             },
-            execution=ExecutionState.NOT_PROBED,
+            execution=state,
             notices=notices,
         )
     diagnostics = getattr(result, "diagnostics", None)
@@ -15211,15 +15228,18 @@ def _predict_phase_row(
             pressure_bar=float(pressure_bar),
             **call_kwargs,
         )
+    except _EngineSlotUnavailable:
+        raise
     except Exception as exc:  # a backend failure is a counted refusal
+        failure, state = _phase_error(exc)
         return refused(
             RefusalReason.ATTEMPTED_UNAVAILABLE,
             {
-                "reason": "phase_assemblage_unavailable",
+                "reason": failure,
                 "engine": engine.value,
                 "detail": f"{type(exc).__name__}: {exc}",
             },
-            execution=ExecutionState.NOT_PROBED,
+            execution=state,
             notices=exclusion_notices,
         )
 
@@ -17788,7 +17808,6 @@ def _predict_with_engine(
         PO2_OXYGEN_BALANCE_EFFUSION,
         REFUSAL_DIAGNOSTIC_GAP,
         REFUSAL_ENGINE_CRASH,
-        REFUSAL_TIMEOUT,
         REFUSAL_UNAVAILABLE,
         Po2Request,
         _OxygenBalanceEngineTrialRefusal,
@@ -19057,6 +19076,8 @@ def _predict_with_engine(
         po2 = borrowed
 
     def engine_call_failure(exc: Exception) -> EnginePrediction:
+        if isinstance(exc, _EngineSlotUnavailable):
+            raise exc
         return EnginePrediction(
             engine=engine,
             channel=channel,
@@ -19070,7 +19091,7 @@ def _predict_with_engine(
             lineage_complete=False,
             refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE,
             refusal_detail={
-                "reason": "engine_call_exception",
+                "reason": REFUSAL_TIMEOUT if isinstance(exc, _ENGINE_TIMEOUT_ERRORS) else "engine_call_exception",
                 "exception": type(exc).__name__,
                 "detail": str(exc),
             },
@@ -19361,7 +19382,7 @@ def _predict_with_engine(
             else:
                 refusal_reason = RefusalReason.ATTEMPTED_UNAVAILABLE
                 if typed == REFUSAL_TIMEOUT:
-                    typed_reason = "engine_timeout"
+                    typed_reason = REFUSAL_TIMEOUT
                 elif typed == "no_liquid":
                     typed_reason = "no_liquid"
                 elif cell_status == "RuntimeError":
@@ -19646,7 +19667,10 @@ def _predict_with_engine(
                 lineage_complete=False,
                 refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE,
                 refusal_detail={
-                    "reason": "knudsen_total_pressure_re_evaluation_failed",
+                    "reason": (
+                        REFUSAL_TIMEOUT if getattr(cell, "refusal_reason", None) == REFUSAL_TIMEOUT
+                        else "knudsen_total_pressure_re_evaluation_failed"
+                    ),
                     "engine_status": getattr(cell, "engine_status", None),
                     "engine_reason": getattr(cell, "engine_reason", None),
                 },
@@ -23314,6 +23338,13 @@ def _validation_notices_for_residual(
     return tuple(validation_notices)
 
 
+def _timeout_detail(detail: Mapping[str, object]) -> bool:
+    return any(
+        str(detail.get(key, "")).partition(":")[0] == REFUSAL_TIMEOUT
+        for key in ("reason", "refusal_reason", "cell_refusal_reason")
+    )
+
+
 def _refused_residual(
     reference: Observation,
     engine: Engine,
@@ -23334,6 +23365,8 @@ def _refused_residual(
 ) -> tuple[Residual, Observation | None]:
     all_notices = union_notices(notices, extra_notices)
     result_mode = fo2_mode or _fo2_mode_from_notices(all_notices)
+    if _timeout_detail(detail):
+        detail = {"reason": REFUSAL_TIMEOUT, **detail, "backend_failure_disposition": "environment"}
     excl = exclusions or ("status_match_or_mismatch",)
     if (
         not _reference_has_measured_evidence(reference)

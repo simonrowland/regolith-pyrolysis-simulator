@@ -124,9 +124,11 @@ from simulator.battery.score import (  # noqa: E402
     _battery_hero_unknown_sio2_records_from_database,
     _battery_hero_sweet_spot_records_from_database,
     _residual_engine_observable,
+    _timeout_detail,
 )
 from simulator.diagnostic_helpers.binary_pot_battery import (  # noqa: E402
     REFUSAL_DIAGNOSTIC_GAP,
+    REFUSAL_TIMEOUT,
 )
 
 
@@ -211,6 +213,7 @@ class EngineSummary:
     max_temperature_K: float | None = None
     refusals: Counter[str] = field(default_factory=Counter)
     refused_by_rail: Counter[str] = field(default_factory=Counter)
+    timed_out_by_rail: Counter[str] = field(default_factory=Counter)
     not_observable_by_rail: Counter[str] = field(default_factory=Counter)
     uncalibrated_kems_flagged_rows: int = 0
     uncalibrated_kems_flagged_by_rail: Counter[str] = field(default_factory=Counter)
@@ -809,6 +812,8 @@ def _refusal_reason(row: Mapping[str, Any]) -> str:
         and detail.get("reason") == REFUSAL_DIAGNOSTIC_GAP
     ):
         return REFUSAL_DIAGNOSTIC_GAP
+    if isinstance(detail, Mapping) and _timeout_detail(detail):
+        return REFUSAL_TIMEOUT
     return str(refusal.get("reason") or "untyped_refusal")
 
 
@@ -1029,6 +1034,9 @@ def read_scores(
                     rails_seen.add(rail)
 
                 status = residual_status_token(row.get("status"))
+                if status is ResidualStatus.REFUSED and _refusal_reason(row) == REFUSAL_TIMEOUT:
+                    summary.timed_out_by_rail[rail] += 1
+                    continue
                 engine_observable = (
                     status is not ResidualStatus.REFUSED
                     or _residual_engine_observable(row)
@@ -7465,6 +7473,7 @@ def _summary_payload(
             "rms_dex": summary.rms_dex,
             "refused_by_reason": dict(sorted(summary.refusals.items())),
             "refused_by_rail": dict(sorted(summary.refused_by_rail.items())),
+            **({"timed_out_by_rail": dict(summary.timed_out_by_rail)} if summary.timed_out_by_rail else {}),
             "not_observable_by_rail": dict(
                 sorted(summary.not_observable_by_rail.items())
             ),

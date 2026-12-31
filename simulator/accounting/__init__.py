@@ -28,14 +28,6 @@ from simulator.accounting.lots import (
     MATERIAL_ORIGINS,
     MaterialLot,
 )
-from simulator.accounting.queries import (
-    AccountingQueries,
-    condensation_stage_purity_pct,
-    stage_purity,
-    wall_deposit_candidate_for_surface_kg,
-    wall_deposit_candidate_kg,
-    wall_deposit_candidates_by_segment_kg,
-)
 
 __all__ = [
     "ATOMIC_WEIGHTS_G_PER_MOL",
@@ -65,3 +57,15 @@ __all__ = [
     "wall_deposit_candidate_kg",
     "wall_deposit_candidates_by_segment_kg",
 ]
+
+
+def __getattr__(name: str) -> object:
+    # Only the query exports need vapour instrumentation. Loading it for
+    # basic formulas would re-enter fe_redox through the melt backends.
+    if name not in __all__:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    from simulator.accounting import queries
+
+    value = getattr(queries, name)
+    globals()[name] = value
+    return value

@@ -709,6 +709,16 @@ def test_condensed_frame_diagnostics_reach_serial_and_worker_scoring(
     )
 
 
+def test_slot_failure_aborts_score_shard():
+    from simulator.battery.score_run import _score_shard_worker_error_result
+    from simulator.engine_pool import _EngineSlotUnavailable
+
+    with pytest.raises(_EngineSlotUnavailable):
+        _score_shard_worker_error_result(
+            (0, Engine.MAGEMIN, (), "rows", None), _EngineSlotUnavailable("stalled")
+        )
+
+
 def test_parallel_score_slow_shard_completes_without_wall_timeout(
     tmp_path: Path, monkeypatch
 ) -> None:

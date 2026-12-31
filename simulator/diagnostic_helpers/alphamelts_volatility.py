@@ -21,7 +21,6 @@ from engines.antoine import (
     _is_missing_antoine_intercept,
     _antoine_skip_notices_for_omitted_species,
     _append_antoine_skip_notice,
-    _antoine_log10_pressure,
     _antoine_skip_reason_for_refusal,
     _read_antoine_coefficients,
 )
@@ -385,7 +384,7 @@ def _analytical_vapor_pressures_from_activities(
         ):
             continue
         try:
-            A, B, C = _read_antoine_coefficients(antoine)
+            _read_antoine_coefficients(antoine)
         except _AntoineCoefficientRefusal as exc:
             if not _is_missing_antoine_intercept(exc):
                 _raise_invalid_antoine_for_volatility_diagnostic(
@@ -422,35 +421,63 @@ def _analytical_vapor_pressures_from_activities(
                     "valid_range_K": (valid_low, valid_high),
                         "authority_status": "extrapolation_limited",
                 }
-        P_reference_Pa = _pow10(
-            _antoine_log10_pressure(A, B, C, T_K),
-            species=species,
-        )
         if str(sp_data.get("fit_target", "") or "") == FIT_TARGET_STANDARD_REACTION:
-            activity_exponent = float(
-                sp_data.get("oxide_activity_exponent", 1.0) or 1.0
-            )
-            pO2_exponent = float(sp_data.get("pO2_exponent", 0.0) or 0.0)
-            pO2_reference_bar = max(
-                1e-30,
-                float(sp_data.get("pO2_reference_bar", 1.0) or 1.0),
+            from simulator.chemistry.openvapour import (
+                _legacy_reference_pressure_Pa,
+                evaluate_gas_row_Pa,
+                gas_row_activity_exponent,
             )
 
-            def standard_pressure(oxide_value: float) -> tuple[float, float]:
+            P_reference_Pa = _legacy_reference_pressure_Pa(
+                sp_data,
+                T_K,
+                reference_pressure_Pa=None,
+                reference_antoine=antoine,
+                reference_pressure_policy="diagnostic_finite",
+                species=str(species),
+                reference_pressure_field="P_reference_Pa",
+            )
+            activity_exponent = gas_row_activity_exponent(
+                sp_data, policy="legacy_oxide"
+            )
+
+            def standard_pressure(
+                oxide_value: float,
+                reference_pressure_Pa: float | None = None,
+            ) -> tuple[float, float, float | None]:
                 if oxide_value <= 0.0:
-                    return 0.0, 0.0
-                activity_factor = max(oxide_value, 0.0) ** activity_exponent
-                pressure = P_reference_Pa * activity_factor
-                if pO2_exponent:
-                    pressure *= (pO2 / pO2_reference_bar) ** pO2_exponent
-                return _finite_number(
-                    pressure,
-                    species=species,
-                    field="P_eq_standard_reaction",
-                ), activity_factor
+                    return 0.0, 0.0, None
+                evaluation = evaluate_gas_row_Pa(
+                    sp_data,
+                    T_K,
+                    activity_callback=lambda: oxide_value,
+                    oxygen_channels_bar={"pO2": pO2},
+                    reference_antoine=antoine,
+                    reference_pressure_Pa=reference_pressure_Pa,
+                    reference_pressure_policy="diagnostic_finite",
+                    reference_pressure_kind="antoine",
+                    reference_pressure_field="P_reference_Pa",
+                    activity_exponent=activity_exponent,
+                    oxygen_channel="pO2",
+                    species=str(species),
+                    nonfinite_field="P_eq_standard_reaction",
+                )
+                return (
+                    evaluation.pressure_Pa,
+                    evaluation.activity_factor,
+                    evaluation.reference_pressure_Pa,
+                )
 
-            P_eq_Pa, activity_factor = standard_pressure(activity)
-            P_eq_wt_Pa, wt_activity_factor = standard_pressure(wt_activity)
+            P_eq_Pa, activity_factor, _ = standard_pressure(
+                activity,
+                reference_pressure_Pa=P_reference_Pa,
+            )
+            P_eq_wt_Pa, wt_activity_factor, wt_reference_Pa = standard_pressure(
+                wt_activity,
+                reference_pressure_Pa=P_reference_Pa,
+            )
+            if P_reference_Pa is None:
+                P_reference_Pa = wt_reference_Pa
             by_species[species] = _species_payload(
                 parent_oxide=parent_oxide,
                 P_eq_Pa=P_eq_Pa,
@@ -486,20 +513,23 @@ def _analytical_vapor_pressures_from_activities(
         )
         if ellingham_extrapolation is not None:
             extrapolations[species] = ellingham_extrapolation
-        P_eq_Pa, metal_activity = _metal_vapor_pressure_Pa(
+        P_eq_Pa, metal_activity, P_reference_Pa = _metal_vapor_pressure_Pa(
             species=species,
             T_K=T_K,
             pO2_bar=pO2,
             oxide_activity=activity,
-            P_reference_Pa=P_reference_Pa,
+            reference_antoine=antoine,
         )
-        P_eq_wt_Pa, metal_activity_wt = _metal_vapor_pressure_Pa(
+        P_eq_wt_Pa, metal_activity_wt, wt_reference_Pa = _metal_vapor_pressure_Pa(
             species=species,
             T_K=T_K,
             pO2_bar=pO2,
             oxide_activity=wt_activity,
-            P_reference_Pa=P_reference_Pa,
+            reference_antoine=antoine,
+            reference_pressure_Pa=P_reference_Pa,
         )
+        if P_reference_Pa is None:
+            P_reference_Pa = wt_reference_Pa
         by_species[species] = _species_payload(
             parent_oxide=parent_oxide,
             P_eq_Pa=P_eq_Pa,
@@ -523,7 +553,7 @@ def _analytical_vapor_pressures_from_activities(
         data = data or {}
         antoine = data.get("antoine", {}) or {}
         try:
-            A, B, C = _read_antoine_coefficients(antoine)
+            _read_antoine_coefficients(antoine)
         except _AntoineCoefficientRefusal as exc:
             if not _is_missing_antoine_intercept(exc):
                 _raise_invalid_antoine_for_volatility_diagnostic(
@@ -576,29 +606,30 @@ def _analytical_vapor_pressures_from_activities(
                     "extrapolation_allowed_range_K": (allowed_low, allowed_high),
                     "authority_status": "extrapolation_limited",
                 }
-        exponent = float(data.get("oxide_activity_exponent", 1.0) or 1.0)
-        P_reference_Pa = _pow10(
-            _antoine_log10_pressure(A, B, C, T_K),
-            species=str(species),
-        )
-        P_eq_Pa, activity_factor = _oxide_vapor_pressure_Pa(
+        from simulator.chemistry.openvapour import gas_row_activity_exponent
+
+        exponent = gas_row_activity_exponent(data, policy="legacy_oxide")
+        P_eq_Pa, activity_factor, P_reference_Pa = _oxide_vapor_pressure_Pa(
             species=str(species),
             data=data,
-            P_reference_Pa=P_reference_Pa,
+            temperature_K=T_K,
             oxide_activity=activity,
             activity_exponent=exponent,
             pO2_bar=pO2,
             vacuum_floor_bar=floor_bar,
         )
-        P_eq_wt_Pa, wt_activity_factor = _oxide_vapor_pressure_Pa(
+        P_eq_wt_Pa, wt_activity_factor, wt_reference_Pa = _oxide_vapor_pressure_Pa(
             species=str(species),
             data=data,
-            P_reference_Pa=P_reference_Pa,
+            temperature_K=T_K,
             oxide_activity=wt_activity,
             activity_exponent=exponent,
             pO2_bar=pO2,
             vacuum_floor_bar=floor_bar,
+            reference_pressure_Pa=P_reference_Pa,
         )
+        if P_reference_Pa is None:
+            P_reference_Pa = wt_reference_Pa
         by_species[str(species)] = _species_payload(
             parent_oxide=parent_oxide,
             P_eq_Pa=P_eq_Pa,
@@ -631,40 +662,59 @@ def _metal_vapor_pressure_Pa(
     T_K: float,
     pO2_bar: float,
     oxide_activity: float,
-    P_reference_Pa: float,
-) -> tuple[float, float]:
+    reference_antoine: Mapping[str, Any],
+    reference_pressure_Pa: float | None = None,
+) -> tuple[float, float, float | None]:
     if oxide_activity <= 0.0:
-        return 0.0, 0.0
-    n_M, n_ox = ellingham_stoichiometry(species)
-    dG_f_kJ = ellingham_delta_g_kj_per_mol_o2(species, T_K)
-    try:
-        K_decomp = math.exp(dG_f_kJ * 1000.0 / (GAS_CONSTANT * T_K))
-    except OverflowError as exc:
-        raise VaporPressureComputationError(
-            f"vapor_pressure_nonfinite: species={species} field=K_decomp"
-        ) from exc
-    numerator = _finite_number(
-        K_decomp * (oxide_activity ** n_ox) / pO2_bar,
-        species=species,
-        field="metal_activity_numerator",
-    )
-    if numerator <= 0.0:
-        return 0.0, 0.0
-    metal_activity = min(
-        _finite_number(
-            numerator ** (1.0 / n_M),
+        return 0.0, 0.0, None
+    metal_activity = 0.0
+
+    def evaluate_metal_activity() -> float:
+        nonlocal metal_activity
+        n_M, n_ox = ellingham_stoichiometry(species)
+        dG_f_kJ = ellingham_delta_g_kj_per_mol_o2(species, T_K)
+        try:
+            K_decomp = math.exp(dG_f_kJ * 1000.0 / (GAS_CONSTANT * T_K))
+        except OverflowError as exc:
+            raise VaporPressureComputationError(
+                f"vapor_pressure_nonfinite: species={species} field=K_decomp"
+            ) from exc
+        numerator = _finite_number(
+            K_decomp * (oxide_activity ** n_ox) / pO2_bar,
             species=species,
-            field="metal_activity",
-        ),
-        1.0,
+            field="metal_activity_numerator",
+        )
+        if numerator > 0.0:
+            metal_activity = min(
+                _finite_number(
+                    numerator ** (1.0 / n_M),
+                    species=species,
+                    field="metal_activity",
+                ),
+                1.0,
+            )
+        return metal_activity
+
+    from simulator.chemistry.openvapour import evaluate_gas_row_Pa
+
+    evaluation = evaluate_gas_row_Pa(
+        {"species": species, "antoine": reference_antoine},
+        T_K,
+        activity_callback=evaluate_metal_activity,
+        oxygen_channels_bar={},
+        reference_pressure_Pa=reference_pressure_Pa,
+        reference_pressure_policy="diagnostic_finite",
+        reference_pressure_kind="antoine",
+        reference_pressure_field="P_reference_Pa",
+        activity_exponent=1.0,
+        pO2_exponent=0.0,
+        species=species,
+        nonfinite_field="P_eq_Pa",
     )
     return (
-        _finite_number(
-            metal_activity * P_reference_Pa,
-            species=species,
-            field="P_eq_Pa",
-        ),
+        evaluation.pressure_Pa,
         metal_activity,
+        evaluation.reference_pressure_Pa,
     )
 
 
@@ -672,45 +722,40 @@ def _oxide_vapor_pressure_Pa(
     *,
     species: str,
     data: Mapping[str, Any],
-    P_reference_Pa: float,
+    temperature_K: float,
     oxide_activity: float,
     activity_exponent: float,
     pO2_bar: float,
     vacuum_floor_bar: float,
-) -> tuple[float, float]:
+    reference_pressure_Pa: float | None = None,
+) -> tuple[float, float, float | None]:
     if oxide_activity <= 0.0:
-        return 0.0, 0.0
-    activity_factor = max(oxide_activity, 0.0) ** activity_exponent
-    P_eq_Pa = _finite_number(
-        P_reference_Pa * activity_factor,
-        species=species,
-        field="P_eq_activity",
-    )
-    pO2_exponent = float(data.get("pO2_exponent", 0.0) or 0.0)
-    if pO2_exponent:
-        pO2_reference_bar = max(
-            1.0e-30,
-            float(data.get("pO2_reference_bar", 1.0) or 1.0),
-        )
-        scale = (pO2_bar / pO2_reference_bar) ** pO2_exponent
-        P_eq_Pa = _finite_number(
-            P_eq_Pa * scale,
-            species=species,
-            field="P_eq_pO2",
-        )
-        activity_factor *= scale
-    elif species == "SiO":
-        from simulator.chemistry.ellingham_graph import _sio_oxygen_pressure_factor
+        return 0.0, 0.0, None
+    from simulator.chemistry.openvapour import evaluate_gas_row_Pa
 
-        reference_bar = float(data.get("pO2_reference_bar", vacuum_floor_bar) or vacuum_floor_bar)
-        suppression = _sio_oxygen_pressure_factor(pO2_bar, reference_bar)
-        P_eq_Pa = _finite_number(
-            P_eq_Pa * suppression,
-            species=species,
-            field="P_eq_suppressed",
-        )
-        activity_factor *= suppression
-    return P_eq_Pa, activity_factor
+    evaluation = evaluate_gas_row_Pa(
+        data,
+        temperature_K,
+        activity_callback=lambda: oxide_activity,
+        oxygen_channels_bar={"pO2": pO2_bar},
+        reference_pressure_Pa=reference_pressure_Pa,
+        reference_pressure_policy="diagnostic_finite",
+        reference_pressure_kind="antoine",
+        reference_pressure_field="P_reference_Pa",
+        activity_exponent=activity_exponent,
+        oxygen_channel="pO2",
+        sio_reference_fallback_bar=vacuum_floor_bar,
+        species=species,
+        nonfinite_field="P_eq_Pa",
+        activity_nonfinite_field="P_eq_activity",
+        oxygen_nonfinite_field="P_eq_pO2",
+        sio_nonfinite_field="P_eq_suppressed",
+    )
+    return (
+        evaluation.pressure_Pa,
+        evaluation.activity_factor * evaluation.oxygen_factor,
+        evaluation.reference_pressure_Pa,
+    )
 
 
 def _species_payload(
@@ -972,15 +1017,6 @@ def _raise_invalid_antoine_for_volatility_diagnostic(
             field="P_reference_Antoine_Pa",
         )
     raise ValueError(str(refusal)) from refusal
-
-
-def _pow10(log10_value: float, *, species: str) -> float:
-    try:
-        return _finite_number(10.0 ** float(log10_value), species=species, field="P_reference_Pa")
-    except OverflowError as exc:
-        raise VaporPressureComputationError(
-            f"vapor_pressure_nonfinite: species={species} field=P_reference_Pa"
-        ) from exc
 
 
 def _safe_ratio(numerator: float, denominator: float) -> float | None:

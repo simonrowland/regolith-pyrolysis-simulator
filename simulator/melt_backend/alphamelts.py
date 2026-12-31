@@ -7175,11 +7175,11 @@ class _MELTSBackendSupport(MeltBackend):
             return {}
         from simulator.chemistry.ellingham_graph import (
             ELLINGHAM_THERMO,
-            _antoine_reference_pressure_Pa,
             effective_equilibrium_pressure_Pa,
         )
+        from simulator.chemistry.openvapour import evaluate_gas_row_Pa
         from engines.builtin.vapor_pressure import (
-            _standard_reaction_pressure_Pa,
+            VaporPressureComputationError,
             melt_dissociation_pO2_floor_inversion_notice,
             warn_pseudo_vapor_pressure_fallback,
         )
@@ -7241,13 +7241,33 @@ class _MELTSBackendSupport(MeltBackend):
             else:
                 # Legacy fitted reaction references are not elemental
                 # sidecars. Preserve their projection through the owner.
-                reference = _antoine_reference_pressure_Pa(spec.get('antoine') or {}, T_K)
-                if reference is None:
+                antoine = spec.get('antoine') or {}
+                if not isinstance(antoine, Mapping) or not antoine:
                     continue
-                p_i, _, _ = _standard_reaction_pressure_Pa(
-                    P_reference_Pa=reference, oxide_activity_value=float(raw_activity),
-                    activity_exponent=1.0, o2_term=None, o2_potential=None,
-                )
+                try:
+                    gas_evaluation = evaluate_gas_row_Pa(
+                        spec,
+                        T_K,
+                        activity_callback=lambda: float(raw_activity),
+                        oxygen_channels_bar={},
+                        reference_pressure_kind="antoine",
+                        reference_antoine=antoine,
+                        reference_pressure_policy="log10_pa_le_308",
+                        activity_exponent=1.0,
+                        pO2_exponent=0.0,
+                        species=str(species),
+                        nonfinite_field="P_i",
+                    )
+                # The AlphaMELTS projection historically skips unusable
+                # fitted pressures; the evaluator now raises them before the
+                # adapter's finite-value omission check can run.
+                except (
+                    ValueError,
+                    OverflowError,
+                    VaporPressureComputationError,
+                ):
+                    continue
+                p_i = gas_evaluation.pressure_Pa
             if p_i <= 0.0 or not math.isfinite(p_i):
                 continue
             pressures[str(species)] = p_i

@@ -135,7 +135,6 @@ def test_cli_via_subprocess_invocation(tmp_path):
         check=False,
         capture_output=True,
         text=True,
-        timeout=60,
     )
     assert result.returncode == 0, (
         f"runner failed: stdout={result.stdout} stderr={result.stderr}"

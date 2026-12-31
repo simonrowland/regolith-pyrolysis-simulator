@@ -603,6 +603,22 @@ def test_printed_bulk_scores_when_the_engine_predicts_crystals(
         Decimal("40"),
         evidence=EvidenceClass.MEASURED_DIRECT,
     )
+    from unittest.mock import patch
+    from simulator.engine_pool import _EngineSlotUnavailable
+
+    with patch(
+        "simulator.battery.score._equilibrate_phase_assemblage",
+        autospec=True,
+        side_effect=_EngineSlotUnavailable("stalled"),
+    ), pytest.raises(_EngineSlotUnavailable):
+        _predict(observation, identity, _experiment())
+    with patch(
+        "simulator.battery.score._equilibrate_phase_assemblage",
+        autospec=True,
+        side_effect=TimeoutError("solve"),
+    ):
+        failed = _predict(observation, identity, _experiment())
+    assert failed.refusal_detail["reason"] == "engine_timeout"
     prediction = _predict(observation, identity, _experiment())
     assert prediction.refusal_reason is None
     assert prediction.value == Decimal("42.0")
