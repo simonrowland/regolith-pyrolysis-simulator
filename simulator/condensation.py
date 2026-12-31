@@ -8745,6 +8745,8 @@ def _assign_declared_wall_capture(
     pascals. Stoichiometry ratios are mol per mol of vapour.
     """
 
+    import sys
+
     from simulator.vapour_rail.nasa_cea import NasaCeaError, WallSaturationLawRefusal
     from simulator.vapour_rail.wall_saturation import (
         ranked_wall_saturations,
@@ -8758,6 +8760,16 @@ def _assign_declared_wall_capture(
         raise WallSaturationPressureRefusal(species, float(T_K), exc.reason) from exc
     if declaration is None:
         return None
+
+    # Each capacity-limited nextafter can leave ~2^-53 of the O2 budget.
+    # Repeated captures drive this residue into subnormals, where mol * MW
+    # can round to zero kg. At the smallest normal mol count every species
+    # still has representable mass, far below balance limits and ordinary flows.
+    def normal_mol(amount: float) -> float:
+        return 0.0 if 0.0 < amount < sys.float_info.min else amount
+
+    oxygen_mol = normal_mol(oxygen_mol)
+    captured_mol = normal_mol(captured_mol)
     if captured_mol <= 0.0:
         return [], oxygen_mol, 0.0
     if p_local_pa is None or not math.isfinite(p_local_pa) or p_local_pa < 0.0:
@@ -8792,7 +8804,6 @@ def _assign_declared_wall_capture(
             if take <= 0.0:
                 continue
             debit = take * o2_per
-            oxygen_mol -= debit
             credit = 0.0
         else:
             take = remaining
@@ -8805,6 +8816,11 @@ def _assign_declared_wall_capture(
             for product, ratio in reaction.products_mol_per_mol_vapour
             if take * float(ratio) > 0.0
         }
+        # Keep the whole leg together if a stoichiometric split would
+        # produce a subnormal entry. Leave the vapour for the next reaction.
+        if any(normal_mol(mol) != mol for mol in (take, debit, credit, *products.values())):
+            continue
+        oxygen_mol = normal_mol(oxygen_mol - debit)
         legs.append({
             "reaction_id": reaction.reaction_id,
             "notices": reaction.notices,
@@ -8813,7 +8829,7 @@ def _assign_declared_wall_capture(
             "oxygen_credit_mol": credit,
             "vapour_mol": take,
         })
-        remaining -= take
+        remaining = normal_mol(remaining - take)
     return legs, oxygen_mol, remaining
 
 
@@ -8887,7 +8903,7 @@ def _keep_declared_wall_deposit(
                     by_stage[product] = by_stage.get(product, 0.0) + mol
                 booking["baffle_oxygen_debit_mol"] += leg["oxygen_debit_mol"]
                 booking["baffle_oxygen_credit_mol"] += leg["oxygen_credit_mol"]
-    kept_mol = max(0.0, captured_mol - unbooked_mol)
+    kept_mol = max(0.0, captured_mol - unbooked_mol) if legs else 0.0
     return kept_mol * molar_mass, oxygen_mol
 
 

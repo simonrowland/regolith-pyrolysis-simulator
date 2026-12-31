@@ -3938,32 +3938,27 @@ def test_web_projection_does_not_advance_until_campaign_complete_session():
 
     assert len(session._step_results) == before_steps
     assert sim.melt.campaign is before_campaign
-    # Captured from the accepted b-1310 base e26c173b0 with the same ordinary
-    # zero-hour projection scenario. This pins green's cost_rollup rewrite
-    # independently of the candidate projection under test.
+    # b-1359 / 1359-R1: pin the e26c173b0 rollup on the exported document.
+    # The entire live record, including its own cost_rollup, must stay intact.
     expected_cost_rollup_sha256 = (
         "5265f73631d3db5a4bc3f63dd787ef5270336b34d0e664366fb791a93561ee51"
     )
     actual_cost_rollup_sha256 = hashlib.sha256(
         json.dumps(
-            sim.record.cost_rollup,
+            payload["run_metadata"]["cost_rollup_diagnostic"],
             sort_keys=True,
             allow_nan=False,
         ).encode()
     ).hexdigest()
     assert actual_cost_rollup_sha256 == expected_cost_rollup_sha256
 
-    before_record_without_rollup = copy.deepcopy(before_record.__dict__)
-    before_record_without_rollup.pop("cost_rollup")
-    actual_record_without_rollup = copy.deepcopy(sim.record.__dict__)
-    actual_record_without_rollup.pop("cost_rollup")
     assert json.dumps(
-        actual_record_without_rollup,
+        sim.record.__dict__,
         sort_keys=True,
         allow_nan=True,
         default=str,
     ) == json.dumps(
-        before_record_without_rollup,
+        before_record.__dict__,
         sort_keys=True,
         allow_nan=True,
         default=str,
@@ -4018,7 +4013,10 @@ def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes():
             "Na": {"hot_wall": {"status": "extrapolated"}},
         },
         "evaporation_transport_notices_by_species": {
-            "Fe": {"status": "notice", "reason": "parity fixture"},
+            # The production writer nests each species' notice by process.
+            "Fe": {
+                "evaporation": {"status": "notice", "reason": "parity fixture"},
+            },
         },
     }
     operator_decision = {
@@ -4085,8 +4083,13 @@ def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes():
     # per_hour_summary 81), Fe / FeO_association_gas diagnostic admission
     # notices and anchor refs, MnO_gas extrapolation notices, and the redox
     # liquid-fraction gate's certified band, authority and magemin_sourced.
+    # b-1359 (1359-R1), leaf diff against 04cdd1a6 on studio-2: the export no
+    # longer erases the seeded evidence. 27 leaves added, all of them the Mg
+    # refusal and authority, the Na extrapolation and the Fe transport notice;
+    # 4 empty containers filled; 5 counts and flags of that evidence changed
+    # (n_species 0 -> 1 three times, has_refusals False -> True twice).
     assert actual_sha256 == (
-        "04cdd1a6dd9d33ecdebba85a067d86543625cbef3c061bc64b57220118cb917e"
+        "023babbbd5bda08ca598f842aa01b12419aba2d8539c5e1c77def57182aa3b65"
     )
 
 
@@ -7053,3 +7056,148 @@ def test_every_refusal_payload_explains_itself_not_just_one_of_them():
         "refusal payload(s) emit the raw reason token as the operator-facing "
         f"message instead of routing through _refusal_message: {offenders}"
     )
+
+
+def _web_export_session(campaign="C0", factory=None):
+    from dataclasses import replace
+
+    projector = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign=campaign,
+        hours=1,
+        additives_kg={},
+        allow_fallback_vapor=True,
+        allow_unmeasured_alpha_fallback=True,
+        run_metadata_overrides={
+            "started_at_utc": "2026-11-01T00:00:00Z",
+            "kernel_commit_sha": "web-export",
+        },
+    )
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    config = replace(projector._session_config(), result_document_factory=factory)
+    session.start(config, backend=backend)
+    return projector, session
+
+
+def test_web_export_is_repeatable_and_preserves_live_evidence():
+    projector, session = _web_export_session()
+    session.advance()
+    sim = session.simulator
+    model = sim.condensation_model
+    model.last_condensation_refusals_by_species = {
+        "Mg": {"hot_wall": {"status": "refused"}}
+    }
+    model.last_sticking_alpha_provenance_notice = {
+        "wall_saturation_pressure_refusals_by_species": copy.deepcopy(
+            model.last_condensation_refusals_by_species
+        )
+    }
+    sim.record.cost_rollup = {"source": "live"}
+
+    def state():
+        return copy.deepcopy((
+            model.last_condensation_refusals_by_species,
+            model.last_sticking_alpha_provenance_notice,
+            model.last_condensation_authority_by_species,
+            sim.record.cost_rollup,
+            sim.melt.hour,
+            sim.atom_ledger.mol_by_account(),
+        ))
+
+    before = state()
+    documents = []
+    for _ in range(2):
+        payload = web_events._full_runner_payload(
+            session, projector=projector, status="ok"
+        )
+        documents.append(json.dumps(payload, allow_nan=False))
+        assert state() == before
+    assert documents[0] == documents[1]
+
+
+def test_web_export_keeps_failed_cost_summary_out_of_live_ledger(monkeypatch):
+    import simulator.cost_ledger as cost_ledger
+
+    projector, session = _web_export_session()
+    session.advance()
+    live = session.simulator.cost_ledger
+    # A real run's ledger holds lots, whose provenance is a read-only mapping.
+    assert live.seed_external_material(
+        account="reservoir.reagent.C", species="C", quantity_kg=1.0,
+    ) is not None
+    before = live.warnings
+    payload = web_events._full_runner_payload(session, projector=projector, status="ok")
+    rollup = json.dumps(payload["run_metadata"]["cost_rollup_diagnostic"])
+    assert "reservoir.reagent.C" in rollup
+    assert live.warnings == before
+
+    def fail(**_kwargs):
+        raise RuntimeError("cost summary unavailable")
+
+    monkeypatch.setattr(cost_ledger, "_build_cost_rollup_diagnostic", fail)
+    payload = web_events._full_runner_payload(session, projector=projector, status="ok")
+    assert "cost summary unavailable" in json.dumps(payload)
+    assert session.simulator.cost_ledger is live
+    assert live.warnings == before
+
+
+def test_web_export_keeps_backend_evidence_when_cache_summary_fails():
+    projector, session = _web_export_session()
+    session.advance()
+
+    class BrokenStore:
+        cached_real_miss_policy = None
+
+        def summary(self):
+            raise OSError("cache store closed")
+
+    expected = web_events._full_runner_payload(
+        session, projector=projector, status="failed", reason="poisoned",
+    )
+    session.simulator._pt0_determinism_store = BrokenStore()
+    payload = web_events._full_runner_payload(
+        session, projector=projector, status="failed", reason="poisoned",
+    )
+    assert payload["status"] == "failed"
+    assert payload["reason"] == "poisoned"
+    backend_keys = {key for key in expected["run_metadata"] if key.startswith("backend")}
+    assert backend_keys
+    for key in backend_keys:
+        assert payload["run_metadata"][key] == expected["run_metadata"][key]
+    assert "reduced_real_cache_summary_failed" in json.dumps(payload)
+
+
+def test_web_export_never_invokes_advancing_result_factory():
+    def advance_session(session):
+        session.advance()
+        return {"status": "ok"}
+
+    projector, session = _web_export_session(factory=advance_session)
+    hour = session.simulator.melt.hour
+    payload = web_events._full_runner_payload(session, projector=projector, status="ok")
+    assert session.simulator.melt.hour == hour
+    assert payload["per_hour_summary"] == []
+
+
+@pytest.mark.parametrize("export", [
+    web_events._full_runner_payload,
+    web_events._available_runner_payload,
+])
+def test_web_export_reports_live_c4_time_cap(export):
+    from simulator.run_executor import campaign_stop_record
+
+    projector, session = _web_export_session(campaign="C4")
+    sim = session.simulator
+    sim.record.branch = "two"
+    sim.campaign_mgr.campaigns["C4"]["max_target_acquisition_hr"] = 1.0
+    step = session.advance()
+    expected = campaign_stop_record(step.campaign_summary)
+    assert expected["campaign"] == "C4"
+    assert expected["stop_reason"] == "time_cap"
+    payload = export(
+        session, projector=projector, status="ok", reason="",
+        error_message="", refusal_diagnostic=None,
+    )
+    assert payload["run_metadata"]["campaign_stops"] == [expected]

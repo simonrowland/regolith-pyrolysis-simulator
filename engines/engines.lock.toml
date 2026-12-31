@@ -75,6 +75,8 @@ patches = [
 # battery scorer reads it. Other build dirs can report artifact_sha256_drift.
 reference_sha256 = "52302582d47ec439f560784f6903bab2e1608b3a1ac0ac893ef5291ce106c8a1"
 reference_sha256_source = "MAGEMin"
+# First line this binary prints for --version, padding and bracket included.
+reference_version_banner = "MAGEMin    1.9.6 04/06/2026]"
 
 [engines.petthermotools]
 name = "PetThermoTools"
