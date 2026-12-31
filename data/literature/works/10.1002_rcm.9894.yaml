@@ -10,8 +10,14 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
     files:
+    - asset_id: pdf:shugurov-2024-gaseous-cerates-si
+      role: pdf
+      path: raw/shugurov-2024-gaseous-cerates-si/shugurov-2024-gaseous-cerates-si.pdf
+      sha256:
+        tag: value
+        value: a49972b67df72686402a9305f630ccbf9473a3b9b1caed3080ae9bcb069409b1
     - asset_id: unknown:shugurov-2024-gaseous-cerates-si
       role: pdftotext
       path: unknown

@@ -159,6 +159,7 @@ from simulator.engine_cache import (
 )
 
 ENGINE_ANNOTATION_CRASH_FLOOR = "sio2_below_observed_crash_floor"
+REFUSAL_DIAGNOSTIC_GAP = "diagnostic_gap"
 AUTHORITY_EXTRAPOLATED = "extrapolated"
 _OXYGEN_BALANCE_NO_ADMITTED_BRACKET_REASON = "oxygen_balance_no_admitted_bracket"
 # Token published by engines/builtin/vapor_pressure.py on pO2-floor inversion.
@@ -183,6 +184,7 @@ _TIMEOUT_TOKENS = frozenset(
 _CRASH_TOKENS = frozenset(
     {
         "engine_crash",
+        "magemin_engine_worker_died",
         "subprocess_died",
         "sigabrt",
         "sigsegv",
@@ -191,7 +193,10 @@ _CRASH_TOKENS = frozenset(
     }
 )
 _UNAVAILABLE_TOKENS = frozenset(
-    {"unavailable", "backend_unavailable", "not_initialized"}
+    {
+        "unavailable", "backend_unavailable", "missing_binary",
+        "not_initialized",
+    }
 )
 _IMCC_OUT_OF_BASIS_CODES = frozenset(
     {
@@ -435,6 +440,8 @@ def _call_cached_backend_equilibrate(
         else engine_cache_settings(handle.name, handle.engine_settings)
     )
 
+    from simulator.vapour_rail import run_disclosure
+
     payload = cached_engine_call(
         handle.name,
         {
@@ -442,6 +449,7 @@ def _call_cached_backend_equilibrate(
             "engine_settings": adapter_settings,
         },
         solve_cache_value,
+        disclosure_runtime=run_disclosure,
     )
     if caught_thermoengine:
         raise caught_thermoengine[0]
@@ -1691,6 +1699,15 @@ def engine_flags_from_result(
     ):
         certified_band = _plain_data(diagnostics["certified_band"])
 
+    if diagnostics.get("magemin_untyped_failure_diagnostic_gap"):
+        notices.append(
+            {
+                "kind": REFUSAL_DIAGNOSTIC_GAP,
+                "reason": diagnostics.get("backend_status_reason"),
+                "magemin_untyped_failure_diagnostic_gap": True,
+            }
+        )
+
     if diagnostics.get("imcc_notices"):
         imcc_rows = diagnostics["imcc_notices"]
     else:
@@ -2057,8 +2074,17 @@ def classify_equilibrate_outcome(
     engine_reason = structured or ("; ".join(str(w) for w in warnings) if warnings else engine_status)
     haystack = _haystack(engine_status, structured, category, warnings, diagnostics)
     if (
+        diagnostics.get("magemin_untyped_failure_diagnostic_gap")
+        or structured == "magemin_untyped_failure"
+    ):
+        return "refusal", REFUSAL_DIAGNOSTIC_GAP, engine_reason
+    if (
         category == REFUSAL_ENGINE_CRASH
-        or structured in {"subprocess_died", REFUSAL_ENGINE_CRASH}
+        or structured in {
+            "magemin_engine_worker_died",
+            "subprocess_died",
+            REFUSAL_ENGINE_CRASH,
+        }
         or engine_status == REFUSAL_ENGINE_CRASH
     ):
         return "refusal", REFUSAL_ENGINE_CRASH, engine_reason
@@ -3982,7 +4008,11 @@ def internal_analytical_residue_vapor_pressure(
     """Run one direct internal-analytical residue pressure request."""
     from types import SimpleNamespace
 
-    from simulator.engine_cache import _configured_engine_cache_path, cached_engine_call, record_engine_open
+    from simulator.engine_cache import (
+        _configured_engine_cache_path,
+        cached_engine_call,
+        record_engine_open,
+    )
     from simulator.melt_backend.base import equilibrium_cache_from_value, equilibrium_to_hot
 
     record_engine_open("internal-analytical", core)
@@ -4015,7 +4045,9 @@ def internal_analytical_residue_vapor_pressure(
                 "category": int(exc.category),
             }
         if getattr(result, "status", None) == "ok" and isinstance(getattr(result, "diagnostics", None), Mapping):
-            return equilibrium_to_hot(vars(result), engine_id="internal-analytical", live_value=result)
+            return equilibrium_to_hot(
+                vars(result), engine_id="internal-analytical", live_value=result
+            )
         return result
 
     if _configured_engine_cache_path() is None:
@@ -4030,7 +4062,16 @@ def internal_analytical_residue_vapor_pressure(
             "po2": None if po2_request is None else po2_request.as_payload(),
             "engine_settings": _internal_analytical_cache_settings(core),
         }
-        result = cached_engine_call("internal-analytical", _internal_analytical_cache_inputs(request), solve)
+        from simulator.vapour_rail import run_disclosure
+
+        result = cached_engine_call(
+            "internal-analytical",
+            _internal_analytical_cache_inputs(request),
+            solve,
+            disclosure_runtime=run_disclosure,
+        )
+    if isinstance(result, Mapping) and "_residue_pressure_equilibrium" in result:
+        result = result["_residue_pressure_equilibrium"]
     if (
         isinstance(result, Mapping)
         and result.get("status") == "refusal"
@@ -4449,26 +4490,33 @@ def run_isolated_cell_worker(
             )
             if isinstance(warning_seen, set):
                 warning_seen.clear()
-        cell = _equilibrate_cell_uncached(
-            handle,
-            pot,
-            temperature_K=float(payload["temperature_K"]),
-            po2=po2,
-            timeout_s=finite_float(payload.get("timeout_s")),
-            physical_pressure_bar=(
-                None
-                if payload.get("physical_pressure_bar") is None
-                else float(payload["physical_pressure_bar"])
-            ),
-            qualification=bool(payload.get("qualification")),
-            isolated=False,
-            arm=str(payload.get("arm") or ARM_HEADLINE),
-            _defer_qualification_decoration=bool(
-                payload.get("_defer_qualification_decoration")
-            ),
-            _cache_engine_call=False,
-        )
-        return cell.as_payload()
+        from simulator.vapour_rail import run_disclosure
+
+        with run_disclosure.disclosure_scope(inherit=False) as disclosures:
+            cell = _equilibrate_cell_uncached(
+                handle,
+                pot,
+                temperature_K=float(payload["temperature_K"]),
+                po2=po2,
+                timeout_s=finite_float(payload.get("timeout_s")),
+                physical_pressure_bar=(
+                    None
+                    if payload.get("physical_pressure_bar") is None
+                    else float(payload["physical_pressure_bar"])
+                ),
+                qualification=bool(payload.get("qualification")),
+                isolated=False,
+                arm=str(payload.get("arm") or ARM_HEADLINE),
+                _defer_qualification_decoration=bool(
+                    payload.get("_defer_qualification_decoration")
+                ),
+                _cache_engine_call=False,
+            )
+            response = cell.as_payload()
+            response["law_disclosures"] = [
+                dict(item) for item in disclosures.snapshot()
+            ]
+            return response
     finally:
         if owns_handle:
             close_battery_engine_handle(handle)
@@ -4689,7 +4737,14 @@ class _IsolatedCellWorker:
         self, payload: Mapping[str, Any], *, timeout_s: float
     ) -> dict[str, Any]:
         started_wall, started_cpu = time.perf_counter(), time.process_time()
+        from simulator.engine_cache import (
+            cached_engine_call,
+            engine_cache_settings,
+        )
+
         def solve() -> Any:
+            from simulator.vapour_rail.run_disclosure import accept_stored_memo
+
             with self._lock:
                 try:
                     result = self._worker.call(payload, timeout_s=timeout_s)
@@ -4722,14 +4777,22 @@ class _IsolatedCellWorker:
                     raise _IsolatedCellWorkerFailure(
                         detail="isolated worker response was not an object"
                     )
-                if result.get("status") == "refusal":
-                    from simulator.engine_cache import cacheable_refusal
+            accepted_disclosures = accept_stored_memo(result)
+            if accepted_disclosures is None:
+                result = dict(result)
+                result["status"] = "refusal"
+                result["refusal_reason"] = "law_disclosures_unknown"
+                result["engine_status"] = "law_disclosures_unknown"
+                result["engine_reason"] = (
+                    "isolated_worker_response_missing_or_unreadable"
+                )
+            if result.get("status") == "refusal":
+                from simulator.engine_cache import cacheable_refusal
 
-                    if not cacheable_refusal(result):
-                        return result
-            return EquilibrateCell.from_payload(result).to_hot()
-
-        from simulator.engine_cache import cached_engine_call, engine_cache_settings
+                if not cacheable_refusal(result):
+                    return result
+            hot = EquilibrateCell.from_payload(result).to_hot()
+            return hot
 
         request = {
             key: payload[key]
@@ -4743,7 +4806,14 @@ class _IsolatedCellWorker:
         request["engine_settings"] = engine_cache_settings(
             self.engine, normalize_engine_settings(self.engine, self.engine_settings),
         )
-        result = cached_engine_call(self.engine, request, solve)
+        from simulator.vapour_rail import run_disclosure
+
+        result = cached_engine_call(
+            self.engine,
+            request,
+            solve,
+            disclosure_runtime=run_disclosure,
+        )
         if isinstance(result, list) or (isinstance(result, Mapping) and ("refusal_cell" in result or "cell" in result)):
             result = EquilibrateCell.from_hot(result).as_payload()
         if not isinstance(result, dict):

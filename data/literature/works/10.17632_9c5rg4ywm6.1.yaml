@@ -9,8 +9,14 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
     files:
+    - asset_id: pdf:cacciatore-zajacz-2026-v-sc-oxybarometer-supplement
+      role: pdf
+      path: raw/cacciatore-zajacz-2026-v-sc-oxybarometer-supplement/cacciatore-zajacz-2026-v-sc-oxybarometer-supplement.pdf
+      sha256:
+        tag: value
+        value: f904fb76ebe4a11885a490101ee5940a9dd114fb65dad917ce8a51f50eec3fcc
     - asset_id: unknown:cacciatore-zajacz-2026-v-sc-oxybarometer-supplement
       role: pdftotext
       path: unknown

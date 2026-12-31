@@ -9,14 +9,14 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
     files:
-    - asset_id: pdftotext:abdeyazdan-2026-na-sn-si-phase-thermodynamics
-      role: pdftotext
-      path: text/abdeyazdan-2026-na-sn-si-phase-thermodynamics
+    - asset_id: pdf:abdeyazdan-2026-na-sn-si-phase-thermodynamics
+      role: pdf
+      path: raw/abdeyazdan-2026-na-sn-si-phase-thermodynamics/abdeyazdan-2026-na-sn-si-phase-thermodynamics.pdf
       sha256:
-        tag: unknown
-        reason: INDEX does not give text sha256
+        tag: value
+        value: 079e6540cb67c5865a20dc005f8a38f8122ae8038826700b7f742045068a5649
     - asset_id: unknown:abdeyazdan-2026-na-sn-si-phase-thermodynamics
       role: pdftotext
       path: unknown

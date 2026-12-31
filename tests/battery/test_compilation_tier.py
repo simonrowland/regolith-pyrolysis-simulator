@@ -1059,6 +1059,7 @@ def test_residual_status_bucket_exhaustively_classifies_every_status():
     from simulator.battery.score import _legacy_bucket, numeric_comparison_available
 
     expected = {
+        ResidualStatus.CONSISTENT_WITH_BOUND: "numeric",
         ResidualStatus.MATCH: "numeric",
         ResidualStatus.MISMATCH: "numeric",
         ResidualStatus.NO_BAND: "numeric",

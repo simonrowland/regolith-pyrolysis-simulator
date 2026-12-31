@@ -189,6 +189,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from simulator.scalar_boundary import finite_float
+
 from simulator.accounting.formulas import (
     SpeciesFormula,
     resolve_species_formula,
@@ -706,7 +708,7 @@ def _reaction_exponent(
     """
 
     if "pO2_exponent" in provenance:
-        return _finite_or_none(provenance["pO2_exponent"])
+        return finite_float(provenance["pO2_exponent"])
     rail = str(provenance.get("pressure_rail") or "")
     if rail in _METAL_RAILS:
         try:
@@ -726,24 +728,14 @@ def _reaction_exponent(
             return -1.0 / n_metal
         return None
     if evaluator is not None:
-        exponent = _finite_or_none(getattr(evaluator, "pO2_exponent", None))
+        exponent = finite_float(getattr(evaluator, "pO2_exponent", None))
         if exponent is not None:
             return exponent
     if isinstance(row, Mapping) and "pO2_exponent" in row:
-        exponent = _finite_or_none(row.get("pO2_exponent"))
+        exponent = finite_float(row.get("pO2_exponent"))
         if exponent is not None:
             return exponent
     return None
-
-
-def _finite_or_none(value: Any) -> float | None:
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return None
-    if not math.isfinite(number):
-        return None
-    return number
 
 
 def _reference_pO2_bar(
@@ -1350,7 +1342,7 @@ def _solve_or_refuse(
         _load_evaporation_alpha_by_species,
     )
 
-    alphas = _load_evaporation_alpha_by_species(dict(legacy_catalog or {}))
+    alphas = _load_evaporation_alpha_by_species(dict(rows))
     from simulator.vacuum_oxygen_balance import (
         _OXYGEN_GAS_ALPHA,
         _OXYGEN_GAS_ALPHA_SOURCE,

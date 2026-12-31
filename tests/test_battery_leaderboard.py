@@ -558,6 +558,7 @@ def test_groups_keep_units_separate_include_flags_and_exclude_refusals(
             predicted=10.0,
             flagged=True,
         ),
+        _residual("fe-bound", observed=1, predicted=100, status="consistent_with_bound"),
         _residual("fe-refused", status="refused"),
         _residual(
             "cao-enthalpy",

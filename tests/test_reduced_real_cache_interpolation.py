@@ -2,28 +2,59 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
+import math
 import sqlite3
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+import simulator.interpolation_uncertainty as iu
 import simulator.reduced_real_cache_interpolation as rci
 import simulator.reduced_real_determinism as rrd
 from simulator.chemistry.kernel import ChemistryIntent
 from simulator.melt_backend.base import EquilibriumResult
 from simulator.reduced_real_determinism import (
     PT0DeterminismStore,
+    PT1PersistentEquilibriumStore,
     canonical_json_bytes,
     canonical_physics_bucket_key_from_replay_key,
 )
 from tests.test_reduced_real_pt0_determinism import (
     _CountingSilicateEquilibriumProvider,
+    _alphamelts_silicate_equilibrium_key,
     _c3a_ladder_key,
     _lookup_c3a_payload,
     _put_c3a_payload,
+    _store_raw_replay_payload,
     _silicate_equilibrium_key,
 )
+
+
+def test_composition_distance_keeps_base_compensated_sum_rounding() -> None:
+    distance = rci._euclidean_distance(
+        [0.0] * 9,
+        [1.0, *([2.0**-27] * 8)],
+    )
+
+    assert distance.hex() == "0x1.0000000000001p+0"
+
+
+def test_interpolation_and_ladder_reject_non_string_control_names() -> None:
+    key = _interpolation_key(
+        "non-string-control",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    key["controls"][7] = 1.0
+
+    assert rrd._replay_key_control_shape(key) == (None, "controls")
+    assert rci.interpolation_key_domain_violation(key) == "controls"
+    refusal = rrd._ladder_indexability(key)
+    assert isinstance(refusal, rrd.UncacheableKey)
+    assert refusal.field == "controls"
+    assert refusal.reason.endswith("for controls")
 
 
 def _interpolation_key(
@@ -88,6 +119,7 @@ def _interpolation_payload(
             "phases_present": phases or ["liquid"],
             "phase_masses_kg": {"liquid": liquid_fraction, "solid": 1.0 - liquid_fraction},
             "liquid_fraction": liquid_fraction,
+            "diagnostics": {},
             "vapor_pressures_Pa": {"SiO": sio_pa, "O2": sio_pa * 0.1},
             "vapor_pressures_source": {"SiO": "exact", "O2": "exact"},
             "temperature_C": 1000.0,
@@ -96,7 +128,9 @@ def _interpolation_payload(
             "liquid_composition_wt_pct": {"SiO2": 45.0, "FeO": 10.0},
             "activity_coefficients": {"SiO2": 1.0},
             "warnings": [],
-        }
+        },
+        "last_vapor_pressures_source": {},
+        "last_vapor_pressure_diagnostic": {},
     }
 
 
@@ -126,6 +160,784 @@ def _put_interpolation_row(
         payload_bytes=payload_bytes,
         payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
     )
+
+
+@pytest.mark.parametrize(
+    ("fixture", "field_path"),
+    (
+        ("interpolation", ("last_vapor_pressures_source",)),
+        ("interpolation", ("last_vapor_pressure_diagnostic",)),
+        ("interpolation", ("equilibrium_result", "diagnostics")),
+        ("c3a", ("equilibrium_result", "vapor_pressures_Pa")),
+        ("c3a", ("equilibrium_result", "warnings")),
+        ("c3a", ("equilibrium_result", "vapor_pressures_source")),
+        ("c3a", ("equilibrium_result", "phase_masses_kg")),
+        ("c3a", ("equilibrium_result", "liquid_composition_wt_pct")),
+        ("c3a", ("equilibrium_result", "activity_coefficients")),
+    ),
+    ids=(
+        "last-vapor-source",
+        "last-vapor-diagnostic",
+        "result-diagnostics",
+        "vapor-pressures",
+        "warnings",
+        "result-vapor-source",
+        "phase-masses",
+        "liquid-composition",
+        "activity-coefficients",
+    ),
+)
+def test_parent_shaped_missing_required_field_misses_and_is_replaceable(
+    tmp_path: Path,
+    fixture: str,
+    field_path: tuple[str, ...],
+) -> None:
+    db_path = tmp_path / f"parent-shape-{fixture}-{field_path[-1]}.sqlite"
+    label = f"parent-shape-{fixture}-{field_path[-1]}"
+    if fixture == "interpolation":
+        key = _interpolation_key(
+            label,
+            feo_fraction=0.20,
+            temperature_K=1500.0,
+        )
+
+        def write_fixture() -> None:
+            _put_interpolation_row(
+                db_path,
+                key,
+                liquid_fraction=0.7,
+                sio_pa=7.0,
+            )
+    else:
+        key = _c3a_ladder_key(
+            label,
+            feo_fraction=0.20,
+            temperature_K=1500.0,
+        )
+
+        def write_fixture() -> None:
+            _put_c3a_payload(db_path, key, label)
+
+    write_fixture()
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        (payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        payload = json.loads(bytes(payload_bytes))
+        parent = payload
+        for path_part in field_path[:-1]:
+            parent = parent[path_part]
+        parent.pop(field_path[-1])
+        mutated_bytes = rrd._payload_integrity_bytes(payload)
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+            (mutated_bytes, rrd._sha256(mutated_bytes), key_hash),
+        )
+
+    store = PT1PersistentEquilibriumStore(db_path)
+    assert store.get(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is None
+
+    write_fixture()
+    assert store.get(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is not None
+
+
+@pytest.mark.parametrize(
+    ("column", "corrupt_value"),
+    (
+        ("physics_bucket_sha256", "0" * 64),
+        ("physics_bucket_h40_distance", -1.0),
+    ),
+    ids=("bucket-hash", "h40-distance"),
+)
+def test_pt1_replacement_rejects_corrupt_retained_indexes(
+    tmp_path: Path,
+    column: str,
+    corrupt_value: object,
+) -> None:
+    db_path = tmp_path / f"retained-index-{column}.sqlite"
+    key = _interpolation_key(
+        "retained-index-corruption",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    _put_interpolation_row(db_path, key, liquid_fraction=0.7, sio_pa=7.0)
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        (original_payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            f"SET {column} = ?, payload_codec_version = 0 WHERE key_hash = ?",
+            (corrupt_value, key_hash),
+        )
+
+    replacement_payload = _interpolation_payload(liquid_fraction=0.8, sio_pa=8.0)
+    replacement_bytes = canonical_json_bytes(replacement_payload)
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt):
+        PT1PersistentEquilibriumStore(db_path).put(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+            payload=replacement_payload,
+            payload_bytes=replacement_bytes,
+            payload_hash=hashlib.sha256(replacement_bytes).hexdigest(),
+        )
+
+    with sqlite3.connect(db_path) as conn:
+        (stored_payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert bytes(stored_payload_bytes) == bytes(original_payload_bytes)
+
+
+@pytest.mark.parametrize(
+    ("column", "corrupt_value"),
+    (
+        ("replay_scope_sha256", "0" * 64),
+        ("physics_key_bytes", sqlite3.Binary(b"{}")),
+    ),
+    ids=("replay-scope", "physics-bucket-bytes"),
+)
+def test_pt1_replacement_checks_nonnull_partial_indexes_without_schema_stamp(
+    tmp_path: Path,
+    column: str,
+    corrupt_value: object,
+) -> None:
+    db_path = tmp_path / f"partial-retained-index-{column}.sqlite"
+    key = _interpolation_key(
+        "partial-retained-index-corruption",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    _put_interpolation_row(db_path, key, liquid_fraction=0.7, sio_pa=7.0)
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        (original_payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            f"SET physics_bucket_schema_version = NULL, {column} = ?, "
+            "payload_codec_version = 0 WHERE key_hash = ?",
+            (corrupt_value, key_hash),
+        )
+
+    replacement_payload = _interpolation_payload(liquid_fraction=0.8, sio_pa=8.0)
+    replacement_bytes = canonical_json_bytes(replacement_payload)
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt):
+        PT1PersistentEquilibriumStore(db_path).put(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+            payload=replacement_payload,
+            payload_bytes=replacement_bytes,
+            payload_hash=hashlib.sha256(replacement_bytes).hexdigest(),
+        )
+
+    with sqlite3.connect(db_path) as conn:
+        (stored_payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert bytes(stored_payload_bytes) == bytes(original_payload_bytes)
+
+
+def test_pt1_source_copy_rejects_wrong_bucket_hash_without_schema_stamp(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "null-bucket-schema-source.sqlite"
+    target = tmp_path / "null-bucket-schema-target.sqlite"
+    key = _interpolation_key(
+        "null-bucket-schema-source",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    _put_interpolation_row(source, key, liquid_fraction=0.7, sio_pa=7.0)
+    with sqlite3.connect(source) as conn:
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET physics_bucket_schema_version = NULL, "
+            "physics_bucket_sha256 = ?",
+            ("0" * 64,),
+        )
+
+    PT1PersistentEquilibriumStore(target)
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt):
+        rrd._copy_pt1_equilibrium_rows(
+            (source,),
+            target,
+            require_capture_epoch_match=False,
+        )
+
+    with sqlite3.connect(target) as conn:
+        (target_rows,) = conn.execute(
+            f"SELECT COUNT(*) FROM {rrd.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    assert target_rows == 0
+
+
+def test_pt1_put_writes_missing_authority_shape_then_reader_misses(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "missing-authority-shape.sqlite"
+    key = _interpolation_key(
+        "missing-authority-shape",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    payload = _interpolation_payload(liquid_fraction=0.7, sio_pa=7.0)
+    payload.pop("authority")
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    payload_bytes = canonical_json_bytes(payload)
+
+    PT1PersistentEquilibriumStore(db_path).put(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+        payload=payload,
+        payload_bytes=payload_bytes,
+        payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
+    )
+
+    assert PT1PersistentEquilibriumStore(db_path).get(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is None
+
+
+def test_pt1_invalid_stored_authority_schema_is_loud_and_not_replaceable(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "invalid-authority-schema.sqlite"
+    key = _interpolation_key(
+        "invalid-authority-schema",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    _put_interpolation_row(db_path, key, liquid_fraction=0.7, sio_pa=7.0)
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        (stored_payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        payload = json.loads(bytes(stored_payload_bytes))
+        payload["authority"]["schema"] = "invalid-schema"
+        payload_bytes = canonical_json_bytes(payload)
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+            (payload_bytes, hashlib.sha256(payload_bytes).hexdigest(), key_hash),
+        )
+    invalid_payload_row = (payload_bytes, hashlib.sha256(payload_bytes).hexdigest())
+
+    store = PT1PersistentEquilibriumStore(db_path)
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="reduced-real-authority-v1",
+    ):
+        store.get(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+        )
+
+    current_payload = _interpolation_payload(
+        liquid_fraction=0.7,
+        sio_pa=7.0,
+    )
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="reduced-real-authority-v1",
+    ):
+        PT0DeterminismStore("capture", db_path=db_path)._store(
+            "equilibrium_post_record",
+            key,
+            current_payload,
+            law_disclosures=[],
+        )
+    with sqlite3.connect(db_path) as conn:
+        stored_payload_row = conn.execute(
+            f"SELECT payload_bytes, payload_sha256 "
+            f"FROM {rrd.PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert stored_payload_row == invalid_payload_row
+
+
+def test_pt0_invalid_authority_schema_is_loud_and_not_replaceable() -> None:
+    artifact = "equilibrium_post_record"
+    key = _interpolation_key(
+        "pt0-invalid-authority",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    payload = _interpolation_payload(liquid_fraction=0.7, sio_pa=7.0)
+    store = PT0DeterminismStore("capture")
+    store._store(artifact, key, payload, law_disclosures=[])
+    key_hash = hashlib.sha256(canonical_json_bytes(key)).hexdigest()
+    entry = store._entries[key_hash]
+    entry["payload"]["authority"]["schema"] = "invalid-schema"
+    entry["payload_hash"] = rrd._sha256(canonical_json_bytes(entry["payload"]))
+    invalid_payload = copy.deepcopy(entry["payload"])
+    invalid_payload_hash = entry["payload_hash"]
+
+    with pytest.raises(
+        rrd.PT0CacheCollision,
+        match="reduced-real-authority-v1",
+    ):
+        store._lookup(artifact, key)
+
+    with pytest.raises(
+        rrd.PT0CacheCollision,
+        match="reduced-real-authority-v1",
+    ):
+        store._store(artifact, key, payload, law_disclosures=[])
+    assert store._entries[key_hash]["payload"] == invalid_payload
+    assert store._entries[key_hash]["payload_hash"] == invalid_payload_hash
+
+
+@pytest.mark.parametrize(
+    "warnings",
+    (7, ["ok", 7]),
+    ids=("non-list", "mixed-list"),
+)
+@pytest.mark.parametrize(
+    "reader_path",
+    ("exact", "bucket", "ladder", "interpolation"),
+)
+def test_pt1_invalid_authority_schema_waits_for_warnings_decode(
+    tmp_path: Path,
+    warnings: object,
+    reader_path: str,
+) -> None:
+    db_path = tmp_path / "invalid-authority-schema-after-warnings.sqlite"
+    key = _interpolation_key(
+        "invalid-authority-schema-after-warnings",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    _put_interpolation_row(db_path, key, liquid_fraction=0.7, sio_pa=7.0)
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        (stored_payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        payload = json.loads(bytes(stored_payload_bytes))
+        payload["equilibrium_result"]["warnings"] = warnings
+        payload["authority"]["schema"] = "invalid-schema"
+        payload_bytes = canonical_json_bytes(payload)
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+            (payload_bytes, hashlib.sha256(payload_bytes).hexdigest(), key_hash),
+        )
+
+    store = PT1PersistentEquilibriumStore(db_path)
+    if reader_path == "exact":
+        assert store.get(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+        ) is None
+    elif reader_path == "bucket":
+        bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+        bucket_bytes = canonical_json_bytes(bucket_key)
+        assert store.get_by_physics_bucket(
+            artifact="equilibrium_post_record",
+            physics_bucket_key=bucket_key,
+            physics_bucket_bytes=bucket_bytes,
+            physics_bucket_hash=rrd._sha256(bucket_bytes),
+            query_key=key,
+        ) is None
+    elif reader_path == "ladder":
+        rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
+        rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+            key,
+            rung_tag,
+        )
+        assert store.get_by_physics_ladder_bucket(
+            artifact="equilibrium_post_record",
+            rung_tag=rung_tag,
+            rung_key=rung_key,
+            rung_hash=rrd._sha256(canonical_json_bytes(rung_key)),
+            query_key=key,
+        ) is None
+    else:
+        assert store._list_interpolation_candidates(
+            artifact="equilibrium_post_record",
+            replay_scope_sha256=rci.replay_scope_for_interpolation(key),
+            query_key=key,
+        ) == []
+
+
+def test_bucket_lookup_rejects_unindexable_bucket_key_before_connect(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = _interpolation_key(
+        "unindexable-bucket-key",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
+    bucket_hash = hashlib.sha256(bucket_bytes).hexdigest()
+    store = PT1PersistentEquilibriumStore(tmp_path / "no-bucket-read.sqlite")
+    bad_query = copy.deepcopy(key)
+    bad_query["controls"]["T_K"] = 5e-324
+    connect_calls = 0
+
+    def unexpected_connect():
+        nonlocal connect_calls
+        connect_calls += 1
+        pytest.fail("unindexable physics bucket key must miss before SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_connect)
+    assert store.get_by_physics_bucket(
+        artifact="equilibrium_post_record",
+        physics_bucket_key=bucket_key,
+        physics_bucket_bytes=bucket_bytes,
+        physics_bucket_hash=bucket_hash,
+        query_key=bad_query,
+    ) is None
+    assert connect_calls == 0
+
+
+def test_bucket_lookup_hits_with_projected_optional_none_controls(
+    tmp_path: Path,
+) -> None:
+    key = _interpolation_key(
+        "projected-optional-controls",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    key["controls"].pop("pressure_bar")
+    key["controls"].pop("log_fO2", None)
+    db_path = tmp_path / "projected-optional-controls.sqlite"
+    _put_interpolation_row(
+        db_path,
+        key,
+        liquid_fraction=0.7,
+        sio_pa=7.0,
+    )
+
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_controls = bucket_key["physics_bucket"]["controls"]
+    assert bucket_controls["pressure_bar"] is None
+    assert bucket_controls["log_fO2"] is None
+    bucket_bytes = canonical_json_bytes(bucket_key)
+
+    assert PT1PersistentEquilibriumStore(db_path).get_by_physics_bucket(
+        artifact="equilibrium_post_record",
+        physics_bucket_key=bucket_key,
+        physics_bucket_bytes=bucket_bytes,
+        physics_bucket_hash=hashlib.sha256(bucket_bytes).hexdigest(),
+        query_key=key,
+    ) is not None
+
+
+def test_ladder_lookup_hits_with_projected_optional_none_controls(
+    tmp_path: Path,
+) -> None:
+    key = _interpolation_key(
+        "projected-optional-ladder-controls",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    key["controls"].pop("pressure_bar")
+    key["controls"].pop("log_fO2", None)
+    db_path = tmp_path / "projected-optional-ladder-controls.sqlite"
+    _put_interpolation_row(
+        db_path,
+        key,
+        liquid_fraction=0.7,
+        sio_pa=7.0,
+    )
+
+    rung_tag = rrd.PHYSICS_BUCKET_CONTROL_LADDER_RUNGS[0][0]
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        key,
+        rung_tag,
+    )
+    rung_bytes = canonical_json_bytes(rung_key)
+
+    assert PT1PersistentEquilibriumStore(db_path).get_by_physics_ladder_bucket(
+        artifact="equilibrium_post_record",
+        rung_tag=rung_tag,
+        rung_key=rung_key,
+        rung_hash=hashlib.sha256(rung_bytes).hexdigest(),
+        query_key=key,
+    ) is not None
+
+
+@pytest.mark.parametrize(
+    "omitted_control",
+    ("T_K", "pressure_bar", "log_fO2", "pO2_bar"),
+)
+def test_each_absent_optional_control_hits_bucket_and_ladder_projection(
+    tmp_path: Path,
+    omitted_control: str,
+) -> None:
+    key = _interpolation_key(
+        f"projected-optional-control-{omitted_control}",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    key["controls"].pop(omitted_control, None)
+    db_path = tmp_path / f"projected-optional-control-{omitted_control}.sqlite"
+    _put_interpolation_row(
+        db_path,
+        key,
+        liquid_fraction=0.7,
+        sio_pa=7.0,
+    )
+
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
+    bucket_controls = bucket_key["physics_bucket"]["controls"]
+    assert bucket_controls[omitted_control] is None
+    store = PT1PersistentEquilibriumStore(db_path)
+    assert store.get_by_physics_bucket(
+        artifact="equilibrium_post_record",
+        physics_bucket_key=bucket_key,
+        physics_bucket_bytes=bucket_bytes,
+        physics_bucket_hash=hashlib.sha256(bucket_bytes).hexdigest(),
+        query_key=key,
+    ) is not None
+
+    rung_tag = rrd.PHYSICS_BUCKET_CONTROL_LADDER_RUNGS[0][0]
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        key,
+        rung_tag,
+    )
+    rung_bytes = canonical_json_bytes(rung_key)
+    assert rung_key["physics_bucket"]["controls"][omitted_control] is None
+    ladder_hit = store.get_by_physics_ladder_bucket(
+        artifact="equilibrium_post_record",
+        rung_tag=rung_tag,
+        rung_key=rung_key,
+        rung_hash=hashlib.sha256(rung_bytes).hexdigest(),
+        query_key=key,
+    )
+    if omitted_control == "pO2_bar":
+        assert ladder_hit is None
+        budget = rrd.physics_control_rung_error_budget(key, key, rung_tag)
+        assert budget["accepted"] is False
+        assert budget["refusal_reason"] == "pO2_missing_or_nonpositive"
+        assert budget["relative_error"] == float("inf")
+    else:
+        assert ladder_hit is not None
+
+
+def test_ladder_lookup_rejects_unindexable_rung_before_connect(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = _interpolation_key(
+        "unindexable-ladder-rung",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    bad_query = copy.deepcopy(key)
+    bad_query["composition_mol_fraction"] = [["FeO", 5e-324], ["SiO2", 0.8]]
+    rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        key,
+        rung_tag,
+    )
+    rung_bytes = canonical_json_bytes(rung_key)
+    store = PT1PersistentEquilibriumStore(tmp_path / "no-ladder-read.sqlite")
+    connect_calls = 0
+
+    def unexpected_connect():
+        nonlocal connect_calls
+        connect_calls += 1
+        pytest.fail("unindexable ladder rung must miss before SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_connect)
+    assert store.get_by_physics_ladder_bucket(
+        artifact="equilibrium_post_record",
+        rung_tag=rung_tag,
+        rung_key=rung_key,
+        rung_hash=hashlib.sha256(rung_bytes).hexdigest(),
+        query_key=bad_query,
+    ) is None
+    assert connect_calls == 0
+
+
+def test_partial_pt1_layout_validates_only_the_indexes_each_reader_uses(
+    tmp_path: Path,
+) -> None:
+    key = _interpolation_key(
+        "partial-ladder-indexes",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    db_path = tmp_path / "partial-ladder-indexes.sqlite"
+    _put_interpolation_row(db_path, key, liquid_fraction=0.7, sio_pa=7.0)
+    with sqlite3.connect(db_path) as conn:
+        for rung_tag, _sig_figs in rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS:
+            conn.execute(
+                f"DROP INDEX IF EXISTS idx_{rrd.PT1_EQUILIBRIUM_TABLE}_{rung_tag}"
+            )
+            for column in (
+                rrd._physics_ladder_hash_column(rung_tag),
+                rrd._physics_ladder_distance_column(rung_tag),
+            ):
+                conn.execute(
+                    f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+                    f"DROP COLUMN {column}"
+                )
+
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    store = PT1PersistentEquilibriumStore(db_path)
+    with store._connect() as conn:
+        store._initialize(conn)
+        full_row = conn.execute(
+            f"SELECT * FROM {rrd.PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert full_row is not None
+    assert store._entry_from_row(
+        full_row,
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is not None
+    assert store.get(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is not None
+
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
+    bucket_hash = hashlib.sha256(bucket_bytes).hexdigest()
+    assert store.get_by_physics_bucket(
+        artifact="equilibrium_post_record",
+        physics_bucket_key=bucket_key,
+        physics_bucket_bytes=bucket_bytes,
+        physics_bucket_hash=bucket_hash,
+        query_key=key,
+    ) is not None
+    assert len(
+        store._list_interpolation_candidates(
+            artifact="equilibrium_post_record",
+            replay_scope_sha256=rci.replay_scope_for_interpolation(key),
+            query_key=key,
+        )
+    ) == 1
+
+    rung_tag = "h40"
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        key,
+        rung_tag,
+    )
+    rung_hash = hashlib.sha256(canonical_json_bytes(rung_key)).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            f"SET {rrd._physics_ladder_hash_column(rung_tag)} = ? "
+            "WHERE key_hash = ?",
+            (rung_hash, key_hash),
+        )
+
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="h40 distance is invalid",
+    ):
+        store.get_by_physics_ladder_bucket(
+            artifact="equilibrium_post_record",
+            rung_tag=rung_tag,
+            rung_key=rung_key,
+            rung_hash=rung_hash,
+            query_key=key,
+        )
+
+
+def test_pt1_exact_lookup_rejects_legacy_stamp_on_current_layout(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "current-layout-with-legacy-stamp.sqlite"
+    key = _interpolation_key(
+        "legacy-stamp-on-current-layout",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    _put_interpolation_row(
+        db_path,
+        key,
+        liquid_fraction=0.7,
+        sio_pa=7.0,
+    )
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+
+    with sqlite3.connect(db_path) as conn:
+        (original_stamp,) = conn.execute(
+            f"SELECT store_schema_version FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        assert original_stamp == rrd.PT1_STORE_SCHEMA_VERSION
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET store_schema_version = ? WHERE key_hash = ?",
+            ("pt1", key_hash),
+        )
+
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="store schema version drift",
+    ):
+        PT1PersistentEquilibriumStore(db_path).get(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+        )
 
 
 def _candidate(key: dict, payload: dict, *, label: str | None = None) -> dict:
@@ -168,6 +980,498 @@ def test_greedy_nn_prefers_along_trajectory_neighbors() -> None:
         max_distance=10.0,
     )
     assert [neighbor["label"] for neighbor in neighbors] == ["same-near", "same-far"]
+
+
+def test_standardized_distance_retains_current_numeric_output() -> None:
+    assert rci._standardized_distance([2.0, 4.0], [3.0, 6.0]) == (
+        0.7071067811865476
+    )
+
+
+def test_standardized_distance_keeps_each_base_squaring_expression(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    candidate = -7.970971849244846e-80
+    for _ in range(8):
+        left = candidate * 1.0e-9
+        delta = left / 1.0e-9
+        if delta**2 != delta * delta:
+            break
+        candidate = math.nextafter(candidate, math.inf)
+    else:
+        pytest.fail("the short delta search found no pow/multiply rounding edge")
+
+    sqrt = math.sqrt
+    observed: list[float] = []
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            rci.math,
+            "sqrt",
+            lambda value: (observed.append(value), sqrt(value))[1],
+        )
+        assert rci._standardized_distance([left], [0.0]) == sqrt(delta * delta)
+    assert observed == [delta * delta]
+
+    observed.clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            iu.math,
+            "sqrt",
+            lambda value: (observed.append(value), sqrt(value))[1],
+        )
+        assert iu._standardized_distance([left], [0.0]) == sqrt(delta**2)
+    assert observed == [delta**2]
+
+
+def test_greedy_nn_rejects_extreme_candidate_controls_before_distance_math() -> None:
+    query = _interpolation_key("query", feo_fraction=0.20, temperature_K=1500.0)
+    candidate_key = _interpolation_key(
+        "extreme", feo_fraction=0.20, temperature_K=1.0e160
+    )
+    candidate = _candidate(
+        candidate_key,
+        _interpolation_payload(liquid_fraction=0.8, sio_pa=8.0),
+    )
+
+    assert rci.interpolation_key_domain_violation(candidate_key) is None
+    neighbors = rci.greedy_nearest_neighbors(
+        query,
+        [candidate],
+        max_distance=float("inf"),
+    )
+    assert neighbors == []
+    uncertainty = rci.build_interpolation_uncertainty_vector(query, [candidate])
+    component = uncertainty["components"]["cache_distance"]
+    assert component["status"] == "available"
+    assert component["max_neighbor_distance"] == math.inf
+    assert component["mean_neighbor_distance"] == math.inf
+
+
+@pytest.mark.parametrize("query_temperature", ("missing", "none"))
+def test_greedy_nn_preserves_missing_temperature_ranking(
+    query_temperature: str,
+) -> None:
+    query = _interpolation_key(
+        "temperature-query",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    if query_temperature == "missing":
+        query["controls"].pop("T_K")
+    else:
+        query["controls"]["T_K"] = None
+
+    candidates = []
+    for label, temperature in (
+        ("missing", "missing"),
+        ("none", None),
+        ("present", 1500.0),
+    ):
+        key = _interpolation_key(
+            label,
+            feo_fraction=0.20,
+            temperature_K=1500.0,
+        )
+        if temperature == "missing":
+            key["controls"].pop("T_K")
+        else:
+            key["controls"]["T_K"] = temperature
+        candidates.append(
+            _candidate(
+                key,
+                _interpolation_payload(liquid_fraction=0.8, sio_pa=8.0),
+                label=label,
+            )
+        )
+
+    assert rci.interpolation_key_domain_violation(query) is None
+    assert all(
+        rci.interpolation_key_domain_violation(candidate["key"]) is None
+        for candidate in candidates
+    )
+    neighbors = rci.greedy_nearest_neighbors(
+        query,
+        candidates,
+        k=3,
+        max_distance=math.inf,
+    )
+
+    zero_temperature_hashes = sorted(
+        candidate["key_hash"]
+        for candidate in candidates
+        if candidate["label"] in {"missing", "none"}
+    )
+    present_hash = next(
+        candidate["key_hash"]
+        for candidate in candidates
+        if candidate["label"] == "present"
+    )
+    assert [neighbor["key_hash"] for neighbor in neighbors[:2]] == (
+        zero_temperature_hashes
+    )
+    assert [neighbor["key_hash"] for neighbor in neighbors] == [
+        *zero_temperature_hashes,
+        present_hash,
+    ]
+
+
+@pytest.mark.parametrize("query_pressure", (None, 0.0), ids=("none", "zero"))
+def test_greedy_nn_matches_green_for_missing_pressure_coordinates(
+    query_pressure: float | None,
+) -> None:
+    query = _interpolation_key(
+        "pressure-query",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    query["controls"].pop("T_K")
+    query["controls"]["pressure_bar"] = query_pressure
+
+    candidates = []
+    for label, pressure in (
+        ("missing", "missing"),
+        ("none", None),
+        ("zero", 0.0),
+        ("one", 1.0),
+    ):
+        key = _interpolation_key(
+            label,
+            feo_fraction=0.20,
+            temperature_K=1500.0,
+        )
+        key["controls"].pop("T_K")
+        if pressure == "missing":
+            key["controls"].pop("pressure_bar")
+        else:
+            key["controls"]["pressure_bar"] = pressure
+        candidates.append(
+            _candidate(
+                key,
+                _interpolation_payload(liquid_fraction=0.8, sio_pa=8.0),
+                label=label,
+            )
+        )
+
+    neighbors = rci.greedy_nearest_neighbors(
+        query,
+        candidates,
+        k=4,
+        max_distance=math.inf,
+    )
+    labels = [neighbor["label"] for neighbor in neighbors]
+    assert len(labels) == 4
+    if query_pressure is None:
+        assert set(labels) == {"missing", "none", "zero", "one"}
+    else:
+        assert labels[-1] == "one"
+        assert set(labels[:-1]) == {"missing", "none", "zero"}
+
+
+def test_greedy_nn_matches_green_for_omitted_and_empty_controls() -> None:
+    query = _interpolation_key(
+        "no-controls-query",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    query.pop("controls")
+    empty_controls = _interpolation_key(
+        "empty-controls",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    empty_controls["controls"] = {}
+    nonzero_temperature = _interpolation_key(
+        "nonzero-temperature",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    nonzero_temperature["controls"] = {"T_K": 100.0}
+    candidates = [
+        _candidate(
+            empty_controls,
+            _interpolation_payload(liquid_fraction=0.8, sio_pa=8.0),
+            label="empty",
+        ),
+        _candidate(
+            nonzero_temperature,
+            _interpolation_payload(liquid_fraction=0.8, sio_pa=8.0),
+            label="nonzero",
+        ),
+    ]
+
+    neighbors = rci.greedy_nearest_neighbors(
+        query,
+        candidates,
+        k=2,
+        max_distance=math.inf,
+    )
+
+    assert [neighbor["label"] for neighbor in neighbors] == ["empty", "nonzero"]
+
+
+@pytest.mark.parametrize("codec_version", (None, 0), ids=("null", "stale"))
+@pytest.mark.parametrize(
+    "reader_path",
+    ("exact", "bucket", "ladder", "interpolation"),
+)
+def test_strict_pt1_readers_skip_vapor_policy_for_stale_codec(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    codec_version: int | None,
+    reader_path: str,
+) -> None:
+    artifact = "equilibrium_post_record"
+    key = _interpolation_key(
+        f"strict-stale-{reader_path}-{codec_version}",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    db_path = tmp_path / f"strict-stale-{reader_path}-{codec_version}.sqlite"
+    _put_interpolation_row(db_path, key, liquid_fraction=0.7, sio_pa=7.0)
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    payload_bytes = rrd.canonical_json_bytes(None)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = ?, payload_sha256 = ?, "
+            "payload_codec_version = ? WHERE key_hash = ?",
+            (
+                sqlite3.Binary(payload_bytes),
+                rrd._sha256(payload_bytes),
+                codec_version,
+                key_hash,
+            ),
+        )
+
+    def unexpected_policy(**_kwargs) -> None:
+        pytest.fail("stale codec row reached strict vapor policy")
+
+    monkeypatch.setattr(rrd, "assert_strict_vapor_pt1_row", unexpected_policy)
+    store = rrd.PT1PersistentEquilibriumStore(
+        db_path,
+        strict_vapor_gate=True,
+    )
+    if reader_path == "exact":
+        result = store.get(
+            artifact=artifact,
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+        )
+        assert result is None
+    elif reader_path == "bucket":
+        bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+        bucket_bytes = canonical_json_bytes(bucket_key)
+        result = store.get_by_physics_bucket(
+            artifact=artifact,
+            physics_bucket_key=bucket_key,
+            physics_bucket_bytes=bucket_bytes,
+            physics_bucket_hash=rrd._sha256(bucket_bytes),
+            query_key=key,
+        )
+        assert result is None
+    elif reader_path == "ladder":
+        rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
+        rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+            key,
+            rung_tag,
+        )
+        result = store.get_by_physics_ladder_bucket(
+            artifact=artifact,
+            rung_tag=rung_tag,
+            rung_key=rung_key,
+            rung_hash=rrd._sha256(canonical_json_bytes(rung_key)),
+            query_key=key,
+        )
+        assert result is None
+    else:
+        candidates = store._list_interpolation_candidates(
+            artifact=artifact,
+            replay_scope_sha256=rci.replay_scope_for_interpolation(key),
+            query_key=key,
+        )
+        assert candidates == []
+
+
+def test_exact_only_row_stays_valid_and_is_skipped_for_temperature_interpolation(
+    tmp_path: Path,
+) -> None:
+    artifact = "equilibrium_post_record"
+    exact_key = _interpolation_key(
+        "exact-only",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    exact_key.pop("controls")
+    payload = _interpolation_payload(liquid_fraction=0.8, sio_pa=8.0)
+    db_path = tmp_path / "exact-only-interpolation.sqlite"
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    capture._store(artifact, exact_key, payload, law_disclosures=[])
+
+    exact_key_bytes = canonical_json_bytes(exact_key)
+    persistent = capture.persistent_store
+    assert persistent is not None
+    assert persistent.get(
+        artifact=artifact,
+        key=exact_key,
+        key_bytes=exact_key_bytes,
+        key_hash=hashlib.sha256(exact_key_bytes).hexdigest(),
+    ) is not None
+
+    query_key = _interpolation_key(
+        "temperature-query",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    candidates = persistent._list_interpolation_candidates(
+        artifact=artifact,
+        replay_scope_sha256=rci.replay_scope_for_interpolation(query_key),
+        query_key=query_key,
+    )
+    assert len(candidates) == 1
+    assert rci.greedy_nearest_neighbors(query_key, candidates) == []
+
+    replay = PT0DeterminismStore("replay", db_path=db_path)
+    assert replay._lookup_optional(
+        artifact,
+        query_key,
+        physics_bucket_key=canonical_physics_bucket_key_from_replay_key(
+            query_key
+        ),
+        return_decoded=True,
+    ) is None
+
+
+def test_greedy_nn_accepts_temperature_above_old_domain_cap(
+    tmp_path: Path,
+) -> None:
+    query = _alphamelts_silicate_equilibrium_key()
+    nearby = copy.deepcopy(query)
+    query["controls"]["T_K"] = 12_000.0
+    nearby["controls"]["T_K"] = 12_001.0
+    query["controls"].update(pressure_bar=1_000_001.0, log_fO2=301.0)
+    nearby["controls"].update(pressure_bar=1_000_001.0, log_fO2=301.0)
+    assert any(
+        float(component[1]) > 1.0
+        for component in query["composition_mol_fraction"]
+    )
+    db_path = tmp_path / "above-old-temperature-cap.sqlite"
+    _put_interpolation_row(
+        db_path,
+        nearby,
+        liquid_fraction=0.8,
+        sio_pa=8.0,
+    )
+
+    assert rci.interpolation_key_domain_violation(query) is None
+    store = rrd.PT1PersistentEquilibriumStore(db_path)
+    candidates = store._list_interpolation_candidates(
+        artifact="equilibrium_post_record",
+        replay_scope_sha256=rci.replay_scope_for_interpolation(query),
+        query_key=query,
+    )
+    neighbors = rci.greedy_nearest_neighbors(query, candidates)
+    assert len(neighbors) == 1
+    assert neighbors[0]["key_hash"] == hashlib.sha256(
+        canonical_json_bytes(nearby)
+    ).hexdigest()
+
+    replay = PT0DeterminismStore("replay", db_path=db_path)
+    cached_payload = replay._lookup_optional(
+        "equilibrium_post_record",
+        query,
+        physics_bucket_key=canonical_physics_bucket_key_from_replay_key(query),
+    )
+    assert cached_payload is not None
+    assert replay.hits == 1
+
+
+def test_subnormal_composition_is_not_a_ladder_neighbor_and_put_is_typed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    artifact = "equilibrium_post_record"
+    key = _interpolation_key("subnormal", feo_fraction=0.20, temperature_K=1500.0)
+    key["composition_mol_fraction"] = [["FeO", 5e-324], ["SiO2", 0.8]]
+    payload = _interpolation_payload(liquid_fraction=0.8, sio_pa=8.0)
+    assert rci.interpolation_key_domain_violation(key) is None
+
+    memory_capture = PT0DeterminismStore("capture")
+    with pytest.raises(rrd.UncacheableKey) as memory_error:
+        memory_capture._store(artifact, key, payload, law_disclosures=[])
+    assert memory_error.value.category == "invalid-input"
+    assert memory_error.value.rung_tag == "h40"
+    assert "composition_mol_fraction.FeO" in memory_error.value.reason
+
+    db_path = tmp_path / "subnormal-composition-not-neighbor.sqlite"
+    with pytest.raises(rrd.UncacheableKey) as pt1_error:
+        _put_interpolation_row(
+            db_path,
+            key,
+            liquid_fraction=0.8,
+            sio_pa=8.0,
+        )
+    assert pt1_error.value.category == "invalid-input"
+    assert pt1_error.value.rung_tag == "h40"
+    assert "composition_mol_fraction.FeO" in pt1_error.value.reason
+
+    source_key = copy.deepcopy(key)
+    source_key["composition_mol_fraction"] = [["FeO", 0.2], ["SiO2", 0.8]]
+    _put_interpolation_row(
+        db_path,
+        source_key,
+        liquid_fraction=0.8,
+        sio_pa=8.0,
+    )
+    persistent = rrd.PT1PersistentEquilibriumStore(db_path)
+    rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        source_key,
+        rung_tag,
+    )
+    rung_hash = hashlib.sha256(canonical_json_bytes(rung_key)).hexdigest()
+    assert math.isinf(
+        rrd.physics_ladder_bucket_distance_from_replay_key(key, rung_tag)
+    )
+    bad_bucket_key = canonical_physics_bucket_key_from_replay_key(source_key)
+    bad_bucket_key["physics_bucket"]["composition_mol_fraction"][0][1] = 5e-324
+    bad_rung_key = copy.deepcopy(rung_key)
+    bad_rung_key["physics_bucket"]["composition_mol_fraction"][0][1] = 5e-324
+
+    def fail_if_read():
+        pytest.fail("unindexable query reached the PT1 store")
+
+    digest_before_read = hashlib.sha256(db_path.read_bytes()).hexdigest()
+    monkeypatch.setattr(persistent, "_connect", fail_if_read)
+    bad_bucket_bytes = canonical_json_bytes(bad_bucket_key)
+    assert persistent.get_by_physics_bucket(
+        artifact=artifact,
+        physics_bucket_key=bad_bucket_key,
+        physics_bucket_bytes=bad_bucket_bytes,
+        physics_bucket_hash=rrd._sha256(bad_bucket_bytes),
+    ) is None
+    assert persistent.get_by_physics_ladder_bucket(
+        artifact=artifact,
+        rung_tag=rung_tag,
+        rung_key=bad_rung_key,
+        rung_hash=rung_hash,
+    ) is None
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    assert persistent._get_with_decoded(
+        artifact=artifact,
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is None
+
+    replay = PT0DeterminismStore("replay", db_path=db_path)
+    assert replay.persistent_store is not None
+    monkeypatch.setattr(replay.persistent_store, "_connect", fail_if_read)
+    assert replay._lookup_optional(artifact, key) is None
+    assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before_read
 
 
 def test_interpolation_refuses_dependency_vector_mismatch() -> None:
@@ -381,6 +1685,7 @@ def test_lookup_optional_returns_cached_interpolated(tmp_path: Path) -> None:
     )
 
     assert payload is not None
+    assert store.hits == 1
     assert store.last_cache_state == "cached_interpolated"
     assert store.replay_sequence[-1]["cache_state"] == "cached_interpolated"
     uncertainty = store.replay_sequence[-1]["interpolation_uncertainty"]
@@ -408,6 +1713,56 @@ def test_lookup_optional_returns_cached_interpolated(tmp_path: Path) -> None:
     assert "cached_interpolated_linear_estimate" in payload["equilibrium_result"]["warnings"]
     assert "requested_fO2_log" not in payload["equilibrium_result"]
     assert "printed_fO2_echo_log" not in payload["equilibrium_result"]
+
+
+def test_obsolete_exact_row_does_not_hide_current_physics_bucket_row(
+    tmp_path: Path,
+) -> None:
+    query = _interpolation_key("query", feo_fraction=0.20, temperature_K=1500.0)
+    bucket = _interpolation_key(
+        "bucket", feo_fraction=0.20, temperature_K=1500.01,
+    )
+    db_path = tmp_path / "obsolete-exact-with-current-bucket.sqlite"
+    old_payload = _interpolation_payload(liquid_fraction=0.4, sio_pa=5.0)
+    old_payload["equilibrium_result"]["diagnostics"] = {
+        "a_FeO_calphad": {
+            "notices": [{
+                "kind": "liquidus_unknown",
+                "authority": "unknown",
+                "source": "none:liquidus_gate_not_established",
+            }],
+        },
+    }
+    key_bytes = canonical_json_bytes(query)
+    rrd.PT1PersistentEquilibriumStore(db_path).put(
+        artifact="equilibrium_post_record",
+        key=query,
+        key_bytes=key_bytes,
+        key_hash=hashlib.sha256(key_bytes).hexdigest(),
+        payload=old_payload,
+        payload_bytes=canonical_json_bytes(old_payload),
+        payload_hash=hashlib.sha256(
+            canonical_json_bytes(old_payload)
+        ).hexdigest(),
+    )
+    _put_interpolation_row(
+        db_path,
+        bucket,
+        liquid_fraction=0.7,
+        sio_pa=7.0,
+    )
+
+    store = PT0DeterminismStore("capture", db_path=db_path)
+    payload = store._lookup_optional(
+        "equilibrium_post_record",
+        query,
+        physics_bucket_key=canonical_physics_bucket_key_from_replay_key(query),
+    )
+
+    assert payload is not None
+    assert payload["equilibrium_result"]["liquid_fraction"] == 0.7
+    assert store.replay_sequence[-1]["cache_state"] == "cached_physics_bucket"
+    assert store.replay_sequence[-1]["physics_bucket_rung"] == "h40"
 
 
 def test_cached_interpolation_uses_query_fo2_and_drops_neighbor_echo(
@@ -660,6 +2015,538 @@ def test_interpolation_candidates_refuse_corrupt_replay_scope(
         )
 
 
+def test_interpolation_admission_rejects_null_stored_controls(
+    tmp_path: Path,
+) -> None:
+    query = _interpolation_key("query", feo_fraction=0.20, temperature_K=1500.0)
+    db_path = tmp_path / "null-interpolation-controls.sqlite"
+    _store_raw_replay_payload(
+        PT0DeterminismStore("capture", db_path=db_path),
+        "equilibrium_post_record",
+        query,
+        _interpolation_payload(liquid_fraction=0.7, sio_pa=7.0),
+    )
+    original_hash = hashlib.sha256(canonical_json_bytes(query)).hexdigest()
+    malformed_key = copy.deepcopy(query)
+    malformed_key["controls"] = None
+    malformed_key_bytes = canonical_json_bytes(malformed_key)
+    malformed_hash = rrd._sha256(malformed_key_bytes)
+    # Keep the original selected indexes so admission validates the damaged
+    # key bytes against the row that those indexes select.
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET key_hash = ?, key_sha256 = ?, key_bytes = ? WHERE key_hash = ?",
+            (
+                malformed_hash,
+                malformed_hash,
+                sqlite3.Binary(malformed_key_bytes),
+                original_hash,
+            ),
+        )
+
+    replay = PT0DeterminismStore("replay", db_path=db_path)
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="stored equilibrium replay key controls",
+    ):
+        replay._lookup_interpolated("equilibrium_post_record", query)
+
+
+def test_interpolation_admission_keeps_large_finite_composition_non_neighbor(
+    tmp_path: Path,
+) -> None:
+    query = _interpolation_key("query", feo_fraction=0.20, temperature_K=1500.0)
+    malformed_key = copy.deepcopy(query)
+    malformed_key["composition_mol_fraction"][0][1] = 1.0e160
+    db_path = tmp_path / "large-interpolation-composition.sqlite"
+    # Large finite composition remains shape-valid; arithmetic excludes it.
+    _put_interpolation_row(
+        db_path,
+        malformed_key,
+        liquid_fraction=0.7,
+        sio_pa=7.0,
+    )
+
+    # The retained test name predates the no-upper-bound ruling: this finite
+    # value is shape-valid, and only its overflowing distance excludes it.
+    assert rci.interpolation_key_domain_violation(
+        malformed_key,
+    ) is None
+    store = rrd.PT1PersistentEquilibriumStore(db_path)
+    candidates = store._list_interpolation_candidates(
+        artifact="equilibrium_post_record",
+        replay_scope_sha256=rci.replay_scope_for_interpolation(query),
+        query_key=query,
+    )
+    assert len(candidates) == 1
+    assert rci.greedy_nearest_neighbors(query, candidates) == []
+
+    replay = PT0DeterminismStore("replay", db_path=db_path)
+    assert replay._lookup_interpolated("equilibrium_post_record", query) is None
+
+
+def test_pt1_ladder_unsnappable_stored_temperature_is_integrity_corruption(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "unsnappable-stored-temperature.sqlite"
+    key = _interpolation_key("stored", feo_fraction=0.20, temperature_K=1500.0)
+    _store_raw_replay_payload(
+        PT0DeterminismStore("capture", db_path=db_path),
+        "equilibrium_post_record",
+        key,
+        _interpolation_payload(liquid_fraction=0.7, sio_pa=7.0),
+    )
+    stored_key = copy.deepcopy(key)
+    stored_key["controls"]["T_K"] = 5e-324
+    stored_hash = hashlib.sha256(canonical_json_bytes(key)).hexdigest()
+    stored_key_bytes = canonical_json_bytes(stored_key)
+    stored_key_hash = rrd._sha256(stored_key_bytes)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET key_hash = ?, key_sha256 = ?, key_bytes = ? WHERE key_hash = ?",
+            (
+                stored_key_hash,
+                stored_key_hash,
+                sqlite3.Binary(stored_key_bytes),
+                stored_hash,
+            ),
+        )
+
+    rung_tag = "h40"
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        key,
+        rung_tag,
+    )
+    rung_hash = rrd._sha256(canonical_json_bytes(rung_key))
+    assert math.isinf(
+        rrd.physics_ladder_bucket_distance_from_replay_key(stored_key, rung_tag)
+    )
+    indexability = rrd._ladder_indexability(stored_key, rung_tag=rung_tag)
+    assert isinstance(indexability, rrd.UncacheableKey)
+    assert indexability.rung_tag == rung_tag
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="stored key cannot reproduce its indexes",
+    ):
+        PT1PersistentEquilibriumStore(db_path)._get_by_physics_ladder_bucket(
+            artifact="equilibrium_post_record",
+            rung_tag=rung_tag,
+            rung_key=rung_key,
+            rung_hash=rung_hash,
+            query_key=key,
+        )
+
+
+@pytest.mark.parametrize(
+    ("bad_input", "prepopulate", "expected_error"),
+    (
+        ("physics_bucket_hash", False, rrd.UncacheableKey),
+        ("physics_bucket_hash", True, rrd.UncacheableKey),
+        ("payload_hash", False, rrd.UncacheablePayload),
+        ("payload_collision", True, rrd.PT1PersistentStoreCorrupt),
+    ),
+)
+def test_pt1_put_maps_fresh_candidate_integrity_rejections_to_typed_refusals(
+    tmp_path: Path,
+    bad_input: str,
+    prepopulate: bool,
+    expected_error: type[Exception],
+) -> None:
+    db_path = tmp_path / f"fresh-candidate-{bad_input}.sqlite"
+    key = _interpolation_key("fresh", feo_fraction=0.20, temperature_K=1500.0)
+    if prepopulate:
+        _put_interpolation_row(db_path, key, liquid_fraction=0.7, sio_pa=7.0)
+    payload = _interpolation_payload(
+        liquid_fraction=0.8 if bad_input == "payload_collision" else 0.7,
+        sio_pa=8.0 if bad_input == "payload_collision" else 7.0,
+    )
+    key_bytes = canonical_json_bytes(key)
+    payload_bytes = canonical_json_bytes(payload)
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
+    kwargs: dict[str, object] = {}
+    payload_hash = hashlib.sha256(payload_bytes).hexdigest()
+    if bad_input == "physics_bucket_hash":
+        kwargs = {
+            "physics_bucket_key": bucket_key,
+            "physics_bucket_bytes": bucket_bytes,
+            "physics_bucket_hash": "0" * 64,
+        }
+    elif bad_input == "payload_hash":
+        payload_hash = "0" * 64
+
+    with pytest.raises(expected_error):
+        PT1PersistentEquilibriumStore(db_path).put(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=hashlib.sha256(key_bytes).hexdigest(),
+            payload=payload,
+            payload_bytes=payload_bytes,
+            payload_hash=payload_hash,
+            **kwargs,
+        )
+    with sqlite3.connect(db_path) as conn:
+        row_count = conn.execute(
+            f"SELECT COUNT(*) FROM {rrd.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()[0]
+    assert row_count == (1 if prepopulate else 0)
+    if prepopulate:
+        assert PT1PersistentEquilibriumStore(db_path).get(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=hashlib.sha256(key_bytes).hexdigest(),
+        ) is not None
+
+
+@pytest.mark.parametrize(
+    ("bad_input", "expected_error"),
+    (
+        ("repair_notices_json", rrd.UncacheablePayload),
+        ("payload_noncanonical", rrd.UncacheablePayload),
+        ("key_bytes", rrd.UncacheableKey),
+        ("physics_bucket_hash", rrd.UncacheableKey),
+        ("physics_bucket_bytes", rrd.UncacheableKey),
+    ),
+)
+def test_pt1_put_preflights_fresh_inputs_before_attached_row_lookup(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    bad_input: str,
+    expected_error: type[Exception],
+) -> None:
+    base_db = tmp_path / f"preflight-base-{bad_input}.sqlite"
+    local_db = tmp_path / f"preflight-local-{bad_input}.sqlite"
+    key = _interpolation_key(
+        "preflight-attached",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    payload = _interpolation_payload(liquid_fraction=0.7, sio_pa=7.0)
+    _put_interpolation_row(
+        base_db,
+        key,
+        liquid_fraction=0.7,
+        sio_pa=7.0,
+    )
+    store = PT1PersistentEquilibriumStore(
+        local_db,
+        read_only_base_db_path=base_db,
+    )
+
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    payload_bytes = canonical_json_bytes(payload)
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
+    kwargs: dict[str, object] = {}
+    write_key_bytes = key_bytes
+    if bad_input == "repair_notices_json":
+        kwargs["repair_notices_json"] = "["
+    elif bad_input == "payload_noncanonical":
+        payload_bytes = b" " + payload_bytes
+    elif bad_input == "key_bytes":
+        write_key_bytes = b"{}"
+    elif bad_input == "physics_bucket_bytes":
+        kwargs["physics_bucket_bytes"] = b"bad"
+    elif bad_input == "physics_bucket_hash":
+        kwargs.update(
+            physics_bucket_key=bucket_key,
+            physics_bucket_bytes=bucket_bytes,
+            physics_bucket_hash="0" * 64,
+        )
+
+    def fail_if_row_lookup(*args, **kwargs):
+        pytest.fail("fresh-input preflight read an attached cache row")
+
+    monkeypatch.setattr(store, "_fetch", fail_if_row_lookup)
+    with pytest.raises(expected_error):
+        store.put(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=write_key_bytes,
+            key_hash=key_hash,
+            payload=payload,
+            payload_bytes=payload_bytes,
+            payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
+            law_disclosures=[],
+            **kwargs,
+        )
+
+    with sqlite3.connect(local_db) as conn:
+        (local_rows,) = conn.execute(
+            f"SELECT COUNT(*) FROM {rrd.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    with sqlite3.connect(base_db) as conn:
+        (base_rows,) = conn.execute(
+            f"SELECT COUNT(*) FROM {rrd.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    assert local_rows == 0
+    assert base_rows == 1
+
+
+def test_pt1_write_gate_derives_key_indexes_once(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = _interpolation_key(
+        "single-index-derivation",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    original_derive = rrd._derive_pt1_key_indexes
+    derivations = 0
+    gate_calls = 0
+    bucket_calls = 0
+    rung_bucket_calls = 0
+    rung_distance_calls = 0
+    indexability_calls = 0
+    public_distance_calls = 0
+
+    def record_derivation(candidate_key, *, include_ladder_distances=True):
+        nonlocal derivations
+        derivations += 1
+        return original_derive(
+            candidate_key,
+            include_ladder_distances=include_ladder_distances,
+        )
+
+    original_gate = rrd._gate_row_for_write
+    original_bucket = rrd.canonical_physics_bucket_key_from_replay_key
+    original_rung_bucket = rrd._canonical_physics_ladder_bucket_key
+    original_rung_distance = rrd._physics_ladder_bucket_distance_from_rung_key
+    original_public_distance = rrd.physics_ladder_bucket_distance_from_replay_key
+    original_indexability = rrd._ladder_indexability
+
+    def record_gate(candidate_row):
+        nonlocal gate_calls
+        gate_calls += 1
+        result = original_gate(candidate_row)
+        return result
+
+    def record_bucket(candidate_key):
+        nonlocal bucket_calls
+        bucket_calls += 1
+        return original_bucket(candidate_key)
+
+    def record_rung_bucket(bucket_key, rung_tag, sig_figs):
+        nonlocal rung_bucket_calls
+        rung_bucket_calls += 1
+        return original_rung_bucket(bucket_key, rung_tag, sig_figs)
+
+    def record_rung_distance(candidate_key, rung_tag, rung_key, **kwargs):
+        nonlocal rung_distance_calls
+        rung_distance_calls += 1
+        return original_rung_distance(candidate_key, rung_tag, rung_key, **kwargs)
+
+    def record_public_distance(candidate_key, rung_tag):
+        nonlocal public_distance_calls
+        public_distance_calls += 1
+        return original_public_distance(candidate_key, rung_tag)
+
+    def record_indexability(candidate_key, **kwargs):
+        nonlocal indexability_calls
+        indexability_calls += 1
+        assert "validate_distances" not in kwargs
+        assert "ladder_values" not in kwargs
+        return original_indexability(candidate_key, **kwargs)
+
+    monkeypatch.setattr(rrd, "_derive_pt1_key_indexes", record_derivation)
+    monkeypatch.setattr(rrd, "_gate_row_for_write", record_gate)
+    monkeypatch.setattr(
+        rrd,
+        "canonical_physics_bucket_key_from_replay_key",
+        record_bucket,
+    )
+    monkeypatch.setattr(
+        rrd,
+        "_canonical_physics_ladder_bucket_key",
+        record_rung_bucket,
+    )
+    monkeypatch.setattr(
+        rrd,
+        "_physics_ladder_bucket_distance_from_rung_key",
+        record_rung_distance,
+    )
+    monkeypatch.setattr(
+        rrd,
+        "physics_ladder_bucket_distance_from_replay_key",
+        record_public_distance,
+    )
+    monkeypatch.setattr(rrd, "_ladder_indexability", record_indexability)
+    _put_interpolation_row(
+        tmp_path / "single-index-derivation.sqlite",
+        key,
+        liquid_fraction=0.7,
+        sio_pa=7.0,
+    )
+
+    assert gate_calls == 1
+    assert derivations == 1
+    assert bucket_calls == 1
+    assert rung_bucket_calls == len(rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS)
+    assert rung_distance_calls == len(rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS)
+    assert public_distance_calls == 0
+    assert indexability_calls == 2
+
+
+@pytest.mark.parametrize("reader", ("bucket", "ladder", "interpolation"))
+@pytest.mark.parametrize(
+    "row_version",
+    (None, rrd.PT1_EQUILIBRIUM_PAYLOAD_CODEC_VERSION - 1),
+    ids=("missing-codec", "old-codec"),
+)
+@pytest.mark.parametrize(
+    "corrupt_payload",
+    (False, True),
+    ids=("intact", "corrupt"),
+)
+def test_stale_codec_integrity_precedes_admission_on_physics_readers(
+    tmp_path: Path,
+    reader: str,
+    row_version: int | None,
+    corrupt_payload: bool,
+) -> None:
+    key = _interpolation_key("stale", feo_fraction=0.20, temperature_K=1500.0)
+    db_path = tmp_path / f"stale-codec-{reader}-{row_version}.sqlite"
+    _put_interpolation_row(db_path, key, liquid_fraction=0.7, sio_pa=7.0)
+    key_hash = hashlib.sha256(canonical_json_bytes(key)).hexdigest()
+    if corrupt_payload:
+        malformed_payload = sqlite3.Binary(b"{")
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_bytes = ?, payload_sha256 = ?, payload_codec_version = ? "
+                "WHERE key_hash = ?",
+                (
+                    malformed_payload,
+                    hashlib.sha256(bytes(malformed_payload)).hexdigest(),
+                    row_version,
+                    key_hash,
+                ),
+            )
+    else:
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_codec_version = ? WHERE key_hash = ?",
+                (row_version, key_hash),
+            )
+
+    store = rrd.PT1PersistentEquilibriumStore(db_path)
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
+    bucket_hash = hashlib.sha256(bucket_bytes).hexdigest()
+    rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        key,
+        rung_tag,
+    )
+    rung_hash = hashlib.sha256(canonical_json_bytes(rung_key)).hexdigest()
+
+    def read_row():
+        if reader == "bucket":
+            return store._get_by_physics_bucket(
+                artifact="equilibrium_post_record",
+                physics_bucket_key=bucket_key,
+                physics_bucket_bytes=bucket_bytes,
+                physics_bucket_hash=bucket_hash,
+                query_key=key,
+            )
+        if reader == "ladder":
+            return store._get_by_physics_ladder_bucket(
+                artifact="equilibrium_post_record",
+                rung_tag=rung_tag,
+                rung_key=rung_key,
+                rung_hash=rung_hash,
+                query_key=key,
+            )
+        return store._list_interpolation_candidates(
+            artifact="equilibrium_post_record",
+            replay_scope_sha256=rci.replay_scope_for_interpolation(key),
+            query_key=key,
+        )
+
+    if corrupt_payload:
+        with pytest.raises(rrd.PT1PersistentStoreCorrupt):
+            read_row()
+    else:
+        observed = read_row()
+        assert observed == ([] if reader == "interpolation" else None)
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    (
+        ("git_dirty", "bad"),
+        ("created_at", "not-a-timestamp"),
+        ("code_version", sqlite3.Binary(b"invalid")),
+        ("request_schema_version", sqlite3.Binary(b"invalid")),
+        ("data_digests_json", sqlite3.Binary(b"invalid")),
+        ("corpus_version", sqlite3.Binary(b"invalid")),
+        ("engine_version", sqlite3.Binary(b"invalid")),
+    ),
+    ids=(
+        "git-dirty",
+        "created-at",
+        "code-version",
+        "request-schema-version",
+        "data-digests-json",
+        "corpus-version",
+        "engine-version",
+    ),
+)
+def test_pt1_attached_recapture_rejects_invalid_provenance_before_copy(
+    tmp_path: Path,
+    column: str,
+    value: object,
+) -> None:
+    key = _interpolation_key(
+        "provenance", feo_fraction=0.20, temperature_K=1500.0
+    )
+    payload = _interpolation_payload(liquid_fraction=0.7, sio_pa=7.0)
+    base_db = tmp_path / f"bad-provenance-{column}-base.sqlite"
+    local_db = tmp_path / f"bad-provenance-{column}-local.sqlite"
+    _put_interpolation_row(base_db, key, liquid_fraction=0.7, sio_pa=7.0)
+    key_hash = hashlib.sha256(canonical_json_bytes(key)).hexdigest()
+    with sqlite3.connect(base_db) as conn:
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            f"SET {column} = ?, law_disclosures_json = NULL "
+            "WHERE key_hash = ?",
+            (value, key_hash),
+        )
+
+    recapture = rrd.PT1PersistentEquilibriumStore(
+        local_db,
+        read_only_base_db_path=base_db,
+    )
+    payload_bytes = canonical_json_bytes(payload)
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt):
+        recapture.put(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=canonical_json_bytes(key),
+            key_hash=key_hash,
+            payload=payload,
+            payload_bytes=payload_bytes,
+            payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
+            repair_notices_json=rrd.encode_repair_notices_json(
+                [{"kind": "recapture_notice"}]
+            ),
+            law_disclosures=[],
+        )
+
+    with sqlite3.connect(local_db) as conn:
+        assert conn.execute(
+            f"SELECT 1 FROM {rrd.PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone() is None
+
+
 def test_interpolation_refuses_attached_base_dependency_vector_mismatch(
     tmp_path: Path,
 ) -> None:
@@ -692,6 +2579,60 @@ def test_interpolation_refuses_attached_base_dependency_vector_mismatch(
 
     assert payload is None
     assert store.hits == 0
+
+
+@pytest.mark.parametrize(
+    "shadow_with_local",
+    (True, False),
+    ids=("duplicate-local-wins", "explicitly-excluded"),
+)
+def test_interpolation_filters_shadowed_or_excluded_corrupt_candidate_before_admission(
+    tmp_path: Path,
+    shadow_with_local: bool,
+) -> None:
+    key = _interpolation_key("shared", feo_fraction=0.20, temperature_K=1490.0)
+    local_db = tmp_path / "interpolation-filter-local.sqlite"
+    base_db = tmp_path / "interpolation-filter-base.sqlite"
+    if shadow_with_local:
+        _put_interpolation_row(
+            local_db,
+            key,
+            liquid_fraction=0.7,
+            sio_pa=7.0,
+        )
+    _put_interpolation_row(
+        base_db,
+        key,
+        liquid_fraction=0.8,
+        sio_pa=8.0,
+    )
+    key_hash = hashlib.sha256(canonical_json_bytes(key)).hexdigest()
+    malformed_payload = sqlite3.Binary(b"{")
+    with sqlite3.connect(base_db) as conn:
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+            (
+                malformed_payload,
+                hashlib.sha256(bytes(malformed_payload)).hexdigest(),
+                key_hash,
+            ),
+        )
+
+    store = rrd.PT1PersistentEquilibriumStore(
+        local_db,
+        read_only_base_db_path=base_db,
+    )
+    candidates = store._list_interpolation_candidates(
+        artifact="equilibrium_post_record",
+        replay_scope_sha256=rci.replay_scope_for_interpolation(key),
+        exclude_key_hash=None if shadow_with_local else key_hash,
+        query_key=key,
+    )
+
+    assert [candidate["key_hash"] for candidate in candidates] == (
+        [key_hash] if shadow_with_local else []
+    )
 
 
 def test_interpolation_unions_known_notice_with_legacy_attached_base(

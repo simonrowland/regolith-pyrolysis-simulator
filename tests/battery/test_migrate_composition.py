@@ -3764,7 +3764,23 @@ def test_gaillard_water_echoes_do_not_change_initial_charge_proxy() -> None:
     value_compositions = [
         composition for composition in compositions if composition.state.is_value
     ]
-    assert len(value_compositions) == 96
+    # 96 before the 52 Table 5 Fe3+/Fe2+ rows were added. 42 of those carry their
+    # run's starting composition; the 10 rows of runs 8 and 9 have none recorded.
+    assert len(value_compositions) == 96 + 42
+    redox_compositions = [
+        (observation.point_conditions or {}).get("composition")
+        for observation in migrator.result.observations.values()
+        if observation.source_id == extract_path.stem
+        and observation.identity.quantity.is_value
+        and observation.identity.quantity.value is Quantity.FE3_FE2_RATIO
+    ]
+    assert len(redox_compositions) == 52
+    assert sum(composition is None for composition in redox_compositions) == 10
+    # Printed water must stay out of the starting charge.
+    assert not any(
+        "H2O" in composition.state.value.as_map()
+        for composition in value_compositions
+    )
     assert all(
         composition.state.value.proxy_flag == INITIAL_CHARGE_ONLY_PROXY_FLAG
         for composition in value_compositions
@@ -8273,20 +8289,25 @@ def test_m1_regression_rows_keep_green_internal_engine_point_composition(
     assert request.payload.get("composition_notice") == expected_notice
 
 
-def test_m1_kang_row_keeps_green_missing_evidence_gap() -> None:
-    from simulator.battery.waypoints import GapReason
+def test_m1_kang_404_uses_analyzed_melt_at_1873_k() -> None:
+    from simulator.battery.identity import celsius_to_kelvin
 
     request = _internal_engine_point_for_real_extract(
         "kang-2007-sio2-activity-cas-low-silica.yaml",
         "kang_2007_t3_sample_404_sio2_activity",
     )
 
-    assert request.readiness.status.value == "gap"
-    assert request.payload is None
-    assert any(
-        gap.reason is GapReason.MISSING_EVIDENCE
-        for gap in request.readiness.gaps
-    )
+    # Table 3, p. 808, analyzed melt mass percentages.
+    expected = wt_pct_to_mole_fraction({
+        "CaO": Decimal(43), "Al2O3": Decimal(42),
+        "SiO2": Decimal(6), "MgO": Decimal(9),
+    })
+    assert request.readiness.status.value == "ready"
+    assert request.payload is not None
+    assert celsius_to_kelvin(request.payload["temperature_C"]) == Decimal(1873)
+    assert request.payload["composition_mol"] == {
+        oxide: float(amount) for oxide, amount in expected.components
+    }
 
 
 def test_aithala_named_printed_map_keeps_green_waypoint_precedence() -> None:

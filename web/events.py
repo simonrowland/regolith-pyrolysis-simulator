@@ -704,6 +704,9 @@ _PER_HOUR_DETAIL_FIELDS = (
     'condensation_refusals_by_species',
     'vapour_batch_summary',
     'vapour_batch_flux_overlay',
+    # The detailed activity audit remains in runner artifacts; the socket has
+    # no consumer for it and it can dominate a single hourly summary.
+    'high_t_melt_activity',
 )
 _PER_HOUR_CARRIER_MAP_FIELDS = (
     'condensation_train_kg',
@@ -828,6 +831,10 @@ def _browser_socket_payload(event: str, payload):
         # This whole-train report is also included in simulation_complete. It
         # is not consumed from hourly ticks and grows as product is captured.
         emitted.pop('stage_purity_report', None)
+        # The run-wide law registry is stored on run_metadata. The per-hour
+        # delta keeps its row disclosures so it matches history; omit only the
+        # duplicate run-wide registry from each tick.
+        emitted.pop('law_disclosures', None)
         vapour_rail = emitted.get('vapour_rail_instrumentation_panel')
         if isinstance(vapour_rail, Mapping):
             channels = vapour_rail.get('channels_by_species')

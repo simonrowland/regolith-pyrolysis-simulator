@@ -72,8 +72,12 @@ _RESIDUAL_SHA256_BEFORE_STANDARD_STEP = {
 # not a closed method token, so its serialized extrapolated-authority notice
 # belongs in this line's pin even though the closed-redox prediction is stable.
 # sha before d-443: 6ca537f3aebbf954650edbfa6a1c2cac43c4daef05def1348711beccf0123a9a
+# t-2137 gives activities their own method default, so only the default= text of
+# the method_unknown notice changed ("engine-native equilibrium activity without
+# measurement correction"); every other field of the line is the same. Before it:
+# 3ab147dae0083f05e2653dccfbdd9944fc774307a30139959d62ffd98cb91b01
 _DISTIN_1880_RESIDUAL_SHA256 = (
-    "3ab147dae0083f05e2653dccfbdd9944fc774307a30139959d62ffd98cb91b01"
+    "9c4d06e5b9ffa657e69cba49a3c00bdcc0f243dd0c97b7dff2c95fcb5ef98705"
 )
 _DISTIN_1880_RESIDUAL_DEX = Decimal("-0.10057837869175247")
 

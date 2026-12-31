@@ -1111,7 +1111,8 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
     session = run._start_session()
     sim = session.simulator
     hot_hours = set()
-    c6_oxidation_requests = 0
+    c6_releases = []
+    c6_no_liquid_authority_seen = False
     initial_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -1142,10 +1143,17 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                         assert transition.name == row["transition_name"]
                         transition.validate_conservation(sim.species_formula_registry)
                         ferric = _cleaned_melt_debit_mol(sim, transition, "Fe2O3")
-                        assert _transition_account_species_mol(
-                            sim, transition, side="credits",
-                            account=row["o2_account"], species="O2",
-                        ) == pytest.approx(ferric / 2.0, abs=1e-12)
+                        o2 = sum(
+                            _transition_account_species_mol(
+                                sim, transition, side="credits", account=account, species="O2",
+                            )
+                            for account in ("process.overhead_gas", "reservoir.fo2_buffer")
+                        )
+                        if o2 > 0.0:
+                            c6_releases.append(o2)
+                        assert o2 == pytest.approx(ferric / 2.0, abs=1e-12)
+                elif row.get("reason") == "no_admissible_liquidus_authority":
+                    c6_no_liquid_authority_seen = True
                 elif row.get("direction") == "oxidizing":
                     # 4 FeO + O2 -> 2 Fe2O3. Demand and available O2 are
                     # separate limits in mol O2. Below the Fe2O3 resolution
@@ -1154,7 +1162,6 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                     funded = min(required, float(row["available_o2_mol"]),
                                  float(row["current_feo_mol"]) / 4.0)
                     assert required > 0.0
-                    c6_oxidation_requests += 1
                     if 2.0 * funded <= fe_redox_respeciation.NOOP_MOL:
                         assert row["status"] == "refused"
                         assert "transition_name" not in row
@@ -1183,10 +1190,10 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
     )
 
     deterministic_gate_payload(sim)
-    # C6 must exercise oxidation demand. Mg transfers bound oxygen
-    # between oxides, supplying zero free mol O2. Thus min(demand,
-    # available O2, FeO/4) above can be zero even for positive demand.
-    assert c6_oxidation_requests > 0
+    # d-517 amendment 1: C6 lacks liquidus authority for the silica-poor
+    # residue. Withhold respeciation without assigning a solid phase.
+    assert c6_no_liquid_authority_seen
+    assert not c6_releases
     final_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -5397,6 +5404,11 @@ def test_live_paths_do_not_call_intrinsic_heuristic(
         ),
         provenance_override={
             "binding_provenance_verifiable": True,
+            "runtime_version": {
+                "tag": "value",
+                "value": "MAGEMin fixture runtime",
+                "reason": None,
+            },
             "runtime_artifacts": {
                 "magemin_selected_binary": {"sha256": "a" * 64},
             },
@@ -5432,13 +5444,15 @@ def test_live_paths_do_not_call_intrinsic_heuristic(
     monkeypatch.setattr(sim, "_compute_intrinsic_melt_fO2", fail_heuristic)
     monkeypatch.setattr(sim, "_stage0_sulfur_input_ppm", lambda: 100.0)
     monkeypatch.setattr(sim._sulfsat_gate, "compute_sulfur_saturation", fake_sulfsat)
+    seeded = write_gate_curve_memo_record(
+        sim,
+        curve,
+        provider_outcome="produced",
+    )
+    seeded["law_disclosures"] = []
     sim._freeze_gate_liquid_fraction_cache = {
         "key": key,
-        **write_gate_curve_memo_record(
-            sim,
-            curve,
-            provider_outcome="produced",
-        ),
+        **seeded,
     }
 
     assert sim._freeze_gate_curve()["source"] == curve_source

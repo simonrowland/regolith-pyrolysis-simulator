@@ -78,7 +78,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.104'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_01_activity
           SiO2: '44.64'
           Al2O3: '10.64'
           FeO: '14.86'
@@ -152,14 +152,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_01_activity
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 1, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 1, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -204,7 +207,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.104'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_01_activity_coefficient
           SiO2: '44.64'
           Al2O3: '10.64'
           FeO: '14.86'
@@ -278,14 +281,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_01_activity_coefficient
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 1, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 1, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_01_activity
       derivation:
@@ -326,7 +332,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.110'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_02_activity
           SiO2: '44.85'
           Al2O3: '10.63'
           FeO: '15.41'
@@ -400,14 +406,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_02_activity
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 2, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 2, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -452,7 +461,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.110'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_02_activity_coefficient
           SiO2: '44.85'
           Al2O3: '10.63'
           FeO: '15.41'
@@ -526,14 +535,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_02_activity_coefficient
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 2, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 2, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_02_activity
       derivation:
@@ -574,7 +586,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.110'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_03_activity
           SiO2: '44.68'
           Al2O3: '10.68'
           FeO: '15.76'
@@ -648,14 +660,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_03_activity
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 3, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 3, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -700,7 +715,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.110'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_03_activity_coefficient
           SiO2: '44.68'
           Al2O3: '10.68'
           FeO: '15.76'
@@ -774,14 +789,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_03_activity_coefficient
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 3, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 3, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_03_activity
       derivation:
@@ -822,7 +840,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.205'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_04_activity
           SiO2: '38.56'
           Al2O3: '8.99'
           FeO: '27.44'
@@ -896,14 +914,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_04_activity
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 4, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 4, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -948,7 +969,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.205'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_04_activity_coefficient
           SiO2: '38.56'
           Al2O3: '8.99'
           FeO: '27.44'
@@ -1022,14 +1043,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_04_activity_coefficient
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 4, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 4, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_04_activity
       derivation:
@@ -1070,7 +1094,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.118'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_05_activity
           SiO2: '43.67'
           Al2O3: '10.60'
           FeO: '16.16'
@@ -1144,14 +1168,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_05_activity
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 5, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 5, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -1196,7 +1223,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.118'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_05_activity_coefficient
           SiO2: '43.67'
           Al2O3: '10.60'
           FeO: '16.16'
@@ -1270,14 +1297,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_05_activity_coefficient
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 5, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 5, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_05_activity
       derivation:
@@ -1318,7 +1348,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.118'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_06_activity
           SiO2: '44.65'
           Al2O3: '10.60'
           FeO: '15.70'
@@ -1392,14 +1422,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_06_activity
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 6, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 6, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -1444,7 +1477,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.118'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_06_activity_coefficient
           SiO2: '44.65'
           Al2O3: '10.60'
           FeO: '15.70'
@@ -1518,14 +1551,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_06_activity_coefficient
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 6, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 6, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_06_activity
       derivation:
@@ -1566,7 +1602,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.154'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_07_activity
           SiO2: '41.90'
           Al2O3: '9.91'
           FeO: '20.63'
@@ -1640,14 +1676,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_07_activity
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 7, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 7, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -1692,7 +1731,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.154'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_07_activity_coefficient
           SiO2: '41.90'
           Al2O3: '9.91'
           FeO: '20.63'
@@ -1766,14 +1805,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_07_activity_coefficient
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 7, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 7, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_07_activity
       derivation:
@@ -2070,7 +2112,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.120'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_09_activity
           SiO2: '46.93'
           Al2O3: '11.18'
           FeO: '14.68'
@@ -2144,14 +2186,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_09_activity
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 9, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 9, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -2196,7 +2241,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.120'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_09_activity_coefficient
           SiO2: '46.93'
           Al2O3: '11.18'
           FeO: '14.68'
@@ -2270,14 +2315,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_09_activity_coefficient
           locator:
             page: 4
             published_page: 400
             pdf_page_index: 3
             table: '1'
-            note: Table 1 row SY-MN 9, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row SY-MN 9, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_09_activity
       derivation:
@@ -2319,7 +2367,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.104'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_10_activity
           SiO2: '52.14'
           Al2O3: '14.36'
           FeO: '11.20'
@@ -2395,14 +2443,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_10_activity
           locator:
             page: 5
             published_page: 401
             pdf_page_index: 4
             table: '1'
-            note: Table 1 row CRB 4a 10, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row CRB 4a 10, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -2447,7 +2498,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.104'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_10_activity_coefficient
           SiO2: '52.14'
           Al2O3: '14.36'
           FeO: '11.20'
@@ -2523,14 +2574,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_10_activity_coefficient
           locator:
             page: 5
             published_page: 401
             pdf_page_index: 4
             table: '1'
-            note: Table 1 row CRB 4a 10, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row CRB 4a 10, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_10_activity
       derivation:
@@ -2572,7 +2626,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.110'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_11_activity
           SiO2: '52.33'
           Al2O3: '14.32'
           FeO: '11.10'
@@ -2648,14 +2702,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_11_activity
           locator:
             page: 5
             published_page: 401
             pdf_page_index: 4
             table: '1'
-            note: Table 1 row CRB 4a 11, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row CRB 4a 11, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -2700,7 +2757,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.110'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_11_activity_coefficient
           SiO2: '52.33'
           Al2O3: '14.32'
           FeO: '11.10'
@@ -2776,14 +2833,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_11_activity_coefficient
           locator:
             page: 5
             published_page: 401
             pdf_page_index: 4
             table: '1'
-            note: Table 1 row CRB 4a 11, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row CRB 4a 11, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_11_activity
       derivation:
@@ -2825,7 +2885,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.118'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_12_activity
           SiO2: '52.58'
           Al2O3: '14.24'
           FeO: '10.62'
@@ -2901,14 +2961,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_12_activity
           locator:
             page: 5
             published_page: 401
             pdf_page_index: 4
             table: '1'
-            note: Table 1 row CRB 4a 12, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row CRB 4a 12, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -2953,7 +3016,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.118'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_12_activity_coefficient
           SiO2: '52.58'
           Al2O3: '14.24'
           FeO: '10.62'
@@ -3029,14 +3092,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_12_activity_coefficient
           locator:
             page: 5
             published_page: 401
             pdf_page_index: 4
             table: '1'
-            note: Table 1 row CRB 4a 12, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row CRB 4a 12, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_12_activity
       derivation:
@@ -3078,7 +3144,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.154'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_13_activity
           SiO2: '51.66'
           Al2O3: '14.01'
           FeO: '12.46'
@@ -3154,14 +3220,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_13_activity
           locator:
             page: 5
             published_page: 401
             pdf_page_index: 4
             table: '1'
-            note: Table 1 row CRB 4a 13, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row CRB 4a 13, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -3206,7 +3275,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.154'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_13_activity_coefficient
           SiO2: '51.66'
           Al2O3: '14.01'
           FeO: '12.46'
@@ -3282,14 +3351,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_13_activity_coefficient
           locator:
             page: 5
             published_page: 401
             pdf_page_index: 4
             table: '1'
-            note: Table 1 row CRB 4a 13, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row CRB 4a 13, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_13_activity
       derivation:
@@ -3331,7 +3403,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.068'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_14_activity
           SiO2: '56.21'
           Al2O3: '15.02'
           FeO: '5.56'
@@ -3407,14 +3479,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_14_activity
           locator:
             page: 5
             published_page: 401
             pdf_page_index: 4
             table: '1'
-            note: Table 1 row CRB 4a 14, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row CRB 4a 14, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -3459,7 +3534,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.068'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_14_activity_coefficient
           SiO2: '56.21'
           Al2O3: '15.02'
           FeO: '5.56'
@@ -3535,14 +3610,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_14_activity_coefficient
           locator:
             page: 5
             published_page: 401
             pdf_page_index: 4
             table: '1'
-            note: Table 1 row CRB 4a 14, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row CRB 4a 14, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_14_activity
       derivation:
@@ -3843,7 +3921,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.099'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_16_activity
           SiO2: '54.87'
           Al2O3: '14.40'
           FeO: '7.75'
@@ -3919,14 +3997,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_16_activity
           locator:
             page: 5
             published_page: 401
             pdf_page_index: 4
             table: '1'
-            note: Table 1 row CRB 4a 16, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row CRB 4a 16, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -3971,7 +4052,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.099'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_16_activity_coefficient
           SiO2: '54.87'
           Al2O3: '14.40'
           FeO: '7.75'
@@ -4047,14 +4128,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_16_activity_coefficient
           locator:
             page: 5
             published_page: 401
             pdf_page_index: 4
             table: '1'
-            note: Table 1 row CRB 4a 16, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row CRB 4a 16, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_16_activity
       derivation:
@@ -4614,7 +4698,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.116'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_19_activity
           SiO2: '54.28'
           Al2O3: '14.29'
           FeO: '8.98'
@@ -4690,14 +4774,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_19_activity
           locator:
             page: 6
             published_page: 402
             pdf_page_index: 5
             table: '1'
-            note: Table 1 row CRB 4a 19, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row CRB 4a 19, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -4742,7 +4829,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.116'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_19_activity_coefficient
           SiO2: '54.28'
           Al2O3: '14.29'
           FeO: '8.98'
@@ -4818,14 +4905,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_19_activity_coefficient
           locator:
             page: 6
             published_page: 402
             pdf_page_index: 5
             table: '1'
-            note: Table 1 row CRB 4a 19, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row CRB 4a 19, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_19_activity
       derivation:
@@ -5896,7 +5986,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.138'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_24_activity
           SiO2: '46.57'
           Al2O3: '14.14'
           FeO: '13.26'
@@ -5970,14 +6060,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_24_activity
           locator:
             page: 6
             published_page: 402
             pdf_page_index: 5
             table: '1'
-            note: Table 1 row 4135 24, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row 4135 24, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -6022,7 +6115,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.138'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_24_activity_coefficient
           SiO2: '46.57'
           Al2O3: '14.14'
           FeO: '13.26'
@@ -6096,14 +6189,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_24_activity_coefficient
           locator:
             page: 6
             published_page: 402
             pdf_page_index: 5
             table: '1'
-            note: Table 1 row 4135 24, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row 4135 24, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_24_activity
       derivation:
@@ -6401,7 +6497,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.185'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_26_activity
           SiO2: '42.50'
           Al2O3: '10.28'
           FeO: '25.47'
@@ -6477,14 +6573,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_26_activity
           locator:
             page: 6
             published_page: 402
             pdf_page_index: 5
             table: '1'
-            note: Table 1 row GL-654 26, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row GL-654 26, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -6529,7 +6628,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.185'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_26_activity_coefficient
           SiO2: '42.50'
           Al2O3: '10.28'
           FeO: '25.47'
@@ -6605,14 +6704,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_26_activity_coefficient
           locator:
             page: 6
             published_page: 402
             pdf_page_index: 5
             table: '1'
-            note: Table 1 row GL-654 26, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row GL-654 26, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_26_activity
       derivation:
@@ -6654,7 +6756,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.110'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_27_activity
           SiO2: '48.85'
           Al2O3: '12.42'
           FeO: '12.23'
@@ -6730,14 +6832,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_27_activity
           locator:
             page: 6
             published_page: 402
             pdf_page_index: 5
             table: '1'
-            note: Table 1 row GL-654 27, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row GL-654 27, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -6782,7 +6887,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.110'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_27_activity_coefficient
           SiO2: '48.85'
           Al2O3: '12.42'
           FeO: '12.23'
@@ -6858,14 +6963,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_27_activity_coefficient
           locator:
             page: 6
             published_page: 402
             pdf_page_index: 5
             table: '1'
-            note: Table 1 row GL-654 27, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row GL-654 27, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_27_activity
       derivation:
@@ -7165,7 +7273,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.251'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_29_activity
           SiO2: '43.40'
           Al2O3: '15.45'
           FeO: '17.98'
@@ -7238,14 +7346,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_29_activity
           locator:
             page: 7
             published_page: 403
             pdf_page_index: 6
             table: '1'
-            note: Table 1 row HAW 29, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row HAW 29, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -7290,7 +7401,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.251'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_29_activity_coefficient
           SiO2: '43.40'
           Al2O3: '15.45'
           FeO: '17.98'
@@ -7363,14 +7474,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_29_activity_coefficient
           locator:
             page: 7
             published_page: 403
             pdf_page_index: 6
             table: '1'
-            note: Table 1 row HAW 29, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row HAW 29, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_29_activity
       derivation:
@@ -7925,7 +8039,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.270'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_32_activity
           SiO2: '41.34'
           Al2O3: '11.24'
           FeO: '27.90'
@@ -8001,14 +8115,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_32_activity
           locator:
             page: 7
             published_page: 403
             pdf_page_index: 6
             table: '1'
-            note: Table 1 row GL-1050 32, column MnO; 600 dpi page render; see the cell audit for the independent machine
+            note: Table 1 row GL-1050 32, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
               reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
@@ -8054,7 +8171,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.270'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_32_activity_coefficient
           SiO2: '41.34'
           Al2O3: '11.24'
           FeO: '27.90'
@@ -8130,14 +8247,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_32_activity_coefficient
           locator:
             page: 7
             published_page: 403
             pdf_page_index: 6
             table: '1'
-            note: Table 1 row GL-1050 32, column MnO; 600 dpi page render; see the cell audit for the independent machine
+            note: Table 1 row GL-1050 32, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
               reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_32_activity
@@ -8180,7 +8300,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.119'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_33_activity
           SiO2: '53.67'
           Al2O3: '14.28'
           FeO: '9.75'
@@ -8256,14 +8376,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_33_activity
           locator:
             page: 7
             published_page: 403
             pdf_page_index: 6
             table: '1'
-            note: Table 1 row GL-1050 33, column MnO; 600 dpi page render; see the cell audit for the independent machine
+            note: Table 1 row GL-1050 33, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
               reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
@@ -8309,7 +8432,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.119'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_33_activity_coefficient
           SiO2: '53.67'
           Al2O3: '14.28'
           FeO: '9.75'
@@ -8385,14 +8508,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_33_activity_coefficient
           locator:
             page: 7
             published_page: 403
             pdf_page_index: 6
             table: '1'
-            note: Table 1 row GL-1050 33, column MnO; 600 dpi page render; see the cell audit for the independent machine
+            note: Table 1 row GL-1050 33, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
               reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_33_activity
@@ -8434,7 +8560,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.120'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_34_activity
           SiO2: '53.31'
           Al2O3: '17.79'
           FeO: '6.14'
@@ -8508,14 +8634,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_34_activity
           locator:
             page: 7
             published_page: 403
             pdf_page_index: 6
             table: '1'
-            note: Table 1 row 4136 34, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row 4136 34, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -8560,7 +8689,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.120'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_34_activity_coefficient
           SiO2: '53.31'
           Al2O3: '17.79'
           FeO: '6.14'
@@ -8634,14 +8763,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_34_activity_coefficient
           locator:
             page: 7
             published_page: 403
             pdf_page_index: 6
             table: '1'
-            note: Table 1 row 4136 34, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row 4136 34, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_34_activity
       derivation:
@@ -9709,7 +9841,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.139'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_39_activity
           SiO2: '45.73'
           Al2O3: '17.48'
           FeO: '13.12'
@@ -9783,14 +9915,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_39_activity
           locator:
             page: 8
             published_page: 404
             pdf_page_index: 7
             table: '1'
-            note: Table 1 row WRAB 39, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row WRAB 39, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -9835,7 +9970,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.139'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_39_activity_coefficient
           SiO2: '45.73'
           Al2O3: '17.48'
           FeO: '13.12'
@@ -9909,14 +10044,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_39_activity_coefficient
           locator:
             page: 8
             published_page: 404
             pdf_page_index: 7
             table: '1'
-            note: Table 1 row WRAB 39, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row WRAB 39, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_39_activity
       derivation:
@@ -9957,7 +10095,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.118'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_40_activity
           SiO2: '58.58'
           Al2O3: '19.32'
           FeO: '7.18'
@@ -10033,14 +10171,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_40_activity
           locator:
             page: 8
             published_page: 404
             pdf_page_index: 7
             table: '1'
-            note: Table 1 row Z 519 40, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row Z 519 40, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -10085,7 +10226,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.118'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_40_activity_coefficient
           SiO2: '58.58'
           Al2O3: '19.32'
           FeO: '7.18'
@@ -10161,14 +10302,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_40_activity_coefficient
           locator:
             page: 8
             published_page: 404
             pdf_page_index: 7
             table: '1'
-            note: Table 1 row Z 519 40, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row Z 519 40, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_40_activity
       derivation:
@@ -10209,7 +10353,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.110'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_41_activity
           SiO2: '50.50'
           Al2O3: '19.35'
           FeO: '8.90'
@@ -10285,14 +10429,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_41_activity
           locator:
             page: 8
             published_page: 404
             pdf_page_index: 7
             table: '1'
-            note: Table 1 row Z 571 41, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row Z 571 41, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -10337,7 +10484,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.110'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_41_activity_coefficient
           SiO2: '50.50'
           Al2O3: '19.35'
           FeO: '8.90'
@@ -10413,14 +10560,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_41_activity_coefficient
           locator:
             page: 8
             published_page: 404
             pdf_page_index: 7
             table: '1'
-            note: Table 1 row Z 571 41, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row Z 571 41, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_41_activity
       derivation:
@@ -10461,7 +10611,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.121'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_42_activity
           SiO2: '53.03'
           Al2O3: '13.59'
           FeO: '10.25'
@@ -10534,14 +10684,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_42_activity
           locator:
             page: 8
             published_page: 404
             pdf_page_index: 7
             table: '1'
-            note: Table 1 row 653 42, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row 653 42, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_definition_and_standard_state
       - roeder-1974-iron-activity-olivine-basaltic-liquids::context::roeder_1974_activity_equation_and_gamma_fit
@@ -10586,7 +10739,7 @@ species:
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
         CO2_H2_ratio_as_printed: '0.121'
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_42_activity_coefficient
           SiO2: '53.03'
           Al2O3: '13.59'
           FeO: '10.25'
@@ -10659,14 +10812,17 @@ species:
             note: The experimental total pressure is not stated.
         composition:
           state:
-            tag: unknown
-            reason: The printed MnO cell is blank, so the full melt composition is not reported.
+            tag: value
+            value:
+              amount_basis: mass_percent
+              basis: reported_oxides_only
+              components: *roeder_1974_table1_run_42_activity_coefficient
           locator:
             page: 8
             published_page: 404
             pdf_page_index: 7
             table: '1'
-            note: Table 1 row 653 42, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+            note: Table 1 row 653 42, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
       derived_from:
       - roeder-1974-iron-activity-olivine-basaltic-liquids::roeder_1974_table1_run_42_activity
       derivation:
@@ -11614,7 +11770,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_01_printed_conditions
           SiO2: '44.64'
           Al2O3: '10.64'
           FeO: '14.86'
@@ -11682,14 +11838,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_01_printed_conditions
             locator:
               page: 4
               published_page: 400
               pdf_page_index: 3
               table: '1'
-              note: Table 1 row SY-MN 1, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+              note: Table 1 row SY-MN 1, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_02_printed_conditions
       type: typed_context
@@ -11713,7 +11872,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_02_printed_conditions
           SiO2: '44.85'
           Al2O3: '10.63'
           FeO: '15.41'
@@ -11781,14 +11940,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_02_printed_conditions
             locator:
               page: 4
               published_page: 400
               pdf_page_index: 3
               table: '1'
-              note: Table 1 row SY-MN 2, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+              note: Table 1 row SY-MN 2, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_03_printed_conditions
       type: typed_context
@@ -11812,7 +11974,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_03_printed_conditions
           SiO2: '44.68'
           Al2O3: '10.68'
           FeO: '15.76'
@@ -11880,14 +12042,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_03_printed_conditions
             locator:
               page: 4
               published_page: 400
               pdf_page_index: 3
               table: '1'
-              note: Table 1 row SY-MN 3, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+              note: Table 1 row SY-MN 3, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_04_printed_conditions
       type: typed_context
@@ -11911,7 +12076,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_04_printed_conditions
           SiO2: '38.56'
           Al2O3: '8.99'
           FeO: '27.44'
@@ -11979,14 +12144,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_04_printed_conditions
             locator:
               page: 4
               published_page: 400
               pdf_page_index: 3
               table: '1'
-              note: Table 1 row SY-MN 4, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+              note: Table 1 row SY-MN 4, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_05_printed_conditions
       type: typed_context
@@ -12010,7 +12178,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_05_printed_conditions
           SiO2: '43.67'
           Al2O3: '10.60'
           FeO: '16.16'
@@ -12078,14 +12246,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_05_printed_conditions
             locator:
               page: 4
               published_page: 400
               pdf_page_index: 3
               table: '1'
-              note: Table 1 row SY-MN 5, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+              note: Table 1 row SY-MN 5, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_06_printed_conditions
       type: typed_context
@@ -12109,7 +12280,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_06_printed_conditions
           SiO2: '44.65'
           Al2O3: '10.60'
           FeO: '15.70'
@@ -12177,14 +12348,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_06_printed_conditions
             locator:
               page: 4
               published_page: 400
               pdf_page_index: 3
               table: '1'
-              note: Table 1 row SY-MN 6, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+              note: Table 1 row SY-MN 6, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_07_printed_conditions
       type: typed_context
@@ -12208,7 +12382,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_07_printed_conditions
           SiO2: '41.90'
           Al2O3: '9.91'
           FeO: '20.63'
@@ -12276,14 +12450,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_07_printed_conditions
             locator:
               page: 4
               published_page: 400
               pdf_page_index: 3
               table: '1'
-              note: Table 1 row SY-MN 7, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+              note: Table 1 row SY-MN 7, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_08_printed_conditions
       type: typed_context
@@ -12410,7 +12587,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_09_printed_conditions
           SiO2: '46.93'
           Al2O3: '11.18'
           FeO: '14.68'
@@ -12478,14 +12655,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_09_printed_conditions
             locator:
               page: 4
               published_page: 400
               pdf_page_index: 3
               table: '1'
-              note: Table 1 row SY-MN 9, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+              note: Table 1 row SY-MN 9, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_10_printed_conditions
       type: typed_context
@@ -12509,7 +12689,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_10_printed_conditions
           SiO2: '52.14'
           Al2O3: '14.36'
           FeO: '11.20'
@@ -12578,14 +12758,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_10_printed_conditions
             locator:
               page: 5
               published_page: 401
               pdf_page_index: 4
               table: '1'
-              note: Table 1 row CRB 4a 10, column MnO; 600 dpi page render; see the cell audit for the independent machine
+              note: Table 1 row CRB 4a 10, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
                 reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_11_printed_conditions
@@ -12610,7 +12793,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_11_printed_conditions
           SiO2: '52.33'
           Al2O3: '14.32'
           FeO: '11.10'
@@ -12679,14 +12862,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_11_printed_conditions
             locator:
               page: 5
               published_page: 401
               pdf_page_index: 4
               table: '1'
-              note: Table 1 row CRB 4a 11, column MnO; 600 dpi page render; see the cell audit for the independent machine
+              note: Table 1 row CRB 4a 11, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
                 reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_12_printed_conditions
@@ -12711,7 +12897,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_12_printed_conditions
           SiO2: '52.58'
           Al2O3: '14.24'
           FeO: '10.62'
@@ -12780,14 +12966,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_12_printed_conditions
             locator:
               page: 5
               published_page: 401
               pdf_page_index: 4
               table: '1'
-              note: Table 1 row CRB 4a 12, column MnO; 600 dpi page render; see the cell audit for the independent machine
+              note: Table 1 row CRB 4a 12, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
                 reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_13_printed_conditions
@@ -12812,7 +13001,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_13_printed_conditions
           SiO2: '51.66'
           Al2O3: '14.01'
           FeO: '12.46'
@@ -12881,14 +13070,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_13_printed_conditions
             locator:
               page: 5
               published_page: 401
               pdf_page_index: 4
               table: '1'
-              note: Table 1 row CRB 4a 13, column MnO; 600 dpi page render; see the cell audit for the independent machine
+              note: Table 1 row CRB 4a 13, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
                 reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_14_printed_conditions
@@ -12913,7 +13105,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_14_printed_conditions
           SiO2: '56.21'
           Al2O3: '15.02'
           FeO: '5.56'
@@ -12982,14 +13174,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_14_printed_conditions
             locator:
               page: 5
               published_page: 401
               pdf_page_index: 4
               table: '1'
-              note: Table 1 row CRB 4a 14, column MnO; 600 dpi page render; see the cell audit for the independent machine
+              note: Table 1 row CRB 4a 14, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
                 reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_15_printed_conditions
@@ -13117,7 +13312,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_16_printed_conditions
           SiO2: '54.87'
           Al2O3: '14.40'
           FeO: '7.75'
@@ -13186,14 +13381,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_16_printed_conditions
             locator:
               page: 5
               published_page: 401
               pdf_page_index: 4
               table: '1'
-              note: Table 1 row CRB 4a 16, column MnO; 600 dpi page render; see the cell audit for the independent machine
+              note: Table 1 row CRB 4a 16, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
                 reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_17_printed_conditions
@@ -13424,7 +13622,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_19_printed_conditions
           SiO2: '54.28'
           Al2O3: '14.29'
           FeO: '8.98'
@@ -13493,14 +13691,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_19_printed_conditions
             locator:
               page: 6
               published_page: 402
               pdf_page_index: 5
               table: '1'
-              note: Table 1 row CRB 4a 19, column MnO; 600 dpi page render; see the cell audit for the independent machine
+              note: Table 1 row CRB 4a 19, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
                 reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_20_printed_conditions
@@ -13937,7 +14138,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_24_printed_conditions
           SiO2: '46.57'
           Al2O3: '14.14'
           FeO: '13.26'
@@ -14005,14 +14206,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_24_printed_conditions
             locator:
               page: 6
               published_page: 402
               pdf_page_index: 5
               table: '1'
-              note: Table 1 row 4135 24, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+              note: Table 1 row 4135 24, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_25_printed_conditions
       type: typed_context
@@ -14139,7 +14343,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_26_printed_conditions
           SiO2: '42.50'
           Al2O3: '10.28'
           FeO: '25.47'
@@ -14208,14 +14412,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_26_printed_conditions
             locator:
               page: 6
               published_page: 402
               pdf_page_index: 5
               table: '1'
-              note: Table 1 row GL-654 26, column MnO; 600 dpi page render; see the cell audit for the independent machine
+              note: Table 1 row GL-654 26, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
                 reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_27_printed_conditions
@@ -14240,7 +14447,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_27_printed_conditions
           SiO2: '48.85'
           Al2O3: '12.42'
           FeO: '12.23'
@@ -14309,14 +14516,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_27_printed_conditions
             locator:
               page: 6
               published_page: 402
               pdf_page_index: 5
               table: '1'
-              note: Table 1 row GL-654 27, column MnO; 600 dpi page render; see the cell audit for the independent machine
+              note: Table 1 row GL-654 27, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
                 reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_28_printed_conditions
@@ -14444,7 +14654,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_29_printed_conditions
           SiO2: '43.40'
           Al2O3: '15.45'
           FeO: '17.98'
@@ -14512,14 +14722,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_29_printed_conditions
             locator:
               page: 7
               published_page: 403
               pdf_page_index: 6
               table: '1'
-              note: Table 1 row HAW 29, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+              note: Table 1 row HAW 29, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_30_printed_conditions
       type: typed_context
@@ -14749,7 +14962,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_32_printed_conditions
           SiO2: '41.34'
           Al2O3: '11.24'
           FeO: '27.90'
@@ -14818,14 +15031,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_32_printed_conditions
             locator:
               page: 7
               published_page: 403
               pdf_page_index: 6
               table: '1'
-              note: Table 1 row GL-1050 32, column MnO; 600 dpi page render; see the cell audit for the independent machine
+              note: Table 1 row GL-1050 32, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
                 reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_33_printed_conditions
@@ -14850,7 +15066,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_33_printed_conditions
           SiO2: '53.67'
           Al2O3: '14.28'
           FeO: '9.75'
@@ -14919,14 +15135,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_33_printed_conditions
             locator:
               page: 7
               published_page: 403
               pdf_page_index: 6
               table: '1'
-              note: Table 1 row GL-1050 33, column MnO; 600 dpi page render; see the cell audit for the independent machine
+              note: Table 1 row GL-1050 33, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
                 reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_34_printed_conditions
@@ -14951,7 +15170,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_34_printed_conditions
           SiO2: '53.31'
           Al2O3: '17.79'
           FeO: '6.14'
@@ -15019,14 +15238,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_34_printed_conditions
             locator:
               page: 7
               published_page: 403
               pdf_page_index: 6
               table: '1'
-              note: Table 1 row 4136 34, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+              note: Table 1 row 4136 34, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_35_printed_conditions
       type: typed_context
@@ -15462,7 +15684,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_39_printed_conditions
           SiO2: '45.73'
           Al2O3: '17.48'
           FeO: '13.12'
@@ -15530,14 +15752,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_39_printed_conditions
             locator:
               page: 8
               published_page: 404
               pdf_page_index: 7
               table: '1'
-              note: Table 1 row WRAB 39, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+              note: Table 1 row WRAB 39, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_40_printed_conditions
       type: typed_context
@@ -15561,7 +15786,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_40_printed_conditions
           SiO2: '58.58'
           Al2O3: '19.32'
           FeO: '7.18'
@@ -15630,14 +15855,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_40_printed_conditions
             locator:
               page: 8
               published_page: 404
               pdf_page_index: 7
               table: '1'
-              note: Table 1 row Z 519 40, column MnO; 600 dpi page render; see the cell audit for the independent machine
+              note: Table 1 row Z 519 40, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
                 reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_41_printed_conditions
@@ -15662,7 +15890,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_41_printed_conditions
           SiO2: '50.50'
           Al2O3: '19.35'
           FeO: '8.90'
@@ -15731,14 +15959,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_41_printed_conditions
             locator:
               page: 8
               published_page: 404
               pdf_page_index: 7
               table: '1'
-              note: Table 1 row Z 571 41, column MnO; 600 dpi page render; see the cell audit for the independent machine
+              note: Table 1 row Z 571 41, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine
                 reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_42_printed_conditions
@@ -15763,7 +15994,7 @@ species:
           pdf_page_index: 0
           section: Abstract
           note: The abstract reports the study-wide log fO2 range in atm.
-        oxide_wt_pct_as_printed:
+        oxide_wt_pct_as_printed: &roeder_1974_table1_run_42_printed_conditions
           SiO2: '53.03'
           Al2O3: '13.59'
           FeO: '10.25'
@@ -15831,14 +16062,17 @@ species:
               note: The experimental total pressure is not stated.
           composition:
             state:
-              tag: unknown
-              reason: The printed MnO cell is blank, so the full melt composition is not reported.
+              tag: value
+              value:
+                amount_basis: mass_percent
+                basis: reported_oxides_only
+                components: *roeder_1974_table1_run_42_printed_conditions
             locator:
               page: 8
               published_page: 404
               pdf_page_index: 7
               table: '1'
-              note: Table 1 row 653 42, column MnO; 600 dpi page render; see the cell audit for the independent machine reads.
+              note: Table 1 row 653 42, oxide columns including blank MnO; 600 dpi page render; see the cell audit for the independent machine reads.
         note: Column 1 headings identify the run; the printed row label is retained with the Table 1 cell audit.
     - observation_id: roeder_1974_table1_run_43_printed_conditions
       type: typed_context

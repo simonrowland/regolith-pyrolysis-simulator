@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from simulator.battery.migrate import wt_pct_to_mole_fraction
+from simulator.battery.migrate import fe3_fe2_ratio_from_oxide_wt_pct, wt_pct_to_mole_fraction
 from simulator.battery.records import INITIAL_CHARGE_ONLY_PROXY_FLAG
 from tests.battery.factories import migrate_one_extract
 from tools.validate_literature_extracts import validate_extract_document
@@ -220,7 +220,30 @@ def _printed_h2o_empa(item: dict) -> str | None:
 
 def test_gaillard_2003_migrates_printed_activity_cells() -> None:
     result = _migrate("gaillard-2003-hydrous-silicic-melt-activity.yaml")
-    assert len(result.observations) == 260
+    assert len(result.observations) == 312
+    ratios = [
+        row for row in result.observations.values()
+        if row.identity.quantity.value == "fe3_fe2_ratio"
+    ]
+    assert len(ratios) == 52
+    assert all(
+        row.value.point is not None and row.derived_from and row.derivation
+        and row.identity.temperature_K.is_value and row.point_conditions
+        for row in ratios
+    )
+    # Table 5, PDF pp. 19–20. Only the two slash cells use the mole column.
+    first = next(row for row in ratios if ":row=1/1:" in row.observation_id)
+    assert first.value.point == fe3_fe2_ratio_from_oxide_wt_pct(Decimal("0.91"), Decimal("9.55"))
+    assert first.identity.temperature_K.value == Decimal("1483.15")
+    assert sum("delta_NNO" in row.point_conditions for row in ratios) == 42
+    for sample, printed in (("6/11", "0.45"), ("6/12", "0.27")):
+        row = next(row for row in ratios if f":row={sample}:" in row.observation_id)
+        assert row.value.point == 2 * Decimal(printed)
+        (name, parameter), = row.derivation.parameters
+        assert name == "original_X_Fe2O3_over_X_FeO"
+        assert parameter.state.value == Decimal(printed)
+        assert parameter.locator is not None
+        assert row.identity.temperature_K.value == Decimal("1273.15")
     assert result.validation.hard_issues == ()
     table4_rows = [
         observation

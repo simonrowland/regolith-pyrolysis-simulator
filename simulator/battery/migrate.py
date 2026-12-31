@@ -96,6 +96,7 @@ from simulator.battery.source_declarations import (
     SOURCE_DECLARATIONS,
     compilation_formation_basis_reason,
     compilation_formation_pressure,
+    declared_quantity_label_mapping,
 )
 from simulator.source_ids import RICHTER_CAI_SOURCE_ID, SOSSI_FEGLEY_SOURCE_ID
 from simulator.battery.oxygen_identity import (
@@ -1481,6 +1482,10 @@ def _buffer_conversion_notices(
 
 
 def to_plain(obj: object) -> object:
+    return _to_plain(obj, preserve_json_numbers=False)
+
+
+def _to_plain(obj: object, *, preserve_json_numbers: bool) -> object:
     if obj is None:
         return None
     if isinstance(obj, Enum):
@@ -1494,7 +1499,9 @@ def to_plain(obj: object) -> object:
     if isinstance(obj, State):
         payload: dict[str, object] = {"tag": obj.tag.value}
         if obj.value is not None:
-            payload["value"] = to_plain(obj.value)
+            payload["value"] = _to_plain(
+                obj.value, preserve_json_numbers=preserve_json_numbers
+            )
         if obj.reason is not None:
             payload["reason"] = obj.reason
         if obj.rejection_kind is not None:
@@ -1507,17 +1514,38 @@ def to_plain(obj: object) -> object:
             if value is None:
                 continue
             key = "class" if item.name == "class_" else item.name
-            out[key] = to_plain(value)
+            out[key] = _to_plain(
+                value,
+                preserve_json_numbers=(
+                    preserve_json_numbers or key == "law_disclosures"
+                ),
+            )
         return out
     if isinstance(obj, Mapping):
-        return {str(k): to_plain(v) for k, v in obj.items()}
+        return {
+            str(k): _to_plain(
+                v,
+                preserve_json_numbers=(
+                    preserve_json_numbers or str(k) == "law_disclosures"
+                ),
+            )
+            for k, v in obj.items()
+        }
     if isinstance(obj, tuple):
-        return [to_plain(v) for v in obj]
+        return [
+            _to_plain(v, preserve_json_numbers=preserve_json_numbers)
+            for v in obj
+        ]
     if isinstance(obj, list):
-        return [to_plain(v) for v in obj]
+        return [
+            _to_plain(v, preserve_json_numbers=preserve_json_numbers)
+            for v in obj
+        ]
     if isinstance(obj, (str, int, bool)):
         return obj
     if isinstance(obj, float):
+        if preserve_json_numbers:
+            return obj
         return _dec_str(as_decimal(obj))
     return obj
 
@@ -2064,6 +2092,36 @@ def _composition_from_ideal_gas_volume(
         amount_basis=AmountBasis.MOLE_FRACTION,
         **metadata,
     )
+
+
+_REPORTED_OXIDES_RULE = "normalized over reported oxides only"
+
+
+def _partial_analysis_rule(wt: Mapping[str, Decimal], context: object) -> str:
+    """Bound an explicitly partial oxide analysis before using its mole fractions."""
+    absent = context.get("oxide_absences_as_printed") if isinstance(context, Mapping) else None
+    if not isinstance(absent, Mapping) or not absent:
+        raise ValueError("partial analysis lacks located oxide absences")
+    names = ", ".join(sorted(absent))
+    if absent.keys() & wt.keys():
+        raise ValueError(f"unreported oxide also given a numeric amount: {names}")
+    # MnO is minor in these FeO-bearing silicate analyses. Do not infer this
+    # for an alkali or another potential major from closure alone.
+    if set(absent) != {"MnO"} or not {"FeO", "SiO2"} <= wt.keys():
+        raise ValueError(f"potential major oxide unreported: {names}")
+    # A complete analysis is used, with a notice, when its oxides sum to 95-105 wt%
+    # (_percent_composition_closure_error). A blank MnO cell gets the same limits.
+    # Below 100 the deficit bounds MnO: w <= 100 - S. Leaving out w wt% MnO from
+    # reported oxides holding n = 1.5 mol per 100 g overstates every X by
+    # (w / 70.94) / (n (100 - w) / 100). At the 5 wt% limit that is 4.9 %, or
+    # 0.021 dex in ideal a_FeO; at 1 wt% it is 0.004 dex. Nonideal gamma is not bounded.
+    total = sum(wt.values())
+    if total > 100:
+        return (
+            f"{_REPORTED_OXIDES_RULE}; unreported {names} not bounded by the "
+            f"printed oxide sum {total} wt%"
+        )
+    return f"{_REPORTED_OXIDES_RULE}; unreported {names} <= {100 - total} wt%"
 
 
 def _percent_composition_closure_error(
@@ -3032,6 +3090,8 @@ def _composition_from_plain(
                 "mass-percent composition is not usable: "
             )
             raise ValueError(detail)
+        if payload.get("basis") == "reported_oxides_only":
+            metadata["analysis_selection_rule"] = _partial_analysis_rule(wt, closure_context)
         # Mass-to-mole conversion must not relabel a reconstructed analysis as printed.
         if payload.get("basis") == "derived_composition":
             metadata["basis"] = "derived_composition"
@@ -4501,13 +4561,24 @@ def observation_matches_source_tokens(
     return any(token in folded_id or token in folded_source for token in tokens)
 
 
+class _StoreObservations(dict[str, Observation]):
+    """Keep the evidence root with observations passed to payload writers.
+
+    asdict drops the root; pass the store, not its asdict copy.
+    """
+
+    def __init__(self, *args, root: Path | None = None, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.root = root
+
+
 def _load_migrated_observations(
     root: Path,
     tokens: tuple[str, ...] | None,
 ) -> dict[str, Observation]:
     """Load observation records without deserializing unrelated works."""
 
-    observations: dict[str, Observation] = {}
+    observations = _StoreObservations(root=root)
     for directory in (
         root / "data" / "literature" / "extracts-v2",
         root / "data" / "literature" / "observations-v2",
@@ -6485,6 +6556,14 @@ def _mass_percent_renormalization_notice(
         or located.inference is None
     ):
         return None
+    rule = composition_state.value.analysis_selection_rule
+    if rule and rule.startswith(_REPORTED_OXIDES_RULE):
+        return _hold_reason_notice(
+            f"out_of_certified_band: {rule}",
+            quantity=quantity,
+            origin=origin,
+            band="complete oxide analysis",
+        )
     oxide_prefix = "renormalized to 100 wt% from kept oxide total S="
     phase_prefix = "renormalized to 100 wt% from printed phase total S="
     source_prefix = next(
@@ -18351,7 +18430,7 @@ def _fe3_fe2_ratio_selection(
     payload: Mapping[str, Any],
     condition_ranges: tuple[tuple[str, Decimal, Decimal], ...],
 ) -> SourceSelection | None:
-    """Select fe3_fe2_ratio from a printed ratio, ferric fraction, or oxide wt %."""
+    """Select fe3_fe2_ratio from a printed ratio, ferric fraction, oxide wt % or mole ratio."""
 
     for key in FE3_FE2_RATIO_PRINTED_FIELDS:
         if key not in payload:
@@ -18382,10 +18461,7 @@ def _fe3_fe2_ratio_selection(
             ratio, key, "ferric_fraction_to_fe3_fe2_ratio", payload, condition_ranges
         )
         return replace(selection, reduction=(FERRIC_FRACTION_RELATION, ((key, r),)))
-    if KRESS_FE2O3_WT_PCT_FIELD in payload or KRESS_FEO_WT_PCT_FIELD in payload:
-        if KRESS_FE2O3_WT_PCT_FIELD not in payload or KRESS_FEO_WT_PCT_FIELD not in payload:
-            # A lone FeO or Fe2O3 is a composition entry, not a redox statement.
-            return None
+    if KRESS_FE2O3_WT_PCT_FIELD in payload and KRESS_FEO_WT_PCT_FIELD in payload:
         w3 = _numeric_field(payload, KRESS_FE2O3_WT_PCT_FIELD)
         w2 = _numeric_field(payload, KRESS_FEO_WT_PCT_FIELD)
         ratio = (
@@ -18414,6 +18490,22 @@ def _fe3_fe2_ratio_selection(
                 ((KRESS_FE2O3_WT_PCT_FIELD, w3), (KRESS_FEO_WT_PCT_FIELD, w2)),
             ),
         )
+    key = "X_Fe2O3_over_X_FeO"
+    if key in payload:
+        x = _numeric_field(payload, key)
+        if x is None or not x.is_finite() or x <= 0:
+            return _unavailable_selection(
+                f"printed {key}={payload[key]!r} must be a positive number",
+                condition_ranges=condition_ranges,
+                unused_ancillary=_unused_ancillary(payload, key),
+                field_name=key,
+            )
+        # The common mole total cancels in X(Fe2O3)/X(FeO). Each Fe2O3
+        # supplies two Fe3+ and each FeO one Fe2+, so R = 2 n(Fe2O3)/n(FeO).
+        selection = _point_selection(
+            2 * x, key, "oxide_mole_ratio_to_fe3_fe2_ratio", payload, condition_ranges
+        )
+        return replace(selection, reduction=("Fe3+/Fe2+ = 2 X(Fe2O3)/X(FeO)", ((key, x),)))
     return None
 
 
@@ -28517,6 +28609,24 @@ class Migrator:
         source_notices = tuple(
             _notice_from_plain(notice) for notice in (obs.get("notices") or ())
         )
+        label_mapping = declared_quantity_label_mapping(source_id, values, formula)
+        values.update(label_mapping.updates)
+        apparent_gas = label_mapping.apparent_gas
+        comparison_default = label_mapping.stated_default
+        if comparison_default is not None:
+            source_notices += (
+                Notice(
+                    kind=NoticeKind.STATED_DEFAULT,
+                    affected_quantities=(Quantity(values["quantity"]),),
+                    reason=(
+                        f"{comparison_default.original_reason}. "
+                        f"Assume {comparison_default.assumed_value} "
+                        f"({comparison_default.basis})."
+                    ),
+                    origin=obs_id,
+                    stated_default=comparison_default,
+                ),
+            )
         context = source_context or {}
         closure_components_by_observation = context.get(
             "same_row_composition_closure_components"
@@ -28820,15 +28930,17 @@ class Migrator:
                     )
             if not (phase.is_value and phase.value is Phase.G):
                 phase_provenance = None
-            if q_token is Quantity.P_PARTIAL and _printed_phase_names_sample_source(
-                phase_raw
+            if q_token is Quantity.P_PARTIAL and (
+                apparent_gas or _printed_phase_names_sample_source(phase_raw)
             ):
                 # The printed field is the condensed source the vapour was
                 # measured over. The partial-pressure species is the gas.
                 phase = State.of(Phase.G)
                 unmapped_phase = None
                 phase_provenance = (
-                    "species.phase=gas; printed phase "
+                    f"species.phase=gas from the assumed vapour species {apparent_gas}"
+                    if apparent_gas
+                    else "species.phase=gas; printed phase "
                     f"{phase_raw!r} names the condensed source, not the vapour species"
                 )
                 # Point rows keep their unit-conversion relation. This sentence

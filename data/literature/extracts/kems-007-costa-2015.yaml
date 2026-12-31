@@ -4258,6 +4258,15 @@ species:
         note: Panel C (open triangles; Re Knudsen cell; Piacente et al. 1975); one record
           is a plotted series; migration emits one child observation per marker
       phase: gas
+      condensed_form:
+        state: crystalline
+        polymorph_name: olivine
+        solution_character: solid_solution
+        basis: mixed_evidence
+        note: >-
+          Solid olivine inferred for 1721–1913 K from the Fo–Fa diagram on Costa
+          PDF p. 10 at assumed Fa mole fraction 0.10. The labelled 1788–1852 °C
+          interval belongs to Costa's Fo93Fa7, not this Re-cell comparator.
       standard_state: partial pressure over the plotted olivine sample; plotted pressure
         unit is kPa before declared conversion to Pa
       regime: kems_effusion
@@ -4271,6 +4280,32 @@ species:
         - pixel_x: 785.0
           pixel_y: 870.0
           inv_T_times_1e4_K_inv: 5.226618
+          <<: &piacente_mg_charge
+            composition_role: initial_charge_only
+            flag: >-
+              Piacente et al. (1975) p. 289 prints 10% fayalite. Assume mol%
+              and the balance forsterite. Solid olivine starting charge only,
+              with no measured in-run composition.
+            point_conditions:
+              composition:
+                state:
+                  tag: value
+                  value:
+                    basis: oxide_mole_fraction_from_assumed_Fo90Fa10
+                    amount_basis: mole_fraction
+                    components:
+                    - [MgO, "0.60"]
+                    - [FeO, "0.066666666667"]
+                    - [SiO2, "0.333333333333"]
+                locator:
+                  page: 9
+                  pdf_page_index: 8
+                  figure: van't Hoff plot, panel C
+                  note: >-
+                    Costa and Jacobson attribute the Re-cell triangles to
+                    kems-093-piacente-1975 (PDF p. 1, published p. 289, abstract
+                    and introduction, 10% fayalite). Assuming mol%, 0.90 Mg2SiO4
+                    + 0.10 Fe2SiO4 gives 1.8 MgO + 0.2 FeO + 1 SiO2, divided by 3.
           T_K: 1913.28
           minus_log10_P_kPa_as_plotted: 2.74453
           p_kPa: 0.001800811478
@@ -4288,6 +4323,7 @@ species:
         - pixel_x: 798.0
           pixel_y: 881.0
           inv_T_times_1e4_K_inv: 5.243323
+          <<: *piacente_mg_charge
           T_K: 1907.19
           minus_log10_P_kPa_as_plotted: 2.80727
           p_kPa: 0.001558578239
@@ -4305,6 +4341,7 @@ species:
         - pixel_x: 817.0
           pixel_y: 893.0
           inv_T_times_1e4_K_inv: 5.267738
+          <<: *piacente_mg_charge
           T_K: 1898.35
           minus_log10_P_kPa_as_plotted: 2.87571
           p_kPa: 0.001331328909
@@ -4322,6 +4359,7 @@ species:
         - pixel_x: 834.0
           pixel_y: 905.0
           inv_T_times_1e4_K_inv: 5.289583
+          <<: *piacente_mg_charge
           T_K: 1890.51
           minus_log10_P_kPa_as_plotted: 2.94416
           p_kPa: 0.001137213788
@@ -4339,6 +4377,7 @@ species:
         - pixel_x: 853.0
           pixel_y: 919.0
           inv_T_times_1e4_K_inv: 5.313998
+          <<: *piacente_mg_charge
           T_K: 1881.82
           minus_log10_P_kPa_as_plotted: 3.02401
           p_kPa: 0.000946218998
@@ -4356,6 +4395,7 @@ species:
         - pixel_x: 883.0
           pixel_y: 936.0
           inv_T_times_1e4_K_inv: 5.352547
+          <<: *piacente_mg_charge
           T_K: 1868.27
           minus_log10_P_kPa_as_plotted: 3.12097
           p_kPa: 0.000756885872
@@ -4373,6 +4413,7 @@ species:
         - pixel_x: 905.0
           pixel_y: 951.0
           inv_T_times_1e4_K_inv: 5.380817
+          <<: *piacente_mg_charge
           T_K: 1858.45
           minus_log10_P_kPa_as_plotted: 3.20652
           p_kPa: 0.000621550387
@@ -4390,6 +4431,7 @@ species:
         - pixel_x: 931.0
           pixel_y: 966.0
           inv_T_times_1e4_K_inv: 5.414227
+          <<: *piacente_mg_charge
           T_K: 1846.99
           minus_log10_P_kPa_as_plotted: 3.29208
           p_kPa: 0.000510413655
@@ -4407,6 +4449,7 @@ species:
         - pixel_x: 955.0
           pixel_y: 982.0
           inv_T_times_1e4_K_inv: 5.445067
+          <<: *piacente_mg_charge
           T_K: 1836.52
           minus_log10_P_kPa_as_plotted: 3.38334
           p_kPa: 0.000413680094
@@ -4424,6 +4467,7 @@ species:
         - pixel_x: 993.0
           pixel_y: 1008.0
           inv_T_times_1e4_K_inv: 5.493896
+          <<: *piacente_mg_charge
           T_K: 1820.2
           minus_log10_P_kPa_as_plotted: 3.53163
           p_kPa: 0.000294015973
@@ -4441,6 +4485,7 @@ species:
         - pixel_x: 1027.0
           pixel_y: 1030.0
           inv_T_times_1e4_K_inv: 5.537586
+          <<: *piacente_mg_charge
           T_K: 1805.84
           minus_log10_P_kPa_as_plotted: 3.65711
           p_kPa: 0.000220237689
@@ -4458,6 +4503,7 @@ species:
         - pixel_x: 1067.0
           pixel_y: 1054.0
           inv_T_times_1e4_K_inv: 5.588986
+          <<: *piacente_mg_charge
           T_K: 1789.23
           minus_log10_P_kPa_as_plotted: 3.79399
           p_kPa: 0.000160696031
@@ -4475,6 +4521,7 @@ species:
         - pixel_x: 1094.0
           pixel_y: 1068.0
           inv_T_times_1e4_K_inv: 5.62368
+          <<: *piacente_mg_charge
           T_K: 1778.19
           minus_log10_P_kPa_as_plotted: 3.87385
           p_kPa: 0.00013370717
@@ -4492,6 +4539,7 @@ species:
         - pixel_x: 1119.0
           pixel_y: 1083.0
           inv_T_times_1e4_K_inv: 5.655805
+          <<: *piacente_mg_charge
           T_K: 1768.09
           minus_log10_P_kPa_as_plotted: 3.9594
           p_kPa: 0.00010979957
@@ -4509,6 +4557,7 @@ species:
         - pixel_x: 1144.0
           pixel_y: 1098.0
           inv_T_times_1e4_K_inv: 5.68793
+          <<: *piacente_mg_charge
           T_K: 1758.11
           minus_log10_P_kPa_as_plotted: 4.04495
           p_kPa: 9.0166784e-05
@@ -4526,6 +4575,7 @@ species:
         - pixel_x: 1160.0
           pixel_y: 1110.0
           inv_T_times_1e4_K_inv: 5.70849
+          <<: *piacente_mg_charge
           T_K: 1751.78
           minus_log10_P_kPa_as_plotted: 4.1134
           p_kPa: 7.7019968e-05
@@ -4543,6 +4593,7 @@ species:
         - pixel_x: 1180.0
           pixel_y: 1118.0
           inv_T_times_1e4_K_inv: 5.73419
+          <<: *piacente_mg_charge
           T_K: 1743.93
           minus_log10_P_kPa_as_plotted: 4.15903
           p_kPa: 6.933851e-05
@@ -4560,6 +4611,7 @@ species:
         - pixel_x: 1205.0
           pixel_y: 1136.0
           inv_T_times_1e4_K_inv: 5.766314
+          <<: *piacente_mg_charge
           T_K: 1734.21
           minus_log10_P_kPa_as_plotted: 4.26169
           p_kPa: 5.4740611e-05
@@ -4577,6 +4629,7 @@ species:
         - pixel_x: 1223.0
           pixel_y: 1154.0
           inv_T_times_1e4_K_inv: 5.789444
+          <<: *piacente_mg_charge
           T_K: 1727.28
           minus_log10_P_kPa_as_plotted: 4.36436
           p_kPa: 4.321602e-05
@@ -4594,6 +4647,7 @@ species:
         - pixel_x: 1240.0
           pixel_y: 1169.0
           inv_T_times_1e4_K_inv: 5.811289
+          <<: *piacente_mg_charge
           T_K: 1720.79
           minus_log10_P_kPa_as_plotted: 4.44991
           p_kPa: 3.5488751e-05

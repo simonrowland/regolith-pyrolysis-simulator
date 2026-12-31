@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import ast
 import inspect
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -46,11 +48,24 @@ from simulator.fe_redox import (
     REDOX_STATE_REFERENCE_T_K,
     RedoxState,
 )
+from simulator.melt_backend.magemin import MAGEMinBackend
 
 
 # ----------------------------------------------------------------------
 # Domain gate
 # ----------------------------------------------------------------------
+
+
+def test_magemin_import_first_in_a_fresh_interpreter() -> None:
+    completed = subprocess.run(
+        [sys.executable, "-c", "import engines.magemin"],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=30,
+    )
+    assert completed.returncode == 0, completed.stderr
 
 
 def _basalt_wt_pct() -> dict:
@@ -94,6 +109,25 @@ def test_domain_gate_accepts_basalt():
     valid, warnings = MAGEMinDomainGate.validate(_basalt_wt_pct())
     assert valid is True
     assert warnings == []
+
+
+def test_domain_gate_accepts_auxiliary_water_but_counts_it_against_oxides():
+    trace_water = {'SiO2': 50.0, 'MgO': 49.53, 'H2O': 0.47}
+    valid, warnings, reason = MAGEMinDomainGate.validate_with_reason(
+        trace_water
+    )
+    assert valid is True
+    assert warnings == []
+    assert reason is None
+
+    at_major_boundary = {'SiO2': 50.0, 'MgO': 45.0, 'H2O': 5.0}
+    valid, warnings, reason = MAGEMinDomainGate.validate_with_reason(
+        at_major_boundary
+    )
+    assert valid is False
+    assert reason == 'major_sum'
+    assert any('major-oxide total = 95.00 wt%' in warning for warning in warnings)
+    assert not any('unrecognised species' in warning for warning in warnings)
 
 
 @pytest.mark.parametrize('alias', ['FeO_total', 'feot', 'feototal', 'feo_tot'])
@@ -394,6 +428,93 @@ def test_liquidus_finder_forwards_normalized_redox_state():
     )
 
 
+@pytest.mark.parametrize(
+    'intent',
+    (ChemistryIntent.GATE_LIQUID_FRACTION, ChemistryIntent.SILICATE_EQUILIBRIUM),
+    ids=('freeze-gate-liquid-fraction', 'equilibrium'),
+)
+def test_provider_dispatch_preserves_domain_refusal_when_engine_unavailable(
+    monkeypatch, intent,
+):
+    backend = MAGEMinBackend()
+    backend._available = False
+    backend._bridge = None
+    engine_calls = []
+    monkeypatch.setattr(
+        backend,
+        '_call_magemin',
+        lambda **kwargs: engine_calls.append(kwargs),
+    )
+    provider = MAGEMinShadowProvider(backend=backend)
+    request = IntentRequest(
+        intent=intent,
+        account_view=ProviderAccountView(
+            accounts={'process.cleaned_melt': {'Al2O3': 1.0}},
+            species_formula_registry={},
+        ),
+        temperature_C=1400.0,
+        pressure_bar=1.0,
+        fO2_log=-9.0,
+    )
+
+    result = provider.dispatch(request)
+
+    assert result.status == 'out_of_domain'
+    assert result.diagnostic['backend_status_reason'] == (
+        'silicate_window'
+    )
+    assert any(
+        'SiO2 = 0.00 wt% outside MELTS calibration range '
+        '[30.0, 80.0] wt%; reason=silicate_window; '
+        'positive SiO2 is required.' in warning
+        for warning in result.warnings
+    )
+    assert engine_calls == []
+
+
+@pytest.mark.parametrize(
+    "composition_wt_pct",
+    (
+        {"MgO": 100.0},
+        {"MnO": 100.0},
+        {},
+    ),
+    ids=("zero-silica-mgo", "no-positive-ig-mno", "empty-cleaned-account"),
+)
+def test_provider_dispatch_returns_typed_zero_silica_refusal(
+    composition_wt_pct,
+):
+    from simulator.accounting.formulas import resolve_species_formula
+
+    formula_registry = {}
+    composition_mol = {
+        species: amount / resolve_species_formula(
+            species,
+            formula_registry,
+        ).molar_mass_kg_per_mol()
+        for species, amount in composition_wt_pct.items()
+    }
+    request = IntentRequest(
+        intent=ChemistryIntent.GATE_LIQUID_FRACTION,
+        account_view=ProviderAccountView(
+            accounts={"process.cleaned_melt": composition_mol},
+            species_formula_registry=formula_registry,
+        ),
+        temperature_C=1400.0,
+        pressure_bar=1.0,
+        fO2_log=-9.0,
+    )
+
+    result = MAGEMinShadowProvider().dispatch(request)
+
+    assert result.status == "out_of_domain"
+    assert result.diagnostic["backend_status"] == "out_of_domain"
+    assert result.diagnostic["backend_status_reason"] in {
+        "silicate_window",
+        "major_sum",
+    }
+
+
 def test_liquidus_finder_keyerror_propagates():
     request = IntentRequest(
         intent=ChemistryIntent.SILICATE_LIQUIDUS,
@@ -543,6 +664,8 @@ def test_provider_diagnostic_shape_matches_alphamelts_keys():
         liquidus_T_C=1426.85,
         phases_present=('liquid',),
         phase_modes_wt_pct={'liquid': 100.0},
+        authority='extrapolated',
+        certified_band={'sio2_wt_pct': [30.0, 80.0]},
     ).as_diagnostic()
     for key in (
         'liquidus_T_K',
@@ -554,8 +677,12 @@ def test_provider_diagnostic_shape_matches_alphamelts_keys():
         'engine_version',
         'backend_status',
         'backend_warnings',
+        'authority',
+        'certified_band',
     ):
         assert key in diag, f'diagnostic missing key {key!r}'
+    assert diag['authority'] == 'extrapolated'
+    assert diag['certified_band'] == {'sio2_wt_pct': [30.0, 80.0]}
 
 
 def test_projected_phase_and_liquid_fields_pin_has_no_repair_warning():
@@ -705,3 +832,282 @@ def test_magemin_silica_notice_survives_provider_dispatch(monkeypatch):
     assert result.diagnostic['liquid_fraction'] == 1.
     assert result.transition is None
     assert any('authority=extrapolated' in w for w in result.warnings)
+
+
+def test_real_magemin_projection_flag_survives_engine_failure(monkeypatch):
+    from simulator.accounting.formulas import resolve_species_formula
+    from simulator.melt_backend.magemin import (
+        MAGEMinBackend,
+        _MAGEMinEngineCallError,
+    )
+
+    formula_registry = {}
+    composition_wt_pct = {'SiO2': 85.0, 'Al2O3': 10.0, 'CaO': 5.0}
+    composition_mol = {
+        species: amount / resolve_species_formula(
+            species,
+            formula_registry,
+        ).molar_mass_kg_per_mol()
+        for species, amount in composition_wt_pct.items()
+    }
+    backend = MAGEMinBackend()
+    backend._available = True
+    backend._bridge = object()
+    monkeypatch.setattr(backend, 'initialize', lambda _config: True)
+
+    def fail_magemin(**_kwargs):
+        raise _MAGEMinEngineCallError('SyntheticEngineFailure', 'injected')
+
+    monkeypatch.setattr(backend, '_call_magemin', fail_magemin)
+    provider = MAGEMinShadowProvider(backend=backend)
+    result = provider.dispatch(IntentRequest(
+        intent=ChemistryIntent.SILICATE_EQUILIBRIUM,
+        account_view=ProviderAccountView(
+            accounts={'process.cleaned_melt': composition_mol},
+            species_formula_registry=formula_registry,
+        ),
+        temperature_C=1400.0,
+        pressure_bar=1.0,
+        fO2_log=-9.0,
+    ))
+
+    assert result.status == 'not_converged'
+    assert result.diagnostic['authority'] == 'extrapolated'
+    assert result.diagnostic['certified_band'] == {
+        'sio2_wt_pct': [30.0, 80.0],
+    }
+
+
+@pytest.mark.parametrize(
+    ('intent', 'composition_wt_pct', 'expected_status', 'expected_authority'),
+    (
+        (
+            ChemistryIntent.GATE_LIQUID_FRACTION,
+            {'SiO2': 79.9, 'MgO': 19.6, 'MnO': 0.5},
+            'out_of_domain',
+            'extrapolated',
+        ),
+        (
+            ChemistryIntent.SILICATE_EQUILIBRIUM,
+            {'SiO2': 29.999, 'MgO': 60.001, 'Fe2O3': 10.0},
+            'unavailable',
+            'extrapolated',
+        ),
+        (
+            ChemistryIntent.SILICATE_EQUILIBRIUM,
+            {'SiO2': 85.0, 'Al2O3': 10.0, 'CaO': 5.0},
+            'unavailable',
+            'extrapolated',
+        ),
+    ),
+    ids=('mno-projected-bulk', 'unfolded-ferric-bulk', 'high-silica-bulk'),
+)
+def test_real_projection_domain_verdict_survives_unavailable_result(
+    monkeypatch,
+    intent,
+    composition_wt_pct,
+    expected_status,
+    expected_authority,
+):
+    from simulator.accounting.formulas import resolve_species_formula
+    from simulator.melt_backend.magemin import MAGEMinBackend
+
+    formula_registry = {}
+    composition_mol = {
+        species: amount / resolve_species_formula(
+            species,
+            formula_registry,
+        ).molar_mass_kg_per_mol()
+        for species, amount in composition_wt_pct.items()
+    }
+    backend = MAGEMinBackend()
+    backend._available = False
+    backend._bridge = None
+    monkeypatch.setattr(backend, 'initialize', lambda _config: True)
+    provider = MAGEMinShadowProvider(backend=backend)
+    request = IntentRequest(
+        intent=intent,
+        account_view=ProviderAccountView(
+            accounts={'process.cleaned_melt': composition_mol},
+            species_formula_registry=formula_registry,
+        ),
+        temperature_C=1400.0,
+        pressure_bar=1.0,
+        fO2_log=-9.0,
+    )
+
+    result = provider.dispatch(request)
+
+    assert result.status == expected_status
+    assert result.diagnostic['authority'] == expected_authority
+    assert result.diagnostic['certified_band'] == {
+        'sio2_wt_pct': [30.0, 80.0],
+    }
+
+
+def test_real_request_domain_verdict_survives_failed_backend_result(
+    monkeypatch,
+):
+    from simulator.accounting.formulas import resolve_species_formula
+    from simulator.melt_backend.base import EquilibriumResult
+
+    formula_registry = {}
+    composition_wt_pct = {'SiO2': 85.0, 'Al2O3': 10.0, 'CaO': 5.0}
+    composition_mol = {
+        species: amount / resolve_species_formula(
+            species,
+            formula_registry,
+        ).molar_mass_kg_per_mol()
+        for species, amount in composition_wt_pct.items()
+    }
+    backend = MAGEMinBackend()
+    backend._available = True
+    backend._bridge = object()
+    monkeypatch.setattr(backend, 'initialize', lambda _config: True)
+    provider = MAGEMinShadowProvider(backend=backend)
+    monkeypatch.setattr(
+        provider,
+        '_run_backend',
+        lambda *_args, **_kwargs: EquilibriumResult(
+            temperature_C=1400.0,
+            pressure_bar=1.0,
+            status='not_converged',
+            diagnostics={
+                'backend_status': 'not_converged',
+                'backend_status_reason': 'engine_crash',
+                'projection_threshold_verdict': 'clear',
+            },
+        ),
+    )
+    request = IntentRequest(
+        intent=ChemistryIntent.SILICATE_EQUILIBRIUM,
+        account_view=ProviderAccountView(
+            accounts={'process.cleaned_melt': composition_mol},
+            species_formula_registry=formula_registry,
+        ),
+        temperature_C=1400.0,
+        pressure_bar=1.0,
+        fO2_log=-9.0,
+    )
+
+    result = provider.dispatch(request)
+
+    assert result.status == 'not_converged'
+    assert result.diagnostic['authority'] == 'extrapolated'
+    assert result.diagnostic['certified_band'] == {
+        'sio2_wt_pct': [30.0, 80.0],
+    }
+
+
+@pytest.mark.parametrize(
+    ('composition_wt_pct', 'expected_authority', 'expected_band'),
+    (
+        (
+            {'SiO2': 79.9, 'MgO': 19.6, 'MnO': 0.5},
+            'extrapolated',
+            {'sio2_wt_pct': [30.0, 80.0]},
+        ),
+        (
+            {'SiO2': 29.999, 'MgO': 69.501, 'MnO': 0.5},
+            None,
+            None,
+        ),
+        (
+            {'SiO2': 29.999, 'MgO': 60.001, 'Fe2O3': 10.0},
+            'extrapolated',
+            {'sio2_wt_pct': [30.0, 80.0]},
+        ),
+        (
+            {'SiO2': 30.001, 'MgO': 59.999, 'Fe2O3': 10.0},
+            None,
+            None,
+        ),
+    ),
+    ids=(
+        'mno-evaluated-above-certified-band',
+        'mno-evaluated-in-certified-band',
+        'ferric-evaluated-below-certified-band',
+        'ferric-evaluated-in-certified-band',
+    ),
+)
+def test_equilibrium_provider_qualifies_exact_evaluated_bulk(
+    monkeypatch,
+    composition_wt_pct,
+    expected_authority,
+    expected_band,
+):
+    from simulator.accounting.formulas import resolve_species_formula
+    from simulator.melt_backend.magemin import MAGEMinBackend
+
+    formula_registry = {}
+    composition_mol = {
+        species: amount / resolve_species_formula(
+            species,
+            formula_registry,
+        ).molar_mass_kg_per_mol()
+        for species, amount in composition_wt_pct.items()
+    }
+    request = IntentRequest(
+        intent=ChemistryIntent.SILICATE_EQUILIBRIUM,
+        account_view=ProviderAccountView(
+            accounts={'process.cleaned_melt': composition_mol},
+            species_formula_registry=formula_registry,
+        ),
+        temperature_C=1400.0,
+        pressure_bar=1.0,
+        fO2_log=-9.0,
+    )
+    backend = MAGEMinBackend()
+    backend._available = False
+    backend._bridge = None
+    monkeypatch.setattr(backend, 'initialize', lambda _config: True)
+    provider = MAGEMinShadowProvider(backend=backend)
+
+    result = provider.dispatch(request)
+
+    assert result.status == 'unavailable'
+    assert result.diagnostic.get('authority') == expected_authority
+    assert result.diagnostic.get('certified_band') == expected_band
+
+
+def test_equilibrium_domain_flag_survives_backend_initialization_failure(
+    monkeypatch,
+):
+    from simulator.accounting.formulas import resolve_species_formula
+    from simulator.melt_backend.magemin import MAGEMinBackend
+
+    formula_registry = {}
+    composition_wt_pct = {
+        'SiO2': 29.999,
+        'MgO': 60.001,
+        'Fe2O3': 10.0,
+    }
+    composition_mol = {
+        species: amount / resolve_species_formula(
+            species,
+            formula_registry,
+        ).molar_mass_kg_per_mol()
+        for species, amount in composition_wt_pct.items()
+    }
+    monkeypatch.setattr(
+        MAGEMinBackend,
+        'initialize',
+        lambda _self, _config: False,
+    )
+    provider = MAGEMinShadowProvider()
+    result = provider.dispatch(IntentRequest(
+        intent=ChemistryIntent.SILICATE_EQUILIBRIUM,
+        account_view=ProviderAccountView(
+            accounts={'process.cleaned_melt': composition_mol},
+            species_formula_registry=formula_registry,
+        ),
+        temperature_C=1400.0,
+        pressure_bar=1.0,
+        fO2_log=-9.0,
+    ))
+
+    assert result.status == 'unavailable'
+    assert result.diagnostic['authority'] == 'extrapolated'
+    assert result.diagnostic['certified_band'] == {
+        'sio2_wt_pct': [30.0, 80.0],
+    }

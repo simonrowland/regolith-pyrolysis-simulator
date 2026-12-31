@@ -2899,12 +2899,25 @@ class PhysicsConstraintSet:
                 for (campaign, segment, species), kg in sorted(by_campaign.items())
                 if kg > COATING_POSITIVE_DEPOSIT_TOLERANCE_KG_PER_CAMPAIGN
             ]
+            shared_authority_cache: dict[
+                int,
+                tuple[
+                    Mapping[str, Any],
+                    Mapping[str, Any],
+                    Mapping[str, Any],
+                ],
+            ] = {}
             reasons = _coating_violation_reasons(
                 authority=authority,
+                shared_cache=shared_authority_cache,
                 deposit_records=deposit_records,
                 diagnostics=diagnostics,
             )
-            warning_flags = _coating_dew_point_warnings(diagnostics, authority)
+            warning_flags = _coating_dew_point_warnings(
+                diagnostics,
+                authority,
+                shared_cache=shared_authority_cache,
+            )
             unavailable_reason = _coating_wall_quantity_unavailable(authority)
             common_payload = {
                 **authority,
@@ -3133,6 +3146,14 @@ class PhysicsConstraintSet:
                 output_status=output_status,
                 status_reason=status_reason,
             )
+        shared_authority_cache: dict[
+            int,
+            tuple[
+                Mapping[str, Any],
+                Mapping[str, Any],
+                Mapping[str, Any],
+            ],
+        ] = {}
         raw_wall_rate = report.get("wall_deposit_kg_per_campaign")
         if (
             "wall_deposit_kg_per_campaign" in report
@@ -3186,6 +3207,7 @@ class PhysicsConstraintSet:
         warning_flags = _coating_dew_point_warnings(
             diagnostics,
             authority_payload,
+            shared_cache=shared_authority_cache,
         )
         unavailable_reason = _coating_wall_quantity_unavailable(
             report,
@@ -3215,6 +3237,7 @@ class PhysicsConstraintSet:
                 )
             reasons = _coating_violation_reasons(
                 authority=authority_payload,
+                shared_cache=shared_authority_cache,
                 deposit_records=deposit_records,
                 aggregate_deposit_kg=rate,
                 diagnostics=diagnostics,
@@ -3341,6 +3364,7 @@ class PhysicsConstraintSet:
                 )
         reasons = _coating_violation_reasons(
             authority=authority_payload,
+            shared_cache=shared_authority_cache,
             deposit_records=deposit_records,
             aggregate_deposit_kg=aggregate_deposit,
             diagnostics=diagnostics,
@@ -4374,6 +4398,32 @@ def _coating_runtime_diagnostics(value: Any) -> dict[str, Any]:
     return collected
 
 
+def _coating_authority_values(
+    authority: Mapping[str, Any],
+    *,
+    shared_cache: dict[
+        int,
+        tuple[
+            Mapping[str, Any],
+            Mapping[str, Any],
+            Mapping[str, Any],
+        ],
+    ] | None = None,
+) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
+    identity = id(authority)
+    if shared_cache is not None:
+        cached = shared_cache.get(identity)
+        if cached is not None and cached[0] is authority:
+            return cached[1], cached[2]
+    shared_authority = _plain_value(authority)
+    shared_flags = _coating_authority_flags(shared_authority)
+    if shared_cache is not None:
+        # This is scoped to one coating evaluation. Holding the source mapping
+        # prevents id reuse while warnings and violation reasons are built.
+        shared_cache[identity] = (authority, shared_authority, shared_flags)
+    return shared_authority, shared_flags
+
+
 def _coating_authority_flags(authority: Mapping[str, Any]) -> dict[str, Any]:
     keys = (
         "code",
@@ -4390,7 +4440,7 @@ def _coating_authority_flags(authority: Mapping[str, Any]) -> dict[str, Any]:
         "not_applicable_by_species",
     )
     return {
-        key: _plain_value(authority[key])
+        key: authority[key]
         for key in keys
         if key in authority
     }
@@ -4452,46 +4502,16 @@ def _coating_values_equal(left: Any, right: Any) -> bool:
 def _normalize_coating_status_payload(
     status_payload: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Lift the run-constant authority maps out of repeated coating records."""
+    """Drop duplicate record maps when the payload owns shared authority maps."""
 
     payload = dict(status_payload)
     record_fields = ("coating_warning_flags", "coating_violation_reasons")
-    records = [
-        record
-        for field_name in record_fields
-        for record in (
-            payload.get(field_name)
-            if isinstance(payload.get(field_name), (tuple, list))
-            else ()
-        )
-        if isinstance(record, Mapping)
-    ]
     authority = payload.get(_COATING_AUTHORITY_KEY)
-    if not isinstance(authority, Mapping):
-        authority = next(
-            (
-                record.get("authority")
-                for record in records
-                if isinstance(record.get("authority"), Mapping)
-            ),
-            None,
-        )
     flags = payload.get(_COATING_FLAGS_KEY)
-    if not isinstance(flags, Mapping):
-        flags = next(
-            (
-                record.get("flags")
-                for record in records
-                if isinstance(record.get("flags"), Mapping)
-            ),
-            None,
-        )
     if isinstance(authority, Mapping):
-        payload[_COATING_AUTHORITY_KEY] = authority
         if not isinstance(flags, Mapping):
             flags = _coating_authority_flags(authority)
-    if isinstance(flags, Mapping):
-        payload[_COATING_FLAGS_KEY] = flags
+            payload[_COATING_FLAGS_KEY] = flags
 
     for field_name in record_fields:
         raw_records = payload.get(field_name)
@@ -4534,24 +4554,40 @@ def _coating_reason_record(
     reason: str,
     *,
     authority: Mapping[str, Any],
+    authority_flags: Mapping[str, Any] | None = None,
     **payload: Any,
 ) -> dict[str, Any]:
+    if authority_flags is None:
+        authority, authority_flags = _coating_authority_values(authority)
     return {
         "reason": reason,
         **payload,
         "authority": authority,
+        "flags": authority_flags,
     }
 
 
 def _coating_explicit_reason_record(
     record: Mapping[str, Any],
     authority: Mapping[str, Any],
+    *,
+    shared_authority: Mapping[str, Any],
+    authority_flags: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Keep explicitly supplied maps; the margin lifts shared maps once."""
+    """Keep supplied maps while reusing the shared authority and flags."""
 
-    result = dict(record)
-    if "authority" not in result:
-        result["authority"] = authority
+    result = {
+        key: (
+            value
+            if key in {"authority", "flags"} and isinstance(value, MappingABC)
+            else _plain_value(value)
+        )
+        for key, value in record.items()
+    }
+    if result.get("authority") is authority:
+        result["authority"] = shared_authority
+    result.setdefault("authority", shared_authority)
+    result.setdefault("flags", authority_flags)
     return result
 
 
@@ -4563,7 +4599,35 @@ def _coating_record_identity(record: Mapping[str, Any]) -> str:
     visible = {
         key: value for key, value in record.items() if key not in internal_keys
     }
-    return repr(_plain_value(visible))
+    return repr(_coating_identity_value(visible))
+
+
+def _coating_identity_value(value: Any) -> Any:
+    """Build an order-independent bucket key for content-based record checks."""
+
+    if isinstance(value, Mapping):
+        pairs = (
+            (_coating_identity_value(key), _coating_identity_value(item))
+            for key, item in value.items()
+        )
+        return ("mapping", tuple(sorted(pairs, key=repr)))
+    if isinstance(value, list):
+        return ("list", tuple(_coating_identity_value(item) for item in value))
+    if isinstance(value, tuple):
+        return ("tuple", tuple(_coating_identity_value(item) for item in value))
+    if isinstance(value, set):
+        return (
+            "set",
+            tuple(
+                sorted((_coating_identity_value(item) for item in value), key=repr)
+            ),
+        )
+    if isinstance(value, frozenset):
+        return (
+            "frozenset",
+            tuple(sorted((_coating_identity_value(item) for item in value), key=repr)),
+        )
+    return (type(value), repr(value))
 
 
 def _coating_record_maps_equal(
@@ -4695,6 +4759,7 @@ def _coating_from_upstream_deposit_fraction_report(
         priced_certain_kg = (potential - bound) / campaigns_elapsed
         booked_supply_kg = bound / campaigns_elapsed
         warning_flags.append({"reason": UNLOCATED_SUPPLY_BOUND_WORST_SEGMENT, **_plain_value(unlocated)})
+    shared_authority, shared_authority_flags = _coating_authority_values(authority)
 
     for record in certain_records:
         amount = float(record["deposit_kg_per_campaign"])
@@ -4705,7 +4770,8 @@ def _coating_from_upstream_deposit_fraction_report(
             warning_flags.append(
                 _coating_reason_record(
                     "flagged_upstream_wall_deposit_below_threshold",
-                    authority=authority,
+                    authority=shared_authority,
+                    authority_flags=shared_authority_flags,
                     **{
                         key: _plain_value(record[key])
                         for key in (
@@ -4721,14 +4787,21 @@ def _coating_from_upstream_deposit_fraction_report(
                 )
             )
 
-    warning_flags.extend(_coating_dew_point_warnings(diagnostics, authority))
+    warning_flags.extend(
+        _coating_dew_point_warnings(
+            diagnostics,
+            shared_authority,
+            authority_flags=shared_authority_flags,
+        )
+    )
 
     for species in refused_species:
         if species in refused_bounds:
             warning_flags.append(
                 _coating_reason_record(
                     "wall_saturation_pressure_refused_bounded",
-                    authority=authority,
+                    authority=shared_authority,
+                    authority_flags=shared_authority_flags,
                     species=species,
                     flux_upper_bound_kg_per_campaign=refused_bounds[species],
                     derivation=(
@@ -4743,7 +4816,8 @@ def _coating_from_upstream_deposit_fraction_report(
         violation_reasons.append(
             _coating_reason_record(
                 "silica_exposed_to_alkali",
-                authority=authority,
+                authority=shared_authority,
+                authority_flags=shared_authority_flags,
                 finding=_plain_value(finding),
             )
         )
@@ -4751,7 +4825,12 @@ def _coating_from_upstream_deposit_fraction_report(
     for explicit in report.get("coating_violation_reasons", ()):
         if isinstance(explicit, Mapping):
             violation_reasons.append(
-                _coating_explicit_reason_record(explicit, authority)
+                _coating_explicit_reason_record(
+                    explicit,
+                    authority,
+                    shared_authority=shared_authority,
+                    authority_flags=shared_authority_flags,
+                )
             )
 
     if priced_certain_kg > limit_kg:
@@ -4763,7 +4842,8 @@ def _coating_from_upstream_deposit_fraction_report(
         violation_reasons.append(
             _coating_reason_record(
                 "upstream_wall_deposit_fraction_exceeded",
-                authority=authority,
+                authority=shared_authority,
+                authority_flags=shared_authority_flags,
                 **reason_payload,
                 deposit_kg_per_campaign=priced_certain_kg,
                 threshold_kg_per_campaign=limit_kg,
@@ -4848,7 +4928,8 @@ def _coating_from_upstream_deposit_fraction_report(
         violation_reasons.extend(
             _coating_reason_record(
                 "silica_exposed_to_alkali",
-                authority=authority,
+                authority=shared_authority,
+                authority_flags=shared_authority_flags,
                 finding=_plain_value(finding),
             )
             for finding in diagnostics["silica_exposed_to_alkali_findings"]
@@ -5023,7 +5104,9 @@ def _coating_fraction_payload(
         }
     }
     payload = {
-        **_plain_value(public_report),
+        # GateMargin.__post_init__ converts the complete payload to plain
+        # containers, so converting the report here would walk it twice.
+        **public_report,
         "coating_constraint_mode": "upstream_deposit_fraction",
         "coating_constraint_authoritative": constraint_authoritative,
         "constraint_mode": "fraction",
@@ -5261,10 +5344,13 @@ def _coating_extrapolated_wall_flag(
     source: Mapping[str, Any],
     extrapolations: Any,
     authority: Mapping[str, Any],
+    *,
+    authority_flags: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     return _coating_reason_record(
         "upstream_hot_wall_extrapolated",
         authority=authority,
+        authority_flags=authority_flags,
         species=source.get("species"),
         segment=source.get("segment"),
         wall_temperature_C=source.get("wall_temperature_C"),
@@ -5277,6 +5363,16 @@ def _coating_extrapolated_wall_flag(
 def _coating_dew_point_warnings(
     diagnostics: Mapping[str, Any] | None,
     authority: Mapping[str, Any],
+    *,
+    authority_flags: Mapping[str, Any] | None = None,
+    shared_cache: dict[
+        int,
+        tuple[
+            Mapping[str, Any],
+            Mapping[str, Any],
+            Mapping[str, Any],
+        ],
+    ] | None = None,
 ) -> list[dict[str, Any]]:
     """Publish every hot-wall judgement on every coating path.
 
@@ -5289,6 +5385,11 @@ def _coating_dew_point_warnings(
     """
 
     diagnostics = diagnostics or {}
+    if authority_flags is None:
+        authority, authority_flags = _coating_authority_values(
+            authority,
+            shared_cache=shared_cache,
+        )
     records: list[dict[str, Any]] = []
     covered: set[tuple[Any, ...]] = set()
 
@@ -5315,6 +5416,7 @@ def _coating_dew_point_warnings(
                 _coating_reason_record(
                     "upstream_hot_wall_supersaturation",
                     authority=authority,
+                    authority_flags=authority_flags,
                     finding=plain,
                 )
             )
@@ -5323,6 +5425,7 @@ def _coating_dew_point_warnings(
                 _coating_reason_record(
                     "upstream_hot_wall_refused",
                     authority=authority,
+                    authority_flags=authority_flags,
                     finding=plain,
                 )
             )
@@ -5333,6 +5436,7 @@ def _coating_dew_point_warnings(
                     judgement,
                     extrapolations,
                     authority,
+                    authority_flags=authority_flags,
                 )
             )
 
@@ -5346,6 +5450,7 @@ def _coating_dew_point_warnings(
             _coating_reason_record(
                 "upstream_hot_wall_supersaturation",
                 authority=authority,
+                authority_flags=authority_flags,
                 finding=_plain_value(finding),
             )
         )
@@ -5356,6 +5461,7 @@ def _coating_dew_point_warnings(
                     finding,
                     extrapolations,
                     authority,
+                    authority_flags=authority_flags,
                 )
             )
 
@@ -5369,6 +5475,7 @@ def _coating_dew_point_warnings(
             _coating_reason_record(
                 "upstream_hot_wall_refused",
                 authority=authority,
+                authority_flags=authority_flags,
                 finding=_plain_value(refusal),
             )
         )
@@ -5386,6 +5493,7 @@ def _coating_dew_point_warnings(
                 publication,
                 extrapolations,
                 authority,
+                authority_flags=authority_flags,
             )
         )
     return _unique_coating_records(records)
@@ -5398,8 +5506,20 @@ def _coating_violation_reasons(
     aggregate_deposit_kg: float | None = None,
     diagnostics: Mapping[str, Any] | None = None,
     explicit_reasons: Any = (),
+    shared_cache: dict[
+        int,
+        tuple[
+            Mapping[str, Any],
+            Mapping[str, Any],
+            Mapping[str, Any],
+        ],
+    ] | None = None,
 ) -> list[dict[str, Any]]:
     reasons: list[dict[str, Any]] = []
+    shared_authority, shared_authority_flags = _coating_authority_values(
+        authority,
+        shared_cache=shared_cache,
+    )
     positive_record_seen = False
     scoped_record_seen = False
     for record in deposit_records if isinstance(deposit_records, (tuple, list)) else ():
@@ -5428,7 +5548,8 @@ def _coating_violation_reasons(
         reasons.append(
             _coating_reason_record(
                 "positive_upstream_wall_deposit",
-                authority=authority,
+                authority=shared_authority,
+                authority_flags=shared_authority_flags,
                 **payload,
             )
         )
@@ -5442,7 +5563,8 @@ def _coating_violation_reasons(
         reasons.append(
             _coating_reason_record(
                 "positive_upstream_wall_deposit",
-                authority=authority,
+                authority=shared_authority,
+                authority_flags=shared_authority_flags,
                 deposit_kg_per_campaign=float(aggregate_deposit_kg),
             )
         )
@@ -5451,13 +5573,21 @@ def _coating_violation_reasons(
         reasons.append(
             _coating_reason_record(
                 "silica_exposed_to_alkali",
-                authority=authority,
+                authority=shared_authority,
+                authority_flags=shared_authority_flags,
                 finding=_plain_value(finding),
             )
         )
     for explicit in explicit_reasons if isinstance(explicit_reasons, (tuple, list)) else ():
         if isinstance(explicit, Mapping):
-            reasons.append(_coating_explicit_reason_record(explicit, authority))
+            reasons.append(
+                _coating_explicit_reason_record(
+                    explicit,
+                    authority,
+                    shared_authority=shared_authority,
+                    authority_flags=shared_authority_flags,
+                )
+            )
     return _unique_coating_records(reasons)
 
 
@@ -5605,17 +5735,43 @@ def _payload_has_deposited_species(payload: Mapping[str, Any]) -> bool:
 
 
 def _plain_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+    """Copy margin payloads while preserving shared coating record trees.
+
+    Warning and violation authority/flags are plain dicts shared by alias for
+    size and worker serialization. Other mappings use a memo so repeated
+    references stay shared after conversion to plain containers.
+    """
+    copied: dict[str, Any] = {}
     memo: dict[int, Any] = {}
-    return {
-        key: _plain_value(value, memo)
-        for key, value in payload.items()
-    }
+    for key, value in payload.items():
+        if key in {"coating_warning_flags", "coating_violation_reasons"} and isinstance(
+            value, (list, tuple)
+        ):
+            copied_records: list[Any] = []
+            for record in value:
+                if not isinstance(record, MappingABC):
+                    copied_records.append(_plain_value(record, memo))
+                    continue
+                copied_record: dict[str, Any] = {}
+                for record_key, record_value in record.items():
+                    if record_key in {"authority", "flags"} and type(record_value) is dict:
+                        memo.setdefault(id(record_value), record_value)
+                        copied_record[record_key] = memo[id(record_value)]
+                    else:
+                        copied_record[record_key] = _plain_value(
+                            record_value, memo
+                        )
+                copied_records.append(copied_record)
+            copied[key] = copied_records
+        else:
+            copied[key] = _plain_value(value, memo)
+    return copied
 
 
 def _plain_value(value: Any, memo: dict[int, Any] | None = None) -> Any:
     if memo is None:
         memo = {}
-    if isinstance(value, Mapping):
+    if isinstance(value, MappingABC):
         identity = id(value)
         if identity in memo:
             return memo[identity]

@@ -2,6 +2,612 @@ schema_version: battery_observations.v2.1
 sources:
 - data/literature/extracts/shults-1995-calcium-aluminate-thermodynamics.yaml
 observations:
+- observation_id: shults-1995-calcium-aluminate-thermodynamics::shults1995_c12a7_melting
+  experiment_id: 4bc7818c3ed1ac486b55b7546444ba4997395e03107cd74da66fa9a47c1246fe::shults-1995-calcium-aluminate-thermodynamics
+  identity:
+    quantity:
+      tag: value
+      value: transition_temperature
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: unknown
+      reason: no subtype mapped from source
+    per:
+      tag: not_applicable
+      reason: profile transition_temperature does not use per
+    temperature_K:
+      tag: not_applicable
+      reason: profile transition_temperature does not use temperature_K
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile transition_temperature does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile transition_temperature does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reservoir
+    composition:
+      tag: not_applicable
+      reason: profile transition_temperature does not use composition
+    fO2_Pa:
+      tag: not_applicable
+      reason: profile transition_temperature does not use fO2_Pa
+    total_pressure_Pa:
+      tag: unknown
+      reason: source does not state a numeric total_pressure_Pa
+    sweep_gas:
+      tag: not_applicable
+      reason: profile transition_temperature does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile transition_temperature does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile transition_temperature does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile transition_temperature does not use wall
+  value:
+    kind: point
+    point: '1733'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - transition_temperature
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: shults-1995-calcium-aluminate-thermodynamics::shults1995_c12a7_melting
+  source_id: shults-1995-calcium-aluminate-thermodynamics
+  locator:
+    page: 1
+    published_page: 17
+    pdf_page_index: 0
+    section: Introduction
+    note: First-page calcium-aluminate phase-equilibria statement.
+  read_from: pdf:shults-1995-calcium-aluminate-thermodynamics
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1733'
+      locator:
+        page: 1
+        published_page: 17
+        pdf_page_index: 0
+        section: Introduction
+        note: First-page calcium-aluminate phase-equilibria statement.
+- observation_id: shults-1995-calcium-aluminate-thermodynamics::shults1995_c5a3_melting
+  experiment_id: 4bc7818c3ed1ac486b55b7546444ba4997395e03107cd74da66fa9a47c1246fe::shults-1995-calcium-aluminate-thermodynamics
+  identity:
+    quantity:
+      tag: value
+      value: transition_temperature
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: unknown
+      reason: no subtype mapped from source
+    per:
+      tag: not_applicable
+      reason: profile transition_temperature does not use per
+    temperature_K:
+      tag: not_applicable
+      reason: profile transition_temperature does not use temperature_K
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile transition_temperature does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile transition_temperature does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reservoir
+    composition:
+      tag: not_applicable
+      reason: profile transition_temperature does not use composition
+    fO2_Pa:
+      tag: not_applicable
+      reason: profile transition_temperature does not use fO2_Pa
+    total_pressure_Pa:
+      tag: unknown
+      reason: source does not state a numeric total_pressure_Pa
+    sweep_gas:
+      tag: not_applicable
+      reason: profile transition_temperature does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile transition_temperature does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile transition_temperature does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile transition_temperature does not use wall
+  value:
+    kind: point
+    point: '1753'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - transition_temperature
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: shults-1995-calcium-aluminate-thermodynamics::shults1995_c5a3_melting
+  source_id: shults-1995-calcium-aluminate-thermodynamics
+  locator:
+    page: 1
+    published_page: 17
+    pdf_page_index: 0
+    section: Introduction
+    note: First-page calcium-aluminate phase-equilibria statement.
+  read_from: pdf:shults-1995-calcium-aluminate-thermodynamics
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1753'
+      locator:
+        page: 1
+        published_page: 17
+        pdf_page_index: 0
+        section: Introduction
+        note: First-page calcium-aluminate phase-equilibria statement.
+- observation_id: shults-1995-calcium-aluminate-thermodynamics::shults1995_ca2_melting
+  experiment_id: 4bc7818c3ed1ac486b55b7546444ba4997395e03107cd74da66fa9a47c1246fe::shults-1995-calcium-aluminate-thermodynamics
+  identity:
+    quantity:
+      tag: value
+      value: transition_temperature
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: unknown
+      reason: no subtype mapped from source
+    per:
+      tag: not_applicable
+      reason: profile transition_temperature does not use per
+    temperature_K:
+      tag: not_applicable
+      reason: profile transition_temperature does not use temperature_K
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile transition_temperature does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile transition_temperature does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reservoir
+    composition:
+      tag: not_applicable
+      reason: profile transition_temperature does not use composition
+    fO2_Pa:
+      tag: not_applicable
+      reason: profile transition_temperature does not use fO2_Pa
+    total_pressure_Pa:
+      tag: unknown
+      reason: source does not state a numeric total_pressure_Pa
+    sweep_gas:
+      tag: not_applicable
+      reason: profile transition_temperature does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile transition_temperature does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile transition_temperature does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile transition_temperature does not use wall
+  value:
+    kind: point
+    point: '2035'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - transition_temperature
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: shults-1995-calcium-aluminate-thermodynamics::shults1995_ca2_melting
+  source_id: shults-1995-calcium-aluminate-thermodynamics
+  locator:
+    page: 1
+    published_page: 17
+    pdf_page_index: 0
+    section: Introduction
+    note: First-page calcium-aluminate phase-equilibria statement.
+  read_from: pdf:shults-1995-calcium-aluminate-thermodynamics
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '2035'
+      locator:
+        page: 1
+        published_page: 17
+        pdf_page_index: 0
+        section: Introduction
+        note: First-page calcium-aluminate phase-equilibria statement.
+- observation_id: shults-1995-calcium-aluminate-thermodynamics::shults1995_ca6_melting
+  experiment_id: 4bc7818c3ed1ac486b55b7546444ba4997395e03107cd74da66fa9a47c1246fe::shults-1995-calcium-aluminate-thermodynamics
+  identity:
+    quantity:
+      tag: value
+      value: transition_temperature
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: unknown
+      reason: no subtype mapped from source
+    per:
+      tag: not_applicable
+      reason: profile transition_temperature does not use per
+    temperature_K:
+      tag: not_applicable
+      reason: profile transition_temperature does not use temperature_K
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile transition_temperature does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile transition_temperature does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reservoir
+    composition:
+      tag: not_applicable
+      reason: profile transition_temperature does not use composition
+    fO2_Pa:
+      tag: not_applicable
+      reason: profile transition_temperature does not use fO2_Pa
+    total_pressure_Pa:
+      tag: unknown
+      reason: source does not state a numeric total_pressure_Pa
+    sweep_gas:
+      tag: not_applicable
+      reason: profile transition_temperature does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile transition_temperature does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile transition_temperature does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile transition_temperature does not use wall
+  value:
+    kind: point
+    point: '2148'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - transition_temperature
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: shults-1995-calcium-aluminate-thermodynamics::shults1995_ca6_melting
+  source_id: shults-1995-calcium-aluminate-thermodynamics
+  locator:
+    page: 1
+    published_page: 17
+    pdf_page_index: 0
+    section: Introduction
+    note: First-page calcium-aluminate phase-equilibria statement.
+  read_from: pdf:shults-1995-calcium-aluminate-thermodynamics
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '2148'
+      locator:
+        page: 1
+        published_page: 17
+        pdf_page_index: 0
+        section: Introduction
+        note: First-page calcium-aluminate phase-equilibria statement.
+- observation_id: shults-1995-calcium-aluminate-thermodynamics::shults1995_ca_dissociation
+  experiment_id: 4bc7818c3ed1ac486b55b7546444ba4997395e03107cd74da66fa9a47c1246fe::shults-1995-calcium-aluminate-thermodynamics
+  identity:
+    quantity:
+      tag: value
+      value: transition_temperature
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: unknown
+      reason: no subtype mapped from source
+    per:
+      tag: not_applicable
+      reason: profile transition_temperature does not use per
+    temperature_K:
+      tag: not_applicable
+      reason: profile transition_temperature does not use temperature_K
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile transition_temperature does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile transition_temperature does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reservoir
+    composition:
+      tag: not_applicable
+      reason: profile transition_temperature does not use composition
+    fO2_Pa:
+      tag: not_applicable
+      reason: profile transition_temperature does not use fO2_Pa
+    total_pressure_Pa:
+      tag: unknown
+      reason: source does not state a numeric total_pressure_Pa
+    sweep_gas:
+      tag: not_applicable
+      reason: profile transition_temperature does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile transition_temperature does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile transition_temperature does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile transition_temperature does not use wall
+  value:
+    kind: point
+    point: '1808'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - transition_temperature
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: shults-1995-calcium-aluminate-thermodynamics::shults1995_ca_dissociation
+  source_id: shults-1995-calcium-aluminate-thermodynamics
+  locator:
+    page: 1
+    published_page: 17
+    pdf_page_index: 0
+    section: Introduction
+    note: First-page calcium-aluminate phase-equilibria statement.
+  read_from: pdf:shults-1995-calcium-aluminate-thermodynamics
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1808'
+      locator:
+        page: 1
+        published_page: 17
+        pdf_page_index: 0
+        section: Introduction
+        note: First-page calcium-aluminate phase-equilibria statement.
+- observation_id: shults-1995-calcium-aluminate-thermodynamics::shults1995_ca_melting
+  experiment_id: 4bc7818c3ed1ac486b55b7546444ba4997395e03107cd74da66fa9a47c1246fe::shults-1995-calcium-aluminate-thermodynamics
+  identity:
+    quantity:
+      tag: value
+      value: transition_temperature
+    species:
+      formula: CaO
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: unknown
+      reason: no subtype mapped from source
+    per:
+      tag: not_applicable
+      reason: profile transition_temperature does not use per
+    temperature_K:
+      tag: not_applicable
+      reason: profile transition_temperature does not use temperature_K
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile transition_temperature does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile transition_temperature does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile transition_temperature does not use reservoir
+    composition:
+      tag: not_applicable
+      reason: profile transition_temperature does not use composition
+    fO2_Pa:
+      tag: not_applicable
+      reason: profile transition_temperature does not use fO2_Pa
+    total_pressure_Pa:
+      tag: unknown
+      reason: source does not state a numeric total_pressure_Pa
+    sweep_gas:
+      tag: not_applicable
+      reason: profile transition_temperature does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile transition_temperature does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile transition_temperature does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile transition_temperature does not use wall
+  value:
+    kind: point
+    point: '1877'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: unknown
+      reason: source does not state method_class
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - transition_temperature
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: shults-1995-calcium-aluminate-thermodynamics::shults1995_ca_melting
+  source_id: shults-1995-calcium-aluminate-thermodynamics
+  locator:
+    page: 1
+    published_page: 17
+    pdf_page_index: 0
+    section: Introduction
+    note: First-page calcium-aluminate phase-equilibria statement.
+  read_from: pdf:shults-1995-calcium-aluminate-thermodynamics
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1877'
+      locator:
+        page: 1
+        published_page: 17
+        pdf_page_index: 0
+        section: Introduction
+        note: First-page calcium-aluminate phase-equilibria statement.
 - observation_id: shults-1995-calcium-aluminate-thermodynamics::shults_1995_vapor_species_identified
   experiment_id: 4bc7818c3ed1ac486b55b7546444ba4997395e03107cd74da66fa9a47c1246fe::shults-1995-calcium-aluminate-thermodynamics
   identity:
@@ -37,8 +643,8 @@ observations:
     status: rejected
     reason: Table 1 lists detected ions and relative currents; it does not report partial pressures.
     decided_by:
-      worker: x-shults-1995-calcium-aluminate-thermodynamics
-      date: '2026-10-05'
+      worker: bugs1110-fix-1816-tierA-141429
+      date: '2026-11-14'
       evidence:
         page: 1
         published_page: 17

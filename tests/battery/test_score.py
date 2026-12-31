@@ -26,6 +26,7 @@ from typing import Mapping
 import pytest
 import yaml
 
+from simulator.physical_constants import PA_PER_BAR
 from simulator.battery.enums import (
     AdmissionStatus,
     AmountBasis,
@@ -99,6 +100,7 @@ from simulator.battery.validity import (
     run_validity_gates,
     underdetermined_apparatus,
 )
+from simulator.melt_backend.magemin import MAGEMIN_WORKER_LIFECYCLE_REASONS
 import simulator.battery.validity as validity_mod
 import simulator.battery.score as score_mod
 from simulator.battery.score import (
@@ -645,10 +647,10 @@ def test_mathieu_partial_pressure_prediction_is_independent_of_total_pressure(
         temperature_C = float(reference.identity.temperature_K.value) - 273.15
         assert reference.identity.fO2_Pa is not None
         assert reference.identity.fO2_Pa.is_value
-        po2_bar = float(reference.identity.fO2_Pa.value) / 100000.0
+        po2_bar = float(reference.identity.fO2_Pa.value) / PA_PER_BAR
         po2_request = Po2Request(mode=PO2_COMMANDED, po2_bar=po2_bar)
     for pressure_pa in (Decimal("0.1"), Decimal("100000")):
-        pressure_bar = float(pressure_pa) / 100000.0
+        pressure_bar = float(pressure_pa) / PA_PER_BAR
         if engine is Engine.INTERNAL_ANALYTICAL:
             assert internal_backend is not None
             result = internal_backend.equilibrate(
@@ -6401,11 +6403,12 @@ def test_static_phase_target_in_prediction_input_is_typed_and_guard_mutation_bit
             assert_target_leakage_refusal(mutated)
 
 
-def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
-    monkeypatch,
+@pytest.mark.parametrize("formula,rail", [("Na", Rail.VAPOUR), ("SiO", Rail.SIO_EVOLUTION)])
+def test_knudsen_pressure_requires_directional_evidence_for_a_lower_bound(
+    monkeypatch, formula, rail,
 ) -> None:
     experiment = F.kems_experiment("unverified-regime-lower-bound", kn=None)
-    identity = _partial_identity()
+    identity = replace(_partial_identity(), species=Species(formula, Phase.G))
     reference = F.observation(
         "unverified-regime-pressure-reading",
         experiment.experiment_id,
@@ -6428,7 +6431,27 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
     def compile_at(candidate: Decimal):
         return _compile(reference, experiment, _predict(candidate, identity))[0]
 
+    # Missing evidence leaves the printed two-sided band in force.
     above = compile_at(Decimal("10"))
+    assert above.status is ResidualStatus.MISMATCH
+    assert above.numeric.value == Decimal("1")
+    assert above.score_eligible is False
+    assert _NO_CLAIMED_BIAS in _in_cell_regime_notice(above).reason
+    assert compile_at(Decimal("0.8")).status is ResidualStatus.MATCH
+
+    # None of the current flow checks isolates depletion. Exercise that
+    # decision at the validity seam without inventing a new gate.
+    original_bias = score_mod.effusion_bias
+
+    def isolated_depletion(name, detail):
+        if name == "in_cell_partial_pressure_sum":
+            return validity_mod.EffusionBias.LOWERS_ONLY
+        return original_bias(name, detail)
+
+    monkeypatch.setattr(score_mod, "effusion_bias", isolated_depletion)
+    above = compile_at(Decimal("10"))
+    assert "cell depletion" in _in_cell_regime_notice(above).reason
+    assert "bias direction is not claimed" not in _in_cell_regime_notice(above).reason
     below = compile_at(Decimal("0.1"))
     within_uncertainty = compile_at(Decimal("0.8"))
 
@@ -6449,11 +6472,41 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
         "regime_default=authors' molecular-flow Knudsen claim; regime_limit="
     ) in notice.reason
     assert above.numeric is not None
-    assert above.numeric.value == Decimal("0")
-    assert above.status is not ResidualStatus.MISMATCH
+    assert above.rail is rail
+    assert above.numeric.value == Decimal("1")
+    assert above.status is ResidualStatus.CONSISTENT_WITH_BOUND
+    equal = compile_at(Decimal("1"))
+    assert equal.numeric.value == 0
+    assert equal.status is ResidualStatus.CONSISTENT_WITH_BOUND
     assert below.numeric is not None
     assert below.numeric.value == Decimal("-1.0")
     assert below.status is ResidualStatus.MISMATCH
+
+    # A tenfold deficit is -1 dex in all three flagged report paths.
+    engines = (Engine.INTERNAL_ANALYTICAL,)
+    for pair in ([below], [above, below], [compile_at(Decimal("1000")), below]):
+        payloads = [score_mod.residual_to_plain(row) for row in pair]
+        report = score_mod._ScorePayloadAccumulator.from_rows(
+            payloads, context=_context(F.work(), experiment, reference), engines=engines
+        )
+        for rows in (
+            score_mod.flagged_stratum_rows(pair),
+            score_mod.flagged_stratum_payloads(payloads, engines),
+            report.flagged_records(),
+        ):
+            assert rows
+            for row in rows:
+                assert row["n"] == len(pair)
+                assert row.get("n_consistent_with_bound", 0) == len(pair) - 1
+                assert Decimal(row["median_dex"]) == -1
+                assert Decimal(row["rms_dex"]) == 1
+        headline = next(
+            row for row in report.headline_records()
+            if row["tier"] == "all_numeric" and row["rail"] == rail.value
+        )
+        assert headline.get("n_consistent_with_bound", 0) == len(pair) - 1
+        assert headline["n_inside_band"] == 0
+        assert headline["n_dex"] == 0
 
     original_notice_builder = score_mod._flagged_stratum_notices
 
@@ -6476,11 +6529,12 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
     )
     without_text_marker = compile_at(Decimal("10"))
     assert without_text_marker.numeric is not None
-    assert without_text_marker.numeric.value == Decimal("0")
+    assert without_text_marker.numeric.value == Decimal("1")
+    assert without_text_marker.status is ResidualStatus.CONSISTENT_WITH_BOUND
 
     assert within_uncertainty.numeric is not None
     assert abs(within_uncertainty.numeric.value) < Decimal("0.10")
-    assert within_uncertainty.status is ResidualStatus.MATCH
+    assert within_uncertainty.status is ResidualStatus.MISMATCH
 
     verified_experiment = F.kems_experiment("verified-regime-two-sided", kn=20)
     verified_reference = replace(
@@ -6530,6 +6584,80 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
     assert _CEILING_DOES_NOT_FIX_SIGN in kn_notice.reason
     for forbidden in _FORBIDDEN_BIAS_SENTENCES:
         assert forbidden not in kn_notice.reason
+
+
+def _compilation_bound_pressure(monkeypatch):
+    experiment = F.kems_experiment("compilation-bound", kn=None)
+    identity = _partial_identity()
+    reference = replace(
+        F.observation(
+            "compilation-bound-pressure", experiment.experiment_id, identity,
+            Decimal("1"), evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="compilations-review-pressure",
+        ),
+        point_conditions=None,
+    )
+    monkeypatch.setattr(
+        score_mod, "effusion_bias", lambda name, detail: validity_mod.EffusionBias.LOWERS_ONLY
+    )
+    return experiment, reference
+
+
+def test_census_accepts_directional_shortfall_inside_printed_band(monkeypatch):
+    from simulator.battery.compilation_tier import compilation_tier_census
+
+    experiment, reference = _compilation_bound_pressure(monkeypatch)
+    reference = replace(
+        reference,
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED, verbatim="0.10 dex",
+            value=Decimal("0.10"), basis="log10_dex",
+        ),
+    )
+    prediction = _predict(Decimal("0.8"), reference.identity)
+    row, _ = _compile(reference, experiment, prediction)
+    assert row.status is ResidualStatus.MISMATCH
+    assert -row.numeric.decision_band.value < row.numeric.value < 0
+
+    def predict(engine, observation, **kwargs):
+        return prediction
+
+    monkeypatch.setattr(score_mod, "_score_predict_with_engine", predict)
+    context = _context(F.work(), experiment, reference)
+    engines = (Engine.INTERNAL_ANALYTICAL,)
+    result = compilation_tier_census(context, engines=engines)
+    summary, = result["rows"]
+    assert summary["numeric"] == 1
+    assert summary["no_band"] == 0
+    assert summary["match_independent"] == summary["match_same_source"] == 0
+
+    # Without the explicit verdict, this mismatch contradicts the symmetric
+    # band. The ordinary audit must still catch it, even on a flagged row.
+    def without_verdict(context, **kwargs):
+        return (replace(row, numeric=replace(row.numeric, verdict=None)),), {}, []
+
+    monkeypatch.setattr(score_mod, "_score_store_with_decisions", without_verdict)
+    with pytest.raises(RuntimeError, match="scored compilation status/band mismatch"):
+        compilation_tier_census(context, engines=engines)
+
+
+def test_compilation_family_counts_bounds_without_point_error(monkeypatch):
+    from simulator.battery import compilation_tier as tier
+
+    experiment, reference = _compilation_bound_pressure(monkeypatch)
+    row, _ = _compile(reference, experiment, _predict(Decimal("10"), reference.identity))
+    assert row.status is ResidualStatus.CONSISTENT_WITH_BOUND
+    observations = {reference.observation_id: reference}
+    for lines in (
+        tier.compilation_tier_lines([row], observations),
+        tier.compilation_tier_lines_from_payloads([score_mod.residual_to_plain(row)], observations),
+    ):
+        summary, = (line for line in lines if "`p_partial`" in line)
+        assert [part.strip() for part in summary.split("|")[3:8]] == ["1", "1", "0", "0", "—"]
+        assert any(
+            "consistent with bound" in line for line in lines
+        )
+        assert summary.split("|")[-2].strip() == "1"
 
 
 def test_inoue_sulfur_static_phase_uses_flagged_c_co_point(monkeypatch) -> None:
@@ -6819,7 +6947,7 @@ def test_published_typed_activity_and_coefficient_flags_pressure(
         assert "check_detail=" in candidate_notice.reason
         assert "source does not state method" in candidate_notice.reason
         assert (
-            "default=engine-native input path on the unchanged row"
+            "default=engine-native equilibrium activity without measurement correction"
             in candidate_notice.reason
         )
         assert candidate_notice.authority is Authority.EXTRAPOLATED
@@ -6900,43 +7028,6 @@ def test_published_typed_activity_and_coefficient_flags_pressure(
         context = _context(F.work(), experiment, pressure, review="reviewed")
         _assert_flagged_residual_is_excluded_from_measured_headline(
             flagged, context, Engine.INTERNAL_ANALYTICAL
-        )
-
-    untyped_identity = replace(
-        identity,
-        reference_state=State.not_applicable("published reference state is absent"),
-    )
-    untyped_activity = F.observation(
-        "published-cao-activity-unknown-method-untyped-reference",
-        experiment.experiment_id,
-        untyped_identity,
-        Decimal("0.4"),
-        evidence=EvidenceClass.MEASURED_DIRECT,
-        source_id="published-activity-work",
-    )
-    untyped_refused, _candidate = _compile(
-        untyped_activity,
-        experiment,
-        _predict(Decimal("0.3"), untyped_identity),
-        review="reviewed",
-    )
-    assert untyped_refused.status is ResidualStatus.REFUSED
-    assert untyped_refused.refusal is not None
-    if quantity is Quantity.ACTIVITY:
-        assert untyped_refused.refusal.reason is RefusalReason.INVALID_IDENTITY
-        assert untyped_refused.refusal.detail["fields"] == ["reference_state"]
-        untyped_notice = next(
-            notice
-            for notice in untyped_refused.notices
-            if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
-        )
-        assert untyped_notice.reason.startswith("method_unknown:")
-    else:
-        assert untyped_refused.refusal.reason is RefusalReason.METHOD_UNKNOWN
-        assert untyped_refused.refusal.detail["primary_check"] == "method"
-        assert not any(
-            notice.kind is NoticeKind.UNVERIFIED_APPARATUS
-            for notice in untyped_refused.notices
         )
 
     nonnumeric_activity = replace(
@@ -7079,6 +7170,9 @@ def test_unknown_method_prices_residual_with_w1_notice_on_each_gated_rail(
     assert "source does not state method" in notice.reason
     assert notice.authority is Authority.EXTRAPOLATED
     assert notice.band is None
+    if rail in {Rail.MELT_ACTIVITY, Rail.VAPOUR}:
+        # Both unknown-method notice paths compare a half-scale prediction.
+        assert residual.numeric.value == Decimal("-0.3010299956639812")
 
     expected, reason, _detail = score_mod.populate_numeric(
         quantity=quantity_token(reference.identity),
@@ -13934,6 +14028,7 @@ def test_hashimoto_scoring_projects_by_experiment_and_carries_residue_flags(
                     if experiment_id == refused_experiment
                     else {"sphere_shrinking": None}
                 ),
+                "law_disclosures": [],
             }
             values = {"FeO": float(index + 10), "MgO": 20.0, "SiO2": 30.0, "CaO": 4.0, "Al2O3": 5.0}
             rows.extend(
@@ -13983,7 +14078,11 @@ def test_hashimoto_scoring_projects_by_experiment_and_carries_residue_flags(
                         ),
                         geometry_oxide_wt_pct={"sphere_shrinking": values},
                         sensitivity_band_wt_pct={name: (value - 2.0, value + 2.0) for name, value in values.items()},
-                        provenance={"engine": engine, "alpha_arm": "alpha_runtime_catalog"},
+                        provenance={
+                            "engine": engine,
+                            "alpha_arm": "alpha_runtime_catalog",
+                            "law_disclosures": [],
+                        },
                     ),
                 )
             )
@@ -14113,6 +14212,91 @@ def test_hashimoto_scoring_projects_by_experiment_and_carries_residue_flags(
     assert len(diagnostic_refusal.notices) == 1
     assert diagnostic_refusal.notices[0].kind is NoticeKind.FLOOR_INVERSION
     assert diagnostic_refusal.notices[0].origin == "engine:internal-analytical"
+
+
+def test_hashimoto_test_selection_reuses_normalized_disclosure_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from simulator.battery import residue
+
+    context = load_score_context(sources=("kems-015-hashimoto-1983",))
+    reference = next(
+        row
+        for row in context.observations.values()
+        if row.source_id == "kems-015-hashimoto-1983"
+        and row.identity.species.formula == "FeO"
+        and quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    )
+    test_ids = frozenset({reference.experiment_id})
+    calls: list[frozenset[str] | None] = []
+
+    def fake_cohort(
+        experiments,
+        runtime_catalog,
+        *,
+        preform_dimensions_mm,
+        engine="openimcc",
+        selected_experiment_ids=None,
+        _allow_partial_cohort_for_test=False,
+    ):
+        calls.append(selected_experiment_ids)
+        experiment_id = experiments[0]["experiment_id"]
+        values = {"FeO": 42.0}
+        return tuple(
+            SimpleNamespace(
+                experiment_id=experiment_id,
+                alpha_arm=alpha_arm,
+                primary_geometry_policy_id="sphere_shrinking",
+                primary_oxide_wt_pct=values,
+                geometry_oxide_wt_pct={"sphere_shrinking": values},
+                sensitivity_band_wt_pct={"FeO": (41.0, 43.0)},
+                provenance={"law_disclosures": []},
+            )
+            for alpha_arm in (
+                "alpha_common_unity_sensitivity",
+                "alpha_runtime_catalog",
+            )
+        )
+
+    monkeypatch.setattr(residue, "_predict_hashimoto_residue_cohort", fake_cohort)
+    monkeypatch.setattr(
+        score_mod.subprocess,
+        "run",
+        lambda *_args, **_kwargs: pytest.fail("residue scoring must not require git"),
+    )
+    cache = {}
+    cold = score_mod._hashimoto_residue_prediction(
+        context,
+        reference,
+        Engine.OPENIMCC,
+        cache,
+        test_experiment_ids=test_ids,
+    )
+    key = score_mod._residue_prediction_cache_key(
+        "kems-015-hashimoto-1983", Engine.OPENIMCC, test_ids
+    )
+    assert cold.execution.state is ExecutionState.PRODUCED, cold.refusal_detail
+    cached_rows = cache[key]
+    assert set(cached_rows) == {
+        f"{reference.experiment_id}::alpha_common_unity_sensitivity",
+        f"{reference.experiment_id}::alpha_runtime_catalog",
+    }
+
+    warm = score_mod._hashimoto_residue_prediction(
+        context,
+        reference,
+        Engine.OPENIMCC,
+        cache,
+        test_experiment_ids=test_ids,
+    )
+
+    assert calls == [test_ids]
+    assert cache[key] is cached_rows
+    assert warm.execution.state is ExecutionState.PRODUCED, warm.refusal_detail
+    assert warm == cold
+    assert warm.law_disclosures == cold.law_disclosures == ()
 
 
 @pytest.mark.parametrize(
@@ -23333,6 +23517,282 @@ def test_magemin_native_activity_failure_keeps_typed_cause(
     assert prediction.refusal_detail["cell_refusal_reason"] == cell_refusal
 
 
+@pytest.mark.parametrize(
+    ("backend_reason", "expected_reason"),
+    tuple(
+        (reason, "engine_transport_error:magemin")
+        for reason in sorted(MAGEMIN_WORKER_LIFECYCLE_REASONS)
+    ) + (("magemin_subprocess_timeout", "engine_timeout"),),
+)
+def test_magemin_typed_lifecycle_reason_survives_battery_score(
+    monkeypatch: pytest.MonkeyPatch,
+    backend_reason: str,
+    expected_reason: str,
+) -> None:
+    from types import SimpleNamespace
+
+    from simulator.battery.generators import bench as bench_module
+    from simulator.battery.score import predict_with_engine
+    from simulator.diagnostic_helpers.binary_pot_battery import EngineHandle
+    from simulator.melt_backend.base import EquilibriumResult
+
+    experiment = F.kems_experiment()
+    identity = _with_activity_reference_polymorph(
+        F.activity_identity(
+            formula="MgO",
+            T_K=Decimal("1873"),
+            endmember_phase=Phase.CR,
+            component_basis="MgO",
+        ),
+        "periclase",
+    )
+    reference = F.observation(
+        f"magemin-lifecycle-score-{backend_reason}",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.6"),
+        source_id=f"magemin-lifecycle-score-source-{backend_reason}",
+    )
+    monkeypatch.setattr(
+        bench_module,
+        "_activity_request_for_engine_with_bench",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            provenance={
+                "output_routes": {
+                    "composition_mol": {"route": "normalized_printed_composition"}
+                }
+            },
+            payload={
+                "composition_mol": {
+                    "SiO2": Decimal("0.55"),
+                    "MgO": Decimal("0.20"),
+                    "Al2O3": Decimal("0.25"),
+                }
+            }
+        ),
+    )
+
+    class FailedBackend:
+        def equilibrate(self, **_kwargs):
+            return EquilibriumResult(
+                status="not_converged",
+                diagnostics={
+                    "backend_status": "not_converged",
+                    "backend_status_reason": backend_reason,
+                },
+            )
+
+    prediction = predict_with_engine(
+        Engine.MAGEMIN,
+        reference,
+        handles={
+            "magemin": EngineHandle(
+                "magemin", FailedBackend(), True, None, False, False
+            )
+        },
+        experiment=experiment,
+        isolated=False,
+    )
+
+    assert prediction.refusal_reason is RefusalReason.ATTEMPTED_UNAVAILABLE
+    assert prediction.refusal_detail["reason"] == expected_reason
+    if expected_reason == "engine_transport_error:magemin":
+        assert prediction.refusal_detail["backend_status_reason"] == backend_reason
+
+
+@pytest.mark.parametrize(
+    "backend_reason",
+    sorted(MAGEMIN_WORKER_LIFECYCLE_REASONS),
+)
+def test_magemin_lifecycle_reason_survives_phase_row_scoring(
+    monkeypatch: pytest.MonkeyPatch,
+    backend_reason: str,
+) -> None:
+    from simulator.battery.enums import PhaseRole
+    from simulator.battery.score import predict_with_engine
+    from simulator.melt_backend.base import EquilibriumResult
+
+    experiment = F.tabulation_experiment()
+    identity = Identity(
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        species=Species("SiO2", Phase.L),
+        subtype=State.of("wt_percent"),
+        temperature_K=State.of(Decimal("1673.15")),
+        composition=State.of(
+            Composition(
+                "ordered_complete_mole_inventory",
+                (("SiO2", Decimal("1")), ("MgO", Decimal("1"))),
+                AmountBasis.MOLE_FRACTION,
+            )
+        ),
+        fO2_Pa=State.of(Decimal("10")),
+        total_pressure_Pa=State.of(Decimal("100000")),
+        phase_role=State.of(PhaseRole.MELT),
+    )
+    observation = F.observation(
+        f"magemin-lifecycle-phase-row-{backend_reason}",
+        experiment.experiment_id,
+        identity,
+        Decimal("52.1"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id=f"magemin-lifecycle-phase-source-{backend_reason}",
+    )
+    failed_result = EquilibriumResult(
+        status="not_converged",
+        diagnostics={
+            "backend_status": "not_converged",
+            "backend_status_reason": backend_reason,
+        },
+    )
+    monkeypatch.setattr(
+        score_mod,
+        "_equilibrate_phase_assemblage",
+        lambda *_args, **_kwargs: failed_result,
+    )
+
+    prediction = predict_with_engine(
+        Engine.MAGEMIN,
+        observation,
+        handles={"magemin": object()},
+        experiment=experiment,
+        isolated=False,
+    )
+
+    assert prediction.refusal_reason is RefusalReason.ATTEMPTED_UNAVAILABLE
+    assert prediction.execution.state is ExecutionState.ATTEMPTED_UNAVAILABLE
+    assert prediction.refusal_detail["reason"] == "engine_transport_error:magemin"
+    assert prediction.refusal_detail["backend_status_reason"] == backend_reason
+    if backend_reason == "magemin_engine_worker_died":
+        assert prediction.refusal_detail["backend_status_reason"] == (
+            "magemin_engine_worker_died"
+        )
+
+
+def test_magemin_bridge_runtime_error_stays_engine_defect_in_score(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from functools import wraps
+    from types import SimpleNamespace
+
+    from simulator.battery.generators import bench as bench_module
+    from simulator.battery.score import predict_with_engine
+    from simulator.diagnostic_helpers import binary_pot_battery
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        EngineHandle,
+        EquilibrateCell,
+    )
+    from simulator.melt_backend.magemin import MAGEMinBackend
+
+    def bridge_failure(**_kwargs):
+        raise RuntimeError("injected bridge failure")
+
+    backend = MAGEMinBackend()
+    backend._available = True
+    backend._bridge = "pymagemin"
+    backend._binary_path = None
+    backend._magemin_module = SimpleNamespace(minimize=bridge_failure)
+    results = []
+    equilibrate = backend.equilibrate
+
+    @wraps(equilibrate)
+    def capture_result(*args, **kwargs):
+        result = equilibrate(*args, **kwargs)
+        results.append(result)
+        return result
+
+    backend.equilibrate = capture_result
+    cells = []
+    equilibrate_cell = binary_pot_battery.equilibrate_cell
+
+    def capture_cell(*args, **kwargs):
+        cell = equilibrate_cell(*args, **kwargs)
+        cells.append(cell)
+        return cell
+
+    monkeypatch.setattr(binary_pot_battery, "equilibrate_cell", capture_cell)
+    experiment = F.kems_experiment()
+    identity = _with_activity_reference_polymorph(
+        F.activity_identity(
+            formula="MgO",
+            T_K=Decimal("1873"),
+            endmember_phase=Phase.CR,
+            component_basis="MgO",
+        ),
+        "periclase",
+    )
+    reference = F.observation(
+        "magemin-bridge-runtime-error-activity",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.6"),
+        source_id="magemin-bridge-runtime-error-source",
+    )
+    monkeypatch.setattr(
+        bench_module,
+        "_activity_request_for_engine_with_bench",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            provenance={
+                "output_routes": {
+                    "composition_mol": {"route": "normalized_printed_composition"}
+                }
+            },
+            payload={
+                "composition_mol": {
+                    "SiO2": Decimal("0.55"),
+                    "MgO": Decimal("0.20"),
+                    "Al2O3": Decimal("0.25"),
+                }
+            }
+        ),
+    )
+
+    prediction = predict_with_engine(
+        Engine.MAGEMIN,
+        reference,
+        handles={
+            "magemin": EngineHandle(
+                "magemin", backend, True, None, False, False
+            )
+        },
+        experiment=experiment,
+        isolated=False,
+    )
+
+    assert backend._binary_path is None
+    assert len(results) == len(cells) == 1
+    assert results[0].status == "not_converged"
+    assert results[0].diagnostics["backend_status_reason"] == "engine_crash"
+    assert results[0].diagnostics["backend_failure_exception"] == "RuntimeError"
+    assert cells[0].engine_reason == "engine_crash"
+    assert prediction.refusal_reason is RefusalReason.ATTEMPTED_UNAVAILABLE
+    assert prediction.refusal_detail["reason"] == "engine_not_converged"
+    assert prediction.refusal_detail["engine_reason"] == "engine_crash"
+
+    replayed_cell = EquilibrateCell.from_payload(cells[0].as_payload())
+    monkeypatch.setattr(
+        binary_pot_battery,
+        "equilibrate_cell",
+        lambda *_args, **_kwargs: replayed_cell,
+    )
+    replayed_prediction = predict_with_engine(
+        Engine.MAGEMIN,
+        reference,
+        handles={
+            "magemin": EngineHandle(
+                "magemin", backend, True, None, False, False
+            )
+        },
+        experiment=experiment,
+        isolated=False,
+    )
+    assert replayed_prediction.refusal_detail["reason"] == "engine_not_converged"
+    assert replayed_prediction.refusal_detail["engine_reason"] == "engine_crash"
+    assert replayed_prediction.refusal_detail["reason"] == (
+        prediction.refusal_detail["reason"]
+    )
+    assert replayed_prediction.refusal_reason is prediction.refusal_reason
+
+
 def test_magemin_worker_lifecycle_result_is_transport_refusal_for_activity(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -23343,7 +23803,10 @@ def test_magemin_worker_lifecycle_result_is_transport_refusal_for_activity(
 
     from simulator.battery.generators import bench as bench_module
     from simulator.diagnostic_helpers import binary_pot_battery
-    from simulator.diagnostic_helpers.binary_pot_battery import EngineHandle
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        EngineHandle,
+        EquilibrateCell,
+    )
     from simulator.engine_pool import EngineWorkerDied
     from simulator.melt_backend.magemin import MAGEMinBackend
 
@@ -23383,6 +23846,15 @@ def test_magemin_worker_lifecycle_result_is_transport_refusal_for_activity(
 
     backend.equilibrate = capture_result
     handle = EngineHandle("magemin", backend, True, None, False, False)
+    cells = []
+    equilibrate_cell = binary_pot_battery.equilibrate_cell
+
+    def capture_cell(*args, **kwargs):
+        cell = equilibrate_cell(*args, **kwargs)
+        cells.append(cell)
+        return cell
+
+    monkeypatch.setattr(binary_pot_battery, "equilibrate_cell", capture_cell)
     experiment = F.kems_experiment()
     work = F.work(experiment.work_id)
     identity = _with_activity_reference_polymorph(
@@ -23436,11 +23908,15 @@ def test_magemin_worker_lifecycle_result_is_transport_refusal_for_activity(
         comparison_ids={reference.observation_id},
     )
 
-    assert len(results) == 1
+    assert len(results) == len(cells) == 1
     assert results[0].status == "not_converged"
+    assert results[0].diagnostics["backend_status_reason"] == (
+        "magemin_engine_worker_died"
+    )
     assert (
         results[0].diagnostics["backend_failure_exception"] == "EngineWorkerDied"
     )
+    assert cells[0].engine_reason == "magemin_engine_worker_died"
     assert prediction.refusal_reason is RefusalReason.ATTEMPTED_UNAVAILABLE
     assert (
         prediction.refusal_detail["reason"] == "engine_transport_error:magemin"
@@ -23453,6 +23929,27 @@ def test_magemin_worker_lifecycle_result_is_transport_refusal_for_activity(
         residual.refusal.detail["reason"] == "engine_transport_error:magemin"
     )
     assert not residual.score_eligible
+
+    replayed_cell = EquilibrateCell.from_payload(cells[0].as_payload())
+    monkeypatch.setattr(
+        binary_pot_battery,
+        "equilibrate_cell",
+        lambda *_args, **_kwargs: replayed_cell,
+    )
+    replayed_prediction = predict_with_engine(
+        Engine.MAGEMIN,
+        reference,
+        handles={"magemin": handle},
+        experiment=experiment,
+        isolated=False,
+    )
+    assert replayed_prediction.refusal_detail["reason"] == (
+        "engine_transport_error:magemin"
+    )
+    assert replayed_prediction.refusal_detail["reason"] == (
+        prediction.refusal_detail["reason"]
+    )
+    assert replayed_prediction.refusal_reason is prediction.refusal_reason
 
 
 def test_magemin_composition_gate_is_a_typed_out_of_domain_refusal(
@@ -24385,9 +24882,10 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
         - stolyarova_atomic_oxygen_pressures
         - stolyarova_1996_derived_pressures
     )
-    assert admitted_model_derived <= {
-        obs.observation_id for obs in score_module.comparison_candidates(filtered)
-    }
+    reprints = {key for key in kems_model_derived if "ms2000_044_sio2_activity_na_system_" in key}
+    assert len(reprints) == 12
+    candidate_ids = {obs.observation_id for obs in score_module.comparison_candidates(filtered)}
+    assert admitted_model_derived & candidate_ids == admitted_model_derived - reprints
 
     def typed_test_refusal(engine, point, *, handles, experiment, bench=None, **_kwargs):
         # compile_residual always forwards bench= when a recorded bench exists
@@ -24438,20 +24936,23 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
         if residual.reference in admitted_model_derived
     ]
     assert len(model_derived_residuals) == len(admitted_model_derived)
+    for row in model_derived_residuals:
+        if row.reference in reprints:
+            F.assert_reprint_refusal(row, observations[row.reference], "primary_missing")
     assert all(
         any(
             notice.kind is NoticeKind.FIGURE_ONLY
             and notice.reason == "evidence_class:model_derived"
             for notice in residual.notices
         )
-        for residual in model_derived_residuals
+        for residual in model_derived_residuals if residual.reference not in reprints
     )
     # d-342 leaves the nine Table Ib points quoted_attributed, outside
     # MEASURED_EVIDENCE, so they carry the same measured-evidence exclusion
     # as the other diagnostic references.
     assert all(
         "reference_measured_evidence" in residual.exclusions
-        for residual in headline_diagnostic_residuals
+        for residual in headline_diagnostic_residuals if residual.reference not in reprints
     )
     diagnostic_context = replace(
         filtered,
@@ -24917,9 +25418,19 @@ def test_ms2000_admitted_alkali_activities_score_with_liquid_sample_phase(
         predict=predict_same_activity,
     )
     scored_rows = [row for row in residuals if row.reference in alkali_rows]
+    assert len(scored_rows) == 24
     assert {row.reference for row in scored_rows} == set(alkali_rows)
+    for row in scored_rows:
+        observation = alkali_rows[row.reference]
+        if observation.identity.species.formula == "Na2O":
+            F.assert_reprint_refusal(row, observation, "primary_missing")
+    scored_rows = [row for row in scored_rows if row.numeric is not None]
+    assert len(scored_rows) == 12
     assert all(
-        row.numeric is not None and row.status is ResidualStatus.NO_BAND
+        row.numeric.value == 0
+        and row.numeric.decision_band is not None
+        and row.numeric.decision_band.band_basis == "row_printed"
+        and row.status is ResidualStatus.MATCH
         for row in scored_rows
     )
     assert all(
@@ -26926,22 +27437,16 @@ def test_published_typed_activity_unknown_method_scores_flagged_and_pressure_unk
     )
     assert untyped_refused.status is ResidualStatus.REFUSED
     assert untyped_refused.refusal is not None
-    if quantity is Quantity.ACTIVITY:
-        assert untyped_refused.refusal.reason is RefusalReason.INVALID_IDENTITY
-        assert untyped_refused.refusal.detail["fields"] == ["reference_state"]
-        untyped_notice = next(
-            notice
-            for notice in untyped_refused.notices
-            if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
-        )
-        assert untyped_notice.reason.startswith("method_unknown:")
-    else:
-        assert untyped_refused.refusal.reason is RefusalReason.METHOD_UNKNOWN
-        assert untyped_refused.refusal.detail["primary_check"] == "method"
-        assert not any(
-            notice.kind is NoticeKind.UNVERIFIED_APPARATUS
-            for notice in untyped_refused.notices
-        )
+    # Explicitly inapplicable is invalid on both activity profiles. It
+    # cannot be replaced with the default for an unprinted standard.
+    assert untyped_refused.refusal.reason is RefusalReason.INVALID_IDENTITY
+    assert untyped_refused.refusal.detail["fields"] == ["reference_state"]
+    assert any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        and notice.reason.startswith("method_unknown:")
+        for notice in untyped_refused.notices
+    )
+    assert not any(notice.stated_default for notice in untyped_refused.notices)
 
 
 def test_static_equilibrium_method_is_scoped_to_the_vapour_rail() -> None:

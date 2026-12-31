@@ -64,7 +64,7 @@ def test_index_extract_row_counts_match_source_extracts() -> None:
     index = yaml.safe_load(COMMITTED_YAML.read_text())
     for source in index["sources"]:
         for extract in source.get("extracts") or []:
-            doc = yaml.safe_load((REPO_ROOT / extract["path"]).read_text())
+            doc = builder.load_yaml(REPO_ROOT / extract["path"])
             rows = sum(
                 len(body.get("observations") or [])
                 for body in (doc.get("species") or {}).values()
@@ -281,7 +281,9 @@ def test_corpus_pointers_compare_bytes_counts_and_ledger(tmp_path):
     raw = corpus / "raw/paper/paper.pdf"
     raw.parent.mkdir(parents=True)
     raw.write_bytes(b"pdf")
-    raw.with_name("sidecar.yaml").write_text("doi: 10.9999/test\n")
+    sidecar = raw.with_name("sidecar.yaml")
+    digest = hashlib.sha256(b"pdf").hexdigest()
+    _write_yaml(sidecar, {"present": True, "sha256": digest})
     for name in ("text", "tables"):
         folder = corpus / name / "paper"
         folder.mkdir(parents=True)
@@ -295,17 +297,48 @@ def test_corpus_pointers_compare_bytes_counts_and_ledger(tmp_path):
     ledger = corpus / "ledger/paper.yaml"
     ledger.parent.mkdir()
     ledger.write_text("stages:\n  decoded: {date: '2026-09-06'}\n  transcribed: {date: '2026-09-06'}\n")
-    pointers = builder.corpus_pointers(corpus, "paper", hashlib.sha256(b"pdf").hexdigest(), mirror, "abc")
+    pointers = builder.corpus_pointers(corpus, "paper", digest, mirror, "abc")
+    assert pointers["raw"]["present"] is True
     assert pointers["raw"]["matches_simulator"] is True
     assert pointers["extract"]["matches_simulator"] is True
     assert pointers["text"]["file_count"] == pointers["tables"]["file_count"] == 1
     assert pointers["ledger"]["last_stage"] == "transcribed"
     assert pointers["ledger"]["date"] == "2026-09-06"
     assert pointers["commit"] == "abc"
+    subprocess.run(["git", "init", "-q", str(corpus)], check=True)
+    subprocess.run(["git", "-C", str(corpus), "add", "text", "tables"], check=True)
+    (corpus / ".gitignore").write_text("*.ocr\n")
+    for name in ("text", "tables"):
+        folder = corpus / name / "paper"
+        (folder / "ignored.ocr").write_text("ocr")
+        (folder / "untracked.txt").write_text("scratch")
     mirror.write_bytes(b"different")
     pointers = builder.corpus_pointers(corpus, "paper", "different", mirror, "abc")
+    assert pointers["text"]["file_count"] == pointers["tables"]["file_count"] == 1
     assert pointers["raw"]["matches_simulator"] is False
     assert pointers["extract"]["matches_simulator"] is False
+
+    raw.unlink()
+    other = hashlib.sha256(b"other").hexdigest()
+    _write_yaml(sidecar, {
+        "present": "yes", "sha256": other,
+        "files": [{"name": "other.pdf", "sha256": other}, {"name": raw.name, "sha256": digest}],
+    })
+    (corpus / "text/paper/file.txt").unlink()
+    subprocess.run(["git", "-C", str(corpus), "add", "-u", "text"], check=True)
+    pointers = builder.corpus_pointers(corpus, "paper", digest, mirror, "abc")
+    assert pointers["raw"]["present"] is True
+    assert pointers["raw"]["sha256"] == digest
+    assert pointers["raw"]["matches_simulator"] is True
+    assert pointers["text"]["file_count"] == 0
+    assert pointers["text"]["exists"] is False
+
+    raw.write_bytes(b"other")
+    with pytest.raises(ValueError) as error:
+        builder.corpus_pointers(corpus, "paper", digest, mirror, "abc")
+    assert digest in str(error.value) and other in str(error.value)
+    _write_yaml(sidecar, {"present": "no", "sha256": other})
+    assert builder.corpus_pointers(corpus, "paper", digest, mirror, "abc")["raw"]["present"] is False
 
 
 @pytest.mark.parametrize("path_kind", ["raw", "corpus_raw", "absolute"])
@@ -476,14 +509,20 @@ def test_repo_hybrid_index_count_pins_match_green_plus_stack_deltas() -> None:
     extract_census = load_named_manifest(
         REPO_ROOT / "tests" / "manifests" / "literature_extract_source_ids.jsonl"
     )
-    excluded_extract = "bencze-yazhenskikh-2016-table-s1-k.yaml"
-    assert excluded_extract in extract_census
-    # The supplementary table uses literature_extract_table.v1, so build_index
-    # excludes it from the literature_extract.v1 index census.
+    excluded_extracts = {
+        "bencze-yazhenskikh-2016-table-s1-k.yaml",
+    }
+    assert excluded_extracts <= extract_census.keys()
+    dahl = yaml.safe_load(
+        (REPO_ROOT / "data" / "literature" / "extracts" /
+         "dahl-2006-isij-46-614_origin.yaml").read_text(encoding="utf-8")
+    )
+    assert dahl["review_status"] == "draft" and dahl["species"] == {}
+    # The Bencze supplementary table uses literature_extract_table.v1.
     expected_extracts = {
         path: source_id
         for path, source_id in extract_census.items()
-        if path != excluded_extract
+        if path not in excluded_extracts
     }
     indexed_extracts = {
         Path(extract["path"]).name: source["source_id"]
@@ -525,7 +564,7 @@ def test_repo_hybrid_index_count_pins_match_green_plus_stack_deltas() -> None:
         source_id: indexed_sidecar_gaps[source_id]["missing_fields"]
         for source_id in t1880_source_ids
     } == expected_sidecar_gaps
-    assert counts["sources"] == 873
+    assert counts["sources"] == 875
     # PDF status of every source with extracts, compared by source id against
     # a checked-in manifest so a changed status is named, and the
     # extracts_without_pdf count is pinned to that independent expectation
@@ -551,14 +590,14 @@ def test_repo_hybrid_index_count_pins_match_green_plus_stack_deltas() -> None:
 
     status = yaml.safe_load(COMMITTED_STATUS.read_text(encoding="utf-8"))
     # SOURCE_STATUS is restricted to green plus extracts in this merge stack.
-    assert status["counts"]["sources"] == 2338
+    assert status["counts"]["sources"] == 3265
     assert status["counts"]["by_stage"] == {
         "located": 206,
-        "inbox": 1244,
-        "in_progress": 198,
-        "ingested_partial": 183,
-        "ingested_complete": 149,
-        "unknown": 358,
+        "inbox": 2160,
+        "in_progress": 171,
+        "ingested_partial": 200,
+        "ingested_complete": 159,
+        "unknown": 369,
     }
 
 

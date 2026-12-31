@@ -179,7 +179,8 @@ def test_openimcc_request_uses_formula_owner_and_keeps_admitted_oxides(
     from simulator.battery.generators import bench
     from simulator.battery.records import State
     from simulator.battery.score import (
-        _eliezer_howald_liquid_silica_reference_default,
+        _activity_reference_default,
+        run_validity_gates,
     )
     from tests.battery.factories import migrate_one_extract
 
@@ -219,8 +220,8 @@ def test_openimcc_request_uses_formula_owner_and_keeps_admitted_oxides(
             ),
         },
     )
-    observation, notice = _eliezer_howald_liquid_silica_reference_default(
-        observation
+    observation, notice = _activity_reference_default(
+        observation, run_validity_gates(experiment, observation)
     )
     assert notice is not None
 

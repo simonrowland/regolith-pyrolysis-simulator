@@ -10,8 +10,14 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
     files:
+    - asset_id: pdf:wang-2017-cao-sio2-vox-tables-s1-s32
+      role: pdf
+      path: raw/wang-2017-cao-sio2-vox-tables-s1-s32/wang-2017-cao-sio2-vox-tables-s1-s32.pdf
+      sha256:
+        tag: value
+        value: 2b5bacaa1d30b29766d259146e214babd23468ab38ae76a63668a604d5aa6e55
     - asset_id: unknown:wang-2017-cao-sio2-vox-tables-s1-s32
       role: pdftotext
       path: unknown

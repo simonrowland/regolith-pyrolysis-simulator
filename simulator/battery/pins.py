@@ -493,7 +493,7 @@ def _pin_failures_from_live(
 
     from simulator.battery.reality_panel import (
         _build_identity_resolver,
-        _observation_source_index,
+        _resolver_index,
         partition_panel_rows,
     )
     from simulator.battery.score import _residual_key_parts
@@ -506,7 +506,7 @@ def _pin_failures_from_live(
     identity_resolver = resolver or _build_identity_resolver(
         observations,
         comparison_rows=comparison_rows,
-        identity_index=_observation_source_index(observations or {}),
+        identity_index=_resolver_index(observations, catalog=catalog),
     )
     residual_rows = tuple(rows)
     if comparison_rows is None:
@@ -988,6 +988,45 @@ def tombstone_for_changed_identity(old: PinBandRecord, *, new_key: str) -> PinBa
     )
 
 
+def _vapour_pin_identities(
+    species: str, channel: str, validation: Mapping[str, Any]
+) -> tuple[str, str, dict[str, str]]:
+    """Qualify synthetic pins by their direct literature extract references."""
+    old_key = f"vapour_rail_validation_pins::{species}::{channel}"
+    key = f"{old_key}::p_sat::vapour::{channel}"
+    sources = {}
+    for ref in validation.get("evidence_refs", ()):
+        path = Path(ref)
+        if path.parent == Path("data/literature/extracts") and path.suffix == ".yaml":
+            sources[f"{path.stem}::{old_key}"] = path.stem
+    return old_key, key, sources
+
+
+def _vapour_pins_path(root: Path) -> Path:
+    """The vapour pin ledger under ``root``. Other battery modules ask here."""
+    return root / "data" / VAPOUR_PINS.name
+
+
+def _vapour_pin_aliases(root: Path) -> dict[str, dict[str, str]]:
+    """Map each source-qualified pin alias to its keys and literature source.
+
+    Only aliases backed by the pin evidence are listed. A supplied alias alone
+    must never make an unrelated synthetic key public.
+    """
+    evidence = _vapour_pins_path(root)
+    if not evidence.is_file():
+        return {}
+    aliases = {}
+    for species, body in load_yaml(evidence).get("species", {}).items():
+        for channel, validation in body.get("validations", {}).items():
+            if "pinned_residual_dex" not in validation:
+                continue
+            old_key, key, sources = _vapour_pin_identities(species, channel, validation)
+            for alias, source in sources.items():
+                aliases[alias] = dict.fromkeys((alias, old_key, key), source)
+    return aliases
+
+
 def migrate_pin_records(root: Path | None = None) -> dict[str, Any]:
     """Lift existing pin sets into pin_band_records + exhaustive key_map."""
 
@@ -1082,15 +1121,18 @@ def migrate_pin_records(root: Path | None = None) -> dict[str, Any]:
                     pinned = _dec(payload.get("pinned_residual_dex"))
                     if pinned is None:
                         continue
-                    old_key = f"vapour_rail_validation_pins::{species}::{engine}"
-                    new_key = f"{old_key}::p_sat::vapour::{engine}"
-                    key_map[old_key] = new_key
+                    old_key, new_key, sources = _vapour_pin_identities(
+                        species, engine, payload
+                    )
+                    aliases = (old_key, *sources)
+                    for alias in aliases:
+                        key_map[alias] = new_key
                     records.append(
                         PinBandRecord(
                             key=new_key,
                             expected_outcome=ResidualStatus.MATCH.value,
                             evidence="data/vapour_rail_validation_pins.yaml",
-                            aliases=(old_key,),
+                            aliases=aliases,
                             centre=Decimal("0"),
                             metric_operation=MetricOperation.DEX.value,
                             metric_unit="dimensionless",

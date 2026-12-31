@@ -60,7 +60,7 @@ float64 value that does not round-trip through decimal text can hide a
 difference smaller than float64.
 
 ``band`` reports, inside the temperature window, status counts and the
-median and root-mean-square of stored numeric values grouped by engine,
+median and root-mean-square of point errors grouped by engine,
 rail, metric operation, and unit. Numeric values reside in ``array('d')``,
 8 MB per million values. Computing the median of a group builds one
 temporary Decimal per value in that group (about 130 MB per million values
@@ -92,6 +92,7 @@ from simulator.battery.enums import (  # noqa: E402
     Rail,
     RefusalReason,
     ResidualStatus,
+    point_error_eligible,
     residual_status_token,
 )
 from simulator.battery.score import (  # noqa: E402
@@ -871,7 +872,7 @@ def band_report(
             continue
         rows += 1
         status_counts[(view.engine, view.rail, view.status)] += 1
-        if view.value is not None and view.operation:
+        if view.value is not None and view.operation and point_error_eligible(view.status):
             slot = (view.engine, view.rail, view.operation, view.unit)
             bucket = grouped.get(slot)
             if bucket is None:

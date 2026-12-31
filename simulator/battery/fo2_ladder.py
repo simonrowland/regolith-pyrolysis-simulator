@@ -35,6 +35,7 @@ way.
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from decimal import Decimal
@@ -62,7 +63,11 @@ from simulator.battery.redox_fields import (
     FERRIC_FRACTION_FIELDS,
 )
 from simulator.battery.oxygen_balance import _cell_oxygen_class
-from simulator.battery.oxygen_identity import _atmosphere_kind
+from simulator.battery.oxygen_identity import (
+    _atmosphere_kind,
+    resolve_printed_redox_atmospheres,
+    valence_printed_atmosphere_labels,
+)
 from simulator.battery.records import (
     Composition,
     Experiment,
@@ -438,6 +443,41 @@ def has_printed_fo2(observation: Observation, identity: Identity) -> bool:
     if fo2 is not None and fo2.is_value and fo2.value is not None:
         return True
     return printed_source_pressure(observation) is not None
+
+
+def valence_pressure_defaults(
+    identity: Identity, observation: Observation, experiment: Experiment | None, bench: object | None,
+) -> tuple[bool, ResolvedFo2 | None]:
+    """Return eligibility for 1 atm total and, only for printed air, oxygen."""
+    # Even a printed interval that cannot command a point precludes a default.
+    pressures = (
+        identity.total_pressure_Pa,
+        (observation.point_conditions or {}).get("total_pressure_Pa"),
+        experiment.pressure_environment.total_pressure_Pa if experiment else None,
+    )
+    if any(getattr(p, "state", p).is_value for p in pressures if p is not None):
+        return False, None
+    labels = valence_printed_atmosphere_labels(observation.point_conditions)
+    log = (observation.point_conditions or {}).get("fO2_log")
+    oxygen = has_printed_fo2(observation, identity) or (
+        isinstance(log, Located) and log.state.is_value and log.inference is None
+    )
+    if not (labels or oxygen) or is_vacuum_study(experiment, bench, observation):
+        return False, None
+    # Pressure stated inside a gas label also outranks an ambient assumption.
+    container = experiment.sample.container if experiment is not None else None
+    evidence = labels
+    if container is not None and container.state.is_value:
+        evidence += (container.state.value,)
+    if any(
+        re.search(r"\b(?:sealed|ampou?le|vacuum)\b|\d\s*(?:atm|[mk]?bar|[kmg]?pa|torr)\b", text, re.I)
+        for text in evidence
+    ):
+        return False, None
+    atmosphere = resolve_printed_redox_atmospheres(labels)
+    if oxygen or atmosphere.kind != "air" or derived_fo2_condition(observation):
+        return True, None
+    return True, _ambient_air_default()
 
 
 def resolve_row_fo2(

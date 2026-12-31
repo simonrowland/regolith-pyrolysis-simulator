@@ -1,27 +1,26 @@
 # Battery v2.1 migration report
 
-rows in: 96090
-records out (observations): 196110
-works: 874
-experiments: 8212
-queue size: 126018
-queue backlog: 101744
+rows in: 96163
+records out (observations): 196226
+works: 876
+experiments: 8217
+queue size: 123891
+queue backlog: 99617
 reference inputs: 24274
 identical-payload dedupe aliases: 342
 metadata files: 51
-index sources: 873
+index sources: 875
 hard issues: 656
 
 ## Unavailable input work census
 
-unavailable derived values without derivation: 886
+unavailable derived values without derivation: 769
 
 Each count is page-grounding work keyed by the value's typed unavailable_reason.
 
 | kind | count |
 |---|---:|
 | `unavailable_missing_input:declared quantity is unknown; refusing to pick a number` | 309 |
-| `unavailable_missing_input:declared quantity is unknown; unsupported quantity 'apparent_knudsen_pressure_assumed_mw'; refusing to pick a number` | 117 |
 | `unavailable_missing_input:empty values` | 40 |
 | `unavailable_missing_input:declared quantity is unknown; unsupported quantity 'tabulated_equilibrium_condensation_model'; refusing to pick a number` | 27 |
 | `unavailable_missing_input:declared quantity is unknown; unsupported quantity 'activity_and_activity_coefficient'; refusing to pick a number` | 24 |
@@ -203,29 +202,29 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 
 | count | spec | measured |
 |---|---:|---:|
-| citations | 147 | 867 (mismatch) |
-| doi_works | 56 | 465 (mismatch) |
-| no_doi_works | 91 | 409 (mismatch) |
-| admission_statuses | 374 | 32977 (mismatch) |
+| citations | 147 | 869 (mismatch) |
+| doi_works | 56 | 466 (mismatch) |
+| no_doi_works | 91 | 410 (mismatch) |
+| admission_statuses | 374 | 32989 (mismatch) |
 | supersedes | 422 | 649 (mismatch) |
-| series | 60 | 2422 (mismatch) |
+| series | 60 | 2431 (mismatch) |
 | gibbs_reference_pressures | 1617 | 1941 (mismatch) |
 | gibbs_reference_100000 | 1023 | 1242 (mismatch) |
 | gibbs_reference_101325 | 594 | 659 (mismatch) |
-| formulas | 1625 | 23559 (mismatch) |
+| formulas | 1625 | 23570 (mismatch) |
 | equipment_payloads | 670 | 1134 (mismatch) |
-| absent_admissions | 3511 | 19578 (mismatch) |
-| absent_classes | 2174 | 2095 (mismatch) |
+| absent_admissions | 3511 | 19639 (mismatch) |
+| absent_classes | 2174 | 2136 (mismatch) |
 | range_only_T | 3125 | 3091 (mismatch) |
 | system_like_phases | 1065 | 2957 (mismatch) |
-| missing_phases | 237 | 1492 (mismatch) |
+| missing_phases | 237 | 1544 (mismatch) |
 | tabulated_lists | — | 6 |
 
 ## Evidence-class fall-throughs
 
 | source method_class | count |
 |---|---:|
-| `absent` | 432 |
+| `absent` | 473 |
 | `method_only` | 34 |
 | `typed_refusal` | 14 |
 | `third_law_kems` | 10 |
@@ -19102,7 +19101,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/berry-2018-morb-iron-redox.yaml` | 10 | 58 | 27 | 0 |
 | `data/literature/extracts/berry-oneill-2004-chromium-xanes.yaml` | 145 | 145 | 22 | 0 |
 | `data/literature/extracts/beyer-1980-potassium-metasilicate-disilicate-ri8410.yaml` | 75 | 545 | 87 | 0 |
-| `data/literature/extracts/beyer-brown-ferrante-1980-kalo2-thermodynamics.yaml` | 8 | 308 | 191 | 0 |
+| `data/literature/extracts/beyer-brown-ferrante-1980-kalo2-thermodynamics.yaml` | 8 | 308 | 71 | 0 |
 | `data/literature/extracts/bielefeldt-2013-factsage-slag.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/bissbort-2026-depolymerized-silicate-glass-transition-viscosity.yaml` | 53 | 53 | 0 | 0 |
 | `data/literature/extracts/bonnand-bruand-matzen-et-al-2020-redox-chromium-isotope-magnesiochromite.yaml` | 98 | 98 | 14 | 0 |
@@ -19162,6 +19161,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/costa-jacobson-2015.yaml` | 1 | 1 | 2 | 0 |
 | `data/literature/extracts/cottrell-2009-iron-xanes.yaml` | 4 | 41 | 15 | 0 |
 | `data/literature/extracts/dachs-geiger-2006-pyrope-grossular.yaml` | 23 | 23 | 29 | 0 |
+| `data/literature/extracts/dahl-2006-isij-46-614_origin.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/dai-seetharaman-staffansson-1984-fe-na-o-thermochemistry.yaml` | 67 | 67 | 206 | 0 |
 | `data/literature/extracts/dans-loffler-1930-na-silicate-zirconia-phase-equilibria.yaml` | 167 | 167 | 167 | 0 |
 | `data/literature/extracts/darken-gurry-1946-iron-oxygen-ii.yaml` | 92 | 92 | 92 | 0 |
@@ -19219,7 +19219,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/fuyuki-2007-sio-recombination.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/gail-2013-sio-nucleation-silicate-dust.yaml` | 9 | 9 | 23 | 0 |
 | `data/literature/extracts/gaillard-2003-hydrogen-iron-redox-rate.yaml` | 52 | 52 | 65 | 0 |
-| `data/literature/extracts/gaillard-2003-hydrous-silicic-melt-activity.yaml` | 32 | 260 | 232 | 0 |
+| `data/literature/extracts/gaillard-2003-hydrous-silicic-melt-activity.yaml` | 41 | 312 | 232 | 0 |
 | `data/literature/extracts/gca-366-210-berry-2024.yaml` | 7 | 50 | 2 | 0 |
 | `data/literature/extracts/georges-1999-lpsc30-1744.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/georges-2000-potassium-evaporation-thesis.yaml` | 630 | 990 | 630 | 0 |
@@ -19236,6 +19236,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/gribchenkova-2017-al2o3-mgo.yaml` | 3 | 3 | 3 | 0 |
 | `data/literature/extracts/gronvold-sveen-1974-magnetite-high-temperature-cp.yaml` | 15 | 282 | 126 | 0 |
 | `data/literature/extracts/guo-2021-mgo-activity-cmas-slag.yaml` | 1 | 8 | 1 | 0 |
+| `data/literature/extracts/guo-2022-cmas-mgo-activity-tin.yaml` | 12 | 12 | 12 | 0 |
 | `data/literature/extracts/habermann-daane-1964.yaml` | 2 | 2 | 8 | 0 |
 | `data/literature/extracts/hamuyuni-2016-copper-oxide-solubility-thesis-summary.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/hanson-jones-1998-am-cr-partitioning-olivine-liquid.yaml` | 98 | 400 | 18 | 0 |
@@ -19583,13 +19584,13 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/pending-re2o7-second-series.yaml` | 1 | 1 | 5 | 0 |
 | `data/literature/extracts/pending-teo2-vp.yaml` | 1 | 1 | 4 | 0 |
 | `data/literature/extracts/pickrell-1994-gaseous-alkali-corrosion.yaml` | 24 | 66 | 114 | 0 |
-| `data/literature/extracts/powell-1971-alkali-sulfate-metasilicate-vapour.yaml` | 290 | 290 | 643 | 0 |
+| `data/literature/extracts/powell-1971-alkali-sulfate-metasilicate-vapour.yaml` | 290 | 290 | 292 | 0 |
 | `data/literature/extracts/pretorius-muan-1992-chromium-oxide-activities.yaml` | 704 | 704 | 342 | 0 |
 | `data/literature/extracts/prikusuma-et-al-2024-cmas-ferronickel-equilibria.yaml` | 57 | 57 | 171 | 0 |
 | `data/literature/extracts/qi-1987-fe-c-v-interaction.yaml` | 71 | 71 | 19 | 0 |
 | `data/literature/extracts/raberg-2007-salt-stability-na2s-thermochemistry-thesis.yaml` | 4 | 4 | 10 | 0 |
 | `data/literature/extracts/ramteke-2026-alkali-vapor-corrosion-spinels.yaml` | 0 | 0 | 1 | 0 |
-| `data/literature/extracts/rankin-wright-1915-ajs-cao-al2o3-sio2.yaml` | 0 | 0 | 1 | 0 |
+| `data/literature/extracts/rankin-wright-1915-ajs-cao-al2o3-sio2.yaml` | 35 | 35 | 175 | 0 |
 | `data/literature/extracts/rau-1974-se-vp.yaml` | 1 | 1 | 7 | 0 |
 | `data/literature/extracts/rb86-capobianco-navrotsky-1982.yaml` | 3 | 3 | 3 | 0 |
 | `data/literature/extracts/rb86-neuvonen-1952.yaml` | 0 | 0 | 1 | 0 |
@@ -19624,7 +19625,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/robinot-2025-promes-review.yaml` | 29 | 39 | 136 | 0 |
 | `data/literature/extracts/roeder-1974-iron-activity-olivine-basaltic-liquids.yaml` | 90 | 90 | 90 | 0 |
 | `data/literature/extracts/romero-serrano-1999-binary-ternary-silicates.yaml` | 4 | 4 | 8 | 0 |
-| `data/literature/extracts/rusiecka-2026-chlorine-data.yaml` | 1911 | 1911 | 3822 | 0 |
+| `data/literature/extracts/rusiecka-2026-chlorine-data.yaml` | 1911 | 1911 | 1911 | 0 |
 | `data/literature/extracts/rusiecka-wood-2025-chlorine-nacl-hydrous-basaltic-melts.yaml` | 11 | 13 | 46 | 0 |
 | `data/literature/extracts/rys-2007-alkali-oxide-thermodynamics.yaml` | 56 | 1004 | 68 | 0 |
 | `data/literature/extracts/rzehak-2021-ti-isotope-redox-lunar-melts.yaml` | 3 | 18 | 0 | 0 |
@@ -19673,7 +19674,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/shimaoka-nakamura-1989-nipr2-252.yaml` | 12 | 12 | 24 | 0 |
 | `data/literature/extracts/shimaoka-nakamura-1991-iau-colloq126-79.yaml` | 30 | 30 | 90 | 0 |
 | `data/literature/extracts/shornikov-1994-mullite-kems.yaml` | 41 | 41 | 8 | 0 |
-| `data/literature/extracts/shornikov-1997-cao-al2o3.yaml` | 37 | 37 | 87 | 0 |
+| `data/literature/extracts/shornikov-1997-cao-al2o3.yaml` | 48 | 48 | 131 | 0 |
 | `data/literature/extracts/shornikov-1997-cao-alumina-vapor.yaml` | 17 | 74 | 28 | 0 |
 | `data/literature/extracts/shornikov-1997-diopside-vaporization.yaml` | 33 | 91 | 67 | 0 |
 | `data/literature/extracts/shornikov-1998-silica-vaporization.yaml` | 0 | 0 | 1 | 0 |
@@ -19766,7 +19767,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/shugurov-2024-gaseous-cerates-si.yaml` | 6 | 126 | 6 | 0 |
 | `data/literature/extracts/shugurov-2026-ceo2-tio2-kems.yaml` | 50 | 50 | 150 | 0 |
 | `data/literature/extracts/shults-1994-mullite-evaporation.yaml` | 45 | 45 | 53 | 0 |
-| `data/literature/extracts/shults-1995-calcium-aluminate-thermodynamics.yaml` | 1 | 1 | 2 | 0 |
+| `data/literature/extracts/shults-1995-calcium-aluminate-thermodynamics.yaml` | 7 | 7 | 26 | 0 |
 | `data/literature/extracts/shyrokykh-2021-vanadium-vaporization.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/simeonov-sano-1985-na-bearing-mno-activities.yaml` | 5 | 5 | 6 | 0 |
 | `data/literature/extracts/sineva-2023-ni-sn-zn-slag-copper.yaml` | 696 | 696 | 696 | 0 |
@@ -20005,11 +20006,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 311431
+advisory issues: 311712
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 311431 |
+| `identity_incomplete` | 311712 |
 
 ## Notices
 

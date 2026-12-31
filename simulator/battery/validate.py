@@ -2,8 +2,9 @@
 
 Order: this validator, then validity gates (``run_validity_gates`` on
 each Residual's reference), then identity_equal, then metric/score
-policy (chunk 2). A failed gate requires Residual.status=refused, no
-numeric, score_eligible=false. A definitional exclusion requires its typed
+policy (chunk 2). A blocking failure requires refusal without a numeric
+value. Unverified apparatus permits a flagged prediction outside the clean
+headline. A definitional exclusion requires its typed
 payload and has neither numeric nor refusal data. Missing required identity
 axes become
 ``unknown`` for archival storage; they never equal another hole.
@@ -17,9 +18,10 @@ Ambiguity resolutions:
   fallback notices require from/to; domain notices require band;
   projection notices require dropped; crystal species require polymorph
   (value or unknown, never guessed unspecified).
-- Residual: numeric iff match/mismatch/no_band; refusal iff refused; exclusion
-  iff excluded; candidate
-  required when execution is produced; candidate_request required when no
+- A residual carries the payload selected by ``residual_status_bucket``.
+  The numeric family includes match, mismatch, no_band and consistent_with_bound.
+  Refused and excluded rows carry their respective nonnumeric payloads.
+  A candidate is required when execution is produced; candidate_request required when no
   candidate; attempted_unavailable requires call_evidence.
   ``score_eligible`` cannot be true when status is refused or excluded,
   admission is not admitted, evidence is not measured_*, identity_equal is not
@@ -71,6 +73,7 @@ from simulator.battery.enums import (
     RefusalReason,
     ResidualExclusionKind,
     ResidualStatus,
+    residual_status_bucket,
     SourceRelation,
     UncertaintyKind,
     ValueKind,
@@ -2504,20 +2507,17 @@ def _validate_residual_with_indexes(
                     f"candidate {residual.candidate!r} does not resolve",
                 )
             )
-    if residual.status in {
-        ResidualStatus.MATCH,
-        ResidualStatus.MISMATCH,
-        ResidualStatus.NO_BAND,
-    }:
+    numeric_status = residual_status_bucket(residual.status) == "numeric"
+    if numeric_status:
         if residual.numeric is None:
             issues.append(
                 _issue(
                     f"{path}.numeric",
                     RefusalReason.CONDITIONAL_FIELD,
                     (
-                        "no_band requires numeric"
-                        if residual.status is ResidualStatus.NO_BAND
-                        else "match/mismatch requires numeric"
+                        "match/mismatch requires numeric"
+                        if residual.status in {ResidualStatus.MATCH, ResidualStatus.MISMATCH}
+                        else f"{residual.status} requires numeric"
                     ),
                 )
             )
@@ -2676,7 +2676,7 @@ def _validate_residual_with_indexes(
                             f"evidence ({primary_check})",
                         )
                     )
-    if residual.status in {ResidualStatus.MATCH, ResidualStatus.MISMATCH}:
+    if numeric_status and residual.status is not ResidualStatus.NO_BAND:
         if (
             reference is not None
             and candidate is not None

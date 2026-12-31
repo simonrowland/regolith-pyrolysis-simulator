@@ -7,6 +7,7 @@ produced by calling the counter under test a second way.
 from __future__ import annotations
 
 import io
+import json
 import tracemalloc
 from decimal import Decimal
 from pathlib import Path
@@ -139,6 +140,34 @@ def test_rowdiff_filter_ignores_rows_outside_the_band_and_engine() -> None:
     assert in_band.added == ()
     assert in_band.removed == ()
     assert in_band.value_move_count == 1
+
+
+def test_band_counts_bounds_but_only_summarizes_point_errors(tmp_path: Path) -> None:
+    path = tmp_path / "bounds.jsonl"
+    rows = [{"kind": "battery_store_stamp", "revision": "bounds"}]
+    for index, (status, value) in enumerate(
+        (("mismatch", "-1"), ("consistent_with_bound", "3"))
+    ):
+        rows.append({
+            "key": f"k{index}:T=1800::p_partial::vapour::openimcc",
+            "rail": "vapour",
+            "status": status,
+            "numeric": {"value": value, "operation": "dex", "unit": "dimensionless"},
+        })
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    result = band_report(path, t_min=Decimal("1700"), t_max=Decimal("1900"))
+    assert [(row.status, row.n) for row in result.statuses] == [
+        ("consistent_with_bound", 1), ("mismatch", 1)
+    ]
+    assert [(row.n, row.median, row.rms) for row in result.stats] == [
+        (1, Decimal("-1"), Decimal("1"))
+    ]
+
+
+def test_band_regression_detects_including_all_numeric_rows(tmp_path, monkeypatch):
+    monkeypatch.setattr(residuals_report, "point_error_eligible", lambda status: True)
+    with pytest.raises(AssertionError):
+        test_band_counts_bounds_but_only_summarizes_point_errors(tmp_path)
 
 
 def test_band_stats_use_only_rows_inside_the_temperature_window() -> None:

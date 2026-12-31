@@ -10,8 +10,14 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 42df442c8cf6195bd13e9fb526a680234114a6ad
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
     files:
+    - asset_id: pdf:yang-2025-na2o-cao-silica-thermodynamics
+      role: pdf
+      path: raw/yang-2025-na2o-cao-silica-thermodynamics/yang-2025-na2o-cao-silica-thermodynamics.pdf
+      sha256:
+        tag: value
+        value: d9bcf405b43c63cdb604b74163b141af48673e2c46b04b4933b8cbf579afa3a9
     - asset_id: pdftotext:yang-2025-na2o-cao-silica-thermodynamics
       role: pdftotext
       path: text/yang-2025-na2o-cao-silica-thermodynamics

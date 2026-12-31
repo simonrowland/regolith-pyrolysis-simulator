@@ -1,13 +1,29 @@
+from collections import Counter
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 import yaml
 
-from simulator.battery.enums import Phase, ReferenceStateConvention, UncertaintyKind
+from simulator.battery import score
+from simulator.battery.enums import (
+    Engine,
+    Phase,
+    Quantity,
+    Rail,
+    ResidualStatus,
+    ReferenceStateConvention,
+    UncertaintyKind,
+)
 from simulator.battery.identity import quantity_token
 from simulator.battery.migrate import Migrator
-from simulator.battery.score import _printed_uncertainty_band
+from simulator.battery.score import ScoreContext, _printed_uncertainty_band, score_store
+from tests.battery.factories import (
+    assert_relative_printed_band,
+    assert_reprint_refusal,
+    patch_uncertainty_parser_to_lower_range_bound,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,7 +77,7 @@ def test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs():
         'Printed error-magnitude quote: “coincided within the experimental '
         'error (1-3%)” (PDF p. 3; published p. 531); covers Table 4 '
         'experimental Na2O (29 points) and Table 5 this-work Na2O (19 points). '
-        'Kept as source context pending a decision-band ruling.'
+        'Coverage is not stated.'
     )
     table4_na2o = next(
         row
@@ -83,8 +99,6 @@ def test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs():
         for row in document["species"]["Na2O"]["observations"]
         if row["observation_id"] == "zaitsev_2000_table5_ref39_na2o_activity"
     )
-    assert table4_na2o.get("uncertainty") is None
-    assert table5_this_work.get("uncertainty") is None
     assert table5_model.get("uncertainty") is None
     assert table4_na2o["locator"]["note"] == range_context
     assert table5_this_work["locator"]["note"] == range_context
@@ -143,6 +157,15 @@ def test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs():
         ]
         assert len(descendants) == expected_count
         for observation in descendants:
+            if parent_id != table5_model["observation_id"]:
+                locator = observation.locator
+                assert (locator.page, locator.published_page, locator.pdf_page_index, locator.table) == (
+                    (7, 535, 6, "4") if parent_id == table4_na2o["observation_id"] else (9, 537, 8, "5")
+                )
+                assert_relative_printed_band(
+                    observation, 3, "coincided within the experimental error (1-3%)."
+                )
+                continue
             assert observation.uncertainty.kind is UncertaintyKind.NONE
             assert observation.value.point is not None
             quantity = quantity_token(observation.identity)
@@ -270,12 +293,10 @@ def test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs():
         assert observation.locator.page == 9
 
 
-def test_zaitsev_2000_reprint_links_72_admitted_1999_activity_cells():
-    from simulator.battery.enums import AdmissionStatus, Quantity
-
+def _migrate_activities(paths):
     documents = {
         path.stem: yaml.safe_load(path.read_text(encoding="utf-8"))
-        for path in (PRIMARY_EXTRACT, EXTRACT)
+        for path in paths
     }
     migrator = Migrator(
         root=ROOT,
@@ -285,11 +306,165 @@ def test_zaitsev_2000_reprint_links_72_admitted_1999_activity_cells():
         },
         aliases={},
     )
-    for path in (PRIMARY_EXTRACT, EXTRACT):
+    for path in paths:
         migrator._migrate_extract(path)
     migrator.finalize()
 
-    observations = migrator.result.observations
+    return ScoreContext(
+        works=migrator.result.works,
+        experiments=migrator.result.experiments,
+        observations=migrator.result.observations,
+        benches=migrator.result.benches,
+        root=ROOT,
+    )
+
+
+def test_migrated_activity_ranges_score_each_primary_once(monkeypatch):
+    from copy import deepcopy
+
+    from simulator.battery import migrate
+
+    kems = EXTRACT.with_name("kems-ms2000-044.yaml")
+    paths = (kems, PRIMARY_EXTRACT, EXTRACT)
+    after = _migrate_activities(paths)
+    load = migrate.load_yaml
+    parents = {
+        "zaitsev_2000_table4_na2o_experimental_activity",
+        "zaitsev_2000_table5_this_work_na2o_activity",
+    }
+
+    def before_ranges(path):
+        document = load(path)
+        if path not in (kems, EXTRACT):
+            return document
+        document = deepcopy(document)
+        for body in document["species"].values():
+            for row in body["observations"]:
+                name = row["observation_id"]
+                if (
+                    path == kems
+                    and name.endswith("_class_quote_r2")
+                    and row["type"] == "activity_coefficient"
+                ):
+                    row["uncertainty"] = None
+                elif path == EXTRACT and name in parents:
+                    del row["uncertainty"]
+        return document
+
+    with monkeypatch.context() as patch:
+        patch.setattr(migrate, "load_yaml", before_ranges)
+        before = _migrate_activities(paths)
+
+    assert before.observations.keys() == after.observations.keys()
+    changed = Counter()
+    kems_ids = {
+        key for key, row in after.observations.items()
+        if row.source_id == kems.stem and key.endswith("_class_quote_r2")
+        and "_activity_" in key
+    }
+    assert len(kems_ids) == 48
+    targets = set(kems_ids)
+    for key, observation in after.observations.items():
+        old = before.observations[key]
+        assert replace(observation, uncertainty=old.uncertainty) == old
+        if observation.uncertainty == old.uncertainty:
+            continue
+        assert old.uncertainty.kind is UncertaintyKind.NONE
+        assert observation.uncertainty.kind is UncertaintyKind.PRINTED
+        changed[observation.source_id] += 1
+        targets.add(key)
+    assert changed == {kems.stem: 24, EXTRACT.stem: 48}
+
+    observations = after.observations
+    links = {
+        key: observations[key].provenance["duplicate_of_observation_id"]
+        for key in targets
+        if "duplicate_of_observation_id" in (observations[key].provenance or {})
+    }
+    sodium_ids = {
+        key for key in kems_ids
+        if "_na2o_activity_" in key or "_na_system_" in key
+    }
+    assert len(sodium_ids) == 24
+    assert kems_ids & links.keys() == sodium_ids
+    assert len(links) == 24 + 43
+    sodium_primaries = {links[key] for key in sodium_ids}
+    assert len(sodium_primaries) == 24
+    for key in sodium_ids:
+        copy = observations[key]
+        primary = observations[links[key]]
+        assert primary.source_id == PRIMARY_EXTRACT.stem
+        assert primary.locator.table == "1"
+        assert copy.identity.species.formula == primary.identity.species.formula
+        assert copy.identity.temperature_K.value == primary.identity.temperature_K.value
+        assert copy.identity.composition.value.as_map() == primary.identity.composition.value.as_map()
+        assert copy.value.point == primary.value.point
+
+    # Include both ends of every link, even when two papers reprint the same primary.
+    all_ids = targets | set(links.values())
+    unique = all_ids - links.keys()
+    assert len(unique) == 86
+    assert len(set(links.values())) == 57
+    cohort = replace(after, observations={key: observations[key] for key in all_ids})
+    assert {row.observation_id for row in score.comparison_candidates(cohort)} == unique
+    rails, _ = score.candidate_rail_census(cohort)
+    activity = next(row for row in rails if row["rail"] == Rail.MELT_ACTIVITY.value)
+    assert activity["points"] == activity["admitted"] == len(unique)
+
+    for engine in (Engine.INTERNAL_ANALYTICAL, Engine.OPENIMCC):
+        for context in (before, after):
+            residuals, _ = score_store(context, engines=(engine,))
+            rows = [row for row in residuals if row.reference in all_ids]
+            assert Counter(row.reference for row in rows) == Counter(all_ids)
+            assert {row.reference for row in rows if row.numeric is not None} == unique
+            for row in rows:
+                if row.reference in links:
+                    assert_reprint_refusal(row, observations[row.reference], "excluded")
+            # The 57 distinct primaries retain their own source uncertainties.
+            primary_rows = [row for row in rows if row.reference not in targets]
+            assert Counter(row.status for row in primary_rows) == {
+                ResidualStatus.MATCH: 1,
+                ResidualStatus.MISMATCH: 38,
+                ResidualStatus.NO_BAND: 18,
+            }
+            for row in primary_rows:
+                if row.reference in sodium_primaries:
+                    assert row.numeric.decision_band.band_basis == "row_printed"
+            independent = [row for row in rows if row.reference in targets and row.numeric]
+            if context is before:
+                assert all(row.status is ResidualStatus.NO_BAND for row in independent)
+            else:
+                matches = 1 if engine is Engine.OPENIMCC else 0
+                assert Counter(row.status for row in independent) == Counter({
+                    ResidualStatus.MATCH: matches,
+                    ResidualStatus.MISMATCH: 17 - matches,
+                    ResidualStatus.NO_BAND: 12,
+                })
+                # The headline filters apparatus-flagged banded rows. Only
+                # the 12 K-system silica diagnostics remain in this tier.
+                records = score.headline_records(rows, context=context, engines=(engine,))
+                headline = next(
+                    record for record in records
+                    if record["tier"] == score.ALL_NUMERIC_TIER
+                    and record["rail"] == Rail.MELT_ACTIVITY.value
+                )
+                assert headline["n"] == headline["n_no_band"] == 12
+            census = score.eligibility_failure_census(
+                (score.residual_to_plain(row) for row in rows),
+                conjunct_names=score.SCORE_ELIGIBLE_CONJUNCTS,
+                observations=observations,
+                engine_for_row=score._engine_from_payload,
+            )
+            assert census.engine_counts == (
+                (Rail.MELT_ACTIVITY.value, engine.value, len(unique), len(unique), 3),
+            )
+
+
+def test_zaitsev_2000_reprint_links_72_admitted_1999_activity_cells():
+    from simulator.battery.enums import AdmissionStatus
+
+    observations = _migrate_activities((PRIMARY_EXTRACT, EXTRACT)).observations
+
     primary_ids = {
         observation_id
         for observation_id, observation in observations.items()
@@ -320,7 +495,7 @@ def test_zaitsev_2000_reprint_links_72_admitted_1999_activity_cells():
     )
     assert all(
         not point.get("duplicate_of_observation_id")
-        for observation in documents[EXTRACT.stem]["species"]["Na2O"][
+        for observation in yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))["species"]["Na2O"][
             "observations"
         ]
         if observation["observation_id"]
@@ -347,3 +522,9 @@ def test_table_activity_mutation_fails_literal_source_pins():
     row["values"]["points"][0]["activity"] = "7.20e-10"
     with pytest.raises(AssertionError):
         _assert_experimental_activity_cells(document)
+
+
+def test_relative_band_rejects_lower_range_bound_mutation(monkeypatch):
+    patch_uncertainty_parser_to_lower_range_bound(monkeypatch)
+    with pytest.raises(AssertionError, match="activity band"):
+        test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs()

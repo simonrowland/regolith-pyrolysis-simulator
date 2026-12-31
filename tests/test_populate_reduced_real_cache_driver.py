@@ -106,7 +106,7 @@ def _strict_vapor_pt1_key(
 ):
     return {
         "namespace_id": "magemin:equilibrium-composite",
-        "artifact": "equilibrium_result",
+        "artifact": "equilibrium_post_record",
         "intent": "EQUILIBRIUM",
         "vapor_pressure_provider_selection": vapor_provider_id,
         "schema_version": "test",
@@ -171,6 +171,55 @@ def _write_equilibrium_post_record_row(
         payload_bytes=payload_bytes,
         payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
     )
+
+
+def test_populate_equilibrium_post_record_write_does_not_decode_payload(
+    tmp_path,
+    monkeypatch,
+):
+    gate_rows = []
+    original_gate = rrd._gate_row_for_write
+
+    def record_gate(row):
+        admitted_row = original_gate(row)
+        if row.get("artifact") == "equilibrium_post_record":
+            gate_rows.append(admitted_row)
+        return admitted_row
+
+    def unexpected_decode(*_args, **_kwargs):
+        pytest.fail("the write gate must not apply reader payload admission")
+
+    monkeypatch.setattr(rrd, "_gate_row_for_write", record_gate)
+
+    db_path = tmp_path / "populate-equilibrium-write-gate.db"
+    key = _strict_vapor_pt1_key("write-gate-trace")
+    payload = _strict_vapor_pt1_payload()
+    key_bytes = _canonical_bytes(key)
+    with monkeypatch.context() as patch:
+        patch.setattr(rrd, "_decode_payload_for_admission", unexpected_decode)
+        _write_equilibrium_post_record_row(
+            db_path,
+            key=key,
+            payload=payload,
+        )
+
+    assert gate_rows
+    assert gate_rows[-1]["artifact"] == "equilibrium_post_record"
+    with sqlite3.connect(db_path) as conn:
+        (stored_payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (hashlib.sha256(key_bytes).hexdigest(),),
+        ).fetchone()
+    assert bytes(stored_payload_bytes) == _canonical_bytes(payload)
+
+    store = rrd.PT1PersistentEquilibriumStore(db_path)
+    assert store.get(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=hashlib.sha256(key_bytes).hexdigest(),
+    ) is None
 
 
 def _write_equilibrium_post_record_row_raw(
@@ -864,6 +913,43 @@ def test_merge_cache_shard_rolls_back_mid_merge_error(tmp_path):
     assert driver._cache_row_summary(target_db)["rows"] == 0
 
 
+def test_merge_cache_shard_refuses_generated_codec_column_without_mutation(
+    tmp_path: Path,
+) -> None:
+    shard_db = tmp_path / "generated-codec-shard.sqlite"
+    target_db = tmp_path / "generated-codec-target.sqlite"
+    _write_equilibrium_post_record_row(
+        shard_db,
+        key=_strict_vapor_pt1_key("generated-codec"),
+        payload=_strict_vapor_pt1_payload(),
+    )
+    driver.PT1PersistentEquilibriumStore(target_db)
+    codec_version = rrd._payload_codec_version("equilibrium_post_record")
+    assert codec_version is not None
+    with sqlite3.connect(shard_db) as conn:
+        conn.execute(
+            f"ALTER TABLE {driver.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN payload_codec_version"
+        )
+        conn.execute(
+            f"ALTER TABLE {driver.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN payload_codec_version INTEGER "
+            f"GENERATED ALWAYS AS ({codec_version}) VIRTUAL"
+        )
+
+    shard_digest = hashlib.sha256(shard_db.read_bytes()).hexdigest()
+    target_digest = hashlib.sha256(target_db.read_bytes()).hexdigest()
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="hidden or generated column",
+    ):
+        driver._merge_cache_shard(shard_db, target_db)
+
+    assert hashlib.sha256(shard_db.read_bytes()).hexdigest() == shard_digest
+    assert hashlib.sha256(target_db.read_bytes()).hexdigest() == target_digest
+    assert driver._cache_row_summary(target_db)["rows"] == 0
+
+
 def test_merge_cache_shard_rejects_internal_analytical_equilibrium_post_record(tmp_path):
     shard_db = tmp_path / "shard.db"
     target_db = tmp_path / "target.db"
@@ -877,6 +963,47 @@ def test_merge_cache_shard_rejects_internal_analytical_equilibrium_post_record(t
         driver._merge_cache_shard(shard_db, target_db)
 
     assert driver._cache_row_summary(target_db)["rows"] == 0
+
+
+@pytest.mark.parametrize("corrupt_authority", ("internal", "missing"))
+def test_strict_source_import_types_stored_authority_failure_as_corruption(
+    tmp_path,
+    corrupt_authority,
+):
+    shard_db = tmp_path / f"authority-{corrupt_authority}.db"
+    _write_equilibrium_post_record_row_raw(
+        shard_db,
+        backend_name="InternalAnalyticalBackend",
+        provider_id="builtin-backend-equilibrium",
+    )
+    if corrupt_authority == "missing":
+        with sqlite3.connect(shard_db) as conn:
+            (key_hash, payload_bytes) = conn.execute(
+                f"SELECT key_hash, payload_bytes "
+                f"FROM {driver.PT1_EQUILIBRIUM_TABLE}"
+            ).fetchone()
+            payload = json.loads(payload_bytes)
+            payload.pop("authority")
+            payload_bytes = _canonical_bytes(payload)
+            conn.execute(
+                f"UPDATE {driver.PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+                (
+                    sqlite3.Binary(payload_bytes),
+                    hashlib.sha256(payload_bytes).hexdigest(),
+                    key_hash,
+                ),
+            )
+
+    row = driver._cache_payload_rows(shard_db)[0]
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt) as raised:
+        driver._admit_cache_payload_row(
+            row,
+            strict_source_validation=True,
+            validate_store_schema_version=True,
+        )
+
+    assert isinstance(raised.value.__cause__, RuntimeError)
 
 
 def test_merge_cache_shard_rejects_builtin_fallback_vapor_source(tmp_path):
@@ -897,95 +1024,6 @@ def test_merge_cache_shard_rejects_builtin_fallback_vapor_source(tmp_path):
     assert driver._cache_row_summary(target_db)["rows"] == 0
 
 
-@pytest.mark.parametrize("write_path", ("put", "merge"))
-@pytest.mark.parametrize(
-    ("case_name", "key_kwargs", "payload_update", "match"),
-    (
-        (
-            "key_non_authoritative_provider",
-            {"vapor_provider_id": "vaporock"},
-            {},
-            "resolved_provider_id",
-        ),
-        (
-            "key_fallback_provider",
-            {"fallback_provider_id": "builtin-vapor-pressure"},
-            {},
-            "fallback_provider_id",
-        ),
-        (
-            "payload_builtin_fallback",
-            {},
-            {"last_vapor_pressures_source": {"Na": "builtin_fallback"}},
-            "builtin_fallback",
-        ),
-        (
-            "payload_kernel_fallback",
-            {},
-            {"equilibrium_result": {"status": "ok", "kernel_fallback_used": True}},
-            "kernel_fallback_used",
-        ),
-    ),
-)
-def test_strict_pt1_write_paths_share_vapor_gate(
-    tmp_path,
-    write_path,
-    case_name,
-    key_kwargs,
-    payload_update,
-    match,
-):
-    target_db = tmp_path / f"{write_path}-{case_name}-target.db"
-    key = _strict_vapor_pt1_key(case_name, **key_kwargs)
-    payload = _strict_vapor_pt1_payload(**key_kwargs)
-    payload.update(payload_update)
-
-    def write_put():
-        _write_equilibrium_post_record_row(
-            target_db,
-            key=key,
-            payload=payload,
-            strict_vapor_gate=True,
-        )
-
-    def write_merge():
-        shard_db = tmp_path / f"{write_path}-{case_name}-shard.db"
-        _write_equilibrium_post_record_row(
-            shard_db,
-            key=key,
-            payload=payload,
-            strict_vapor_gate=False,
-        )
-        driver._merge_cache_shard(shard_db, target_db)
-
-    write = write_put if write_path == "put" else write_merge
-    with pytest.raises(driver.GrindSourceGateError, match=match):
-        write()
-
-    assert driver._cache_row_summary(target_db)["rows"] == 0
-
-    clean_target_db = tmp_path / f"{write_path}-{case_name}-clean-target.db"
-    clean_key = _strict_vapor_pt1_key(f"{case_name}-clean")
-    clean_payload = _strict_vapor_pt1_payload()
-    if write_path == "put":
-        _write_equilibrium_post_record_row(
-            clean_target_db,
-            key=clean_key,
-            payload=clean_payload,
-            strict_vapor_gate=True,
-        )
-    else:
-        clean_shard_db = tmp_path / f"{write_path}-{case_name}-clean-shard.db"
-        _write_equilibrium_post_record_row(
-            clean_shard_db,
-            key=clean_key,
-            payload=clean_payload,
-            strict_vapor_gate=False,
-        )
-        driver._merge_cache_shard(clean_shard_db, clean_target_db)
-    assert driver._cache_row_summary(clean_target_db)["rows"] == 1
-
-
 def test_merge_cache_shard_rejects_missing_vapor_source_provenance(tmp_path):
     shard_db = tmp_path / "shard.db"
     target_db = tmp_path / "target.db"
@@ -999,6 +1037,59 @@ def test_merge_cache_shard_rejects_missing_vapor_source_provenance(tmp_path):
         driver._merge_cache_shard(shard_db, target_db)
 
     assert driver._cache_row_summary(target_db)["rows"] == 0
+
+
+@pytest.mark.parametrize("corruption", ("non_mapping", "provider_shape", "stale"))
+def test_cache_summary_counts_rejected_rows_without_reading_their_payload(
+    tmp_path,
+    corruption,
+):
+    db_path = tmp_path / f"cache-summary-{corruption}.db"
+    key = _strict_vapor_pt1_key(f"summary-{corruption}")
+    payload = _strict_vapor_pt1_payload()
+    _write_equilibrium_post_record_row(db_path, key=key, payload=payload)
+    key_hash = hashlib.sha256(_canonical_bytes(key)).hexdigest()
+    if corruption == "non_mapping":
+        payload_bytes = _canonical_bytes([])
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                f"UPDATE {driver.PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+                (
+                    sqlite3.Binary(payload_bytes),
+                    hashlib.sha256(payload_bytes).hexdigest(),
+                    key_hash,
+                ),
+            )
+    elif corruption == "provider_shape":
+        payload["authority"]["provider"] = []
+        payload_bytes = _canonical_bytes(payload)
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                f"UPDATE {driver.PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+                (
+                    sqlite3.Binary(payload_bytes),
+                    hashlib.sha256(payload_bytes).hexdigest(),
+                    key_hash,
+                ),
+            )
+    else:
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                f"UPDATE {driver.PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_codec_version = ? WHERE key_hash = ?",
+                (0, key_hash),
+            )
+
+    summary = driver._cache_row_summary(db_path)
+
+    assert summary["rows"] == 1
+    assert summary["by_artifact"] == {"equilibrium_post_record": 1}
+    assert summary["by_provider"] == {"equilibrium_post_record||": 1}
+    assert summary["unique_keys"] == 1
+    assert summary["magemin_unique_keys"] == 1
+    assert driver._magemin_key_hashes(db_path) == {key_hash}
 
 
 def test_main_preflight_rejects_fallback_enabled_setpoints(tmp_path, monkeypatch):
@@ -1256,3 +1347,92 @@ def test_full_population_command_documents_authorized_backend():
     assert "--backend alphamelts" in command
     assert "--require-magemin" in command
     assert "--allow-stub-equilibrium" not in command
+
+
+@pytest.mark.parametrize("write_path", ("put", "merge"))
+@pytest.mark.parametrize(
+    ("case_name", "key_kwargs", "payload_update", "match"),
+    (
+        (
+            "key_non_authoritative_provider",
+            {"vapor_provider_id": "vaporock"},
+            {},
+            "resolved_provider_id",
+        ),
+        (
+            "key_fallback_provider",
+            {"fallback_provider_id": "builtin-vapor-pressure"},
+            {},
+            "fallback_provider_id",
+        ),
+        (
+            "payload_builtin_fallback",
+            {},
+            {"last_vapor_pressures_source": {"Na": "builtin_fallback"}},
+            "builtin_fallback",
+        ),
+        (
+            "payload_kernel_fallback",
+            {},
+            {"equilibrium_result": {"status": "ok", "kernel_fallback_used": True}},
+            "kernel_fallback_used",
+        ),
+    ),
+)
+def test_strict_pt1_write_paths_share_vapor_gate(
+    tmp_path,
+    write_path,
+    case_name,
+    key_kwargs,
+    payload_update,
+    match,
+):
+    target_db = tmp_path / f"{write_path}-{case_name}-target.db"
+    key = _strict_vapor_pt1_key(case_name, **key_kwargs)
+    payload = _strict_vapor_pt1_payload(**key_kwargs)
+    payload.update(payload_update)
+
+    def write_put():
+        _write_equilibrium_post_record_row(
+            target_db,
+            key=key,
+            payload=payload,
+            strict_vapor_gate=True,
+        )
+
+    def write_merge():
+        shard_db = tmp_path / f"{write_path}-{case_name}-shard.db"
+        _write_equilibrium_post_record_row(
+            shard_db,
+            key=key,
+            payload=payload,
+            strict_vapor_gate=False,
+        )
+        driver._merge_cache_shard(shard_db, target_db)
+
+    write = write_put if write_path == "put" else write_merge
+    with pytest.raises(driver.GrindSourceGateError, match=match):
+        write()
+
+    assert driver._cache_row_summary(target_db)["rows"] == 0
+
+    clean_target_db = tmp_path / f"{write_path}-{case_name}-clean-target.db"
+    clean_key = _strict_vapor_pt1_key(f"{case_name}-clean")
+    clean_payload = _strict_vapor_pt1_payload()
+    if write_path == "put":
+        _write_equilibrium_post_record_row(
+            clean_target_db,
+            key=clean_key,
+            payload=clean_payload,
+            strict_vapor_gate=True,
+        )
+    else:
+        clean_shard_db = tmp_path / f"{write_path}-{case_name}-clean-shard.db"
+        _write_equilibrium_post_record_row(
+            clean_shard_db,
+            key=clean_key,
+            payload=clean_payload,
+            strict_vapor_gate=False,
+        )
+        driver._merge_cache_shard(clean_shard_db, clean_target_db)
+    assert driver._cache_row_summary(clean_target_db)["rows"] == 1
