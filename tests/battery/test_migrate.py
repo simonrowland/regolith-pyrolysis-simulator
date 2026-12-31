@@ -833,6 +833,12 @@ def test_shornikov_2018_activity_methods_are_bound_to_equations_and_mutation(
                 and f"_{suffix}" in row.observation_id
             ]
             assert len(rows) == 12, suffix
+            if suffix == "eq27":
+                assert any(
+                    "inferred=true" in notice.reason
+                    and "Eqs. (27) and (28) define the activities" in notice.reason
+                    for notice in rows[0].notices
+                )
             for row in rows:
                 assert row.identity.temperature_K.is_value
                 assert row.identity.temperature_K.value == Decimal("2100")
@@ -974,6 +980,74 @@ def test_norris_2016_table_5_7_migrates_all_retention_rows_with_conditions(
         if observation.source_id == "norris-2016-trace-volatility-thesis"
         and observation.locator.table == "5.7"
     ]
+    norris_rows = [
+        observation
+        for observation in result.observations.values()
+        if observation.source_id == "norris-2016-trace-volatility-thesis"
+    ]
+    time_series_rows = [
+        observation for observation in norris_rows
+        if observation.locator.table == "5.6"
+    ]
+    assert len(time_series_rows) == 160
+    assert len(norris_rows) == 224
+    assert {
+        str(observation.locator.note or "").partition("row=")[2].partition(";")[0]
+        for observation in time_series_rows
+    } == {
+        "F006", "F007", "F008", "F010", "F012", "F013", "F014",
+        "F015", "F018", "F019",
+    }
+    assert len({observation.experiment_id for observation in time_series_rows}) == 10
+    assert {observation.admission.status.value for observation in time_series_rows} == {
+        "rejected"
+    }
+    extract = yaml.safe_load(
+        (REPO_ROOT / "data/literature/extracts/norris-2016-trace-volatility-thesis.yaml")
+        .read_text(encoding="utf-8")
+    )
+    pinned_measurements: dict[str, dict[str, Decimal]] = {}
+    for pin in extract["fidelity_samples"]:
+        match = re.fullmatch(
+            r"species\.[A-Z][a-z]?\.observations\[([^\]]+)\]\."
+            r"values\.residue_ppm",
+            pin.get("path", ""),
+        )
+        if match is None or "norris_2016_table5_6_" not in match.group(1):
+            continue
+        pinned_measurements[match.group(1)] = {
+            "residue_ppm": Decimal(str(pin["value"])),
+            "sigma": Decimal(str(pin["uncertainty_value_as_published"])),
+        }
+    assert len(pinned_measurements) == 160
+    assert all(
+        set(pins) == {"residue_ppm", "sigma"}
+        for pins in pinned_measurements.values()
+    )
+    refusal_reason = (
+        "Measured concentrations are retained as data but not scored until the "
+        "stirred-crucible boundary is defined."
+    )
+    assert {observation.admission.reason for observation in time_series_rows} == {
+        refusal_reason
+    }
+    for observation in time_series_rows:
+        pin_id = observation.observation_id.split("::", 1)[-1]
+        pins = pinned_measurements[pin_id]
+        assert observation.value.kind is ValueKind.POINT
+        assert observation.value.point == pins["residue_ppm"]
+        assert observation.uncertainty.kind is UncertaintyKind.PRINTED
+        assert observation.uncertainty.verbatim == {
+            "kind": "standard_deviation",
+            "value": str(pins["sigma"]),
+            "units": "µg.g−1",
+            "verbatim": str(pins["sigma"]),
+            "confidence_level": "not_stated",
+            "basis": (
+                "Table 5.6 labels the adjacent sigma column σ; "
+                "confidence level is not stated."
+            ),
+        }
     # Independently transcribed from the rendered Table 5.7, physical p.232 /
     # folio 202: pairs are FM, printed sigma, in log fO2 order -7,-9,-11,-13.
     printed = {
@@ -1056,12 +1130,12 @@ def test_norris_2016_table_5_7_migrates_all_retention_rows_with_conditions(
         assert definition == "concentration_retention"
         assert record["concentration_basis"] == "mole_fraction_single_cation_oxide"
         assert record["quote"] == (
-            "final concentration of the trace element divided by the initial concentration"
+            "ratio of the measured final trace-element concentration to its starting value"
         )
         assert record["page"] == 201
         assert (located.locator.page, located.locator.published_page) == (231, 201)
         assert record["concentration_basis_quote"] == (
-            "concentration values are expressed as mole fraction single cation oxide"
+            "mole fractions of oxides with one cation per formula unit"
         )
         assert record["concentration_basis_locator"] == {
             "page": 232, "pdf_page_index": 231, "published_page": 202, "equation": "5.1",
@@ -13805,7 +13879,22 @@ def test_activity_standard_state_source_prose_lifts_typed_reference(tmp_path: Pa
     assert reference_state.value.reference_pressure_bar is None
 
 
-def test_guo_structured_standard_state_lifts_periclase_reference(tmp_path: Path) -> None:
+def test_inferred_reference_can_remain_unknown_in_melting_band() -> None:
+    source = "shornikova-2019-perovskite-thermodynamics"
+    rows = _migrate_extract_path(REPO_ROOT / "data/literature/extracts" / f"{source}.yaml")
+    row = rows[f"{source}::shornikova_2019_fig3b_TiO2_t2181_7"]
+    assert row.identity.reference_state.is_unknown
+    assert any(
+        "inferred=true" in notice.reason
+        and "reference phase and polymorph stay unresolved" in notice.reason
+        for notice in row.notices
+    )
+
+
+@pytest.mark.parametrize("detail_key", [None, "inference", "basis", "note", "locator"])
+def test_guo_structured_standard_state_lifts_periclase_reference(
+    tmp_path: Path, detail_key: str | None
+) -> None:
     source = REPO_ROOT / "data/literature/extracts/guo-2021-mgo-activity-cmas-slag.yaml"
     extract = yaml.safe_load(source.read_text(encoding="utf-8"))
     row = extract["species"]["MgO"]["observations"][0]
@@ -13831,6 +13920,17 @@ def test_guo_structured_standard_state_lifts_periclase_reference(tmp_path: Path)
             "note": "Table 5 activity standard state",
         },
     }
+    standard = row["standard_state"]
+    if detail_key:
+        standard["inferred"] = True
+        if detail_key == "locator":
+            del standard["note"]
+            detail = standard["locator"]["note"]
+        else:
+            detail = "Pure MgO is solid periclase at 1873 K."
+            standard[detail_key] = detail
+        if detail_key == "inference":
+            row["values"]["standard_state"] = row.pop("standard_state")
     root = _write_min_tree(tmp_path, extract)
     result = migrate(root, write=False)
     observations = [
@@ -13840,6 +13940,11 @@ def test_guo_structured_standard_state_lifts_periclase_reference(tmp_path: Path)
     ]
     assert len(observations) == 8
     for obs in observations:
+        inferred = [n for n in obs.notices if "Reference state inference" in n.reason]
+        assert len(inferred) == int(detail_key is not None)
+        if detail_key:
+            assert detail in inferred[0].reason
+            assert inferred[0].affected_quantities == (Quantity.ACTIVITY,)
         reference_state = obs.identity.reference_state
         assert reference_state is not None and reference_state.is_value
         assert reference_state.value.convention is ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER
