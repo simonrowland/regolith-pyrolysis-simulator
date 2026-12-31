@@ -670,19 +670,6 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
     )
     inlet_o2_mol = 0.05
     coproduct_o2_mol = 0.20
-    melt_mol = sim.atom_ledger.mol_by_account("process.cleaned_melt")
-    total_fe_mol = melt_mol.get("FeO", 0.0) + 2.0 * melt_mol.get(
-        "Fe2O3", 0.0
-    )
-    target_delta_fe2o3_mol = 0.60
-    target_ferric = (
-        2.0 * melt_mol.get("Fe2O3", 0.0) + 2.0 * target_delta_fe2o3_mol
-    ) / total_fe_mol
-    monkeypatch.setattr(
-        fe_redox_respeciation,
-        "kress91_fe3_over_sigma_fe",
-        lambda **_: target_ferric,
-    )
     sio_data = sim.vapor_pressures["oxide_vapors"]["SiO"]
     sio_rate_kg_hr = (
         coproduct_o2_mol
@@ -691,6 +678,10 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
     )
 
     def synthetic_surface_evaporation(_equilibrium):
+        # The stub replaces the joint solve, including its accepted split.
+        # Take half the O2 so the test can inspect both origins afterwards.
+        half = (inlet_o2_mol + coproduct_o2_mol) / 2
+        sim._outflow_exchange.accept((1.0e5, half, None, half))
         flux = EvaporationFlux(species_kg_hr={"SiO": sio_rate_kg_hr})
         flux.update_totals()
         return flux
@@ -757,7 +748,7 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
         lambda flux, *, equilibrium_pressures_Pa=None: {"O2": 1.0e5, "SiO": 1.0e3},
     )
 
-    def commit_sio_producer(flux):
+    def commit_sio_producer(flux, *, pending_walls=None):
         sim._surface_backpressure_diagnostic = {
             "carrier_molar_flow_mol_s": 0.01,
             "carrier_gas": "N2",
@@ -803,8 +794,7 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
     # Premise: the production hour books 0.05 mol inlet O2, then commits
     # 0.20 mol coproduct O2 and 0.40 mol SiO from SiO2 -> SiO + 1/2 O2,
     # leaving 0.40 mol O held in SiO. Algebra: 4 FeO + O2 -> 2 Fe2O3 means
-    # the 0.60 mol Fe2O3 target needs 0.30 mol O2; only 0.05 + 0.20 = 0.25 mol
-    # is offered. Kinetics set uptake U. Its 2U mol O debit draws reagent
+    # uptake U makes 2U mol Fe2O3. Its 2U mol O debit draws reagent
     # and feedstock in shares 0.05/0.25 and 0.20/0.25, excluding SiO oxygen.
     # Units are mol molecules / mol O-atoms as labeled.
     # Limits: setting either source to zero leaves the other source's origin
@@ -962,7 +952,7 @@ def test_production_hour_partial_cleaned_melt_o_debit_is_pro_rata(
     )
     monkeypatch.setattr(sim, "_apply_lab_surface_temperatures", lambda **_: None)
 
-    def commit_hour_flux(hour_flux):
+    def commit_hour_flux(hour_flux, *, pending_walls=None):
         _credited, transition = sim._credit_evaporation_transition(
             "Fe",
             fe_rate_kg_hr,
@@ -1313,7 +1303,7 @@ def test_step_orders_passive_exchange_sources_native_split_and_evaporation(
         order.append("evaporative_redox_source_terms")
         return None
 
-    def fake_route(_evap_flux):
+    def fake_route(_evap_flux, *, pending_walls=None):
         order.append("condensation_route")
         sim._apply_evaporative_redox_source_terms(
             object(),
@@ -3204,6 +3194,7 @@ def test_o2_bubbler_raised_fo2_is_visible_to_equilibrium_path(
     order = []
 
     bubbler = sim._apply_o2_bubbler
+    respeciate = sim._apply_fe_redox_respeciation
 
     def record_bubbler(**kwargs):
         order.append("bubbler")
@@ -3212,6 +3203,7 @@ def test_o2_bubbler_raised_fo2_is_visible_to_equilibrium_path(
     def record_respeciation(**kwargs):
         if "outflow_uptake_mol" in kwargs:
             order.append("settlement")
+            return respeciate(**kwargs)
         return _record_unfunded_respeciation(sim)
 
     def record_equilibrium(*, run_post_equilibrium_sulfsat=True):
@@ -3232,8 +3224,8 @@ def test_o2_bubbler_raised_fo2_is_visible_to_equilibrium_path(
     sim.step()
 
     assert order == ["bubbler", "equilibrium", "settlement"]
-    # 2026-07-11 0.5.10 E-MOVE: with ledger-backed respeciation monkeypatched
-    # away, the bubbler request is not enough to raise the active melt fO2.
+    # The bubbler request is unfunded at equilibrium. The real outflow
+    # settlement books the solved oxygen uptake later in the hour.
     assert seen_fO2[-1] == pytest.approx(-10.0)
 
 
