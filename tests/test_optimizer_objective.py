@@ -11,6 +11,7 @@ import pytest
 
 import simulator.optimize.evaluate as evaluate_module
 from simulator.account_ids import SPENT_REDUCTANT_RESIDUE_ACCOUNT
+from simulator.accounting.formulas import resolve_species_formula
 from simulator.chemistry.langmuir_knudsen import hertz_knudsen_k_kg_s_m2_pa
 from simulator.optimize import study
 import simulator.optimize.objective as objective_module
@@ -3865,15 +3866,18 @@ _EXPLICIT_CEILING_PA = 1.0e-3
 _M0_P_UNIT_PA = 2.0e-3
 
 
-def _handwritten_ceiling_kg_hr(pressure_pa: float) -> float:
+def _literal_hk_kg_hr(pressure_pa: float, molar_mass_kg_per_mol: float) -> float:
+    """Independent J_max. R and the square root are written here."""
+
+    gas_constant = 8.314462618
     coefficient = math.sqrt(
-        _CEILING_MASS_KG_PER_MOL / (2.0 * math.pi * 8.314462618 * _CEILING_T_K)
+        molar_mass_kg_per_mol
+        / (2.0 * math.pi * gas_constant * _CEILING_T_K)
     )
     return pressure_pa * coefficient * _CEILING_AREA_M2 * 3600.0
 
 
-_EXPLICIT_CEILING_KG_HR = _handwritten_ceiling_kg_hr(_EXPLICIT_CEILING_PA)
-_M0_CEILING_KG_HR = _handwritten_ceiling_kg_hr(_M0_P_UNIT_PA)
+_EXPLICIT_CEILING_KG_HR = _literal_hk_kg_hr(_EXPLICIT_CEILING_PA, _CEILING_MASS_KG_PER_MOL)
 
 
 class _CeilingLaw:
@@ -3913,10 +3917,10 @@ class _CeilingCatalog:
     def __init__(
         self,
         laws: Mapping[str, _CeilingLaw],
-        masses_g_per_mol: Mapping[str, float],
+        formulas: Mapping[str, str],
     ) -> None:
         self._laws = dict(laws)
-        self._masses = dict(masses_g_per_mol)
+        self._formulas = dict(formulas)
 
     def evaluator_for_hot_train(self, species: str) -> _CeilingLaw:
         try:
@@ -3928,11 +3932,11 @@ class _CeilingCatalog:
         return {
             "oxide_vapors": {
                 species: {
-                    "molar_mass_g_mol": grams,
+                    "formula": formula,
                     "parent_oxide": _NONBINDING_PARENT_OXIDE,
                     "stoich_oxide_per_vapor": 1.0,
                 }
-                for species, grams in self._masses.items()
+                for species, formula in self._formulas.items()
             }
         }
 
@@ -3947,7 +3951,7 @@ def _species_ceiling_catalog(species: str, oxygen_exponent: float, p_unit_pa: fl
                 p_unit_pa=p_unit_pa,
             )
         },
-        {species: _CEILING_MASS_KG_PER_MOL * 1000.0},
+        {species: species.removesuffix("_gas")},
     )
 _WALL_SUPPLY_ABOVE_KG_HR = 1.0
 _WALL_SUPPLY_BELOW_KG_HR = 5.0e-13
@@ -4186,7 +4190,7 @@ def _supply_window_snapshots(
     return snapshots
 
 
-def _kind_contribution_kg(kind: str) -> float | None:
+def _kind_contribution_kg(kind: str, species: str) -> float | None:
     """The rule, applied to a kind name. None means the species is unavailable."""
 
     if kind == "computed_above_threshold":
@@ -4204,7 +4208,8 @@ def _kind_contribution_kg(kind: str) -> float | None:
     if kind == "absent_map_explicit_ceiling":
         return _EXPLICIT_CEILING_KG_HR
     if kind == "catalog_m0_no_recorded_po2":
-        return _M0_CEILING_KG_HR
+        mass = resolve_species_formula(species.removesuffix("_gas")).molar_mass_kg_per_mol()
+        return _literal_hk_kg_hr(_M0_P_UNIT_PA, mass)
     if kind in {
         "refused",
         "absent_no_record",
@@ -4217,10 +4222,10 @@ def _kind_contribution_kg(kind: str) -> float | None:
     raise AssertionError(kind)
 
 
-def _window_species_supply_kg(window: tuple[str, ...]) -> float | None:
+def _window_species_supply_kg(window: tuple[str, ...], species: str) -> float | None:
     total = 0.0
     for kind in window:
-        part = _kind_contribution_kg(kind)
+        part = _kind_contribution_kg(kind, species)
         if part is None:
             return None
         total += part
@@ -4363,7 +4368,7 @@ def test_wall_supply_interval_contributes_exactly_one_class(
 
     sibling = _supply_sibling(species)
     snapshots = _supply_window_snapshots(species, sibling, window)
-    species_kg = _window_species_supply_kg(window)
+    species_kg = _window_species_supply_kg(window, species)
     sibling_kg = _window_sibling_supply_kg(window)
     for order in ((species, sibling), (sibling, species)):
         bounds = _optimizer_refused_flux_bounds(
@@ -7386,7 +7391,7 @@ class _SnapshotParentCatalog:
                 "K2O_gas": {
                     "parent_oxide": "K2O",
                     "stoich_oxide_per_vapor": 1.0,
-                    "molar_mass_g_mol": _ACTIVITY_ONE_MASS_KG_PER_MOL * 1000.0,
+                    "formula": "K2O",
                 }
             }
         }
@@ -7429,7 +7434,9 @@ def test_snapshot_catalog_stoich_caps_a_refused_to_computed_transition() -> None
     """
 
     catalog = _SnapshotParentCatalog()
-    kinetic = _oracle_hk_kg_hr(_OXIDE_HK_PRESSURE_PA)
+    kinetic = _literal_hk_kg_hr(
+        _OXIDE_HK_PRESSURE_PA, resolve_species_formula("K2O").molar_mass_kg_per_mol()
+    )
     assert kinetic > 1.0
     charge = 1.0
     computed = 0.25
@@ -7560,7 +7567,7 @@ def test_computed_activity_beats_activity_one_and_the_cap_is_the_floor() -> None
                 p_unit_pa=_ACTIVITY_ONE_PSAT_PA,
             )
         },
-        {species: _ACTIVITY_ONE_MASS_KG_PER_MOL * 1000.0},
+        {species: "K2O"},
     )
 
     def snapshot(
@@ -7817,17 +7824,6 @@ def _po2_hour(
     return SimpleNamespace(**fields)
 
 
-def _literal_hk_kg_hr(pressure_pa: float, molar_mass_kg_per_mol: float) -> float:
-    """Independent J_max. R and the square root are written here."""
-
-    gas_constant = 8.314462618
-    coefficient = math.sqrt(
-        molar_mass_kg_per_mol
-        / (2.0 * math.pi * gas_constant * _CEILING_T_K)
-    )
-    return pressure_pa * coefficient * _CEILING_AREA_M2 * 3600.0
-
-
 def test_al2o_refused_hour_at_100_pa_overhead_is_1000x_one_bar() -> None:
     """Al2O (m=-1) at 100 Pa overhead, not at p_ref = 1 bar (d-401).
 
@@ -7845,7 +7841,7 @@ def test_al2o_refused_hour_at_100_pa_overhead_is_1000x_one_bar() -> None:
     p_ref_bar = 1.0
     oxygen_exponent = -1.0
     activity_exponent = 2.0
-    mass_kg_per_mol = 0.070
+    mass_kg_per_mol = resolve_species_formula("Al2O").molar_mass_kg_per_mol()
     pressure_pa = (
         p_unit_pa
         * (1.0 ** activity_exponent)
@@ -7865,7 +7861,7 @@ def test_al2o_refused_hour_at_100_pa_overhead_is_1000x_one_bar() -> None:
                 p_unit_pa=p_unit_pa,
             )
         },
-        {"Al2O": mass_kg_per_mol * 1000.0},
+        {"Al2O": "Al2O"},
     )
     snapshots = (
         _po2_hour(1, hour_pO2_bar, species="Al2O", catalog=catalog, refused=True),
@@ -7893,7 +7889,7 @@ def test_positive_oxygen_exponent_uses_the_max_recorded_po2_hour() -> None:
     oxygen_exponent = 0.25
     low_bar = 1.0e-6
     high_bar = 1.0e-2
-    mass_kg_per_mol = 0.070
+    mass_kg_per_mol = resolve_species_formula("CrO2").molar_mass_kg_per_mol()
     pressure_pa = p_unit_pa * (high_bar ** oxygen_exponent)
     pressure_at_min_pa = p_unit_pa * (low_bar ** oxygen_exponent)
     pressure_at_ref_pa = p_unit_pa
@@ -7909,7 +7905,7 @@ def test_positive_oxygen_exponent_uses_the_max_recorded_po2_hour() -> None:
                 p_unit_pa=p_unit_pa,
             )
         },
-        {"CrO2": mass_kg_per_mol * 1000.0},
+        {"CrO2": "CrO2"},
     )
     snapshots = (
         _po2_hour(1, None, species="CrO2", catalog=catalog, refused=True),
@@ -7944,7 +7940,7 @@ def test_no_recorded_po2_withholds_only_oxygen_dependent_laws() -> None:
     catalog stays unavailable: the shipped vapour file is not the law.
     """
 
-    mass_kg_per_mol = 0.070
+    mass_kg_per_mol = resolve_species_formula("SiO2").molar_mass_kg_per_mol()
     p_unit_pa = 1.0e-3
     catalog = _CeilingCatalog(
         {
@@ -7962,8 +7958,8 @@ def test_no_recorded_po2_withholds_only_oxygen_dependent_laws() -> None:
             ),
         },
         {
-            "Al2O": mass_kg_per_mol * 1000.0,
-            "M0Carrier": mass_kg_per_mol * 1000.0,
+            "Al2O": "Al2O",
+            "M0Carrier": "SiO2",
         },
     )
     flux = SimpleNamespace(
@@ -8193,7 +8189,7 @@ def _m025_catalog() -> _CeilingCatalog:
                 p_unit_pa=1.0,
             )
         },
-        {"M025": 70.0},
+        {"M025": "CrO2"},
     )
 
 
@@ -8215,7 +8211,7 @@ def _m025_hk_at(pO2_bar: float) -> float:
     """Handwritten ceiling. P = 1 Pa * (pO2 / 1 bar)^0.25, activity exponent 0."""
 
     pressure_pa = 1.0 * (pO2_bar ** 0.25)
-    return _literal_hk_kg_hr(pressure_pa, 0.070)
+    return _literal_hk_kg_hr(pressure_pa, resolve_species_formula("CrO2").molar_mass_kg_per_mol())
 
 
 def test_post_bleed_reservoir_does_not_shrink_the_activity_one_ceiling(
@@ -8904,7 +8900,7 @@ def test_each_interval_kind_mutation_fails_the_unmutated_oracle(
     species = "SiO"
     sibling = "Mg"
     snapshots = _supply_window_snapshots(species, sibling, (kind,))
-    species_kg = _window_species_supply_kg((kind,))
+    species_kg = _window_species_supply_kg((kind,), species)
     sibling_kg = _window_sibling_supply_kg((kind,))
     live = _optimizer_refused_flux_bounds(
         snapshots,
