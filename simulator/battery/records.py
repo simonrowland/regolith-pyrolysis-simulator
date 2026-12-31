@@ -2097,6 +2097,8 @@ class Residual:
     assumed_band_details: Mapping[str, Any] | None = None
     conversion_sigma_confidence_unstated: bool | None = None
     exclusion: ResidualExclusion | None = None
+    # The prediction's own authority; notices also carry input-side authorities.
+    candidate_authority: Authority | None = None
 
     def __post_init__(self) -> None:
         if not self.key:

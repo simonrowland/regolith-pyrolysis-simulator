@@ -25771,6 +25771,7 @@ def _compile_residual_with_lineage(
             exclusions=conjuncts.exclusions() + (("same_constraint",) if dependent else ()),
             notices=notices,
             candidate=candidate.observation_id,
+            candidate_authority=candidate.authority,
             candidate_request=None,
             numeric=numeric,
             refusal=(
@@ -26476,6 +26477,7 @@ def residual_to_plain(
     assert isinstance(payload, dict)
     if candidate is not None:
         payload["candidate_observation"] = to_plain(candidate)
+        payload.pop("candidate_authority", None)  # stored on the candidate
     return payload
 
 
@@ -26953,16 +26955,17 @@ def _is_fit_fidelity_residual(row: Mapping[str, object]) -> bool:
 
 
 def _extrapolated_prediction(row: Residual | Mapping[str, object]) -> bool:
-    # Typed residuals retain the engine's authority on their notices.
+    # Only the prediction counts: an extrapolated input or apparatus notice is
+    # judged by its flagged class.
     if isinstance(row, Residual):
-        return any(n.authority is Authority.EXTRAPOLATED for n in row.notices)
+        return row.candidate_authority is Authority.EXTRAPOLATED
     candidate = row.get("candidate_observation")
-    return (
-        isinstance(candidate, Mapping) and candidate.get("authority") == Authority.EXTRAPOLATED.value
-    ) or any(
-        isinstance(n, Mapping) and n.get("authority") == Authority.EXTRAPOLATED.value
-        for n in row.get("notices") or ()
+    authority = (
+        candidate.get("authority")
+        if isinstance(candidate, Mapping)
+        else row.get("candidate_authority")
     )
+    return authority == Authority.EXTRAPOLATED.value
 
 
 def _measured_residuals(

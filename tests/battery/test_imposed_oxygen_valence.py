@@ -203,11 +203,19 @@ def test_extrapolated_authority_alone_blocks_certified_membership(valence_contex
                 and n.authority is score.Authority.EXTRAPOLATED)
     # Isolate authority from the separate out-of-band stratum.
     clean = replace(residual, notices=())
-    assert score._measured_residuals([clean], valence_context)
-    typed = replace(clean, notices=(replace(band, kind=score.NoticeKind.ENGINE_MODEL_CAVEAT),))
-    assert not score._measured_residuals([typed], valence_context)
+    assert not score._measured_residuals([clean], valence_context)
     payload = score.residual_to_plain(clean, candidate)
+    assert "candidate_authority" not in payload
     assert not score._headline_payload_admits(payload, tier="measured")
+    assert not score._headline_payload_admits(score.residual_to_plain(clean), tier="measured")
+    # An extrapolated input notice does not make the prediction extrapolated.
+    caveat = (replace(band, kind=score.NoticeKind.ENGINE_MODEL_CAVEAT),)
+    bridge = score.Authority.BRIDGE
+    typed = replace(clean, notices=caveat, candidate_authority=bridge)
+    assert score._measured_residuals([typed], valence_context)
+    assert score._headline_payload_admits(
+        score.residual_to_plain(typed, replace(candidate, authority=bridge)), tier="measured"
+    )
     stream = score._ScorePayloadAccumulator(valence_context, [engine])
     stream.add(payload)
     fact, = (r for r in stream.headline_records()
