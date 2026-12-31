@@ -791,8 +791,10 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
             # The 1750 °C hold uses OpenIMCC above the 1950 K switch and leaves
             # 6.73 mol Fe2O3 where the previous package left 6.13. The cache key
             # rounds oxide mole fractions to four decimals: SiO2 ends the hold
-            # at 0.4768, and the Na dosed in melt hour 17 dilutes it to 0.4767,
-            # so hour 18 asks once more and gets the same solidus and liquidus.
+            # at 0.4768. The Na dosed in melt hour 17 reduces ferric oxide
+            # (Fe2O3 + 2 Na = 2 FeO + Na2O, two more moles of oxide per mole),
+            # which moves SiO2 to 0.4767, so hour 18 asks once more and gets
+            # the same solidus and liquidus.
             (
                 'C3_NA',
                 'gate_liquid_fraction:fallback:magemin-shadow:composition_projected',
