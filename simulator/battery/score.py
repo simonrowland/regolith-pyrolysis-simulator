@@ -17505,11 +17505,6 @@ def _openimcc_chromium_activity(
         from openimcc.kernel import ImccRefusal
         from openimcc.trace_components import resolve_trace_activity
 
-        if "CrO" in moles:
-            # The redox pack takes total Cr as Cr2O3. Two CrO units supply
-            # two Cr atoms, with oxygen exchanged at the imposed fugacity.
-            moles = dict(moles)
-            moles["Cr2O3"] += moles.pop("CrO") / 2
         # OpenIMCC counts formula units including the trace in the total.
         # Its result is already a(Cr2O3,l). The scorer squares the CrO1.5
         # observation and handles any solid reference shift separately.

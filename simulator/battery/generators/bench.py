@@ -260,6 +260,7 @@ def _engine_reports_formula(engine: str, formula: str) -> tuple[bool, str]:
 
 def _reference_matches(
     state: StandardState, reported: EngineReportedActivity, engine: str,
+    *, chromium_trace: bool = False,
 ) -> tuple[bool, str]:
     """Convention, phase, basis token, and the endmember formula.
 
@@ -291,6 +292,10 @@ def _reference_matches(
             return False, reported.reported
         if polymorph.value != native[1]:
             return False, reported.reported
+    if chromium_trace:
+        # The bridge merges trace activities into the liquid parent map.
+        # IMCC_PARENT_OXIDES alone lists only the eight major oxides.
+        return True, reported.reported
     return _engine_reports_formula(engine, state.endmember.formula)
 
 
@@ -801,6 +806,16 @@ def melt_activity_requests(
             and state.component_basis == state.endmember.formula
             and state.endmember.formula in _IMCC_SINGLE_CATION_COMPONENTS
         )
+        chromium_trace = (
+            engine == "openimcc" and inputs.activity_quantity == "activity"
+            and state.endmember.formula == "Cr2O3"
+            and composition.selected is not None
+            and isinstance(composition.selected.value, Mapping)
+            and not any(
+                name.casefold().startswith("fe") and amount > 0
+                for name, amount in composition.selected.value.items()
+            )
+        )
         if single_cation:
             reported_activity = replace(
                 reported_activity,
@@ -810,7 +825,9 @@ def melt_activity_requests(
             matches = True
             engine_side = reported_activity.reported
         else:
-            matches, engine_side = _reference_matches(state, reported_activity, engine)
+            matches, engine_side = _reference_matches(
+                state, reported_activity, engine, chromium_trace=chromium_trace,
+            )
         if not matches:
             # Henrian, 1 wt%, a pure solid, a gas endmember, an unadmitted
             # single-cation basis, or an endmember formula this engine does
@@ -857,6 +874,11 @@ def melt_activity_requests(
                 parent_moles.update(
                     {species: moles[species] for species in unsupported}
                 )
+                if chromium_trace and "CrO" in parent_moles:
+                    # Both the cell and the imposed split take total Cr as
+                    # Cr2O3. Two CrO supply the Cr atoms of one parent unit.
+                    cro = parent_moles.pop("CrO")
+                    parent_moles["Cr2O3"] = parent_moles.get("Cr2O3", 0.0) + cro / 2
                 moles = parent_moles
             temperature_K = _point(inputs, "temperature_K")
             if temperature_K <= 0 or not any(moles.values()):

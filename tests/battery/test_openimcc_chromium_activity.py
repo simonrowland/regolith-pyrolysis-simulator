@@ -11,7 +11,6 @@ def test_split_uses_total_chromium_and_returns_parent_activity_once(monkeypatch)
 
     def resolve(oxide, x, composition, temperature, *, fO2_bar):
         assert oxide == "Cr2O3"
-        # Two CrO plus one Cr2O3 supply four Cr atoms in two parent units.
         assert composition == {"SiO2": 98, "Cr2O3": 2}
         assert x == 0.02
         assert (temperature, fO2_bar) == (1873, 1e-10)
@@ -22,7 +21,7 @@ def test_split_uses_total_chromium_and_returns_parent_activity_once(monkeypatch)
 
     monkeypatch.setattr(trace, "resolve_trace_activity", resolve)
     value, notice = _openimcc_chromium_activity(
-        {"SiO2": 98, "Cr2O3": 1, "CrO": 2}, 1873, 1e-10, 0.7,
+        {"SiO2": 98, "Cr2O3": 2}, 1873, 1e-10, 0.7,
     )
     assert value == 0.04
     assert "Cr(II)/Cr(III) split" in notice.reason
@@ -60,3 +59,25 @@ def test_refused_split_keeps_flagged_bulk_activity(monkeypatch, raises):
     assert value == 0.7
     assert notice.kind is NoticeKind.FALLBACK
     assert ("redox refused" if raises else "published_gamma_x_assumption") in notice.reason
+
+
+@pytest.mark.parametrize("chromium", [
+    (("CrO", "0.04"),),
+    (("CrO", "0.02"), ("Cr2O3", "0.01")),
+])
+def test_chromium_request_counts_each_cr_atom_once(chromium):
+    pytest.importorskip("openimcc")
+    from tests.battery.test_melt_activity_requirements import _case, _composition, _melt
+
+    experiment, bench, observation = _case(
+        composition=_composition(("SiO2", "0.98"), *chromium),
+        formula="Cr2O3",
+    )
+    request = next(
+        item for item in _melt(experiment, bench, observation)
+        if item.readiness.engine == "openimcc"
+    )
+    moles = request.payload["composition_mol"]
+    assert "CrO" not in moles
+    # Four Cr atoms per 98 Si atoms give two Cr2O3 per 98 SiO2.
+    assert moles["Cr2O3"] / moles["SiO2"] == pytest.approx(2 / 98)
