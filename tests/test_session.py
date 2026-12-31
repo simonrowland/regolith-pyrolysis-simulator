@@ -29,6 +29,7 @@ from simulator.state import (
     EvaporationFlux,
     HourSnapshot,
 )
+from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
 
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -1685,4 +1686,6 @@ def test_pause_resume_are_result_neutral_pacing_flags():
         paused_results.append(paused.advance().per_hour_summary)
         unpaused_results.append(unpaused.advance().per_hour_summary)
 
-    assert paused_results == unpaused_results
+    assert deterministic_gate_payload(
+        paused_results
+    ) == deterministic_gate_payload(unpaused_results)
