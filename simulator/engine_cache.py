@@ -467,8 +467,8 @@ def cacheable_refusal(result) -> bool:
     )
 
 ENGINE_CHEMISTRY_VERSION = {
-    "openimcc": 2,
-    "internal-analytical": 7,
+    "openimcc": 3,
+    "internal-analytical": 8,
     "vaporock": 1,
     "magemin": 4,
     "alphamelts": 6,
@@ -503,6 +503,8 @@ ENGINE_CHEMISTRY_VERSION = {
 # internal-analytical v5: 2026-12-09 restack combines the separate v4 oxide-admission and t-539 Mg-seam changes; each branch used v4 for different output chemistry
 # internal-analytical v6: 2026-12-21 OpenIMCC D066 v4 changes high-temperature melt activities and vapour pressures
 # internal-analytical v7: JANAF liquid activities for builtin vapour above 1950 K
+# openimcc v3: 2026-12-30 OpenIMCC pin 615374ba9390fed2bd6f906571c2ea96c76e79ad - melts with vanishing oxide amounts solve instead of failing; expires v2 entries of the unlanded c1ba626c and 0310d275 pins
+# internal-analytical v8: 2026-12-30 same OpenIMCC pin - pressures cached after a fallback from such a failed melt solve expire with it
 
 
 _ENGINE_CACHE_ROOT = Path(__file__).resolve().parents[1]
