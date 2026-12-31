@@ -240,10 +240,8 @@ def verify(python: Path, lock: EngineLock, root: Path) -> None:
         from simulator.melt_backend.alphamelts import (
             _run_alphamelts_subprocess,
         )
-        from simulator.melt_backend.magemin import (
-            _magemin_subprocess_env,
-            _magemin_subprocess_slot,
-        )
+        from openvapour.engines.magemin import child_env
+        from simulator.melt_backend.magemin import _magemin_subprocess_slot
 
         with _magemin_subprocess_slot(30):
             proc = _run_alphamelts_subprocess(
@@ -251,7 +249,7 @@ def verify(python: Path, lock: EngineLock, root: Path) -> None:
                 capture_output=True,
                 text=True,
                 timeout=30,
-                env=_magemin_subprocess_env(),
+                env=child_env(),
             )
         out = (proc.stdout or proc.stderr).strip().splitlines()
         _record(f"MAGEMin: runs ({out[0] if out else 'no version output'})")

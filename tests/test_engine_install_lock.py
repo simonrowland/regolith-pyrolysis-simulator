@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from openvapour.engines.magemin import child_env
 from openvapour.install import build, find, patches
 
 from simulator.engine_local_config import (
@@ -710,7 +711,7 @@ def test_engine_verify_fails_install_when_a_fresh_import_fails(
     assert launch_order == ["enter", "launch", "exit"]
     assert len(launch_envs) == 1 and launch_envs[0] is not None
     child = launch_envs[0]
-    expected = magemin_backend._magemin_subprocess_env()
+    expected = child_env()
     assert child["OMPI_MCA_btl"] == expected["OMPI_MCA_btl"] == "self"
     assert child["OMPI_MCA_pml"] == expected["OMPI_MCA_pml"] == "ob1"
     assert child["HWLOC_COMPONENTS"] == expected["HWLOC_COMPONENTS"] == "-opencl"

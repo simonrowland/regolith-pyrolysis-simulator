@@ -9,6 +9,7 @@ import subprocess
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from openvapour.engines import magemin as native_magemin
 from simulator import reduced_real_determinism as determinism
 from simulator.melt_backend import liquidus, magemin
 from simulator.diagnostic_helpers import binary_pot_battery as battery
@@ -117,6 +118,8 @@ def install(stack, case, log):
     ):
         stack.enter_context(patch.object(magemin, name, value))
     stack.enter_context(patch.object(liquidus, "time", clock))
+    stack.enter_context(patch.object(native_magemin, "os", local_os))
+    stack.enter_context(patch.object(native_magemin, "subprocess", process))
     original_slot = magemin._magemin_subprocess_slot
     owner = "worker" if multiprocessing.parent_process() else "caller"
 
