@@ -49,7 +49,7 @@ def test_condensation_operating_conditions_keep_gas_and_wall_temperatures_distin
     configured = {}
     overhead = SimpleNamespace(
         pipe_diameter_m=0.4,
-        estimate_transport_state=lambda _flux, _melt: {
+        estimate_transport_state=lambda _flux, _melt, *, effective_transport_capacity: {
             "pipe_temperature_C": 900.0,
             "conductance_temperature_C": 1450.0,
             "pressure_mbar": 2.0,
@@ -68,6 +68,7 @@ def test_condensation_operating_conditions_keep_gas_and_wall_temperatures_distin
         configure_operating_conditions=lambda **kwargs: configured.update(kwargs),
     )
     sim = SimpleNamespace(
+        _uses_surface_outflow=lambda: False,
         overhead_model=overhead,
         condensation_model=condensation,
         _surface_backpressure_partials_Pa=surface_partials_Pa,

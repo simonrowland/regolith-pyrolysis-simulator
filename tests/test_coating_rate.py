@@ -876,8 +876,14 @@ def test_shadow_rate_shares_species_supply_across_segments() -> None:
         and record["supersaturated"] is False
         for record in records_by_species["Na"]
     )
-    # t-1217: complete first-wall SiO capture leaves one segment with positive supply.
-    assert len(records_by_species["SiO"]) == 1
+    # The wall law uses stored O2 (c580d3e70c). At this inlet SiO
+    # survives to its stage-3 collector. Stages 0 through 3 have three
+    # connecting pipes, each with positive arriving mol/s. No downstream
+    # pipe is eligible once the collector has been reached.
+    assert {name for name, rows in shadow.items() if "SiO" in rows} == {
+        "stage_0_to_stage_1", "stage_1_to_stage_2", "stage_2_to_stage_3",
+    }
+    assert all(row["available_supply_mol_s"] > 0 for row in records_by_species["SiO"])
     for species, records in records_by_species.items():
         available_supply_mol_s = max(
             float(record["available_supply_mol_s"])
