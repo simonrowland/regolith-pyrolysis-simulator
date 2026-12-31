@@ -645,3 +645,120 @@ def test_doyle_store_keeps_measured_activity_and_converts_prediction_once(tmp_pa
     )
     # Doyle (5) at 1600 K gives -161.047 kJ/mol vs -168.512 in Fe-019.
     assert float(residual.numeric.value) == pytest.approx(-0.2437, abs=0.0001)
+
+
+def test_unverified_engine_keeps_native_activity_with_source_reference():
+    sources = _openimcc_sources(
+        pack_version=_OPENIMCC_DEFAULT_VERSION,
+        pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
+        condensate_digest="a" * 64,
+    )
+    context, _, row, prediction = _case(Engine.OPENIMCC, sources)
+    doc = score_module.load_yaml(
+        REPO_ROOT / "data/literature/extracts/basu-2008-feo-steelmaking.yaml"
+    )
+    residual, candidate = compile_residual(
+        replace(row, provenance=doc["provenance"]), prediction.engine,
+        context=context, prediction=prediction,
+    )
+    assert candidate.value.point == prediction.value
+    assert residual.numeric.value == 0
+    assert any(n.stated_default and n.stated_default.original_reason == "basis_unverified"
+               for n in residual.notices)
+
+
+@pytest.mark.parametrize("declaration", [
+    {"equation": "unknown", "coefficients": [1, 2]},
+    {"equation": "formation_J_mol"},
+    {"equation": "formation_J_mol", "coefficients": [1, 2], "pressure_coefficients": [1, 2, 3]},
+])
+def test_unusable_declaration_predicts_and_flags(declaration):
+    context, _, row, prediction = _case(Engine.INTERNAL_ANALYTICAL, ())
+    if "pressure_coefficients" in declaration:
+        row = replace(row, identity=replace(row.identity, total_pressure_Pa=None))
+    row = replace(row, provenance={"feo_activity_reference": declaration})
+    residual, _ = compile_residual(
+        row, prediction.engine, context=context,
+        predict=lambda engine, obs, **kwargs: replace(prediction, identity=obs.identity),
+    )
+    assert residual.numeric.value == 0
+    assert any(n.kind is score_module.NoticeKind.STATED_DEFAULT and n.stated_default
+               and n.stated_default.original_reason == "feo_reference_unavailable"
+               for n in residual.notices)
+
+
+def _direct_context(source):
+    migrator = Migrator(root=REPO_ROOT)
+    migrator._migrate_extract(REPO_ROOT / f"data/literature/extracts/{source}.yaml")
+    migrator.finalize()
+    result = migrator.result
+    return ScoreContext(works=result.works, experiments=result.experiments,
+                        observations=result.observations, benches=result.benches)
+
+
+@pytest.mark.parametrize("source,engine,shift", [
+    ("banya-chiba-hikosaka-1980-feto-binary-solid-iron", Engine.INTERNAL_ANALYTICAL, -0.2748),
+    ("banya-chiba-hikosaka-1980-feto-binary-solid-iron", Engine.OPENIMCC, 0.0199),
+    ("doyle-1988-feo-activity-multicomponent-magma", Engine.INTERNAL_ANALYTICAL, -0.2437),
+])
+def test_diagnostic_scores_printed_activity_once(monkeypatch, source, engine, shift):
+    from simulator.battery.score_run import _prepare_score_run
+
+    context = _direct_context(source)
+    row = next(o for o in context.observations.values()
+               if (o.provenance or {}).get("feo_activity_reference")
+               and score_module.temperature_of(o.identity) in (Decimal("1673.15"), Decimal(1600))
+               and score_module.fusion_comparison_reference(o) is not o)
+    diagnostic_context = replace(context, observations={row.observation_id: row})
+    # Force selection through the diagnostic conversion pass alone.
+    monkeypatch.setattr(score_module, "comparison_candidates", lambda context: ())
+    monkeypatch.setattr(score_module, "diagnostic_references", lambda context: ())
+    run = _prepare_score_run(diagnostic_context, engines=(engine,), rail=None, work_id=None,
+                             limit=None, include_diagnostics=True, measured_only=False)
+    selected, = run.refs
+    assert selected == row
+    predict = score_module._score_predict_with_engine
+    native = []
+
+    def capture(engine, obs, **kwargs):
+        assert obs.value == row.value
+        prediction = predict(engine, obs, **kwargs)
+        native.append(prediction.value)
+        return prediction
+
+    monkeypatch.setattr(score_module, "_score_predict_with_engine", capture)
+    residual, candidate = compile_residual(selected, engine, context=context)
+    assert residual.numeric is not None, residual.refusal
+    assert float((candidate.value.point / native[0]).log10()) == pytest.approx(shift, abs=0.0001)
+    expected = float((native[0] / row.value.point).log10()) + shift
+    assert float(residual.numeric.value) == pytest.approx(expected, abs=0.0001)
+
+
+def test_plante_series_points_inherit_activity_reference():
+    source = "kems-021-plante-1992-feo"
+    rows = _direct_context(source).observations.values()
+    points = [row for row in rows if "::T=1973:" in row.observation_id
+              and score_module.quantity_token(row.identity) is Quantity.ACTIVITY]
+    assert len(points) == 9
+    assert all(row.provenance["feo_activity_reference"]["equation"] == "iron_boundary"
+               for row in points)
+    assert all("feo_activity_reference" not in (row.provenance or {})
+               for row in rows if "::rows:" in row.observation_id)
+
+
+def test_hayashi_direct_and_store_scope_reference_to_feo(tmp_path):
+    source = "hayashi-2025-ca-fe-silicate-redox-activities"
+    for directory in ("extracts", "extracts-v2"):
+        path = Path("data/literature") / directory / f"{source}.yaml"
+        (tmp_path / path).parent.mkdir(parents=True)
+        shutil.copyfile(REPO_ROOT / path, tmp_path / path)
+    stored = score_module.load_score_context(tmp_path).observations
+    direct = _direct_context(source).observations
+    assert direct == stored
+    for row in direct.values():
+        matches = (
+            isinstance(row.identity, score_module.Identity)
+            and score_module.quantity_token(row.identity) is Quantity.ACTIVITY
+            and row.identity.species.formula == "FeO"
+        )
+        assert ("feo_activity_reference" in (row.provenance or {})) == matches

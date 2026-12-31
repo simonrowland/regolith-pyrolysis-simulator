@@ -1079,6 +1079,24 @@ _ION_CURRENT_COMPARISON_METHOD_TOKENS = (
 )
 
 
+_OXIDE_REFERENCES = {"FeO": "feo_activity_reference", "Fe2O3": "fe2o3_activity_reference"}
+
+
+def with_oxide_reference(row: Observation, declarations: Mapping[str, Any]) -> Observation:
+    """Inherit only the matching activity declaration, behind row provenance."""
+    identity = row.identity
+    if (
+        not isinstance(identity, Identity)
+        or quantity_token(identity) is not Quantity.ACTIVITY
+        or identity.species is None
+    ):
+        return row
+    key = _OXIDE_REFERENCES.get(identity.species.formula)
+    if key is None or key not in declarations or key in (row.provenance or {}):
+        return row
+    return replace(row, provenance={key: declarations[key], **(row.provenance or {})})
+
+
 def _provenance_from_extract(
     obs: Mapping[str, Any],
     values: Mapping[str, Any],
@@ -28223,6 +28241,11 @@ class Migrator:
             if isinstance(doc.get("provenance"), Mapping)
             else None
         )
+        declarations = {
+            key: extract_provenance.pop(key)
+            for key in _OXIDE_REFERENCES.values()
+            if extract_provenance and key in extract_provenance
+        }
         rows = list(iter_extract_observations(doc))
         fusion_transition_rows = self._fusion_transition_rows_by_table_row(rows)
         pressure_identity_context = _pressure_identity_context(doc, rows)
@@ -28372,7 +28395,7 @@ class Migrator:
                     local_ids=local_ids,
                     declared_experiment_id=declared_experiment_id,
                     source_context=source_context,
-                    provenance=extract_provenance,
+                    provenance=extract_provenance or None,
                     fusion_transition_rows=fusion_transition_rows,
                 )
             except _InvalidDecimalValue as exc:
@@ -28402,6 +28425,11 @@ class Migrator:
                         detail=f"row refused: {exc}",
                     )
                 )
+        if declarations:
+            # One printed series can emit multiple observations with derived IDs.
+            for key in self.result.observations_by_source.get(rel, ()):
+                row = self.result.observations[key]
+                self.result.observations[key] = with_oxide_reference(row, declarations)
         self._link_extract_oxygen_sources(rows, source_id)
         # b-555: do not leave a silent extract — absence is fine, silence is not.
         self._record_silent_extract_if_needed(

@@ -139,7 +139,7 @@ def _prepare_score_run(
         comparison_candidates,
         derive_kems_partial_pressure_band,
         diagnostic_references,
-        fusion_comparison_reference,
+        _prepare_activity_comparison,
         quantity_token,
     )
     engine_set = (
@@ -157,14 +157,14 @@ def _prepare_score_run(
                 refs.append(obs)
                 seen.add(obs.observation_id)
         for obs in context.observations.values():
-            converted = fusion_comparison_reference(obs)
+            converted, *_ = _prepare_activity_comparison(obs)
             if converted is not obs:
                 if any(
                     _is_fusion_conversion_notice(notice) for notice in converted.notices
                 ):
                     fusion_diagnostic_ids.add(obs.observation_id)
                 if obs.observation_id not in seen:
-                    refs.append(converted)
+                    refs.append(obs)
                     seen.add(obs.observation_id)
         for obs in _refusal_diagnostic_references(context):
             if obs.observation_id not in seen:

@@ -186,6 +186,7 @@ from simulator.battery.migrate import (
     _COMPOSITION_COMPONENTS_RETAINED_BY_DEFAULT,
     _CONVERSION_META,
     _StoreObservations,
+    with_oxide_reference,
     FERRIC_FRACTION_RELATION,
     canonicalize_rail,
     iter_observation_store_paths,
@@ -926,7 +927,10 @@ def _feo_source_offset(reference: Observation) -> Decimal | None:
         g += atm
     elif equation == "formation_J_mol":
         if "pressure_coefficients" in record:
-            p = identity.total_pressure_Pa.value / BAR_PA_DECIMAL
+            pressure = identity.total_pressure_Pa
+            if pressure is None or not pressure.is_value:
+                raise ValueError("missing total pressure")
+            p = pressure.value / BAR_PA_DECIMAL
             if p != 1:
                 c, d, e = map(as_decimal, record["pressure_coefficients"])
                 g += p * (c + d * t + e * p)
@@ -981,6 +985,9 @@ def _canonicalize_activity_prediction(
             notices=(*prediction.notices, standard.notice),
             authority=standard.notice.authority or prediction.authority,
         )
+        default = standard.notice.stated_default
+        if default is not None and default.original_reason == "basis_unverified":
+            return prediction, None
     # Equality of μ° + RT ln a gives log10 a2 = log10 a1 + (G1-G2)/(RT ln 10).
     # Add engine−JANAF and JANAF−source before converting once. At 1873 K
     # Basu + Drain removes 0.188 dex from the openimcc +0.202 dex shift.
@@ -23206,6 +23213,87 @@ def _excluded_residual(
     )
 
 
+def _prepare_activity_comparison(reference: Observation, *, engine: Engine | None = None):
+    """Resolve the source frame before considering observation conversions."""
+    sample_phase_detail = (
+        melt_activity_sample_phase_refusal(reference.identity)
+        if isinstance(reference.identity, Identity)
+        else None
+    )
+    applied_fusion_uncertainty: JANAFFusionConversionUncertainty | None = None
+    # A crystalline sample is not converted onto a liquid reference. That
+    # conversion is a melt comparison, and this row is not one.
+    ferric = (reference.provenance or {}).get("fe2o3_activity_reference")
+    if (
+        isinstance(ferric, Mapping) and isinstance(reference.identity, Identity)
+        and quantity_token(reference.identity) is Quantity.ACTIVITY
+        and reference.identity.species is not None
+        and reference.identity.species.formula == "Fe2O3"
+    ):
+        # Fe-030 is hematite. No common liquid Fe2O3 formation standard
+        # is declared by the engine, so preserve its value and flag the gap.
+        notice = Notice(
+            kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+            affected_quantities=(Quantity.ACTIVITY,),
+            reason=f"Fe2O3 activity unconverted: engine liquid standard unavailable ({ferric.get('locator', 'unspecified')})",
+            origin=reference.observation_id,
+        )
+        reference = replace(reference, notices=union_notices(reference.notices, (notice,)))
+    source_offset = None
+    if sample_phase_detail is None:
+        try:
+            source_offset = _feo_source_offset(reference)
+            if source_offset is not None and not source_offset.is_finite():
+                raise ValueError("non-finite FeO offset")
+        except (KeyError, ValueError, TypeError, ArithmeticError, AttributeError) as exc:
+            source_offset = None
+            notice = Notice(
+                kind=NoticeKind.STATED_DEFAULT,
+                affected_quantities=(Quantity.ACTIVITY,),
+                reason=f"FeO activity reference unavailable ({exc}), using prior comparison",
+                origin=reference.observation_id,
+                stated_default=StatedDefault(
+                    axis="liquid_standard",
+                    assumed_value="comparison without source declaration",
+                    original_reason="feo_reference_unavailable",
+                    basis=str(exc) or type(exc).__name__,
+                ),
+            )
+            reference = replace(reference, notices=union_notices(reference.notices, (notice,)))
+    if source_offset is not None:
+        # Keep the observed number in its printed frame. Request the FeO
+        # component without also converting Fe-saturated data to JANAF or R.S.
+        record = reference.provenance["feo_activity_reference"]
+        standard = reference.identity.reference_state.value
+        notice = Notice(
+            kind=NoticeKind.ENGINE_MODEL_CAVEAT if record.get("inferred", True) or record["equation"] == "not_stated"
+            else NoticeKind.DERIVATION_USES_COMPILATION,
+            affected_quantities=(Quantity.ACTIVITY,),
+            reason=(
+                f"FeO activity reference {record['equation']} ({record.get('locator', 'unspecified')})"
+                f", inferred={record.get('inferred', True)}, JANAF minus source={source_offset} J/mol"
+            ),
+            origin=reference.observation_id,
+        )
+        reference = replace(
+            reference,
+            notices=union_notices(reference.notices, (notice,)),
+        )
+        if standard.endmember.formula == _FEO_WUSTITE_FORMULA:
+            reference = replace(
+                reference,
+                identity=replace(
+                    reference.identity,
+                    reference_state=State.of(_stoichiometric_standard(standard)),
+                ),
+            )
+    if sample_phase_detail is None:
+        reference, applied_fusion_uncertainty = (
+            _fusion_comparison_reference_with_verdict(reference, engine=engine)
+        )
+    return reference, source_offset, applied_fusion_uncertainty, sample_phase_detail
+
+
 def _compile_residual_with_lineage(
     reference: Observation,
     engine: Engine,
@@ -23250,62 +23338,9 @@ def _compile_residual_with_lineage(
         table_diagnostics=condensed_frame_diagnostics,
     )
     source_reference = reference
-    sample_phase_detail = (
-        melt_activity_sample_phase_refusal(reference.identity)
-        if isinstance(reference.identity, Identity)
-        else None
+    reference, source_offset, applied_fusion_uncertainty, sample_phase_detail = (
+        _prepare_activity_comparison(reference, engine=engine)
     )
-    applied_fusion_uncertainty: JANAFFusionConversionUncertainty | None = None
-    # A crystalline sample is not converted onto a liquid reference. That
-    # conversion is a melt comparison, and this row is not one.
-    ferric = (reference.provenance or {}).get("fe2o3_activity_reference")
-    if (
-        ferric and isinstance(reference.identity, Identity)
-        and quantity_token(reference.identity) is Quantity.ACTIVITY
-        and reference.identity.species is not None
-        and reference.identity.species.formula == "Fe2O3"
-    ):
-        # Fe-030 is hematite. No common liquid Fe2O3 formation standard
-        # is declared by the engine, so preserve its value and flag the gap.
-        notice = Notice(
-            kind=NoticeKind.ENGINE_MODEL_CAVEAT,
-            affected_quantities=(Quantity.ACTIVITY,),
-            reason=f"Fe2O3 activity unconverted: engine liquid standard unavailable ({ferric['locator']})",
-            origin=reference.observation_id,
-        )
-        reference = replace(reference, notices=union_notices(reference.notices, (notice,)))
-    source_offset = _feo_source_offset(reference) if sample_phase_detail is None else None
-    if source_offset is not None:
-        # Keep the observed number in its printed frame. Request the FeO
-        # component without also converting Fe-saturated data to JANAF or R.S.
-        record = reference.provenance["feo_activity_reference"]
-        standard = reference.identity.reference_state.value
-        notice = Notice(
-            kind=NoticeKind.ENGINE_MODEL_CAVEAT if record["inferred"] or record["equation"] == "not_stated"
-            else NoticeKind.DERIVATION_USES_COMPILATION,
-            affected_quantities=(Quantity.ACTIVITY,),
-            reason=(
-                f"FeO activity reference {record['equation']} ({record['locator']})"
-                f", inferred={record['inferred']}, JANAF minus source={source_offset} J/mol"
-            ),
-            origin=reference.observation_id,
-        )
-        reference = replace(
-            reference,
-            notices=union_notices(reference.notices, (notice,)),
-        )
-        if standard.endmember.formula == _FEO_WUSTITE_FORMULA:
-            reference = replace(
-                reference,
-                identity=replace(
-                    reference.identity,
-                    reference_state=State.of(_stoichiometric_standard(standard)),
-                ),
-            )
-    if sample_phase_detail is None:
-        reference, applied_fusion_uncertainty = (
-            _fusion_comparison_reference_with_verdict(reference, engine=engine)
-        )
     identity = reference.identity
     quantity = quantity_token(identity) if isinstance(identity, Identity) else None
     formula = (
@@ -25541,26 +25576,11 @@ def load_score_context(
             )
             provenance = doc.get("provenance")
             if isinstance(provenance, Mapping):
-                for formula in ("FeO", "Fe2O3"):
-                    field_name = formula.lower() + "_activity_reference"
-                    if field_name in provenance:
-                        oxide_references[source_id, formula] = provenance[field_name]
-    # The persisted store may predate an extract declaration. Use the same
-    # provenance key as direct migration, preserving any row-specific choice.
+                oxide_references[source_id] = provenance
+    # Persisted observations may predate the extract declaration.
     for key, row in observations.items():
-        if (
-            not isinstance(row.identity, Identity)
-            or quantity_token(row.identity) is not Quantity.ACTIVITY
-            or row.identity.species is None
-        ):
-            continue
-        formula = row.identity.species.formula
-        declaration = oxide_references.get((row.source_id, formula))
-        if declaration is not None:
-            field_name = formula.lower() + "_activity_reference"
-            observations[key] = replace(
-                row, provenance={field_name: declaration, **(row.provenance or {})}
-            )
+        if row.source_id in oxide_references:
+            observations[key] = with_oxide_reference(row, oxide_references[row.source_id])
     preset_experiments, preset_observations = _eliezer_howald_figure1_scoring_preset(
         root, works=works, experiments=experiments, tokens=tokens
     )
